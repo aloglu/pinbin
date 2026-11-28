@@ -31,6 +31,7 @@
 
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ctl-h: 36px;
+  --input-fs-touch: 16px;
   --hover: color-mix(in srgb, var(--ink) 7%, transparent);
   --selbg: color-mix(in srgb, var(--ink) 5%, transparent);
   --sep: var(--line);

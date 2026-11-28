@@ -218,17 +218,24 @@
 
 /* Inspector content blocks */
 .hero { display: grid; gap: 10px; margin-bottom: 4px; }
-.photo { width: 100%; aspect-ratio: 16 / 10; border-radius: 4px; }
-.photo svg { width: 22%; height: 22%; }
-.photo:has(img) {
+.photo {
+  position: relative;
+  width: 100%;
   aspect-ratio: 16 / 10;
   max-height: 260px;
+  border-radius: 4px;
+}
+.photo svg { width: 22%; height: 22%; }
+.photo:has(img) {
   border: 1px solid var(--hair);
 }
 .photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center;
 }
 .photo.zoomable { cursor: zoom-in; }
 .hero h2 { font-size: 16px; line-height: 1.3; }
@@ -287,13 +294,16 @@
 .specg div:last-child:nth-child(odd) { grid-column: span 2; }
 
 .pinimg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--raised);
   overflow: hidden;
   margin-bottom: 8px;
 }
-.pinimg img, .pinimg svg { display: block; width: 100%; height: auto; }
+.pinimg img, .pinimg svg { display: block; width: 100%; height: auto; margin: 0 auto; object-position: center; }
 .pinimg.zoomable { cursor: zoom-in; }
 .pinimg.empty {
   height: 96px;

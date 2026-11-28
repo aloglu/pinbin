@@ -236,3 +236,9 @@
   .sth span:last-child, .str span:last-child { display: none; }
   .storage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+  .ren input { width: 92px; height: 34px; }
+  .ren .btn { height: 34px; }
+  .str .inu input { padding: 0 8px; }
+  .str .inu em { padding: 0 8px; }
+}
