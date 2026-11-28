@@ -247,6 +247,38 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
         self.assertIn(".read_u16()", gen["code"])
         self.assertTrue(gen["analysis"]["ok"])
 
+    def test_xiao_esp32c3_pin_aliases_and_validation(self) -> None:
+        proj = {
+            "id": "p-xiao",
+            "name": "XIAO Watch",
+            "code_language": "",
+            "code_source": "",
+            "items": [
+                {
+                    "ref": "mcu",
+                    "role": "mcu",
+                    "name": "Seeed Studio XIAO ESP32-C3",
+                    "category": "Microcontrollers",
+                    "electrical_facts": {"logic": "v33", "io": 3.3, "strap": ["GPIO2", "GPIO8", "GPIO9"], "wake": ["GPIO2", "GPIO3", "GPIO4", "GPIO5"]},
+                },
+                {"ref": "oled", "role": "periph", "name": "1.3\" SH1106 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C"}},
+                {"ref": "btn", "role": "periph", "name": "6x6 Tactile Button", "category": "Prototyping"},
+            ],
+            "nets": [
+                {"id": "n-sda", "name": "I2C SDA", "kind": "i2c", "conns": [["mcu", "D4"], ["oled", "SDA"]]},
+                {"id": "n-scl", "name": "I2C SCL", "kind": "i2c", "conns": [["mcu", "D5"], ["oled", "SCL"]]},
+                {"id": "n-btn", "name": "Wake Button", "kind": "sig", "wake": True, "conns": [["mcu", "D1"], ["btn", "OUT"]]},
+            ],
+        }
+        summary = build_wiring_summary(proj)
+        self.assertEqual(summary["board_family"], "xiao_c3")
+        # D4 -> GPIO6, D5 -> GPIO7, D1 -> GPIO3 (NOT SuperMini GPIO4/5/1!)
+        self.assertEqual([p["pin"] for p in summary["wired_pins"]], ["GPIO6", "GPIO7", "GPIO3"])
+        gen = generate_starter_code(proj, language="arduino")
+        self.assertTrue(gen["analysis"]["ok"])
+        self.assertEqual(gen["analysis"]["matched_pin_count"], 3)
+        self.assertEqual(gen["analysis"]["danger_count"], 0)
+
 
 class WokwiExportTests(unittest.TestCase):
     def test_esp32_wokwi_diagram_and_auto_ground(self) -> None:

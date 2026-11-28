@@ -297,27 +297,43 @@ function layoutProject(proj, { showGnd = true } = {}) {
     else commonGndNets.push(n);
   });
 
-  // Detect which power-column boxes need a side-pin row below their header (left B- / right OUT- / right bat exit to MCU)
-  const powerHasSidePin = new Set();
-  powerIsoGndNets.forEach((n) => n.conns.forEach(([r]) => powerHasSidePin.add(r)));
-  commonGndNets.forEach((n) =>
+  // Count left/right side pins per power-column box so multiple side pins stack cleanly without overlap
+  const powerLeftCount = {};
+  const powerRightCount = {};
+  const powerRightGndSeen = new Set();
+  powerIsoGndNets.forEach((n) => {
+    const seen = new Set();
     n.conns.forEach(([r]) => {
-      if (powerSet.has(r)) powerHasSidePin.add(r);
-    })
-  );
+      if (powerSet.has(r) && !seen.has(r)) {
+        seen.add(r);
+        powerLeftCount[r] = (powerLeftCount[r] || 0) + 1;
+      }
+    });
+  });
   batNets.forEach((n) => {
     n.conns.forEach(([r], i) => {
       if (powerSet.has(r) && n.conns[i + 1] && n.conns[i + 1][0] === mcuRef) {
-        powerHasSidePin.add(r);
+        powerRightCount[r] = (powerRightCount[r] || 0) + 1;
+      }
+    });
+  });
+  commonGndNets.forEach((n) => {
+    n.conns.forEach(([r]) => {
+      if (powerSet.has(r) && !powerRightGndSeen.has(r)) {
+        powerRightGndSeen.add(r);
+        powerRightCount[r] = (powerRightCount[r] || 0) + 1;
       }
     });
   });
 
-  // Power column (compact height when no side pins; extra pin row below header when side pins exist)
+  // Power column (compact height when no side pins; stack side pins cleanly when 1+ exist)
+  const powerNextSideIdx = {};
   let pwrY = TOP;
   power.forEach((r) => {
-    const h = powerHasSidePin.has(r) ? HEAD_H + 26 : HEAD_H + 6;
+    const sideRows = Math.max(powerLeftCount[r] || 0, powerRightCount[r] || 0);
+    const h = sideRows > 0 ? HEAD_H + 10 + sideRows * PIN_STEP + 4 : HEAD_H + 6;
     N[r] = { x: PWR_X, y: pwrY, w: PWR_W, h, pins: [] };
+    powerNextSideIdx[r] = { l: 0, r: 0 };
     pwrY += h + 38;
   });
 
@@ -479,11 +495,15 @@ function layoutProject(proj, { showGnd = true } = {}) {
       const first = !last || last.r !== r;
       const isTop = first && i > 0;
       const nextIsMcu = n.conns[i + 1] && n.conns[i + 1][0] === mcuRef;
-      const pt = isTop
-        ? { x: node.x + node.w / 2, y: node.y, side: 't' }
-        : nextIsMcu
-        ? { x: node.x + node.w, y: node.y + HEAD_H + 14, side: 'r' }
-        : { x: node.x + node.w / 2, y: node.y + node.h, side: 'b' };
+      let pt;
+      if (isTop) {
+        pt = { x: node.x + node.w / 2, y: node.y, side: 't' };
+      } else if (nextIsMcu) {
+        const slot = powerNextSideIdx[r] ? powerNextSideIdx[r].r++ : 0;
+        pt = { x: node.x + node.w, y: node.y + HEAD_H + 14 + slot * PIN_STEP, side: 'r' };
+      } else {
+        pt = { x: node.x + node.w / 2, y: node.y + node.h, side: 'b' };
+      }
       node.pins.push({ pin: pin || '', net: n.id, ...pt });
       if (last && last.r !== r) paths.push(`M${last.x} ${last.y} V${pt.y}`);
       last = { r, ...pt };
@@ -528,7 +548,8 @@ function layoutProject(proj, { showGnd = true } = {}) {
     const gx = 20 - i * 8;
     const pts = valid.map(([r, pin]) => {
       const b = N[r];
-      const pt = { x: b.x, y: b.y + HEAD_H + 14, side: 'l' };
+      const slot = powerNextSideIdx[r] ? powerNextSideIdx[r].l++ : 0;
+      const pt = { x: b.x, y: b.y + HEAD_H + 14 + slot * PIN_STEP, side: 'l' };
       b.pins.push({ pin: pin || '−', net: n.id, ...pt });
       return pt;
     });
@@ -582,15 +603,20 @@ function layoutProject(proj, { showGnd = true } = {}) {
         paths.push(`M${mcuGndX} ${mcuGndY} V${busY}`);
       }
 
-      // Route power-column ground exit (e.g. Charger OUT-) out its right side into the dedicated open channel so it NEVER cuts behind lower boxes
+      // Route power-column ground exit (e.g. Charger OUT- or Boost GND) out its right side into the dedicated open channel so it NEVER cuts behind lower boxes
       const pwrTargets = conns.filter(([r]) => powerSet.has(r));
       pwrTargets.forEach(([r, pin]) => {
         const b = N[r];
         const px = b.x + b.w;
-        const py = b.y + HEAD_H + 14;
+        let py;
         if (!addedPowerGndPin.has(r)) {
+          const slot = powerNextSideIdx[r] ? powerNextSideIdx[r].r++ : 0;
+          py = b.y + HEAD_H + 14 + slot * PIN_STEP;
           b.pins.push({ pin: pin || 'OUT-', net: n.id, x: px, y: py, side: 'r' });
           addedPowerGndPin.add(r);
+        } else {
+          const existing = b.pins.find((p) => p.side === 'r' && p.pin === (pin || 'OUT-'));
+          py = existing ? existing.y : b.y + HEAD_H + 14;
         }
         paths.push(`M${px} ${py} H${pwrOutLaneX} V${busY} H${mcuGndX}`);
       });

@@ -296,6 +296,24 @@ class FeatureTests(unittest.TestCase):
         self.assertNotIn("prog resistor", w2, "RTC note about coin-cell charging must not trigger TP4056 charger warning")
         self.assertNotIn("explicit ground nets", w2, "Explicit kind='gnd' net must satisfy ground invariant")
 
+        # Regression test: a 5V boost converter in the battery chain must NOT trigger Li-Po headroom warning
+        boost_proj = {
+            "name": "Boosted Sensor",
+            "items": [
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"logic": "v33", "ma": 80}},
+                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {"mah": 500, "vout": 3.7}},
+                {"ref": "boost", "role": "power", "name": "5V Step-Up Boost Module", "electrical_facts": {"vout": 5.0, "ma": 200}},
+            ],
+            "nets": [
+                {"id": "n_gnd", "name": "Common GND", "kind": "gnd", "conns": [["bat", "-"], ["boost", "GND"], ["mcu", "GND"]]},
+                {"id": "n_bat", "name": "Boosted 5V", "kind": "bat", "conns": [["bat", "+"], ["boost", "VIN"], ["boost", "VOUT"], ["mcu", "5V"]]},
+            ],
+            "checks": [{"severity": "check", "title": "Verify boost output is 5.0 V before connecting MCU", "body": ""}],
+        }
+        r3 = _audit_project_wiring(boost_proj)
+        self.assertEqual(r3["status"], "ok")
+        self.assertNotIn("headroom risk", "\n".join(r3["warnings"]).lower())
+
 
 if __name__ == "__main__":
     unittest.main()

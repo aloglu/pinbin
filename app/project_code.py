@@ -12,6 +12,39 @@ CODE_LANGUAGES = ("arduino", "micropython")
 MAX_CODE_CHARS = 200_000
 
 BOARD_SPECS: dict[str, dict[str, Any]] = {
+    "xiao_c3": {
+        "title": "Seeed Studio XIAO ESP32-C3",
+        "prefix": "GPIO",
+        "default_language": "arduino",
+        "supports_micropython": True,
+        "valid_pins": {
+            "5V", "GND", "3V3", "BAT+", "BAT-",
+            "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10",
+            "GPIO2", "GPIO3", "GPIO4", "GPIO5", "GPIO6", "GPIO7",
+            "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21",
+        },
+        "gpio_nums": {2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21},
+        "input_only": set(),
+        "strap": {"GPIO2", "GPIO8", "GPIO9"},
+        "serial": set(),
+        "adc": {"GPIO2", "GPIO3", "GPIO4", "GPIO5"},
+        "default_i2c": ("GPIO6", "GPIO7"),
+        "default_spi": ("GPIO8", "GPIO9", "GPIO10"),
+        "builtin_led": "GPIO10",
+        "aliases": {
+            "D0": "GPIO2", "A0": "GPIO2",
+            "D1": "GPIO3", "A1": "GPIO3",
+            "D2": "GPIO4", "A2": "GPIO4",
+            "D3": "GPIO5", "A3": "GPIO5",
+            "D4": "GPIO6", "SDA": "GPIO6",
+            "D5": "GPIO7", "SCL": "GPIO7",
+            "D6": "GPIO21", "TX": "GPIO21",
+            "D7": "GPIO20", "RX": "GPIO20",
+            "D8": "GPIO8", "SCK": "GPIO8",
+            "D9": "GPIO9", "MISO": "GPIO9",
+            "D10": "GPIO10", "MOSI": "GPIO10",
+        },
+    },
     "c3": {
         "title": "ESP32-C3 SuperMini",
         "prefix": "GPIO",
@@ -113,7 +146,9 @@ POWER_PIN_NAMES = {
 
 def detect_board_family(name: str) -> str:
     low = (name or "").lower()
-    if "esp32-c3" in low or "esp32 c3" in low:
+    if "xiao" in low and ("esp32-c3" in low or "esp32 c3" in low or "esp32c3" in low):
+        return "xiao_c3"
+    if "esp32-c3" in low or "esp32 c3" in low or "esp32c3" in low:
         return "c3"
     if "esp32" in low or "esp-32" in low:
         return "esp32"
@@ -177,7 +212,7 @@ def normalize_pin_name(raw_token: str, board_family: str) -> str | None:
             return f"D{num}"
         if board_family == "pico":
             return f"GP{num}"
-        if board_family in ("esp32", "c3"):
+        if board_family in ("esp32", "c3", "xiao_c3"):
             return f"GPIO{num}"
         return f"GPIO{num}"
 
@@ -194,7 +229,7 @@ def normalize_pin_name(raw_token: str, board_family: str) -> str | None:
             if pref == "A" and num in (0, 1, 2):
                 return f"GP{26 + num}"
             return f"GP{num}"
-        if board_family in ("esp32", "c3"):
+        if board_family in ("esp32", "c3", "xiao_c3"):
             if pref in ("GPIO", "GP", "D"):
                 return f"GPIO{num}"
             return tok
@@ -1008,12 +1043,12 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
         if i2c_sda and i2c_scl:
             if i2c_devices:
                 lines.append(f"  // I2C devices: {', '.join(i2c_devices)}")
-            if board_family in ("esp32", "c3"):
+            if board_family in ("esp32", "c3", "xiao_c3"):
                 lines.append(f"  Wire.begin({i2c_sda[0]}, {i2c_scl[0]});")
             else:
                 lines.append("  Wire.begin();")
         if has_spi:
-            if board_family in ("esp32", "c3") and spi_sck and spi_mosi:
+            if board_family in ("esp32", "c3", "xiao_c3") and spi_sck and spi_mosi:
                 miso_arg = spi_miso[0] if spi_miso else "-1"
                 cs_arg = spi_cs[0][0] if spi_cs else "-1"
                 lines.append(f"  SPI.begin({spi_sck[0]}, {miso_arg}, {spi_mosi[0]}, {cs_arg});")

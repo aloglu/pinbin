@@ -33,6 +33,14 @@ WOKWI_BOARDS: dict[str, dict[str, Any]] = {
         "new_url_arduino": "https://wokwi.com/projects/new/esp32",
         "new_url_micropython": "https://wokwi.com/projects/new/micropython-esp32",
     },
+    "xiao_c3": {
+        "type": "board-esp32-c3-devkitm-1",
+        "gnd_pin": "GND.1",
+        "v33_pin": "3V3",
+        "v5_pin": "5V",
+        "new_url_arduino": "https://wokwi.com/projects/new/esp32-c3",
+        "new_url_micropython": "https://wokwi.com/projects/new/micropython-esp32",
+    },
     "c3": {
         "type": "board-esp32-c3-devkitm-1",
         "gnd_pin": "GND.1",

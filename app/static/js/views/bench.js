@@ -14,6 +14,29 @@ const PK = {
 };
 
 const BUILTIN_BOARDS = {
+  xiao_c3: {
+    title: 'Seeed Studio XIAO ESP32-C3',
+    chip: 'ESP32-C3',
+    usb: 'top',
+    L: [
+      ['D0', 'strap', 'GPIO2 · ADC1. Can wake from deep sleep. Strapping pin: keep free at power-on.', 'GPIO2'],
+      ['D1', 'io', 'GPIO3 · ADC1. Can wake from deep sleep. Safe for wake button.', 'GPIO3'],
+      ['D2', 'io', 'GPIO4 · ADC1. Can wake from deep sleep.', 'GPIO4'],
+      ['D3', 'io', 'GPIO5 · ADC2 (avoid ADC with Wi-Fi on). Can wake from deep sleep.', 'GPIO5'],
+      ['D4', 'io', 'GPIO6 · Default I2C SDA. Safe non-strapping pin.', 'GPIO6'],
+      ['D5', 'io', 'GPIO7 · Default I2C SCL. Safe non-strapping pin.', 'GPIO7'],
+      ['D6', 'io', 'GPIO21 · UART0 TX. General I/O.', 'GPIO21'],
+    ],
+    R: [
+      ['5V', 'pwr', 'USB 5 V output (or 5 V input). Back pads BAT+ / BAT- take a 3.7 V Li-Po battery.'],
+      ['GND', 'gnd', 'Common ground.'],
+      ['3V3', 'v33', 'Regulated 3.3 V output from the onboard regulator (~500 mA max).'],
+      ['D10', 'io', 'GPIO10 · SPI MOSI. General I/O.', 'GPIO10'],
+      ['D9', 'strap', 'GPIO9 · SPI MISO. BOOT button. Strapping pin.', 'GPIO9'],
+      ['D8', 'strap', 'GPIO8 · SPI SCK. Strapping pin.', 'GPIO8'],
+      ['D7', 'io', 'GPIO20 · UART0 RX. General I/O.', 'GPIO20'],
+    ],
+  },
   c3: {
     title: 'ESP32-C3 SuperMini',
     chip: 'ESP32-C3',
@@ -167,7 +190,8 @@ const BUILTIN_BOARDS = {
 
 export function matchBuiltinBoard(name) {
   const low = String(name || '').toLowerCase();
-  if (low.includes('esp32-c3') || low.includes('esp32 c3')) return 'c3';
+  if (low.includes('xiao') && (low.includes('esp32-c3') || low.includes('esp32 c3') || low.includes('esp32c3'))) return 'xiao_c3';
+  if (low.includes('esp32-c3') || low.includes('esp32 c3') || low.includes('esp32c3')) return 'c3';
   if ((low.includes('esp32') || low.includes('esp-32')) && !low.includes('s3') && !low.includes('mini')) return 'esp32';
   if (low.includes('pico') || low.includes('rp2350') || low.includes('rp2040')) return 'pico2';
   if (low.includes('uno') || low.includes('atmega328')) return 'uno';
@@ -183,7 +207,7 @@ export function builtinBoardUsbSide(obj) {
   return 'top';
 }
 
-const BUILTIN_REG_MA = { c3: 500, esp32: 500, pico2: 300, uno: 50 };
+const BUILTIN_REG_MA = { xiao_c3: 500, c3: 500, esp32: 500, pico2: 300, uno: 50 };
 
 export function builtinBoardRegMa(obj) {
   const explicit = Number(obj?.electrical_facts?.reg_ma ?? obj?.facts?.reg_ma);
@@ -226,21 +250,24 @@ export function renderMiniBoardPinout(boardObj, highlightPinRaw = '') {
   const H = boardY + boardH + (top ? 14 : 34);
   const chipY = Math.round(boardY + (boardH - 46) / 2);
 
-  const renderPin = (side, i, [nm, kind]) => {
+  const renderPin = (side, i, [nm, kind, _desc, alias]) => {
     const y = boardY + 15 + i * rowStep;
     const x = side === 'L' ? 128 : 252;
     const lx = side === 'L' ? 112 : 268;
     const norm = nm.toUpperCase();
+    const aliasNorm = alias ? String(alias).toUpperCase() : '';
     const isHit =
       targetPins.has(norm) ||
+      (aliasNorm && targetPins.has(aliasNorm)) ||
       (norm === '3.3V' && targetPins.has('3V3')) ||
       (norm === '3V3' && targetPins.has('3.3V'));
     const col = PK[kind]?.[0] || 'var(--ink-3)';
     const op = targetPins.size && !isHit ? '0.35' : '1';
+    const shownLabel = alias ? `${nm} (${alias})` : nm;
     return `<g opacity="${op}">
       ${isHit ? `<circle cx="${x}" cy="${y}" r="9.5" fill="none" stroke="${col}" stroke-width="2" opacity="0.45"/>` : ''}
       <circle cx="${x}" cy="${y}" r="${isHit ? '6.2' : '4.8'}" fill="${isHit ? col : 'var(--raised)'}" stroke="${col}" stroke-width="${isHit ? '2.2' : '1.6'}"/>
-      <text x="${lx}" y="${y + 3.5}" text-anchor="${side === 'L' ? 'end' : 'start'}" class="mpin-lbl${isHit ? ' hit' : ''}">${esc(nm)}</text>
+      <text x="${lx}" y="${y + 3.5}" text-anchor="${side === 'L' ? 'end' : 'start'}" class="mpin-lbl${isHit ? ' hit' : ''}">${esc(shownLabel)}</text>
     </g>`;
   };
 
@@ -384,17 +411,7 @@ function projectPinUsageForBoard(boardKey) {
     for (const net of pr.nets || []) {
       const mConn = (net.conns || []).find(([r]) => r === mcu.ref);
       if (!mConn || !mConn[1]) continue;
-      // Split composite labels like GPIO4/6/7 or GPIO8/9
-      const rawPin = String(mConn[1]);
-      const pins = [];
-      if (/^GPIO\d+(\/\d+)+$/i.test(rawPin)) {
-        rawPin
-          .slice(4)
-          .split('/')
-          .forEach((num) => pins.push(`GPIO${num}`));
-      } else {
-        pins.push(rawPin);
-      }
+      const pins = expandPinLabelList(mConn[1]);
       pins.forEach((p) => {
         usage[p] = net.name || 'used';
       });
@@ -433,13 +450,13 @@ function renderBoardTool(id, toolDef) {
     const boardY = top ? 50 : 20;
     const boardH = n * 30 + 10;
     const chipY = Math.round(boardY + (boardH - 66) / 2);
-    const pin = (side, i, [nm, k, desc]) => {
+    const pin = (side, i, [nm, k, desc, alias]) => {
       const y = (top ? 70 : 40) + i * 30;
       const x = side === 'L' ? 150 : 330;
       const key = `${id}:${nm}:${side}:${i}`;
       const on = state.bench.pin === key;
       const isMatch = activePinf ? pinCapabilities([nm, k, desc]).has(activePinf) : false;
-      const u = usage[nm] || '';
+      const u = usage[nm.toUpperCase()] || (alias ? usage[String(alias).toUpperCase()] : '') || '';
       const leftEdge = compact ? 52 : -66;
       const rightEdge = compact ? 428 : 546;
       const rx = side === 'L' ? leftEdge : x - 14;

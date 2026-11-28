@@ -74,6 +74,7 @@ from app.project_code import (
     detect_board_family,
     expand_pin_tokens,
     generate_starter_code,
+    normalize_pin_name,
 )
 from app.scraper import ScrapeError, scrape_url
 from app.wokwi import export_wokwi_project
@@ -1302,6 +1303,7 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         uart_roles: list[str] = []
         net_has_lipo = False
         net_has_diode = False
+        net_has_boost = False
         net_feeds_mcu_5v = False
 
         for pair in conns:
@@ -1330,6 +1332,11 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 net_has_lipo = True
             if _AUDIT_DIODE_RE.search(ident):
                 net_has_diode = True
+            vout_val = facts.get("vout")
+            if re.search(r"\b(boost|step[- ]?up|buck[- ]?boost|mt3608|tps61\d+|tps63\d+|sx1308)\b", ident, re.I) or (
+                isinstance(vout_val, (int, float)) and vout_val >= 4.8 and not _is_lipo_item(item)
+            ):
+                net_has_boost = True
             if is_mcu and any(t in ("5V", "VIN", "VBUS") for t in tokens):
                 net_feeds_mcu_5v = True
 
@@ -1352,13 +1359,15 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
             # Pin conflict across different nets on the same board/MCU
             if is_mcu:
                 for tok in tokens:
-                    if tok.startswith(("GPIO", "GP", "D", "A")) and tok not in ("GND", "3V3", "3.3V", "5V", "VIN", "VBUS", "VSYS"):
+                    canon_tok = normalize_pin_name(tok, board_family) if board_family else tok
+                    chk_tok = canon_tok or tok
+                    if chk_tok.startswith(("GPIO", "GP", "D", "A")) and chk_tok not in ("GND", "3V3", "3.3V", "5V", "VIN", "VBUS", "VSYS", "BAT+", "BAT-"):
                         mcu_gpio_on_net.append((item_name, tok))
-                    key = (ref, tok)
+                    key = (ref, chk_tok)
                     if key in seen_on_net:
                         continue
                     seen_on_net.add(key)
-                    if key in pin_owners and tok not in ("GND", "3V3", "3.3V", "5V", "VIN", "VBUS", "VSYS"):
+                    if key in pin_owners and chk_tok not in ("GND", "3V3", "3.3V", "5V", "VIN", "VBUS", "VSYS", "BAT+", "BAT-"):
                         errors.append(
                             f"Pin conflict on {item_name}: '{tok}' is wired to both '{pin_owners[key]}' and '{net_name}'."
                         )
@@ -1377,20 +1386,32 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
             elif re.fullmatch(r"RXD?\d*", p_upper):
                 uart_roles.append("RX")
 
-            # Wake pin verification
+            # Wake pin verification (check raw token and canonical GPIO alias)
             wake_pins = {str(p).upper() for p in (facts.get("wake") or [])}
+            if wake_pins and board_family:
+                wake_pins |= {
+                    p2 for p in list(wake_pins) if (p2 := normalize_pin_name(p, board_family))
+                }
             if net.get("wake") and wake_pins:
                 for tok in tokens:
-                    if tok.startswith(("GPIO", "GP")) and tok not in wake_pins:
+                    canon = normalize_pin_name(tok, board_family) if board_family else tok
+                    if (tok.startswith(("GPIO", "GP", "D", "A")) or (canon and canon.startswith(("GPIO", "GP")))) and (
+                        tok not in wake_pins and (not canon or canon not in wake_pins)
+                    ):
                         errors.append(
                             f"Wake net '{net_name}' uses '{tok}' on {item_name}, which cannot wake it from deep sleep "
                             f"(valid wake pins: {', '.join(sorted(wake_pins))})."
                         )
 
-            # Strapping pin reminder
+            # Strapping pin reminder (check raw token and canonical GPIO alias)
             strap_pins = {str(p).upper() for p in (facts.get("strap") or [])}
+            if strap_pins and board_family:
+                strap_pins |= {
+                    p2 for p in list(strap_pins) if (p2 := normalize_pin_name(p, board_family))
+                }
             for tok in tokens:
-                if tok in strap_pins:
+                canon = normalize_pin_name(tok, board_family) if board_family else tok
+                if tok in strap_pins or (canon and canon in strap_pins):
                     touches_strap = True
                     warnings.append(
                         f"Net '{net_name}' uses strapping pin '{tok}' on {item_name} — verify its power-on boot level or move to a non-strapping GPIO."
@@ -1406,8 +1427,8 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 else:
                     i2c_addrs[addr] = item_name
 
-        # Battery-to-5V headroom / diode voltage drop warning
-        if kind == "bat" and net_feeds_mcu_5v and (net_has_lipo or net_has_diode):
+        # Battery-to-5V headroom / diode voltage drop warning (skip when a 5 V boost/buck-boost regulator is in the chain)
+        if kind == "bat" and net_feeds_mcu_5v and (net_has_lipo or net_has_diode) and not net_has_boost:
             warnings.append(
                 f"Headroom risk on '{net_name}': a single-cell Li-Po (3.0–4.2 V)"
                 + (" plus a diode voltage drop" if net_has_diode else "")
