@@ -217,6 +217,28 @@ export function builtinBoardRegMa(obj) {
   return key && BUILTIN_REG_MA[key] ? BUILTIN_REG_MA[key] : null;
 }
 
+/**
+ * Resolve a board pin label (e.g. "D1" on XIAO ESP32-C3) to all equivalent pin tokens
+ * (e.g. ["D1", "GPIO3"]) using BUILTIN_BOARDS metadata so wake/strap checks match silkscreen labels.
+ */
+export function resolveBoardPinAliases(boardObj, rawPin) {
+  const tokens = expandPinLabelList(rawPin);
+  const label = `${boardObj?.fullName || boardObj?.name || boardObj?.displayName || ''} ${boardObj?.subtitle || ''}`;
+  const key = matchBuiltinBoard(label);
+  const b = key ? BUILTIN_BOARDS[key] : null;
+  if (!b) return tokens;
+  const out = new Set(tokens);
+  const allPins = [...b.L, ...b.R];
+  for (const [nm, _kind, _desc, alias] of allPins) {
+    if (!alias) continue;
+    const nUp = nm.toUpperCase();
+    const aUp = String(alias).toUpperCase();
+    if (out.has(nUp)) out.add(aUp);
+    if (out.has(aUp)) out.add(nUp);
+  }
+  return [...out];
+}
+
 function expandPinLabelList(raw) {
   const s = String(raw || '').trim();
   if (!s) return [];

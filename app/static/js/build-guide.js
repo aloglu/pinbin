@@ -402,11 +402,6 @@ export function buildOutOfScopeReminders(proj) {
   if (hasCharger || hasLipo) {
     out.push({
       sev: 'danger',
-      title: 'Li-Po battery and charger safety',
-      body: 'Match the charger current to your battery size (a default TP4056 charges at 1000 mA, which is too fast for batteries under 1000 mAh—change the PROG resistor first). Keep the power switch OFF while charging, and do not plug in USB and battery power together unless your circuit isolates them.',
-    });
-    out.push({
-      sev: 'danger',
       title: 'Protect the soft battery pouch',
       body: 'Keep sharp header pins away from the battery pouch. Never bend, squeeze, or puncture a Li-Po battery, and cover exposed metal leads before closing a case.',
     });

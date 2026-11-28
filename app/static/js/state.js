@@ -431,6 +431,16 @@ export function svgDataUrl(rawSvg) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
 }
 
+export function safeExternalUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
+  } catch {}
+  return '';
+}
+
 export function plainWarningText(htmlStr) {
   return String(htmlStr || '')
     .replace(/<[^>]+>/g, '')

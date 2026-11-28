@@ -1,6 +1,6 @@
 // Built-in electrical compatibility rules and project readiness helpers.
 import { state, partById, shoppingById, esc, termButton, sevGlyph, parsePriceNumber, money, currencyLabel, appHref } from './state.js';
-import { builtinBoardRegMa } from './views/bench.js';
+import { builtinBoardRegMa, resolveBoardPinAliases } from './views/bench.js';
 
 const boards = () => state.parts.filter((p) => p.category === 'Microcontrollers');
 
@@ -361,9 +361,14 @@ export function runProjectRules(proj) {
           }
         });
 
-      const straps = (mf.strap || []).filter((s) =>
-        mpin.split(/[^\w]/).some((q) => q === s || `GPIO${q}` === s)
-      );
+      const mpinTokens = resolveBoardPinAliases(mcu.src || mcu, mpin);
+      const straps = (mf.strap || []).filter((s) => {
+        const sUp = String(s).toUpperCase();
+        return (
+          mpinTokens.includes(sUp) ||
+          mpin.split(/[^\w]/).some((q) => q.toUpperCase() === sUp || `GPIO${q.toUpperCase()}` === sUp)
+        );
+      });
       if (straps.length) {
         add({
           id: `r-strap-${n.id}`,
@@ -375,7 +380,8 @@ export function runProjectRules(proj) {
       }
 
       if (n.wake && mf.wake && mf.wake.length) {
-        const ok = mf.wake.includes(mpin);
+        const wakeSet = new Set(mf.wake.map((w) => String(w).toUpperCase()));
+        const ok = mpinTokens.some((t) => wakeSet.has(t));
         add({
           id: `r-wake-${n.id}`,
           sev: ok ? 'ok' : 'check',
@@ -420,6 +426,141 @@ export function runProjectRules(proj) {
       }
     }
   }
+
+  // Data-driven Li-Po battery safety rules (computed from electrical_facts: charge_ma, mah, protected, power_path + wiring)
+  const resolvedItems = (proj.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
+  const identOf = (x) => [x.displayName, x.fullName, x.name, x.category].filter(Boolean).join(' ');
+  const isCoinRe = /\b(cr\d{4}|lir\d{4}|coin\s*cell|rtc|ds3231|ds1307|pcf8523)\b/i;
+  const isLipoItem = (x) => {
+    const id = identOf(x);
+    if (isCoinRe.test(id)) return false;
+    const f = x.facts || {};
+    return (
+      /\b(li-?po|li-?ion|18650|lithium|lipo|3\.7\s*v\s*battery|battery\s*pack)\b/i.test(id) ||
+      (Number(f.mah) >= 50 && Number(f.vout) >= 3.2 && Number(f.vout) <= 4.3)
+    );
+  };
+  const isChargerItem = (x) => {
+    const id = identOf(x);
+    if (isCoinRe.test(id)) return false;
+    const f = x.facts || {};
+    return (
+      Number(f.charge_ma) > 0 ||
+      typeof f.power_path === 'boolean' ||
+      /\b(tp4056|charger|bms|powerboost|mcp73831|bq24\d*)\b/i.test(id)
+    );
+  };
+
+  const lipos = resolvedItems.filter(isLipoItem);
+  if (lipos.length) {
+    const bat = lipos[0];
+    const bf = bat.facts || {};
+    const batMah = Number(bf.mah) > 0 ? Number(bf.mah) : null;
+    const chargers = resolvedItems.filter(isChargerItem);
+    const chg = chargers[0] || null;
+    const cf = chg ? chg.facts || {} : {};
+    const batNet = (proj.nets || []).find((n) => n.kind === 'bat' && (n.conns || []).some(([r]) => r === bat.ref));
+    const batOn = { nodes: [bat.ref, ...(chg ? [chg.ref] : [])], ...(batNet ? { nets: [batNet.id] } : {}) };
+
+    // 1. Charge rate (charge_ma vs battery capacity mah)
+    if (chg) {
+      const chargeMa = Number(cf.charge_ma) > 0 ? Number(cf.charge_ma) : null;
+      if (chargeMa && batMah) {
+        const cRate = Math.round((chargeMa / batMah) * 100) / 100;
+        if (chargeMa > batMah) {
+          add({
+            id: 'r-lipo-charge',
+            sev: 'danger',
+            on: batOn,
+            t: `${esc(chg.displayName)} charges at ${chargeMa} mA into ${esc(bat.displayName)} (${batMah} mAh = ${cRate}C), above the 1C limit.`,
+            b: `Lower the charge current to ${batMah} mA or less (or use a higher-capacity battery) before connecting.`,
+          });
+        } else {
+          add({
+            id: 'r-lipo-charge',
+            sev: 'ok',
+            on: batOn,
+            t: `Charge current (${chargeMa} mA into ${batMah} mAh = ${cRate}C) is within the safe 1C limit.`,
+            b: `${esc(chg.displayName)} safely charges ${esc(bat.displayName)}.`,
+          });
+        }
+      } else {
+        add({
+          id: 'r-lipo-charge',
+          sev: 'check',
+          on: batOn,
+          t: `Verify ${esc(chg.displayName)} charge current against ${esc(bat.displayName)}${batMah ? ` (${batMah} mAh)` : ''}.`,
+          b: `Set electrical_facts.charge_ma from the datasheet. Keep charge current at or below 1C${batMah ? ` (${batMah} mA max)` : ''}.`,
+        });
+      }
+    }
+
+    // 2. Over-discharge / short-circuit protection (PCM)
+    const protItem = [...lipos, ...chargers].find((x) => x.facts && x.facts.protected === true);
+    const explicitUnprot = lipos.some((x) => x.facts && x.facts.protected === false);
+    if (protItem) {
+      add({
+        id: 'r-lipo-pcm',
+        sev: 'ok',
+        on: { nodes: [protItem.ref] },
+        t: `Battery protection (PCM) verified on ${esc(protItem.displayName)}.`,
+        b: 'Guards against over-discharge, overcharge, and short circuits.',
+      });
+    } else if (explicitUnprot) {
+      add({
+        id: 'r-lipo-pcm',
+        sev: 'danger',
+        on: batOn,
+        t: `${esc(bat.displayName)} has no built-in protection circuit (PCM).`,
+        b: 'Unprotected Li-Po cells can be damaged or catch fire if shorted or drained too low. Add a protected charger/BMS or switch to a protected cell.',
+      });
+    } else {
+      add({
+        id: 'r-lipo-pcm',
+        sev: 'check',
+        on: batOn,
+        t: `Confirm whether ${esc(bat.displayName)}${chg ? ` or ${esc(chg.displayName)}` : ''} has built-in battery protection (PCM).`,
+        b: 'Check the product specs and set electrical_facts.protected once confirmed.',
+      });
+    }
+
+    // 3. USB / battery power-path isolation + inline series switch behavior (from wiring topology)
+    if (chg) {
+      const seriesSwitch = batNet
+        ? (batNet.conns || [])
+            .map(([r]) => resolveProjectItem(proj, r))
+            .find((x) => x && x.ref !== bat.ref && x.ref !== chg.ref && /\bswitch\b/i.test(identOf(x)))
+        : null;
+      if (cf.power_path === true) {
+        add({
+          id: 'r-lipo-path',
+          sev: 'ok',
+          on: batOn,
+          t: `${esc(chg.displayName)} safely switches between USB and battery power.`,
+          b: seriesSwitch
+            ? `${esc(seriesSwitch.displayName)} is wired in series on the battery line: keep it OFF while wiring, and turn it ON to run on battery or charge over USB.`
+            : 'You can plug in USB while the battery is connected.',
+        });
+      } else if (cf.power_path === false) {
+        add({
+          id: 'r-lipo-path',
+          sev: 'danger',
+          on: batOn,
+          t: `${esc(chg.displayName)} does not isolate USB power from the battery load.`,
+          b: 'Switch the load OFF while charging, and do not plug USB into the controller while the battery is powering it.',
+        });
+      } else {
+        add({
+          id: 'r-lipo-path',
+          sev: 'check',
+          on: batOn,
+          t: `Verify whether ${esc(chg.displayName)} isolates USB power from ${esc(bat.displayName)}.`,
+          b: 'Check the datasheet and set electrical_facts.power_path before plugging in USB while the battery is connected.',
+        });
+      }
+    }
+  }
+
   return out;
 }
 

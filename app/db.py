@@ -891,7 +891,7 @@ def _normalize_electrical_facts(raw: Any) -> dict[str, Any]:
     if glyph and re.match(r"^[a-z0-9_-]+$", glyph):
         clean["glyph"] = glyph
 
-    for num_key, max_val in (("ma", 20000.0), ("reg_ma", 10000.0), ("mah", 100000.0)):
+    for num_key, max_val in (("ma", 20000.0), ("reg_ma", 10000.0), ("mah", 100000.0), ("charge_ma", 10000.0)):
         if raw.get(num_key) not in (None, ""):
             try:
                 nv = float(raw[num_key])
@@ -899,6 +899,10 @@ def _normalize_electrical_facts(raw: Any) -> dict[str, Any]:
                     clean[num_key] = round(nv, 2)
             except (TypeError, ValueError):
                 pass
+
+    for bool_key in ("power_path", "protected"):
+        if isinstance(raw.get(bool_key), bool):
+            clean[bool_key] = raw[bool_key]
 
     return clean
 

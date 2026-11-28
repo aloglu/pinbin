@@ -259,12 +259,62 @@ class FeatureTests(unittest.TestCase):
         self.assertIn("headroom risk", joined_warnings)
         self.assertIn("gpio current risk", joined_warnings)
         self.assertIn("tx to rx", joined_warnings)
-        self.assertIn("prog resistor", joined_warnings)
+        self.assertIn("charge_ma", joined_warnings)
         self.assertIn("cr2032", joined_warnings)
         self.assertIn("pullup", joined_warnings)
         self.assertIn("battery pouch", joined_warnings)
         self.assertIn("explicit ground nets", joined_warnings)
         self.assertIn("unverified electrical_facts", joined_warnings)
+
+        # Data-driven Li-Po charge_ma / protected / power_path rules (zero hardcoded chip names)
+        overcharge_proj = {
+            "name": "Overcharge Test",
+            "items": [
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"logic": "v33", "ma": 80}},
+                {"ref": "bat", "role": "power", "name": "350mAh Li-Po Battery", "electrical_facts": {"vout": 3.7, "mah": 350, "protected": False}},
+                {"ref": "chg", "role": "power", "name": "Generic 1A Charger", "electrical_facts": {"charge_ma": 1000, "power_path": False}},
+            ],
+            "nets": [
+                {"id": "n_gnd", "name": "GND", "kind": "gnd", "conns": [["bat", "-"], ["chg", "B-"], ["mcu", "GND"]]},
+                {"id": "n_bat", "name": "Battery", "kind": "bat", "conns": [["bat", "+"], ["chg", "B+"], ["mcu", "5V"]]},
+            ],
+            "checks": [{"severity": "danger", "title": "Isolate USB while charging", "body": ""}],
+        }
+        r_over = _audit_project_wiring(overcharge_proj)
+        self.assertEqual(r_over["status"], "issues_found")
+        joined_err = "\n".join(r_over["errors"]).lower()
+        self.assertIn("unsafe li-po charge current", joined_err)
+        self.assertIn("unprotected li-po cell", joined_err)
+
+        safe_lipo_proj = {
+            "name": "Safe XIAO Watch",
+            "items": [
+                {
+                    "ref": "mcu",
+                    "role": "mcu",
+                    "category": "Microcontrollers",
+                    "name": "Seeed Studio XIAO ESP32-C3",
+                    "electrical_facts": {"logic": "v33", "ma": 35, "charge_ma": 380, "power_path": True},
+                },
+                {
+                    "ref": "bat",
+                    "role": "power",
+                    "name": "500mAh Li-Po Battery",
+                    "electrical_facts": {"vout": 3.7, "mah": 500, "protected": True},
+                },
+            ],
+            "nets": [
+                {"id": "n_gnd", "name": "BAT-", "kind": "gnd", "conns": [["bat", "-"], ["mcu", "BAT-"]]},
+                {"id": "n_bat", "name": "BAT+", "kind": "bat", "conns": [["bat", "+"], ["mcu", "BAT+"]]},
+            ],
+            "checks": [
+                {"severity": "danger", "title": "Protect the battery pouch with Kapton tape and an enclosure", "body": ""},
+            ],
+        }
+        r_safe = _audit_project_wiring(safe_lipo_proj)
+        self.assertEqual(r_safe["status"], "ok")
+        self.assertEqual(r_safe["errors"], [])
+        self.assertEqual(r_safe["warnings"], [])
 
         # Regression test: an RTC note mentioning "coin-cell charging" must NOT trigger Li-Po charger warnings
         no_charger_proj = {

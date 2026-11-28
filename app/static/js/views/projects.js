@@ -18,6 +18,7 @@ import {
   isGuest,
   appHref,
   plainWarningText,
+  safeExternalUrl,
 } from '../state.js';
 import {
   resolveProjectItem,
@@ -1459,7 +1460,14 @@ export function renderProjectInspector(proj) {
           x.part_id && !guest
             ? `<a class="btn quiet" href="${appHref(`/parts/${encodeURIComponent(x.part_id)}/edit`)}">Edit part</a>`
             : x.shopping_item_id
-            ? `<a class="btn quiet" href="${appHref('/shopping')}">Shopping →</a>`
+            ? (() => {
+                const offers = (x.src && x.src.offers) || [];
+                const selOffer = offers.find((o) => o.is_selected) || offers[0];
+                const extUrl = safeExternalUrl((selOffer && selOffer.url) || x.url || (x.src && x.src.url));
+                return `${
+                  extUrl ? `<a class="btn" href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">Open store ↗</a>` : ''
+                }<a class="btn quiet" href="${appHref('/shopping')}">Shopping →</a>`;
+              })()
             : ''
         }
       </div>

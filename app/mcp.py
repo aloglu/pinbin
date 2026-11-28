@@ -105,7 +105,8 @@ SERVER_INSTRUCTIONS = (
     "the printed silkscreen on their physical module first. "
     "COMPLETE STRUCTURED CIRCUITS (NEVER OMIT GROUND OR SPECS): Represent EVERY electrical path in set_project_wiring, "
     "including explicit kind='gnd' nets for ground return paths (and keep protected charger B- separate from OUT-/common GND). "
-    "Fill in structured electrical_facts (logic, interfaces, vin, io, i2c, out, vout, ma, reg_ma, mah, strap, wake, power) "
+    "Fill in structured electrical_facts (logic, interfaces, vin, io, i2c, out, vout, ma, reg_ma, mah, charge_ma, "
+    "power_path, protected, strap, wake, power) "
     "and care_notes ([{severity: 'danger'|'check'|'info', text}]) on every electrical part so Pinbin's built-in checks "
     "validate voltage, current, polarity, and compatibility structurally instead of guessing from text. "
     "SAFE PHYSICAL BUILD ORDER & PHYSICAL HAZARDS: Never tell a user to connect a battery or USB power first. "
@@ -231,8 +232,9 @@ def _electrical_facts_schema() -> dict[str, Any]:
             "Structured electrical facts used by built-in safety and power-budget checks: "
             "{logic: 'v33'|'v5'|'vboth'|'none', interfaces: ['I2C','SPI',...], vin: [minV, maxV], "
             "io: maxPinV, i2c: '0x3C', out: {'ECHO': 5}, vout: 4.2, ma: typicalOrPeakMa, "
-            "reg_ma: board3v3RegulatorMaxMa, mah: batteryCapacityMah, strap: ['GPIO0'], wake: ['GPIO0'], "
-            "power: {'VIN': [4.5, 12]}, pairs: ['part-id'], glyph: 'mcu'}."
+            "reg_ma: board3v3RegulatorMaxMa, mah: batteryCapacityMah, charge_ma: chargerMaxChargeMa, "
+            "power_path: true|false (isolates USB from battery load), protected: true|false (built-in PCM/BMS), "
+            "strap: ['GPIO0'], wake: ['GPIO0'], power: {'VIN': [4.5, 12]}, pairs: ['part-id'], glyph: 'mcu'}."
         ),
     }
 
@@ -1497,8 +1499,16 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         str(x or "")
         for x in (project.get("name"), project.get("description"), project.get("notes"), " ".join(project.get("tags") or []))
     )
-    has_charger = any(_is_charger_item(it) for it in items)
-    has_lipo = any(_is_lipo_item(it) for it in items)
+    has_charger = any(_is_charger_item(it) or (it.get("electrical_facts") or {}).get("charge_ma") is not None for it in items)
+    lipo_items = [it for it in items if _is_lipo_item(it)]
+    has_lipo = bool(lipo_items)
+    charger_items = [
+        it
+        for it in items
+        if _is_charger_item(it)
+        or (it.get("electrical_facts") or {}).get("charge_ma") is not None
+        or (it.get("electrical_facts") or {}).get("power_path") is not None
+    ]
     has_coin = bool(_AUDIT_COIN_RE.search(all_ident_blob))
     has_button = bool(_AUDIT_BUTTON_RE.search(all_ident_blob))
     has_wearable = bool(_AUDIT_WEARABLE_RE.search(f"{proj_meta_blob} {all_ident_blob}"))
@@ -1507,15 +1517,65 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         warnings.append(
             "Project has battery/5V power or strapping pins but no safety checks yet — call set_project_checks in plain STE."
         )
-    if has_charger and has_lipo:
-        if not any(k in checks_text for k in ("prog", "charge current", "charging current", "resistor", "0.5c", "1000 ma")):
-            warnings.append(
-                "Missing safety check: project has a Li-Po battery and charger — add a plain-STE check to verify/set the charger current (e.g. TP4056 PROG resistor) for this battery's capacity."
+
+    # Data-driven Li-Po safety audits (computed from electrical_facts: charge_ma, mah, protected, power_path)
+    if has_lipo:
+        bat_item = lipo_items[0]
+        bat_name = str(bat_item.get("label") or bat_item.get("name") or bat_item.get("ref"))
+        bat_facts = bat_item.get("electrical_facts") or {}
+        bat_mah = bat_facts.get("mah")
+        prot_true = any((it.get("electrical_facts") or {}).get("protected") is True for it in (*lipo_items, *charger_items))
+        prot_false = any((it.get("electrical_facts") or {}).get("protected") is False for it in lipo_items)
+        if prot_false and not prot_true:
+            errors.append(
+                f"Unprotected Li-Po cell ({bat_name}): neither the battery nor a charger has built-in discharge/short-circuit "
+                "protection (electrical_facts.protected=true). Use a protected cell or protected charger/BMS."
             )
-        if not any(k in checks_text for k in ("b-", "out-", "usb", "switch off", "charging")):
+        elif not prot_true:
             warnings.append(
-                "Missing safety check: add a plain-STE check warning never to bridge charger B- and OUT- and to keep power OFF / isolate battery when plugged into USB."
+                f"Unverified battery protection (PCM) on {bat_name}: verify whether the cell or charger has built-in "
+                "over-discharge/short-circuit protection and set electrical_facts.protected (true/false)."
             )
+
+        if has_charger:
+            chg_item = charger_items[0]
+            chg_name = str(chg_item.get("label") or chg_item.get("name") or chg_item.get("ref"))
+            chg_facts = chg_item.get("electrical_facts") or {}
+            charge_ma = chg_facts.get("charge_ma")
+            power_path = chg_facts.get("power_path")
+
+            if isinstance(charge_ma, (int, float)) and isinstance(bat_mah, (int, float)) and bat_mah > 0:
+                c_rate = round(charge_ma / bat_mah, 2)
+                if charge_ma > bat_mah:
+                    errors.append(
+                        f"Unsafe Li-Po charge current: {chg_name} supplies {charge_ma:g} mA into {bat_name} "
+                        f"({bat_mah:g} mAh = {c_rate}C, above the 1C safe limit). Lower charge current to {bat_mah:g} mA or less."
+                    )
+            else:
+                warnings.append(
+                    f"Unverified Li-Po charge rate: set electrical_facts.charge_ma on {chg_name} and electrical_facts.mah on {bat_name} "
+                    "so Pinbin can verify the charge C-rate."
+                )
+                if not any(k in checks_text for k in ("prog", "charge current", "charging current", "resistor", "0.5c", "1c", "1000 ma")):
+                    warnings.append(
+                        f"Missing safety check: verify {chg_name} charge current is safe for {bat_name}'s capacity."
+                    )
+
+            if power_path is False:
+                if not any(k in checks_text for k in ("b-", "out-", "usb", "switch off", "isolat", "charging")):
+                    warnings.append(
+                        f"Missing safety check: {chg_name} does not isolate USB from battery power (power_path=false) — "
+                        "add a plain-STE check explaining how to keep load/USB isolated while charging."
+                    )
+            elif power_path is None:
+                warnings.append(
+                    f"Unverified USB/battery isolation: set electrical_facts.power_path (true/false) on {chg_name} "
+                    "so Pinbin gives exact charging and switch guidance."
+                )
+                if not any(k in checks_text for k in ("b-", "out-", "usb", "switch off", "isolat", "charging")):
+                    warnings.append(
+                        "Missing safety check: add a plain-STE check covering USB/battery isolation and charger ground separation (if applicable)."
+                    )
     if has_coin and not any(k in checks_text for k in ("cr2032", "coin", "charging circuit", "trickle", "non-rechargeable")):
         warnings.append(
             "Missing safety check: project includes an RTC/coin cell — add a plain-STE check to verify/disable any onboard coin-cell charging circuit before installing a non-rechargeable CR2032."

@@ -20,6 +20,7 @@ import {
   appHref,
   apiUrl,
   svgDataUrl,
+  safeExternalUrl,
 } from './state.js';
 import { computeRelations, relHtml, careHtml, glossaryTermsFor, warningsOfProject, reservedStockOfPart } from './rules.js';
 import { matchBuiltinBoard } from './views/bench.js';
@@ -84,6 +85,9 @@ export function renderPartInspector(id) {
     f.ma && ['Current draw', `${f.ma} mA`],
     f.reg_ma && ['3.3 V limit', `${f.reg_ma} mA`],
     f.mah && ['Capacity', `${f.mah} mAh`],
+    f.charge_ma && ['Charge rate', `${f.charge_ma} mA`],
+    typeof f.power_path === 'boolean' && ['USB / Bat isolation', f.power_path ? 'Built-in power path' : 'None (isolate manually)'],
+    typeof f.protected === 'boolean' && ['Battery PCM', f.protected ? 'Protected' : 'Unprotected'],
     f.out && Object.keys(f.out).length && [
       'Signal out',
       Object.entries(f.out)
@@ -287,17 +291,33 @@ export function renderShoppingInspector(id) {
         ? `<div class="sec">
             <h3>Stores <span class="cnt">${offers.length}</span></h3>
             ${offers
-              .map(
-                (o, i) =>
-                  `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:${
-                    i ? '1px solid var(--hair)' : '0'
-                  }"><span>${esc(storeDisplayName(o.retailer || o.url))}${
-                    o.is_selected ? ' <span class="tag">chosen</span>' : ''
-                  }</span><span style="display:flex;gap:8px;align-items:center"><span class="mono">${esc(o.price || '—')}</span>${
-                    o.is_selected || guest ? '' : `<button class="btn" type="button" data-pick="${esc(it.id)}:${esc(o.id)}">Use</button>`
-                  }</span></div>`
-              )
+              .map((o, i) => {
+                const storeLabel = storeDisplayName(o.retailer || o.url);
+                const href = safeExternalUrl(o.url);
+                const stockBadge =
+                  o.in_stock === 'out_of_stock'
+                    ? ' <span class="tag" style="color:var(--danger)">out of stock</span>'
+                    : '';
+                return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:${
+                  i ? '1px solid var(--hair)' : '0'
+                }"><span>${
+                  href
+                    ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(storeLabel)} ↗</a>`
+                    : esc(storeLabel)
+                }${o.is_selected ? ' <span class="tag">chosen</span>' : ''}${stockBadge}</span><span style="display:flex;gap:8px;align-items:center"><span class="mono">${esc(
+                  o.price || '—'
+                )}</span>${
+                  o.is_selected || guest ? '' : `<button class="btn" type="button" data-pick="${esc(it.id)}:${esc(o.id)}">Use</button>`
+                }</span></div>`;
+              })
               .join('')}
+          </div>`
+        : safeExternalUrl(it.url)
+        ? `<div class="sec">
+            <h3>Store</h3>
+            <p><a href="${esc(safeExternalUrl(it.url))}" target="_blank" rel="noopener noreferrer">${esc(
+            storeDisplayName(it.retailer || it.url)
+          )} ↗</a></p>
           </div>`
         : ''
     }

@@ -10,6 +10,7 @@ const { state } = await import('../app/static/js/state.js');
 const { orderedBuildNets, buildSafeGuide, describeWireStep, buildFallbackGroundNets, mapNetsForProject } = await import(
   '../app/static/js/build-guide.js'
 );
+const { runProjectRules } = await import('../app/static/js/rules.js');
 const { buildStepsMarkdown, buildStepsSectionSvg } = await import('../app/static/js/build-export.js');
 const { buildPdfBlobFromCanvases } = await import('../app/static/js/map-export.js');
 
@@ -168,6 +169,57 @@ assert.ok(
 assert.ok(fallbackGnd.every((n) => n.kind === 'gnd' && n.suggested === true), 'Fallback GND nets must be kind=gnd and marked suggested');
 assert.ok(mapNetsForProject(rtcNoteProj, { showGnd: true }).some((n) => n.kind === 'gnd'), 'Show GND should include GND nets on Map');
 assert.ok(!mapNetsForProject(rtcNoteProj, { showGnd: false }).some((n) => n.kind === 'gnd'), 'Hide GND should filter GND nets from Map');
+
+// Data-driven Li-Po rules (charge_ma / mah, protected, power_path + series switch, XIAO D1 wake alias)
+const xiaoSafeProj = {
+  id: 'proj-xiao-safe',
+  name: 'XIAO Watch',
+  items: [
+    {
+      ref: 'mcu',
+      role: 'mcu',
+      name: 'Seeed Studio XIAO ESP32-C3',
+      label: 'XIAO ESP32-C3',
+      electrical_facts: { logic: 'v33', io: 3.3, charge_ma: 380, power_path: true, wake: ['GPIO2', 'GPIO3', 'GPIO4', 'GPIO5'] },
+    },
+    {
+      ref: 'bat',
+      role: 'power',
+      name: '500mAh Li-Po Battery',
+      label: '500mAh Li-Po',
+      electrical_facts: { vout: 3.7, mah: 500, protected: true },
+    },
+    { ref: 'sw', role: 'power', name: 'IC205 Slide Switch', label: 'Power Switch', electrical_facts: { logic: 'none' } },
+    { ref: 'btn', role: 'periph', name: '6x6 Push Button', label: 'Wake Button', electrical_facts: { logic: 'v33' } },
+  ],
+  nets: [
+    { id: 'n_bat', name: 'Battery', kind: 'bat', conns: [['bat', '+'], ['sw', 'COM'], ['sw', 'NO'], ['mcu', 'BAT+']] },
+    { id: 'n_btn', name: 'Wake', kind: 'sig', wake: true, conns: [['mcu', 'D1'], ['btn', 'OUT']] },
+  ],
+};
+const xiaoRules = runProjectRules(xiaoSafeProj);
+assert.ok(xiaoRules.some((r) => r.id === 'r-lipo-charge' && r.sev === 'ok' && r.t.includes('0.76C')), 'XIAO 380mA/500mAh should compute 0.76C OK');
+assert.ok(xiaoRules.some((r) => r.id === 'r-lipo-pcm' && r.sev === 'ok'), 'Protected battery should pass PCM rule');
+assert.ok(
+  xiaoRules.some((r) => r.id === 'r-lipo-path' && r.sev === 'ok' && r.b.includes('Power Switch') && r.b.includes('turn it ON')),
+  'Power-path board with series switch must explain switch ON to run/charge'
+);
+assert.ok(xiaoRules.some((r) => r.id === 'r-wake-n_btn' && r.sev === 'ok'), 'XIAO silkscreen D1 must resolve to GPIO3 wake pin');
+
+const unsafeLipoProj = {
+  id: 'proj-lipo-unsafe',
+  name: 'Overcharge Rig',
+  items: [
+    { ref: 'mcu', role: 'mcu', name: 'ESP32-C3 SuperMini', electrical_facts: { logic: 'v33' } },
+    { ref: 'bat', role: 'power', name: '350mAh Li-Po Battery', electrical_facts: { vout: 3.7, mah: 350, protected: false } },
+    { ref: 'chg', role: 'power', name: '1A Li-Po Charger', electrical_facts: { charge_ma: 1000, power_path: false } },
+  ],
+  nets: [{ id: 'n_bat', name: 'Battery', kind: 'bat', conns: [['bat', '+'], ['chg', 'B+'], ['mcu', '5V']] }],
+};
+const unsafeRules = runProjectRules(unsafeLipoProj);
+assert.ok(unsafeRules.some((r) => r.id === 'r-lipo-charge' && r.sev === 'danger' && r.t.includes('2.86C')), '1000mA into 350mAh must trigger danger');
+assert.ok(unsafeRules.some((r) => r.id === 'r-lipo-pcm' && r.sev === 'danger'), 'Unprotected Li-Po must trigger danger');
+assert.ok(unsafeRules.some((r) => r.id === 'r-lipo-path' && r.sev === 'danger'), 'power_path=false must trigger isolation danger');
 console.log('✓ 6-phase safe build ordering, grounding, and novice tips test passed');
 
 // 3. Markdown export test (all 6 phases in exact safe order)
