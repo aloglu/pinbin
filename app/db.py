@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS project_nets (
     rail REAL DEFAULT NULL,
     is_chain INTEGER NOT NULL DEFAULT 0,
     is_wake INTEGER NOT NULL DEFAULT 0,
+    is_wired INTEGER NOT NULL DEFAULT 0,
     connections TEXT NOT NULL DEFAULT '[]',
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
@@ -343,6 +344,7 @@ def init_db(settings: Settings) -> None:
                 ],
             )
             _ensure_cols("project_variants", [("notes", "TEXT DEFAULT ''")])
+            _ensure_cols("project_nets", [("is_wired", "INTEGER NOT NULL DEFAULT 0")])
             _ensure_cols(
                 "project_items",
                 [
@@ -1541,6 +1543,7 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
                 "rail": nd["rail"],
                 "chain": bool(nd.get("is_chain")),
                 "wake": bool(nd.get("is_wake")),
+                "wired": bool(nd.get("is_wired")),
                 "conns": conns if isinstance(conns, list) else [],
                 "sort_order": int(nd.get("sort_order") or 0),
             }
@@ -2063,6 +2066,10 @@ def set_project_nets(db_path: Path, project_id: str, nets: list[dict[str, Any]])
             proj = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
             if not proj:
                 return None
+            prev_wired = {
+                r["id"]: bool(r["is_wired"])
+                for r in conn.execute("SELECT id, is_wired FROM project_nets WHERE project_id = ?", (project_id,)).fetchall()
+            }
             conn.execute("DELETE FROM project_nets WHERE project_id = ?", (project_id,))
             used_ids = {
                 r["id"]
@@ -2091,11 +2098,17 @@ def set_project_nets(db_path: Path, project_id: str, nets: list[dict[str, Any]])
                 if not net_id or net_id in used_ids:
                     net_id = uuid.uuid4().hex
                 used_ids.add(net_id)
+                if "wired" in net:
+                    wired = bool(net.get("wired"))
+                elif "is_wired" in net:
+                    wired = bool(net.get("is_wired"))
+                else:
+                    wired = prev_wired.get(net_id, False)
                 conn.execute(
                     """
                     INSERT INTO project_nets (
-                        id, project_id, name, kind, rail, is_chain, is_wake, connections, sort_order, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        id, project_id, name, kind, rail, is_chain, is_wake, is_wired, connections, sort_order, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         net_id,
@@ -2105,12 +2118,50 @@ def set_project_nets(db_path: Path, project_id: str, nets: list[dict[str, Any]])
                         rail,
                         1 if bool(net.get("chain") or net.get("is_chain")) else 0,
                         1 if bool(net.get("wake") or net.get("is_wake")) else 0,
+                        1 if wired else 0,
                         json.dumps(conns),
                         idx,
                         now,
                         now,
                     ),
                 )
+            conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
+            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            return _hydrate_project(conn, row)
+
+
+def update_project_net_wired(
+    db_path: Path, project_id: str, net_id: str, wired: bool
+) -> dict[str, Any] | None:
+    with db_lock:
+        with get_connection(db_path) as conn:
+            existing = conn.execute(
+                "SELECT id FROM project_nets WHERE id = ? AND project_id = ?",
+                (net_id, project_id),
+            ).fetchone()
+            if not existing:
+                return None
+            now = utc_now_iso()
+            conn.execute(
+                "UPDATE project_nets SET is_wired = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+                (1 if bool(wired) else 0, now, net_id, project_id),
+            )
+            conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
+            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            return _hydrate_project(conn, row)
+
+
+def reset_project_nets_wired(db_path: Path, project_id: str) -> dict[str, Any] | None:
+    with db_lock:
+        with get_connection(db_path) as conn:
+            proj = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+            if not proj:
+                return None
+            now = utc_now_iso()
+            conn.execute(
+                "UPDATE project_nets SET is_wired = 0, updated_at = ? WHERE project_id = ?",
+                (now, project_id),
+            )
             conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
             row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             return _hydrate_project(conn, row)

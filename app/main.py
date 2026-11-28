@@ -63,6 +63,7 @@ from app.db import (
     record_backup_timestamp,
     record_guest_pass_use,
     rename_bin,
+    reset_project_nets_wired,
     rotate_guest_pass_token,
     rotate_mcp_token,
     seed_if_empty,
@@ -77,6 +78,7 @@ from app.db import (
     update_project,
     update_project_check,
     update_project_item,
+    update_project_net_wired,
     update_project_variant,
     update_shopping_item,
     update_shopping_offer,
@@ -295,6 +297,10 @@ class ProjectCheckPatch(BaseModel):
     node_refs: list[str] | None = None
     net_ids: list[str] | None = None
     is_done: bool | None = None
+
+
+class ProjectNetPatch(BaseModel):
+    wired: bool
 
 
 class ProjectCodeUpdate(BaseModel):
@@ -878,6 +884,22 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @application.put("/api/projects/{project_id}/nets")
     async def api_replace_project_nets(project_id: str, payload: ProjectNetsReplace) -> dict[str, Any]:
         updated = set_project_nets(settings.db_path, project_id, payload.nets)
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        return updated
+
+    @application.patch("/api/projects/{project_id}/nets/{net_id}")
+    async def api_patch_project_net(
+        project_id: str, net_id: str, payload: ProjectNetPatch
+    ) -> dict[str, Any]:
+        updated = update_project_net_wired(settings.db_path, project_id, net_id, payload.wired)
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Wire not found")
+        return updated
+
+    @application.post("/api/projects/{project_id}/nets/reset-wired")
+    async def api_reset_project_nets_wired(project_id: str) -> dict[str, Any]:
+        updated = reset_project_nets_wired(settings.db_path, project_id)
         if updated is None:
             raise HTTPException(status_code=404, detail="Project not found")
         return updated

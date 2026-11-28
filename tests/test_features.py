@@ -150,6 +150,76 @@ class FeatureTests(unittest.TestCase):
             self.assertFalse(is_image_referenced(self.settings.db_path, img_name))
             self.assertFalse(img_file.exists(), "Unreferenced image should be removed after last owner is deleted")
 
+    def test_project_net_wired_progress_and_preservation(self) -> None:
+        from app.db import create_project, set_project_nets
+
+        proj = create_project(self.settings.db_path, {"name": "Desk Clock"})
+        p1 = create_part(self.settings.db_path, {"name": "ESP32-S3", "category": "Microcontrollers"})
+        p2 = create_part(self.settings.db_path, {"name": "OLED", "category": "Displays"})
+        app = create_app(self.settings)
+
+        with TestClient(app) as client:
+            r1 = client.post(
+                f"/api/projects/{proj['id']}/items",
+                json={"part_id": p1["id"], "ref": "mcu", "role": "mcu"},
+                headers={"Sec-Fetch-Site": "same-origin"},
+            )
+            self.assertEqual(r1.status_code, 201)
+            r2 = client.post(
+                f"/api/projects/{proj['id']}/items",
+                json={"part_id": p2["id"], "ref": "oled", "role": "periph"},
+                headers={"Sec-Fetch-Site": "same-origin"},
+            )
+            self.assertEqual(r2.status_code, 201)
+
+            updated = set_project_nets(
+                self.settings.db_path,
+                proj["id"],
+                [
+                    {"id": "net_i2c", "name": "I2C bus", "kind": "i2c", "conns": [["mcu", "GPIO8"], ["oled", "SDA"]]},
+                    {"id": "net_3v3", "name": "3.3V power", "kind": "v33", "rail": 3.3, "conns": [["mcu", "3V3"], ["oled", "VCC"]]},
+                ],
+            )
+            self.assertIsNotNone(updated)
+            self.assertEqual([n["wired"] for n in updated["nets"]], [False, False])
+
+            # Mark one wire as wired via PATCH
+            r_patch = client.patch(
+                f"/api/projects/{proj['id']}/nets/net_i2c",
+                json={"wired": True},
+                headers={"Sec-Fetch-Site": "same-origin"},
+            )
+            self.assertEqual(r_patch.status_code, 200)
+            by_id = {n["id"]: n["wired"] for n in r_patch.json()["nets"]}
+            self.assertEqual(by_id, {"net_i2c": True, "net_3v3": False})
+
+            # Replacing nets without explicit wired flags preserves previous wired state by id
+            preserved = set_project_nets(
+                self.settings.db_path,
+                proj["id"],
+                [
+                    {"id": "net_i2c", "name": "I2C bus renamed", "kind": "i2c", "conns": [["mcu", "GPIO8"], ["oled", "SDA"]]},
+                    {"id": "net_3v3", "name": "3.3V power", "kind": "v33", "rail": 3.3, "conns": [["mcu", "3V3"], ["oled", "VCC"]]},
+                ],
+            )
+            self.assertEqual({n["id"]: n["wired"] for n in preserved["nets"]}, {"net_i2c": True, "net_3v3": False})
+
+            # Reset all wired flags cleanly
+            r_reset = client.post(
+                f"/api/projects/{proj['id']}/nets/reset-wired",
+                headers={"Sec-Fetch-Site": "same-origin"},
+            )
+            self.assertEqual(r_reset.status_code, 200)
+            self.assertEqual({n["id"]: n["wired"] for n in r_reset.json()["nets"]}, {"net_i2c": False, "net_3v3": False})
+
+            # Unknown wire id returns 404
+            r_missing = client.patch(
+                f"/api/projects/{proj['id']}/nets/does_not_exist",
+                json={"wired": True},
+                headers={"Sec-Fetch-Site": "same-origin"},
+            )
+            self.assertEqual(r_missing.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

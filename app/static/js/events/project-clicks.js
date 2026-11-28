@@ -26,12 +26,61 @@ import {
   jumpToCodeLine,
   updateCodeLivePanels,
 } from '../views/project-code.js';
+import {
+  toggleBuildMode,
+  selectBuildStep,
+  stepBuildWire,
+  toggleNetWired,
+  resetBuildProgress,
+} from '../views/project-build.js';
 import { exportProjectMap } from '../map-export.js';
 
-export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl }) {
-  // Stop checkbox click inside check-row from opening warn inspector (change event handles toggle)
-  if (tgt.matches('input[data-done]')) {
+export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection }) {
+  // Stop checkbox clicks from triggering parent row / warn inspector clicks (change event handles toggle)
+  if (tgt.matches('input[data-done], input[data-wire-check]')) {
     e.stopPropagation();
+    return true;
+  }
+
+  // Physical build checklist actions
+  const syncProject = (pid) => {
+    if (!updateProjectSelection || !updateProjectSelection(pid, false)) applyMapFocus(pid);
+  };
+  const buildToggle = tgt.closest('[data-build-toggle]');
+  if (buildToggle) {
+    if (isGuest()) return true;
+    toggleBuildMode(buildToggle.dataset.buildToggle, render, syncProject);
+    return true;
+  }
+  const buildStep = tgt.closest('[data-build-step]');
+  if (buildStep) {
+    const [pid, delta] = buildStep.dataset.buildStep.split('|');
+    stepBuildWire(pid, Number(delta), render, syncProject);
+    return true;
+  }
+  const buildMark = tgt.closest('[data-build-mark]');
+  if (buildMark) {
+    if (isGuest()) return true;
+    const [pid, nid] = buildMark.dataset.buildMark.split('|');
+    const proj = projectById(pid);
+    const net = (proj?.nets || []).find((n) => n.id === nid);
+    if (net) {
+      toggleNetWired(pid, nid, !net.wired, render, syncProject, { advance: !net.wired });
+    }
+    return true;
+  }
+  const buildPick = tgt.closest('[data-build-pick]');
+  if (buildPick) {
+    if (tgt.closest('.brow-chk')) return true;
+    const r = route();
+    const pid = r.startsWith('p-') ? r.slice(2) : null;
+    if (pid) selectBuildStep(pid, buildPick.dataset.buildPick, render, syncProject);
+    return true;
+  }
+  const buildReset = tgt.closest('[data-build-reset]');
+  if (buildReset) {
+    if (isGuest() || buildReset.disabled) return true;
+    resetBuildProgress(buildReset.dataset.buildReset, render, syncProject);
     return true;
   }
 

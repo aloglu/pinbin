@@ -46,6 +46,12 @@ import {
   updateCodeLivePanels,
 } from './views/project-code.js';
 import {
+  isBuildModeActive,
+  getBuildState,
+  syncBuildUiInPlace,
+  toggleNetWired,
+} from './views/project-build.js';
+import {
   renderProjectEditView,
   clearProjectDraft,
   refreshProjectEditBits,
@@ -311,6 +317,11 @@ function updateProjectSelection(pid, swapAnim = false) {
   if (document.getElementById('code-editor')) {
     updateCodeLivePanels(proj);
   }
+  const inBuild = isBuildModeActive(pid) && Boolean(document.getElementById('build-panel-slot'));
+  if (inBuild && state.sel && state.sel.startsWith('net:')) {
+    getBuildState(pid).netId = state.sel.slice(4);
+    syncBuildUiInPlace(pid);
+  }
   document.querySelectorAll('.lrow[data-sel]').forEach((el) => {
     el.classList.toggle('sel', Boolean(state.sel) && el.dataset.sel === state.sel);
   });
@@ -319,7 +330,7 @@ function updateProjectSelection(pid, swapAnim = false) {
     state.sel && (state.sel.startsWith('node:') || state.sel.startsWith('net:') || state.sel.startsWith('warn:'))
   );
   const inCodeView = Boolean(document.getElementById('code-editor'));
-  aside.classList.toggle('open', hasSel && !inCodeView);
+  aside.classList.toggle('open', hasSel && !inCodeView && !inBuild);
   aside.classList.remove('scrolled', 'dragging');
   aside.style.transform = '';
   aside.style.transition = '';
@@ -917,7 +928,7 @@ document.addEventListener('click', (e) => {
   }
 
   // Projects list, wiring map, Code Lab, and live simulator interactions
-  if (handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl })) return;
+  if (handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection })) return;
 
   // Lightbox
   const lbOpen = tgt.closest('[data-lightbox]');
@@ -1411,6 +1422,14 @@ document.addEventListener('change', (e) => {
     if (isGuest()) return;
     const [pid, cid] = e.target.dataset.done.split('|');
     toggleProjectCheck(pid, cid, e.target.checked, render);
+    return;
+  }
+  if (e.target.matches('input[data-wire-check]')) {
+    if (isGuest()) return;
+    const [pid, nid] = e.target.dataset.wireCheck.split('|');
+    toggleNetWired(pid, nid, e.target.checked, render, (p) => {
+      if (!updateProjectSelection(p, false)) applyMapFocus(p);
+    });
     return;
   }
   if (e.target.matches('input[data-ship]')) {

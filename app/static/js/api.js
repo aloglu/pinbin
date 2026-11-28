@@ -61,6 +61,10 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(pid)}/items/${encodeURIComponent(iid)}`, { method: 'DELETE' }),
   replaceProjectNets: (pid, nets) =>
     request(`/api/projects/${encodeURIComponent(pid)}/nets`, jsonOpts('PUT', { nets })),
+  patchProjectNet: (pid, nid, patch) =>
+    request(`/api/projects/${encodeURIComponent(pid)}/nets/${encodeURIComponent(nid)}`, jsonOpts('PATCH', patch)),
+  resetProjectNetsWired: (pid) =>
+    request(`/api/projects/${encodeURIComponent(pid)}/nets/reset-wired`, { method: 'POST' }),
   replaceProjectChecks: (pid, checks) =>
     request(`/api/projects/${encodeURIComponent(pid)}/checks`, jsonOpts('PUT', { checks })),
   patchProjectCheck: (pid, cid, patch) =>

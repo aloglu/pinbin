@@ -136,6 +136,7 @@ export const state = {
   ptab: 'active',     // 'active' | 'archived'
   tagf: null,         // active tag filter on Projects list
   projView: {},       // { [projectId]: 'map' | 'focus' | 'metro' | 'list' | 'notes' }
+  buildMode: {},      // { [projectId]: { active: boolean, netId: string | null } }
   focusRef: {},       // { [projectId]: ref }
   trail: {},          // { [projectId]: [ref, ...] }
   shopOpt: { open: false, mode: 'fewest_orders', loading: false, error: '', result: null },

@@ -475,6 +475,51 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.ok(afterStep.simCur, `[${profile.name}] Simulator Step should highlight current line in gutter`);
   assert.equal(afterStep.afterResetExplain, '', `[${profile.name}] Simulator Reset should clear learning bar`);
 
+  // 4b. Project Map Physical Build Checklist mode (desktop + mobile portrait + landscape)
+  const mapPath = `${projectHref.replace(/\/+$/, '')}/map`;
+  await openRoute(cdp, mapPath, '#mapwrap');
+  await assertNoHorizontalOverflow(cdp, `${profile.name}/map`);
+  const buildCheck = await cdp.evaluate(`
+    const toggleBtn = document.querySelector('[data-build-toggle]');
+    if (!toggleBtn) return { hasBuild: false };
+    toggleBtn.click();
+    const wrapOn = document.querySelector('#mapwrap')?.classList.contains('build-on') || false;
+    const panel = document.querySelector('#build-panel');
+    const inspOpen = document.querySelector('#insp')?.classList.contains('open') || false;
+    const markBtn = document.querySelector('[data-build-mark]');
+    const markNetId = markBtn ? markBtn.dataset.buildMark.split('|')[1] : '';
+    if (markBtn) markBtn.click();
+    const wiredInSvg = markNetId
+      ? Boolean(document.querySelector(\`#map [data-sel="net:\${CSS.escape(markNetId)}"].wired\`))
+      : false;
+    const titleAfter = document.querySelector('.bcheck-title b')?.textContent || '';
+    const scrollOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+    // Reset & exit build mode so test state stays clean
+    document.querySelector('[data-build-reset]')?.click();
+    document.querySelector('#mapwrap [data-build-toggle]')?.click();
+    const panelGone = !document.querySelector('#build-panel');
+    return {
+      hasBuild: true,
+      wrapOn,
+      hasPanel: Boolean(panel),
+      inspOpen,
+      wiredInSvg,
+      titleAfter,
+      scrollOverflow,
+      panelGone,
+    };
+  `);
+  if (buildCheck.hasBuild) {
+    assert.ok(buildCheck.wrapOn && buildCheck.hasPanel, `[${profile.name}] Build mode should open checklist and mark map`);
+    if (profile.width <= 980) {
+      assert.equal(buildCheck.inspOpen, false, `[${profile.name}] Build mode must not open mobile bottom sheet over Map`);
+    }
+    assert.ok(buildCheck.wiredInSvg, `[${profile.name}] Marking a wire wired should add .wired class on SVG net`);
+    assert.ok(/^1\//.test(buildCheck.titleAfter), `[${profile.name}] Build progress should show 1/N wired, got "${buildCheck.titleAfter}"`);
+    assert.equal(buildCheck.scrollOverflow, false, `[${profile.name}] Build checklist caused horizontal overflow`);
+    assert.ok(buildCheck.panelGone, `[${profile.name}] Exiting Build mode should close checklist cleanly`);
+  }
+
   // 5. Check remaining core screens for zero overflow and touch input font sizes
   for (const [routePath, sel] of [
     ['/shopping', '.pagehead'],

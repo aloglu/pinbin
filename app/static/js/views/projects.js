@@ -28,6 +28,7 @@ import {
 } from '../rules.js';
 import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
+import { isBuildModeActive, wiredProgressOfProject, renderBuildChecklist } from './project-build.js';
 
 const STATUS_META = {
   danger: ['var(--danger)', 'Wiring problem'],
@@ -483,7 +484,7 @@ export function buildMapDiagramData(proj) {
               n.rail ? `${n.rail} V` : safeKind === 'bat' ? '3.0–4.2 V' : safeKind.toUpperCase()
             )}</text>`
           : '';
-      return `<g class="net" data-sel="net:${esc(n.id)}">${draw}${g.paths
+      return `<g class="net${n.wired ? ' wired' : ''}" data-sel="net:${esc(n.id)}">${draw}${g.paths
         .map((d) => `<path class="flow" d="${d}"/>`)
         .join('')}${g.paths.map((d) => `<path class="hit" d="${d}"/>`).join('')}${lab}</g>`;
     })
@@ -1361,6 +1362,19 @@ export function renderProjectInspector(proj) {
           })
           .join('')}
       </div>
+      ${
+        guest
+          ? n.wired
+            ? '<div class="sec"><span class="k">physical build</span><span class="tag" style="color:var(--ok)">✓ Wired</span></div>'
+            : ''
+          : `<div class="sec">
+              <span class="k">physical build</span>
+              <label class="wire-check-row">
+                <input class="tick" type="checkbox" data-wire-check="${esc(proj.id)}|${esc(n.id)}" ${n.wired ? 'checked' : ''}>
+                <span>${n.wired ? 'Connected on the bench' : 'Mark wire as connected'}</span>
+              </label>
+            </div>`
+      }
       ${nw.length ? `<div class="sec"><span class="k">on this wire</span>${nw.map((w) => warnBlock(proj, w)).join('')}</div>` : ''}
       <div class="sec"><button class="btn" type="button" data-act="clear">← Whole project</button></div>
     </div></div>`;
@@ -1423,11 +1437,14 @@ export function renderProjectDetailView(pid) {
     ['notes', 'Notes'],
   ];
 
+  const buildOn = v === 'map' && hasNets && isBuildModeActive(pid);
   let body = '';
   if (v === 'map') {
     if (hasNets) {
       const dlIcon = sv('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>');
-      body = `<div class="mapwrap" id="mapwrap">
+      const { done: wiredDone, total: wiredTotal } = wiredProgressOfProject(proj);
+      const buildLabel = wiredDone > 0 ? `Build ${wiredDone}/${wiredTotal}` : 'Build';
+      body = `<div class="mapwrap${buildOn ? ' build-on' : ''}" id="mapwrap">
           <div class="zoom">
             <button class="btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
             <button class="btn" type="button" data-zoom="fit" title="Reset view to fit">Fit</button>
@@ -1435,10 +1452,17 @@ export function renderProjectDetailView(pid) {
             <span class="mapsep" aria-hidden="true"></span>
             <button class="btn" type="button" data-map-export="png" title="Download wiring map as PNG">${dlIcon}PNG</button>
             <button class="btn" type="button" data-map-export="pdf" title="Download wiring map as PDF">${dlIcon}PDF</button>
+            ${
+              guest
+                ? ''
+                : `<span class="mapsep" aria-hidden="true"></span>
+            <button class="btn ${buildOn ? 'ink' : ''}" type="button" data-build-toggle="${esc(pid)}" aria-pressed="${buildOn}" title="Step through wires one by one while wiring on your desk">${esc(buildLabel)}</button>`
+            }
           </div>
           <div class="mapstage" id="mapstage">${renderMapSvg(proj)}</div>
           <div class="maphint" aria-hidden="true">Drag to pan · Ctrl+scroll to zoom</div>
         </div>
+        <div id="build-panel-slot">${buildOn ? renderBuildChecklist(proj) : ''}</div>
         <div class="legend">
           <span><i style="background:var(--bat)"></i>battery</span>
           <span><i style="background:var(--v5)"></i>5 V</span>
@@ -1560,7 +1584,7 @@ export function renderProjectDetailView(pid) {
 
       ${body}
     </div>
-    <aside class="insp ${hasSel && v !== 'code' ? 'open' : ''}" id="insp" aria-label="Project details">${renderProjectInspector(proj)}</aside>
+    <aside class="insp ${hasSel && v !== 'code' && !buildOn ? 'open' : ''}" id="insp" aria-label="Project details">${renderProjectInspector(proj)}</aside>
   </div>`;
 }
 
