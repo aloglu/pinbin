@@ -2,6 +2,7 @@
 import { esc, sevGlyph, toast, isGuest, plainWarningText } from './state.js';
 import { warningsOfProject, resolveProjectItem } from './rules.js';
 import { buildMapDiagramData } from './views/projects.js';
+import { buildStepsSectionSvg, buildStepsSvgCss, buildStepsSheetSvg } from './build-export.js';
 
 const LIGHT_PALETTE = {
   outerBg: '#FFFFFF',
@@ -26,7 +27,7 @@ const LIGHT_PALETTE = {
   sel: '#17181A',
 };
 
-function currentPalette(forceLight) {
+export function currentPalette(forceLight) {
   const cs = getComputedStyle(document.documentElement);
   const g = (k, fb) => (cs.getPropertyValue(k) || '').trim() || fb;
   const sans = g('--sans', "'IBM Plex Sans', 'Segoe UI', Arial, sans-serif");
@@ -78,7 +79,7 @@ function bytesToBase64(bytes) {
   return btoa(bin);
 }
 
-async function getEmbeddedFontCss() {
+export async function getEmbeddedFontCss() {
   const fontKey = document.documentElement.getAttribute('data-font') === 'instrument' ? 'instrument' : 'plex';
   if (fontCssCache.has(fontKey)) return fontCssCache.get(fontKey);
 
@@ -124,7 +125,7 @@ function stripTags(html) {
     .trim();
 }
 
-function wrapLines(text, maxChars, maxLines = 2) {
+export function wrapLines(text, maxChars, maxLines = 2) {
   const words = String(text || '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const lines = [];
@@ -177,7 +178,7 @@ function resolveVars(svgMarkup, pal) {
   return svgMarkup.replace(/var\((--[a-z0-9-]+)\)/gi, (m, k) => map[k] || m);
 }
 
-function slugify(name) {
+export function slugify(name) {
   return (
     String(name || 'project')
       .toLowerCase()
@@ -186,7 +187,7 @@ function slugify(name) {
   );
 }
 
-async function buildStandaloneSheetSvg(proj, { forceLight = false } = {}) {
+async function buildStandaloneSheetSvg(proj, { forceLight = false, includeBuildSteps = false } = {}) {
   const diagram = buildMapDiagramData(proj);
   if (!diagram) return null;
 
@@ -291,6 +292,22 @@ async function buildStandaloneSheetSvg(proj, { forceLight = false } = {}) {
     curY += matLines.length * 16 + 4;
   }
 
+  // Optional physical build steps checklist appended cleanly below the map (used for combined PNG)
+  let stepsSvg = '';
+  if (includeBuildSteps && (proj.nets || []).length) {
+    curY += 12;
+    stepsSvg += `<line x1="${pad}" y1="${curY}" x2="${sheetW - pad}" y2="${curY}" stroke="${pal.hair}" stroke-width="1"/>`;
+    curY += 20;
+    const block = buildStepsSectionSvg(proj, pal, {
+      x: pad,
+      y: curY,
+      width: innerW,
+      showHeading: true,
+    });
+    stepsSvg += `\n  ${block.svg}`;
+    curY += block.height + 6;
+  }
+
   const sheetH = curY + pad - 6;
   const mapOffsetX = pad + Math.round((innerW - diagram.W) / 2);
 
@@ -347,6 +364,7 @@ ${fontCss}
 .map .mk.done circle.b { fill: ${pal.surface}; stroke: ${pal.ok}; stroke-width: 1.8; }
 .map .mk.done text { fill: ${pal.ok}; }
 .map .mk .ring, .map .mk .mhit { display: none; }
+${includeBuildSteps ? buildStepsSvgCss(pal) : ''}
 `;
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -369,12 +387,13 @@ ${fontCss}
   <text class="sh-note" x="${pad}" y="${legendNoteY}">solid outline: owned  ·  dashed outline: to buy  ·  GND not drawn  ·  logical diagram (check Bench for physical pinout)</text>
   ${checksSvg}
   ${matsSvg}
+  ${stepsSvg}
 </svg>`;
 
   return { svg, width: sheetW, height: sheetH, outerBg: pal.outerBg };
 }
 
-function renderSvgToCanvas(svgString, width, height, bgColor) {
+export function renderSvgToCanvas(svgString, width, height, bgColor) {
   return new Promise((resolve, reject) => {
     const scale = Math.max(1.5, Math.min(3, Math.floor(4096 / Math.max(width, height)) || 2));
     const pxW = Math.round(width * scale);
@@ -444,39 +463,42 @@ function pdfEscapeText(str) {
     .replace(/([\\()])/g, '\\$1');
 }
 
-async function buildPdfBlobFromCanvas(canvas, title) {
-  const pxW = canvas.width;
-  const pxH = canvas.height;
-
-  let imgBytes;
-  let imgFilter;
-  if (typeof CompressionStream === 'function') {
-    const rgba = canvas.getContext('2d').getImageData(0, 0, pxW, pxH).data;
-    const rgb = new Uint8Array(pxW * pxH * 3);
-    for (let i = 0, j = 0; i < rgba.length; i += 4) {
-      rgb[j++] = rgba[i];
-      rgb[j++] = rgba[i + 1];
-      rgb[j++] = rgba[i + 2];
+export async function buildPdfBlobFromCanvases(canvases, title) {
+  const pages = [];
+  for (const canvas of canvases) {
+    const pxW = canvas.width;
+    const pxH = canvas.height;
+    let imgBytes;
+    let imgFilter;
+    if (typeof CompressionStream === 'function') {
+      const rgba = canvas.getContext('2d').getImageData(0, 0, pxW, pxH).data;
+      const rgb = new Uint8Array(pxW * pxH * 3);
+      for (let i = 0, j = 0; i < rgba.length; i += 4) {
+        rgb[j++] = rgba[i];
+        rgb[j++] = rgba[i + 1];
+        rgb[j++] = rgba[i + 2];
+      }
+      imgBytes = await compressZlib(rgb);
+      imgFilter = '/FlateDecode';
+    } else {
+      imgBytes = dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.96));
+      imgFilter = '/DCTDecode';
     }
-    imgBytes = await compressZlib(rgb);
-    imgFilter = '/FlateDecode';
-  } else {
-    imgBytes = dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.96));
-    imgFilter = '/DCTDecode';
-  }
 
-  // Fit neatly onto A4 landscape or portrait depending on aspect ratio
-  const landscape = pxW >= pxH;
-  const pageW = landscape ? 841.89 : 595.28;
-  const pageH = landscape ? 595.28 : 841.89;
-  const margin = 24;
-  const maxW = pageW - margin * 2;
-  const maxH = pageH - margin * 2;
-  const ratio = Math.min(maxW / pxW, maxH / pxH);
-  const drawW = pxW * ratio;
-  const drawH = pxH * ratio;
-  const drawX = (pageW - drawW) / 2;
-  const drawY = (pageH - drawH) / 2;
+    // Fit neatly onto A4 landscape or portrait depending on each page's aspect ratio
+    const landscape = pxW >= pxH;
+    const pageW = landscape ? 841.89 : 595.28;
+    const pageH = landscape ? 595.28 : 841.89;
+    const margin = 24;
+    const maxW = pageW - margin * 2;
+    const maxH = pageH - margin * 2;
+    const ratio = Math.min(maxW / pxW, maxH / pxH);
+    const drawW = pxW * ratio;
+    const drawH = pxH * ratio;
+    const drawX = (pageW - drawW) / 2;
+    const drawY = (pageH - drawH) / 2;
+    pages.push({ pxW, pxH, imgBytes, imgFilter, pageW, pageH, drawW, drawH, drawX, drawY });
+  }
 
   const enc = new TextEncoder();
   const parts = [];
@@ -501,49 +523,63 @@ async function buildPdfBlobFromCanvas(canvas, title) {
     pushText(`${num} 0 obj\n`);
   };
 
+  // Object layout:
+  // 1: Catalog, 2: Pages, for each page i: (3 + 3*i)=Page, (4 + 3*i)=Image, (5 + 3*i)=Contents, last: Info
+  const pageObjNums = pages.map((_, i) => 3 + i * 3);
+  const infoObjNum = 3 + pages.length * 3;
+
   startObj(1);
   pushText('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
 
   startObj(2);
-  pushText('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
-
-  startObj(3);
   pushText(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(
+    `<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>\nendobj\n`
+  );
+
+  pages.forEach((p, i) => {
+    const pageNum = 3 + i * 3;
+    const imgNum = pageNum + 1;
+    const contentNum = pageNum + 2;
+
+    startObj(pageNum);
+    pushText(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.pageW.toFixed(2)} ${p.pageH.toFixed(
+        2
+      )}] /Resources << /XObject << /Im0 ${imgNum} 0 R >> >> /Contents ${contentNum} 0 R >>\nendobj\n`
+    );
+
+    startObj(imgNum);
+    pushText(
+      `<< /Type /XObject /Subtype /Image /Width ${p.pxW} /Height ${p.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter ${p.imgFilter} /Length ${p.imgBytes.byteLength} >>\nstream\n`
+    );
+    pushBytes(p.imgBytes);
+    pushText('\nendstream\nendobj\n');
+
+    const contentStream = `q\n${p.drawW.toFixed(2)} 0 0 ${p.drawH.toFixed(2)} ${p.drawX.toFixed(2)} ${p.drawY.toFixed(
       2
-    )}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
-  );
+    )} cm\n/Im0 Do\nQ\n`;
+    const contentBytes = enc.encode(contentStream);
+    startObj(contentNum);
+    pushText(`<< /Length ${contentBytes.byteLength} >>\nstream\n`);
+    pushBytes(contentBytes);
+    pushText('endstream\nendobj\n');
+  });
 
-  startObj(4);
-  pushText(
-    `<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter ${imgFilter} /Length ${imgBytes.byteLength} >>\nstream\n`
-  );
-  pushBytes(imgBytes);
-  pushText('\nendstream\nendobj\n');
-
-  const contentStream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${drawX.toFixed(2)} ${drawY.toFixed(
-    2
-  )} cm\n/Im0 Do\nQ\n`;
-  const contentBytes = enc.encode(contentStream);
-  startObj(5);
-  pushText(`<< /Length ${contentBytes.byteLength} >>\nstream\n`);
-  pushBytes(contentBytes);
-  pushText('endstream\nendobj\n');
-
-  startObj(6);
+  startObj(infoObjNum);
   pushText(`<< /Title (${pdfEscapeText(title)}) /Creator (Pinbin) >>\nendobj\n`);
 
+  const totalObjs = infoObjNum + 1;
   const xrefOffset = offset;
-  pushText('xref\n0 7\n0000000000 65535 f \n');
-  for (let i = 1; i <= 6; i++) {
+  pushText(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
+  for (let i = 1; i < totalObjs; i++) {
     pushText(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
   }
-  pushText(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+  pushText(`trailer\n<< /Size ${totalObjs} /Root 1 0 R /Info ${infoObjNum} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
 
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-function triggerDownload(blob, filename) {
+export function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -554,25 +590,44 @@ function triggerDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-export async function exportProjectMap(proj, format) {
+export async function exportProjectMap(proj, format, { includeBuildSteps = false } = {}) {
   if (!proj) return;
   const fmt = format === 'pdf' ? 'pdf' : 'png';
-  const sheet = await buildStandaloneSheetSvg(proj, { forceLight: fmt === 'pdf' });
-  if (!sheet) {
-    toast('No wiring map to download yet');
-    return;
-  }
-  const canvas = await renderSvgToCanvas(sheet.svg, sheet.width, sheet.height, sheet.outerBg);
-  const filename = `${slugify(proj.name)}-wiring-map.${fmt}`;
+  const withSteps = Boolean(includeBuildSteps && (proj.nets || []).length);
 
   if (fmt === 'png') {
+    const sheet = await buildStandaloneSheetSvg(proj, { forceLight: false, includeBuildSteps: withSteps });
+    if (!sheet) {
+      toast('No wiring map to download yet');
+      return;
+    }
+    const canvas = await renderSvgToCanvas(sheet.svg, sheet.width, sheet.height, sheet.outerBg);
+    const filename = `${slugify(proj.name)}-${withSteps ? 'wiring-map-and-steps' : 'wiring-map'}.png`;
     const blob = await new Promise((res, rej) =>
       canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode PNG'))), 'image/png')
     );
     triggerDownload(blob, filename);
-  } else {
-    const pdfBlob = await buildPdfBlobFromCanvas(canvas, `${proj.name} — Wiring Map`);
-    triggerDownload(pdfBlob, filename);
+    toast(`Downloaded ${filename}`);
+    return;
   }
+
+  const mapSheet = await buildStandaloneSheetSvg(proj, { forceLight: true, includeBuildSteps: false });
+  if (!mapSheet) {
+    toast('No wiring map to download yet');
+    return;
+  }
+  const canvases = [await renderSvgToCanvas(mapSheet.svg, mapSheet.width, mapSheet.height, mapSheet.outerBg)];
+  if (withSteps) {
+    const stepsSheet = await buildStepsSheetSvg(proj, { forceLight: true });
+    if (stepsSheet) {
+      canvases.push(await renderSvgToCanvas(stepsSheet.svg, stepsSheet.width, stepsSheet.height, stepsSheet.outerBg));
+    }
+  }
+  const filename = `${slugify(proj.name)}-${withSteps ? 'wiring-map-and-steps' : 'wiring-map'}.pdf`;
+  const pdfBlob = await buildPdfBlobFromCanvases(
+    canvases,
+    `${proj.name} — ${withSteps ? 'Wiring Map & Build Steps' : 'Wiring Map'}`
+  );
+  triggerDownload(pdfBlob, filename);
   toast(`Downloaded ${filename}`);
 }

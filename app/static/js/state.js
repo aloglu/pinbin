@@ -137,6 +137,7 @@ export const state = {
   tagf: null,         // active tag filter on Projects list
   projView: {},       // { [projectId]: 'map' | 'focus' | 'metro' | 'list' | 'notes' }
   buildMode: {},      // { [projectId]: { active: boolean, netId: string | null } }
+  mapExportSteps: false,
   focusRef: {},       // { [projectId]: ref }
   trail: {},          // { [projectId]: [ref, ...] }
   shopOpt: { open: false, mode: 'fewest_orders', loading: false, error: '', result: null },

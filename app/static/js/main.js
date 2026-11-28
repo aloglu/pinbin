@@ -928,7 +928,7 @@ document.addEventListener('click', (e) => {
   }
 
   // Projects list, wiring map, Code Lab, and live simulator interactions
-  if (handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection })) return;
+  if (handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection, setMenuOpen })) return;
 
   // Lightbox
   const lbOpen = tgt.closest('[data-lightbox]');
@@ -1430,6 +1430,10 @@ document.addEventListener('change', (e) => {
     toggleNetWired(pid, nid, e.target.checked, render, (p) => {
       if (!updateProjectSelection(p, false)) applyMapFocus(p);
     });
+    return;
+  }
+  if (e.target.matches('input[data-map-export-steps]')) {
+    state.mapExportSteps = Boolean(e.target.checked);
     return;
   }
   if (e.target.matches('input[data-ship]')) {

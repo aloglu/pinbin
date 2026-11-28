@@ -94,6 +94,9 @@ export function renderBuildChecklist(proj) {
     : '';
 
   const checkIcon = sv('<path d="M5 13l4 4L19 7"/>');
+  const dlIcon = sv('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>');
+  const chevIcon = sv('<path d="m6 9 6 6 6-6"/>');
+  const expOpen = state.menu === 'build-export';
   const rowsHtml = nets
     .map((n, i) => {
       const isCur = n.id === cur.id;
@@ -120,8 +123,16 @@ export function renderBuildChecklist(proj) {
         <span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span>
       </div>
       <div class="bcheck-hacts">
+        <div class="mn">
+          <button type="button" class="btn mnb" data-menu="build-export" aria-expanded="${expOpen}" title="Export build steps as PNG, PDF, or Markdown">${dlIcon}<span>Export</span>${chevIcon}</button>
+          <div class="mnp mnp-exp" ${expOpen ? '' : 'hidden'}>
+            <button type="button" data-build-export="png">${dlIcon}<span>Download PNG</span></button>
+            <button type="button" data-build-export="pdf">${dlIcon}<span>Download PDF</span></button>
+            <button type="button" data-build-export="md">${dlIcon}<span>Download Markdown (.md)</span></button>
+          </div>
+        </div>
         <button type="button" class="btn quiet" data-build-reset="${esc(proj.id)}" ${done === 0 ? 'disabled' : ''}>Reset</button>
-        <button type="button" class="btn quiet" data-build-toggle="${esc(proj.id)}">Exit build mode</button>
+        <button type="button" class="btn quiet" data-build-toggle="${esc(proj.id)}">Exit</button>
       </div>
     </div>
 

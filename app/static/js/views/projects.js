@@ -1442,16 +1442,27 @@ export function renderProjectDetailView(pid) {
   if (v === 'map') {
     if (hasNets) {
       const dlIcon = sv('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>');
+      const chevIcon = sv('<path d="m6 9 6 6 6-6"/>');
       const { done: wiredDone, total: wiredTotal } = wiredProgressOfProject(proj);
       const buildLabel = wiredDone > 0 ? `Build ${wiredDone}/${wiredTotal}` : 'Build';
+      const mapExpOpen = state.menu === 'map-export';
       body = `<div class="mapwrap${buildOn ? ' build-on' : ''}" id="mapwrap">
           <div class="zoom">
             <button class="btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
             <button class="btn" type="button" data-zoom="fit" title="Reset view to fit">Fit</button>
             <button class="btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
             <span class="mapsep" aria-hidden="true"></span>
-            <button class="btn" type="button" data-map-export="png" title="Download wiring map as PNG">${dlIcon}PNG</button>
-            <button class="btn" type="button" data-map-export="pdf" title="Download wiring map as PDF">${dlIcon}PDF</button>
+            <div class="mn">
+              <button class="btn mnb" type="button" data-menu="map-export" aria-expanded="${mapExpOpen}" title="Export wiring map as PNG or PDF">${dlIcon}<span>Export</span>${chevIcon}</button>
+              <div class="mnp mnp-exp" ${mapExpOpen ? '' : 'hidden'}>
+                <label class="mnp-chk">
+                  <input class="tick" type="checkbox" data-map-export-steps ${state.mapExportSteps ? 'checked' : ''}>
+                  <span>Include build steps</span>
+                </label>
+                <button type="button" data-map-export="png">${dlIcon}<span>Download PNG</span></button>
+                <button type="button" data-map-export="pdf">${dlIcon}<span>Download PDF</span></button>
+              </div>
+            </div>
             ${
               guest
                 ? ''

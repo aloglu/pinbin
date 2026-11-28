@@ -475,39 +475,150 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.ok(afterStep.simCur, `[${profile.name}] Simulator Step should highlight current line in gutter`);
   assert.equal(afterStep.afterResetExplain, '', `[${profile.name}] Simulator Reset should clear learning bar`);
 
-  // 4b. Project Map Physical Build Checklist mode (desktop + mobile portrait + landscape)
+  // 4b. Project Map Export menu + Physical Build Checklist mode & exports (desktop + mobile portrait + landscape)
   const mapPath = `${projectHref.replace(/\/+$/, '')}/map`;
   await openRoute(cdp, mapPath, '#mapwrap');
   await assertNoHorizontalOverflow(cdp, `${profile.name}/map`);
-  const buildCheck = await cdp.evaluate(`
-    const toggleBtn = document.querySelector('[data-build-toggle]');
-    if (!toggleBtn) return { hasBuild: false };
-    toggleBtn.click();
-    const wrapOn = document.querySelector('#mapwrap')?.classList.contains('build-on') || false;
-    const panel = document.querySelector('#build-panel');
-    const inspOpen = document.querySelector('#insp')?.classList.contains('open') || false;
-    const markBtn = document.querySelector('[data-build-mark]');
-    const markNetId = markBtn ? markBtn.dataset.buildMark.split('|')[1] : '';
-    if (markBtn) markBtn.click();
-    const wiredInSvg = markNetId
-      ? Boolean(document.querySelector(\`#map [data-sel="net:\${CSS.escape(markNetId)}"].wired\`))
-      : false;
-    const titleAfter = document.querySelector('.bcheck-title b')?.textContent || '';
-    const scrollOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
-    // Reset & exit build mode so test state stays clean
-    document.querySelector('[data-build-reset]')?.click();
-    document.querySelector('#mapwrap [data-build-toggle]')?.click();
-    const panelGone = !document.querySelector('#build-panel');
-    return {
-      hasBuild: true,
-      wrapOn,
-      hasPanel: Boolean(panel),
-      inspOpen,
-      wiredInSvg,
-      titleAfter,
-      scrollOverflow,
-      panelGone,
+
+  const exportCheck = await cdp.evaluate(`
+    // Intercept blob URLs so exports don't trigger disk downloads while letting us inspect exact blobs
+    const captured = [];
+    const origCreate = URL.createObjectURL.bind(URL);
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (blob) => {
+      captured.push(blob);
+      return origCreate(blob);
     };
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download')) return;
+      return origClick.apply(this, arguments);
+    };
+    try {
+      const mapExpBtn = document.querySelector('[data-menu="map-export"]');
+      if (!mapExpBtn) return { hasMapExp: false };
+      mapExpBtn.click();
+      const mapMenu = mapExpBtn.closest('.mn').querySelector('.mnp');
+      const mapMenuRect = mapMenu.getBoundingClientRect();
+      const mapMenuInView =
+        !mapMenu.hidden && mapMenuRect.left >= -1 && mapMenuRect.right <= window.innerWidth + 1;
+      const mapHasPng = Boolean(mapMenu.querySelector('[data-map-export="png"]'));
+      const mapHasPdf = Boolean(mapMenu.querySelector('[data-map-export="pdf"]'));
+      const mapHasMd = Boolean(mapMenu.querySelector('[data-map-export="md"], [data-build-export="md"]'));
+      const stepsChk = mapMenu.querySelector('input[data-map-export-steps]');
+      if (stepsChk) stepsChk.click();
+      const menuStayedOpen = !mapMenu.hidden;
+      const stepsChecked = Boolean(stepsChk && stepsChk.checked);
+
+      // Export combined Map + Build steps PDF (expect 2-page PDF)
+      mapMenu.querySelector('[data-map-export="pdf"]').click();
+      const waitBlob = async (count) => {
+        const deadline = Date.now() + 6000;
+        while (Date.now() < deadline) {
+          if (captured.length >= count) return;
+          await new Promise((r) => setTimeout(r, 40));
+        }
+      };
+      await waitBlob(2); // 1 SVG blob + 1 PDF blob (or 2 SVG blobs + 1 PDF blob)
+      // Wait briefly until a PDF blob lands
+      const deadlinePdf = Date.now() + 6000;
+      while (Date.now() < deadlinePdf && !captured.some((b) => b.type === 'application/pdf')) {
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      const mapPdfBlob = captured.find((b) => b.type === 'application/pdf');
+      const mapPdfText = mapPdfBlob ? await mapPdfBlob.text() : '';
+
+      // Reset checkbox back to unchecked
+      mapExpBtn.click();
+      if (stepsChk && stepsChk.checked) stepsChk.click();
+      mapExpBtn.click();
+
+      return {
+        hasMapExp: true,
+        mapMenuInView,
+        mapHasPng,
+        mapHasPdf,
+        mapHasMd,
+        menuStayedOpen,
+        stepsChecked,
+        mapPdfTwoPages: mapPdfText.includes('/Count 2'),
+      };
+    } finally {
+      URL.createObjectURL = origCreate;
+      HTMLAnchorElement.prototype.click = origClick;
+    }
+  `);
+  if (exportCheck.hasMapExp) {
+    assert.ok(exportCheck.mapMenuInView, `[${profile.name}] Map Export menu must stay inside viewport`);
+    assert.ok(exportCheck.mapHasPng && exportCheck.mapHasPdf, `[${profile.name}] Map Export menu should offer PNG and PDF`);
+    assert.equal(exportCheck.mapHasMd, false, `[${profile.name}] Map Export menu must NOT offer Markdown`);
+    assert.ok(exportCheck.menuStayedOpen && exportCheck.stepsChecked, `[${profile.name}] Toggling Include build steps should stay open`);
+    assert.ok(exportCheck.mapPdfTwoPages, `[${profile.name}] Map PDF with Include build steps should produce a 2-page PDF`);
+  }
+
+  const buildCheck = await cdp.evaluate(`
+    const captured = [];
+    const origCreate = URL.createObjectURL.bind(URL);
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (blob) => {
+      captured.push(blob);
+      return origCreate(blob);
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download')) return;
+      return origClick.apply(this, arguments);
+    };
+    try {
+      const toggleBtn = document.querySelector('[data-build-toggle]');
+      if (!toggleBtn) return { hasBuild: false };
+      toggleBtn.click();
+      const wrapOn = document.querySelector('#mapwrap')?.classList.contains('build-on') || false;
+      const panel = document.querySelector('#build-panel');
+      const inspOpen = document.querySelector('#insp')?.classList.contains('open') || false;
+      const markBtn = document.querySelector('[data-build-mark]');
+      const markNetId = markBtn ? markBtn.dataset.buildMark.split('|')[1] : '';
+      if (markBtn) markBtn.click();
+      const wiredInSvg = markNetId
+        ? Boolean(document.querySelector(\`#map [data-sel="net:\${CSS.escape(markNetId)}"].wired\`))
+        : false;
+      const titleAfter = document.querySelector('.bcheck-title b')?.textContent || '';
+      const scrollOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+
+      // Test Build checklist Export menu (PNG, PDF, Markdown)
+      const bExpBtn = document.querySelector('[data-menu="build-export"]');
+      bExpBtn.click();
+      const bMenu = bExpBtn.closest('.mn').querySelector('.mnp');
+      const bRect = bMenu.getBoundingClientRect();
+      const bMenuInView = !bMenu.hidden && bRect.left >= -1 && bRect.right <= window.innerWidth + 1;
+      const bHasAll =
+        Boolean(bMenu.querySelector('[data-build-export="png"]')) &&
+        Boolean(bMenu.querySelector('[data-build-export="pdf"]')) &&
+        Boolean(bMenu.querySelector('[data-build-export="md"]'));
+      bMenu.querySelector('[data-build-export="md"]').click();
+      await new Promise((r) => setTimeout(r, 60));
+      const mdBlob = captured.find((b) => b.type.startsWith('text/markdown'));
+      const mdText = mdBlob ? await mdBlob.text() : '';
+
+      // Reset & exit build mode so test state stays clean
+      document.querySelector('[data-build-reset]')?.click();
+      document.querySelector('#mapwrap [data-build-toggle]')?.click();
+      const panelGone = !document.querySelector('#build-panel');
+      return {
+        hasBuild: true,
+        wrapOn,
+        hasPanel: Boolean(panel),
+        inspOpen,
+        wiredInSvg,
+        titleAfter,
+        scrollOverflow,
+        bMenuInView,
+        bHasAll,
+        mdOk: mdText.includes('## Wiring Checklist') && mdText.includes('[x]'),
+        panelGone,
+      };
+    } finally {
+      URL.createObjectURL = origCreate;
+      HTMLAnchorElement.prototype.click = origClick;
+    }
   `);
   if (buildCheck.hasBuild) {
     assert.ok(buildCheck.wrapOn && buildCheck.hasPanel, `[${profile.name}] Build mode should open checklist and mark map`);
@@ -517,6 +628,9 @@ async function runProfileSuite(cdp, profile, errors) {
     assert.ok(buildCheck.wiredInSvg, `[${profile.name}] Marking a wire wired should add .wired class on SVG net`);
     assert.ok(/^1\//.test(buildCheck.titleAfter), `[${profile.name}] Build progress should show 1/N wired, got "${buildCheck.titleAfter}"`);
     assert.equal(buildCheck.scrollOverflow, false, `[${profile.name}] Build checklist caused horizontal overflow`);
+    assert.ok(buildCheck.bMenuInView, `[${profile.name}] Build Export menu must stay inside viewport`);
+    assert.ok(buildCheck.bHasAll, `[${profile.name}] Build Export menu should offer PNG, PDF, and Markdown`);
+    assert.ok(buildCheck.mdOk, `[${profile.name}] Build Markdown export should include Wiring Checklist with [x] item`);
     assert.ok(buildCheck.panelGone, `[${profile.name}] Exiting Build mode should close checklist cleanly`);
   }
 

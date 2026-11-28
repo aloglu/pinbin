@@ -34,10 +34,11 @@ import {
   resetBuildProgress,
 } from '../views/project-build.js';
 import { exportProjectMap } from '../map-export.js';
+import { exportBuildSteps } from '../build-export.js';
 
-export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection }) {
+export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection, setMenuOpen }) {
   // Stop checkbox clicks from triggering parent row / warn inspector clicks (change event handles toggle)
-  if (tgt.matches('input[data-done], input[data-wire-check]')) {
+  if (tgt.matches('input[data-done], input[data-wire-check], input[data-map-export-steps]')) {
     e.stopPropagation();
     return true;
   }
@@ -206,12 +207,29 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
     const r = route();
     const pid = r.startsWith('p-') ? r.slice(2) : null;
     const proj = pid ? projectById(pid) : null;
+    if (setMenuOpen) setMenuOpen(null);
     if (proj && !mapExp.disabled) {
       mapExp.disabled = true;
-      exportProjectMap(proj, mapExp.dataset.mapExport)
+      exportProjectMap(proj, mapExp.dataset.mapExport, { includeBuildSteps: Boolean(state.mapExportSteps) })
         .catch((err) => toast(err.message || 'Could not export wiring map'))
         .finally(() => {
           mapExp.disabled = false;
+        });
+    }
+    return true;
+  }
+  const buildExp = tgt.closest('[data-build-export]');
+  if (buildExp) {
+    const r = route();
+    const pid = r.startsWith('p-') ? r.slice(2) : null;
+    const proj = pid ? projectById(pid) : null;
+    if (setMenuOpen) setMenuOpen(null);
+    if (proj && !buildExp.disabled) {
+      buildExp.disabled = true;
+      exportBuildSteps(proj, buildExp.dataset.buildExport)
+        .catch((err) => toast(err.message || 'Could not export build steps'))
+        .finally(() => {
+          buildExp.disabled = false;
         });
     }
     return true;
