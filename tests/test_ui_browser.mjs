@@ -581,6 +581,9 @@ async function runProfileSuite(cdp, profile, errors) {
         ? Boolean(document.querySelector(\`#map [data-sel="net:\${CSS.escape(markNetId)}"].wired\`))
         : false;
       const titleAfter = document.querySelector('.bcheck-title b')?.textContent || '';
+      const firstPhaseBadge = document.querySelector('.bphase-badge')?.textContent || '';
+      const hasPrepBox = Boolean(document.querySelector('.bphase-box'));
+      const hasPrePower = Boolean(document.querySelector('.bprepower'));
       const scrollOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
 
       // Test Build checklist Export menu (PNG, PDF, Markdown)
@@ -609,10 +612,17 @@ async function runProfileSuite(cdp, profile, errors) {
         inspOpen,
         wiredInSvg,
         titleAfter,
+        firstPhaseBadge,
+        hasPrepBox,
+        hasPrePower,
         scrollOverflow,
         bMenuInView,
         bHasAll,
-        mdOk: mdText.includes('## Wiring Checklist') && mdText.includes('[x]'),
+        mdOk:
+          mdText.includes('## 1. Before You Start (Power OFF)') &&
+          mdText.includes('## 2. Ground (GND) Connections') &&
+          mdText.includes('## 6. Connect Power / Battery LAST') &&
+          mdText.includes('[x]'),
         panelGone,
       };
     } finally {
@@ -627,10 +637,12 @@ async function runProfileSuite(cdp, profile, errors) {
     }
     assert.ok(buildCheck.wiredInSvg, `[${profile.name}] Marking a wire wired should add .wired class on SVG net`);
     assert.ok(/^1\//.test(buildCheck.titleAfter), `[${profile.name}] Build progress should show 1/N wired, got "${buildCheck.titleAfter}"`);
+    assert.ok(buildCheck.hasPrepBox && buildCheck.hasPrePower, `[${profile.name}] Build checklist must show Prep/Ground box and Phase 5 Pre-power checks`);
+    assert.ok(!buildCheck.firstPhaseBadge.includes('Phase 6'), `[${profile.name}] Initial step must not start on battery/power`);
     assert.equal(buildCheck.scrollOverflow, false, `[${profile.name}] Build checklist caused horizontal overflow`);
     assert.ok(buildCheck.bMenuInView, `[${profile.name}] Build Export menu must stay inside viewport`);
     assert.ok(buildCheck.bHasAll, `[${profile.name}] Build Export menu should offer PNG, PDF, and Markdown`);
-    assert.ok(buildCheck.mdOk, `[${profile.name}] Build Markdown export should include Wiring Checklist with [x] item`);
+    assert.ok(buildCheck.mdOk, `[${profile.name}] Build Markdown export should include all 6 safe phases and [x] item`);
     assert.ok(buildCheck.panelGone, `[${profile.name}] Exiting Build mode should close checklist cleanly`);
   }
 

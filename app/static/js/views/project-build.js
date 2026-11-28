@@ -1,21 +1,29 @@
-// Physical build checklist mode: step through wires one by one, dim completed
-// wires on the Map, and persist physical wiring progress to the database.
+// Physical build checklist mode: guides a complete electronics novice through
+// 6 safe physical phases (Power OFF -> Ground -> Signals -> Power rails ->
+// Pre-power safety checks -> Connect power/battery LAST) while dimming wired lines on the Map.
 import { api } from '../api.js';
 import { state, esc, sv, projectById, isGuest, toast, sevGlyph } from '../state.js';
-import { resolveProjectItem, warningsOfProject } from '../rules.js';
+import { warningsOfProject } from '../rules.js';
+import {
+  buildSafeGuide,
+  orderedBuildNets,
+  netBuildPhase,
+  describeWireStep,
+  kindLabelOfNet,
+} from '../build-guide.js';
 
-const KIND_LABELS = {
-  bat: 'Battery',
-  v5: '5 V',
-  v33: '3.3 V',
-  i2c: 'I2C',
-  spi: 'SPI',
-  sig: 'Signal',
+const PHASE_META = {
+  ground: { num: 2, label: 'Phase 2 · Ground (GND)' },
+  signals: { num: 3, label: 'Phase 3 · Signal & module wire' },
+  rails: { num: 4, label: 'Phase 4 · Power rail (still unpowered)' },
+  power: { num: 6, label: 'Phase 6 · Connect power / battery LAST' },
 };
 
 export function getBuildState(pid) {
-  if (!pid) return { active: false, netId: null };
-  if (!state.buildMode[pid]) state.buildMode[pid] = { active: false, netId: null };
+  if (!pid) return { active: false, netId: null, prepDone: false, gndDone: false };
+  if (!state.buildMode[pid]) {
+    state.buildMode[pid] = { active: false, netId: null, prepDone: false, gndDone: false };
+  }
   return state.buildMode[pid];
 }
 
@@ -24,7 +32,7 @@ export function isBuildModeActive(pid) {
 }
 
 export function getBuildCurrentNet(proj) {
-  const nets = proj?.nets || [];
+  const nets = orderedBuildNets(proj);
   if (!nets.length) return null;
   const b = getBuildState(proj.id);
   if (b.netId) {
@@ -45,63 +53,131 @@ export function wiredProgressOfProject(proj) {
 
 function wireKindBadge(net) {
   const kind = net.kind || 'sig';
-  const label = net.rail ? `${net.rail} V` : KIND_LABELS[kind] || 'Signal';
-  return `<span class="bkind"><i style="background:var(--${esc(kind)})"></i>${esc(label)}</span>`;
+  return `<span class="bkind"><i style="background:var(--${esc(kind)})"></i>${esc(kindLabelOfNet(net))}</span>`;
 }
 
 function netEndpointsSummary(proj, net) {
-  const stops = [];
-  (net.conns || []).forEach(([r, pin]) => {
-    const x = resolveProjectItem(proj, r);
-    const name = x ? x.displayName : r;
-    stops.push(pin ? `${name} (${pin})` : name);
-  });
-  return stops.join(' → ');
+  const desc = describeWireStep(proj, net);
+  return desc.stops.map((s) => (s.pin ? `${s.name} (${s.pin})` : s.name)).join(' → ');
 }
 
 export function renderBuildChecklist(proj) {
   if (!proj || isGuest()) return '';
-  const nets = proj.nets || [];
+  const guide = buildSafeGuide(proj);
+  const nets = guide.orderedNets;
   if (!nets.length) return '';
 
+  const b = getBuildState(proj.id);
   const cur = getBuildCurrentNet(proj);
   const curIdx = Math.max(0, nets.findIndex((n) => n.id === cur.id));
+  const curDesc = describeWireStep(proj, cur);
+  const curPhaseMeta = PHASE_META[curDesc.phase] || PHASE_META.signals;
   const { done, total } = wiredProgressOfProject(proj);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const allDone = total > 0 && done === total;
 
+  // Warn if user jumped ahead to Phase 6 (battery/power) before earlier wires are connected
+  const earlierUnwired =
+    curDesc.phase === 'power' &&
+    nets.some((n) => netBuildPhase(n, proj) !== 'power' && !n.wired);
+
   const ws = warningsOfProject(proj).filter((w) => w.sev !== 'ok' && (w.on.nets || []).includes(cur.id));
 
-  const stopsHtml = (cur.conns || [])
-    .map(([r, pin]) => {
-      const x = resolveProjectItem(proj, r);
-      const name = x ? x.displayName : r;
-      const bin = x?.owned && x.src?.location ? `<span class="faint mono">bin ${esc(x.src.location)}</span>` : '';
-      return `<div class="bstop">
-        <div class="bstop-name"><b>${esc(name)}</b>${bin}</div>
-        ${pin ? `<span class="bstop-pin mono">${esc(pin)}</span>` : '<span class="faint mono">—</span>'}
+  const stopsHtml = curDesc.stops
+    .map((s) => {
+      const bin = s.bin ? `<span class="faint mono">bin ${esc(s.bin)}</span>` : '';
+      const missBadge = s.missing ? '<span class="tag bstop-miss">missing part</span>' : '';
+      return `<div class="bstop${s.missing ? ' miss' : ''}">
+        <div class="bstop-name"><b>${esc(s.name)}</b>${bin}${missBadge}</div>
+        ${s.pin ? `<span class="bstop-pin mono">${esc(s.pin)}</span>` : '<span class="faint mono">—</span>'}
       </div>`;
     })
     .join('');
 
-  const warnsHtml = ws.length
-    ? `<div class="bstep-warns">${ws
-        .map(
-          (w) =>
-            `<div class="bwarn ${esc(w.sev)}"><span class="sev ${esc(w.sev)}">${sevGlyph(w.sev, false)}</span><span>${w.t}</span></div>`
-        )
-        .join('')}</div>`
+  const warnsHtml =
+    earlierUnwired || ws.length || curDesc.tips.length
+      ? `<div class="bstep-warns">
+          ${
+            earlierUnwired
+              ? '<div class="bwarn danger"><span class="sev danger">!</span><span><b>Stop — finish earlier steps first.</b> Connect all ground, signal, and power rail wires and review safety checks before connecting the battery or power source.</span></div>'
+              : ''
+          }
+          ${ws
+            .map(
+              (w) =>
+                `<div class="bwarn ${esc(w.sev)}"><span class="sev ${esc(w.sev)}">${sevGlyph(w.sev, false)}</span><span>${w.t}</span></div>`
+            )
+            .join('')}
+          ${curDesc.tips
+            .map(
+              (t) =>
+                `<div class="bwarn ${esc(t.sev)}"><span class="sev ${esc(t.sev === 'info' ? 'ok' : t.sev)}" style="${
+                  t.sev === 'info' ? 'background:var(--ink-3)' : ''
+                }">${t.sev === 'info' ? 'i' : sevGlyph(t.sev, false)}</span><span>${esc(t.text)}</span></div>`
+            )
+            .join('')}
+        </div>`
+      : '';
+
+  // Phase 1 (Prep) & Phase 2 (Auto-generated Ground) collapsible guide
+  const gndListHtml = guide.autoGroundSteps.length
+    ? `<div class="bgnd-block">
+        <div class="bphase-subhead">
+          <label class="wire-check-row">
+            <input class="tick" type="checkbox" data-build-flag="${esc(proj.id)}|gndDone" ${b.gndDone ? 'checked' : ''}>
+            <span><b>Phase 2 · Ground (GND) connections</b> (${guide.autoGroundSteps.length})</span>
+          </label>
+        </div>
+        ${
+          b.gndDone
+            ? ''
+            : `<p class="dim bphase-note">Ground (GND) is the shared return path for electricity. Every part needs a GND wire even though the simplified Map hides GND lines.</p>
+              <ul class="bgnd-list">${guide.autoGroundSteps
+                .map(
+                  (g) =>
+                    `<li class="${g.warn ? 'warn' : ''}"><b>${esc(g.from)}</b> → <b>${esc(g.to)}</b><span class="dim"> — ${esc(
+                      g.note
+                    )}</span></li>`
+                )
+                .join('')}</ul>`
+        }
+      </div>`
     : '';
 
+  const prepBoxHtml = `<div class="bphase-box">
+    <div class="bphase-subhead">
+      <label class="wire-check-row">
+        <input class="tick" type="checkbox" data-build-flag="${esc(proj.id)}|prepDone" ${b.prepDone ? 'checked' : ''}>
+        <span><b>Phase 1 · Before you start (Power OFF)</b></span>
+      </label>
+      <button type="button" class="btn quiet bphase-link" data-gotool="pinout">Check pinouts</button>
+    </div>
+    ${
+      b.prepDone
+        ? ''
+        : `<ul class="bprep-list">${guide.prepSteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
+    }
+    ${gndListHtml}
+  </div>`;
+
+  // Grouped wire checklist in strict safe build order
   const checkIcon = sv('<path d="M5 13l4 4L19 7"/>');
   const dlIcon = sv('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>');
   const chevIcon = sv('<path d="m6 9 6 6 6-6"/>');
   const expOpen = state.menu === 'build-export';
+
+  let lastPhase = '';
   const rowsHtml = nets
     .map((n, i) => {
+      const ph = netBuildPhase(n, proj);
+      const head =
+        ph !== lastPhase
+          ? `<div class="blist-head">${esc((PHASE_META[ph] || PHASE_META.signals).label)}</div>`
+          : '';
+      lastPhase = ph;
       const isCur = n.id === cur.id;
       const wired = Boolean(n.wired);
-      return `<div class="brow ${isCur ? 'cur' : ''} ${wired ? 'done' : ''}" data-build-pick="${esc(n.id)}">
+      return `${head}<div class="brow ${isCur ? 'cur' : ''} ${wired ? 'done' : ''}" data-build-pick="${esc(n.id)}">
         <label class="brow-chk" title="${wired ? 'Mark unwired' : 'Mark wired'}">
           <input class="tick" type="checkbox" data-wire-check="${esc(proj.id)}|${esc(n.id)}" ${wired ? 'checked' : ''} aria-label="Wire ${esc(n.name)} connected">
         </label>
@@ -114,6 +190,40 @@ export function renderBuildChecklist(proj) {
       </div>`;
     })
     .join('');
+
+  // Phase 5: Pre-power safety checks & out-of-scope reminders
+  const prePowerHtml = `<div class="bprepower">
+    <span class="k">Phase 5 · Before you power on</span>
+    ${
+      guide.projectChecks.length
+        ? `<div class="brem-list">${guide.projectChecks
+            .map(
+              (c) =>
+                `<div class="bwarn ${esc(c.sev)}${c.done ? ' done' : ''}">
+                  <span class="sev ${c.done ? 'done' : esc(c.sev)}">${sevGlyph(c.sev, c.done)}</span>
+                  <span>${esc(c.text)}</span>
+                </div>`
+            )
+            .join('')}</div>`
+        : ''
+    }
+    <div class="brem-list">${guide.reminders
+      .map(
+        (r) =>
+          `<div class="bwarn ${esc(r.sev)}">
+            <span class="sev ${esc(r.sev === 'info' ? 'ok' : r.sev)}" style="${
+              r.sev === 'info' ? 'background:var(--ink-3)' : ''
+            }">${r.sev === 'info' ? 'i' : sevGlyph(r.sev, false)}</span>
+            <span><b>${esc(r.title)}:</b> ${esc(r.body)}</span>
+          </div>`
+      )
+      .join('')}</div>
+    ${
+      !guide.powerNets.length
+        ? '<p class="dim bphase-note"><b>Phase 6 · Connect power last:</b> After finishing all checks above, plug the USB cable into your microcontroller to power on.</p>'
+        : ''
+    }
+  </div>`;
 
   return `<section class="bcheck" id="build-panel" aria-label="Physical build checklist">
     <div class="bcheck-head">
@@ -136,22 +246,26 @@ export function renderBuildChecklist(proj) {
       </div>
     </div>
 
+    ${prepBoxHtml}
+
     ${
       allDone
         ? `<div class="bcheck-done">
             <span class="sev ok">✓</span>
-            <span><b>All ${total} wires connected.</b> Double-check any open safety checks before powering on.</span>
+            <span><b>All ${total} wires connected.</b> Complete Phase 5 checks below before turning power on.</span>
           </div>`
         : ''
     }
 
-    <div class="bstep ${cur.wired ? 'wired' : ''}">
+    <div class="bstep ${cur.wired ? 'wired' : ''} ${curDesc.phase === 'power' ? 'power-last' : ''}">
       <div class="bstep-top">
-        <span class="mono faint">Step ${curIdx + 1} of ${total}</span>
+        <span class="bphase-badge">${esc(curPhaseMeta.label)}</span>
+        <span class="mono faint">Wire ${curIdx + 1} of ${total}</span>
         ${wireKindBadge(cur)}
         <b>${esc(cur.name)}</b>
         ${cur.wired ? '<span class="tag bstep-tag">✓ Wired</span>' : ''}
       </div>
+      <p class="bstep-action">${esc(curDesc.action)}</p>
       <div class="bstep-conns">${stopsHtml}</div>
       ${warnsHtml}
       <div class="bstep-acts">
@@ -164,6 +278,7 @@ export function renderBuildChecklist(proj) {
     </div>
 
     <div class="blist" role="list">${rowsHtml}</div>
+    ${prePowerHtml}
   </section>`;
 }
 
@@ -215,6 +330,14 @@ export function toggleBuildMode(pid, renderFn, applyMapFocusFn) {
   if (!syncBuildUiInPlace(pid, applyMapFocusFn)) renderFn();
 }
 
+export function toggleBuildFlag(pid, flagKey, checked, renderFn) {
+  const b = getBuildState(pid);
+  if (flagKey === 'prepDone' || flagKey === 'gndDone') {
+    b[flagKey] = Boolean(checked);
+    if (!syncBuildUiInPlace(pid)) renderFn();
+  }
+}
+
 export function selectBuildStep(pid, netId, renderFn, applyMapFocusFn) {
   const proj = projectById(pid);
   if (!proj || !netId) return;
@@ -226,7 +349,7 @@ export function selectBuildStep(pid, netId, renderFn, applyMapFocusFn) {
 
 export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
   const proj = projectById(pid);
-  const nets = proj?.nets || [];
+  const nets = orderedBuildNets(proj);
   if (!nets.length) return;
   const cur = getBuildCurrentNet(proj);
   const idx = Math.max(0, nets.findIndex((n) => n.id === cur?.id));
@@ -237,7 +360,7 @@ export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
 export async function toggleNetWired(pid, netId, wired, renderFn, applyMapFocusFn, { advance = false } = {}) {
   const proj = projectById(pid);
   if (!proj || isGuest()) return;
-  const nets = proj.nets || [];
+  const nets = orderedBuildNets(proj);
   const net = nets.find((n) => n.id === netId);
   if (!net) return;
 
@@ -262,7 +385,6 @@ export async function toggleNetWired(pid, netId, wired, renderFn, applyMapFocusF
   try {
     const updated = await api.patchProjectNet(pid, netId, { wired: nextVal });
     if (updated && updated.id) {
-      // Merge server state while keeping any newer optimistic toggles intact
       Object.assign(proj, updated);
     }
   } catch (err) {
@@ -275,7 +397,7 @@ export async function toggleNetWired(pid, netId, wired, renderFn, applyMapFocusF
 export async function resetBuildProgress(pid, renderFn, applyMapFocusFn) {
   const proj = projectById(pid);
   if (!proj || isGuest()) return;
-  const nets = proj.nets || [];
+  const nets = orderedBuildNets(proj);
   const prevWiredIds = nets.filter((n) => n.wired).map((n) => n.id);
   if (!prevWiredIds.length) return;
 

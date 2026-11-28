@@ -49,6 +49,7 @@ import {
   isBuildModeActive,
   getBuildState,
   syncBuildUiInPlace,
+  toggleBuildFlag,
   toggleNetWired,
 } from './views/project-build.js';
 import {
@@ -1434,6 +1435,11 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.matches('input[data-map-export-steps]')) {
     state.mapExportSteps = Boolean(e.target.checked);
+    return;
+  }
+  if (e.target.matches('input[data-build-flag]')) {
+    const [pid, flagKey] = e.target.dataset.buildFlag.split('|');
+    toggleBuildFlag(pid, flagKey, e.target.checked, render);
     return;
   }
   if (e.target.matches('input[data-ship]')) {

@@ -38,7 +38,7 @@ import { exportBuildSteps } from '../build-export.js';
 
 export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection, setMenuOpen }) {
   // Stop checkbox clicks from triggering parent row / warn inspector clicks (change event handles toggle)
-  if (tgt.matches('input[data-done], input[data-wire-check], input[data-map-export-steps]')) {
+  if (tgt.matches('input[data-done], input[data-wire-check], input[data-map-export-steps], input[data-build-flag]')) {
     e.stopPropagation();
     return true;
   }

@@ -1,7 +1,12 @@
-// Client-side PNG, PDF, and Markdown export for Physical Build checklists.
-// Reuses palette, embedded fonts, SVG rasterizer, and multi-page PDF encoder from map-export.js.
+// Client-side PNG, PDF, and Markdown export for 6-phase safe Physical Build guides.
+// Consumes the shared build-guide.js engine and reuses font/PDF helpers from map-export.js.
 import { esc, sevGlyph, toast, plainWarningText } from './state.js';
-import { warningsOfProject, resolveProjectItem } from './rules.js';
+import { warningsOfProject } from './rules.js';
+import {
+  buildSafeGuide,
+  describeWireStep,
+  kindLabelOfNet,
+} from './build-guide.js';
 import {
   currentPalette,
   getEmbeddedFontCss,
@@ -11,29 +16,6 @@ import {
   buildPdfBlobFromCanvases,
   triggerDownload,
 } from './map-export.js';
-
-const KIND_LABELS = {
-  bat: 'Battery',
-  v5: '5 V',
-  v33: '3.3 V',
-  i2c: 'I2C',
-  spi: 'SPI',
-  sig: 'Signal',
-};
-
-function kindLabelOfNet(net) {
-  const kind = net?.kind || 'sig';
-  return net?.rail ? `${net.rail} V` : KIND_LABELS[kind] || 'Signal';
-}
-
-function netStopsData(proj, net) {
-  return (net?.conns || []).map(([ref, pin]) => {
-    const item = resolveProjectItem(proj, ref);
-    const name = item ? item.displayName : ref;
-    const bin = item?.owned && item.src?.location ? item.src.location : '';
-    return { ref, name, pin: pin || '', bin };
-  });
-}
 
 function netWarningsData(proj, netId) {
   return warningsOfProject(proj)
@@ -45,14 +27,43 @@ function netWarningsData(proj, netId) {
     }));
 }
 
+function appendMarkdownNets(lines, proj, nets, startNum) {
+  let num = startNum;
+  for (const n of nets) {
+    const desc = describeWireStep(proj, n);
+    const mark = n.wired ? 'x' : ' ';
+    const kind = kindLabelOfNet(n);
+    const stopText = desc.stops
+      .map((s) => {
+        const pinPart = s.pin ? ` \`${s.pin}\`` : '';
+        const binPart = s.bin ? ` _(bin ${s.bin})_` : '';
+        const missPart = s.missing ? ' **(missing part)**' : '';
+        return `**${s.name}**${pinPart}${binPart}${missPart}`;
+      })
+      .join(' → ');
+    lines.push(`${num}. [${mark}] **${n.name}** (${kind}) — ${stopText}`);
+    lines.push(`   - *Action:* ${desc.action}`);
+    for (const t of desc.tips) {
+      const label = t.sev === 'danger' ? 'WARNING' : t.sev === 'check' ? 'Check' : 'Tip';
+      lines.push(`   - **${label}:** ${t.text}`);
+    }
+    for (const w of netWarningsData(proj, n.id)) {
+      const tag = w.sev === 'danger' ? 'WARNING' : 'Check';
+      lines.push(`   - **${tag}:** ${w.text}`);
+    }
+    num += 1;
+  }
+  return num;
+}
+
 export function buildStepsMarkdown(proj) {
-  const nets = proj?.nets || [];
-  const total = nets.length;
-  const done = nets.filter((n) => Boolean(n.wired)).length;
+  const guide = buildSafeGuide(proj);
+  const total = guide.orderedNets.length;
+  const done = guide.orderedNets.filter((n) => Boolean(n.wired)).length;
   const dateStr = new Date().toISOString().slice(0, 10);
 
   const lines = [];
-  lines.push(`# ${proj.name || 'Project'} — Physical Build Steps`);
+  lines.push(`# ${proj.name || 'Project'} — Safe Physical Build Guide`);
   lines.push('');
   if (proj.description) {
     lines.push(proj.description.trim());
@@ -60,50 +71,84 @@ export function buildStepsMarkdown(proj) {
   }
   lines.push(`- **Progress:** ${done}/${total} wires connected`);
   lines.push(`- **Exported:** ${dateStr}`);
-  lines.push('');
-  lines.push('## Wiring Checklist');
+  lines.push('- **Safe build order:** Power OFF → Ground (GND) → Signals → Power rails → Pre-power checks → Connect power LAST');
   lines.push('');
 
-  nets.forEach((n, idx) => {
-    const mark = n.wired ? 'x' : ' ';
-    const kind = kindLabelOfNet(n);
-    const stops = netStopsData(proj, n);
-    const stopText = stops
-      .map((s) => {
-        const pinPart = s.pin ? ` \`${s.pin}\`` : '';
-        const binPart = s.bin ? ` _(bin ${s.bin})_` : '';
-        return `**${s.name}**${pinPart}${binPart}`;
-      })
-      .join(' → ');
-    lines.push(`${idx + 1}. [${mark}] **${n.name}** (${kind}) — ${stopText}`);
-    const warns = netWarningsData(proj, n.id);
-    for (const w of warns) {
-      const tag = w.sev === 'danger' ? 'WARNING' : 'Check';
-      lines.push(`   - **${tag}:** ${w.text}`);
-    }
-  });
+  // Phase 1: Prep (Power OFF)
+  lines.push('## 1. Before You Start (Power OFF)');
+  lines.push('');
+  for (const s of guide.prepSteps) {
+    lines.push(`- [ ] ${s}`);
+  }
+  lines.push('');
 
-  const openChecks = warningsOfProject(proj).filter((w) => w.sev !== 'ok');
-  if (openChecks.length) {
+  // Phase 2: Ground (GND)
+  lines.push('## 2. Ground (GND) Connections');
+  lines.push('');
+  if (guide.explicitGroundNets.length) {
+    appendMarkdownNets(lines, proj, guide.explicitGroundNets, 1);
+  } else if (guide.autoGroundSteps.length) {
+    lines.push('Ground (`GND`) is the shared return path for electricity. Every part needs a `GND` connection even though the simplified Map hides `GND` lines.');
     lines.push('');
-    lines.push('## Before You Power On');
-    lines.push('');
-    for (const w of openChecks) {
-      const doneMark = w.src === 'assistant' && w.is_done ? 'x' : ' ';
-      const tag = w.sev === 'danger' ? 'WARNING' : 'Check';
-      lines.push(`- [${doneMark}] **${tag}:** ${plainWarningText(w.t)}`);
+    for (const g of guide.autoGroundSteps) {
+      const prefix = g.warn ? '**IMPORTANT:** ' : '';
+      lines.push(`- [ ] **${g.from}** → **${g.to}** — ${prefix}${g.note}`);
     }
+  } else {
+    lines.push('- [ ] Connect all part `GND` pins together to one shared ground rail.');
+  }
+  lines.push('');
+
+  // Phase 3: Signal, Sensor, Display & Button Wires
+  let wireNum = 1;
+  if (guide.signalNets.length) {
+    lines.push('## 3. Signal, Sensor, Display, and Button Wires (Power OFF)');
+    lines.push('');
+    wireNum = appendMarkdownNets(lines, proj, guide.signalNets, wireNum);
+    lines.push('');
+  }
+
+  // Phase 4: Power Distribution Rails
+  if (guide.railNets.length) {
+    lines.push('## 4. Power Distribution Rails (Still Unpowered)');
+    lines.push('');
+    wireNum = appendMarkdownNets(lines, proj, guide.railNets, wireNum);
+    lines.push('');
+  }
+
+  // Phase 5: Pre-power Safety & Physical Checks
+  lines.push('## 5. Before You Power On (Safety & Physical Checks)');
+  lines.push('');
+  for (const c of guide.projectChecks) {
+    const mark = c.done ? 'x' : ' ';
+    const tag = c.sev === 'danger' ? 'WARNING' : 'Check';
+    lines.push(`- [${mark}] **${tag}:** ${c.text}`);
+  }
+  for (const r of guide.reminders) {
+    const tag = r.sev === 'danger' ? 'WARNING' : r.sev === 'check' ? 'Check' : 'Note';
+    lines.push(`- [ ] **${tag} — ${r.title}:** ${r.body}`);
+  }
+  lines.push('');
+
+  // Phase 6: Connect Power / Battery LAST
+  lines.push('## 6. Connect Power / Battery LAST');
+  lines.push('');
+  if (guide.powerNets.length) {
+    appendMarkdownNets(lines, proj, guide.powerNets, wireNum);
+  } else {
+    lines.push('- [ ] After finishing all checks in Step 5, plug the USB cable into the microcontroller to power on.');
   }
 
   return `${lines.join('\n')}\n`;
 }
 
 /**
- * Render the numbered Build Steps list into SVG markup starting at (x, y).
+ * Render the 6-phase Safe Physical Build Guide into SVG markup starting at (x, y).
  * Shared by both standalone Build Steps sheets and combined Map + Build Steps PNGs.
  */
 export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = true }) {
-  const nets = proj?.nets || [];
+  const guide = buildSafeGuide(proj);
+  const nets = guide.orderedNets;
   if (!nets.length) return { svg: '', height: 0 };
 
   let curY = y;
@@ -111,108 +156,189 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
 
   if (showHeading) {
     const done = nets.filter((n) => Boolean(n.wired)).length;
-    out.push(`<text class="bs-sec" x="${x}" y="${curY}">Physical build steps</text>`);
+    out.push(`<text class="bs-sec" x="${x}" y="${curY}">Safe physical build guide (power OFF until Step 6)</text>`);
     out.push(
       `<text class="bs-stamp" x="${x + width}" y="${curY}">${done}/${nets.length} wires connected</text>`
     );
-    curY += 14;
+    curY += 16;
   }
 
   const rowPadX = 12;
-  const rowPadY = 10;
-  const rowGap = 8;
+  const rowPadY = 9;
+  const rowGap = 7;
   const chkSize = 14;
   const textX = x + rowPadX + chkSize + 10;
   const availW = width - (textX - x) - rowPadX;
   const maxCharsConn = Math.max(36, Math.floor(availW / 6.7));
   const maxCharsWarn = Math.max(34, Math.floor((availW - 22) / 6.6));
+  const maxCharsBox = Math.max(44, Math.floor((width - 36) / 6.5));
 
-  nets.forEach((n, idx) => {
-    const kind = n.kind || 'sig';
-    const col = pal[kind] || pal.sig;
-    const wired = Boolean(n.wired);
-    const kindLbl = kindLabelOfNet(n);
-    const stops = netStopsData(proj, n);
-    const stopStr = stops
-      .map((s) => `${s.name}${s.pin ? ` [${s.pin}]` : ''}${s.bin ? ` (bin ${s.bin})` : ''}`)
-      .join('  →  ');
-    const connLines = wrapLines(stopStr, maxCharsConn, 2);
-    const warns = netWarningsData(proj, n.id);
-    const warnRows = warns.map((w) => ({
-      ...w,
-      lines: wrapLines(w.text, maxCharsWarn, 2),
+  const renderPhaseTitle = (title) => {
+    curY += 4;
+    out.push(`<text class="bs-phase" x="${x}" y="${curY + 11}">${esc(title)}</text>`);
+    curY += 18;
+  };
+
+  const renderBulletCard = (items, borderCol = pal.line) => {
+    const wrapped = items.map((it) => ({
+      warn: Boolean(it.warn),
+      lines: wrapLines(it.text, maxCharsBox, 2),
     }));
-
-    const topH = 18;
-    const connH = connLines.length * 16;
-    const warnH = warnRows.reduce((acc, wr) => acc + 6 + wr.lines.length * 15, 0);
-    const cardH = rowPadY * 2 + topH + 4 + connH + warnH;
-
-    const borderCol = wired ? pal.ok : pal.line;
+    const bodyH = wrapped.reduce((acc, w) => acc + w.lines.length * 15 + 5, 0);
+    const cardH = rowPadY * 2 + Math.max(16, bodyH - 5);
     out.push(
       `<rect x="${x}" y="${curY}" width="${width}" height="${cardH}" rx="6" fill="${pal.raised}" stroke="${borderCol}" stroke-width="1"/>`
     );
-
-    // Checkbox square
-    const chkX = x + rowPadX;
-    const chkY = curY + rowPadY + 1;
-    out.push(
-      `<rect x="${chkX}" y="${chkY}" width="${chkSize}" height="${chkSize}" rx="3" fill="${
-        wired ? pal.ok : pal.surface
-      }" stroke="${wired ? pal.ok : pal.ink3}" stroke-width="1.2"/>`
-    );
-    if (wired) {
-      out.push(
-        `<path d="M${chkX + 3.2} ${chkY + 7.2} L${chkX + 6} ${chkY + 10.2} L${chkX + 11} ${
-          chkY + 4.2
-        }" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
-      );
-    }
-
-    // Header row: Step number + wire name + kind badge
-    const titleY = curY + rowPadY + 12;
-    const stepText = `${idx + 1}. ${n.name}`;
-    out.push(
-      `<text class="bs-title${wired ? ' done' : ''}" x="${textX}" y="${titleY}">${esc(stepText)}</text>`
-    );
-
-    // Colored kind pill aligned to the right edge of the card
-    const pillW = Math.max(54, kindLbl.length * 6.8 + 22);
-    const pillX = x + width - rowPadX - pillW;
-    const pillY = curY + rowPadY - 1;
-    out.push(
-      `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="18" rx="4" fill="${pal.hair}"/>` +
-        `<circle cx="${pillX + 10}" cy="${pillY + 9}" r="3.8" fill="${col}"/>` +
-        `<text class="bs-kind" x="${pillX + 18}" y="${pillY + 12.5}">${esc(kindLbl)}</text>`
-    );
-
-    // Connections lines
-    let lineY = curY + rowPadY + topH + 14;
-    connLines.forEach((ln) => {
-      out.push(`<text class="bs-conn" x="${textX}" y="${lineY}">${esc(ln)}</text>`);
-      lineY += 16;
-    });
-
-    // Inline wire warnings
-    warnRows.forEach((wr) => {
-      lineY += 4;
-      const wCol = wr.sev === 'danger' ? pal.danger : pal.check;
-      const wFg = wr.sev === 'check' ? '#1a1400' : '#ffffff';
-      const glyph = sevGlyph(wr.sev, false);
-      out.push(
-        `<circle cx="${textX + 6.5}" cy="${lineY - 4}" r="6.5" fill="${wCol}"/>` +
-          `<text class="bs-sev" x="${textX + 6.5}" y="${lineY - 3.5}" fill="${wFg}">${esc(glyph)}</text>`
-      );
-      wr.lines.forEach((wln, wi) => {
-        out.push(
-          `<text class="bs-warn" x="${textX + 19}" y="${lineY + wi * 15}">${esc(wln)}</text>`
-        );
+    let ly = curY + rowPadY + 11;
+    wrapped.forEach((w) => {
+      out.push(`<circle cx="${x + 16}" cy="${ly - 3.5}" r="2.5" fill="${w.warn ? pal.danger : pal.ink3}"/>`);
+      w.lines.forEach((ln) => {
+        out.push(`<text class="bs-note${w.warn ? ' warn' : ''}" x="${x + 25}" y="${ly}">${esc(ln)}</text>`);
+        ly += 15;
       });
-      lineY += (wr.lines.length - 1) * 15 + 15;
+      ly += 5;
     });
-
     curY += cardH + rowGap;
-  });
+  };
+
+  let wireNum = 1;
+  const renderNetCards = (list) => {
+    list.forEach((n) => {
+      const desc = describeWireStep(proj, n);
+      const kind = n.kind || 'sig';
+      const col = pal[kind] || pal.sig;
+      const wired = Boolean(n.wired);
+      const kindLbl = kindLabelOfNet(n);
+      const stopStr = desc.stops
+        .map((s) => `${s.name}${s.pin ? ` [${s.pin}]` : ''}${s.bin ? ` (bin ${s.bin})` : ''}${s.missing ? ' [MISSING]' : ''}`)
+        .join('  →  ');
+      const connLines = wrapLines(stopStr, maxCharsConn, 2);
+
+      // Combine wire warnings and high-priority (danger/check) beginner tips
+      const alerts = [
+        ...netWarningsData(proj, n.id).map((w) => ({ sev: w.sev, text: w.text })),
+        ...desc.tips.filter((t) => t.sev !== 'info').map((t) => ({ sev: t.sev, text: t.text })),
+      ];
+      const warnRows = alerts.map((w) => ({
+        ...w,
+        lines: wrapLines(w.text, maxCharsWarn, 2),
+      }));
+
+      const topH = 18;
+      const connH = connLines.length * 16;
+      const warnH = warnRows.reduce((acc, wr) => acc + 5 + wr.lines.length * 15, 0);
+      const cardH = rowPadY * 2 + topH + 3 + connH + warnH;
+
+      const borderCol = wired ? pal.ok : desc.phase === 'power' ? pal.check : pal.line;
+      out.push(
+        `<rect x="${x}" y="${curY}" width="${width}" height="${cardH}" rx="6" fill="${pal.raised}" stroke="${borderCol}" stroke-width="1"/>`
+      );
+
+      // Checkbox
+      const chkX = x + rowPadX;
+      const chkY = curY + rowPadY + 1;
+      out.push(
+        `<rect x="${chkX}" y="${chkY}" width="${chkSize}" height="${chkSize}" rx="3" fill="${
+          wired ? pal.ok : pal.surface
+        }" stroke="${wired ? pal.ok : pal.ink3}" stroke-width="1.2"/>`
+      );
+      if (wired) {
+        out.push(
+          `<path d="M${chkX + 3.2} ${chkY + 7.2} L${chkX + 6} ${chkY + 10.2} L${chkX + 11} ${
+            chkY + 4.2
+          }" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
+        );
+      }
+
+      const titleY = curY + rowPadY + 12;
+      out.push(
+        `<text class="bs-title${wired ? ' done' : ''}" x="${textX}" y="${titleY}">${esc(`${wireNum}. ${n.name}`)}</text>`
+      );
+
+      const pillW = Math.max(54, kindLbl.length * 6.8 + 22);
+      const pillX = x + width - rowPadX - pillW;
+      const pillY = curY + rowPadY - 1;
+      out.push(
+        `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="18" rx="4" fill="${pal.hair}"/>` +
+          `<circle cx="${pillX + 10}" cy="${pillY + 9}" r="3.8" fill="${col}"/>` +
+          `<text class="bs-kind" x="${pillX + 18}" y="${pillY + 12.5}">${esc(kindLbl)}</text>`
+      );
+
+      let lineY = curY + rowPadY + topH + 13;
+      connLines.forEach((ln) => {
+        out.push(`<text class="bs-conn" x="${textX}" y="${lineY}">${esc(ln)}</text>`);
+        lineY += 16;
+      });
+
+      warnRows.forEach((wr) => {
+        lineY += 4;
+        const wCol = wr.sev === 'danger' ? pal.danger : pal.check;
+        const wFg = wr.sev === 'check' ? '#1a1400' : '#ffffff';
+        const glyph = sevGlyph(wr.sev, false);
+        out.push(
+          `<circle cx="${textX + 6.5}" cy="${lineY - 4}" r="6.5" fill="${wCol}"/>` +
+            `<text class="bs-sev" x="${textX + 6.5}" y="${lineY - 3.5}" fill="${wFg}">${esc(glyph)}</text>`
+        );
+        wr.lines.forEach((wln, wi) => {
+          out.push(`<text class="bs-warn" x="${textX + 19}" y="${lineY + wi * 15}">${esc(wln)}</text>`);
+        });
+        lineY += (wr.lines.length - 1) * 15 + 15;
+      });
+
+      curY += cardH + rowGap;
+      wireNum += 1;
+    });
+  };
+
+  // Phase 1: Prep (Power OFF)
+  renderPhaseTitle('1. Before you start (Power OFF)');
+  renderBulletCard(guide.prepSteps.map((text) => ({ text, warn: false })));
+
+  // Phase 2: Ground (GND)
+  renderPhaseTitle('2. Ground (GND) connections');
+  if (guide.explicitGroundNets.length) {
+    renderNetCards(guide.explicitGroundNets);
+  } else if (guide.autoGroundSteps.length) {
+    renderBulletCard(
+      guide.autoGroundSteps.map((g) => ({
+        text: `${g.from} → ${g.to} (${g.note})`,
+        warn: g.warn,
+      }))
+    );
+  }
+
+  // Phase 3: Signal, Sensor, Display & Button wires
+  if (guide.signalNets.length) {
+    renderPhaseTitle('3. Signal, sensor, display, and button wires (Power OFF)');
+    renderNetCards(guide.signalNets);
+  }
+
+  // Phase 4: Power rails
+  if (guide.railNets.length) {
+    renderPhaseTitle('4. Power distribution rails (still unpowered)');
+    renderNetCards(guide.railNets);
+  }
+
+  // Phase 5: Pre-power safety & physical checks
+  renderPhaseTitle('5. Before you power on (safety and physical checks)');
+  const preItems = [
+    ...guide.projectChecks.map((c) => ({ text: c.text, warn: c.sev === 'danger' })),
+    ...guide.reminders.map((r) => ({ text: `${r.title}: ${r.body}`, warn: r.sev === 'danger' })),
+  ];
+  renderBulletCard(preItems, preItems.some((i) => i.warn) ? pal.danger : pal.check);
+
+  // Phase 6: Connect power / battery LAST
+  renderPhaseTitle('6. Connect power / battery LAST');
+  if (guide.powerNets.length) {
+    renderNetCards(guide.powerNets);
+  } else {
+    renderBulletCard([
+      {
+        text: 'After finishing all checks in Step 5, plug the USB cable into the microcontroller to power on.',
+        warn: false,
+      },
+    ]);
+  }
 
   return { svg: out.join('\n  '), height: curY - y - rowGap };
 }
@@ -220,11 +346,14 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
 export function buildStepsSvgCss(pal) {
   return `
 .bs-sec { font-family: ${pal.sans}; font-size: 12px; font-weight: ${pal.wStrong}; fill: ${pal.ink2}; }
+.bs-phase { font-family: ${pal.sans}; font-size: 12px; font-weight: ${pal.wStrong}; fill: ${pal.ink}; }
 .bs-stamp { font-family: ${pal.mono}; font-size: 11px; font-weight: 500; fill: ${pal.ink3}; text-anchor: end; }
-.bs-title { font-family: ${pal.sans}; font-size: 13.5px; font-weight: ${pal.wStrong}; fill: ${pal.ink}; }
+.bs-title { font-family: ${pal.sans}; font-size: 13px; font-weight: ${pal.wStrong}; fill: ${pal.ink}; }
 .bs-title.done { fill: ${pal.ink3}; text-decoration: line-through; }
 .bs-kind { font-family: ${pal.mono}; font-size: 10.5px; font-weight: 600; fill: ${pal.ink2}; }
 .bs-conn { font-family: ${pal.mono}; font-size: 11.5px; font-weight: 500; fill: ${pal.ink2}; }
+.bs-note { font-family: ${pal.sans}; font-size: 11.5px; font-weight: ${pal.wBody}; fill: ${pal.ink2}; }
+.bs-note.warn { fill: ${pal.ink}; font-weight: ${pal.wMid}; }
 .bs-warn { font-family: ${pal.sans}; font-size: 11.5px; font-weight: ${pal.wMid}; fill: ${pal.ink}; }
 .bs-sev { font-family: ${pal.mono}; font-size: 9.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 `;
@@ -238,11 +367,11 @@ export async function buildStepsSheetSvg(proj, { forceLight = false } = {}) {
   const fontCss = await getEmbeddedFontCss();
 
   const pad = 28;
-  const innerW = 720;
+  const innerW = 740;
   const sheetW = innerW + pad * 2;
   const descLines = proj.description ? wrapLines(proj.description, Math.floor((innerW - 140) / 7.2), 2) : [];
   const headerH = 26 + (descLines.length ? 8 + descLines.length * 17 : 0) + 18;
-  let curY = pad + headerH;
+  const curY = pad + headerH;
 
   const stepsBlock = buildStepsSectionSvg(proj, pal, {
     x: pad,
@@ -250,37 +379,8 @@ export async function buildStepsSheetSvg(proj, { forceLight = false } = {}) {
     width: innerW,
     showHeading: true,
   });
-  curY += stepsBlock.height;
 
-  // Open project safety checks at bottom
-  const checks = warningsOfProject(proj).filter((w) => w.sev !== 'ok');
-  let checksSvg = '';
-  if (checks.length) {
-    curY += 16;
-    checksSvg += `<line x1="${pad}" y1="${curY}" x2="${sheetW - pad}" y2="${curY}" stroke="${pal.hair}" stroke-width="1"/>`;
-    curY += 20;
-    checksSvg += `<text class="bs-sec" x="${pad}" y="${curY}">Before you power it</text>`;
-    curY += 18;
-
-    const maxCh = Math.floor((innerW - 28) / 6.7);
-    checks.forEach((w) => {
-      const done = w.src === 'assistant' && Boolean(w.is_done);
-      const fill = done ? pal.surface : w.sev === 'danger' ? pal.danger : pal.check;
-      const stroke = done ? pal.ok : 'none';
-      const fg = done ? pal.ok : w.sev === 'check' ? '#1a1400' : '#ffffff';
-      const ch = sevGlyph(w.sev, done);
-      const plain = plainWarningText(w.t);
-      const clipped = plain.length > maxCh ? `${plain.slice(0, maxCh - 1)}…` : plain;
-      checksSvg += `<circle cx="${pad + 8}" cy="${curY}" r="7.5" fill="${fill}"${
-        stroke !== 'none' ? ` stroke="${stroke}" stroke-width="1.5"` : ''
-      }/><text class="bs-sev" x="${pad + 8}" y="${curY + 0.5}" fill="${fg}">${esc(ch)}</text><text class="sh-chk${
-        done ? ' done' : ''
-      }" x="${pad + 22}" y="${curY + 4}">${esc(clipped)}</text>`;
-      curY += 22;
-    });
-  }
-
-  const sheetH = curY + pad;
+  const sheetH = curY + stepsBlock.height + pad;
   const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const descSvg = descLines
     .map((ln, i) => `<text class="sh-sub" x="${pad}" y="${pad + 39 + i * 17}">${esc(ln)}</text>`)
@@ -291,8 +391,6 @@ ${fontCss}
 .sh-title { font-family: ${pal.sans}; font-size: 20px; font-weight: ${pal.wStrong}; fill: ${pal.ink}; }
 .sh-sub { font-family: ${pal.sans}; font-size: 12.5px; font-weight: ${pal.wBody}; fill: ${pal.ink2}; }
 .sh-stamp { font-family: ${pal.mono}; font-size: 11px; font-weight: 500; fill: ${pal.ink3}; text-anchor: end; }
-.sh-chk { font-family: ${pal.sans}; font-size: 12px; font-weight: ${pal.wMid}; fill: ${pal.ink}; }
-.sh-chk.done { fill: ${pal.ink3}; text-decoration: line-through; }
 ${buildStepsSvgCss(pal)}
 `;
 
@@ -303,10 +401,9 @@ ${buildStepsSvgCss(pal)}
   </defs>
   <rect x="0" y="0" width="${sheetW}" height="${sheetH}" fill="${pal.outerBg}"/>
   <text class="sh-title" x="${pad}" y="${pad + 18}">${esc(proj.name)}</text>
-  <text class="sh-stamp" x="${sheetW - pad}" y="${pad + 17}">Pinbin · Build steps · ${esc(dateStr)}</text>
+  <text class="sh-stamp" x="${sheetW - pad}" y="${pad + 17}">Pinbin · Safe build guide · ${esc(dateStr)}</text>
   ${descSvg}
   ${stepsBlock.svg}
-  ${checksSvg}
 </svg>`;
 
   return { svg, width: sheetW, height: sheetH, outerBg: pal.outerBg };
@@ -340,7 +437,7 @@ export async function exportBuildSteps(proj, format) {
     );
     triggerDownload(blob, filename);
   } else {
-    const pdfBlob = await buildPdfBlobFromCanvases([canvas], `${proj.name} — Build Steps`);
+    const pdfBlob = await buildPdfBlobFromCanvases([canvas], `${proj.name} — Safe Build Guide`);
     triggerDownload(pdfBlob, filename);
   }
   toast(`Downloaded ${filename}`);
