@@ -1,0 +1,528 @@
+// Headless Chromium UI smoke and layout test for Pinbin across desktop,
+// mobile portrait, and mobile landscape viewports. Zero external dependencies:
+// uses Chromium DevTools Protocol (CDP) over Node's built-in WebSocket.
+//
+// Usage:
+//   PINBIN_TEST_URL=http://127.0.0.1:8080 node tests/test_ui_browser.mjs
+
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const BASE_URL = (process.env.PINBIN_TEST_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+const CHROME_CANDIDATES = [
+  process.env.CHROMIUM_BIN,
+  'chromium',
+  'chromium-browser',
+  'google-chrome',
+  'google-chrome-stable',
+].filter(Boolean);
+
+const PROFILES = [
+  {
+    name: 'desktop',
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    touch: false,
+  },
+  {
+    name: 'mobile-portrait',
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 2,
+    mobile: true,
+    touch: true,
+  },
+  {
+    name: 'mobile-landscape',
+    width: 844,
+    height: 390,
+    deviceScaleFactor: 2,
+    mobile: true,
+    touch: true,
+  },
+];
+
+function findChromeBinary() {
+  for (const bin of CHROME_CANDIDATES) {
+    const res = spawnSync('which', [bin], { encoding: 'utf8' });
+    if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
+    if (fs.existsSync(bin)) return bin;
+  }
+  throw new Error(`No Chromium/Chrome binary found. Set CHROMIUM_BIN or install chromium.`);
+}
+
+async function launchBrowser() {
+  const chromeBin = findChromeBinary();
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pinbin-cdp-'));
+  const args = [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--disable-dev-shm-usage',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    'about:blank',
+  ];
+  const proc = spawn(chromeBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  const wsUrl = await new Promise((resolve, reject) => {
+    let stderr = '';
+    const timer = setTimeout(() => {
+      reject(new Error(`Timed out waiting for Chromium DevTools URL. stderr:\n${stderr}`));
+    }, 15000);
+
+    const onData = (chunk) => {
+      const s = chunk.toString();
+      stderr += s;
+      const m = s.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[1]);
+      }
+    };
+    proc.stderr.on('data', onData);
+    proc.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Chromium exited early (${code}). stderr:\n${stderr}`));
+    });
+  });
+
+  const debugPort = new URL(wsUrl).port;
+  const targetsRes = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
+  const targets = await targetsRes.json();
+  const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  if (!pageTarget) throw new Error('No Chromium page target available');
+
+  const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+
+  let nextId = 1;
+  const pending = new Map();
+  const listeners = new Map();
+
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+      else resolve(msg.result);
+    } else if (msg.method && listeners.has(msg.method)) {
+      for (const fn of listeners.get(msg.method)) fn(msg.params);
+    }
+  });
+
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+
+  const on = (method, fn) => {
+    if (!listeners.has(method)) listeners.set(method, []);
+    listeners.get(method).push(fn);
+  };
+
+  const evaluate = async (expression) => {
+    const res = await send('Runtime.evaluate', {
+      expression: `(async () => { ${expression} })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.exceptionDetails) {
+      const txt =
+        res.exceptionDetails.exception?.description ||
+        res.exceptionDetails.text ||
+        JSON.stringify(res.exceptionDetails);
+      throw new Error(`Page evaluation error: ${txt}`);
+    }
+    return res.result?.value;
+  };
+
+  const waitFor = async (predicateJs, label, timeoutMs = 8000) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const ok = await evaluate(`return Boolean(${predicateJs});`);
+      if (ok) return;
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    throw new Error(`Timed out waiting for: ${label}`);
+  };
+
+  const close = async () => {
+    try {
+      ws.close();
+    } catch {}
+    try {
+      proc.kill('SIGTERM');
+    } catch {}
+    await new Promise((r) => setTimeout(r, 150));
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
+  };
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Network.enable');
+
+  return { send, on, evaluate, waitFor, close };
+}
+
+async function applyProfile(cdp, profile) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: profile.width,
+    height: profile.height,
+    deviceScaleFactor: profile.deviceScaleFactor,
+    mobile: profile.mobile,
+  });
+  await cdp.send('Emulation.setTouchEmulationEnabled', {
+    enabled: profile.touch,
+    ...(profile.touch ? { maxTouchPoints: 5 } : {}),
+  });
+  await cdp.send('Emulation.setEmitTouchEventsForMouse', {
+    enabled: profile.touch,
+    configuration: profile.mobile ? 'mobile' : 'desktop',
+  });
+  // Emulate CSS media features for touch vs fine-pointer devices
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: profile.touch
+      ? [
+          { name: 'hover', value: 'none' },
+          { name: 'pointer', value: 'coarse' },
+        ]
+      : [
+          { name: 'hover', value: 'hover' },
+          { name: 'pointer', value: 'fine' },
+        ],
+  });
+}
+
+async function openRoute(cdp, routePath, readySelector) {
+  await cdp.send('Page.navigate', { url: `${BASE_URL}${routePath}` });
+  await cdp.waitFor(`document.querySelector(${JSON.stringify(readySelector)})`, `route ${routePath} (${readySelector})`);
+  // Allow layout & font metrics to settle
+  await new Promise((r) => setTimeout(r, 120));
+}
+
+async function assertNoHorizontalOverflow(cdp, contextLabel) {
+  const m = await cdp.evaluate(`
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  `);
+  assert.ok(
+    m.scrollWidth <= m.innerWidth + 1,
+    `[${contextLabel}] Horizontal overflow detected: scrollWidth=${m.scrollWidth} > innerWidth=${m.innerWidth}`
+  );
+}
+
+async function assertTouchInputFontSizes(cdp, contextLabel) {
+  const res = await cdp.evaluate(`
+    const tokenPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--input-fs-touch')) || 16;
+    const minPx = Math.max(16, tokenPx);
+    const bad = [];
+    const fields = document.querySelectorAll(
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, select, [contenteditable="true"]'
+    );
+    for (const el of fields) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < minPx) {
+        bad.push({ tag: el.tagName, id: el.id, cls: el.className, fontSize: fs });
+      }
+    }
+    return { minPx, checked: fields.length, bad };
+  `);
+  assert.equal(
+    res.bad.length,
+    0,
+    `[${contextLabel}] Inputs smaller than ${res.minPx}px (causes mobile auto-zoom): ${JSON.stringify(res.bad)}`
+  );
+}
+
+async function runProfileSuite(cdp, profile, errors) {
+  await applyProfile(cdp, profile);
+
+  // 1. Check viewport meta allows manual pinch-to-zoom
+  await openRoute(cdp, '/inventory', '#invq');
+  const viewport = await cdp.evaluate(`
+    const m = document.querySelector('meta[name="viewport"]');
+    return m ? m.getAttribute('content') || '' : '';
+  `);
+  assert.ok(!/user-scalable\s*=\s*no/i.test(viewport), `[${profile.name}] viewport disables pinch-zoom`);
+  assert.ok(!/maximum-scale\s*=\s*1(\.0)?\b/i.test(viewport), `[${profile.name}] viewport caps maximum-scale=1`);
+
+  // 2. Inventory + part details photo centering
+  await assertNoHorizontalOverflow(cdp, `${profile.name}/inventory`);
+  if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}/inventory`);
+
+  // Open first part row and verify photo fits inside its frame if present
+  const openedPart = await cdp.evaluate(`
+    const row = document.querySelector('.prt[data-sel^="part:"]');
+    if (!row) return false;
+    row.click();
+    return true;
+  `);
+  if (openedPart) {
+    await cdp.waitFor(`document.querySelector('#insp .hero, .insp.float .hero')`, `${profile.name} part inspector`);
+    const photoCheck = await cdp.evaluate(`
+      const img = document.querySelector('.insp .photo img');
+      if (!img) return { hasImg: false };
+      const box = img.parentElement.getBoundingClientRect();
+      const ir = img.getBoundingClientRect();
+      return {
+        hasImg: true,
+        objectFit: getComputedStyle(img).objectFit,
+        withinBox:
+          ir.left >= box.left - 1 &&
+          ir.right <= box.right + 1 &&
+          ir.top >= box.top - 1 &&
+          ir.bottom <= box.bottom + 1,
+      };
+    `);
+    if (photoCheck.hasImg) {
+      assert.equal(photoCheck.objectFit, 'contain', `[${profile.name}] part photo should use object-fit: contain`);
+      assert.ok(photoCheck.withinBox, `[${profile.name}] part photo overflows its container`);
+    }
+  }
+
+  // 3. Projects card grid
+  await openRoute(cdp, '/projects', '.plist, .empty');
+  await assertNoHorizontalOverflow(cdp, `${profile.name}/projects`);
+  const projectHref = await cdp.evaluate(`
+    const a = document.querySelector('.pcard a[href]');
+    return a ? a.getAttribute('href') : null;
+  `);
+  assert.ok(projectHref, `[${profile.name}] Expected at least one seeded project card on /projects`);
+
+  // 4. Project Code Lab (floating bars, zero jumps, alignment, mobile touch safety)
+  const codePath = `${projectHref.replace(/\/+$/, '')}/code`;
+  await openRoute(cdp, codePath, '#code-editor');
+  // Wait for analysis to finish
+  await cdp.waitFor(
+    `document.querySelector('#code-status-pill') && !document.querySelector('#code-status-pill').textContent.includes('Checking pins')`,
+    `${profile.name} code analysis`
+  );
+  await assertNoHorizontalOverflow(cdp, `${profile.name}/code`);
+  if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}/code`);
+
+  // Verify zero idle placeholder bars on initial load
+  const initialState = await cdp.evaluate(`
+    const mapRect = document.querySelector('#mapwrap')?.getBoundingClientRect();
+    const edRect = document.querySelector('.code-editor-wrap')?.getBoundingClientRect();
+    const selHtml = (document.querySelector('#code-selbar-slot')?.innerHTML || '').trim();
+    const expHtml = (document.querySelector('#sim-explain-slot')?.innerHTML || '').trim();
+    const hlCs = getComputedStyle(document.querySelector('#code-hl'));
+    const taCs = getComputedStyle(document.querySelector('#code-editor'));
+    const simGridCols = document.querySelector('.sim-grid')
+      ? getComputedStyle(document.querySelector('.sim-grid')).gridTemplateColumns.split(' ').length
+      : 0;
+    return {
+      mapRect: mapRect ? { top: mapRect.top, height: mapRect.height } : null,
+      edRect: edRect ? { top: edRect.top, height: edRect.height } : null,
+      selHtml,
+      expHtml,
+      hlFontSize: parseFloat(hlCs.fontSize),
+      taFontSize: parseFloat(taCs.fontSize),
+      hlLineHeight: parseFloat(hlCs.lineHeight),
+      taLineHeight: parseFloat(taCs.lineHeight),
+      simGridCols,
+    };
+  `);
+
+  assert.equal(initialState.selHtml, '', `[${profile.name}] Selection bar must be empty when idle`);
+  assert.equal(initialState.expHtml, '', `[${profile.name}] Learning bar must be empty when idle (no placeholder)`);
+  assert.equal(
+    initialState.hlFontSize,
+    initialState.taFontSize,
+    `[${profile.name}] Code highlight font-size (${initialState.hlFontSize}) must match textarea (${initialState.taFontSize})`
+  );
+  assert.equal(
+    initialState.hlLineHeight,
+    initialState.taLineHeight,
+    `[${profile.name}] Code highlight line-height (${initialState.hlLineHeight}) must match textarea (${initialState.taLineHeight})`
+  );
+
+  if (profile.name === 'desktop' && initialState.mapRect && initialState.edRect) {
+    assert.ok(
+      Math.abs(initialState.mapRect.top - initialState.edRect.top) <= 2,
+      `[desktop] Map top (${initialState.mapRect.top}) and Code top (${initialState.edRect.top}) should align`
+    );
+    assert.ok(
+      Math.abs(initialState.mapRect.height - initialState.edRect.height) <= 2,
+      `[desktop] Map height (${initialState.mapRect.height}) and Code height (${initialState.edRect.height}) should match`
+    );
+  }
+  if (profile.name === 'mobile-portrait' && initialState.simGridCols > 0) {
+    assert.equal(initialState.simGridCols, 2, `[mobile-portrait] Expected 2-column simulator grid, got ${initialState.simGridCols}`);
+  }
+
+  // Click a node on the Map and verify floating bar appears INSIDE map with ZERO layout shift
+  const afterMapClick = await cdp.evaluate(`
+    const node = document.querySelector('#map [data-sel^="node:"]');
+    if (!node) return null;
+    node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const mapRect = document.querySelector('#mapwrap').getBoundingClientRect();
+    const edRect = document.querySelector('.code-editor-wrap').getBoundingClientRect();
+    const selBar = document.querySelector('#code-selbar-slot .code-selbar');
+    const selRect = selBar ? selBar.getBoundingClientRect() : null;
+    const inspOpen = document.querySelector('#insp')?.classList.contains('open') || false;
+    const activeId = document.activeElement?.id || '';
+    const hasLineChip = Boolean(document.querySelector('#code-selbar-slot [data-code-line]'));
+    return {
+      mapRect: { top: mapRect.top, bottom: mapRect.bottom, height: mapRect.height },
+      edRect: { top: edRect.top, height: edRect.height },
+      selInsideMap: Boolean(selRect && selRect.top >= mapRect.top && selRect.bottom <= mapRect.bottom + 1),
+      inspOpen,
+      activeId,
+      hasLineChip,
+    };
+  `);
+
+  if (afterMapClick) {
+    assert.ok(afterMapClick.selInsideMap, `[${profile.name}] Selected-part bar must float inside the Map box`);
+    assert.ok(
+      Math.abs(afterMapClick.mapRect.height - initialState.mapRect.height) <= 1,
+      `[${profile.name}] Map height jumped after selecting a part`
+    );
+    assert.ok(
+      Math.abs(afterMapClick.edRect.top - initialState.edRect.top) <= 1 &&
+        Math.abs(afterMapClick.edRect.height - initialState.edRect.height) <= 1,
+      `[${profile.name}] Code editor jumped after selecting a part on the Map`
+    );
+    if (profile.width <= 980) {
+      assert.equal(afterMapClick.inspOpen, false, `[${profile.name}] Bottom sheet must NOT cover the Code Map`);
+    }
+    if (profile.touch) {
+      assert.notEqual(afterMapClick.activeId, 'code-editor', `[${profile.name}] Touch tap on Map must not focus code editor`);
+    }
+
+    // Click a line chip if available and verify floating learning bar + gutter highlight
+    if (afterMapClick.hasLineChip) {
+      const afterLineClick = await cdp.evaluate(`
+        const chip = document.querySelector('#code-selbar-slot [data-code-line]');
+        const expectedLine = Number(chip.dataset.codeLine);
+        chip.click();
+        const edRect = document.querySelector('.code-editor-wrap').getBoundingClientRect();
+        const expEl = document.querySelector('#sim-explain-slot .code-explain');
+        const expRect = expEl ? expEl.getBoundingClientRect() : null;
+        const curGutter = document.querySelector('#code-gutter span.code-cur');
+        return {
+          expectedLine,
+          curGutterText: curGutter ? Number(curGutter.textContent.trim()) : 0,
+          expInsideEditor: Boolean(expRect && expRect.top >= edRect.top && expRect.bottom <= edRect.bottom + 1),
+          edHeightDelta: Math.abs(edRect.height - ${initialState.edRect.height}),
+          activeId: document.activeElement?.id || '',
+        };
+      `);
+      assert.equal(
+        afterLineClick.curGutterText,
+        afterLineClick.expectedLine,
+        `[${profile.name}] Line number gutter should highlight clicked line`
+      );
+      assert.ok(afterLineClick.expInsideEditor, `[${profile.name}] Learning bar must float inside the Code box`);
+      assert.ok(afterLineClick.edHeightDelta <= 1, `[${profile.name}] Code box height jumped when learning bar opened`);
+      if (profile.touch) {
+        assert.notEqual(
+          afterLineClick.activeId,
+          'code-editor',
+          `[${profile.name}] Touch tap on line chip must not force mobile keyboard open`
+        );
+      }
+
+      // Close both floating bars with their X buttons
+      const afterClose = await cdp.evaluate(`
+        document.querySelector('[data-code-act="clear-explain"]')?.click();
+        document.querySelector('[data-code-act="clear-sel"]')?.click();
+        return {
+          expHtml: (document.querySelector('#sim-explain-slot')?.innerHTML || '').trim(),
+          selHtml: (document.querySelector('#code-selbar-slot')?.innerHTML || '').trim(),
+          curGutter: Boolean(document.querySelector('#code-gutter span.code-cur')),
+        };
+      `);
+      assert.equal(afterClose.expHtml, '', `[${profile.name}] Learning bar X button should close it`);
+      assert.equal(afterClose.selHtml, '', `[${profile.name}] Map bar X button should clear selection`);
+      assert.equal(afterClose.curGutter, false, `[${profile.name}] Closing learning bar should clear clicked line highlight`);
+    }
+  }
+
+  // Test Simulator Step + Reset
+  const afterStep = await cdp.evaluate(`
+    document.querySelector('#sim-step-btn')?.click();
+    const liveExplain = Boolean(document.querySelector('#sim-explain-slot .code-explain.live'));
+    const simCur = Boolean(document.querySelector('#code-gutter span.sim-cur'));
+    document.querySelector('#sim-reset-btn')?.click();
+    const afterResetExplain = (document.querySelector('#sim-explain-slot')?.innerHTML || '').trim();
+    return { liveExplain, simCur, afterResetExplain };
+  `);
+  assert.ok(afterStep.liveExplain, `[${profile.name}] Simulator Step should show live floating learning bar`);
+  assert.ok(afterStep.simCur, `[${profile.name}] Simulator Step should highlight current line in gutter`);
+  assert.equal(afterStep.afterResetExplain, '', `[${profile.name}] Simulator Reset should clear learning bar`);
+
+  // 5. Check remaining core screens for zero overflow and touch input font sizes
+  for (const [routePath, sel] of [
+    ['/shopping', '.pagehead'],
+    ['/bench', '.pagehead'],
+    ['/glossary', '#gq'],
+    ['/settings', '.setgrid, .pagehead'],
+  ]) {
+    await openRoute(cdp, routePath, sel);
+    await assertNoHorizontalOverflow(cdp, `${profile.name}${routePath}`);
+    if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}${routePath}`);
+  }
+
+  assert.equal(errors.length, 0, `[${profile.name}] Console/page/network errors:\n${errors.join('\n')}`);
+}
+
+async function main() {
+  // Confirm server is reachable first
+  const health = await fetch(`${BASE_URL}/healthz`);
+  assert.equal(health.status, 200, `Pinbin server at ${BASE_URL} is not healthy`);
+
+  const cdp = await launchBrowser();
+  const errors = [];
+  cdp.on('Runtime.exceptionThrown', (p) => {
+    errors.push(`Uncaught exception: ${p.exceptionDetails?.exception?.description || p.exceptionDetails?.text}`);
+  });
+  cdp.on('Runtime.consoleAPICalled', (p) => {
+    if (p.type === 'error') {
+      errors.push(`Console error: ${(p.args || []).map((a) => a.value ?? a.description).join(' ')}`);
+    }
+  });
+  cdp.on('Network.responseReceived', (p) => {
+    if (p.response.status >= 400 && !p.response.url.includes('favicon')) {
+      errors.push(`HTTP ${p.response.status} on ${p.response.url}`);
+    }
+  });
+
+  try {
+    for (const profile of PROFILES) {
+      errors.length = 0;
+      await runProfileSuite(cdp, profile, errors);
+      console.log(`✓ UI browser checks passed for ${profile.name} (${profile.width}×${profile.height})`);
+    }
+  } finally {
+    await cdp.close();
+  }
+}
+
+main().catch((err) => {
+  console.error('✗ UI browser test failed:', err.message || err);
+  process.exit(1);
+});
