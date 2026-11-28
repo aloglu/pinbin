@@ -398,6 +398,13 @@ def _apply_security_headers(response: Response, path: str, *, is_locked_page: bo
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Content-Security-Policy", _locked_page_csp() if is_locked_page else _APP_CSP)
     if (
+        path.startswith("/static/v/")
+        or path.startswith("/guest/static/v/")
+        or path.startswith("/static/fonts/")
+        or path.startswith("/guest/static/fonts/")
+    ):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif (
         path.startswith("/static/js/")
         or path.startswith("/guest/static/js/")
         or path.startswith("/static/css/")

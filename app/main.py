@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import hashlib
 import io
 import json
 import re
+import threading
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -419,22 +421,106 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if filename and not is_image_referenced(settings.db_path, filename):
             safe_delete_image(filename, settings.images_dir)
 
-    # Static assets (owner + isolated guest prefix)
-    application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    application.mount("/guest/static", StaticFiles(directory=str(STATIC_DIR)), name="guest_static")
+    def _schedule_image_cleanup(filename: str, delay_seconds: float = 15.0) -> None:
+        if not filename:
+            return
+        timer = threading.Timer(delay_seconds, _delete_image_if_unreferenced, args=(filename,))
+        timer.daemon = True
+        timer.start()
 
+    # Static assets (owner + isolated guest prefix)
+    _CSS_ORDER = (
+        "fonts.css",
+        "tokens.css",
+        "base.css",
+        "screens.css",
+        "projects.css",
+        "shopping.css",
+        "glossary.css",
+        "bench.css",
+        "settings.css",
+        "edit.css",
+    )
+
+    def _build_static_bundle() -> tuple[str, bytes, list[str]]:
+        hasher = hashlib.sha256()
+        css_chunks: list[str] = []
+        css_dir = STATIC_DIR / "css"
+        for name in _CSS_ORDER:
+            p = css_dir / name
+            if p.is_file():
+                txt = p.read_text(encoding="utf-8")
+                hasher.update(name.encode("utf-8"))
+                hasher.update(txt.encode("utf-8"))
+                css_chunks.append(txt)
+        js_dir = STATIC_DIR / "js"
+        js_modules: list[str] = []
+        for p in sorted(js_dir.rglob("*.js")):
+            rel = p.relative_to(js_dir).as_posix()
+            raw_b = p.read_bytes()
+            hasher.update(rel.encode("utf-8"))
+            hasher.update(raw_b)
+            if rel != "boot.js":
+                js_modules.append(rel)
+        return hasher.hexdigest()[:12], ("\n".join(css_chunks) + "\n").encode("utf-8"), js_modules
+
+    _ASSET_HASH, _CSS_BUNDLE_BYTES, _JS_MODULES = _build_static_bundle()
+    _STATIC_ROOT_RESOLVED = STATIC_DIR.resolve()
+    _CSS_LINKS_RE = re.compile(r'(?:\s*<link rel="stylesheet" href="/static/css/[^"]+" />\s*)+')
+    _BOOT_SCRIPT_RE = re.compile(r'<script src="/static/js/boot\.js[^"]*"></script>')
+    _MAIN_SCRIPT_RE = re.compile(r'<script type="module" src="/static/js/main\.js[^"]*"></script>')
     _GEAR_LINK_RE = re.compile(r'<a[^>]*id="gearBtn"[^>]*>.*?</a>', re.DOTALL)
 
-    @lru_cache(maxsize=1)
-    def _render_guest_shell_html() -> str:
+    @lru_cache(maxsize=2)
+    def _render_shell_html(guest: bool = False) -> str:
+        prefix = "/guest" if guest else ""
+        ver_base = f"{prefix}/static/v/{_ASSET_HASH}"
         raw = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-        raw = raw.replace('href="/manifest.webmanifest"', 'href="/guest/manifest.webmanifest"')
-        raw = raw.replace('href="/apple-touch-icon.png"', 'href="/guest/apple-touch-icon.png"')
-        raw = raw.replace('href="/static/', 'href="/guest/static/')
-        raw = raw.replace('src="/static/', 'src="/guest/static/')
-        raw = raw.replace('href="/inventory"', 'href="/guest/inventory"')
-        raw = _GEAR_LINK_RE.sub('<span class="tag guest-pill">Read-only</span>', raw)
+        preloads = "\n  ".join(
+            f'<link rel="modulepreload" href="{ver_base}/js/{rel}" />' for rel in _JS_MODULES
+        )
+        raw = _CSS_LINKS_RE.sub(
+            f'\n  <link rel="stylesheet" href="{ver_base}/css/bundle.css" />\n  {preloads}\n  ',
+            raw,
+            count=1,
+        )
+        raw = _BOOT_SCRIPT_RE.sub(f'<script src="{ver_base}/js/boot.js"></script>', raw, count=1)
+        raw = _MAIN_SCRIPT_RE.sub(f'<script type="module" src="{ver_base}/js/main.js"></script>', raw, count=1)
+        if guest:
+            raw = raw.replace('href="/manifest.webmanifest"', 'href="/guest/manifest.webmanifest"')
+            raw = raw.replace('href="/apple-touch-icon.png"', 'href="/guest/apple-touch-icon.png"')
+            raw = raw.replace('href="/static/', 'href="/guest/static/')
+            raw = raw.replace('src="/static/', 'src="/guest/static/')
+            raw = raw.replace('href="/inventory"', 'href="/guest/inventory"')
+            raw = _GEAR_LINK_RE.sub('<span class="tag guest-pill">Read-only</span>', raw)
         return raw
+
+    def _serve_versioned_static(file_path: str) -> Response:
+        clean = file_path.lstrip("/")
+        if clean == "css/bundle.css":
+            return Response(
+                content=_CSS_BUNDLE_BYTES,
+                media_type="text/css; charset=utf-8",
+                headers={"Cache-Control": "public, max-age=31536000, immutable"},
+            )
+        if ".." in clean.split("/") or "\\" in clean:
+            raise HTTPException(status_code=404, detail="Asset not found")
+        target = (_STATIC_ROOT_RESOLVED / clean).resolve()
+        try:
+            target.relative_to(_STATIC_ROOT_RESOLVED)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="Asset not found") from exc
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail="Asset not found")
+        return FileResponse(target, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+    @application.api_route("/static/v/{asset_hash}/{file_path:path}", methods=["GET", "HEAD"])
+    @application.api_route("/guest/static/v/{asset_hash}/{file_path:path}", methods=["GET", "HEAD"])
+    async def serve_versioned_static(asset_hash: str, file_path: str) -> Response:
+        return _serve_versioned_static(file_path)
+
+    application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    application.mount("/guest/static", StaticFiles(directory=str(STATIC_DIR)), name="guest_static")
 
     @application.get("/healthz")
     async def healthz() -> dict[str, str]:
@@ -476,8 +562,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         project_id: str | None = None,
         item_id: str | None = None,
         subtab: str | None = None,
-    ) -> FileResponse:
-        return FileResponse(STATIC_DIR / "index.html")
+    ) -> HTMLResponse:
+        return HTMLResponse(
+            content=_render_shell_html(guest=False),
+            headers={"Cache-Control": "no-cache"},
+        )
 
     # --- Isolated read-only Guest Pass routes (/guest/*) ---
     @application.get("/guest/pass/{token}")
@@ -566,7 +655,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @application.get("/guest/bench/{subtab}")
     async def guest_index(project_id: str | None = None, subtab: str | None = None) -> HTMLResponse:
         return HTMLResponse(
-            content=_render_guest_shell_html(),
+            content=_render_shell_html(guest=True),
             headers={"Cache-Control": "no-store"},
         )
 
@@ -975,8 +1064,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         deleted = delete_shopping_item(settings.db_path, item_id)
         if deleted is None:
             raise HTTPException(status_code=404, detail="Shopping item not found")
-        if not keep_images:
-            _delete_image_if_unreferenced(deleted.get("image_path", ""))
+        img = deleted.get("image_path", "")
+        if keep_images:
+            _schedule_image_cleanup(img)
+        else:
+            _delete_image_if_unreferenced(img)
         return {"status": "deleted", "id": item_id}
 
     @application.post("/api/shopping/{item_id}/move-to-inventory")
@@ -1268,9 +1360,14 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         deleted = delete_part(settings.db_path, part_id)
         if deleted is None:
             raise HTTPException(status_code=404, detail="Part not found")
-        if not keep_images:
-            _delete_image_if_unreferenced(deleted.get("image_path", ""))
-            _delete_image_if_unreferenced(deleted.get("pinout_image_path", ""))
+        img = deleted.get("image_path", "")
+        pimg = deleted.get("pinout_image_path", "")
+        if keep_images:
+            _schedule_image_cleanup(img)
+            _schedule_image_cleanup(pimg)
+        else:
+            _delete_image_if_unreferenced(img)
+            _delete_image_if_unreferenced(pimg)
         return {"status": "deleted", "id": part_id}
 
     @application.post("/api/parts/{part_id}/photo")
