@@ -9,6 +9,7 @@ let activeSim = null;
 let activeSimPid = null;
 let activeSimKey = '';
 let simTimer = null;
+let simSlowMode = false;
 
 function simKeyFor(pid, d) {
   return `${pid}|${d.language}|${d.source}`;
@@ -27,18 +28,31 @@ export function stopActiveSimulator() {
 
 function startSimLoop(pid) {
   if (simTimer) clearInterval(simTimer);
+  const stepInterval = simSlowMode ? 850 : 50;
   simTimer = setInterval(() => {
     if (!activeSim || activeSimPid !== pid || !document.getElementById('code-editor')) {
       stopActiveSimulator();
       return;
     }
-    activeSim.tick(50, 25);
+    if (simSlowMode) {
+      activeSim.stepOne(true);
+    } else {
+      activeSim.tick(50, 25);
+    }
     refreshSimUi(pid);
     if (!activeSim.running) {
       clearInterval(simTimer);
       simTimer = null;
     }
-  }, 50);
+  }, stepInterval);
+}
+
+export function simToggleSpeedAction(pid) {
+  simSlowMode = !simSlowMode;
+  if (activeSim && activeSimPid === pid && activeSim.running && !activeSim.paused) {
+    startSimLoop(pid);
+  }
+  refreshSimUi(pid);
 }
 
 function ensureSimInstance(pid) {
@@ -197,7 +211,12 @@ export async function ensureProjectCodeAnalyzed(proj, renderFn) {
     // Non-fatal: keep editor usable
   } finally {
     d.loading = false;
+    if (!state.sel && d.activeLine && d.analysis) {
+      const ref = (d.analysis.references || []).find((r) => r.line === d.activeLine && r.net_id);
+      if (ref) state.sel = `net:${ref.net_id}`;
+    }
     updateCodeLivePanels(proj);
+    refreshSimUi(proj.id);
   }
 }
 
@@ -318,6 +337,14 @@ export async function toggleWokwiExportAction(pid) {
   }
 }
 
+export function dismissCodeExplainAction(pid) {
+  const proj = projectById(pid);
+  if (!proj) return;
+  const d = getCodeDraft(proj);
+  d.activeLine = 0;
+  refreshSimUi(pid);
+}
+
 export function closeWokwiExportAction(pid) {
   const proj = projectById(pid);
   if (!proj) return;
@@ -371,7 +398,13 @@ export function copyWokwiLibrariesAction(pid) {
   );
 }
 
-export function jumpToCodeLine(lineNo, pid = null) {
+function editorLineHeight(ta) {
+  if (!ta || typeof getComputedStyle !== 'function') return 20;
+  const lh = parseFloat(getComputedStyle(ta).lineHeight);
+  return Number.isFinite(lh) && lh > 0 ? lh : 20;
+}
+
+export function jumpToCodeLine(lineNo, pid = null, opts = {}) {
   const ta = document.getElementById('code-editor');
   if (!ta || !lineNo || lineNo < 1) return;
   const lines = ta.value.split('\n');
@@ -379,10 +412,13 @@ export function jumpToCodeLine(lineNo, pid = null) {
   let pos = 0;
   for (let i = 0; i < clamped - 1; i++) pos += lines[i].length + 1;
   const end = pos + (lines[clamped - 1]?.length || 0);
-  ta.focus();
-  ta.setSelectionRange(pos, end);
-  // Scroll editor roughly to target line
-  const lineH = 20;
+  const isTouch = Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches);
+  if (!isTouch) {
+    ta.focus();
+    ta.setSelectionRange(pos, end);
+  }
+  // Scroll editor roughly to target line using its actual computed line height
+  const lineH = editorLineHeight(ta);
   ta.scrollTop = Math.max(0, (clamped - 4) * lineH);
   syncCodeGutter(ta);
   const targetPid = pid || ta.closest('[data-code-pid]')?.dataset.codePid;
@@ -393,6 +429,10 @@ export function jumpToCodeLine(lineNo, pid = null) {
       d.activeLine = clamped;
       refreshSimUi(targetPid);
     }
+  }
+  if (opts.scrollToEditor && window.matchMedia?.('(max-width: 1080px)')?.matches) {
+    const wrap = ta.closest('.code-editor-wrap');
+    wrap?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 }
 
@@ -511,8 +551,9 @@ function selectionBannerHtml(proj, d) {
     return '';
   }
   const uniqLines = [...new Set(matches.map((m) => m.line))].sort((x, y) => x - y);
+  const closeBtn = '<button type="button" class="code-float-x" data-code-act="clear-sel" aria-label="Clear selection">✕</button>';
   if (!uniqLines.length) {
-    return `<div class="code-selbar"><span class="dim">Selected: <b>${esc(label)}</b> — not referenced in code yet.</span></div>`;
+    return `<div class="code-selbar"><span class="dim"><b>${esc(label)}</b> — not in code yet</span>${closeBtn}</div>`;
   }
   return `<div class="code-selbar">
     <span><b>${esc(label)}</b> in code:</span>
@@ -520,6 +561,7 @@ function selectionBannerHtml(proj, d) {
       .slice(0, 12)
       .map((ln) => `<button type="button" class="code-lchip" data-code-line="${ln}">L${ln}</button>`)
       .join('')}</span>
+    ${closeBtn}
   </div>`;
 }
 
@@ -701,6 +743,7 @@ function simBarHtml(proj) {
   return `<div class="sim-bar" data-sim-bar="${esc(proj.id)}">
     <button type="button" id="sim-play-btn" class="btn ${isRunning ? '' : 'ink'}" data-sim-act="play">${isRunning ? '❚❚ Pause' : '▶ Run'}</button>
     <button type="button" id="sim-step-btn" class="btn" data-sim-act="step" title="Execute one line at a time">⏭ Step</button>
+    <button type="button" id="sim-speed-btn" class="btn ${simSlowMode ? 'ink' : 'quiet'}" data-sim-act="speed" aria-pressed="${simSlowMode}" title="Toggle slow line-by-line run speed (about 1 line per second)">${simSlowMode ? 'Slow' : '1×'}</button>
     <button type="button" id="sim-reset-btn" class="btn quiet" data-sim-act="reset" ${snap ? '' : 'disabled'}>↺ Reset</button>
     <span style="flex:1"></span>
     <span id="sim-badge" class="${b.cls}">${esc(b.text)}</span>
@@ -855,28 +898,18 @@ function explainLinePlainEnglish(lineText, lineNo, d) {
 
 function simExplainHtml(proj, d, snap) {
   const cur = snap?.currentLine || d.activeLine || 0;
-  if (cur > 0 && d.source) {
-    const lines = d.source.split('\n');
-    const lineText = lines[cur - 1] || '';
-    const msg = explainLinePlainEnglish(lineText, cur, d);
-    const isLive = Boolean(snap?.currentLine);
-    return `<div class="code-explain ${isLive ? 'live' : ''}">
-      <span class="mono tag">Line ${cur}</span>
-      <span>${esc(msg)}</span>
-    </div>`;
-  }
-  const pinMap = d?.analysis?.pin_map || [];
-  if (!d.source.trim()) {
-    return `<div class="code-explain">
-      <span>Click <b>Generate starter</b> to build code from your wiring map, then click any line or press <b>⏭ Step</b> to learn what it does in plain English.</span>
-    </div>`;
-  }
-  const targets = [...new Set(pinMap.flatMap((p) => (p.connected_nodes || []).map((n) => n.name)))];
-  const summary = targets.length
-    ? `This sketch connects to <b>${esc(targets.slice(0, 4).join(', '))}${targets.length > 4 ? ` +${targets.length - 4} more` : ''}</b>.`
-    : 'Click any line in the code editor to read what it does in plain English.';
-  return `<div class="code-explain">
-    <span>${summary} Click any line in the editor—or press <b>⏭ Step</b>—for a plain-English explanation.</span>
+  if (!cur || !d.source) return '';
+  const lines = d.source.split('\n');
+  const lineText = lines[cur - 1] || '';
+  const msg = explainLinePlainEnglish(lineText, cur, d);
+  const isLive = Boolean(snap?.currentLine);
+  const closeBtn = isLive
+    ? ''
+    : '<button type="button" class="code-float-x" data-code-act="clear-explain" aria-label="Close explanation">✕</button>';
+  return `<div class="code-explain ${isLive ? 'live' : ''}">
+    <span class="mono tag">Line ${cur}</span>
+    <span class="code-explain-txt">${esc(msg)}</span>
+    ${closeBtn}
   </div>`;
 }
 
@@ -886,17 +919,22 @@ export function refreshSimUi(pid) {
   const snap = activeSim && activeSimPid === pid ? activeSim.getSnapshot() : null;
   const isRunning = Boolean(snap && snap.running && !snap.paused);
 
-  // Update simulator bar IN PLACE so Pause/Step/Reset buttons are never destroyed mid-click
+  // Update simulator bar IN PLACE so Pause/Step/Speed/Reset buttons are never destroyed mid-click
   const barSlot = document.getElementById('sim-bar-slot');
   if (barSlot) {
     const playBtn = document.getElementById('sim-play-btn');
+    const speedBtn = document.getElementById('sim-speed-btn');
     const resetBtn = document.getElementById('sim-reset-btn');
     const badgeEl = document.getElementById('sim-badge');
-    if (!playBtn || !resetBtn || !badgeEl) {
+    if (!playBtn || !speedBtn || !resetBtn || !badgeEl) {
       barSlot.innerHTML = simBarHtml(proj);
     } else {
       playBtn.textContent = isRunning ? '❚❚ Pause' : '▶ Run';
       playBtn.classList.toggle('ink', !isRunning);
+      speedBtn.textContent = simSlowMode ? 'Slow' : '1×';
+      speedBtn.classList.toggle('ink', simSlowMode);
+      speedBtn.classList.toggle('quiet', !simSlowMode);
+      speedBtn.setAttribute('aria-pressed', String(simSlowMode));
       resetBtn.disabled = !snap;
       const b = simBadgeContent(snap);
       badgeEl.className = b.cls;
@@ -1013,35 +1051,59 @@ export function refreshSimUi(pid) {
     }
   }
 
-  // Apply live pin/net glow directly onto the SVG wiring map
+  // Apply live pin/net glow & active-step part pulse directly onto the SVG wiring map and bench cards
+  const touchedNets = new Set(snap?.touchedNets || []);
+  const touchedRefs = new Set(snap?.touchedRefs || []);
+  const pulseA = Boolean(snap && snap.stepCount > 0 && snap.stepCount % 2 === 1);
+  const pulseB = Boolean(snap && snap.stepCount > 0 && snap.stepCount % 2 === 0);
+
   const svg = document.getElementById('map');
   if (svg) {
     svg.querySelectorAll('[data-sel^="net:"]').forEach((g) => {
       const nid = g.dataset.sel.slice(4);
       const ns = snap?.netStates?.[nid];
+      const touched = touchedNets.has(nid);
       g.classList.toggle('sim-high', Boolean(ns && ns.state === 'high'));
       g.classList.toggle('sim-pwm', Boolean(ns && ns.state === 'pwm'));
       g.classList.toggle('sim-low', Boolean(ns && ns.state === 'low'));
+      g.classList.toggle('sim-touch', touched);
+      g.classList.toggle('sim-pulse-a', touched && pulseA);
+      g.classList.toggle('sim-pulse-b', touched && pulseB);
     });
     const activeNodes = new Set((snap?.widgetStates || []).filter((w) => w.active).map((w) => w.ref));
     svg.querySelectorAll('[data-sel^="node:"]').forEach((g) => {
       const ref = g.dataset.sel.slice(5);
+      const touched = touchedRefs.has(ref);
       g.classList.toggle('sim-active', activeNodes.has(ref));
+      g.classList.toggle('sim-touch', touched);
+      g.classList.toggle('sim-pulse-a', touched && pulseA);
+      g.classList.toggle('sim-pulse-b', touched && pulseB);
     });
   }
+  const benchCards = document.querySelectorAll('#sim-bench-slot [data-sim-card]');
+  benchCards.forEach((card) => {
+    const touched = touchedRefs.has(card.dataset.simCard);
+    card.classList.toggle('sim-touch', touched);
+    card.classList.toggle('sim-pulse-a', touched && pulseA);
+    card.classList.toggle('sim-pulse-b', touched && pulseB);
+  });
 
-  // Highlight currently executing line in the code gutter and follow it in the editor
+  // Highlight currently executing line (Step/Run) and clicked line in the code gutter
   const gutter = document.getElementById('code-gutter');
   const ta = document.getElementById('code-editor');
+  const d = getCodeDraft(proj);
   const cur = snap?.currentLine || 0;
+  const activeLn = d?.activeLine || 0;
   if (gutter) {
     const spans = gutter.children;
     for (let i = 0; i < spans.length; i++) {
-      spans[i].classList.toggle('sim-cur', cur > 0 && i + 1 === cur);
+      const ln = i + 1;
+      spans[i].classList.toggle('sim-cur', cur > 0 && ln === cur);
+      spans[i].classList.toggle('code-cur', activeLn > 0 && ln === activeLn && ln !== cur);
     }
     if (ta && cur > 0 && Number(gutter.dataset.curLine || 0) !== cur) {
       gutter.dataset.curLine = String(cur);
-      const lineH = 20;
+      const lineH = editorLineHeight(ta);
       const targetTop = (cur - 1) * lineH;
       const viewTop = ta.scrollTop;
       const viewBottom = viewTop + ta.clientHeight;
@@ -1057,8 +1119,7 @@ export function refreshSimUi(pid) {
   // Update plain-English line walkthrough banner
   const explainSlot = document.getElementById('sim-explain-slot');
   if (explainSlot) {
-    const d = getCodeDraft(proj);
-    const shownLine = cur || d.activeLine || 0;
+    const shownLine = cur || activeLn || 0;
     const key = `${shownLine}|${Boolean(cur)}|${d.source.length}|${d.analysis?.matched_pin_count || 0}`;
     if (explainSlot.dataset.key !== key) {
       explainSlot.dataset.key = key;
@@ -1086,6 +1147,7 @@ export function renderProjectCodeView(proj, renderMapSvgFn) {
           </div>
           <div class="mapstage" id="mapstage">${renderMapSvgFn(proj)}</div>
           <div class="maphint" aria-hidden="true">Click a part or wire to find it in code</div>
+          <div id="code-selbar-slot" class="code-selbar-slot">${selectionBannerHtml(proj, d)}</div>
         </div>
         <div id="sim-bench-slot">${simBenchHtml(proj)}</div>
         <div id="sim-serial-slot">${simSerialHtml(proj)}</div>
@@ -1138,10 +1200,6 @@ export function renderProjectCodeView(proj, renderMapSvgFn) {
     ${mapBody}
 
     <div class="code-pane">
-      <div id="sim-explain-slot">${simExplainHtml(proj, d, activeSim && activeSimPid === proj.id ? activeSim.getSnapshot() : null)}</div>
-      <div id="code-wokwi-slot">${wokwiPanelHtml(proj, d)}</div>
-      <div id="code-selbar-slot">${selectionBannerHtml(proj, d)}</div>
-
       <div class="code-editor-wrap">
         <div class="code-gutter" id="code-gutter" data-lines="${lines}" aria-hidden="true">${gutterHtml}</div>
         <div class="code-ed-stack">
@@ -1161,8 +1219,14 @@ export function renderProjectCodeView(proj, renderMapSvgFn) {
             }"
           >${esc(d.source)}</textarea>
         </div>
+        <div id="sim-explain-slot" class="code-explain-slot">${simExplainHtml(
+          proj,
+          d,
+          activeSim && activeSimPid === proj.id ? activeSim.getSnapshot() : null
+        )}</div>
       </div>
 
+      <div id="code-wokwi-slot">${wokwiPanelHtml(proj, d)}</div>
       <div id="code-pins-slot">${wiredPinsStripHtml(d)}</div>
       <div id="code-issues-slot">${issuesPanelHtml(d)}</div>
     </div>
@@ -1185,7 +1249,7 @@ export function bindProjectCodeEditor(pid, renderFn) {
     if (d.activeLine !== lineNo) {
       d.activeLine = lineNo;
       refreshSimUi(pid);
-      // If this line references a wired pin, highlight its wire on the left map
+      // If this line references a wired pin, highlight its wire on the left map and refresh the selection bar
       const ref = (d.analysis?.references || []).find((r) => r.line === lineNo && r.net_id);
       if (ref && state.sel !== `net:${ref.net_id}`) {
         state.sel = `net:${ref.net_id}`;
@@ -1196,6 +1260,7 @@ export function bindProjectCodeEditor(pid, renderFn) {
             if (g.dataset.sel.startsWith('net:')) g.classList.toggle('hot', g.dataset.sel === state.sel);
           });
         }
+        updateCodeLivePanels(proj);
       }
     }
   };

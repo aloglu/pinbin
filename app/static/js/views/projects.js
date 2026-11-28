@@ -172,24 +172,52 @@ export function renderProjectsListView() {
                 const open = openChecksOfProject(p);
                 const st = projectState(p);
                 const projUrl = projectHref(p);
-                return `<div class="prow st-${st} ${p.archived ? 'arch' : ''}">
-                  <div class="body">
-                    <div class="ttl">
-                      <h2><a href="${projUrl}">${esc(p.name)}</a></h2>
+                const items = p.items || [];
+                const owned = items.filter((x) => x.part_id).length;
+                const pct = items.length ? Math.round((owned / items.length) * 100) : 0;
+                const wireCount = (p.nets || []).length;
+                const mcuRef = findMcuRef(p);
+                const mcuItem = mcuRef ? resolveProjectItem(p, mcuRef) : null;
+                const hasCode = Boolean((p.code_source || '').trim());
+                const codeLabel = p.code_language === 'micropython' ? 'MicroPython' : 'Arduino';
+                const checkCls = st === 'danger' ? 'err' : open.length ? 'warn' : 'ok';
+                return `<article class="pcard st-${st} ${p.archived ? 'arch' : ''}">
+                  <div class="pcard-top">
+                    ${statusBadge(st)}
+                    <div class="pcard-badges">
+                      ${mcuItem ? `<span class="tag">${esc(mcuItem.displayName)}</span>` : ''}
                       ${p.option ? `<span class="tag opt">${esc(p.option)}</span>` : ''}
-                      ${statusBadge(st)}
+                      ${hasCode ? `<span class="tag">${esc(codeLabel)}</span>` : ''}
                     </div>
-                    ${p.description ? `<p class="dim">${esc(p.description)}</p>` : ''}
-                    ${(p.tags || []).length ? `<div class="chips">${tagsReadonlyHtml(p)}</div>` : ''}
                   </div>
-                  <div class="side">
-                    ${
-                      p.archived
-                        ? '<span class="faint">archived</span>'
-                        : `<span class="k">next</span><b>${esc(next.t)}</b><span class="faint">${open.length} open check${
-                            open.length === 1 ? '' : 's'
-                          }</span>`
-                    }
+                  <div class="pcard-head">
+                    <h2><a href="${projUrl}">${esc(p.name)}</a></h2>
+                    ${p.description ? `<p class="pcard-desc">${esc(p.description)}</p>` : ''}
+                  </div>
+                  ${(p.tags || []).length ? `<div class="chips">${tagsReadonlyHtml(p)}</div>` : ''}
+                  <div class="pcard-stats">
+                    <span class="pcard-stat">
+                      <span>Parts</span>
+                      <b>${owned}/${items.length}</b>
+                      ${items.length ? `<span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}
+                    </span>
+                    <span class="pcard-stat">
+                      <span>Wires</span>
+                      <b>${wireCount}</b>
+                    </span>
+                    <span class="pcard-stat ${checkCls}">
+                      <span>Checks</span>
+                      <b>${open.length ? `${open.length} open` : 'Clear'}</b>
+                    </span>
+                  </div>
+                  <div class="pcard-foot">
+                    <div class="pcard-next">
+                      ${
+                        p.archived
+                          ? '<span class="faint">Archived project</span>'
+                          : `<span class="k">next</span><b title="${esc(next.t)}">${esc(next.t)}</b>`
+                      }
+                    </div>
                     <div class="pacts2">
                       ${
                         guest
@@ -201,7 +229,7 @@ export function renderProjectsListView() {
                       <a class="btn" href="${projUrl}">Open →</a>
                     </div>
                   </div>
-                </div>`;
+                </article>`;
               })
               .join('')
           : `<p class="faint">${
@@ -498,10 +526,15 @@ export function buildMapDiagramData(proj) {
         })
         .join('');
 
+      const NODE_PAD = 8;
+      const MARK_R = 10;
+      const MARK_INSET = MARK_R + NODE_PAD / 2;
       const hasL = b.pins.some((q) => q.side === 'l' && r !== L.mcuRef);
       const ox = hasL ? 62 : 0;
+      const hasNodeMark = ws.some((w) => !(w.on.nets || []).length && (w.on.nodes || [])[0] === r);
+      const rightReserve = hasNodeMark ? MARK_INSET + MARK_R + NODE_PAD : NODE_PAD;
       const gKey = glyphOfItem(x);
-      const maxChars = Math.max(12, Math.floor((b.w - 50 - ox) / 7.2));
+      const maxChars = Math.max(10, Math.floor((b.w - (44 + ox + rightReserve)) / 7.2));
       const shortNm = x.displayName.length > maxChars ? `${x.displayName.slice(0, maxChars - 1)}…` : x.displayName;
       const usb =
         r === L.mcuRef && b.usb
@@ -518,8 +551,8 @@ export function buildMapDiagramData(proj) {
         r
       )}" tabindex="0" role="button" aria-label="${esc(x.displayName)}">
         <rect class="box" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="5"/>
-        <rect class="phb" x="${b.x + 8 + ox}" y="${b.y + 8}" width="28" height="28" rx="3"/>
-        <g transform="translate(${b.x + 10 + ox} ${b.y + 10})"><g class="gl">${G[gKey] || G.proto}</g></g>
+        <rect class="phb" x="${b.x + NODE_PAD + ox}" y="${b.y + NODE_PAD}" width="28" height="28" rx="3"/>
+        <g transform="translate(${b.x + NODE_PAD + 2 + ox} ${b.y + NODE_PAD + 2})"><g class="gl">${G[gKey] || G.proto}</g></g>
         <text class="nm" x="${b.x + 44 + ox}" y="${b.y + 20}">${esc(shortNm)}</text>
         <text class="st" x="${b.x + 44 + ox}" y="${b.y + 33}">${esc(st)}</text>
         ${pins}${usb}
@@ -527,6 +560,10 @@ export function buildMapDiagramData(proj) {
     })
     .join('');
 
+  const NODE_PAD = 8;
+  const MARK_R = 10;
+  const MARK_INSET = MARK_R + NODE_PAD / 2;
+  const MARK_STEP = MARK_R * 2 + 4;
   const usedAnchors = {};
   const marks = ws
     .map((w) => {
@@ -536,20 +573,20 @@ export function buildMapDiagramData(proj) {
       } else {
         const b = L.N[(w.on.nodes || [])[0]];
         if (!b) return '';
-        a = [b.x + b.w - 10, b.y + 10];
+        a = [b.x + b.w - MARK_INSET, b.y + MARK_INSET];
       }
       const key = a.join(',');
       usedAnchors[key] = (usedAnchors[key] || 0) + 1;
-      if (usedAnchors[key] > 1) a[1] += (usedAnchors[key] - 1) * 22;
+      if (usedAnchors[key] > 1) a[1] += (usedAnchors[key] - 1) * MARK_STEP;
       const done = w.src === 'assistant' && w.is_done;
       const plainLabel = plainWarningText(w.t);
       return `<g class="mk ${esc(w.sev)} ${done ? 'done' : ''}" data-sel="warn:${esc(
         w.id
       )}" tabindex="0" role="button" aria-label="${esc(plainLabel)}">
-        <circle class="ring" cx="${a[0]}" cy="${a[1]}" r="9"/>
-        <circle class="b" cx="${a[0]}" cy="${a[1]}" r="10"/>
+        <circle class="ring" cx="${a[0]}" cy="${a[1]}" r="${MARK_R - 1}"/>
+        <circle class="b" cx="${a[0]}" cy="${a[1]}" r="${MARK_R}"/>
         <text x="${a[0]}" y="${a[1] + 0.5}">${sevGlyph(w.sev, done)}</text>
-        <circle class="mhit" cx="${a[0]}" cy="${a[1]}" r="13"/>
+        <circle class="mhit" cx="${a[0]}" cy="${a[1]}" r="${MARK_R + 3}"/>
       </g>`;
     })
     .join('');
@@ -695,7 +732,7 @@ export function initMapViewport(pid) {
   let pinchPrev = null;
 
   wrap.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.zoom')) return;
+    if (e.target.closest('.zoom, #code-selbar-slot')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) {
@@ -780,6 +817,7 @@ export function initMapViewport(pid) {
   wrap.addEventListener(
     'wheel',
     (e) => {
+      if (e.target.closest('#code-selbar-slot')) return;
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = wrap.getBoundingClientRect();
@@ -791,7 +829,7 @@ export function initMapViewport(pid) {
 
   // Double-click empty canvas to zoom in (or reset to Fit if already zoomed in)
   wrap.addEventListener('dblclick', (e) => {
-    if (e.target.closest('.zoom, [data-sel]')) return;
+    if (e.target.closest('.zoom, #code-selbar-slot, [data-sel]')) return;
     if (mapCam.scale > mapCam.fitScale * 1.75) {
       zoomMapViewport('fit');
     } else {
@@ -983,8 +1021,9 @@ function renderFocusView(proj) {
             .join('')
         : guest
         ? `<p class="faint">No wires linked to ${esc(x.displayName)} yet. Switch to the <b>Parts</b> tab to see every part in this project.</p>`
-        : `<p class="faint">No wires linked to ${esc(x.displayName)} yet. <a href="${appHref(
-            `/projects/${encodeURIComponent(proj.id)}/edit`
+        : `<p class="faint">No wires linked to ${esc(x.displayName)} yet. <a href="${projectHref(
+            proj,
+            'edit'
           )}">Add wiring</a> or switch to the <b>Parts</b> tab to see every part in this project.</p>`
     }
   </div>`;
@@ -1001,7 +1040,7 @@ function renderMetroView(proj) {
           ? 'No wiring lines yet.'
           : 'No wiring lines yet. Add connections in <b>Edit project</b>, or ask your assistant to write the wiring list.'
       }</p>
-      ${guest ? '' : `<a class="btn" href="${appHref(`/projects/${encodeURIComponent(proj.id)}/edit`)}">Edit wiring</a>`}
+      ${guest ? '' : `<a class="btn" href="${projectHref(proj, 'edit')}">Edit wiring</a>`}
     </div>`;
   }
   const ws = warningsOfProject(proj);
@@ -1072,7 +1111,7 @@ function renderPartsListView(proj) {
   const items = proj.items || [];
   if (!items.length) {
     return `<div class="map-empty"><p>No parts in this project yet.</p>${
-      guest ? '' : `<a class="btn" href="${appHref(`/projects/${encodeURIComponent(proj.id)}/edit`)}">Add parts</a>`
+      guest ? '' : `<a class="btn" href="${projectHref(proj, 'edit')}">Add parts</a>`
     }</div>`;
   }
   const ws = warningsOfProject(proj);
@@ -1521,7 +1560,7 @@ export function renderProjectDetailView(pid) {
 
       ${body}
     </div>
-    <aside class="insp ${hasSel ? 'open' : ''}" id="insp" aria-label="Project details">${renderProjectInspector(proj)}</aside>
+    <aside class="insp ${hasSel && v !== 'code' ? 'open' : ''}" id="insp" aria-label="Project details">${renderProjectInspector(proj)}</aside>
   </div>`;
 }
 
@@ -1541,19 +1580,19 @@ export async function toggleProjectArchive(pid, renderFn) {
   proj.archived = nextStatus === 'archived';
   if (proj.archived && state.lens === pid) state.lens = null;
   renderFn();
+  toast(proj.archived ? `${proj.name} archived` : `${proj.name} restored`, async () => {
+    try {
+      const reverted = await api.patchProject(pid, { status: prevStatus });
+      Object.assign(proj, reverted);
+      renderFn();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
   try {
     const updated = await api.patchProject(pid, { status: nextStatus });
     Object.assign(proj, updated);
     renderFn();
-    toast(proj.archived ? `${proj.name} archived` : `${proj.name} restored`, async () => {
-      try {
-        const reverted = await api.patchProject(pid, { status: prevStatus });
-        Object.assign(proj, reverted);
-        renderFn();
-      } catch (err) {
-        toast(err.message);
-      }
-    });
   } catch (err) {
     proj.status = prevStatus;
     proj.archived = prevStatus === 'archived';

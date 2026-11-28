@@ -15,6 +15,7 @@ import {
   projectSlug,
   projectHref,
   toast,
+  dismissToast,
   loadedImgSrcs,
 } from './state.js';
 import { closePanel, renderPartInspector, renderShoppingInspector } from './inspectors.js';
@@ -53,12 +54,14 @@ import {
   copyProjectCodeAction,
   toggleWokwiExportAction,
   closeWokwiExportAction,
+  dismissCodeExplainAction,
   copyWokwiDiagramAction,
   copyWokwiSketchAction,
   copyWokwiLibrariesAction,
   simPlayPauseAction,
   simStepAction,
   simResetAction,
+  simToggleSpeedAction,
   simClearSerialAction,
   simUpdateInputAction,
   stopActiveSimulator,
@@ -160,6 +163,8 @@ function route() {
         r = `p-${pid}`;
         if (segs[2] && PROJ_TAB_FROM_URL[segs[2]]) {
           state.projView[pid] = PROJ_TAB_FROM_URL[segs[2]];
+        } else if (!segs[2]) {
+          state.projView[pid] = 'map';
         }
       }
     }
@@ -347,7 +352,8 @@ function updateProjectSelection(pid, swapAnim = false) {
   const hasSel = Boolean(
     state.sel && (state.sel.startsWith('node:') || state.sel.startsWith('net:') || state.sel.startsWith('warn:'))
   );
-  aside.classList.toggle('open', hasSel);
+  const inCodeView = Boolean(document.getElementById('code-editor'));
+  aside.classList.toggle('open', hasSel && !inCodeView);
   aside.classList.remove('scrolled', 'dragging');
   aside.style.transform = '';
   aside.style.transition = '';
@@ -576,7 +582,17 @@ export function render() {
 }
 
 async function loadAllData() {
-  const boot = await api.getBootstrap();
+  let boot = null;
+  if (window.__pinbinBoot) {
+    const p = window.__pinbinBoot;
+    window.__pinbinBoot = null;
+    try {
+      boot = await p;
+    } catch {
+      boot = null;
+    }
+  }
+  if (!boot) boot = await api.getBootstrap();
   state.config = boot.config;
   state.parts = boot.parts || [];
   state.projects = boot.projects || [];
@@ -597,16 +613,20 @@ async function loadAllData() {
 }
 
 async function persistUiSetting(patch) {
+  const prev = { ...state.config.ui_settings };
   Object.assign(state.config.ui_settings, patch);
   applyAppearance();
   if (isGuest()) return;
+  if (route() === 'settings') {
+    toast('Settings saved');
+  }
   try {
     const updated = await api.patchSettings(patch);
     state.config.ui_settings = { ...state.config.ui_settings, ...updated };
-    if (route() === 'settings') {
-      toast('Settings saved');
-    }
   } catch (err) {
+    state.config.ui_settings = prev;
+    applyAppearance();
+    render();
     toast(err.message);
   }
 }
@@ -1235,6 +1255,11 @@ document.addEventListener('click', (e) => {
       else if (act === 'copy') copyProjectCodeAction(pid);
       else if (act === 'wokwi') toggleWokwiExportAction(pid);
       else if (act === 'wokwi-close') closeWokwiExportAction(pid);
+      else if (act === 'clear-sel') {
+        state.sel = null;
+        applyMapFocus(pid);
+        updateCodeLivePanels(projectById(pid));
+      } else if (act === 'clear-explain') dismissCodeExplainAction(pid);
       else if (act === 'wokwi-copy') copyWokwiDiagramAction(pid);
       else if (act === 'wokwi-sketch') copyWokwiSketchAction(pid);
       else if (act === 'wokwi-libs') copyWokwiLibrariesAction(pid);
@@ -1256,7 +1281,7 @@ document.addEventListener('click', (e) => {
         updateCodeLivePanels(projectById(pid));
       }
       const ln = Number(codeRefBtn.dataset.codeLine);
-      if (Number.isFinite(ln) && ln > 0) jumpToCodeLine(ln);
+      if (Number.isFinite(ln) && ln > 0) jumpToCodeLine(ln, pid, { scrollToEditor: true });
     }
     return;
   }
@@ -1268,6 +1293,7 @@ document.addEventListener('click', (e) => {
     if (pid) {
       if (act === 'play') simPlayPauseAction(pid);
       else if (act === 'step') simStepAction(pid);
+      else if (act === 'speed') simToggleSpeedAction(pid);
       else if (act === 'reset') simResetAction(pid);
       else if (act === 'clear-serial') simClearSerialAction(pid);
     }
@@ -1528,7 +1554,13 @@ document.addEventListener('click', (e) => {
   }
 
   // Clicking empty background of wiring map clears selection in place
-  if (tgt.closest('#mapwrap') && !tgt.closest('[data-sel]') && !tgt.closest('.zoom') && state.sel) {
+  if (
+    tgt.closest('#mapwrap') &&
+    !tgt.closest('[data-sel]') &&
+    !tgt.closest('.zoom') &&
+    !tgt.closest('#code-selbar-slot') &&
+    state.sel
+  ) {
     const r = route();
     const pid = r.startsWith('p-') ? r.slice(2) : null;
     state.sel = null;
@@ -1603,10 +1635,7 @@ document.addEventListener('click', (e) => {
     if (act === 'undo') {
       const root = document.getElementById('toastRoot');
       const fn = root && root._undo;
-      if (root) {
-        root.innerHTML = '';
-        root._undo = null;
-      }
+      dismissToast();
       if (fn) fn();
       return;
     }
