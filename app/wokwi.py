@@ -301,61 +301,61 @@ def _map_peripheral_to_wokwi(item: dict[str, Any]) -> tuple[dict[str, Any] | Non
     )
 
 
-def _wokwi_mcu_pin(pin_raw: str, board_family: str) -> str:
+def _wokwi_mcu_pins(pin_raw: str, board_family: str) -> list[str]:
     toks = expand_pin_tokens(pin_raw)
-    tok = toks[0] if toks else str(pin_raw or "").strip().upper()
-    norm = normalize_pin_name(tok, board_family) or tok.upper()
+    if not toks:
+        raw = str(pin_raw or "").strip().upper()
+        toks = [raw] if raw else []
+    out: list[str] = []
+    for tok in toks:
+        norm = normalize_pin_name(tok, board_family) or tok.upper()
+        if board_family in ("esp32", "c3"):
+            if norm in ("GND", "AGND"):
+                out.append("GND.1")
+            elif norm in ("VIN", "5V", "VBUS"):
+                out.append("5V")
+            elif norm in ("3V3", "3.3V"):
+                out.append("3V3")
+            else:
+                m = re.fullmatch(r"GPIO(\d+)", norm)
+                out.append(m.group(1) if m else norm)
+        elif board_family == "pico":
+            if norm in ("GND", "AGND"):
+                out.append("GND.1")
+            elif norm in ("3V3", "3.3V"):
+                out.append("3V3")
+            elif norm in ("5V", "VBUS"):
+                out.append("VBUS")
+            elif norm == "VSYS":
+                out.append("VSYS")
+            else:
+                out.append(norm)
+        elif board_family == "uno":
+            if norm in ("GND", "AGND"):
+                out.append("GND.1")
+            elif norm in ("3V3", "3.3V"):
+                out.append("3.3V")
+            elif norm == "5V":
+                out.append("5V")
+            elif norm == "VIN":
+                out.append("VIN")
+            else:
+                m = re.fullmatch(r"D(\d+)", norm)
+                out.append(m.group(1) if m else norm)
+        else:
+            out.append(norm)
+    return out
 
-    if board_family in ("esp32", "c3"):
-        if norm in ("GND", "AGND"):
-            return "GND.1"
-        if norm in ("VIN", "5V", "VBUS"):
-            return "5V"
-        if norm in ("3V3", "3.3V"):
-            return "3V3"
-        m = re.fullmatch(r"GPIO(\d+)", norm)
-        if m:
-            return m.group(1)
-        return norm
 
-    if board_family == "pico":
-        if norm in ("GND", "AGND"):
-            return "GND.1"
-        if norm in ("3V3", "3.3V"):
-            return "3V3"
-        if norm in ("5V", "VBUS"):
-            return "VBUS"
-        if norm == "VSYS":
-            return "VSYS"
-        return norm
-
-    if board_family == "uno":
-        if norm in ("GND", "AGND"):
-            return "GND.1"
-        if norm in ("3V3", "3.3V"):
-            return "3.3V"
-        if norm == "5V":
-            return "5V"
-        if norm == "VIN":
-            return "VIN"
-        m = re.fullmatch(r"D(\d+)", norm)
-        if m:
-            return m.group(1)
-        return norm
-
-    return norm
-
-
-def _wokwi_periph_pin(pin_raw: str, spec: dict[str, Any]) -> str:
+def _wokwi_periph_pins(pin_raw: str, spec: dict[str, Any]) -> list[str]:
     clean = str(pin_raw or "").strip().upper()
     pin_map: dict[str, str] = spec.get("pin_map") or {}
     if clean in pin_map:
-        return pin_map[clean]
-    # Try first token if slash-separated
-    tok = re.split(r"[,/\s]+", clean)[0] if clean else ""
-    if tok in pin_map:
-        return pin_map[tok]
-    return clean or next(iter(pin_map.values()), "1")
+        return [pin_map[clean]]
+    toks = [t for t in re.split(r"[,/\s]+", clean) if t] if clean else []
+    if toks:
+        return [pin_map.get(tok, tok) for tok in toks]
+    return [next(iter(pin_map.values()), "1")]
 
 
 def export_wokwi_project(
@@ -453,7 +453,7 @@ def export_wokwi_project(
     for net in project.get("nets") or []:
         kind = str(net.get("kind") or "sig")
         color = NET_COLORS.get(kind, "green")
-        endpoints: list[tuple[str, str]] = []
+        endpoints: list[tuple[str, list[str]]] = []
         for pair in net.get("conns") or []:
             if not isinstance(pair, (list, tuple)) or len(pair) < 2:
                 continue
@@ -462,27 +462,40 @@ def export_wokwi_project(
                 continue
             wid = ref_to_wokwi_id[ref]
             if ref == mcu_ref:
-                wpin = _wokwi_mcu_pin(pin_raw, board_family)
+                wpins = _wokwi_mcu_pins(pin_raw, board_family)
             else:
                 spec = ref_to_spec[ref]
-                wpin = _wokwi_periph_pin(pin_raw, spec)
-                if spec.get("gnd_pin") and wpin == spec["gnd_pin"]:
+                wpins = _wokwi_periph_pins(pin_raw, spec)
+                if spec.get("gnd_pin") and spec["gnd_pin"] in wpins:
                     grounded_refs.add(ref)
-            endpoints.append((wid, wpin))
+            if wpins:
+                endpoints.append((wid, wpins))
 
         if len(endpoints) < 2:
             continue
-        # Connect first endpoint (prefer MCU if present) to each remaining endpoint
+        # Connect first endpoint (prefer MCU if present) to each remaining endpoint,
+        # pairing multi-pin combined nets (e.g. GPIO8/9 -> SDA/SCL) one-to-one.
         mcu_ep = next((ep for ep in endpoints if ep[0] == mcu_wokwi_id), endpoints[0])
         for ep in endpoints:
             if ep == mcu_ep:
                 continue
-            a = f"{mcu_ep[0]}:{mcu_ep[1]}"
-            b = f"{ep[0]}:{ep[1]}"
-            key = (min(a, b), max(a, b))
-            if key not in seen_conns:
-                seen_conns.add(key)
-                connections.append([a, b, color, []])
+            src_pins = mcu_ep[1]
+            dst_pins = ep[1]
+            if len(src_pins) > 1 and len(dst_pins) > 1:
+                pairs = list(zip(src_pins, dst_pins))
+            elif len(src_pins) > 1:
+                pairs = [(src_pins[0], p) for p in dst_pins]
+            elif len(dst_pins) > 1:
+                pairs = [(src_pins[0], p) for p in dst_pins]
+            else:
+                pairs = [(src_pins[0], dst_pins[0])]
+            for sp, dp in pairs:
+                a = f"{mcu_ep[0]}:{sp}"
+                b = f"{ep[0]}:{dp}"
+                key = (min(a, b), max(a, b))
+                if key not in seen_conns:
+                    seen_conns.add(key)
+                    connections.append([a, b, color, []])
 
     # Auto-add GND wires for mapped peripherals (Pinbin's map intentionally omits GND)
     auto_grounded = 0

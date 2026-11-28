@@ -68,8 +68,11 @@ from app.db import (
 from app.glossary_seed import GLOSSARY_CATEGORIES
 from app.images import ImageError, safe_delete_image
 from app.project_code import (
+    BOARD_SPECS,
     analyze_project_code as run_project_code_analysis,
     build_wiring_summary,
+    detect_board_family,
+    expand_pin_tokens,
     generate_starter_code,
 )
 from app.scraper import ScrapeError, scrape_url
@@ -391,21 +394,35 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
             "name": "generate_project_starter_code",
             "description": (
                 "Generate beginner-friendly starter firmware boilerplate (pin definitions, I2C/SPI setup, comments) "
-                "directly from a project's wiring map in Arduino C++ or MicroPython. Read-only by default; pass save=true "
-                "to also save the generated starter into the project."
+                "directly from a project's wiring map in Arduino C++ or MicroPython."
+                + (
+                    ""
+                    if read_only
+                    else " Read-only by default; pass save=true to also save the generated starter into the project."
+                )
             ),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string"},
                     "code_language": {"type": "string", "enum": list(CODE_LANGUAGES)},
-                    "save": {"type": "boolean", "default": False, "description": "If true, save the generated starter code onto the project (requires project write permission)."},
+                    **(
+                        {}
+                        if read_only
+                        else {
+                            "save": {
+                                "type": "boolean",
+                                "default": False,
+                                "description": "If true, save the generated starter code onto the project (requires project write permission).",
+                            }
+                        }
+                    ),
                 },
                 "required": ["project_id"],
                 "additionalProperties": False,
             },
             "annotations": {
-                "readOnlyHint": False,
+                "readOnlyHint": read_only,
                 "destructiveHint": False,
                 "idempotentHint": True,
                 "openWorldHint": False,
@@ -1192,54 +1209,6 @@ def _compute_inventory_summary(settings: Settings) -> dict[str, Any]:
     }
 
 
-_KNOWN_BOARD_PINS: dict[str, set[str]] = {
-    "c3": {
-        "5V", "GND", "3V3",
-        "GPIO0", "GPIO1", "GPIO2", "GPIO3", "GPIO4", "GPIO5", "GPIO6", "GPIO7",
-        "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21",
-    },
-    "esp32": {
-        "EN", "VIN", "GND", "3V3",
-        "GPIO1", "GPIO2", "GPIO3", "GPIO4", "GPIO5", "GPIO12", "GPIO13", "GPIO14", "GPIO15",
-        "GPIO16", "GPIO17", "GPIO18", "GPIO19", "GPIO21", "GPIO22", "GPIO23", "GPIO25",
-        "GPIO26", "GPIO27", "GPIO32", "GPIO33", "GPIO34", "GPIO35", "GPIO36", "GPIO39",
-        "TX0", "RX0", "TX2", "RX2", "VP", "VN",
-    },
-    "pico": {
-        "VBUS", "VSYS", "GND", "3V3_EN", "3V3", "ADC_VREF", "RUN", "AGND",
-        *(f"GP{i}" for i in range(23)), "GP26", "GP27", "GP28",
-    },
-    "uno": {
-        "IOREF", "RESET", "3.3V", "3V3", "5V", "GND", "VIN", "AREF", "SDA", "SCL",
-        *(f"A{i}" for i in range(6)), *(f"D{i}" for i in range(14)),
-    },
-}
-
-
-def _detect_board_family(name: str) -> str:
-    low = (name or "").lower()
-    if "esp32-c3" in low or "esp32 c3" in low:
-        return "c3"
-    if "esp32" in low or "esp-32" in low:
-        return "esp32"
-    if "pico" in low or "rp2350" in low or "rp2040" in low:
-        return "pico"
-    if "uno" in low or "atmega328" in low:
-        return "uno"
-    return ""
-
-
-def _expand_pin_tokens(pin_str: str) -> list[str]:
-    raw = (pin_str or "").strip()
-    if not raw:
-        return []
-    m = re.match(r"^(GPIO|GP|D|A)(\d+(?:/\d+)+)$", raw, re.IGNORECASE)
-    if m:
-        prefix = m.group(1).upper()
-        return [f"{prefix}{num}" for num in m.group(2).split("/")]
-    return [tok.strip().upper() for tok in re.split(r"[,/]", raw) if tok.strip()]
-
-
 def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
     """Programmatically verify wiring nets against project items, board pinouts, and electrical facts."""
     errors: list[str] = []
@@ -1278,7 +1247,7 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
 
             item_name = str(item.get("label") or item.get("name") or ref)
             facts = item.get("electrical_facts") or {}
-            tokens = _expand_pin_tokens(pin_raw)
+            tokens = expand_pin_tokens(pin_raw)
 
             # Danger check: battery or 5V connected directly to a 3.3V pin
             if kind in ("bat", "v5") and any(t in ("3V3", "3.3V") for t in tokens):
@@ -1287,9 +1256,9 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 )
 
             # Board-specific pin validation (prevents hallucinated GPIOs)
-            board_family = _detect_board_family(str(item.get("name") or ""))
-            if board_family and (item.get("role") == "mcu" or item.get("category") == "Microcontrollers"):
-                valid_pins = _KNOWN_BOARD_PINS[board_family]
+            board_family = detect_board_family(str(item.get("name") or ""))
+            if board_family and board_family in BOARD_SPECS and (item.get("role") == "mcu" or item.get("category") == "Microcontrollers"):
+                valid_pins = BOARD_SPECS[board_family]["valid_pins"]
                 for tok in tokens:
                     if tok not in valid_pins:
                         errors.append(

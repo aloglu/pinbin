@@ -219,6 +219,34 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
         self.assertEqual(gen_py["analysis"]["wired_pin_count"], 7)
         self.assertEqual(gen_py["analysis"]["matched_pin_count"], 7)
 
+    def test_uno_zero_arg_wire_spi_and_escaped_project_name(self) -> None:
+        proj = {
+            "id": "p-uno-bus",
+            "name": 'Uno "Lab" \\ Test',
+            "code_language": "",
+            "code_source": "",
+            "items": [
+                {"ref": "mcu", "role": "mcu", "name": "Arduino Uno", "category": "Microcontrollers"},
+                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C"}},
+            ],
+            "nets": [
+                {"id": "n-i2c", "name": "I2C", "kind": "i2c", "conns": [["mcu", "A4/5"], ["oled", "SDA/SCL"]]},
+            ],
+        }
+        gen = generate_starter_code(proj, language="arduino")
+        self.assertIn('Serial.println("Uno \\"Lab\\" \\\\ Test started");', gen["code"])
+        self.assertIn("Wire.begin();", gen["code"])
+        self.assertEqual(gen["analysis"]["matched_pin_count"], 2)
+        self.assertFalse(any(i["code"] == "unused_wired_pin" for i in gen["analysis"]["issues"]))
+
+    def test_pico_micropython_adc_uses_read_u16(self) -> None:
+        proj = _sample_pico_project()
+        proj["items"].append({"ref": "pot", "role": "periph", "name": "10k Potentiometer", "category": "Passives"})
+        proj["nets"].append({"id": "n-pot", "name": "POT", "kind": "sig", "conns": [["mcu", "GP26"], ["pot", "SIG"]]})
+        gen = generate_starter_code(proj, language="micropython")
+        self.assertIn(".read_u16()", gen["code"])
+        self.assertTrue(gen["analysis"]["ok"])
+
 
 class WokwiExportTests(unittest.TestCase):
     def test_esp32_wokwi_diagram_and_auto_ground(self) -> None:
@@ -274,6 +302,25 @@ class WokwiExportTests(unittest.TestCase):
         self.assertEqual(bundle["code_filename"], "sketch.ino")
         self.assertTrue(any(u["ref"] == "rfid" for u in bundle["unmapped_parts"]))
         self.assertTrue(any("Arduino Uno" in w for w in bundle["warnings"]))
+
+    def test_wokwi_combined_multi_pin_net_exports_all_wires(self) -> None:
+        proj = {
+            "id": "p-c3-i2c",
+            "name": "C3 OLED",
+            "code_language": "arduino",
+            "code_source": "",
+            "items": [
+                {"ref": "mcu", "role": "mcu", "name": "ESP32-C3 SuperMini", "category": "Microcontrollers"},
+                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C"}},
+            ],
+            "nets": [
+                {"id": "n-i2c", "name": "I2C", "kind": "i2c", "conns": [["mcu", "GPIO8/9"], ["oled", "SDA/SCL"]]},
+            ],
+        }
+        bundle = export_wokwi_project(proj, code_language="arduino")
+        conns = {(c[0], c[1]) for c in bundle["diagram"]["connections"]}
+        self.assertIn(("mcu:8", "oled:SDA"), conns)
+        self.assertIn(("mcu:9", "oled:SCL"), conns)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,12 @@ from urllib.parse import urlparse
 
 from app.config import CATEGORIES, Settings
 from app.glossary_seed import GLOSSARY_CATEGORIES, GLOSSARY_META, GLOSSARY_SEED
-from app.images import compute_images_stats, safe_delete_image, sanitize_pinout_svg
+from app.images import compute_images_stats, is_valid_image_filename, safe_delete_image, sanitize_pinout_svg
+
+
+def _clean_image_filename(val: Any) -> str:
+    s = str(val or "").strip()
+    return s if s and is_valid_image_filename(s) else ""
 
 db_lock = threading.RLock()
 
@@ -1083,8 +1088,8 @@ def create_part(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
                     warning_str,
                     str(data.get("notes", "") or "").strip(),
                     _validate_http_url(data.get("source_url", "")),
-                    str(data.get("image_path", "") or "").strip(),
-                    str(data.get("pinout_image_path", "") or "").strip(),
+                    _clean_image_filename(data.get("image_path", "")),
+                    _clean_image_filename(data.get("pinout_image_path", "")),
                     _validate_http_url(data.get("pinout_url", "")),
                     pinout_svg,
                     specs_json,
@@ -2403,7 +2408,7 @@ def create_shopping_item(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
                     str(data.get("price", "") or "").strip()[:40],
                     qty,
                     notes,
-                    str(data.get("image_path", "") or "").strip(),
+                    _clean_image_filename(data.get("image_path", "")),
                     retailer[:80],
                     str(data.get("tag", "") or "").strip()[:80],
                     cat,

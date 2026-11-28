@@ -28,6 +28,7 @@ BOARD_SPECS: dict[str, dict[str, Any]] = {
         "serial": set(),
         "adc": {"GPIO0", "GPIO1", "GPIO2", "GPIO3", "GPIO4", "GPIO5"},
         "default_i2c": ("GPIO8", "GPIO9"),
+        "default_spi": ("GPIO4", "GPIO5", "GPIO6"),
         "builtin_led": "GPIO8",
         "aliases": {"SDA": "GPIO8", "SCL": "GPIO9", "LED_BUILTIN": "GPIO8"},
     },
@@ -52,6 +53,7 @@ BOARD_SPECS: dict[str, dict[str, Any]] = {
         "serial": {"GPIO1", "GPIO3"},
         "adc": {"GPIO32", "GPIO33", "GPIO34", "GPIO35", "GPIO36", "GPIO39", "GPIO2", "GPIO4", "GPIO12", "GPIO13", "GPIO14", "GPIO15", "GPIO25", "GPIO26", "GPIO27"},
         "default_i2c": ("GPIO21", "GPIO22"),
+        "default_spi": ("GPIO18", "GPIO19", "GPIO23"),
         "builtin_led": "GPIO2",
         "aliases": {
             "TX0": "GPIO1", "RX0": "GPIO3", "TX2": "GPIO17", "RX2": "GPIO16",
@@ -74,6 +76,7 @@ BOARD_SPECS: dict[str, dict[str, Any]] = {
         "serial": set(),
         "adc": {"GP26", "GP27", "GP28"},
         "default_i2c": ("GP4", "GP5"),
+        "default_spi": ("GP18", "GP16", "GP19"),
         "builtin_led": "GP25",
         "aliases": {"LED_BUILTIN": "GP25", "LED": "GP25", "A0": "GP26", "A1": "GP27", "A2": "GP28"},
     },
@@ -92,6 +95,7 @@ BOARD_SPECS: dict[str, dict[str, Any]] = {
         "serial": {"D0", "D1"},
         "adc": {f"A{i}" for i in range(6)},
         "default_i2c": ("A4", "A5"),
+        "default_spi": ("D13", "D12", "D11"),
         "builtin_led": "D13",
         "aliases": {
             "SDA": "A4", "SCL": "A5", "LED_BUILTIN": "D13",
@@ -424,8 +428,9 @@ def extract_code_pin_references(
         re_awrite = re.compile(r"\b(?:analogWrite|ledcAttach|ledcAttachPin|tone|noTone)\s*\(\s*([^,\)]+)")
         re_attach = re.compile(r"\.\s*attach\s*\(\s*([^,\)]+)")
         re_intr = re.compile(r"\bdigitalPinToInterrupt\s*\(\s*([^\)]+)\)")
-        re_wire = re.compile(r"\bWire\d?\s*\.\s*begin\s*\(\s*([^,\)]+)\s*,\s*([^,\)]+)")
+        re_wire = re.compile(r"\bWire\d?\s*\.\s*begin\s*\(([^\)]*)\)")
         re_spi = re.compile(r"\bSPI\d?\s*\.\s*begin\s*\(([^\)]*)\)")
+        spec = BOARD_SPECS.get(board_family)
 
         for idx, line in enumerate(clean_lines, start=1):
             for m in re_pinmode.finditer(line):
@@ -445,12 +450,21 @@ def extract_code_pin_references(
             for m in re_intr.finditer(line):
                 add_ref(idx, m.group(1), "input")
             for m in re_wire.finditer(line):
-                add_ref(idx, m.group(1), "i2c")
-                add_ref(idx, m.group(2), "i2c")
+                args = [a.strip() for a in m.group(1).split(",") if a.strip()]
+                if len(args) >= 2:
+                    add_ref(idx, args[0], "i2c")
+                    add_ref(idx, args[1], "i2c")
+                elif not args and spec and spec.get("default_i2c"):
+                    for dp in spec["default_i2c"]:
+                        add_ref(idx, dp, "i2c")
             for m in re_spi.finditer(line):
                 args = [a.strip() for a in m.group(1).split(",") if a.strip()]
-                for a in args[:4]:
-                    add_ref(idx, a, "spi")
+                if args:
+                    for a in args[:4]:
+                        add_ref(idx, a, "spi")
+                elif spec and spec.get("default_spi"):
+                    for dp in spec["default_spi"]:
+                        add_ref(idx, dp, "spi")
 
     # Also include #define / constant lines if the symbol was actually used as a pin
     used_syms = {r["symbol"] for r in refs}
@@ -483,7 +497,7 @@ def detect_sim_archetype(item: dict[str, Any] | None) -> str:
         return "relay"
     if any(k in text for k in ("pir", "motion", "reed", "hall", "obstacle")):
         return "digital_sensor"
-    if any(k in text for k in ("pot", "ldr", "photoresistor", "moisture", "mq-", "analog", "dht", "temp", "ultrasonic", "hc-sr04", "sensor")):
+    if re.search(r"\b(pot|potentiometer|trimpot|ldr|photoresistor|moisture|analog|dht\d*|temp\w*|ultrasonic|hc-sr04|sensor)\b|mq-", text):
         return "analog"
     return "generic"
 
@@ -759,8 +773,8 @@ def _guess_direction(wp: dict[str, Any]) -> str:
         [wp.get("net_name", "")]
         + [f"{n.get('name', '')} {n.get('category', '')} {n.get('pin', '')}" for n in (wp.get("connected_nodes") or [])]
     ).lower()
-    if any(k in hay for k in ("button", "btn", "switch", "pir", "echo", "sensor", "dht", "reed", "hall", "ir ", "ldr", "pot", "mq-")):
-        if any(k in hay for k in ("pot", "ldr", "analog", "aout", "ao", "moisture", "mq-")):
+    if re.search(r"\b(button|btn|switch|pir|echo|sensor|dht\d*|reed|hall|ir|ldr|pot|potentiometer|trimpot)\b|mq-", hay):
+        if re.search(r"\b(pot|potentiometer|trimpot|ldr|analog|aout|ao|moisture)\b|mq-", hay):
             return "adc"
         return "input"
     if any(k in hay for k in ("led", "relay", "buzzer", "servo", "motor", "trig", "neopixel", "ws2812", "fan", "pump")):
@@ -779,7 +793,8 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
     if spec and lang == "micropython" and not spec["supports_micropython"]:
         lang = "arduino"
 
-    proj_name = str(project.get("name") or "Pinbin Project").strip()
+    proj_name = str(project.get("name") or "Pinbin Project").strip().replace("\r", " ").replace("\n", " ")
+    proj_name_lit = proj_name.replace("\\", "\\\\").replace('"', '\\"')
     board_title = summary["board_title"] or "Microcontroller"
     wired = summary["wired_pins"]
 
@@ -937,7 +952,7 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
 
         lines += [
             "",
-            f'print("{proj_name} started")',
+            f'print("{proj_name_lit} started")',
             "state = 0",
             "",
             "while True:",
@@ -949,9 +964,10 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
             for e in in_entries:
                 var = e["const"].lower().replace("pin_", "")
                 lines.append(f'    print("{var}:", {var}.value())')
+            adc_read_call = "read_u16()" if board_family == "pico" else "read()"
             for e in adc_entries:
                 var = e["const"].lower().replace("pin_", "")
-                lines.append(f'    print("{var}:", {var}.read())')
+                lines.append(f'    print("{var}:", {var}.{adc_read_call})')
             for e in out_entries:
                 var = e["const"].lower().replace("pin_", "")
                 lines.append(f"    {var}.value(state)")
@@ -987,7 +1003,7 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
             "",
             "void setup() {",
             "  Serial.begin(115200);",
-            f'  Serial.println("{proj_name} started");',
+            f'  Serial.println("{proj_name_lit} started");',
         ]
         if i2c_sda and i2c_scl:
             if i2c_devices:
