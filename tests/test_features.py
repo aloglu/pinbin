@@ -263,6 +263,38 @@ class FeatureTests(unittest.TestCase):
         self.assertIn("cr2032", joined_warnings)
         self.assertIn("pullup", joined_warnings)
         self.assertIn("battery pouch", joined_warnings)
+        self.assertIn("explicit ground nets", joined_warnings)
+        self.assertIn("unverified electrical_facts", joined_warnings)
+
+        # Regression test: an RTC note mentioning "coin-cell charging" must NOT trigger Li-Po charger warnings
+        no_charger_proj = {
+            "name": "Clock Only",
+            "items": [
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"logic": "v33", "ma": 80}},
+                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {"mah": 500}},
+                {
+                    "ref": "rtc",
+                    "role": "periph",
+                    "category": "Sensors",
+                    "name": "DS3231 RTC Module",
+                    "project_notes": "Disable the coin-cell charging circuit before inserting CR2032.",
+                    "electrical_facts": {"logic": "v33", "vin": [2.3, 5.5], "ma": 1},
+                },
+            ],
+            "nets": [
+                {"id": "n_gnd", "name": "Common GND", "kind": "gnd", "conns": [["mcu", "GND"], ["bat", "-"], ["rtc", "GND"]]},
+                {"id": "n_i2c", "name": "I2C", "kind": "i2c", "conns": [["mcu", "GPIO3/5"], ["rtc", "SDA/SCL"]]},
+            ],
+            "checks": [
+                {"severity": "danger", "title": "Disable CR2032 charging circuit on RTC", "body": ""},
+                {"severity": "check", "title": "Check I2C pull-up resistors", "body": ""},
+            ],
+        }
+        r2 = _audit_project_wiring(no_charger_proj)
+        self.assertEqual(r2["status"], "ok")
+        w2 = "\n".join(r2["warnings"]).lower()
+        self.assertNotIn("prog resistor", w2, "RTC note about coin-cell charging must not trigger TP4056 charger warning")
+        self.assertNotIn("explicit ground nets", w2, "Explicit kind='gnd' net must satisfy ground invariant")
 
 
 if __name__ == "__main__":

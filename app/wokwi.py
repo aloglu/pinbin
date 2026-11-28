@@ -63,6 +63,7 @@ NET_COLORS: dict[str, str] = {
     "bat": "orange",
     "v5": "red",
     "v33": "#e67e22",
+    "gnd": "black",
     "i2c": "blue",
     "spi": "purple",
     "sig": "green",
