@@ -630,6 +630,23 @@ async function runProfileSuite(cdp, profile, errors) {
       const phase2UnifiedWireUi = Boolean(document.querySelector('.bstage .bstep'));
       const phase2GuardAfterPrep = Boolean(document.querySelector('.bstop-guard'));
 
+      // Verify GND toggle inside Build Phase 2 actually toggles GND lines OFF and back ON
+      const buildGndBefore = document.querySelectorAll('#map .net.gnd').length;
+      document.querySelector('#build-map-pane [data-gnd-toggle]')?.click();
+      const buildGndOff = document.querySelectorAll('#map .net.gnd').length;
+      document.querySelector('#build-map-pane [data-gnd-toggle]')?.click();
+      const buildGndBack = document.querySelectorAll('#map .net.gnd').length;
+      const buildGndToggleWorks = buildGndBefore > 0 && buildGndOff === 0 && buildGndBack === buildGndBefore;
+
+      // Verify Prev/Next buttons do NOT loop (Prev disabled on Wire 1, Next disabled on last wire)
+      const prevDisabledOnFirst = Boolean(document.querySelector('[data-build-step$="|-1"]')?.disabled);
+      for (let i = 0; i < 20; i++) {
+        const nextBtn = document.querySelector('[data-build-step$="|1"]');
+        if (!nextBtn || nextBtn.disabled) break;
+        nextBtn.click();
+      }
+      const nextDisabledOnLast = Boolean(document.querySelector('[data-build-step$="|1"]')?.disabled);
+
       // Jump to Phase 3 (Signals) while Phase 2 Ground is unfinished -> must show caution guard!
       document.querySelector('[data-build-phase$="|signals"]')?.click();
       const phase3Text = document.querySelector('.bstage .bphase-badge')?.textContent || '';
@@ -695,6 +712,9 @@ async function runProfileSuite(cdp, profile, errors) {
         phase2Text,
         phase2UnifiedWireUi,
         phase2GuardAfterPrep,
+        buildGndToggleWorks,
+        prevDisabledOnFirst,
+        nextDisabledOnLast,
         phase3Text,
         phase3CautionGuard,
         pinoutToggleOk,
@@ -731,6 +751,8 @@ async function runProfileSuite(cdp, profile, errors) {
     assert.ok(buildCheck.phase2GuardBeforePrep, `[${profile.name}] Phase 2 must show danger guard when Phase 1 is incomplete`);
     assert.ok(buildCheck.phase2Text.includes('Phase 2') && buildCheck.phase2UnifiedWireUi, `[${profile.name}] Phase 2 must use unified .bstep wire UI`);
     assert.equal(buildCheck.phase2GuardAfterPrep, false, `[${profile.name}] Phase 2 guard must clear once Phase 1 is complete`);
+    assert.ok(buildCheck.buildGndToggleWorks, `[${profile.name}] GND toggle in Build Phase 2 must turn GND lines off and back on`);
+    assert.ok(buildCheck.prevDisabledOnFirst && buildCheck.nextDisabledOnLast, `[${profile.name}] Prev/Next wire buttons must stop at ends instead of looping`);
     assert.ok(buildCheck.phase3Text.includes('Phase 3') && buildCheck.phase3CautionGuard, `[${profile.name}] Phase 3 must show caution guard when Phase 2 Ground is unfinished`);
     assert.ok(buildCheck.pinoutToggleOk, `[${profile.name}] Show board pinout toggle should start collapsed and expand cleanly`);
     assert.ok(/Done — next wire|Wire connected/i.test(buildCheck.markBtnText), `[${profile.name}] Wire button should use clear action label, got "${buildCheck.markBtnText}"`);

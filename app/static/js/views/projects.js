@@ -265,45 +265,24 @@ function layoutProject(proj, { showGnd = true } = {}) {
     .map((x) => x.ref);
   const powerSet = new Set(power);
   const periphSet = new Set(periph);
+  const ws = warningsOfProject(proj);
 
   const N = {};
   const nets = {};
-  const W = 180;
-  const GAP = 22;
+  const HEAD_H = 42;
+  const PIN_STEP = 19;
+  const GAP = 18;
   const TOP = 70;
-  const PW = 250;
+  const PWR_X = 48;
+  const PWR_W = 196;
 
-  // Power column
-  power.forEach((r, i) => {
-    N[r] = { x: 40, y: TOP + i * 116, w: W, h: 62, pins: [] };
-  });
-
-  const mcuX = power.length ? 340 : 80;
-  const mcuW = 210;
-
-  // Collect pins per peripheral (rails first, then signals touching MCU, then GND at bottom)
-  const pinsOf = {};
-  periph.forEach((r) => {
-    pinsOf[r] = [];
-  });
-
+  // Partition nets
   const validNets = allNets.filter((n) => Array.isArray(n.conns) && n.conns.length > 1);
   const gndNets = validNets.filter((n) => isGndNet(n));
   const railNets = validNets.filter((n) => !isGndNet(n) && n.rail && n.conns.some(([r]) => r === mcuRef));
   const sigNets = validNets.filter((n) => !isGndNet(n) && !n.rail && n.kind !== 'bat' && n.conns.some(([r]) => r === mcuRef));
   const sideNets = validNets.filter((n) => !isGndNet(n) && !n.rail && n.kind !== 'bat' && !n.conns.some(([r]) => r === mcuRef));
   const batNets = validNets.filter((n) => !isGndNet(n) && n.kind === 'bat');
-
-  railNets.forEach((n) =>
-    n.conns.forEach(([r, pin]) => {
-      if (pinsOf[r]) pinsOf[r].push([pin || '', n.id]);
-    })
-  );
-  sigNets.forEach((n) =>
-    n.conns.forEach(([r, pin]) => {
-      if (pinsOf[r]) pinsOf[r].push([pin || '', n.id]);
-    })
-  );
 
   // Classify GND nets: isolated power-column (e.g. Li-Po - to Charger B-), isolated periph-periph, or common GND bus
   const commonGndNets = [];
@@ -318,6 +297,50 @@ function layoutProject(proj, { showGnd = true } = {}) {
     else commonGndNets.push(n);
   });
 
+  // Detect which power-column boxes need a side-pin row below their header (left B- / right OUT- / right bat exit to MCU)
+  const powerHasSidePin = new Set();
+  powerIsoGndNets.forEach((n) => n.conns.forEach(([r]) => powerHasSidePin.add(r)));
+  commonGndNets.forEach((n) =>
+    n.conns.forEach(([r]) => {
+      if (powerSet.has(r)) powerHasSidePin.add(r);
+    })
+  );
+  batNets.forEach((n) => {
+    n.conns.forEach(([r], i) => {
+      if (powerSet.has(r) && n.conns[i + 1] && n.conns[i + 1][0] === mcuRef) {
+        powerHasSidePin.add(r);
+      }
+    });
+  });
+
+  // Power column (compact height when no side pins; extra pin row below header when side pins exist)
+  let pwrY = TOP;
+  power.forEach((r) => {
+    const h = powerHasSidePin.has(r) ? HEAD_H + 26 : HEAD_H + 6;
+    N[r] = { x: PWR_X, y: pwrY, w: PWR_W, h, pins: [] };
+    pwrY += h + 38;
+  });
+
+  const mcuX = power.length ? PWR_X + PWR_W + 112 : 80;
+  const mcuW = 210;
+
+  // Collect pins per peripheral (rails first, then signals touching MCU, then GND at bottom)
+  const pinsOf = {};
+  periph.forEach((r) => {
+    pinsOf[r] = [];
+  });
+
+  railNets.forEach((n) =>
+    n.conns.forEach(([r, pin]) => {
+      if (pinsOf[r]) pinsOf[r].push([pin || '', n.id]);
+    })
+  );
+  sigNets.forEach((n) =>
+    n.conns.forEach(([r, pin]) => {
+      if (pinsOf[r]) pinsOf[r].push([pin || '', n.id]);
+    })
+  );
+
   // Add one shared bottom-left GND pin slot per peripheral participating in common GND
   const periphGndSlot = {};
   commonGndNets.forEach((n) => {
@@ -329,18 +352,29 @@ function layoutProject(proj, { showGnd = true } = {}) {
     });
   });
 
+  // Compute tight peripheral box width from actual titles, status labels, warning marks, and pin names
+  let dynPW = 186;
+  periph.forEach((r) => {
+    const x = resolveProjectItem(proj, r);
+    const hasMark = ws.some((w) => !(w.on.nets || []).length && (w.on.nodes || [])[0] === r);
+    const titleW = 44 + (x ? x.displayName.length : r.length) * 7.4 + (hasMark ? 34 : 14);
+    const pinMaxW = pinsOf[r].reduce((m, [pin]) => Math.max(m, 16 + String(pin || '').length * 7.0 + 16), 0);
+    dynPW = Math.max(dynPW, titleW, pinMaxW);
+  });
+  const PW = Math.min(246, Math.round(dynPW));
+
   const laneStart = mcuX + mcuW + 34;
   const laneGap = 16;
   const extraGndLane = commonGndNets.length ? 1 : 0;
-  const periphX = Math.max(laneStart + (sigNets.length + railNets.length + extraGndLane) * laneGap + 30, 700);
+  const periphX = Math.max(laneStart + (sigNets.length + railNets.length + extraGndLane) * laneGap + 30, 680);
 
   let y = TOP;
   periph.forEach((r) => {
     const k = pinsOf[r].length;
-    const h = Math.max(62, 46 + k * 20);
+    const h = k > 0 ? HEAD_H + 10 + k * PIN_STEP + 4 : HEAD_H + 6;
     N[r] = { x: periphX, y, w: PW, h, pins: [] };
     pinsOf[r].forEach(([pin, nid], i) => {
-      N[r].pins.push({ pin, net: nid, x: periphX, y: y + 46 + i * 20 - 6, side: 'l' });
+      N[r].pins.push({ pin, net: nid, x: periphX, y: y + HEAD_H + 14 + i * PIN_STEP, side: 'l' });
     });
     y += h + GAP;
   });
@@ -360,11 +394,16 @@ function layoutProject(proj, { showGnd = true } = {}) {
     if (mpins[i].y - mpins[i - 1].y < 18) mpins[i].y = mpins[i - 1].y + 18;
   }
 
-  const minY = Math.min(TOP + 10, ...(mpins.length ? mpins.map((m) => m.y - 40) : [TOP + 10]));
+  const minY = Math.min(TOP + 10, ...(mpins.length ? mpins.map((m) => m.y - (HEAD_H + 16)) : [TOP + 10]));
+  // Ensure every MCU right-side pin stays strictly below the MCU header band
+  for (let i = 0; i < mpins.length; i++) {
+    const floor = i === 0 ? minY + HEAD_H + 16 : mpins[i - 1].y + 18;
+    if (mpins[i].y < floor) mpins[i].y = floor;
+  }
   const maxY = Math.max(
-    TOP + 260,
-    ...(mpins.length ? mpins.map((m) => m.y + 40) : [TOP + 260]),
-    power.length ? N[power[power.length - 1]].y + 40 : 0
+    minY + 220,
+    ...(mpins.length ? mpins.map((m) => m.y + 34) : [TOP + 220]),
+    power.length ? N[power[power.length - 1]].y + N[power[power.length - 1]].h : 0
   );
   N[mcuRef] = { x: mcuX, y: minY, w: mcuW, h: maxY - minY, pins: [] };
   mpins.forEach((m) => {
@@ -428,10 +467,10 @@ function layoutProject(proj, { showGnd = true } = {}) {
       const node = N[r];
       if (!node) return;
       if (r === mcuRef) {
-        const my = N[mcuRef].y + 62;
+        const my = N[mcuRef].y + HEAD_H + 22;
         N[mcuRef].pins.push({ pin: pin || '', net: n.id, x: mcuX, y: my, side: 'l' });
         if (last) {
-          const lx = mcuX - 50;
+          const lx = mcuX - 42;
           paths.push(`M${last.x} ${last.y} H${lx} V${my} H${mcuX}`);
           nets[n.id] = { anchor: [lx, (last.y + my) / 2] };
         }
@@ -443,7 +482,7 @@ function layoutProject(proj, { showGnd = true } = {}) {
       const pt = isTop
         ? { x: node.x + node.w / 2, y: node.y, side: 't' }
         : nextIsMcu
-        ? { x: node.x + node.w, y: node.y + node.h / 2, side: 'r' }
+        ? { x: node.x + node.w, y: node.y + HEAD_H + 14, side: 'r' }
         : { x: node.x + node.w / 2, y: node.y + node.h, side: 'b' };
       node.pins.push({ pin: pin || '', net: n.id, ...pt });
       if (last && last.r !== r) paths.push(`M${last.x} ${last.y} V${pt.y}`);
@@ -453,7 +492,8 @@ function layoutProject(proj, { showGnd = true } = {}) {
     nets[n.id] = {
       ...(nets[n.id] || { anchor: [140, TOP + 100] }),
       paths,
-      label: [firstPower.x + firstPower.w / 2 + 6, firstPower.y + firstPower.h + 16],
+      label: [firstPower.x + firstPower.w / 2 - 8, firstPower.y + firstPower.h + 23],
+      labelAnchor: 'end',
     };
   });
 
@@ -463,7 +503,7 @@ function layoutProject(proj, { showGnd = true } = {}) {
     if (valid.length < 2) return;
     const pts = valid.map(([r]) => N[r]);
     const hx = periphX + PW + 18 + i * 10;
-    const ys = pts.map((b) => b.y + b.h / 2);
+    const ys = pts.map((b) => (b.h > HEAD_H + 16 ? b.y + HEAD_H + 14 : b.y + b.h / 2));
     pts.forEach((b, j) => {
       b.pins.push({ pin: valid[j][1] || '', net: n.id, x: b.x + b.w, y: ys[j], side: 'r' });
     });
@@ -475,19 +515,20 @@ function layoutProject(proj, { showGnd = true } = {}) {
     };
   });
 
-  // Ground (GND) nets: isolated power-column wires (left of power column), isolated side wires, and clean bottom GND bus
+  // Ground (GND) nets: isolated power-column wires (left channel), isolated side wires, and clean bottom GND bus
   const boxesBeforeGnd = Object.values(N);
   const bottomY = Math.max(300, ...boxesBeforeGnd.map((b) => b.y + b.h));
   const busY = bottomY + 26;
   const gndLaneX = laneStart + (sigNets.length + railNets.length) * laneGap;
+  const pwrOutLaneX = PWR_X + PWR_W + 24;
 
   powerIsoGndNets.forEach((n, i) => {
     const valid = n.conns.filter(([r]) => N[r]);
     if (valid.length < 2) return;
-    const gx = 16 - i * 8;
+    const gx = 20 - i * 8;
     const pts = valid.map(([r, pin]) => {
       const b = N[r];
-      const pt = { x: b.x, y: b.y + b.h / 2, side: 'l' };
+      const pt = { x: b.x, y: b.y + HEAD_H + 14, side: 'l' };
       b.pins.push({ pin: pin || '−', net: n.id, ...pt });
       return pt;
     });
@@ -510,7 +551,7 @@ function layoutProject(proj, { showGnd = true } = {}) {
     const hx = periphX + PW + 26 + (sideNets.length + i) * 10;
     const pts = valid.map(([r, pin]) => {
       const b = N[r];
-      const py = b.y + b.h - 16;
+      const py = b.y + b.h - 14;
       b.pins.push({ pin: pin || '−', net: n.id, x: b.x + b.w, y: py, side: 'r' });
       return { x: b.x + b.w, y: py };
     });
@@ -541,16 +582,17 @@ function layoutProject(proj, { showGnd = true } = {}) {
         paths.push(`M${mcuGndX} ${mcuGndY} V${busY}`);
       }
 
+      // Route power-column ground exit (e.g. Charger OUT-) out its right side into the dedicated open channel so it NEVER cuts behind lower boxes
       const pwrTargets = conns.filter(([r]) => powerSet.has(r));
       pwrTargets.forEach(([r, pin]) => {
         const b = N[r];
-        const px = b.x + 28;
-        const py = b.y + b.h;
+        const px = b.x + b.w;
+        const py = b.y + HEAD_H + 14;
         if (!addedPowerGndPin.has(r)) {
-          b.pins.push({ pin: pin || 'OUT-', net: n.id, x: px, y: py, side: 'b' });
+          b.pins.push({ pin: pin || 'OUT-', net: n.id, x: px, y: py, side: 'r' });
           addedPowerGndPin.add(r);
         }
-        paths.push(`M${px} ${py} V${busY} H${mcuGndX}`);
+        paths.push(`M${px} ${py} H${pwrOutLaneX} V${busY} H${mcuGndX}`);
       });
 
       const periphTargets = conns
@@ -567,9 +609,7 @@ function layoutProject(proj, { showGnd = true } = {}) {
       if (paths.length) {
         nets[n.id] = {
           paths,
-          anchor: periphTargets.length
-            ? [gndLaneX, busY]
-            : [mcuGndX - 40, busY],
+          anchor: periphTargets.length ? [gndLaneX, busY] : [pwrOutLaneX, busY],
           label: idx === 0 ? [mcuGndX + 8, busY - 5] : null,
           labelText: 'GND',
         };
@@ -585,7 +625,7 @@ function layoutProject(proj, { showGnd = true } = {}) {
   N[mcuRef].usb = usbSide === 'bottom'
     ? { x: mcuX + mcuW / 2, y: N[mcuRef].y + N[mcuRef].h, side: 'b' }
     : { x: mcuX + mcuW / 2, y: N[mcuRef].y, side: 't' };
-  return { N, nets, W: Wd, H, mcuRef, allNets };
+  return { N, nets, W: Wd, H, mcuRef, allNets, HEAD_H };
 }
 
 export function buildMapDiagramData(proj, { showGnd = true } = {}) {
@@ -611,9 +651,10 @@ export function buildMapDiagramData(proj, { showGnd = true } = {}) {
       const labText =
         g.labelText ||
         (n.rail ? `${n.rail} V` : safeKind === 'bat' ? '3.0–4.2 V' : safeKind.toUpperCase());
+      const labAnchor = g.labelAnchor ? ` text-anchor="${g.labelAnchor}"` : '';
       const lab =
         g.label && safeKind !== 'sig'
-          ? `<text class="lab" x="${g.label[0]}" y="${g.label[1]}" style="fill:${col}">${esc(labText)}</text>`
+          ? `<text class="lab" x="${g.label[0]}" y="${g.label[1]}"${labAnchor} style="fill:${col}">${esc(labText)}</text>`
           : '';
       const wired = isNetWiredInProject(proj, n);
       return `<g class="net${wired ? ' wired' : ''}${safeKind === 'gnd' ? ' gnd' : ''}${
@@ -643,10 +684,10 @@ export function buildMapDiagramData(proj, { showGnd = true } = {}) {
             a = 'start';
           if (q.side === 'l') {
             tx = q.x + 6;
-            ty = q.y + 3;
+            ty = q.y + 3.5;
           } else if (q.side === 'r') {
             tx = q.x - 6;
-            ty = q.y + 3;
+            ty = q.y + 3.5;
             a = 'end';
           } else if (q.side === 't') {
             tx = q.x + 5;
@@ -664,13 +705,16 @@ export function buildMapDiagramData(proj, { showGnd = true } = {}) {
       const NODE_PAD = 8;
       const MARK_R = 10;
       const MARK_INSET = MARK_R + NODE_PAD / 2;
-      const hasL = b.pins.some((q) => q.side === 'l' && r !== L.mcuRef);
-      const ox = hasL ? 62 : 0;
       const hasNodeMark = ws.some((w) => !(w.on.nets || []).length && (w.on.nodes || [])[0] === r);
       const rightReserve = hasNodeMark ? MARK_INSET + MARK_R + NODE_PAD : NODE_PAD;
       const gKey = glyphOfItem(x);
-      const maxChars = Math.max(10, Math.floor((b.w - (44 + ox + rightReserve)) / 7.2));
+      const maxChars = Math.max(12, Math.floor((b.w - (44 + rightReserve)) / 7.2));
       const shortNm = x.displayName.length > maxChars ? `${x.displayName.slice(0, maxChars - 1)}…` : x.displayName;
+      const hasSidePins = b.pins.some((q) => q.side === 'l' || q.side === 'r');
+      const divLine =
+        hasSidePins && b.h > L.HEAD_H + 10
+          ? `<line class="ndiv" x1="${b.x + NODE_PAD}" y1="${b.y + L.HEAD_H}" x2="${b.x + b.w - NODE_PAD}" y2="${b.y + L.HEAD_H}"/>`
+          : '';
       const usb =
         r === L.mcuRef && b.usb
           ? b.usb.side === 't'
@@ -686,11 +730,11 @@ export function buildMapDiagramData(proj, { showGnd = true } = {}) {
         r
       )}" tabindex="0" role="button" aria-label="${esc(x.displayName)}">
         <rect class="box" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="5"/>
-        <rect class="phb" x="${b.x + NODE_PAD + ox}" y="${b.y + NODE_PAD}" width="28" height="28" rx="3"/>
-        <g transform="translate(${b.x + NODE_PAD + 2 + ox} ${b.y + NODE_PAD + 2})"><g class="gl">${G[gKey] || G.proto}</g></g>
-        <text class="nm" x="${b.x + 44 + ox}" y="${b.y + 20}">${esc(shortNm)}</text>
-        <text class="st" x="${b.x + 44 + ox}" y="${b.y + 33}">${esc(st)}</text>
-        ${pins}${usb}
+        <rect class="phb" x="${b.x + NODE_PAD}" y="${b.y + NODE_PAD}" width="28" height="28" rx="3"/>
+        <g transform="translate(${b.x + NODE_PAD + 2} ${b.y + NODE_PAD + 2})"><g class="gl">${G[gKey] || G.proto}</g></g>
+        <text class="nm" x="${b.x + 44}" y="${b.y + 20}">${esc(shortNm)}</text>
+        <text class="st" x="${b.x + 44}" y="${b.y + 33}">${esc(st)}</text>
+        ${divLine}${pins}${usb}
       </g>`;
     })
     .join('');

@@ -353,6 +353,7 @@ ${fontCss}
 .map .node .st { font-family: ${pal.mono}; font-size: 11px; font-weight: 500; fill: ${pal.ink2}; }
 .map .node .gl { fill: none; stroke: ${pal.ink3}; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .map .node .phb { fill: ${pal.bg}; }
+.map .node line.ndiv { stroke: ${pal.hair}; stroke-width: 1; }
 
 .map .net path.w { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .map .net path.bus { fill: none; stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; }

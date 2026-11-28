@@ -466,7 +466,7 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
     ${pinoutSectionHtml}
     ${warnsHtml}
     <div class="bstep-acts${guest ? ' guest' : ''}">
-      <button type="button" class="btn" data-build-step="${esc(proj.id)}|-1" ${total <= 1 ? 'disabled' : ''}>← Prev</button>
+      <button type="button" class="btn" data-build-step="${esc(proj.id)}|-1" ${curIdx <= 0 ? 'disabled' : ''}>← Prev</button>
       ${
         guest
           ? ''
@@ -474,7 +474,7 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
               proj.id
             )}|${esc(cur.id)}">${primaryLabel}</button>`
       }
-      <button type="button" class="btn" data-build-step="${esc(proj.id)}|1" ${total <= 1 ? 'disabled' : ''}>Next →</button>
+      <button type="button" class="btn" data-build-step="${esc(proj.id)}|1" ${curIdx >= total - 1 ? 'disabled' : ''}>Next →</button>
     </div>
   </div>
   ${total > 1 ? `<div class="blist" role="list" aria-label="Wires in this phase">${rowsHtml}</div>` : ''}`;
@@ -688,7 +688,7 @@ export function renderProjectBuildView(proj, renderMapSvg) {
   const guide = buildSafeGuide(proj);
   const b = getBuildState(proj.id);
   const activePhase = resolveActivePhase(proj, guide, b);
-  const gndVisible = activePhase === 'ground' || Boolean(state.showGnd);
+  const gndVisible = Boolean(state.showGnd);
 
   return `<section class="bwork-root" id="build-workbench" aria-label="Physical build workbench">
     <div class="bhead" id="build-head-slot">${renderBuildHeaderInner(proj, guide, b, activePhase)}</div>
@@ -873,7 +873,8 @@ export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
   if (!phaseNets.length) return;
   const cur = currentPhaseNet(proj, phaseNets, b);
   const idx = Math.max(0, phaseNets.findIndex((n) => n.id === cur?.id));
-  const nextIdx = (idx + delta + phaseNets.length) % phaseNets.length;
+  const nextIdx = Math.max(0, Math.min(phaseNets.length - 1, idx + delta));
+  if (nextIdx === idx) return;
   selectBuildStep(pid, phaseNets[nextIdx].id, renderFn, applyMapFocusFn);
 }
 

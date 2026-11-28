@@ -229,6 +229,7 @@
 .map .node .st { font: 500 11px var(--mono); fill: var(--ink-2); }
 .map .node .gl { fill: none; stroke: var(--ink-3); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .map .node .phb { fill: var(--bg); }
+.map .node line.ndiv { stroke: var(--hair); stroke-width: 1; }
 .map .node { cursor: pointer; transition: opacity .25s; }
 .map .node:hover rect.box { stroke: var(--ink); }
 .map .node.sel rect.box { stroke: var(--sel); stroke-width: 2; stroke-dasharray: none; }
