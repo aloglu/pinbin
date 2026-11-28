@@ -25,14 +25,9 @@ import { sbStick, sbOpen, jumpToSection, initEditScrollSpy, disconnectEditScroll
 import {
   renderPartEditView,
   clearPartDraft,
-  dirtyPartCount,
   refreshPartEditBits,
   autosizeTextarea,
   setPendingPhoto,
-  clearPhotoSlot,
-  scrapeStoreIntoDraft,
-  savePartEdit,
-  removePartWithUndo,
 } from './views/edit-part.js';
 import {
   renderProjectsListView,
@@ -42,43 +37,18 @@ import {
   applyMapFocus,
   initMapViewport,
   disconnectMapObserver,
-  zoomMapViewport,
-  toggleProjectArchive,
   toggleProjectCheck,
 } from './views/projects.js';
 import {
   bindProjectCodeEditor,
-  saveProjectCodeAction,
-  generateProjectStarterAction,
-  setProjectCodeLanguage,
-  copyProjectCodeAction,
-  toggleWokwiExportAction,
-  closeWokwiExportAction,
-  dismissCodeExplainAction,
-  copyWokwiDiagramAction,
-  copyWokwiSketchAction,
-  copyWokwiLibrariesAction,
-  simPlayPauseAction,
-  simStepAction,
-  simResetAction,
-  simToggleSpeedAction,
-  simClearSerialAction,
   simUpdateInputAction,
   stopActiveSimulator,
-  jumpToCodeLine,
   updateCodeLivePanels,
 } from './views/project-code.js';
-import { exportProjectMap } from './map-export.js';
 import {
   renderProjectEditView,
   clearProjectDraft,
-  dirtyProjectCount,
   refreshProjectEditBits,
-  addOwnedPartToProjectDraft,
-  addNewBuyItemToProjectDraft,
-  addNetToProjectDraft,
-  saveProjectEdit,
-  deleteProjectWithUndo,
 } from './views/edit-project.js';
 import {
   renderShoppingView,
@@ -88,26 +58,22 @@ import {
 import {
   renderItemEditView,
   clearItemDraft,
-  dirtyItemCount,
   refreshItemEditBits,
-  saveItemEdit,
-  removeItemWithUndo,
 } from './views/edit-item.js';
 import { renderGlossaryView } from './views/glossary.js';
-import { renderBenchView, computeCalcOutputs, updateDmmDialInPlace } from './views/bench.js';
+import { renderBenchView, computeCalcOutputs } from './views/bench.js';
 import {
   renderSettingsView,
   loadSettingsExtras,
   renameBinWithUndo,
   saveRetailerShipping,
-  patchMcpSetting,
-  rotateMcpTokenNow,
-  toggleGuestPassNow,
-  rotateGuestPassNow,
   uploadRestoreZip,
   uploadImportCsv,
-  wipeEverythingNow,
 } from './views/settings.js';
+import { handleEditClicks } from './events/edit-clicks.js';
+import { handleProjectClicks } from './events/project-clicks.js';
+import { handleBenchClicks } from './events/bench-clicks.js';
+import { handleSettingsClicks } from './events/settings-clicks.js';
 
 const PROJ_TAB_FROM_URL = {
   map: 'map',
@@ -881,258 +847,8 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  // Edit Part interactions & unsaved leave guard
-  if (state.partDraft && document.querySelector('.edit')) {
-    const lk = tgt.closest('a[href]');
-    if (lk && !lk.dataset.jump && !lk.hasAttribute('download') && lk.target !== '_blank' && dirtyPartCount() > 0) {
-      const u = new URL(lk.getAttribute('href'), location.origin);
-      if (u.origin === location.origin) {
-        e.preventDefault();
-        state.leaveTo = u.pathname + u.search;
-        render();
-        const sb = document.querySelector('.savebar');
-        if (sb) sb.scrollIntoView({ block: 'end' });
-        return;
-      }
-    }
-    if (tgt.closest('[data-stay]')) {
-      state.leaveTo = null;
-      render();
-      return;
-    }
-    if (tgt.closest('[data-discard]')) {
-      const to = state.leaveTo || '/inventory';
-      clearPartDraft();
-      navigate(to);
-      return;
-    }
-    if (tgt.closest('[data-esave]')) {
-      savePartEdit(render);
-      return;
-    }
-    const d = state.partDraft;
-    const dr = tgt.closest('[data-delrow]');
-    if (dr) {
-      const [k, i] = dr.dataset.delrow.split('|');
-      d[k].splice(Number(i), 1);
-      render();
-      return;
-    }
-    const ar = tgt.closest('[data-addrow]');
-    if (ar) {
-      const k = ar.dataset.addrow;
-      d[k].push(k === 'care' ? ['info', ''] : ['', '']);
-      render();
-      const ins = document.querySelectorAll(`[data-row^="${k}|${d[k].length - 1}|"]`);
-      if (ins.length) ins[0].focus();
-      return;
-    }
-    const ds = tgt.closest('[data-dset]');
-    if (ds) {
-      const [k, v] = ds.dataset.dset.split('|');
-      d[k] = v;
-      render();
-      return;
-    }
-    const dt = tgt.closest('[data-dtoggle]');
-    if (dt) {
-      const [k, v] = dt.dataset.dtoggle.split('|');
-      d[k] = d[k].includes(v) ? d[k].filter((x) => x !== v) : [...d[k], v];
-      render();
-      return;
-    }
-    const dq = tgt.closest('[data-dqty]');
-    if (dq) {
-      const [k, v] = dq.dataset.dqty.split('|');
-      d[k] = Math.max(0, Number(d[k] || 0) + Number(v));
-      render();
-      return;
-    }
-    const bs = tgt.closest('[data-binset]');
-    if (bs) {
-      d.bin = bs.dataset.binset;
-      render();
-      return;
-    }
-    const up = tgt.closest('[data-unphoto]');
-    if (up) {
-      clearPhotoSlot(up.dataset.unphoto || 'photo');
-      render();
-      return;
-    }
-    if (tgt.closest('[data-fetchstore]')) {
-      scrapeStoreIntoDraft(render);
-      return;
-    }
-    const pr = tgt.closest('[data-premove]');
-    if (pr) {
-      removePartWithUndo(pr.dataset.premove, render);
-      return;
-    }
-  }
-
-  // Edit Project interactions & unsaved leave guard
-  if (state.projDraft && document.querySelector('.edit')) {
-    const lk = tgt.closest('a[href]');
-    if (lk && !lk.dataset.jump && !lk.hasAttribute('download') && lk.target !== '_blank' && dirtyProjectCount() > 0) {
-      const u = new URL(lk.getAttribute('href'), location.origin);
-      if (u.origin === location.origin) {
-        e.preventDefault();
-        state.leaveTo = u.pathname + u.search;
-        render();
-        const sb = document.querySelector('.savebar');
-        if (sb) sb.scrollIntoView({ block: 'end' });
-        return;
-      }
-    }
-    if (tgt.closest('[data-stay]')) {
-      state.leaveTo = null;
-      render();
-      return;
-    }
-    if (tgt.closest('[data-discard]')) {
-      const to = state.leaveTo || (state.projDraft.id ? `/projects/${encodeURIComponent(projectSlug(state.projDraft.id))}` : '/projects');
-      clearProjectDraft();
-      navigate(to);
-      return;
-    }
-    if (tgt.closest('[data-psave]')) {
-      saveProjectEdit(render);
-      return;
-    }
-    const delProj = tgt.closest('[data-projdelete]');
-    if (delProj) {
-      deleteProjectWithUndo(delProj.dataset.projdelete, render);
-      return;
-    }
-    const d = state.projDraft;
-    const pdr = tgt.closest('[data-pdelrow]');
-    if (pdr) {
-      const [k, i] = pdr.dataset.pdelrow.split('|');
-      d[k].splice(Number(i), 1);
-      render();
-      return;
-    }
-    const addMode = tgt.closest('[data-adding]');
-    if (addMode) {
-      const m = addMode.dataset.adding;
-      d.adding = d.adding === m ? null : m;
-      render();
-      const focusInp = document.querySelector(d.adding === 'buy' ? '[data-pf="buyName"]' : '[data-pf="q"]');
-      if (focusInp) focusInp.focus();
-      return;
-    }
-    const padd = tgt.closest('[data-padd]');
-    if (padd) {
-      addOwnedPartToProjectDraft(padd.dataset.padd);
-      render();
-      return;
-    }
-    if (tgt.closest('[data-buyadd]')) {
-      addNewBuyItemToProjectDraft();
-      render();
-      return;
-    }
-    if (tgt.closest('[data-netadd]')) {
-      addNetToProjectDraft();
-      render();
-      return;
-    }
-    const tagDel = tgt.closest('[data-dtagdel]');
-    if (tagDel) {
-      d.tags = d.tags.filter((t) => t !== tagDel.dataset.dtagdel);
-      render();
-      return;
-    }
-  }
-
-  // Edit Shopping Item interactions & unsaved leave guard
-  if (state.itemDraft && document.querySelector('.edit')) {
-    const lk = tgt.closest('a[href]');
-    if (lk && !lk.dataset.jump && !lk.hasAttribute('download') && lk.target !== '_blank' && dirtyItemCount() > 0) {
-      const u = new URL(lk.getAttribute('href'), location.origin);
-      if (u.origin === location.origin) {
-        e.preventDefault();
-        state.leaveTo = u.pathname + u.search;
-        render();
-        const sb = document.querySelector('.savebar');
-        if (sb) sb.scrollIntoView({ block: 'end' });
-        return;
-      }
-    }
-    if (tgt.closest('[data-stay]')) {
-      state.leaveTo = null;
-      render();
-      return;
-    }
-    if (tgt.closest('[data-discard]')) {
-      const to = state.leaveTo || '/shopping';
-      clearItemDraft();
-      navigate(to);
-      return;
-    }
-    if (tgt.closest('[data-isave]')) {
-      saveItemEdit(render);
-      return;
-    }
-    const irem = tgt.closest('[data-iremove]');
-    if (irem) {
-      removeItemWithUndo(irem.dataset.iremove, render);
-      return;
-    }
-    const d = state.itemDraft;
-    const osel = tgt.closest('[data-osel]');
-    if (osel) {
-      d.sel = Number(osel.dataset.osel);
-      render();
-      return;
-    }
-    const idr = tgt.closest('[data-idelrow]');
-    if (idr) {
-      const [k, i] = idr.dataset.idelrow.split('|');
-      const idx = Number(i);
-      if (k === 'offers' && d.offers.length <= 1) {
-        d.offers[0] = [null, '', '', ''];
-      } else {
-        d[k].splice(idx, 1);
-        if (k === 'offers' && d.sel >= d.offers.length) d.sel = Math.max(0, d.offers.length - 1);
-      }
-      render();
-      return;
-    }
-    const iar = tgt.closest('[data-iaddrow]');
-    if (iar) {
-      const k = iar.dataset.iaddrow;
-      if (k === 'offers') d.offers.push([null, '', '', '']);
-      else if (k === 'care') d.care.push(['info', '']);
-      else d[k].push(['', '']);
-      render();
-      const ins = document.querySelectorAll(`[data-irow^="${k}|${d[k].length - 1}|"]`);
-      if (ins.length) ins[0].focus();
-      return;
-    }
-    const iset = tgt.closest('[data-iset]');
-    if (iset) {
-      const [k, v] = iset.dataset.iset.split('|');
-      d[k] = v;
-      render();
-      return;
-    }
-    const itog = tgt.closest('[data-itoggle]');
-    if (itog) {
-      const [k, v] = itog.dataset.itoggle.split('|');
-      d[k] = d[k].includes(v) ? d[k].filter((x) => x !== v) : [...d[k], v];
-      render();
-      return;
-    }
-    const iqty = tgt.closest('[data-iqty]');
-    if (iqty) {
-      const [k, v] = iqty.dataset.iqty.split('|');
-      d[k] = Math.max(1, Number(d[k] || 1) + Number(v));
-      render();
-      return;
-    }
-  }
+  // Edit Part / Edit Project / Edit Shopping Item interactions & unsaved leave guards
+  if (handleEditClicks(e, tgt, { render })) return;
 
   // Internal SPA navigation for clean URLs
   const spaLink = tgt.closest('a[href]');
@@ -1200,176 +916,8 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  // Stop checkbox click inside check-row from opening warn inspector (change event handles toggle)
-  if (tgt.matches('input[data-done]')) {
-    e.stopPropagation();
-    return;
-  }
-
-  // Projects list & detail interactions
-  const ptab = tgt.closest('[data-ptab]');
-  if (ptab) {
-    state.ptab = ptab.dataset.ptab;
-    render();
-    return;
-  }
-  const tagf = tgt.closest('[data-tagf]');
-  if (tagf) {
-    const t = tagf.dataset.tagf;
-    state.tagf = state.tagf === t ? null : t;
-    render();
-    return;
-  }
-  const archBtn = tgt.closest('[data-archive]');
-  if (archBtn) {
-    if (isGuest()) return;
-    toggleProjectArchive(archBtn.dataset.archive, render);
-    return;
-  }
-  const viewBtn = tgt.closest('[data-view]');
-  if (viewBtn) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    if (pid) {
-      state.projView[pid] = viewBtn.dataset.view;
-      syncProjectTabUrl(pid, viewBtn.dataset.view);
-      render();
-    }
-    return;
-  }
-  const codeLangBtn = tgt.closest('[data-code-lang]');
-  if (codeLangBtn) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    if (pid) setProjectCodeLanguage(pid, codeLangBtn.dataset.codeLang, render);
-    return;
-  }
-  const codeActBtn = tgt.closest('[data-code-act]');
-  if (codeActBtn) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    const act = codeActBtn.dataset.codeAct;
-    if (pid) {
-      if (act === 'save') saveProjectCodeAction(pid, render);
-      else if (act === 'generate') generateProjectStarterAction(pid, render);
-      else if (act === 'copy') copyProjectCodeAction(pid);
-      else if (act === 'wokwi') toggleWokwiExportAction(pid);
-      else if (act === 'wokwi-close') closeWokwiExportAction(pid);
-      else if (act === 'clear-sel') {
-        state.sel = null;
-        applyMapFocus(pid);
-        updateCodeLivePanels(projectById(pid));
-      } else if (act === 'clear-explain') dismissCodeExplainAction(pid);
-      else if (act === 'wokwi-copy') copyWokwiDiagramAction(pid);
-      else if (act === 'wokwi-sketch') copyWokwiSketchAction(pid);
-      else if (act === 'wokwi-libs') copyWokwiLibrariesAction(pid);
-    }
-    return;
-  }
-  const codeRefBtn = tgt.closest('[data-code-net], [data-code-node], [data-code-line]');
-  if (codeRefBtn) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    if (pid) {
-      if (codeRefBtn.dataset.codeNet) {
-        state.sel = `net:${codeRefBtn.dataset.codeNet}`;
-        applyMapFocus(pid);
-        updateCodeLivePanels(projectById(pid));
-      } else if (codeRefBtn.dataset.codeNode) {
-        state.sel = `node:${codeRefBtn.dataset.codeNode}`;
-        applyMapFocus(pid);
-        updateCodeLivePanels(projectById(pid));
-      }
-      const ln = Number(codeRefBtn.dataset.codeLine);
-      if (Number.isFinite(ln) && ln > 0) jumpToCodeLine(ln, pid, { scrollToEditor: true });
-    }
-    return;
-  }
-  const simActBtn = tgt.closest('[data-sim-act]');
-  if (simActBtn) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    const act = simActBtn.dataset.simAct;
-    if (pid) {
-      if (act === 'play') simPlayPauseAction(pid);
-      else if (act === 'step') simStepAction(pid);
-      else if (act === 'speed') simToggleSpeedAction(pid);
-      else if (act === 'reset') simResetAction(pid);
-      else if (act === 'clear-serial') simClearSerialAction(pid);
-    }
-    return;
-  }
-  const simBtn = tgt.closest('[data-sim-btn]');
-  if (simBtn) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    if (pid) {
-      const pressed = !simBtn.classList.contains('ink');
-      simUpdateInputAction(pid, simBtn.dataset.simBtn, { pressed });
-    }
-    return;
-  }
-  const simTog = tgt.closest('[data-sim-toggle]');
-  if (simTog) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    if (pid) {
-      const on = !simTog.classList.contains('ink');
-      simUpdateInputAction(pid, simTog.dataset.simToggle, { on });
-    }
-    return;
-  }
-  const zoomBtn = tgt.closest('[data-zoom]');
-  if (zoomBtn) {
-    zoomMapViewport(zoomBtn.dataset.zoom);
-    return;
-  }
-  const mapExp = tgt.closest('[data-map-export]');
-  if (mapExp) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    const proj = pid ? projectById(pid) : null;
-    if (proj && !mapExp.disabled) {
-      mapExp.disabled = true;
-      exportProjectMap(proj, mapExp.dataset.mapExport)
-        .catch((err) => toast(err.message || 'Could not export wiring map'))
-        .finally(() => {
-          mapExp.disabled = false;
-        });
-    }
-    return;
-  }
-  const focBtn = tgt.closest('[data-focus]');
-  if (focBtn) {
-    const r = route();
-    const pid = r.startsWith('p-') ? r.slice(2) : null;
-    if (pid) {
-      const proj = projectById(pid);
-      const nextRef = focBtn.dataset.focus;
-      const curRef = state.focusRef[pid] || (proj ? findMcuRef(proj) : null);
-      if (focBtn.dataset.viewTo) {
-        state.projView[pid] = focBtn.dataset.viewTo;
-        syncProjectTabUrl(pid, focBtn.dataset.viewTo);
-        state.trail[pid] = [];
-        state.sel = null;
-      } else {
-        if (curRef && curRef !== nextRef) {
-          const tr = state.trail[pid] || [];
-          const existingIdx = tr.indexOf(nextRef);
-          state.trail[pid] = existingIdx >= 0 ? tr.slice(0, existingIdx) : [...tr, curRef].slice(-6);
-        } else if (!curRef) {
-          state.trail[pid] = [];
-        }
-        if (state.sel) {
-          const isDesktop = !window.matchMedia('(max-width: 980px)').matches;
-          state.sel = isDesktop && state.sel.startsWith('node:') ? `node:${nextRef}` : null;
-        }
-      }
-      state.focusRef[pid] = nextRef;
-      render();
-    }
-    return;
-  }
+  // Projects list, wiring map, Code Lab, and live simulator interactions
+  if (handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl })) return;
 
   // Lightbox
   const lbOpen = tgt.closest('[data-lightbox]');
@@ -1686,207 +1234,9 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  const goTool = tgt.closest('[data-gotool]');
-  if (goTool) {
-    state.bench.tool = goTool.dataset.gotool;
-    state.bench.pin = '';
-    state.bench.pinf = '';
-    navigate('/bench');
-    return;
-  }
-
-  // Bench tool interactions
-  const toolBtn = tgt.closest('[data-tool]');
-  if (toolBtn) {
-    state.bench.tool = toolBtn.dataset.tool;
-    state.bench.pin = '';
-    state.bench.pinf = '';
-    render();
-    return;
-  }
-  const pinfBtn = tgt.closest('[data-pinf]');
-  if (pinfBtn) {
-    const val = pinfBtn.dataset.pinf || '';
-    state.bench.pinf = state.bench.pinf === val ? '' : val;
-    render();
-    return;
-  }
-  const pinEl = tgt.closest('[data-pin]');
-  if (pinEl) {
-    state.bench.pin = state.bench.pin === pinEl.dataset.pin ? '' : pinEl.dataset.pin;
-    render();
-    return;
-  }
-  const bbk = tgt.closest('[data-bbk]');
-  if (bbk) {
-    state.bench.bb = bbk.dataset.bbk;
-    state.bench.bbHot = '';
-    render();
-    return;
-  }
-  const bb = tgt.closest('[data-bb]');
-  if (bb) {
-    state.bench.bbHot = state.bench.bbHot === bb.dataset.bb ? '' : bb.dataset.bb;
-    render();
-    return;
-  }
-  const band = tgt.closest('[data-band]');
-  if (band) {
-    const [bi, ci] = band.dataset.band.split(':').map(Number);
-    state.bench.res[bi] = ci;
-    render();
-    return;
-  }
-  const rpre = tgt.closest('[data-rpre]');
-  if (rpre) {
-    state.bench.res = rpre.dataset.rpre.split(',').map(Number);
-    render();
-    return;
-  }
-  const dialEl = tgt.closest('[data-dial]');
-  if (dialEl) {
-    state.bench.dial = dialEl.dataset.dial;
-    state.bench.dtask = dialEl.dataset.dtask != null ? Number(dialEl.dataset.dtask) : null;
-    if (!updateDmmDialInPlace(state.bench.dial, state.bench.dtask)) render();
-    return;
-  }
-  const cset = tgt.closest('[data-cset]');
-  if (cset) {
-    cset.dataset.cset.split(',').forEach((pair) => {
-      const [k, v] = pair.split(':');
-      state.bench.calc[k] = Number(v);
-    });
-    render();
-    return;
-  }
-  const osolve = tgt.closest('[data-osolve]');
-  if (osolve) {
-    state.bench.calc.oSolve = osolve.dataset.osolve;
-    render();
-    return;
-  }
-  if (tgt.closest('[data-print-qr]')) {
-    window.print();
-    return;
-  }
-
-  // Settings screen interactions
-  const setSec = tgt.closest('[data-setsec]');
-  if (setSec) {
-    e.preventDefault();
-    state.set.sec = setSec.dataset.setsec;
-    state.set.confirm = null;
-    state.set.renaming = null;
-    render();
-    window.scrollTo(0, 0);
-    return;
-  }
-  const uiSet = tgt.closest('[data-ui-set]');
-  if (uiSet) {
-    const [k, v] = uiSet.dataset.uiSet.split('|');
-    if (k === 'view_mode') state.inv.view = v;
-    persistUiSetting({ [k]: v });
-    render();
-    return;
-  }
-  const uiTog = tgt.closest('[data-ui-tog]');
-  if (uiTog) {
-    const k = uiTog.dataset.uiTog;
-    const curVal = state.config.ui_settings[k] !== false;
-    persistUiSetting({ [k]: !curVal });
-    render();
-    return;
-  }
-  const renBtn = tgt.closest('[data-rename-bin]');
-  if (renBtn) {
-    state.set.renaming = renBtn.dataset.renameBin;
-    render();
-    const inp = document.querySelector('[data-renform] input');
-    if (inp) {
-      inp.focus();
-      inp.select();
-    }
-    return;
-  }
-  const copyBtn = tgt.closest('[data-copy]');
-  if (copyBtn) {
-    const txt = copyBtn.dataset.copy;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(
-        () => toast('Copied to clipboard'),
-        () => toast('Copy failed')
-      );
-    } else {
-      toast(txt);
-    }
-    return;
-  }
-  const mcpSet = tgt.closest('[data-mcp-set]');
-  if (mcpSet) {
-    const [k, v] = mcpSet.dataset.mcpSet.split('|');
-    patchMcpSetting({ [k]: v }, render);
-    return;
-  }
-  const mcpTog = tgt.closest('[data-mcp-tog]');
-  if (mcpTog) {
-    const k = mcpTog.dataset.mcpTog;
-    const curVal = Boolean(state.set.mcp && state.set.mcp[k]);
-    patchMcpSetting({ [k]: !curVal }, render);
-    return;
-  }
-  if (tgt.closest('[data-tok-tog]')) {
-    state.set.tokenShown = !state.set.tokenShown;
-    render();
-    return;
-  }
-  if (tgt.closest('[data-guest-tog]')) {
-    toggleGuestPassNow(render);
-    return;
-  }
-  if (tgt.closest('[data-guest-link-tog]')) {
-    state.set.guestLinkShown = !state.set.guestLinkShown;
-    render();
-    return;
-  }
-  const confOpen = tgt.closest('[data-confirm]');
-  if (confOpen) {
-    const id = confOpen.dataset.confirm;
-    state.set.confirm = state.set.confirm === id ? null : id;
-    state.set.wipeText = '';
-    render();
-    if (state.set.confirm === 'wipe') {
-      const inp = document.getElementById('wipeIn');
-      if (inp) inp.focus();
-    }
-    return;
-  }
-  if (tgt.closest('[data-confirm-cancel]')) {
-    state.set.confirm = null;
-    state.set.wipeText = '';
-    render();
-    return;
-  }
-  const confDo = tgt.closest('[data-confirm-do]');
-  if (confDo) {
-    const id = confDo.dataset.confirmDo;
-    if (id === 'token') rotateMcpTokenNow(render);
-    else if (id === 'guest-rotate') rotateGuestPassNow(render);
-    else if (id === 'restore') {
-      const inp = document.getElementById('restoreZipInput');
-      if (inp) inp.click();
-    } else if (id === 'wipe' && state.set.wipeText === 'delete') {
-      wipeEverythingNow(loadAllData);
-    }
-    return;
-  }
-  if (tgt.closest('[data-backup-dl]')) {
-    setTimeout(() => {
-      api.getConfig().then((cfg) => {
-        state.config = cfg;
-        render();
-      }).catch(() => {});
-    }, 1000);
-  }
+  // Bench tools & Settings screen interactions
+  if (handleBenchClicks(tgt, { render })) return;
+  if (handleSettingsClicks(e, tgt, { render, persistUiSetting, loadAllData })) return;
 });
 
 // Helper to set nested dot paths like parts.0.label or newNet.ap
