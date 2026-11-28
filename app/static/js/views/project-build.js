@@ -1,6 +1,7 @@
 // Dedicated 6-phase Build workbench: guides a complete electronics novice through
 // one safe physical phase at a time (Power OFF Prep -> Ground -> Signals -> Power rails ->
 // Pre-power safety checks -> Connect power/battery LAST) alongside a sticky Wiring Map.
+// All four wiring phases (Ground, Signals, Rails, Power) share one consistent wire-step UI.
 import { api } from '../api.js';
 import {
   state,
@@ -17,10 +18,12 @@ import { resolveProjectItem, warningsOfProject } from '../rules.js';
 import {
   buildSafeGuide,
   orderedBuildNets,
+  mapNetsForProject,
   netBuildPhase,
   describeWireStep,
   kindLabelOfNet,
 } from '../build-guide.js';
+import { renderMiniBoardPinout } from './bench.js';
 
 export const BUILD_PHASES = [
   {
@@ -75,9 +78,9 @@ export function getBuildState(pid) {
       phase: null,
       netId: null,
       mapOpen: false,
+      pinoutOpen: false,
+      autoWired: {},
       prepDone: false,
-      gndDone: false,
-      gndChecks: {},
       checksDone: false,
       powerDone: false,
     };
@@ -87,15 +90,21 @@ export function getBuildState(pid) {
       phase: null,
       netId: null,
       mapOpen: false,
+      pinoutOpen: false,
+      autoWired: {},
       prepDone: false,
-      gndDone: false,
-      gndChecks: {},
       checksDone: false,
       powerDone: false,
     };
   }
-  if (!state.buildMode[pid].gndChecks) state.buildMode[pid].gndChecks = {};
+  if (!state.buildMode[pid].autoWired) state.buildMode[pid].autoWired = {};
   return state.buildMode[pid];
+}
+
+export function isNetWiredInProject(proj, net) {
+  if (!proj || !net) return false;
+  if (net.suggested) return Boolean(getBuildState(proj.id).autoWired[net.id]);
+  return Boolean(net.wired);
 }
 
 export function wiredProgressOfProject(proj) {
@@ -106,42 +115,28 @@ export function wiredProgressOfProject(proj) {
 }
 
 function netsForPhase(guide, phaseKey) {
-  if (phaseKey === 'ground') return guide.explicitGroundNets;
+  if (phaseKey === 'ground') return guide.groundNets;
   if (phaseKey === 'signals') return guide.signalNets;
   if (phaseKey === 'rails') return guide.railNets;
   if (phaseKey === 'power') return guide.powerNets;
   return [];
 }
 
-function phaseStatus(guide, b, phaseKey) {
+function findMcuItem(proj) {
+  const items = proj?.items || [];
+  const raw = items.find((x) => x.role === 'mcu') || items.find((x) => x.category === 'Microcontrollers');
+  return raw ? resolveProjectItem(proj, raw.ref) : null;
+}
+
+function phaseStatus(proj, guide, b, phaseKey) {
   if (phaseKey === 'prep') {
     return { done: Boolean(b.prepDone), empty: false, badge: '' };
   }
-  if (phaseKey === 'ground') {
-    if (guide.explicitGroundNets.length) {
-      const t = guide.explicitGroundNets.length;
-      const d = guide.explicitGroundNets.filter((n) => n.wired).length;
-      return { done: d === t, empty: false, badge: `${d}/${t}` };
-    }
-    if (guide.autoGroundSteps.length) {
-      const t = guide.autoGroundSteps.length;
-      const d = b.gndDone
-        ? t
-        : guide.autoGroundSteps.filter((_, i) => Boolean(b.gndChecks?.[i])).length;
-      return { done: b.gndDone || d === t, empty: false, badge: `${d}/${t}` };
-    }
-    return { done: true, empty: true, badge: '—' };
-  }
-  if (phaseKey === 'signals') {
-    const t = guide.signalNets.length;
+  if (phaseKey === 'ground' || phaseKey === 'signals' || phaseKey === 'rails') {
+    const list = netsForPhase(guide, phaseKey);
+    const t = list.length;
     if (!t) return { done: true, empty: true, badge: '—' };
-    const d = guide.signalNets.filter((n) => n.wired).length;
-    return { done: d === t, empty: false, badge: `${d}/${t}` };
-  }
-  if (phaseKey === 'rails') {
-    const t = guide.railNets.length;
-    if (!t) return { done: true, empty: true, badge: '—' };
-    const d = guide.railNets.filter((n) => n.wired).length;
+    const d = list.filter((n) => isNetWiredInProject(proj, n)).length;
     return { done: d === t, empty: false, badge: `${d}/${t}` };
   }
   if (phaseKey === 'checks') {
@@ -157,7 +152,7 @@ function phaseStatus(guide, b, phaseKey) {
   if (phaseKey === 'power') {
     if (guide.powerNets.length) {
       const t = guide.powerNets.length;
-      const d = guide.powerNets.filter((n) => n.wired).length;
+      const d = guide.powerNets.filter((n) => isNetWiredInProject(proj, n)).length;
       return { done: d === t, empty: false, badge: `${d}/${t}` };
     }
     return { done: Boolean(b.powerDone), empty: false, badge: '' };
@@ -174,7 +169,7 @@ function resolveActivePhase(proj, guide, b) {
   }
   for (const p of BUILD_PHASES) {
     if (p.key === 'prep' && done > 0) continue;
-    const st = phaseStatus(guide, b, p.key);
+    const st = phaseStatus(proj, guide, b, p.key);
     if (!st.done && !st.empty) {
       b.phase = p.key;
       return p.key;
@@ -184,23 +179,28 @@ function resolveActivePhase(proj, guide, b) {
   return 'power';
 }
 
-function currentPhaseNet(phaseNets, b) {
+function currentPhaseNet(proj, phaseNets, b) {
   if (!phaseNets.length) return null;
   if (b.netId) {
     const hit = phaseNets.find((n) => n.id === b.netId);
     if (hit) return hit;
   }
-  const firstOpen = phaseNets.find((n) => !n.wired) || phaseNets[0];
+  const firstOpen = phaseNets.find((n) => !isNetWiredInProject(proj, n)) || phaseNets[0];
   b.netId = firstOpen.id;
   return firstOpen;
 }
 
-function firstIncompleteBeforePower(guide, b) {
-  for (const key of ['prep', 'ground', 'signals', 'rails', 'checks']) {
-    const st = phaseStatus(guide, b, key);
-    if (!st.done && !st.empty) {
-      return BUILD_PHASES.find((p) => p.key === key) || null;
-    }
+/**
+ * Find the earliest incomplete phase strictly before `activePhase` so every phase (2..6)
+ * warns the user when earlier required steps are unfinished.
+ */
+function firstIncompleteBefore(proj, guide, b, activePhase) {
+  const idx = PHASE_KEYS.indexOf(activePhase);
+  if (idx <= 0) return null;
+  for (let i = 0; i < idx; i++) {
+    const p = BUILD_PHASES[i];
+    const st = phaseStatus(proj, guide, b, p.key);
+    if (!st.done && !st.empty) return p;
   }
   return null;
 }
@@ -215,7 +215,7 @@ export function initBuildTabSelection(proj) {
   const activePhase = resolveActivePhase(proj, guide, b);
   const phaseNets = netsForPhase(guide, activePhase);
   if (phaseNets.length) {
-    const cur = currentPhaseNet(phaseNets, b);
+    const cur = currentPhaseNet(proj, phaseNets, b);
     if (cur && (!state.sel || state.sel.startsWith('net:'))) {
       state.sel = `net:${cur.id}`;
     }
@@ -245,10 +245,9 @@ function renderBuildHeaderInner(proj, guide, b, activePhase) {
   const hasAnyProgress =
     done > 0 ||
     b.prepDone ||
-    b.gndDone ||
     b.checksDone ||
     b.powerDone ||
-    Object.values(b.gndChecks || {}).some(Boolean);
+    Object.values(b.autoWired || {}).some(Boolean);
 
   return `<div class="bhead-info">
       <div class="bhead-prog">
@@ -278,14 +277,14 @@ function renderBuildHeaderInner(proj, guide, b, activePhase) {
 
 function renderStepperInner(proj, guide, b, activePhase) {
   return BUILD_PHASES.map((p) => {
-    const st = phaseStatus(guide, b, p.key);
+    const st = phaseStatus(proj, guide, b, p.key);
     const isCur = p.key === activePhase;
     const cls = [
       'bpill',
       isCur ? 'cur' : '',
       st.done ? 'done' : '',
       st.empty ? 'empty' : '',
-      st.warn ? 'warn' : '',
+      st.warn ? 'is-warn' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -335,7 +334,7 @@ function renderMobileMapToggleInner(proj, guide, b, activePhase) {
   const mapIcon = sv('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6zM9 4v14M15 6v14"/>');
   const chevIcon = sv(b.mapOpen ? '<path d="m18 15-6-6-6 6"/>' : '<path d="m6 9 6 6 6-6"/>');
   const phaseNets = netsForPhase(guide, activePhase);
-  const cur = phaseNets.length ? currentPhaseNet(phaseNets, b) : null;
+  const cur = phaseNets.length ? currentPhaseNet(proj, phaseNets, b) : null;
   const sub = cur ? `Highlighting: ${cur.name}` : 'Tap any wire to highlight it';
   return `<button type="button" class="bmap-tog-btn" data-build-map-toggle="${esc(proj.id)}" aria-expanded="${Boolean(
     b.mapOpen
@@ -345,15 +344,42 @@ function renderMobileMapToggleInner(proj, guide, b, activePhase) {
   </button>`;
 }
 
-function renderWirePhaseBody(proj, phaseNets, cur, phaseKey) {
+function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
   const guest = isGuest();
   const total = phaseNets.length;
-  const doneInPhase = phaseNets.filter((n) => n.wired).length;
+  const doneInPhase = phaseNets.filter((n) => isNetWiredInProject(proj, n)).length;
   const allPhaseDone = total > 0 && doneInPhase === total;
   const curIdx = Math.max(0, phaseNets.findIndex((n) => n.id === cur.id));
+  const curWired = isNetWiredInProject(proj, cur);
+  const remainingOthers = phaseNets.some((n) => n.id !== cur.id && !isNetWiredInProject(proj, n));
   const curDesc = describeWireStep(proj, cur);
   const ws = warningsOfProject(proj).filter((w) => w.sev !== 'ok' && (w.on.nets || []).includes(cur.id));
   const checkIcon = sv('<path d="M5 13l4 4L19 7"/>');
+  const chipIcon = sv('<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M9.5 4v3M14.5 4v3M9.5 17v3M14.5 17v3M4 9.5h3M4 14.5h3M17 9.5h3M17 14.5h3"/>');
+
+  // Optional physical board pinout preview for known built-in microcontrollers (toggleable, collapsed by default)
+  const mcu = findMcuItem(proj);
+  const mcuStop = mcu ? curDesc.stops.find((s) => s.ref === mcu.ref) : null;
+  const miniPinout = mcu && mcuStop ? renderMiniBoardPinout(mcu, mcuStop.pin) : null;
+  const pinoutSectionHtml = miniPinout
+    ? `<div class="bpinout-row">
+        <button type="button" class="btn quiet bpinout-tog" data-build-pinout-toggle="${esc(proj.id)}" aria-expanded="${Boolean(
+          b.pinoutOpen
+        )}">
+          ${chipIcon}<span>${b.pinoutOpen ? 'Hide board pinout' : `Show ${esc(miniPinout.title)} pinout`}</span>
+        </button>
+        ${
+          b.pinoutOpen
+            ? `<div class="mini-pinout-wrap">
+                ${miniPinout.svg}
+                <p class="faint mini-pinout-cap">Top view (chip facing up) · Highlighted: <b class="mono">${esc(
+                  mcuStop.pin || 'GND'
+                )}</b> · Always verify printed labels on your physical board.</p>
+              </div>`
+            : ''
+        }
+      </div>`
+    : '';
 
   const stopsHtml = curDesc.stops
     .map((s) => {
@@ -392,12 +418,12 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey) {
   const rowsHtml = phaseNets
     .map((n, i) => {
       const isCur = n.id === cur.id;
-      const wired = Boolean(n.wired);
+      const wired = isNetWiredInProject(proj, n);
       return `<div class="brow ${isCur ? 'cur' : ''} ${wired ? 'done' : ''}" data-build-pick="${esc(n.id)}">
         ${
           guest
             ? `<span class="brow-guest ${wired ? 'ok' : ''}">${wired ? '✓' : '○'}</span>`
-            : `<label class="brow-chk" title="${wired ? 'Mark unwired' : 'Mark wired'}">
+            : `<label class="brow-chk" title="${wired ? 'Undo' : 'Mark connected'}">
                 <input class="tick" type="checkbox" data-wire-check="${esc(proj.id)}|${esc(n.id)}" ${
                 wired ? 'checked' : ''
               } aria-label="Wire ${esc(n.name)} connected">
@@ -408,10 +434,16 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey) {
           <b><span class="mono faint">${i + 1}.</span> ${esc(n.name)}</b>
           <span class="dim">${esc(netEndpointsSummary(proj, n))}</span>
         </div>
-        ${wired ? '<span class="brow-done mono">wired</span>' : ''}
+        ${wired ? '<span class="brow-done mono">done</span>' : ''}
       </div>`;
     })
     .join('');
+
+  const primaryLabel = curWired
+    ? '↺ Undo'
+    : remainingOthers
+    ? 'Done — next wire →'
+    : `${checkIcon}Wire connected`;
 
   return `${
     allPhaseDone
@@ -421,31 +453,53 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey) {
         </div>`
       : ''
   }
-  <div class="bstep ${cur.wired ? 'wired' : ''} ${phaseKey === 'power' ? 'power-last' : ''}">
+  <div class="bstep ${curWired ? 'wired' : ''} ${phaseKey === 'power' ? 'power-last' : ''}">
     <div class="bstep-top">
       <span class="mono faint">Wire ${curIdx + 1} of ${total}</span>
       ${wireKindBadge(cur)}
       <b>${esc(cur.name)}</b>
-      ${cur.wired ? '<span class="tag bstep-tag">✓ Wired</span>' : ''}
+      ${cur.suggested ? '<span class="tag bstep-sugg">Suggested — verify on board</span>' : ''}
+      ${curWired ? '<span class="tag bstep-tag">✓ Connected</span>' : ''}
     </div>
     <p class="bstep-action">${esc(curDesc.action)}</p>
     <div class="bstep-conns">${stopsHtml}</div>
+    ${pinoutSectionHtml}
     ${warnsHtml}
     <div class="bstep-acts${guest ? ' guest' : ''}">
       <button type="button" class="btn" data-build-step="${esc(proj.id)}|-1" ${total <= 1 ? 'disabled' : ''}>← Prev</button>
       ${
         guest
           ? ''
-          : `<button type="button" class="btn ${cur.wired ? '' : 'ink'} bstep-primary" data-build-mark="${esc(
+          : `<button type="button" class="btn ${curWired ? '' : 'ink'} bstep-primary" data-build-mark="${esc(
               proj.id
-            )}|${esc(cur.id)}">
-              ${cur.wired ? '↺ Mark unwired' : `${checkIcon}Mark wired`}
-            </button>`
+            )}|${esc(cur.id)}">${primaryLabel}</button>`
       }
       <button type="button" class="btn" data-build-step="${esc(proj.id)}|1" ${total <= 1 ? 'disabled' : ''}>Next →</button>
     </div>
   </div>
   ${total > 1 ? `<div class="blist" role="list" aria-label="Wires in this phase">${rowsHtml}</div>` : ''}`;
+}
+
+function renderIncompleteGuard(proj, guide, b, activePhase) {
+  const blocker = firstIncompleteBefore(proj, guide, b, activePhase);
+  if (!blocker) return '';
+  const isDanger = blocker.key === 'prep' || activePhase === 'power';
+  const msg =
+    blocker.key === 'prep'
+      ? `<b>Stop — complete Phase 1 (${esc(blocker.short)}) first.</b> Confirm USB and battery power are unplugged before wiring or moving on.`
+      : activePhase === 'power'
+      ? `<b>Stop — complete Phase ${blocker.num} (${esc(blocker.short)}) first.</b> Finish all ground, signal, power rail, and safety checks before connecting power or a battery.`
+      : `<b>Complete Phase ${blocker.num} (${esc(blocker.short)}) first.</b> Finish earlier phases in order before moving on with the build.`;
+
+  return `<div class="bstop-guard ${isDanger ? 'danger' : 'caution'}">
+      <div class="bstop-guard-txt">
+        <span class="sev ${isDanger ? 'danger' : 'check'}">${isDanger ? '!' : '?'}</span>
+        <span>${msg}</span>
+      </div>
+      <button type="button" class="btn" data-build-phase="${esc(proj.id)}|${blocker.key}">Go to Phase ${
+    blocker.num
+  }: ${esc(blocker.short)}</button>
+    </div>`;
 }
 
 function renderActivePhaseStage(proj, guide, b, activePhase) {
@@ -454,7 +508,8 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
   const p = BUILD_PHASES[phaseIdx];
   const prevP = phaseIdx > 0 ? BUILD_PHASES[phaseIdx - 1] : null;
   const nextP = phaseIdx < BUILD_PHASES.length - 1 ? BUILD_PHASES[phaseIdx + 1] : null;
-  const st = phaseStatus(guide, b, activePhase);
+  const st = phaseStatus(proj, guide, b, activePhase);
+  const guardHtml = renderIncompleteGuard(proj, guide, b, activePhase);
 
   let bodyHtml = '';
   if (activePhase === 'prep') {
@@ -481,48 +536,19 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
               </label>`
         }
       </div>`;
-  } else if (activePhase === 'ground') {
-    if (guide.explicitGroundNets.length) {
-      const cur = currentPhaseNet(guide.explicitGroundNets, b);
-      bodyHtml = renderWirePhaseBody(proj, guide.explicitGroundNets, cur, 'ground');
-    } else if (guide.autoGroundSteps.length) {
-      bodyHtml = `<p class="bstage-note">Ground (<code>GND</code>) is the shared return path for electricity. Every part needs a GND wire even though the simplified Map hides GND lines.</p>
-        <div class="bgnd-cards">
-          ${guide.autoGroundSteps
-            .map((g, i) => {
-              const checked = Boolean(b.gndDone || b.gndChecks?.[i]);
-              return `<label class="bgnd-card${g.warn ? ' warn' : ''}${checked ? ' done' : ''}">
-                ${
-                  guest
-                    ? `<span class="brow-guest">${g.warn ? '!' : '•'}</span>`
-                    : `<input class="tick" type="checkbox" data-build-gnd="${esc(proj.id)}|${i}" ${
-                        checked ? 'checked' : ''
-                      }>`
-                }
-                <div class="bgnd-body">
-                  <div class="bgnd-route"><b>${esc(g.from)}</b> <span class="faint">→</span> <b>${esc(g.to)}</b></div>
-                  <div class="bgnd-note">${g.warn ? '<span class="sev danger">!</span> ' : ''}${esc(g.note)}</div>
-                </div>
-              </label>`;
-            })
-            .join('')}
-        </div>`;
+  } else if (activePhase === 'ground' || activePhase === 'signals' || activePhase === 'rails') {
+    const phaseNets = netsForPhase(guide, activePhase);
+    if (phaseNets.length) {
+      const cur = currentPhaseNet(proj, phaseNets, b);
+      bodyHtml = `${guardHtml}${renderWirePhaseBody(proj, phaseNets, cur, activePhase, b)}`;
     } else {
-      bodyHtml = `<p class="bstage-note">No separate ground wires are listed for this project. Continue to Phase 3.</p>`;
-    }
-  } else if (activePhase === 'signals') {
-    if (guide.signalNets.length) {
-      const cur = currentPhaseNet(guide.signalNets, b);
-      bodyHtml = renderWirePhaseBody(proj, guide.signalNets, cur, 'signals');
-    } else {
-      bodyHtml = `<p class="bstage-note">No signal, sensor, or button wires are listed in this project. Continue to Phase 4.</p>`;
-    }
-  } else if (activePhase === 'rails') {
-    if (guide.railNets.length) {
-      const cur = currentPhaseNet(guide.railNets, b);
-      bodyHtml = renderWirePhaseBody(proj, guide.railNets, cur, 'rails');
-    } else {
-      bodyHtml = `<p class="bstage-note">No separate 3.3 V or 5 V power rail wires are listed in this project. Continue to Phase 5.</p>`;
+      const emptyMsg =
+        activePhase === 'ground'
+          ? 'No separate ground wires are listed for this project. Continue to Phase 3.'
+          : activePhase === 'signals'
+          ? 'No signal, sensor, or button wires are listed in this project. Continue to Phase 4.'
+          : 'No separate 3.3 V or 5 V power rail wires are listed in this project. Continue to Phase 5.';
+      bodyHtml = `${guardHtml}<p class="bstage-note">${emptyMsg}</p>`;
     }
   } else if (activePhase === 'checks') {
     const projectChecksHtml = guide.projectChecks.length
@@ -564,7 +590,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
         </div>
       </div>`;
 
-    bodyHtml = `${projectChecksHtml}${remindersHtml}${
+    bodyHtml = `${guardHtml}${projectChecksHtml}${remindersHtml}${
       guest
         ? ''
         : `<label class="wire-check-row bstage-confirm">
@@ -575,24 +601,11 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
           </label>`
     }`;
   } else if (activePhase === 'power') {
-    const blocker = firstIncompleteBeforePower(guide, b);
-    const stopBanner = blocker
-      ? `<div class="bstop-guard">
-          <div class="bstop-guard-txt">
-            <span class="sev danger">!</span>
-            <span><b>Stop — finish Phase ${blocker.num} (${esc(blocker.short)}) first.</b> Complete all ground, signal, power rail, and safety checks before connecting power or a battery.</span>
-          </div>
-          <button type="button" class="btn" data-build-phase="${esc(proj.id)}|${blocker.key}">Go to Phase ${
-          blocker.num
-        }: ${esc(blocker.short)}</button>
-        </div>`
-      : '';
-
     if (guide.powerNets.length) {
-      const cur = currentPhaseNet(guide.powerNets, b);
-      bodyHtml = `${stopBanner}${renderWirePhaseBody(proj, guide.powerNets, cur, 'power')}`;
+      const cur = currentPhaseNet(proj, guide.powerNets, b);
+      bodyHtml = `${guardHtml}${renderWirePhaseBody(proj, guide.powerNets, cur, 'power', b)}`;
     } else {
-      bodyHtml = `${stopBanner}
+      bodyHtml = `${guardHtml}
         <div class="bpower-usb">
           <ol class="bprep-cards">
             <li class="bprep-item"><span class="bprep-num">1</span><span>Plug the USB cable into your microcontroller board to supply power.</span></li>
@@ -616,17 +629,11 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
   // Primary footer action button
   let nextBtnHtml = '';
   if (nextP) {
-    const isNonWireConfirm =
-      !guest &&
-      (activePhase === 'prep' ||
-        (activePhase === 'ground' && !guide.explicitGroundNets.length && guide.autoGroundSteps.length > 0) ||
-        activePhase === 'checks');
+    const isNonWireConfirm = !guest && (activePhase === 'prep' || activePhase === 'checks');
     if (isNonWireConfirm && !st.done) {
       const ctaText =
         activePhase === 'prep'
           ? `Power is OFF · Next: ${nextP.short} →`
-          : activePhase === 'ground'
-          ? `Ground done · Next: ${nextP.short} →`
           : `Checks done · Next: ${nextP.short} →`;
       nextBtnHtml = `<button type="button" class="btn ink" data-build-advance="${esc(proj.id)}|${activePhase}">${esc(
         ctaText
@@ -681,6 +688,7 @@ export function renderProjectBuildView(proj, renderMapSvg) {
   const guide = buildSafeGuide(proj);
   const b = getBuildState(proj.id);
   const activePhase = resolveActivePhase(proj, guide, b);
+  const gndVisible = activePhase === 'ground' || Boolean(state.showGnd);
 
   return `<section class="bwork-root" id="build-workbench" aria-label="Physical build workbench">
     <div class="bhead" id="build-head-slot">${renderBuildHeaderInner(proj, guide, b, activePhase)}</div>
@@ -699,13 +707,17 @@ export function renderProjectBuildView(proj, renderMapSvg) {
             <button class="btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
             <button class="btn" type="button" data-zoom="fit" title="Reset view to fit">Fit</button>
             <button class="btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+            <span class="mapsep" aria-hidden="true"></span>
+            <button class="btn gnd-tog" type="button" data-gnd-toggle aria-pressed="${gndVisible}" title="Show or hide Ground (GND) lines">
+              <i class="gnd-sw" aria-hidden="true"></i><span>GND</span>
+            </button>
           </div>
-          <div class="mapstage" id="mapstage">${renderMapSvg(proj)}</div>
+          <div class="mapstage" id="mapstage">${renderMapSvg(proj, { showGnd: gndVisible })}</div>
           <div class="map-floatbar" id="build-selbar-slot">${renderMapFloatBar(proj)}</div>
           <div class="maphint" aria-hidden="true">Drag to pan · Ctrl+scroll to zoom</div>
         </div>
         <div class="bmap-cap faint">
-          Dimmed dashed lines = connected · GND is not drawn on the map · Tap any wire to jump to its step
+          Dimmed dashed lines = connected · Dark bottom rail = GND · Tap any wire to jump to its step
         </div>
       </div>
 
@@ -726,10 +738,11 @@ export function syncBuildStageInPlace(pid, applyMapFocusFn) {
   const b = getBuildState(pid);
   const activePhase = resolveActivePhase(proj, guide, b);
 
-  // Sync .wired class on every SVG net group without rebuilding the SVG pan/zoom stage
+  // Sync .wired class on every SVG net group (both DB nets and suggested ground nets)
   const svg = document.getElementById('map');
   if (svg) {
-    const wiredById = new Map((proj.nets || []).map((n) => [n.id, Boolean(n.wired)]));
+    const allNets = mapNetsForProject(proj, { showGnd: true });
+    const wiredById = new Map(allNets.map((n) => [n.id, isNetWiredInProject(proj, n)]));
     svg.querySelectorAll('[data-sel^="net:"]').forEach((g) => {
       const nid = g.dataset.sel.slice(4);
       g.classList.toggle('wired', Boolean(wiredById.get(nid)));
@@ -773,32 +786,26 @@ export function setBuildPhase(pid, phaseKey, renderFn, applyMapFocusFn) {
   if (!proj || !PHASE_KEYS.includes(phaseKey)) return;
   const guide = buildSafeGuide(proj);
   const b = getBuildState(pid);
+  const needMapRebuild = phaseKey === 'ground' && !state.showGnd;
+  if (needMapRebuild) state.showGnd = true;
   b.phase = phaseKey;
   const phaseNets = netsForPhase(guide, phaseKey);
   if (phaseNets.length) {
-    const cur = currentPhaseNet(phaseNets, b);
+    const cur = currentPhaseNet(proj, phaseNets, b);
     state.sel = cur ? `net:${cur.id}` : null;
   } else {
     state.sel = null;
   }
-  if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
+  if (needMapRebuild || !syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
 }
 
 export function advanceBuildPhase(pid, currentPhaseKey, renderFn, applyMapFocusFn) {
   const proj = projectById(pid);
   if (!proj) return;
-  const guide = buildSafeGuide(proj);
   const b = getBuildState(pid);
   if (!isGuest()) {
     if (currentPhaseKey === 'prep') b.prepDone = true;
-    else if (currentPhaseKey === 'ground') {
-      b.gndDone = true;
-      guide.autoGroundSteps.forEach((_, i) => {
-        b.gndChecks[i] = true;
-      });
-    } else if (currentPhaseKey === 'checks') {
-      b.checksDone = true;
-    }
+    else if (currentPhaseKey === 'checks') b.checksDone = true;
   }
   const idx = PHASE_KEYS.indexOf(currentPhaseKey);
   const nextKey = idx >= 0 && idx < PHASE_KEYS.length - 1 ? PHASE_KEYS[idx + 1] : currentPhaseKey;
@@ -826,10 +833,17 @@ export function toggleBuildMap(pid, renderFn, initMapViewportFn, applyMapFocusFn
   renderFn();
 }
 
+export function toggleBuildPinout(pid, renderFn, applyMapFocusFn) {
+  const b = getBuildState(pid);
+  b.pinoutOpen = !b.pinoutOpen;
+  if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
+}
+
 export function selectBuildNetFromMap(pid, netId) {
   const proj = projectById(pid);
   if (!proj || !netId) return;
-  const net = (proj.nets || []).find((n) => n.id === netId);
+  const allNets = mapNetsForProject(proj, { showGnd: true });
+  const net = allNets.find((n) => n.id === netId);
   if (!net) return;
   const b = getBuildState(pid);
   b.phase = netBuildPhase(net, proj);
@@ -839,7 +853,8 @@ export function selectBuildNetFromMap(pid, netId) {
 export function selectBuildStep(pid, netId, renderFn, applyMapFocusFn) {
   const proj = projectById(pid);
   if (!proj || !netId) return;
-  const net = (proj.nets || []).find((n) => n.id === netId);
+  const allNets = mapNetsForProject(proj, { showGnd: true });
+  const net = allNets.find((n) => n.id === netId);
   if (!net) return;
   const b = getBuildState(pid);
   b.phase = netBuildPhase(net, proj);
@@ -856,7 +871,7 @@ export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
   const activePhase = resolveActivePhase(proj, guide, b);
   const phaseNets = netsForPhase(guide, activePhase);
   if (!phaseNets.length) return;
-  const cur = currentPhaseNet(phaseNets, b);
+  const cur = currentPhaseNet(proj, phaseNets, b);
   const idx = Math.max(0, phaseNets.findIndex((n) => n.id === cur?.id));
   const nextIdx = (idx + delta + phaseNets.length) % phaseNets.length;
   selectBuildStep(pid, phaseNets[nextIdx].id, renderFn, applyMapFocusFn);
@@ -865,47 +880,29 @@ export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
 export function toggleBuildFlag(pid, flagKey, checked, renderFn, applyMapFocusFn) {
   if (isGuest()) return;
   const b = getBuildState(pid);
-  if (flagKey === 'prepDone' || flagKey === 'gndDone' || flagKey === 'checksDone' || flagKey === 'powerDone') {
+  if (flagKey === 'prepDone' || flagKey === 'checksDone' || flagKey === 'powerDone') {
     b[flagKey] = Boolean(checked);
     if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
   }
 }
 
-export function toggleBuildGroundItem(pid, idx, checked, renderFn, applyMapFocusFn) {
-  if (isGuest()) return;
-  const proj = projectById(pid);
-  if (!proj) return;
-  const guide = buildSafeGuide(proj);
-  const b = getBuildState(pid);
-  if (!checked && b.gndDone) {
-    // Expand gndDone into individual ticks before unchecking this single row
-    guide.autoGroundSteps.forEach((_, i) => {
-      b.gndChecks[i] = true;
-    });
-    b.gndDone = false;
-  }
-  b.gndChecks[idx] = Boolean(checked);
-  if (
-    guide.autoGroundSteps.length > 0 &&
-    guide.autoGroundSteps.every((_, i) => Boolean(b.gndChecks[i]))
-  ) {
-    b.gndDone = true;
-  }
-  if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
-}
-
 export async function toggleNetWired(pid, netId, wired, renderFn, applyMapFocusFn, { advance = false } = {}) {
   const proj = projectById(pid);
   if (!proj || isGuest()) return;
-  const nets = orderedBuildNets(proj);
-  const net = nets.find((n) => n.id === netId);
+  const allNets = mapNetsForProject(proj, { showGnd: true });
+  const net = allNets.find((n) => n.id === netId);
   if (!net) return;
 
-  const prev = Boolean(net.wired);
-  const nextVal = Boolean(wired);
-  net.wired = nextVal;
-
   const b = getBuildState(pid);
+  const nextVal = Boolean(wired);
+  const prev = isNetWiredInProject(proj, net);
+
+  if (net.suggested) {
+    b.autoWired[netId] = nextVal;
+  } else {
+    net.wired = nextVal;
+  }
+
   const inBuild = Boolean(document.getElementById('build-workbench'));
   if (advance && nextVal && inBuild) {
     const guide = buildSafeGuide(proj);
@@ -913,8 +910,8 @@ export async function toggleNetWired(pid, netId, wired, renderFn, applyMapFocusF
     const phaseNets = netsForPhase(guide, activePhase);
     const curIdx = phaseNets.findIndex((n) => n.id === netId);
     const nextOpen =
-      phaseNets.slice(curIdx + 1).find((n) => !n.wired) ||
-      phaseNets.slice(0, curIdx).find((n) => !n.wired);
+      phaseNets.slice(curIdx + 1).find((n) => !isNetWiredInProject(proj, n)) ||
+      phaseNets.slice(0, curIdx).find((n) => !isNetWiredInProject(proj, n));
     if (nextOpen) {
       b.netId = nextOpen.id;
       state.sel = `net:${nextOpen.id}`;
@@ -922,6 +919,8 @@ export async function toggleNetWired(pid, netId, wired, renderFn, applyMapFocusF
   }
 
   if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
+
+  if (net.suggested) return;
 
   try {
     const updated = await api.patchProjectNet(pid, netId, { wired: nextVal });
@@ -943,10 +942,9 @@ export async function resetBuildProgress(pid, renderFn, applyMapFocusFn) {
   const b = getBuildState(pid);
   const prevLocal = {
     prepDone: b.prepDone,
-    gndDone: b.gndDone,
-    gndChecks: { ...b.gndChecks },
     checksDone: b.checksDone,
     powerDone: b.powerDone,
+    autoWired: { ...b.autoWired },
     phase: b.phase,
   };
 
@@ -954,10 +952,9 @@ export async function resetBuildProgress(pid, renderFn, applyMapFocusFn) {
     n.wired = false;
   });
   b.prepDone = false;
-  b.gndDone = false;
-  b.gndChecks = {};
   b.checksDone = false;
   b.powerDone = false;
+  b.autoWired = {};
   b.phase = 'prep';
   b.netId = nets[0] ? nets[0].id : null;
   state.sel = null;

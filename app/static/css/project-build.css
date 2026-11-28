@@ -108,10 +108,10 @@
   background: var(--ok);
   color: #fff;
 }
-.bpill.warn:not(.cur) {
+.bpill.is-warn:not(.cur) {
   border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
 }
-.bpill.warn .bpill-cnt {
+.bpill.is-warn .bpill-cnt {
   color: var(--danger);
   font-weight: 600;
 }
@@ -315,47 +315,6 @@
   flex: none;
 }
 
-/* Auto Ground cards */
-.bgnd-cards {
-  display: grid;
-  gap: 8px;
-}
-.bgnd-card {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  padding: 11px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--raised);
-  cursor: pointer;
-  transition: border-color .15s var(--ease), opacity .15s var(--ease);
-}
-.bgnd-card.warn {
-  border-color: var(--danger);
-}
-.bgnd-card.done {
-  opacity: .68;
-}
-.bgnd-body {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.bgnd-route {
-  font-size: 13.5px;
-  line-height: 1.4;
-}
-.bgnd-note {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--ink-2);
-}
-.bgnd-card.warn .bgnd-note {
-  color: var(--ink);
-}
-
 /* Phase 5 check groups */
 .bcheck-group {
   display: grid;
@@ -366,7 +325,7 @@
   gap: 7px;
 }
 
-/* Phase 6 safety stop guard */
+/* Incomplete earlier-phase warning guard (Phases 2-6) */
 .bstop-guard {
   display: grid;
   gap: 10px;
@@ -378,6 +337,9 @@
   font-size: 13px;
   line-height: 1.45;
 }
+.bstop-guard.caution {
+  border-color: var(--check);
+}
 .bstop-guard-txt {
   display: flex;
   align-items: flex-start;
@@ -386,6 +348,57 @@
 .bpower-usb {
   display: grid;
   gap: 12px;
+}
+
+/* Physical board pinout preview toggle inside wire step card */
+.bpinout-row {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.bpinout-tog {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.mini-pinout-wrap {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.mini-pinout-svg {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+}
+.mini-pinout-svg .mpin-lbl {
+  font: 500 10.5px var(--mono);
+  fill: var(--ink-2);
+}
+.mini-pinout-svg .mpin-lbl.hit {
+  font-weight: 700;
+  fill: var(--ink);
+}
+.mini-pinout-svg .mpin-usb {
+  font: 600 9.5px var(--mono);
+  fill: var(--ink-2);
+}
+.mini-pinout-cap {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: center;
+}
+.bstep-sugg {
+  color: var(--check);
 }
 
 /* ===== Active Wire Card & Phase Wire List ===== */

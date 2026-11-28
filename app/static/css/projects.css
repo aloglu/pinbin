@@ -170,6 +170,26 @@
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
+.gnd-tog {
+  gap: 7px;
+}
+.gnd-tog[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.gnd-tog[aria-pressed="false"] {
+  color: var(--ink-3);
+}
+.gnd-sw {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--gnd);
+  display: inline-block;
+}
+.gnd-tog[aria-pressed="false"] .gnd-sw {
+  opacity: .35;
+}
 .mapwrap {
   position: relative;
   height: clamp(380px, 60vh, 640px);
@@ -222,6 +242,7 @@
 .map .net.hot path.flow { opacity: 1; animation: flow .9s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -12; } }
 .map .net.sel path.w { stroke-width: 3.2; }
+.map .net.gnd.sugg path.w { stroke-dasharray: 6 3; }
 
 .mapwrap.focus .node:not(.on),
 .mapwrap.focus .net:not(.on),
@@ -523,12 +544,12 @@
 .tick:checked { background: var(--ok); border-color: var(--ok); }
 .tick:checked::after { transform: rotate(-45deg) scale(1); }
 
-.warn { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px; padding: 9px 0; border-top: 1px solid var(--hair); }
-.warn:first-of-type { border-top: 0; padding-top: 2px; }
-.warn b { font-size: 14px; font-weight: var(--w-strong); }
-.warn p { color: var(--ink-2); margin-top: 2px; }
-.warn .acts { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
-.warn.done b { text-decoration: line-through; text-decoration-color: var(--ok); color: var(--ink-2); }
+.insp .warn { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px; padding: 9px 0; border-top: 1px solid var(--hair); }
+.insp .warn:first-of-type { border-top: 0; padding-top: 2px; }
+.insp .warn b { font-size: 14px; font-weight: var(--w-strong); }
+.insp .warn p { color: var(--ink-2); margin-top: 2px; }
+.insp .warn .acts { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.insp .warn.done b { text-decoration: line-through; text-decoration-color: var(--ok); color: var(--ink-2); }
 .src { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .src::before { content: "· "; }
 

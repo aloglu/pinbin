@@ -36,6 +36,7 @@ const NET_KINDS = [
   ['spi', 'SPI'],
   ['v33', '3.3 V'],
   ['v5', '5 V'],
+  ['gnd', 'Ground (GND)'],
   ['bat', 'Battery'],
 ];
 

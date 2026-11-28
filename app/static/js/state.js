@@ -137,7 +137,8 @@ export const state = {
   tagf: null,         // active tag filter on Projects list
   projView: {},       // { [projectId]: 'map' | 'build' | 'list' | 'code' | 'notes' }
   mapMode: {},        // { [projectId]: 'diagram' | 'one-part' }
-  buildMode: {},      // { [projectId]: { phase, netId, mapOpen, prepDone, gndDone, gndChecks, checksDone, powerDone } }
+  showGnd: true,      // toggle Ground (GND) lines on the Wiring Map
+  buildMode: {},      // { [projectId]: { phase, netId, mapOpen, pinoutOpen, autoWired, prepDone, checksDone, powerDone } }
   mapExportSteps: false,
   focusRef: {},       // { [projectId]: ref }
   trail: {},          // { [projectId]: [ref, ...] }

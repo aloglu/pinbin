@@ -28,7 +28,8 @@ import {
 } from '../rules.js';
 import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
-import { wiredProgressOfProject, renderProjectBuildView, initBuildTabSelection } from './project-build.js';
+import { wiredProgressOfProject, renderProjectBuildView, initBuildTabSelection, isNetWiredInProject } from './project-build.js';
+import { mapNetsForProject, isGndNet } from '../build-guide.js';
 
 const STATUS_META = {
   danger: ['var(--danger)', 'Wiring problem'],
@@ -252,9 +253,9 @@ export function renderProjectsListView() {
 }
 
 /* =========================================================== Automatic block diagram layout */
-function layoutProject(proj) {
+function layoutProject(proj, { showGnd = true } = {}) {
   const items = proj.items || [];
-  const allNets = proj.nets || [];
+  const allNets = mapNetsForProject(proj, { showGnd });
   const mcuRef = findMcuRef(proj);
   if (!mcuRef) return null;
 
@@ -262,6 +263,8 @@ function layoutProject(proj) {
   const periph = items
     .filter((x) => x.role !== 'power' && x.role !== 'material' && x.ref !== mcuRef)
     .map((x) => x.ref);
+  const powerSet = new Set(power);
+  const periphSet = new Set(periph);
 
   const N = {};
   const nets = {};
@@ -278,17 +281,18 @@ function layoutProject(proj) {
   const mcuX = power.length ? 340 : 80;
   const mcuW = 210;
 
-  // Collect pins per peripheral (rails first, then signals touching MCU)
+  // Collect pins per peripheral (rails first, then signals touching MCU, then GND at bottom)
   const pinsOf = {};
   periph.forEach((r) => {
     pinsOf[r] = [];
   });
 
   const validNets = allNets.filter((n) => Array.isArray(n.conns) && n.conns.length > 1);
-  const railNets = validNets.filter((n) => n.rail && n.conns.some(([r]) => r === mcuRef));
-  const sigNets = validNets.filter((n) => !n.rail && n.kind !== 'bat' && n.conns.some(([r]) => r === mcuRef));
-  const sideNets = validNets.filter((n) => !n.rail && n.kind !== 'bat' && !n.conns.some(([r]) => r === mcuRef));
-  const batNets = validNets.filter((n) => n.kind === 'bat');
+  const gndNets = validNets.filter((n) => isGndNet(n));
+  const railNets = validNets.filter((n) => !isGndNet(n) && n.rail && n.conns.some(([r]) => r === mcuRef));
+  const sigNets = validNets.filter((n) => !isGndNet(n) && !n.rail && n.kind !== 'bat' && n.conns.some(([r]) => r === mcuRef));
+  const sideNets = validNets.filter((n) => !isGndNet(n) && !n.rail && n.kind !== 'bat' && !n.conns.some(([r]) => r === mcuRef));
+  const batNets = validNets.filter((n) => !isGndNet(n) && n.kind === 'bat');
 
   railNets.forEach((n) =>
     n.conns.forEach(([r, pin]) => {
@@ -301,9 +305,34 @@ function layoutProject(proj) {
     })
   );
 
+  // Classify GND nets: isolated power-column (e.g. Li-Po - to Charger B-), isolated periph-periph, or common GND bus
+  const commonGndNets = [];
+  const powerIsoGndNets = [];
+  const sideIsoGndNets = [];
+  gndNets.forEach((n) => {
+    const refs = [...new Set(n.conns.map(([r]) => r))];
+    const allInPower = refs.every((r) => powerSet.has(r));
+    const allInPeriph = refs.every((r) => periphSet.has(r));
+    if (allInPower) powerIsoGndNets.push(n);
+    else if (allInPeriph) sideIsoGndNets.push(n);
+    else commonGndNets.push(n);
+  });
+
+  // Add one shared bottom-left GND pin slot per peripheral participating in common GND
+  const periphGndSlot = {};
+  commonGndNets.forEach((n) => {
+    n.conns.forEach(([r, pin]) => {
+      if (pinsOf[r] && !periphGndSlot[r]) {
+        periphGndSlot[r] = { pin: pin || 'GND', netId: n.id };
+        pinsOf[r].push([pin || 'GND', `__gnd_${r}`]);
+      }
+    });
+  });
+
   const laneStart = mcuX + mcuW + 34;
   const laneGap = 16;
-  const periphX = Math.max(laneStart + (sigNets.length + railNets.length) * laneGap + 30, 700);
+  const extraGndLane = commonGndNets.length ? 1 : 0;
+  const periphX = Math.max(laneStart + (sigNets.length + railNets.length + extraGndLane) * laneGap + 30, 700);
 
   let y = TOP;
   periph.forEach((r) => {
@@ -327,7 +356,6 @@ function layoutProject(proj) {
     }
   });
   mpins.sort((a, b) => a.y - b.y);
-  // Nudge colliding MCU pin y positions slightly so labels never overlap
   for (let i = 1; i < mpins.length; i++) {
     if (mpins[i].y - mpins[i - 1].y < 18) mpins[i].y = mpins[i - 1].y + 18;
   }
@@ -447,24 +475,126 @@ function layoutProject(proj) {
     };
   });
 
+  // Ground (GND) nets: isolated power-column wires (left of power column), isolated side wires, and clean bottom GND bus
+  const boxesBeforeGnd = Object.values(N);
+  const bottomY = Math.max(300, ...boxesBeforeGnd.map((b) => b.y + b.h));
+  const busY = bottomY + 26;
+  const gndLaneX = laneStart + (sigNets.length + railNets.length) * laneGap;
+
+  powerIsoGndNets.forEach((n, i) => {
+    const valid = n.conns.filter(([r]) => N[r]);
+    if (valid.length < 2) return;
+    const gx = 16 - i * 8;
+    const pts = valid.map(([r, pin]) => {
+      const b = N[r];
+      const pt = { x: b.x, y: b.y + b.h / 2, side: 'l' };
+      b.pins.push({ pin: pin || '−', net: n.id, ...pt });
+      return pt;
+    });
+    const paths = [`M${pts[0].x} ${pts[0].y} H${gx} V${pts[pts.length - 1].y} H${pts[pts.length - 1].x}`];
+    for (let j = 1; j < pts.length - 1; j++) {
+      paths.push(`M${gx} ${pts[j].y} H${pts[j].x}`);
+    }
+    const midY = (pts[0].y + pts[pts.length - 1].y) / 2;
+    nets[n.id] = {
+      paths,
+      anchor: [gx, midY],
+      label: [gx + 4, midY - 5],
+      labelText: valid.some(([, p]) => /b-/i.test(p || '')) ? 'B-' : 'GND',
+    };
+  });
+
+  sideIsoGndNets.forEach((n, i) => {
+    const valid = n.conns.filter(([r]) => N[r]);
+    if (valid.length < 2) return;
+    const hx = periphX + PW + 26 + (sideNets.length + i) * 10;
+    const pts = valid.map(([r, pin]) => {
+      const b = N[r];
+      const py = b.y + b.h - 16;
+      b.pins.push({ pin: pin || '−', net: n.id, x: b.x + b.w, y: py, side: 'r' });
+      return { x: b.x + b.w, y: py };
+    });
+    nets[n.id] = {
+      paths: [`M${pts[0].x} ${pts[0].y} H${hx} V${pts[pts.length - 1].y} H${pts[pts.length - 1].x}`],
+      anchor: [hx, (pts[0].y + pts[pts.length - 1].y) / 2],
+    };
+  });
+
+  if (commonGndNets.length) {
+    const mcuGndX = mcuX + mcuW - 26;
+    const mcuGndY = N[mcuRef].y + N[mcuRef].h;
+    let addedMcuGndPin = false;
+    const addedPowerGndPin = new Set();
+
+    commonGndNets.forEach((n, idx) => {
+      const paths = [];
+      const conns = (n.conns || []).filter(([r]) => N[r]);
+      if (conns.length < 2) return;
+
+      const hasMcu = conns.some(([r]) => r === mcuRef);
+      if (hasMcu) {
+        if (!addedMcuGndPin) {
+          const mp = conns.find(([r]) => r === mcuRef);
+          N[mcuRef].pins.push({ pin: mp[1] || 'GND', net: n.id, x: mcuGndX, y: mcuGndY, side: 'b' });
+          addedMcuGndPin = true;
+        }
+        paths.push(`M${mcuGndX} ${mcuGndY} V${busY}`);
+      }
+
+      const pwrTargets = conns.filter(([r]) => powerSet.has(r));
+      pwrTargets.forEach(([r, pin]) => {
+        const b = N[r];
+        const px = b.x + 28;
+        const py = b.y + b.h;
+        if (!addedPowerGndPin.has(r)) {
+          b.pins.push({ pin: pin || 'OUT-', net: n.id, x: px, y: py, side: 'b' });
+          addedPowerGndPin.add(r);
+        }
+        paths.push(`M${px} ${py} V${busY} H${mcuGndX}`);
+      });
+
+      const periphTargets = conns
+        .filter(([r]) => periphSet.has(r))
+        .map(([r]) => N[r].pins.find((q) => q.net === `__gnd_${r}`))
+        .filter(Boolean);
+
+      if (periphTargets.length) {
+        const minT = Math.min(...periphTargets.map((t) => t.y));
+        paths.push(`M${mcuGndX} ${busY} H${gndLaneX} V${minT}`);
+        periphTargets.forEach((t) => paths.push(`M${gndLaneX} ${t.y} H${periphX}`));
+      }
+
+      if (paths.length) {
+        nets[n.id] = {
+          paths,
+          anchor: periphTargets.length
+            ? [gndLaneX, busY]
+            : [mcuGndX - 40, busY],
+          label: idx === 0 ? [mcuGndX + 8, busY - 5] : null,
+          labelText: 'GND',
+        };
+      }
+    });
+  }
+
   const boxes = Object.values(N);
-  const H = Math.max(320, ...boxes.map((b) => b.y + b.h)) + 70;
+  const H = Math.max(320, ...boxes.map((b) => b.y + b.h), gndNets.length ? busY + 24 : 0) + 52;
   const Wd = Math.max(periphX + PW + 60, ...boxes.map((b) => b.x + b.w + 60));
   const mcuItem = resolveProjectItem(proj, mcuRef);
   const usbSide = builtinBoardUsbSide(mcuItem && mcuItem.src ? mcuItem.src : mcuItem);
   N[mcuRef].usb = usbSide === 'bottom'
     ? { x: mcuX + mcuW / 2, y: N[mcuRef].y + N[mcuRef].h, side: 'b' }
     : { x: mcuX + mcuW / 2, y: N[mcuRef].y, side: 't' };
-  return { N, nets, W: Wd, H, mcuRef };
+  return { N, nets, W: Wd, H, mcuRef, allNets };
 }
 
-export function buildMapDiagramData(proj) {
-  const L = layoutProject(proj);
+export function buildMapDiagramData(proj, { showGnd = true } = {}) {
+  const L = layoutProject(proj, { showGnd });
   if (!L) return null;
   const ws = warningsOfProject(proj);
 
-  const validKinds = new Set(['bat', 'v5', 'v33', 'i2c', 'spi', 'sig']);
-  const netEls = (proj.nets || [])
+  const validKinds = new Set(['bat', 'v5', 'v33', 'gnd', 'i2c', 'spi', 'sig']);
+  const netEls = (L.allNets || [])
     .map((n) => {
       const g = L.nets[n.id];
       if (!g || !g.paths.length) return '';
@@ -478,13 +608,17 @@ export function buildMapDiagramData(proj) {
             : `<path class="w" d="${d}" stroke="${col}"/>`
         )
         .join('');
+      const labText =
+        g.labelText ||
+        (n.rail ? `${n.rail} V` : safeKind === 'bat' ? '3.0–4.2 V' : safeKind.toUpperCase());
       const lab =
         g.label && safeKind !== 'sig'
-          ? `<text class="lab" x="${g.label[0]}" y="${g.label[1]}" style="fill:${col}">${esc(
-              n.rail ? `${n.rail} V` : safeKind === 'bat' ? '3.0–4.2 V' : safeKind.toUpperCase()
-            )}</text>`
+          ? `<text class="lab" x="${g.label[0]}" y="${g.label[1]}" style="fill:${col}">${esc(labText)}</text>`
           : '';
-      return `<g class="net${n.wired ? ' wired' : ''}" data-sel="net:${esc(n.id)}">${draw}${g.paths
+      const wired = isNetWiredInProject(proj, n);
+      return `<g class="net${wired ? ' wired' : ''}${safeKind === 'gnd' ? ' gnd' : ''}${
+        n.suggested ? ' sugg' : ''
+      }" data-sel="net:${esc(n.id)}">${draw}${g.paths
         .map((d) => `<path class="flow" d="${d}"/>`)
         .join('')}${g.paths.map((d) => `<path class="hit" d="${d}"/>`).join('')}${lab}</g>`;
     })
@@ -595,8 +729,9 @@ export function buildMapDiagramData(proj) {
   return { W: L.W, H: L.H, inner: `${netEls}${nodeEls}${marks}` };
 }
 
-function renderMapSvg(proj) {
-  const d = buildMapDiagramData(proj);
+function renderMapSvg(proj, opts = {}) {
+  const showGnd = opts.showGnd !== undefined ? opts.showGnd : Boolean(state.showGnd);
+  const d = buildMapDiagramData(proj, { showGnd });
   if (!d) return '';
   return `<svg class="map" id="map" width="${d.W}" height="${d.H}" viewBox="0 0 ${d.W} ${d.H}" data-w="${d.W}" data-h="${d.H}" role="img" aria-label="${esc(
     proj.name
@@ -843,6 +978,7 @@ export function initMapViewport(pid) {
 function relatedToSelection(proj, sel) {
   if (!sel || !proj) return null;
   const ws = warningsOfProject(proj);
+  const allNets = mapNetsForProject(proj, { showGnd: true });
   const idx = sel.indexOf(':');
   if (idx < 0) return null;
   const type = sel.slice(0, idx);
@@ -850,7 +986,7 @@ function relatedToSelection(proj, sel) {
   const on = { nodes: new Set(), nets: new Set(), warns: new Set() };
   if (type === 'node') {
     on.nodes.add(id);
-    (proj.nets || []).forEach((n) => {
+    allNets.forEach((n) => {
       if ((n.conns || []).some(([r]) => r === id)) {
         on.nets.add(n.id);
         n.conns.forEach(([r]) => on.nodes.add(r));
@@ -863,7 +999,7 @@ function relatedToSelection(proj, sel) {
     });
   } else if (type === 'net') {
     on.nets.add(id);
-    const n = (proj.nets || []).find((q) => q.id === id);
+    const n = allNets.find((q) => q.id === id);
     if (n) (n.conns || []).forEach(([r]) => on.nodes.add(r));
     ws.forEach((w) => {
       if ((w.on.nets || []).includes(id)) on.warns.add(w.id);
@@ -918,7 +1054,7 @@ function renderFocusView(proj) {
   if (!x) return '';
   const ws = warningsOfProject(proj);
   const trail = state.trail[proj.id] || [];
-  const allNets = proj.nets || [];
+  const allNets = mapNetsForProject(proj, { showGnd: Boolean(state.showGnd) });
   const mine = allNets.filter((n) => (n.conns || []).some(([r]) => r === x.ref));
   const nodeWarn = ws.filter((w) => (w.on.nodes || []).includes(x.ref));
   const wRow = (w) => {
@@ -1264,15 +1400,20 @@ export function renderProjectInspector(proj) {
   }
 
   if (type === 'net') {
-    const n = (proj.nets || []).find((q) => q.id === id);
+    const allNets = mapNetsForProject(proj, { showGnd: true });
+    const n = allNets.find((q) => q.id === id);
     if (!n) {
       state.sel = null;
       return renderProjectInspector(proj);
     }
     const nw = ws.filter((w) => (w.on.nets || []).includes(id));
+    const isSugg = Boolean(n.suggested);
+    const wired = isNetWiredInProject(proj, n);
     return `${inspHead(
       esc(n.name),
-      `<span style="color:var(--${esc(n.kind || 'sig')})">●</span> ${esc(n.rail ? `${n.rail} V` : n.kind || 'signal')}`
+      `<span style="color:var(--${esc(n.kind || 'sig')})">●</span> ${esc(
+        n.rail ? `${n.rail} V` : n.kind === 'gnd' ? 'GND' : n.kind || 'signal'
+      )}${isSugg ? ' · auto-suggested' : ''}`
     )}
     <div class="insp-body"><div class="insp-in">
       <div class="sec">
@@ -1287,15 +1428,19 @@ export function renderProjectInspector(proj) {
           .join('')}
       </div>
       ${
-        guest
-          ? n.wired
+        isSugg
+          ? `<div class="sec"><span class="k">note</span><p class="dim">${esc(
+              n.autoNote || 'Auto-suggested ground wire because this project has no saved GND nets yet. Verify printed GND labels on your boards.'
+            )}</p></div>`
+          : guest
+          ? wired
             ? '<div class="sec"><span class="k">physical build</span><span class="tag" style="color:var(--ok)">✓ Wired</span></div>'
             : ''
           : `<div class="sec">
               <span class="k">physical build</span>
               <label class="wire-check-row">
-                <input class="tick" type="checkbox" data-wire-check="${esc(proj.id)}|${esc(n.id)}" ${n.wired ? 'checked' : ''}>
-                <span>${n.wired ? 'Connected on the bench' : 'Mark wire as connected'}</span>
+                <input class="tick" type="checkbox" data-wire-check="${esc(proj.id)}|${esc(n.id)}" ${wired ? 'checked' : ''}>
+                <span>${wired ? 'Connected on the bench' : 'Mark wire as connected'}</span>
               </label>
             </div>`
       }
@@ -1376,8 +1521,11 @@ export function renderProjectDetailView(pid) {
       const modeSwitch = `<div class="map-bar">
         <div class="tabs" role="group" aria-label="Map view">
           <button type="button" data-map-mode="diagram" aria-pressed="${mapMode === 'diagram'}">Full map</button>
-          <button type="button" data-map-mode="one-part" aria-pressed="${mapMode === 'one-part'}">One part</button>
+          <button type="button" data-map-mode="one-part" aria-pressed="${mapMode === 'one-part'}">By part</button>
         </div>
+        <button type="button" class="btn gnd-tog" data-gnd-toggle aria-pressed="${Boolean(state.showGnd)}" title="Show or hide Ground (GND) connections on the diagram">
+          <i class="gnd-sw" aria-hidden="true"></i><span>Show GND</span>
+        </button>
       </div>`;
 
       if (mapMode === 'one-part') {
@@ -1411,13 +1559,14 @@ export function renderProjectDetailView(pid) {
             <span><i style="background:var(--bat)"></i>battery</span>
             <span><i style="background:var(--v5)"></i>5 V</span>
             <span><i style="background:var(--v33)"></i>3.3 V</span>
+            <span><i style="background:var(--gnd)"></i>GND</span>
             <span><i style="background:var(--i2c)"></i>I2C</span>
             <span><i style="background:var(--spi)"></i>SPI</span>
             <span><i style="background:var(--sig)"></i>signal</span>
             <span><span class="sev danger">!</span>can damage parts</span>
             <span><span class="sev check">?</span>check first</span>
             <span><span class="sev ok">✓</span>works together</span>
-            <span class="faint">solid: owned · dashed: to buy · GND not drawn · logical diagram (see Bench for physical pinout)</span>
+            <span class="faint">solid: owned · dashed: to buy · logical diagram (see Bench for physical pinout)</span>
           </div>`;
       }
     } else {

@@ -18,6 +18,7 @@ const LIGHT_PALETTE = {
   bat: '#7C4DDB',
   v33: '#E3701B',
   v5: '#C8302C',
+  gnd: '#3B3D42',
   i2c: '#0F9A8A',
   spi: '#2F5BD3',
   sig: '#7D7F83',
@@ -53,6 +54,7 @@ export function currentPalette(forceLight) {
     bat: g('--bat', LIGHT_PALETTE.bat),
     v33: g('--v33', LIGHT_PALETTE.v33),
     v5: g('--v5', LIGHT_PALETTE.v5),
+    gnd: g('--gnd', LIGHT_PALETTE.gnd),
     i2c: g('--i2c', LIGHT_PALETTE.i2c),
     spi: g('--spi', LIGHT_PALETTE.spi),
     sig: g('--sig', LIGHT_PALETTE.sig),
@@ -167,6 +169,7 @@ function resolveVars(svgMarkup, pal) {
     '--bat': pal.bat,
     '--v33': pal.v33,
     '--v5': pal.v5,
+    '--gnd': pal.gnd,
     '--i2c': pal.i2c,
     '--spi': pal.spi,
     '--sig': pal.sig,
@@ -207,15 +210,16 @@ async function buildStandaloneSheetSvg(proj, { forceLight = false, includeBuildS
   // Legend
   const legendY = frameY + frameH + 22;
   const legendItems = [
-    { kind: 'wire', col: pal.bat, label: 'battery', w: 72 },
-    { kind: 'wire', col: pal.v5, label: '5 V', w: 50 },
-    { kind: 'wire', col: pal.v33, label: '3.3 V', w: 60 },
-    { kind: 'wire', col: pal.i2c, label: 'I2C', w: 52 },
-    { kind: 'wire', col: pal.spi, label: 'SPI', w: 52 },
-    { kind: 'wire', col: pal.sig, label: 'signal', w: 66 },
-    { kind: 'sev', col: pal.danger, fg: '#ffffff', ch: '!', label: 'can damage parts', w: 138 },
-    { kind: 'sev', col: pal.check, fg: '#1a1400', ch: '?', label: 'check first', w: 94 },
-    { kind: 'sev', col: pal.ok, fg: '#ffffff', ch: '✓', label: 'works together', w: 118 },
+    { kind: 'wire', col: pal.bat, label: 'battery', w: 68 },
+    { kind: 'wire', col: pal.v5, label: '5 V', w: 46 },
+    { kind: 'wire', col: pal.v33, label: '3.3 V', w: 56 },
+    { kind: 'wire', col: pal.gnd, label: 'GND', w: 54 },
+    { kind: 'wire', col: pal.i2c, label: 'I2C', w: 48 },
+    { kind: 'wire', col: pal.spi, label: 'SPI', w: 48 },
+    { kind: 'wire', col: pal.sig, label: 'signal', w: 62 },
+    { kind: 'sev', col: pal.danger, fg: '#ffffff', ch: '!', label: 'can damage parts', w: 132 },
+    { kind: 'sev', col: pal.check, fg: '#1a1400', ch: '?', label: 'check first', w: 90 },
+    { kind: 'sev', col: pal.ok, fg: '#ffffff', ch: '✓', label: 'works together', w: 112 },
   ];
   let lx = pad;
   const legendSvg = legendItems
@@ -384,7 +388,7 @@ ${includeBuildSteps ? buildStepsSvgCss(pal) : ''}
   <rect x="${pad}" y="${frameY}" width="${innerW}" height="${frameH}" rx="8" fill="url(#pbDotGrid)"/>
   <g class="map" transform="translate(${mapOffsetX} ${frameY})">${resolvedInner}</g>
   ${legendSvg}
-  <text class="sh-note" x="${pad}" y="${legendNoteY}">solid outline: owned  ·  dashed outline: to buy  ·  GND not drawn  ·  logical diagram (check Bench for physical pinout)</text>
+  <text class="sh-note" x="${pad}" y="${legendNoteY}">solid outline: owned  ·  dashed outline: to buy  ·  logical diagram (check Bench for physical pinout)</text>
   ${checksSvg}
   ${matsSvg}
   ${stepsSvg}

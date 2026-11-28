@@ -31,12 +31,15 @@ import {
   setBuildPhase,
   advanceBuildPhase,
   toggleBuildMap,
+  toggleBuildPinout,
   selectBuildStep,
   stepBuildWire,
   toggleNetWired,
+  isNetWiredInProject,
   resetBuildProgress,
   syncBuildStageInPlace,
 } from '../views/project-build.js';
+import { mapNetsForProject } from '../build-guide.js';
 import { exportProjectMap } from '../map-export.js';
 import { exportBuildSteps } from '../build-export.js';
 
@@ -68,6 +71,16 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
     toggleBuildMap(buildMapTog.dataset.buildMapToggle, render, initMapViewport, applyMapFocus);
     return true;
   }
+  const buildPinoutTog = tgt.closest('[data-build-pinout-toggle]');
+  if (buildPinoutTog) {
+    toggleBuildPinout(buildPinoutTog.dataset.buildPinoutToggle, render, applyMapFocus);
+    return true;
+  }
+  if (tgt.closest('[data-gnd-toggle]')) {
+    state.showGnd = !state.showGnd;
+    render();
+    return true;
+  }
   if (tgt.closest('[data-build-clear-sel]')) {
     const r = route();
     const pid = r.startsWith('p-') ? r.slice(2) : null;
@@ -89,9 +102,10 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
     if (isGuest()) return true;
     const [pid, nid] = buildMark.dataset.buildMark.split('|');
     const proj = projectById(pid);
-    const net = (proj?.nets || []).find((n) => n.id === nid);
+    const net = mapNetsForProject(proj, { showGnd: true }).find((n) => n.id === nid);
     if (net) {
-      toggleNetWired(pid, nid, !net.wired, render, applyMapFocus, { advance: !net.wired });
+      const curWired = isNetWiredInProject(proj, net);
+      toggleNetWired(pid, nid, !curWired, render, applyMapFocus, { advance: !curWired });
     }
     return true;
   }

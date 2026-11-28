@@ -482,7 +482,19 @@ async function runProfileSuite(cdp, profile, errors) {
 
   const tabAndSwitchCheck = await cdp.evaluate(`
     const tabs = [...document.querySelectorAll('.cattabs [data-view]')].map((b) => b.dataset.view);
-    const hasSwitch = Boolean(document.querySelector('[data-map-mode="diagram"]') && document.querySelector('[data-map-mode="one-part"]'));
+    const byPartBtn = document.querySelector('[data-map-mode="one-part"]');
+    const byPartLabel = byPartBtn ? byPartBtn.textContent.trim() : '';
+    const hasSwitch = Boolean(document.querySelector('[data-map-mode="diagram"]') && byPartBtn);
+    const gndBtn = document.querySelector('[data-gnd-toggle]');
+    const gndCountBefore = document.querySelectorAll('#map .net.gnd').length;
+    let gndToggleWorks = false;
+    if (gndBtn) {
+      gndBtn.click();
+      const gndCountOff = document.querySelectorAll('#map .net.gnd').length;
+      document.querySelector('[data-gnd-toggle]').click();
+      const gndCountBack = document.querySelectorAll('#map .net.gnd').length;
+      gndToggleWorks = gndCountBefore > 0 && gndCountOff === 0 && gndCountBack === gndCountBefore;
+    }
     let onePartOk = false;
     let backToDiagramOk = false;
     if (hasSwitch) {
@@ -491,7 +503,7 @@ async function runProfileSuite(cdp, profile, errors) {
       document.querySelector('[data-map-mode="diagram"]').click();
       backToDiagramOk = Boolean(document.querySelector('#mapwrap'));
     }
-    return { tabs, hasSwitch, onePartOk, backToDiagramOk };
+    return { tabs, byPartLabel, hasSwitch, gndCountBefore, gndToggleWorks, onePartOk, backToDiagramOk };
   `);
   assert.deepEqual(
     tabAndSwitchCheck.tabs,
@@ -499,7 +511,9 @@ async function runProfileSuite(cdp, profile, errors) {
     `[${profile.name}] Project tabs should be Map, Build, Parts, Code, Notes`
   );
   if (tabAndSwitchCheck.hasSwitch) {
-    assert.ok(tabAndSwitchCheck.onePartOk, `[${profile.name}] Switching Map to One part should render .fview without overflow`);
+    assert.equal(tabAndSwitchCheck.byPartLabel, 'By part', `[${profile.name}] Map switch should be labeled "By part"`);
+    assert.ok(tabAndSwitchCheck.gndToggleWorks, `[${profile.name}] Show GND toggle should draw and hide GND nets on the Map`);
+    assert.ok(tabAndSwitchCheck.onePartOk, `[${profile.name}] Switching Map to By part should render .fview without overflow`);
     assert.ok(tabAndSwitchCheck.backToDiagramOk, `[${profile.name}] Switching Map back to Full map should render #mapwrap`);
   }
 
@@ -605,16 +619,37 @@ async function runProfileSuite(cdp, profile, errors) {
         mobileMapExpanded = getComputedStyle(mapPane).display !== 'none' && mapPane.getBoundingClientRect().height > 150;
       }
 
-      // Advance Phase 1 (Prep) -> Phase 2 (Ground) -> Phase 3 (Signals)
+      // Jumping ahead to Phase 2 BEFORE completing Phase 1 must show the incomplete-phase danger warning!
+      document.querySelector('[data-build-phase$="|ground"]')?.click();
+      const phase2GuardBeforePrep = Boolean(document.querySelector('.bstop-guard.danger'));
+
+      // Return to Phase 1 and complete Prep -> advance to Phase 2 (Ground)
+      document.querySelector('[data-build-phase$="|prep"]')?.click();
       document.querySelector('[data-build-advance]')?.click();
       const phase2Text = document.querySelector('.bstage .bphase-badge')?.textContent || '';
-      const phase2HasGnd = Boolean(document.querySelector('.bgnd-cards, .bstep'));
+      const phase2UnifiedWireUi = Boolean(document.querySelector('.bstage .bstep'));
+      const phase2GuardAfterPrep = Boolean(document.querySelector('.bstop-guard'));
 
+      // Jump to Phase 3 (Signals) while Phase 2 Ground is unfinished -> must show caution guard!
       document.querySelector('[data-build-phase$="|signals"]')?.click();
       const phase3Text = document.querySelector('.bstage .bphase-badge')?.textContent || '';
+      const phase3CautionGuard = Boolean(document.querySelector('.bstop-guard.caution'));
+
+      // Test Show board pinout toggle (if MCU is a known built-in board)
+      const pinoutBtn = document.querySelector('[data-build-pinout-toggle]');
+      let pinoutToggleOk = true;
+      if (pinoutBtn) {
+        const beforeOpen = Boolean(document.querySelector('.mini-pinout-svg'));
+        pinoutBtn.click();
+        const afterOpen = Boolean(document.querySelector('.mini-pinout-svg'));
+        document.querySelector('[data-build-pinout-toggle]')?.click();
+        const afterClose = Boolean(document.querySelector('.mini-pinout-svg'));
+        pinoutToggleOk = !beforeOpen && afterOpen && !afterClose;
+      }
 
       // Mark first signal wire as wired
       const markBtn = document.querySelector('[data-build-mark]');
+      const markBtnText = markBtn ? markBtn.textContent.trim() : '';
       const markNetId = markBtn ? markBtn.dataset.buildMark.split('|')[1] : '';
       if (markBtn) markBtn.click();
       const wiredInSvg = markNetId
@@ -626,7 +661,7 @@ async function runProfileSuite(cdp, profile, errors) {
       document.querySelector('[data-build-phase$="|checks"]')?.click();
       const phase5HasReminders = document.querySelectorAll('.brem-list .bwarn').length > 0;
       document.querySelector('[data-build-phase$="|power"]')?.click();
-      const phase6HasGuard = Boolean(document.querySelector('.bstop-guard'));
+      const phase6HasGuard = Boolean(document.querySelector('.bstop-guard.danger'));
 
       const scrollOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
 
@@ -656,9 +691,14 @@ async function runProfileSuite(cdp, profile, errors) {
         mapVisibleInitially,
         mapTogVisible,
         mobileMapExpanded,
+        phase2GuardBeforePrep,
         phase2Text,
-        phase2HasGnd,
+        phase2UnifiedWireUi,
+        phase2GuardAfterPrep,
         phase3Text,
+        phase3CautionGuard,
+        pinoutToggleOk,
+        markBtnText,
         wiredInSvg,
         titleAfter,
         phase5HasReminders,
@@ -688,12 +728,16 @@ async function runProfileSuite(cdp, profile, errors) {
       assert.equal(buildCheck.mapVisibleInitially, false, `[${profile.name}] Mobile Build tab should collapse Map by default`);
       assert.ok(buildCheck.mapTogVisible && buildCheck.mobileMapExpanded, `[${profile.name}] Mobile Map toggle should expand Map cleanly`);
     }
-    assert.ok(buildCheck.phase2Text.includes('Phase 2') && buildCheck.phase2HasGnd, `[${profile.name}] Phase 2 must show Ground steps`);
-    assert.ok(buildCheck.phase3Text.includes('Phase 3'), `[${profile.name}] Phase 3 must show Signals`);
+    assert.ok(buildCheck.phase2GuardBeforePrep, `[${profile.name}] Phase 2 must show danger guard when Phase 1 is incomplete`);
+    assert.ok(buildCheck.phase2Text.includes('Phase 2') && buildCheck.phase2UnifiedWireUi, `[${profile.name}] Phase 2 must use unified .bstep wire UI`);
+    assert.equal(buildCheck.phase2GuardAfterPrep, false, `[${profile.name}] Phase 2 guard must clear once Phase 1 is complete`);
+    assert.ok(buildCheck.phase3Text.includes('Phase 3') && buildCheck.phase3CautionGuard, `[${profile.name}] Phase 3 must show caution guard when Phase 2 Ground is unfinished`);
+    assert.ok(buildCheck.pinoutToggleOk, `[${profile.name}] Show board pinout toggle should start collapsed and expand cleanly`);
+    assert.ok(/Done — next wire|Wire connected/i.test(buildCheck.markBtnText), `[${profile.name}] Wire button should use clear action label, got "${buildCheck.markBtnText}"`);
     assert.ok(buildCheck.wiredInSvg, `[${profile.name}] Marking a wire wired should add .wired class on SVG net`);
     assert.ok(/^1\//.test(buildCheck.titleAfter), `[${profile.name}] Build progress should show 1/N wired, got "${buildCheck.titleAfter}"`);
     assert.ok(buildCheck.phase5HasReminders, `[${profile.name}] Phase 5 must show safety checks and reminders`);
-    assert.ok(buildCheck.phase6HasGuard, `[${profile.name}] Phase 6 must warn when earlier phases are incomplete`);
+    assert.ok(buildCheck.phase6HasGuard, `[${profile.name}] Phase 6 must show danger guard when earlier phases are incomplete`);
     assert.equal(buildCheck.scrollOverflow, false, `[${profile.name}] Build workbench caused horizontal overflow`);
     assert.ok(buildCheck.bMenuInView, `[${profile.name}] Build Export menu must stay inside viewport`);
     assert.ok(buildCheck.bHasAll, `[${profile.name}] Build Export menu should offer PNG, PDF, and Markdown`);

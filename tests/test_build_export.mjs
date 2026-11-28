@@ -7,7 +7,9 @@ globalThis.window = {
 };
 
 const { state } = await import('../app/static/js/state.js');
-const { orderedBuildNets, buildSafeGuide, describeWireStep } = await import('../app/static/js/build-guide.js');
+const { orderedBuildNets, buildSafeGuide, describeWireStep, buildFallbackGroundNets, mapNetsForProject } = await import(
+  '../app/static/js/build-guide.js'
+);
 const { buildStepsMarkdown, buildStepsSectionSvg } = await import('../app/static/js/build-export.js');
 const { buildPdfBlobFromCanvases } = await import('../app/static/js/map-export.js');
 
@@ -140,6 +142,32 @@ assert.ok(
     guide.reminders.some((r) => /wearable/i.test(r.title)),
   'Out-of-scope reminders must cover non-power traps (shorts, breadboard, coin-cell, wearable) as well as Li-Po'
 );
+
+// Regression test: RTC project_notes mentioning "coin-cell charging" must NOT classify RTC as a Li-Po charger
+const rtcNoteProj = {
+  id: 'proj-rtc-note',
+  name: 'No Charger Test',
+  items: [
+    { ref: 'mcu', part_id: 'p-mcu', role: 'mcu', name: 'ESP32-C3 SuperMini' },
+    { ref: 'bat', part_id: 'p-bat', role: 'power', name: '500mAh Li-Po Battery' },
+    {
+      ref: 'rtc',
+      part_id: 'p-rtc',
+      role: 'periph',
+      name: 'DS3231 RTC Module',
+      project_notes: 'Disable the onboard coin-cell charging circuit before installing CR2032.',
+    },
+  ],
+  nets: [{ id: 'n1', name: 'I2C', kind: 'i2c', conns: [['mcu', 'GPIO3/5'], ['rtc', 'SDA/SCL']] }],
+};
+const fallbackGnd = buildFallbackGroundNets(rtcNoteProj);
+assert.ok(
+  !fallbackGnd.some((n) => n.conns.some(([r, pin]) => r === 'rtc' && /b-/i.test(pin))),
+  'RTC module must NEVER be mistaken for a Li-Po charger B- terminal'
+);
+assert.ok(fallbackGnd.every((n) => n.kind === 'gnd' && n.suggested === true), 'Fallback GND nets must be kind=gnd and marked suggested');
+assert.ok(mapNetsForProject(rtcNoteProj, { showGnd: true }).some((n) => n.kind === 'gnd'), 'Show GND should include GND nets on Map');
+assert.ok(!mapNetsForProject(rtcNoteProj, { showGnd: false }).some((n) => n.kind === 'gnd'), 'Hide GND should filter GND nets from Map');
 console.log('✓ 6-phase safe build ordering, grounding, and novice tips test passed');
 
 // 3. Markdown export test (all 6 phases in exact safe order)

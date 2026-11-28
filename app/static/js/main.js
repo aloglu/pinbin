@@ -50,7 +50,6 @@ import {
   syncBuildStageInPlace,
   selectBuildNetFromMap,
   toggleBuildFlag,
-  toggleBuildGroundItem,
   toggleNetWired,
 } from './views/project-build.js';
 import {
@@ -85,6 +84,7 @@ import { handleSettingsClicks } from './events/settings-clicks.js';
 
 const PROJ_TAB_FROM_URL = {
   map: 'map',
+  'by-part': 'map',
   'one-part': 'map',
   focus: 'map',
   build: 'build',
@@ -97,7 +97,7 @@ const PROJ_TAB_FROM_URL = {
 };
 const PROJ_TAB_TO_URL = {
   map: 'map',
-  'one-part': 'one-part',
+  'one-part': 'by-part',
   build: 'build',
   list: 'parts',
   code: 'code',
@@ -138,7 +138,7 @@ function route() {
         r = `p-${pid}`;
         if (segs[2] && PROJ_TAB_FROM_URL[segs[2]]) {
           state.projView[pid] = PROJ_TAB_FROM_URL[segs[2]];
-          if (segs[2] === 'one-part' || segs[2] === 'focus') {
+          if (segs[2] === 'by-part' || segs[2] === 'one-part' || segs[2] === 'focus') {
             state.mapMode[pid] = 'one-part';
           } else if (segs[2] === 'map') {
             state.mapMode[pid] = 'diagram';
@@ -1456,11 +1456,6 @@ document.addEventListener('change', (e) => {
   if (e.target.matches('input[data-build-flag]')) {
     const [pid, flagKey] = e.target.dataset.buildFlag.split('|');
     toggleBuildFlag(pid, flagKey, e.target.checked, render, applyMapFocus);
-    return;
-  }
-  if (e.target.matches('input[data-build-gnd]')) {
-    const [pid, idxStr] = e.target.dataset.buildGnd.split('|');
-    toggleBuildGroundItem(pid, Number(idxStr), e.target.checked, render, applyMapFocus);
     return;
   }
   if (e.target.matches('input[data-ship]')) {

@@ -88,7 +88,7 @@ export function buildStepsMarkdown(proj) {
   if (guide.explicitGroundNets.length) {
     appendMarkdownNets(lines, proj, guide.explicitGroundNets, 1);
   } else if (guide.autoGroundSteps.length) {
-    lines.push('Ground (`GND`) is the shared return path for electricity. Every part needs a `GND` connection even though the simplified Map hides `GND` lines.');
+    lines.push('Ground (`GND`) is the shared return path for electricity. These ground wires are **auto-suggested** because this project does not have saved `GND` nets yet — verify every printed `GND` label on your physical boards.');
     lines.push('');
     for (const g of guide.autoGroundSteps) {
       const prefix = g.warn ? '**IMPORTANT:** ' : '';

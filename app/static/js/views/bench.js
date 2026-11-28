@@ -193,6 +193,71 @@ export function builtinBoardRegMa(obj) {
   return key && BUILTIN_REG_MA[key] ? BUILTIN_REG_MA[key] : null;
 }
 
+function expandPinLabelList(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return [];
+  const m = s.match(/^(GPIO|GP|D|A)(\d+(?:\/\d+)+)$/i);
+  if (m) {
+    const pfx = m[1].toUpperCase();
+    return m[2].split('/').map((num) => `${pfx}${num}`);
+  }
+  return s
+    .split(/[\/,\s]+/)
+    .map((t) => t.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+/**
+ * Render a compact, non-crowded top-view physical pinout SVG for a known built-in board,
+ * highlighting the exact pin(s) used by the active wiring step. Returns null for unknown boards.
+ */
+export function renderMiniBoardPinout(boardObj, highlightPinRaw = '') {
+  const label = `${boardObj?.fullName || boardObj?.name || boardObj?.displayName || ''} ${boardObj?.subtitle || ''}`;
+  const key = matchBuiltinBoard(label);
+  const b = key ? BUILTIN_BOARDS[key] : null;
+  if (!b) return null;
+
+  const targetPins = new Set(expandPinLabelList(highlightPinRaw));
+  const n = Math.max(b.L.length, b.R.length);
+  const top = b.usb === 'top';
+  const rowStep = 22;
+  const boardY = top ? 36 : 14;
+  const boardH = n * rowStep + 10;
+  const H = boardY + boardH + (top ? 14 : 34);
+  const chipY = Math.round(boardY + (boardH - 46) / 2);
+
+  const renderPin = (side, i, [nm, kind]) => {
+    const y = boardY + 15 + i * rowStep;
+    const x = side === 'L' ? 128 : 252;
+    const lx = side === 'L' ? 112 : 268;
+    const norm = nm.toUpperCase();
+    const isHit =
+      targetPins.has(norm) ||
+      (norm === '3.3V' && targetPins.has('3V3')) ||
+      (norm === '3V3' && targetPins.has('3.3V'));
+    const col = PK[kind]?.[0] || 'var(--ink-3)';
+    const op = targetPins.size && !isHit ? '0.35' : '1';
+    return `<g opacity="${op}">
+      ${isHit ? `<circle cx="${x}" cy="${y}" r="9.5" fill="none" stroke="${col}" stroke-width="2" opacity="0.45"/>` : ''}
+      <circle cx="${x}" cy="${y}" r="${isHit ? '6.2' : '4.8'}" fill="${isHit ? col : 'var(--raised)'}" stroke="${col}" stroke-width="${isHit ? '2.2' : '1.6'}"/>
+      <text x="${lx}" y="${y + 3.5}" text-anchor="${side === 'L' ? 'end' : 'start'}" class="mpin-lbl${isHit ? ' hit' : ''}">${esc(nm)}</text>
+    </g>`;
+  };
+
+  return {
+    title: b.title,
+    svg: `<svg viewBox="0 0 380 ${H}" class="mini-pinout-svg" role="img" aria-label="${esc(b.title)} physical pinout">
+      <rect x="114" y="${boardY}" width="152" height="${boardH}" rx="8" fill="var(--surface)" stroke="var(--ink-3)" stroke-width="1.3"/>
+      <rect x="166" y="${top ? 22 : boardY + boardH - 8}" width="48" height="20" rx="4" fill="var(--bg)" stroke="var(--ink-3)"/>
+      <text x="190" y="${top ? 35.5 : boardY + boardH + 5.5}" text-anchor="middle" class="mpin-usb">USB</text>
+      <rect x="155" y="${chipY}" width="70" height="46" rx="4" fill="var(--bg)" stroke="var(--ink-3)"/>
+      <text x="190" y="${chipY + 26}" text-anchor="middle" class="mpin-usb">${esc(b.chip)}</text>
+      ${b.L.map((p, i) => renderPin('L', i, p)).join('')}
+      ${b.R.map((p, i) => renderPin('R', i, p)).join('')}
+    </svg>`,
+  };
+}
+
 const PIN_FILTERS = [
   ['', 'All'],
   ['i2c', 'I2C'],

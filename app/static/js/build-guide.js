@@ -1,5 +1,5 @@
 // Shared 6-phase beginner-safe physical build guide engine.
-// Used by both the interactive Build checklist UI (project-build.js) and all
+// Used by the Wiring Map (GND overlay), Build workbench (project-build.js), and all
 // build exports (build-export.js: PNG, PDF, Markdown) so guidance never drifts.
 import { plainWarningText } from './state.js';
 import { resolveProjectItem, warningsOfProject } from './rules.js';
@@ -8,15 +8,17 @@ export const KIND_LABELS = {
   bat: 'Battery',
   v5: '5 V',
   v33: '3.3 V',
+  gnd: 'GND',
   i2c: 'I2C',
   spi: 'SPI',
   sig: 'Signal',
 };
 
-const CHARGER_RE = /\b(tp4056|charger|charging|bms|powerboost|mcp73831|bq24|lipo\s+charger)\b/i;
+const CHARGER_RE = /\b(tp4056|charger|bms|powerboost|mcp73831|bq24\d*|lipo\s+charger)\b/i;
 const LIPO_RE = /\b(li-?po|li-?ion|18650|lithium|lipo|3\.7\s*v\s*battery|battery\s*pack)\b/i;
 const COIN_RE = /\b(cr2032|cr2025|cr1220|lir2032|coin\s*cell|rtc|ds3231|ds1307|pcf8523)\b/i;
-const BUTTON_RE = /\b(button|tactile|push\s*button|momentary|switch|keypad)\b/i;
+const BUTTON_RE = /\b(button|tactile|push\s*button|momentary)\b/i;
+const PASSIVE_SERIES_RE = /\b(switch|diode|schottky|1n\d{4}|resistor|capacitor|fuse)\b/i;
 const LED_DIODE_RE = /\b(led|diode|1n\d{4}|schottky|neopixel|ws2812)\b/i;
 const INDUCTIVE_RE = /\b(motor|relay|solenoid|pump|fan|stepper|servo)\b/i;
 const BACKLIGHT_PIN_RE = /\b(blk|bl|backlight|leda|ledk)\b/i;
@@ -24,45 +26,58 @@ const UART_PIN_RE = /\b(tx|rx|txd|rxd|uart)\b/i;
 const BREADBOARD_RE = /\b(breadboard|jumper|dupont|protoboard|perfboard)\b/i;
 const WEARABLE_RE = /\b(watch|smartwatch|wearable|wrist|strap|portable|pocket|badge)\b/i;
 const NON_ELECTRICAL_RE = /\b(tape|kapton|wire|jumper|glue|screw|bolt|nut|case|enclosure|strap|band|heat\s*shrink|solder|flux|breadboard|perfboard|standoff)\b/i;
+const GND_PIN_RE = /^(gnd|ground|b-|out-|vss|agnd|dgnd|-)$/i;
 
 export function kindLabelOfNet(net) {
   const kind = net?.kind || 'sig';
+  if (kind === 'gnd') return KIND_LABELS.gnd;
   return net?.rail ? `${net.rail} V` : KIND_LABELS[kind] || 'Signal';
 }
 
-function itemText(item) {
+// Classify component hardware strictly by identity (displayName, fullName, name, category) — NEVER from free-text notes.
+function itemIdentity(item) {
   if (!item) return '';
-  return [item.displayName, item.fullName, item.name, item.category, item.project_notes]
-    .filter(Boolean)
-    .join(' ');
+  return [item.displayName, item.fullName, item.name, item.category].filter(Boolean).join(' ');
 }
 
-function isGndNet(net) {
-  const nm = String(net?.name || '').trim().toLowerCase();
+function isChargerItem(item) {
+  const id = itemIdentity(item);
+  return CHARGER_RE.test(id) && !COIN_RE.test(id);
+}
+
+function isLipoItem(item) {
+  const id = itemIdentity(item);
+  return LIPO_RE.test(id) && !COIN_RE.test(id);
+}
+
+export function isGndNet(net) {
+  if (!net) return false;
+  if (net.kind === 'gnd') return true;
+  const nm = String(net.name || '').trim().toLowerCase();
   if (/\b(gnd|ground)\b/.test(nm)) return true;
-  const conns = net?.conns || [];
-  return conns.length > 0 && conns.every(([, pin]) => /^(gnd|ground|b-|out-|-)$/i.test(String(pin || '').trim()));
+  const conns = net.conns || [];
+  return conns.length > 0 && conns.every(([, pin]) => GND_PIN_RE.test(String(pin || '').trim()));
 }
 
 function isPowerLastNet(net, proj) {
-  if (!net) return false;
+  if (!net || isGndNet(net)) return false;
   if (net.kind === 'bat') return true;
   const nm = String(net.name || '').toLowerCase();
   if (/\b(battery|vbat|li-?po|coin\s*cell|backup\s*bat)\b/.test(nm)) return true;
   return (net.conns || []).some(([ref]) => {
     const it = resolveProjectItem(proj, ref);
-    return it && (LIPO_RE.test(itemText(it)) || CHARGER_RE.test(itemText(it)));
+    return it && (isLipoItem(it) || isChargerItem(it));
   });
 }
 
 function isPowerRailNet(net) {
-  if (!net) return false;
+  if (!net || isGndNet(net)) return false;
   return net.kind === 'v33' || net.kind === 'v5' || Boolean(net.rail);
 }
 
 /**
  * Classify a wiring net into its safe physical build phase:
- *   'ground'  (Phase 2) -> explicit GND nets if present
+ *   'ground'  (Phase 2) -> explicit or suggested GND nets
  *   'signals' (Phase 3) -> I2C, SPI, digital/analog signals, buttons, sensors
  *   'rails'   (Phase 4) -> 3.3 V / 5 V regulated power distribution rails (unpowered)
  *   'power'   (Phase 6) -> Battery / charger / power source connections (LAST)
@@ -101,25 +116,39 @@ export function netStopsData(proj, net) {
 
 /**
  * Generate plain Simplified Technical English (STE) guidance and context-aware
- * beginner tips for a single wiring step (covering orientation, polarity,
- * signals, GPIO limits, and missing refs—not just power).
+ * beginner tips for a single wiring step (covering grounding, orientation, polarity,
+ * signals, GPIO limits, and missing refs).
  */
 export function describeWireStep(proj, net) {
   const phase = netBuildPhase(net, proj);
   const stops = netStopsData(proj, net);
   const tips = [];
 
-  // Base STE action sentence by safe build phase
   let action =
     'Connect these pins with a jumper wire while USB and battery power are OFF. Read the printed label on each board instead of counting pins.';
   if (phase === 'ground') {
-    action = 'Connect these ground (GND) pins while power is OFF so every part shares the same reference.';
+    action =
+      net.autoAction ||
+      'Connect these ground (GND) pins while power is OFF so every part shares the same reference.';
   } else if (phase === 'rails') {
     const vText = net.rail ? `${net.rail} V` : kindLabelOfNet(net);
     action = `Connect this ${vText} power wire while USB and battery power are still OFF. Confirm every part on this wire accepts ${vText}.`;
   } else if (phase === 'power') {
     action =
       'Complete all ground, signal, power rail, and pre-power safety checks BEFORE connecting this power or battery wire. Check positive (+) and negative (-) polarity twice.';
+  }
+
+  if (net.suggested) {
+    tips.push({
+      sev: 'check',
+      text: 'Auto-suggested ground wire because this project does not have saved GND nets yet. Verify the printed GND labels on your physical boards.',
+    });
+  }
+  if (net.autoNote) {
+    tips.push({
+      sev: net.autoWarn ? 'danger' : 'info',
+      text: net.autoNote,
+    });
   }
 
   // Missing / unresolved part ID check (e.g. dangling "n7")
@@ -131,9 +160,15 @@ export function describeWireStep(proj, net) {
     });
   }
 
-  const allText = stops.map((s) => `${itemText(s.item)} ${s.pin}`).join(' ');
+  const allIdent = stops.map((s) => `${itemIdentity(s.item)} ${s.pin}`).join(' ');
   const pinNames = stops.map((s) => s.pin).join(' ');
 
+  if (phase === 'ground' && !net.autoWarn && /\bB-\b/i.test(pinNames)) {
+    tips.push({
+      sev: 'danger',
+      text: 'Connect battery negative ONLY to B-. Never bridge B- to OUT- or common GND, or you will disable battery protection.',
+    });
+  }
   if (net.kind === 'i2c') {
     tips.push({
       sev: 'info',
@@ -152,13 +187,13 @@ export function describeWireStep(proj, net) {
       text: 'Cross serial wires: connect TX (transmit) on one board to RX (receive) on the other board.',
     });
   }
-  if (BUTTON_RE.test(allText) && phase === 'signals') {
+  if (BUTTON_RE.test(allIdent) && phase === 'signals') {
     tips.push({
       sev: 'info',
       text: 'On a 4-leg push button, wire two diagonally opposite legs—neighboring legs are often joined inside. Connect one side to this GPIO pin and the other side to GND, and use INPUT_PULLUP in code.',
     });
   }
-  if (LED_DIODE_RE.test(allText)) {
+  if (LED_DIODE_RE.test(allIdent) && phase !== 'ground') {
     tips.push({
       sev: 'check',
       text: 'Check component direction: on an LED, the longer leg is + and the flat edge is -. On a diode, the printed stripe marks the negative (cathode) side. Always use a resistor with a bare LED.',
@@ -170,7 +205,7 @@ export function describeWireStep(proj, net) {
       text: 'Check the display backlight (BLK) current first. A microcontroller GPIO pin can supply only small current (~12–20 mA); use a transistor or MOSFET if BLK drives the LED directly.',
     });
   }
-  if (INDUCTIVE_RE.test(allText) && phase === 'signals') {
+  if (INDUCTIVE_RE.test(allIdent) && phase === 'signals') {
     tips.push({
       sev: 'check',
       text: 'Do not drive motors, relays, or solenoids directly from a microcontroller pin. Use a driver module or transistor with a protection diode.',
@@ -187,39 +222,67 @@ export function describeWireStep(proj, net) {
 }
 
 /**
- * Automatically build beginner Ground (GND) wiring steps from project parts,
- * including protected Li-Po charger B- vs OUT- separation when relevant.
+ * Generate structured fallback ground (GND) wire objects ONLY when a project has no
+ * saved kind='gnd' nets yet. Classifies parts strictly by part identity (never notes)
+ * and marks every generated net with suggested: true.
  */
-export function buildGroundSteps(proj) {
+export function buildFallbackGroundNets(proj) {
   const items = (proj?.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
   if (!items.length) return [];
 
-  const mcu = items.find((x) => x.role === 'mcu') || items[0];
-  const charger = items.find((x) => CHARGER_RE.test(itemText(x)));
-  const lipo = items.find((x) => LIPO_RE.test(itemText(x)) && !COIN_RE.test(itemText(x)));
+  const mcu = items.find((x) => x.role === 'mcu') || items.find((x) => x.category === 'Microcontrollers') || items[0];
+  const charger = items.find((x) => isChargerItem(x));
+  const lipo = items.find((x) => isLipoItem(x));
 
-  const steps = [];
+  const out = [];
+  let seq = 0;
+  const pushNet = ({ name, conns, autoNote = '', autoWarn = false, autoAction = '', isolated = false }) => {
+    out.push({
+      id: `auto_gnd_${seq++}`,
+      name,
+      kind: 'gnd',
+      conns,
+      wired: false,
+      suggested: true,
+      isolated,
+      autoNote,
+      autoWarn,
+      autoAction,
+    });
+  };
+
   if (charger && lipo) {
-    steps.push({
-      from: `${lipo.displayName} (negative / black -)`,
-      to: `${charger.displayName} B-`,
-      note: 'Connect battery negative ONLY to B-. Never bridge B- to OUT- or common GND, or you will disable battery protection.',
-      warn: true,
+    pushNet({
+      name: `${lipo.displayName} negative to charger B-`,
+      conns: [
+        [lipo.ref, '−'],
+        [charger.ref, 'B-'],
+      ],
+      isolated: true,
+      autoAction:
+        'Connect the battery negative (black) lead to the charger B- pad only. Keep the battery unplugged or switch OFF until Phase 6.',
+      autoNote:
+        'Connect battery negative ONLY to B-. Never bridge B- to OUT- or common GND, or you will disable battery protection.',
+      autoWarn: true,
     });
     if (mcu && mcu.ref !== charger.ref) {
-      steps.push({
-        from: `${charger.displayName} OUT-`,
-        to: `${mcu.displayName} GND`,
-        note: 'Connect charger output ground (OUT-) to the microcontroller GND rail.',
-        warn: false,
+      pushNet({
+        name: `${charger.displayName} OUT- to ${mcu.displayName} GND`,
+        conns: [
+          [charger.ref, 'OUT-'],
+          [mcu.ref, 'GND'],
+        ],
+        autoNote: 'Connect charger output ground (OUT-) to the microcontroller GND rail.',
       });
     }
   } else if (lipo && mcu && lipo.ref !== mcu.ref) {
-    steps.push({
-      from: `${lipo.displayName} (negative / black -)`,
-      to: `${mcu.displayName} GND`,
-      note: 'Connect battery negative to the shared GND rail (keep battery disconnected until Phase 6).',
-      warn: false,
+    pushNet({
+      name: `${lipo.displayName} negative to ${mcu.displayName} GND`,
+      conns: [
+        [lipo.ref, '−'],
+        [mcu.ref, 'GND'],
+      ],
+      autoNote: 'Connect battery negative to the shared GND rail (keep battery disconnected until Phase 6).',
     });
   }
 
@@ -228,32 +291,73 @@ export function buildGroundSteps(proj) {
     if (mcu && x.ref === mcu.ref) continue;
     if (charger && x.ref === charger.ref) continue;
     if (lipo && x.ref === lipo.ref) continue;
-    if (x.role === 'material' || NON_ELECTRICAL_RE.test(itemText(x))) continue;
-    if (x.facts?.logic === 'none' && !BUTTON_RE.test(itemText(x)) && !LED_DIODE_RE.test(itemText(x))) continue;
+    const ident = itemIdentity(x);
+    if (x.role === 'material' || NON_ELECTRICAL_RE.test(ident)) continue;
+    if (PASSIVE_SERIES_RE.test(ident)) continue;
+    if (x.facts?.logic === 'none' && !BUTTON_RE.test(ident) && !LED_DIODE_RE.test(ident)) continue;
 
-    const isBtn = BUTTON_RE.test(itemText(x));
-    const isCoin = COIN_RE.test(itemText(x)) && /cr\d{4}|coin\s*cell/i.test(itemText(x));
+    const isBtn = BUTTON_RE.test(ident);
+    const isCoin = COIN_RE.test(ident) && /cr\d{4}|coin\s*cell/i.test(ident);
     if (isCoin) {
-      steps.push({
-        from: `${x.displayName} (-)`,
-        to: 'RTC battery holder negative (-)',
-        note: 'Seat the coin cell flat with the + side matching the holder label.',
-        warn: false,
-      });
+      const rtc = items.find((q) => q.ref !== x.ref && /\b(rtc|ds3231|ds1307|pcf8523)\b/i.test(itemIdentity(q)));
+      if (rtc) {
+        pushNet({
+          name: `${x.displayName} negative in ${rtc.displayName} holder`,
+          conns: [
+            [x.ref, '−'],
+            [rtc.ref, 'BAT−'],
+          ],
+          isolated: true,
+          autoNote: 'Seat the coin cell flat with the + side matching the holder label.',
+        });
+      }
       continue;
     }
 
-    steps.push({
-      from: `${mcu.displayName} GND`,
-      to: isBtn ? `${x.displayName} (opposite leg)` : `${x.displayName} GND`,
-      note: isBtn
+    pushNet({
+      name: `${x.displayName} GND`,
+      conns: [
+        [mcu.ref, 'GND'],
+        [x.ref, isBtn ? 'GND leg' : 'GND'],
+      ],
+      autoNote: isBtn
         ? 'Connect the opposite button leg to GND so pressing it pulls the signal pin LOW.'
         : 'Connect to the shared ground rail.',
-      warn: false,
     });
   }
 
-  return steps;
+  return out;
+}
+
+/**
+ * Legacy helper returning simplified ground steps for Markdown/SVG exports.
+ */
+export function buildGroundSteps(proj) {
+  return buildFallbackGroundNets(proj).map((n) => {
+    const stops = netStopsData(proj, n);
+    const a = stops[0];
+    const b = stops[1];
+    return {
+      from: a ? `${a.name}${a.pin ? ` (${a.pin})` : ''}` : '',
+      to: b ? `${b.name}${b.pin ? ` (${b.pin})` : ''}` : '',
+      note: n.autoNote || 'Connect to the shared ground rail.',
+      warn: Boolean(n.autoWarn),
+      suggested: Boolean(n.suggested),
+    };
+  });
+}
+
+/**
+ * Return all wiring nets for Map display, optionally including explicit and fallback GND nets.
+ */
+export function mapNetsForProject(proj, { showGnd = true } = {}) {
+  const raw = proj?.nets || [];
+  if (!showGnd) {
+    return raw.filter((n) => !isGndNet(n));
+  }
+  const hasExplicitGnd = raw.some((n) => isGndNet(n));
+  if (hasExplicitGnd) return raw;
+  return [...raw, ...buildFallbackGroundNets(proj)];
 }
 
 /**
@@ -262,22 +366,17 @@ export function buildGroundSteps(proj) {
  */
 export function buildOutOfScopeReminders(proj) {
   const items = (proj?.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
-  const allText = [
-    proj?.name,
-    proj?.description,
-    proj?.notes,
-    ...(proj?.tags || []),
-    ...items.map((x) => itemText(x)),
-  ]
+  const allIdent = items.map((x) => itemIdentity(x)).join(' ');
+  const metaText = [proj?.name, proj?.description, proj?.notes, ...(proj?.tags || []), allIdent]
     .filter(Boolean)
     .join(' ');
 
-  const hasCharger = items.some((x) => CHARGER_RE.test(itemText(x)));
-  const hasLipo = items.some((x) => LIPO_RE.test(itemText(x)) && !COIN_RE.test(itemText(x)));
-  const hasCoin = items.some((x) => COIN_RE.test(itemText(x)));
-  const hasBreadboard = BREADBOARD_RE.test(allText);
-  const hasWearable = WEARABLE_RE.test(allText);
-  const hasInductive = items.some((x) => INDUCTIVE_RE.test(itemText(x)));
+  const hasCharger = items.some((x) => isChargerItem(x));
+  const hasLipo = items.some((x) => isLipoItem(x));
+  const hasCoin = items.some((x) => COIN_RE.test(itemIdentity(x)));
+  const hasBreadboard = BREADBOARD_RE.test(metaText);
+  const hasWearable = WEARABLE_RE.test(metaText);
+  const hasInductive = items.some((x) => INDUCTIVE_RE.test(itemIdentity(x)));
 
   const out = [
     {
@@ -346,6 +445,8 @@ export function buildOutOfScopeReminders(proj) {
 export function buildSafeGuide(proj) {
   const orderedNets = orderedBuildNets(proj);
   const explicitGroundNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'ground');
+  const fallbackGroundNets = explicitGroundNets.length ? [] : buildFallbackGroundNets(proj);
+  const groundNets = explicitGroundNets.length ? explicitGroundNets : fallbackGroundNets;
   const signalNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'signals');
   const railNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'rails');
   const powerNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'power');
@@ -372,6 +473,8 @@ export function buildSafeGuide(proj) {
     orderedNets,
     prepSteps,
     explicitGroundNets,
+    fallbackGroundNets,
+    groundNets,
     autoGroundSteps,
     signalNets,
     railNets,
