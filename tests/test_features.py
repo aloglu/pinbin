@@ -220,6 +220,50 @@ class FeatureTests(unittest.TestCase):
             )
             self.assertEqual(r_missing.status_code, 404)
 
+    def test_mcp_wiring_audit_catches_novice_safety_gaps(self) -> None:
+        from app.mcp import SERVER_INSTRUCTIONS, _audit_project_wiring
+
+        # Confirm MCP server instructions encode complete-novice + STE + safe build order rules
+        self.assertIn("COMPLETE ELECTRONICS NOVICE", SERVER_INSTRUCTIONS)
+        self.assertIn("Simplified Technical English (STE)", SERVER_INSTRUCTIONS)
+        self.assertIn("Connect power/battery LAST", SERVER_INSTRUCTIONS)
+
+        sample = {
+            "name": "Smartwatch Prototype",
+            "description": "Wearable wrist watch",
+            "tags": ["wearable"],
+            "items": [
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"strap": ["GPIO8", "GPIO9"]}},
+                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {}},
+                {"ref": "chg", "role": "power", "name": "TP4056 Charger", "electrical_facts": {}},
+                {"ref": "diode", "role": "power", "name": "1N5817 Schottky Diode", "electrical_facts": {}},
+                {"ref": "disp", "role": "periph", "name": "IPS Display", "electrical_facts": {}},
+                {"ref": "rtc", "role": "periph", "name": "DS3231 RTC Module", "electrical_facts": {}},
+                {"ref": "btn", "role": "periph", "name": "6x6 Tactile Button", "electrical_facts": {}},
+                {"ref": "gps", "role": "periph", "name": "GPS Module", "electrical_facts": {}},
+            ],
+            "nets": [
+                {"id": "n_bat", "name": "Battery", "kind": "bat", "conns": [["bat", "B+"], ["chg", "B+"], ["diode", "A"], ["mcu", "5V"]]},
+                {"id": "n_blk", "name": "Backlight", "kind": "sig", "conns": [["mcu", "GPIO20"], ["disp", "BLK"]]},
+                {"id": "n_uart", "name": "Serial", "kind": "sig", "conns": [["mcu", "TX"], ["gps", "TX"]]},
+                {"id": "n_i2c", "name": "I2C", "kind": "i2c", "conns": [["mcu", "GPIO8/9"], ["rtc", "SDA/SCL"]]},
+                {"id": "n_bad", "name": "Coin cell", "kind": "bat", "conns": [["rtc", "VBAT"], ["n7", "+"]]},
+            ],
+            "checks": [],
+        }
+        report = _audit_project_wiring(sample)
+        self.assertEqual(report["status"], "issues_found")
+        self.assertTrue(any("n7" in e for e in report["errors"]), "Must flag unresolved ref n7 as an error")
+
+        joined_warnings = "\n".join(report["warnings"]).lower()
+        self.assertIn("headroom risk", joined_warnings)
+        self.assertIn("gpio current risk", joined_warnings)
+        self.assertIn("tx to rx", joined_warnings)
+        self.assertIn("prog resistor", joined_warnings)
+        self.assertIn("cr2032", joined_warnings)
+        self.assertIn("pullup", joined_warnings)
+        self.assertIn("battery pouch", joined_warnings)
+
 
 if __name__ == "__main__":
     unittest.main()

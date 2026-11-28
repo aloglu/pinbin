@@ -86,22 +86,39 @@ MAX_MCP_BATCH_SIZE = 30
 
 SERVER_INSTRUCTIONS = (
     "Pinbin is a personal electronics workbench inventory, project planner, shopping list, and glossary. "
+    "TARGET USER — COMPLETE ELECTRONICS NOVICE: Assume the user has zero prior background in electronics, circuits, "
+    "wiring, soldering, or hardware safety. NEVER assume prior knowledge. Write ALL descriptions, build notes, "
+    "project_notes, care_notes, safety checks, and glossary terms in Simplified Technical English (STE): short, clear "
+    "sentences, active voice, everyday words, one idea per sentence, explaining any technical term plainly. "
     "Use inventory_summary or list_parts to inspect available components, bins, and projects before suggesting builds. "
     "Keep inventory strictly for parts the user actually owns; never create quantity=0 inventory parts for unbought items. "
     "Instead, add unbought items to the shopping list (create_shopping_item, with fetch_metadata=true to grab product photos) "
     "and link both owned parts and shopping items into projects (create_project, add_project_item with role/ref/label) "
     "with project-scoped notes in project_notes. "
-    "HARDWARE ACCURACY IS CRITICAL: Diagrams, pinouts, electrical_facts, and wiring notes are used to wire real physical hardware—"
-    "inaccurate diagrams can destroy components or cause battery fires. NEVER guess pin numbers, left/right pin order, USB port "
-    "orientation, voltage limits, I2C addresses, strapping pins, or deep-sleep wake pins from memory. Always verify against the "
-    "exact board's top-view pinout (chip facing up) and component datasheets before calling set_project_wiring, set_project_checks, "
-    "or writing electrical_facts/pinout_svg. If a detail (like a seller's exact pin order or module revision) cannot be confirmed, "
-    "explicitly label it as unverified and add a safety check telling the user to inspect the board silkscreen first. "
+    "HARDWARE ACCURACY AND BEGINNER SAFETY ARE CRITICAL: Diagrams, pinouts, electrical_facts, and wiring notes are used "
+    "to wire real physical hardware—mistakes can destroy components or cause battery fires. NEVER guess pin numbers, "
+    "left/right pin order, USB port orientation, voltage limits, I2C addresses, strapping pins, or deep-sleep wake pins "
+    "from memory. Always verify against the exact board's top-view pinout (chip facing up) and component datasheets "
+    "before calling set_project_wiring, set_project_checks, or writing electrical_facts/pinout_svg. If any detail "
+    "(like a seller's exact pin order, display controller, or module revision) cannot be confirmed, explicitly label it "
+    "as unverified and add a safety check telling the user to inspect the printed board silkscreen first. "
+    "SAFE PHYSICAL BUILD ORDER & OUT-OF-SCOPE HAZARDS: Never tell a user to connect a battery or USB power first. "
+    "Physical guidance must always follow: (1) Power OFF prep (unplug USB, disconnect battery, switch OFF), "
+    "(2) Ground (GND) connections (including keeping protected charger B- separate from OUT-/common GND), "
+    "(3) Signal, sensor, display, and button wires (unpowered), (4) Power distribution rails (3.3 V / 5 V, still unpowered), "
+    "(5) Pre-power safety checks (polarity, no power-to-GND short, all warnings), (6) Connect power/battery LAST. "
+    "Always add beginner safety checks (set_project_checks) covering BOTH electrical and out-of-scope physical risks "
+    "whenever relevant: common GND wiring, Li-Po charging current (PROG resistor vs battery mAh), USB-vs-battery power "
+    "isolation, regulator voltage headroom, non-rechargeable coin-cell charging circuits (e.g. CR2032 on RTC boards), "
+    "strapping pins, floating inputs (button INPUT_PULLUP, I2C pull-ups, address pins like SDO/ADDR), crossed UART TX/RX, "
+    "component polarity (LEDs, diodes, 4-leg tactile buttons), high-current GPIO loads (display backlights BLK, motors, "
+    "relays needing a transistor/MOSFET/driver + flyback diode), breadboard traps, heat checks, and mechanical/enclosure "
+    "protection (insulating bare leads, keeping sharp pins away from soft Li-Po pouches). "
     "Fill in verified electrical_facts (logic, interfaces, vin, io, i2c, out, vout, ma, reg_ma, mah, strap, wake, power) and care_notes "
     "([{severity: 'danger'|'check'|'info', text}]) on parts and shopping items so Pinbin's built-in compatibility and power-budget checks run automatically. "
     "You can attach part photos via image_url, pinout photos via pinout_image_url, and verified top-view board diagrams via pinout_svg. "
-    "For projects, write wiring connections using set_project_wiring (and resolve every issue returned in verification_report) "
-    "and beginner safety checks using set_project_checks. "
+    "For projects, write wiring connections using set_project_wiring (and resolve every error and warning returned in verification_report) "
+    "and plain-STE beginner safety checks using set_project_checks. "
     "For project firmware code, use get_project_code to inspect saved code alongside the project's wiring_summary and pin audit, "
     "generate_project_starter_code to scaffold wiring-matched Arduino C++ or MicroPython boilerplate, analyze_project_code to "
     "check candidate code against the wiring map before saving, and set_project_code to save firmware (and resolve every issue "
@@ -113,8 +130,7 @@ SERVER_INSTRUCTIONS = (
     "Each shopping item supports multiple retailer offers (pass offers=[...] on create_shopping_item or call add_shopping_offer). "
     "When planning a project shopping list, try to find parts on the same retailer(s) to minimize separate orders, attach alternative "
     "store offers when found, and call optimize_shopping_carts to check for consolidation opportunities or single-item straggler stores. "
-    "All notes fields (notes, project_notes, why_needed) render as Markdown—write them in clean Markdown. "
-    "When writing descriptions, warnings, notes, or glossary terms, prefer short, plain sentences. "
+    "All notes fields (notes, project_notes, why_needed) render as Markdown—write them in clean Markdown using STE. "
     f"Valid part categories: {', '.join(CATEGORIES)}. "
     f"Valid glossary categories: {', '.join(GLOSSARY_CATEGORIES)}."
 )
@@ -773,9 +789,10 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
         {
             "name": "set_project_wiring",
             "description": (
-                "Set the complete list of wiring nets for a project (feeds Map, One part, Lines, and built-in safety checks). "
-                "Double-check every pin number, power rail voltage, strapping pin, wake pin, and I2C address against real datasheets "
-                "before calling. Returns a verification_report auditing pin conflicts, invalid board pins, voltage mismatches, and missing checks."
+                "Set the complete list of wiring nets for a project (feeds Map, One part, Lines, Safe Build Guide, and built-in checks). "
+                "Verify every pin number, power rail voltage, regulator headroom, strapping pin, wake pin, I2C address, and GPIO current limit "
+                "against real datasheets before calling. Never reference missing part refs. Returns a verification_report auditing pin conflicts, "
+                "invalid pins, voltage/headroom risks, high-current GPIO loads, UART crossovers, and missing novice safety checks."
             ),
             "inputSchema": {
                 "type": "object",
@@ -827,7 +844,12 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
         },
         {
             "name": "set_project_checks",
-            "description": "Set the assistant safety checks/warnings attached to nodes or nets in a project.",
+            "description": (
+                "Set the assistant safety checks and beginner warnings attached to nodes or nets in a project. "
+                "Write every title and body in plain Simplified Technical English (STE) for a complete electronics novice, "
+                "covering both electrical risks (grounding, charge rate, coin-cell charging, pull-ups, polarity, GPIO current) "
+                "and out-of-scope physical risks (short-circuit check, heat, insulation, battery pouch protection)."
+            ),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1209,8 +1231,18 @@ def _compute_inventory_summary(settings: Settings) -> dict[str, Any]:
     }
 
 
+_AUDIT_CHARGER_RE = re.compile(r"\b(tp4056|charger|charging|bms|powerboost|mcp73831)\b", re.I)
+_AUDIT_LIPO_RE = re.compile(r"\b(li-?po|li-?ion|18650|lithium|lipo|3\.7\s*v\s*battery)\b", re.I)
+_AUDIT_DIODE_RE = re.compile(r"\b(diode|schottky|1n\d{4})\b", re.I)
+_AUDIT_COIN_RE = re.compile(r"\b(cr2032|cr2025|coin\s*cell|rtc|ds3231|ds1307)\b", re.I)
+_AUDIT_BUTTON_RE = re.compile(r"\b(button|tactile|push\s*button|momentary)\b", re.I)
+_AUDIT_INDUCTIVE_RE = re.compile(r"\b(motor|relay|solenoid|pump|fan)\b", re.I)
+_AUDIT_BACKLIGHT_PIN_RE = re.compile(r"\b(blk|bl|backlight|leda|ledk)\b", re.I)
+_AUDIT_WEARABLE_RE = re.compile(r"\b(watch|smartwatch|wearable|wrist|portable)\b", re.I)
+
+
 def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
-    """Programmatically verify wiring nets against project items, board pinouts, and electrical facts."""
+    """Programmatically verify wiring nets against project items, board pinouts, electrical facts, and novice safety rules."""
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -1218,23 +1250,40 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
     by_ref = {str(it.get("ref") or ""): it for it in items if it.get("ref")}
     nets = project.get("nets") or []
     checks = project.get("checks") or []
+    checks_text = " ".join(f"{c.get('title', '')} {c.get('body', '')}" for c in checks).lower()
+
+    def _item_blob(it: dict[str, Any]) -> str:
+        return " ".join(
+            str(x or "")
+            for x in (it.get("label"), it.get("name"), it.get("category"), it.get("project_notes"))
+        )
 
     # Track pin usage per node across distinct nets to detect pin collisions
     pin_owners: dict[tuple[str, str], str] = {}
     has_power_hazard_net = False
     touches_strap = False
+    has_i2c_net = False
 
     for net in nets:
         net_name = str(net.get("name") or net.get("id") or "net")
         kind = str(net.get("kind") or "sig")
         if kind in ("bat", "v5"):
             has_power_hazard_net = True
+        if kind == "i2c":
+            has_i2c_net = True
         conns = net.get("conns") or []
         if len(conns) < 2:
             warnings.append(f"Net '{net_name}' has fewer than 2 endpoints.")
 
         i2c_addrs: dict[str, str] = {}
         seen_on_net: set[tuple[str, str]] = set()
+        mcu_gpio_on_net: list[tuple[str, str]] = []
+        backlight_targets: list[str] = []
+        inductive_targets: list[str] = []
+        uart_roles: list[str] = []
+        net_has_lipo = False
+        net_has_diode = False
+        net_feeds_mcu_5v = False
 
         for pair in conns:
             if not isinstance(pair, (list, tuple)) or len(pair) < 2:
@@ -1246,8 +1295,17 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 continue
 
             item_name = str(item.get("label") or item.get("name") or ref)
+            blob = _item_blob(item)
             facts = item.get("electrical_facts") or {}
             tokens = expand_pin_tokens(pin_raw)
+            is_mcu = item.get("role") == "mcu" or item.get("category") == "Microcontrollers"
+
+            if _AUDIT_LIPO_RE.search(blob) and not _AUDIT_COIN_RE.search(blob):
+                net_has_lipo = True
+            if _AUDIT_DIODE_RE.search(blob):
+                net_has_diode = True
+            if is_mcu and any(t in ("5V", "VIN", "VBUS") for t in tokens):
+                net_feeds_mcu_5v = True
 
             # Danger check: battery or 5V connected directly to a 3.3V pin
             if kind in ("bat", "v5") and any(t in ("3V3", "3.3V") for t in tokens):
@@ -1257,7 +1315,7 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
 
             # Board-specific pin validation (prevents hallucinated GPIOs)
             board_family = detect_board_family(str(item.get("name") or ""))
-            if board_family and board_family in BOARD_SPECS and (item.get("role") == "mcu" or item.get("category") == "Microcontrollers"):
+            if board_family and board_family in BOARD_SPECS and is_mcu:
                 valid_pins = BOARD_SPECS[board_family]["valid_pins"]
                 for tok in tokens:
                     if tok not in valid_pins:
@@ -1266,8 +1324,10 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                         )
 
             # Pin conflict across different nets on the same board/MCU
-            if item.get("role") == "mcu" or item.get("category") == "Microcontrollers":
+            if is_mcu:
                 for tok in tokens:
+                    if tok.startswith(("GPIO", "GP", "D", "A")) and tok not in ("GND", "3V3", "3.3V", "5V", "VIN", "VBUS", "VSYS"):
+                        mcu_gpio_on_net.append((item_name, tok))
                     key = (ref, tok)
                     if key in seen_on_net:
                         continue
@@ -1278,6 +1338,18 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                         )
                     else:
                         pin_owners[key] = net_name
+            else:
+                if _AUDIT_BACKLIGHT_PIN_RE.search(pin_raw):
+                    backlight_targets.append(f"{item_name} ({pin_raw})")
+                if _AUDIT_INDUCTIVE_RE.search(blob) and kind == "sig":
+                    inductive_targets.append(item_name)
+
+            # Detect TX->TX or RX->RX mistakes on single-wire UART nets
+            p_upper = pin_raw.strip().upper()
+            if re.fullmatch(r"TXD?\d*", p_upper):
+                uart_roles.append("TX")
+            elif re.fullmatch(r"RXD?\d*", p_upper):
+                uart_roles.append("RX")
 
             # Wake pin verification
             wake_pins = {str(p).upper() for p in (facts.get("wake") or [])}
@@ -1295,7 +1367,7 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 if tok in strap_pins:
                     touches_strap = True
                     warnings.append(
-                        f"Net '{net_name}' uses strapping pin '{tok}' on {item_name} — verify its power-on boot level."
+                        f"Net '{net_name}' uses strapping pin '{tok}' on {item_name} — verify its power-on boot level or move to a non-strapping GPIO."
                     )
 
             # I2C address collision check
@@ -1308,9 +1380,73 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 else:
                     i2c_addrs[addr] = item_name
 
+        # Battery-to-5V headroom / diode voltage drop warning
+        if kind == "bat" and net_feeds_mcu_5v and (net_has_lipo or net_has_diode):
+            warnings.append(
+                f"Headroom risk on '{net_name}': a single-cell Li-Po (3.0–4.2 V)"
+                + (" plus a diode voltage drop" if net_has_diode else "")
+                + " feeding a 5V/VIN pin may drop too low for the onboard 3.3 V regulator and cause brownouts. "
+                "Consider a 3.3 V buck-boost or 5 V boost converter, and isolate battery power when USB is connected."
+            )
+
+        # High-current GPIO load warnings (display backlight / motor / relay)
+        if mcu_gpio_on_net and backlight_targets:
+            warnings.append(
+                f"GPIO current risk on '{net_name}': {mcu_gpio_on_net[0][0]} {mcu_gpio_on_net[0][1]} drives "
+                f"{', '.join(backlight_targets)} directly. Verify if BLK is logic-level; otherwise use a transistor/MOSFET driver."
+            )
+        if mcu_gpio_on_net and inductive_targets:
+            warnings.append(
+                f"Inductive/high-current load on '{net_name}': do not drive {', '.join(inductive_targets)} directly from "
+                f"{mcu_gpio_on_net[0][0]} {mcu_gpio_on_net[0][1]}. Use a driver module or transistor with a flyback diode."
+            )
+
+        # Serial TX-to-TX or RX-to-RX check
+        if len(uart_roles) == 2 and uart_roles[0] == uart_roles[1]:
+            warnings.append(
+                f"Serial wiring check on '{net_name}': both ends are labeled {uart_roles[0]}. UART wires normally cross (TX to RX)."
+            )
+
+    # Project-level beginner safety check coverage audit (power, grounding, signals, and out-of-scope physical risks)
+    all_items_blob = " ".join(_item_blob(it) for it in items)
+    proj_meta_blob = " ".join(
+        str(x or "")
+        for x in (project.get("name"), project.get("description"), project.get("notes"), " ".join(project.get("tags") or []))
+    )
+    has_charger = bool(_AUDIT_CHARGER_RE.search(all_items_blob))
+    has_lipo = any(_AUDIT_LIPO_RE.search(_item_blob(it)) and not _AUDIT_COIN_RE.search(_item_blob(it)) for it in items)
+    has_coin = bool(_AUDIT_COIN_RE.search(all_items_blob))
+    has_button = bool(_AUDIT_BUTTON_RE.search(all_items_blob))
+    has_wearable = bool(_AUDIT_WEARABLE_RE.search(f"{proj_meta_blob} {all_items_blob}"))
+
     if (has_power_hazard_net or touches_strap) and not checks:
         warnings.append(
-            "Project has battery/5V power or strapping pins but no safety checks yet — call set_project_checks."
+            "Project has battery/5V power or strapping pins but no safety checks yet — call set_project_checks in plain STE."
+        )
+    if has_charger and has_lipo:
+        if not any(k in checks_text for k in ("prog", "charge current", "charging current", "resistor", "0.5c", "1000 ma")):
+            warnings.append(
+                "Missing safety check: project has a Li-Po battery and charger — add a plain-STE check to verify/set the charger current (e.g. TP4056 PROG resistor) for this battery's capacity."
+            )
+        if not any(k in checks_text for k in ("b-", "out-", "usb", "switch off", "charging")):
+            warnings.append(
+                "Missing safety check: add a plain-STE check warning never to bridge charger B- and OUT- and to keep power OFF / isolate battery when plugged into USB."
+            )
+    if has_coin and not any(k in checks_text for k in ("cr2032", "coin", "charging circuit", "trickle", "non-rechargeable")):
+        warnings.append(
+            "Missing safety check: project includes an RTC/coin cell — add a plain-STE check to verify/disable any onboard coin-cell charging circuit before installing a non-rechargeable CR2032."
+        )
+    if has_button and not any(k in checks_text for k in ("pullup", "pull-up", "floating", "diagonal", "gnd")):
+        warnings.append(
+            "Missing safety check: project includes a push button — add a plain-STE note covering 4-leg orientation, GND return, and INPUT_PULLUP so the pin does not float."
+        )
+    if has_i2c_net and not any(k in checks_text for k in ("pull-up", "pullup", "address", "sdo", "addr")):
+        warnings.append(
+            "Missing safety check: project uses I2C — consider adding a plain-STE check for pull-up resistors and any floating sensor address pins (SDO/ADDR)."
+        )
+    if has_wearable and has_lipo and not any(k in checks_text for k in ("enclosure", "case", "puncture", "insulat", "sharp")):
+        warnings.append(
+            "Missing physical safety check: wearable/portable Li-Po project needs a plain-STE warning to protect the battery pouch from sharp pins, insulate bare leads, and use a case."
         )
 
     return {
@@ -1318,8 +1454,10 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         "errors": errors,
         "warnings": warnings,
         "double_check_required": (
-            "Before presenting this wiring map to the user, double-check every pin name, voltage rail, "
-            "and physical top-view board orientation against official datasheets and product silkscreens."
+            "The user is a complete electronics novice. Before finishing, resolve every error and warning above, "
+            "verify every pin name and top-view orientation against official datasheets, confirm common GND and safe "
+            "build order (power OFF -> GND -> signals -> power rails -> safety checks -> power LAST), and write all "
+            "notes and safety checks in Simplified Technical English (STE)."
         ),
     }
 
