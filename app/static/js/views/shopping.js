@@ -245,11 +245,29 @@ export async function advanceStoreStatus(storeKey, curState, renderFn) {
   if (!items.length) return;
   const prevStatuses = items.map((it) => [it.id, it.status || 'order']);
 
-  // Optimistic update
+  // Optimistic update + immediate toast
   items.forEach((it) => {
     it.status = nextStatus;
   });
   renderFn();
+  const msg =
+    nextStatus === 'ordered'
+      ? 'Marked order placed'
+      : nextStatus === 'arrived'
+      ? 'Marked arrived — move items to Inventory when ready'
+      : 'Marked back to order';
+  toast(msg, async () => {
+    try {
+      for (const [id, st] of prevStatuses) {
+        await api.patchShoppingItem(id, { status: st });
+      }
+      state.shopping = await api.listShopping();
+      state.projects = await api.listProjects();
+      renderFn();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
 
   try {
     await api.setStoreStatus(
@@ -259,24 +277,6 @@ export async function advanceStoreStatus(storeKey, curState, renderFn) {
     );
     state.projects = await api.listProjects();
     renderFn();
-    const msg =
-      nextStatus === 'ordered'
-        ? 'Marked order placed'
-        : nextStatus === 'arrived'
-        ? 'Marked arrived — move items to Inventory when ready'
-        : 'Marked back to order';
-    toast(msg, async () => {
-      try {
-        for (const [id, st] of prevStatuses) {
-          await api.patchShoppingItem(id, { status: st });
-        }
-        state.shopping = await api.listShopping();
-        state.projects = await api.listProjects();
-        renderFn();
-      } catch (err) {
-        toast(err.message);
-      }
-    });
   } catch (err) {
     for (const [id, st] of prevStatuses) {
       const it = state.shopping.find((x) => x.id === id);

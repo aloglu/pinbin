@@ -603,12 +603,21 @@ export async function saveRetailerShipping(domain, field, rawVal, renderFn) {
 }
 
 export async function patchMcpSetting(patch, renderFn) {
+  const prev = state.set.mcp ? { ...state.set.mcp } : null;
+  if (state.set.mcp) {
+    Object.assign(state.set.mcp, patch);
+    renderFn();
+  }
+  toast('Assistant settings saved');
   try {
     const updated = await api.patchMcpSettings(patch);
     state.set.mcp = updated;
     renderFn();
-    toast('Assistant settings saved');
   } catch (err) {
+    if (prev) {
+      state.set.mcp = prev;
+      renderFn();
+    }
     toast(err.message);
   }
 }
