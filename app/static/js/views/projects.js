@@ -180,8 +180,6 @@ export function renderProjectsListView() {
                 const wireCount = (p.nets || []).length;
                 const mcuRef = findMcuRef(p);
                 const mcuItem = mcuRef ? resolveProjectItem(p, mcuRef) : null;
-                const hasCode = Boolean((p.code_source || '').trim());
-                const codeLabel = p.code_language === 'micropython' ? 'MicroPython' : 'Arduino';
                 const checkCls = st === 'danger' ? 'err' : open.length ? 'warn' : 'ok';
                 return `<article class="pcard st-${st} ${p.archived ? 'arch' : ''}">
                   <div class="pcard-top">
@@ -189,7 +187,6 @@ export function renderProjectsListView() {
                     <div class="pcard-badges">
                       ${mcuItem ? `<span class="tag">${esc(mcuItem.displayName)}</span>` : ''}
                       ${p.option ? `<span class="tag opt">${esc(p.option)}</span>` : ''}
-                      ${hasCode ? `<span class="tag">${esc(codeLabel)}</span>` : ''}
                     </div>
                   </div>
                   <div class="pcard-head">

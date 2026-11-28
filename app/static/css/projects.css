@@ -17,20 +17,6 @@
   border-radius: 8px;
   transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
 }
-.pcard::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--line);
-}
-.pcard.st-ok::before { background: var(--ok); }
-.pcard.st-check::before { background: var(--check); }
-.pcard.st-danger::before { background: var(--danger); }
-.pcard.st-buy::before { background: var(--spi); }
 .pcard.arch { opacity: .78; }
 @media (hover: hover) and (pointer: fine) {
   .pcard:hover { border-color: var(--ink-3); }
