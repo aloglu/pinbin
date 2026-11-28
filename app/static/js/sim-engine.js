@@ -15,6 +15,17 @@ export function detectBoardFamily(mcuItem) {
   return 'esp32';
 }
 
+export function expandPinTokens(pinRaw) {
+  const raw = String(pinRaw || '').trim();
+  if (!raw) return [];
+  const m = raw.match(/^(GPIO|GP|D|A)(\d+(?:\/\d+)+)$/i);
+  if (m) {
+    const pref = m[1].toUpperCase();
+    return m[2].split('/').map((n) => `${pref}${n}`);
+  }
+  return raw.split(/[,/]/).map((s) => s.trim()).filter(Boolean);
+}
+
 export function normalizePin(raw, boardFamily) {
   const tok = String(raw ?? '').trim().replace(/^['"]|['"]$/g, '').toUpperCase();
   if (!tok) return '';
@@ -80,19 +91,7 @@ export function detectSimArchetype(item) {
   if (text.includes('pir') || text.includes('motion') || text.includes('reed') || text.includes('hall') || text.includes('obstacle')) {
     return { kind: 'digital_sensor', label: 'Digital Sensor' };
   }
-  if (
-    text.includes('pot') ||
-    text.includes('ldr') ||
-    text.includes('photoresistor') ||
-    text.includes('moisture') ||
-    text.includes('mq-') ||
-    text.includes('analog') ||
-    text.includes('dht') ||
-    text.includes('temp') ||
-    text.includes('ultrasonic') ||
-    text.includes('hc-sr04') ||
-    text.includes('sensor')
-  ) {
+  if (/\b(pot|potentiometer|trimpot|ldr|photoresistor|moisture|analog|dht\d*|temp\w*|ultrasonic|hc-sr04|sensor)\b|mq-/.test(text)) {
     return { kind: 'analog', label: 'Sensor' };
   }
   return { kind: 'generic', label: 'Part' };
@@ -117,7 +116,7 @@ export function buildSimTopology(proj) {
       if (!Array.isArray(pair) || pair.length < 2) continue;
       const [ref, pinRaw] = pair;
       if (ref === mcuRef) {
-        const toks = String(pinRaw || '').split(/[,/]/).map((s) => s.trim()).filter(Boolean);
+        const toks = expandPinTokens(pinRaw);
         for (const t of toks) {
           const norm = normalizePin(t, boardFamily);
           if (norm && !POWER_PINS.has(norm)) mcuPins.push(norm);
@@ -283,6 +282,12 @@ function parseMicroPython(rawLines) {
       if (cur.text === 'pass') { i++; continue; }
       if (cur.text === 'break') { stmts.push({ type: 'break', lineNo: cur.lineNo }); i++; continue; }
       if (cur.text === 'continue') { stmts.push({ type: 'continue', lineNo: cur.lineNo }); i++; continue; }
+      if (/^return(?:\s+(.+))?$/.test(cur.text)) {
+        const rm = cur.text.match(/^return(?:\s+(.+))?$/);
+        stmts.push({ type: 'return', lineNo: cur.lineNo, expr: (rm[1] || '').trim() });
+        i++;
+        continue;
+      }
       stmts.push({ type: 'stmt', lineNo: cur.lineNo, text: cur.text });
       i++;
     }
@@ -385,7 +390,10 @@ function parseArduino(rawLines) {
         const cleanStmt = bodyText.replace(/;$/, '').trim();
         if (cleanStmt === 'break') stmts.push({ type: 'break', lineNo });
         else if (cleanStmt === 'continue') stmts.push({ type: 'continue', lineNo });
-        else if (cleanStmt) stmts.push({ type: 'stmt', lineNo, text: cleanStmt });
+        else if (/^return(?:\s+(.+))?$/.test(cleanStmt)) {
+          const rm = cleanStmt.match(/^return(?:\s+(.+))?$/);
+          stmts.push({ type: 'return', lineNo, expr: (rm[1] || '').trim() });
+        } else if (cleanStmt) stmts.push({ type: 'stmt', lineNo, text: cleanStmt });
       }
       if (endsBlock) return [stmts, j + 1];
       j++;
@@ -455,6 +463,8 @@ export class PinbinSimulator {
 
     this.displayLines = [];
     this.serial = [];
+    this.lastTouchedRefs = new Set();
+    this.lastTouchedNets = new Set();
     this.env = Object.create(null);
     this.funcs = new Map(this.program.funcs || []);
     this._initBuiltins();
@@ -490,6 +500,35 @@ export class PinbinSimulator {
   _canonPin(val) {
     if (val && typeof val === 'object' && val.__type === 'Pin') return val.pin;
     return normalizePin(val, this.topology.boardFamily);
+  }
+
+  _touchPin(pin) {
+    const p = this._canonPin(pin);
+    const net = this.topology.pinToNet.get(p);
+    if (net) {
+      this.lastTouchedNets.add(net.netId);
+      for (const ref of net.nodes) this.lastTouchedRefs.add(ref);
+      if (this.topology.mcuRef) this.lastTouchedRefs.add(this.topology.mcuRef);
+    }
+  }
+
+  _touchBus(kind) {
+    for (const info of this.topology.pinToNet.values()) {
+      if (info.kind === kind) {
+        this.lastTouchedNets.add(info.netId);
+        for (const ref of info.nodes) this.lastTouchedRefs.add(ref);
+        if (this.topology.mcuRef) this.lastTouchedRefs.add(this.topology.mcuRef);
+      }
+    }
+  }
+
+  _touchDisplays() {
+    for (const w of this.topology.widgets) {
+      if (w.kind === 'display') {
+        this.lastTouchedRefs.add(w.ref);
+        for (const nid of w.netIds || []) this.lastTouchedNets.add(nid);
+      }
+    }
   }
 
   setInput(ref, patch) {
@@ -560,21 +599,36 @@ export class PinbinSimulator {
     }
 
     const widgetStates = this.topology.widgets.map((w) => {
-      const p = w.pins[0] || '';
-      const pwm = p && this.pinPwm.has(p) ? this.pinPwm.get(p) : (p && this.pinDigital.get(p) ? 255 : 0);
-      const dig = p ? (this.pinDigital.has(p) ? this.pinDigital.get(p) : this.readDigitalPin(p)) : 0;
+      const pins = w.pins || [];
+      let pwm = 0;
+      let dig = 0;
+      let freq = 0;
+      let angle = 90;
+      let hasAngle = false;
+      for (const p of pins) {
+        const pPwm = this.pinPwm.has(p) ? this.pinPwm.get(p) : (this.pinDigital.get(p) ? 255 : 0);
+        const pDig = this.pinDigital.has(p) ? this.pinDigital.get(p) : this.readDigitalPin(p);
+        if (pPwm > pwm) pwm = pPwm;
+        if (pDig > dig) dig = pDig;
+        const pFreq = this.pinFreq.get(p) || 0;
+        if (!freq && pFreq > 0) freq = pFreq;
+        if (!hasAngle && this.pinAngle.has(p)) {
+          angle = this.pinAngle.get(p);
+          hasAngle = true;
+        }
+      }
       const inp = this.inputs.get(w.ref) || { pressed: false, on: false, value: 0.5 };
       return {
         ...w,
         digital: dig,
         pwm,
-        freq: p ? this.pinFreq.get(p) || 0 : 0,
-        angle: p && this.pinAngle.has(p) ? this.pinAngle.get(p) : 90,
+        freq,
+        angle,
         input: { ...inp },
         active:
           (w.kind === 'led' && pwm > 0) ||
           (w.kind === 'relay' && dig > 0) ||
-          (w.kind === 'buzzer' && (this.pinFreq.get(p) || 0) > 0) ||
+          (w.kind === 'buzzer' && freq > 0) ||
           (w.kind === 'button' && inp.pressed) ||
           ((w.kind === 'switch' || w.kind === 'digital_sensor') && inp.on),
       };
@@ -585,11 +639,14 @@ export class PinbinSimulator {
       paused: this.paused,
       phase: this.phase,
       currentLine: this.currentLine,
+      stepCount: this.stepCount,
       simMs: Math.round(this.simMs),
       error: this.error,
       adcMax: this.topology.adcMax,
       netStates,
       widgetStates,
+      touchedRefs: [...this.lastTouchedRefs],
+      touchedNets: [...this.lastTouchedNets],
       displayLines: [...this.displayLines],
       serial: [...this.serial],
     };
@@ -737,30 +794,37 @@ export class PinbinSimulator {
     if (target === 'pinMode') {
       const p = this._canonPin(posArgs[0]);
       this.pinModes.set(p, String(posArgs[1] || 'OUTPUT'));
+      this._touchPin(p);
       return undefined;
     }
     if (target === 'digitalWrite') {
+      this._touchPin(posArgs[0]);
       this.writeDigitalPin(posArgs[0], posArgs[1]);
       return undefined;
     }
     if (target === 'digitalRead') {
+      this._touchPin(posArgs[0]);
       return this.readDigitalPin(posArgs[0]);
     }
     if (target === 'analogRead') {
+      this._touchPin(posArgs[0]);
       return this.readAnalogPin(posArgs[0], false);
     }
     if (target === 'analogWrite' || target === 'ledcWrite') {
+      this._touchPin(posArgs[0]);
       this.writePwmPin(posArgs[0], posArgs[1]);
       return undefined;
     }
     if (target === 'tone') {
       const p = this._canonPin(posArgs[0]);
+      this._touchPin(p);
       this.pinFreq.set(p, Math.max(0, Number(posArgs[1]) || 440));
       this.pinDigital.set(p, 1);
       return undefined;
     }
     if (target === 'noTone') {
       const p = this._canonPin(posArgs[0]);
+      this._touchPin(p);
       this.pinFreq.set(p, 0);
       this.pinDigital.set(p, 0);
       return undefined;
@@ -807,8 +871,17 @@ export class PinbinSimulator {
       this.logSerial(posArgs.length ? posArgs[0] : '', false);
       return undefined;
     }
-    if (target === 'Serial.begin' || target === 'Wire.begin' || target === 'SPI.begin') {
+    if (target === 'Serial.begin') {
+      if (this.topology.mcuRef) this.lastTouchedRefs.add(this.topology.mcuRef);
       return undefined;
+    }
+    if (target === 'Wire.begin') {
+      this._touchBus('i2c');
+      return undefined;
+    }
+    if (target === 'SPI.begin' || target === 'SPI' || target === 'machine.SPI') {
+      this._touchBus('spi');
+      return target === 'SPI.begin' ? undefined : { __type: 'SPI' };
     }
 
     // MicroPython constructors
@@ -817,19 +890,23 @@ export class PinbinSimulator {
       const mode = String(posArgs[1] || 'INPUT');
       const pull = String(posArgs[2] || '');
       this.pinModes.set(pin, pull === 'INPUT_PULLUP' ? 'INPUT_PULLUP' : mode);
+      this._touchPin(pin);
       return { __type: 'Pin', pin };
     }
     if (target === 'PWM' || target === 'machine.PWM') {
       const pin = this._canonPin(posArgs[0]);
       this.pinModes.set(pin, 'OUTPUT');
+      this._touchPin(pin);
       return { __type: 'PWM', pin, freq: kwArgs.freq || 1000 };
     }
     if (target === 'ADC' || target === 'machine.ADC') {
       const pin = this._canonPin(posArgs[0]);
       this.pinModes.set(pin, 'INPUT');
+      this._touchPin(pin);
       return { __type: 'ADC', pin };
     }
     if (target === 'I2C' || target === 'SoftI2C' || target === 'machine.I2C') {
+      this._touchBus('i2c');
       return { __type: 'I2C' };
     }
 
@@ -840,6 +917,7 @@ export class PinbinSimulator {
 
       // Display / LCD helpers (display.println, lcd.print, oled.text)
       if (/display|oled|lcd/i.test(objName)) {
+        this._touchDisplays();
         if (meth === 'clearDisplay' || meth === 'clear' || meth === 'fill') {
           this.displayLines = [];
         } else if (meth === 'println' || meth === 'print' || meth === 'text') {
@@ -855,17 +933,20 @@ export class PinbinSimulator {
       // Servo helpers (servo.attach(pin), servo.write(angle))
       if (meth === 'attach') {
         const pin = this._canonPin(posArgs[0]);
+        this._touchPin(pin);
         this.env[objName] = { __type: 'Servo', pin };
         return undefined;
       }
       if (obj?.__type === 'Servo' && meth === 'write') {
         const angle = Math.max(0, Math.min(180, Math.round(Number(posArgs[0]) || 0)));
+        this._touchPin(obj.pin);
         this.pinAngle.set(obj.pin, angle);
         this.writePwmPin(obj.pin, Math.round((angle / 180) * 255));
         return undefined;
       }
 
       if (obj?.__type === 'Pin') {
+        this._touchPin(obj.pin);
         if (meth === 'on' || meth === 'high') { this.writeDigitalPin(obj.pin, 1); return undefined; }
         if (meth === 'off' || meth === 'low') { this.writeDigitalPin(obj.pin, 0); return undefined; }
         if (meth === 'toggle') { this.writeDigitalPin(obj.pin, this.pinDigital.get(obj.pin) ? 0 : 1); return undefined; }
@@ -875,15 +956,18 @@ export class PinbinSimulator {
         }
       }
       if (obj?.__type === 'PWM') {
+        this._touchPin(obj.pin);
         if (meth === 'duty') { this.writePwmPin(obj.pin, Math.round((Number(posArgs[0]) / 1023) * 255)); return undefined; }
         if (meth === 'duty_u16') { this.writePwmPin(obj.pin, Math.round((Number(posArgs[0]) / 65535) * 255)); return undefined; }
         if (meth === 'freq') { this.pinFreq.set(obj.pin, Number(posArgs[0]) || 0); return undefined; }
       }
       if (obj?.__type === 'ADC') {
+        this._touchPin(obj.pin);
         if (meth === 'read') return this.readAnalogPin(obj.pin, false);
         if (meth === 'read_u16') return this.readAnalogPin(obj.pin, true);
       }
       if (obj?.__type === 'I2C' && meth === 'scan') {
+        this._touchBus('i2c');
         const addrs = this.topology.widgets
           .map((w) => w.i2c)
           .filter(Boolean)
@@ -893,7 +977,69 @@ export class PinbinSimulator {
       }
     }
 
+    // User-defined function called inside an expression
+    if (this.funcs.has(target)) {
+      return this._evalUserFuncSync(this.funcs.get(target), posArgs);
+    }
+
     return undefined;
+  }
+
+  _bindCallParams(fn, argVals) {
+    const saved = [];
+    for (let idx = 0; idx < (fn.params || []).length; idx++) {
+      const pname = fn.params[idx];
+      if (!pname) continue;
+      saved.push([pname, Object.prototype.hasOwnProperty.call(this.env, pname), this.env[pname]]);
+      this.env[pname] = argVals[idx];
+    }
+    return saved;
+  }
+
+  _restoreCallParams(saved) {
+    for (const [pname, hadPrev, prevVal] of saved || []) {
+      if (hadPrev) this.env[pname] = prevVal;
+      else delete this.env[pname];
+    }
+  }
+
+  _evalUserFuncSync(fn, argVals) {
+    if ((this._syncDepth || 0) >= 8) return undefined;
+    this._syncDepth = (this._syncDepth || 0) + 1;
+    const saved = this._bindCallParams(fn, argVals);
+    let retVal = undefined;
+    const execList = (stmts, budget) => {
+      for (const st of stmts) {
+        if (budget.steps++ > 64) return false;
+        if (st.type === 'return') {
+          retVal = st.expr ? this.evalExpr(st.expr) : undefined;
+          return true;
+        }
+        if (st.type === 'stmt') {
+          this.execSimpleStmt(st.text);
+        } else if (st.type === 'if') {
+          let matched = false;
+          for (const br of st.branches) {
+            if (this.evalExpr(br.cond)) {
+              matched = true;
+              if (execList(br.body, budget)) return true;
+              break;
+            }
+          }
+          if (!matched && st.elseBody?.length) {
+            if (execList(st.elseBody, budget)) return true;
+          }
+        }
+      }
+      return false;
+    };
+    try {
+      execList(fn.body || [], { steps: 0 });
+    } finally {
+      this._restoreCallParams(saved);
+      this._syncDepth--;
+    }
+    return retVal;
   }
 
   execSimpleStmt(text) {
@@ -986,6 +1132,8 @@ export class PinbinSimulator {
             frame.idx = 0;
             continue;
           }
+        } else if (frame.kind === 'call') {
+          this._restoreCallParams(frame.savedParams);
         }
         this.stack.pop();
         continue;
@@ -994,10 +1142,34 @@ export class PinbinSimulator {
       const st = frame.stmts[frame.idx++];
       this.currentLine = st.lineNo;
       this.stepCount++;
+      this.lastTouchedRefs.clear();
+      this.lastTouchedNets.clear();
 
       try {
         if (st.type === 'stmt') {
+          const directCall = st.text.trim().match(/^([A-Za-z_]\w*)\s*\((.*)\)$/);
+          if (directCall && this.funcs.has(directCall[1])) {
+            const callDepth = this.stack.filter((f) => f.kind === 'call').length;
+            if (callDepth < 16) {
+              const fn = this.funcs.get(directCall[1]);
+              const argVals = splitTopLevel(directCall[2], ',').map((a) => this.evalExpr(a));
+              const savedParams = this._bindCallParams(fn, argVals);
+              this.stack.push({ stmts: fn.body || [], idx: 0, kind: 'call', savedParams });
+              return true;
+            }
+          }
           this.execSimpleStmt(st.text);
+          return true;
+        }
+        if (st.type === 'return') {
+          if (st.expr) this.evalExpr(st.expr);
+          while (this.stack.length) {
+            const popped = this.stack.pop();
+            if (popped.kind === 'call') {
+              this._restoreCallParams(popped.savedParams);
+              break;
+            }
+          }
           return true;
         }
         if (st.type === 'if') {
