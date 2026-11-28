@@ -46,10 +46,11 @@ import {
   updateCodeLivePanels,
 } from './views/project-code.js';
 import {
-  isBuildModeActive,
   getBuildState,
-  syncBuildUiInPlace,
+  syncBuildStageInPlace,
+  selectBuildNetFromMap,
   toggleBuildFlag,
+  toggleBuildGroundItem,
   toggleNetWired,
 } from './views/project-build.js';
 import {
@@ -84,10 +85,11 @@ import { handleSettingsClicks } from './events/settings-clicks.js';
 
 const PROJ_TAB_FROM_URL = {
   map: 'map',
-  'one-part': 'focus',
-  focus: 'focus',
-  lines: 'metro',
-  metro: 'metro',
+  'one-part': 'map',
+  focus: 'map',
+  build: 'build',
+  lines: 'map',
+  metro: 'map',
   parts: 'list',
   list: 'list',
   code: 'code',
@@ -95,8 +97,8 @@ const PROJ_TAB_FROM_URL = {
 };
 const PROJ_TAB_TO_URL = {
   map: 'map',
-  focus: 'one-part',
-  metro: 'lines',
+  'one-part': 'one-part',
+  build: 'build',
   list: 'parts',
   code: 'code',
   notes: 'notes',
@@ -136,6 +138,11 @@ function route() {
         r = `p-${pid}`;
         if (segs[2] && PROJ_TAB_FROM_URL[segs[2]]) {
           state.projView[pid] = PROJ_TAB_FROM_URL[segs[2]];
+          if (segs[2] === 'one-part' || segs[2] === 'focus') {
+            state.mapMode[pid] = 'one-part';
+          } else if (segs[2] === 'map') {
+            state.mapMode[pid] = 'diagram';
+          }
         } else if (!segs[2]) {
           state.projView[pid] = 'map';
         }
@@ -311,17 +318,24 @@ function updateFloatingInspector(swapAnim = false) {
 // Update Project Detail inspector & map focus in place without rebuilding the SVG map
 function updateProjectSelection(pid, swapAnim = false) {
   const proj = projectById(pid);
+  if (!proj) return false;
+
+  const inBuild = Boolean(document.getElementById('build-workbench'));
+  if (inBuild) {
+    if (state.sel && state.sel.startsWith('net:')) {
+      selectBuildNetFromMap(pid, state.sel.slice(4));
+    }
+    applyMapFocus(pid);
+    syncBuildStageInPlace(pid, applyMapFocus);
+    return true;
+  }
+
   const aside = document.getElementById('insp');
-  if (!proj || !aside) return false;
+  if (!aside) return false;
 
   applyMapFocus(pid);
   if (document.getElementById('code-editor')) {
     updateCodeLivePanels(proj);
-  }
-  const inBuild = isBuildModeActive(pid) && Boolean(document.getElementById('build-panel-slot'));
-  if (inBuild && state.sel && state.sel.startsWith('net:')) {
-    getBuildState(pid).netId = state.sel.slice(4);
-    syncBuildUiInPlace(pid);
   }
   document.querySelectorAll('.lrow[data-sel]').forEach((el) => {
     el.classList.toggle('sel', Boolean(state.sel) && el.dataset.sel === state.sel);
@@ -331,7 +345,7 @@ function updateProjectSelection(pid, swapAnim = false) {
     state.sel && (state.sel.startsWith('node:') || state.sel.startsWith('net:') || state.sel.startsWith('warn:'))
   );
   const inCodeView = Boolean(document.getElementById('code-editor'));
-  aside.classList.toggle('open', hasSel && !inCodeView && !inBuild);
+  aside.classList.toggle('open', hasSel && !inCodeView);
   aside.classList.remove('scrolled', 'dragging');
   aside.style.transform = '';
   aside.style.transition = '';
@@ -1119,6 +1133,7 @@ document.addEventListener('click', (e) => {
     !tgt.closest('[data-sel]') &&
     !tgt.closest('.zoom') &&
     !tgt.closest('#code-selbar-slot') &&
+    !tgt.closest('.map-floatbar') &&
     state.sel
   ) {
     const r = route();
@@ -1429,7 +1444,8 @@ document.addEventListener('change', (e) => {
     if (isGuest()) return;
     const [pid, nid] = e.target.dataset.wireCheck.split('|');
     toggleNetWired(pid, nid, e.target.checked, render, (p) => {
-      if (!updateProjectSelection(p, false)) applyMapFocus(p);
+      if (document.getElementById('build-workbench')) applyMapFocus(p);
+      else if (!updateProjectSelection(p, false)) applyMapFocus(p);
     });
     return;
   }
@@ -1439,7 +1455,12 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.matches('input[data-build-flag]')) {
     const [pid, flagKey] = e.target.dataset.buildFlag.split('|');
-    toggleBuildFlag(pid, flagKey, e.target.checked, render);
+    toggleBuildFlag(pid, flagKey, e.target.checked, render, applyMapFocus);
+    return;
+  }
+  if (e.target.matches('input[data-build-gnd]')) {
+    const [pid, idxStr] = e.target.dataset.buildGnd.split('|');
+    toggleBuildGroundItem(pid, Number(idxStr), e.target.checked, render, applyMapFocus);
     return;
   }
   if (e.target.matches('input[data-ship]')) {

@@ -3,6 +3,7 @@ import { isGuest, state, projectById, toast } from '../state.js';
 import {
   findMcuRef,
   applyMapFocus,
+  initMapViewport,
   zoomMapViewport,
   toggleProjectArchive,
 } from '../views/projects.js';
@@ -27,36 +28,60 @@ import {
   updateCodeLivePanels,
 } from '../views/project-code.js';
 import {
-  toggleBuildMode,
+  setBuildPhase,
+  advanceBuildPhase,
+  toggleBuildMap,
   selectBuildStep,
   stepBuildWire,
   toggleNetWired,
   resetBuildProgress,
+  syncBuildStageInPlace,
 } from '../views/project-build.js';
 import { exportProjectMap } from '../map-export.js';
 import { exportBuildSteps } from '../build-export.js';
 
 export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, updateProjectSelection, setMenuOpen }) {
   // Stop checkbox clicks from triggering parent row / warn inspector clicks (change event handles toggle)
-  if (tgt.matches('input[data-done], input[data-wire-check], input[data-map-export-steps], input[data-build-flag]')) {
+  if (tgt.matches('input[data-done], input[data-wire-check], input[data-map-export-steps], input[data-build-flag], input[data-build-gnd]')) {
     e.stopPropagation();
     return true;
   }
 
-  // Physical build checklist actions
+  // Physical build workbench actions
   const syncProject = (pid) => {
     if (!updateProjectSelection || !updateProjectSelection(pid, false)) applyMapFocus(pid);
   };
-  const buildToggle = tgt.closest('[data-build-toggle]');
-  if (buildToggle) {
-    if (isGuest()) return true;
-    toggleBuildMode(buildToggle.dataset.buildToggle, render, syncProject);
+  const buildPhase = tgt.closest('[data-build-phase]');
+  if (buildPhase) {
+    const [pid, phaseKey] = buildPhase.dataset.buildPhase.split('|');
+    setBuildPhase(pid, phaseKey, render, applyMapFocus);
+    return true;
+  }
+  const buildAdv = tgt.closest('[data-build-advance]');
+  if (buildAdv) {
+    const [pid, phaseKey] = buildAdv.dataset.buildAdvance.split('|');
+    advanceBuildPhase(pid, phaseKey, render, applyMapFocus);
+    return true;
+  }
+  const buildMapTog = tgt.closest('[data-build-map-toggle]');
+  if (buildMapTog) {
+    toggleBuildMap(buildMapTog.dataset.buildMapToggle, render, initMapViewport, applyMapFocus);
+    return true;
+  }
+  if (tgt.closest('[data-build-clear-sel]')) {
+    const r = route();
+    const pid = r.startsWith('p-') ? r.slice(2) : null;
+    state.sel = null;
+    if (pid) {
+      applyMapFocus(pid);
+      syncBuildStageInPlace(pid, applyMapFocus);
+    }
     return true;
   }
   const buildStep = tgt.closest('[data-build-step]');
   if (buildStep) {
     const [pid, delta] = buildStep.dataset.buildStep.split('|');
-    stepBuildWire(pid, Number(delta), render, syncProject);
+    stepBuildWire(pid, Number(delta), render, applyMapFocus);
     return true;
   }
   const buildMark = tgt.closest('[data-build-mark]');
@@ -66,7 +91,7 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
     const proj = projectById(pid);
     const net = (proj?.nets || []).find((n) => n.id === nid);
     if (net) {
-      toggleNetWired(pid, nid, !net.wired, render, syncProject, { advance: !net.wired });
+      toggleNetWired(pid, nid, !net.wired, render, applyMapFocus, { advance: !net.wired });
     }
     return true;
   }
@@ -75,13 +100,25 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
     if (tgt.closest('.brow-chk')) return true;
     const r = route();
     const pid = r.startsWith('p-') ? r.slice(2) : null;
-    if (pid) selectBuildStep(pid, buildPick.dataset.buildPick, render, syncProject);
+    if (pid) selectBuildStep(pid, buildPick.dataset.buildPick, render, applyMapFocus);
     return true;
   }
   const buildReset = tgt.closest('[data-build-reset]');
   if (buildReset) {
     if (isGuest() || buildReset.disabled) return true;
-    resetBuildProgress(buildReset.dataset.buildReset, render, syncProject);
+    resetBuildProgress(buildReset.dataset.buildReset, render, applyMapFocus);
+    return true;
+  }
+  const mapModeBtn = tgt.closest('[data-map-mode]');
+  if (mapModeBtn) {
+    const r = route();
+    const pid = r.startsWith('p-') ? r.slice(2) : null;
+    if (pid) {
+      const mode = mapModeBtn.dataset.mapMode;
+      state.mapMode[pid] = mode;
+      syncProjectTabUrl(pid, mode === 'one-part' ? 'one-part' : 'map');
+      render();
+    }
     return true;
   }
 
@@ -109,8 +146,11 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
     const r = route();
     const pid = r.startsWith('p-') ? r.slice(2) : null;
     if (pid) {
-      state.projView[pid] = viewBtn.dataset.view;
-      syncProjectTabUrl(pid, viewBtn.dataset.view);
+      const nextView = viewBtn.dataset.view;
+      state.projView[pid] = nextView;
+      state.sel = null;
+      const urlKey = nextView === 'map' && state.mapMode[pid] === 'one-part' ? 'one-part' : nextView;
+      syncProjectTabUrl(pid, urlKey);
       render();
     }
     return true;
@@ -244,7 +284,8 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
       const curRef = state.focusRef[pid] || (proj ? findMcuRef(proj) : null);
       if (focBtn.dataset.viewTo) {
         state.projView[pid] = focBtn.dataset.viewTo;
-        syncProjectTabUrl(pid, focBtn.dataset.viewTo);
+        if (focBtn.dataset.mapModeTo) state.mapMode[pid] = focBtn.dataset.mapModeTo;
+        syncProjectTabUrl(pid, focBtn.dataset.mapModeTo === 'one-part' ? 'one-part' : focBtn.dataset.viewTo);
         state.trail[pid] = [];
         state.sel = null;
       } else {

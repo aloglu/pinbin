@@ -1,4 +1,4 @@
-// Projects list, Project detail (Map / One part / Lines / Parts / Notes), and Project Inspector.
+// Projects list, Project detail (Map / Build / Parts / Code / Notes), and Project Inspector.
 import { api } from '../api.js';
 import {
   state,
@@ -28,7 +28,7 @@ import {
 } from '../rules.js';
 import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
-import { isBuildModeActive, wiredProgressOfProject, renderBuildChecklist } from './project-build.js';
+import { wiredProgressOfProject, renderProjectBuildView, initBuildTabSelection } from './project-build.js';
 
 const STATUS_META = {
   danger: ['var(--danger)', 'Wiring problem'],
@@ -733,7 +733,7 @@ export function initMapViewport(pid) {
   let pinchPrev = null;
 
   wrap.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.zoom, #code-selbar-slot')) return;
+    if (e.target.closest('.zoom, #code-selbar-slot, .map-floatbar')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) {
@@ -818,7 +818,7 @@ export function initMapViewport(pid) {
   wrap.addEventListener(
     'wheel',
     (e) => {
-      if (e.target.closest('#code-selbar-slot')) return;
+      if (e.target.closest('#code-selbar-slot, .map-floatbar')) return;
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = wrap.getBoundingClientRect();
@@ -830,7 +830,7 @@ export function initMapViewport(pid) {
 
   // Double-click empty canvas to zoom in (or reset to Fit if already zoomed in)
   wrap.addEventListener('dblclick', (e) => {
-    if (e.target.closest('.zoom, #code-selbar-slot, [data-sel]')) return;
+    if (e.target.closest('.zoom, #code-selbar-slot, .map-floatbar, [data-sel]')) return;
     if (mapCam.scale > mapCam.fitScale * 1.75) {
       zoomMapViewport('fit');
     } else {
@@ -1028,82 +1028,6 @@ function renderFocusView(proj) {
           )}">Add wiring</a> or switch to the <b>Parts</b> tab to see every part in this project.</p>`
     }
   </div>`;
-}
-
-/* =========================================================== Metro (Lines) view */
-function renderMetroView(proj) {
-  const guest = isGuest();
-  const nets = proj.nets || [];
-  if (!nets.length) {
-    return `<div class="map-empty">
-      <p>${
-        guest
-          ? 'No wiring lines yet.'
-          : 'No wiring lines yet. Add connections in <b>Edit project</b>, or ask your assistant to write the wiring list.'
-      }</p>
-      ${guest ? '' : `<a class="btn" href="${projectHref(proj, 'edit')}">Edit wiring</a>`}
-    </div>`;
-  }
-  const ws = warningsOfProject(proj);
-  const mcuRef = findMcuRef(proj);
-
-  return `<div class="metro">${nets
-    .map((n, i) => {
-      const stops = [];
-      (n.conns || []).forEach(([r, pin]) => {
-        const last = stops[stops.length - 1];
-        if (last && last.r === r) last.pins.push(pin || '');
-        else stops.push({ r, pins: pin ? [pin] : [] });
-      });
-      if (n.kind !== 'bat' && mcuRef) {
-        stops.sort((a, b) => (a.r === mcuRef ? -1 : b.r === mcuRef ? 1 : 0));
-      }
-      const nw = ws.filter((w) => (w.on.nets || []).includes(n.id));
-      const kindLabel = n.rail
-        ? `${n.rail} V`
-        : n.kind === 'bat'
-        ? '3.0–4.2 V'
-        : n.kind === 'sig'
-        ? ''
-        : String(n.kind || '').toUpperCase();
-
-      return `<div class="line" style="--c:var(--${esc(n.kind || 'sig')});animation-delay:${i * 40}ms">
-        <div class="hd">
-          <b><i style="background:var(--${esc(n.kind || 'sig')})"></i>${esc(n.name)}</b>
-          <span class="faint mono">${esc(kindLabel)}</span>
-        </div>
-        <div class="stops">${stops
-          .map((s, j) => {
-            const x = resolveProjectItem(proj, s.r);
-            if (!x) return '';
-            const sw = ws.filter((w) => (w.on.nodes || []).includes(s.r) && !(w.on.nets || []).length);
-            return `<div class="stop ${j === 0 || j === stops.length - 1 ? 'term' : ''} ${
-              x.owned ? '' : 'buy'
-            }" data-sel="node:${esc(s.r)}" role="button" tabindex="0"><b>${esc(x.displayName)}</b>${
-              s.pins.length ? `<span class="pinl">${esc(s.pins.join(' → '))}</span>` : ''
-            }${
-              sw.length
-                ? `<span class="sevs">${sw
-                    .map((w) => {
-                      const d = w.src === 'assistant' && w.is_done;
-                      return `<span class="sev ${d ? 'done' : esc(w.sev)}">${sevGlyph(w.sev, d)}</span>`;
-                    })
-                    .join('')}</span>`
-                : ''
-            }</div>`;
-          })
-          .join('')}</div>
-        ${nw
-          .map((w) => {
-            const d = w.src === 'assistant' && w.is_done;
-            return `<div class="fwarn" data-sel="warn:${esc(w.id)}" role="button" tabindex="0"><span class="sev ${
-              d ? 'done' : esc(w.sev)
-            }">${sevGlyph(w.sev, d)}</span><b>${w.t}</b></div>`;
-          })
-          .join('')}
-      </div>`;
-    })
-    .join('')}</div>`;
 }
 
 /* =========================================================== Parts list view */
@@ -1327,7 +1251,7 @@ export function renderProjectInspector(proj) {
       ${nw.length ? `<div class="sec"><span class="k">warnings and checks</span>${nw.map((w) => warnBlock(proj, w)).join('')}</div>` : ''}
       <div class="sec" style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn" type="button" data-act="clear">← Whole project</button>
-        ${nets.length ? `<button class="btn" type="button" data-focus="${esc(id)}" data-view-to="focus">Show its connections</button>` : ''}
+        ${nets.length ? `<button class="btn" type="button" data-focus="${esc(id)}" data-view-to="map" data-map-mode-to="one-part">Show its connections</button>` : ''}
         ${
           x.part_id && !guest
             ? `<a class="btn quiet" href="${appHref(`/parts/${encodeURIComponent(x.part_id)}/edit`)}">Edit part</a>`
@@ -1420,72 +1344,82 @@ export function renderProjectDetailView(pid) {
   }
 
   const hasNets = (proj.nets || []).length > 0;
-  const def = hasNets ? (isPhone() ? 'focus' : 'map') : 'list';
-  const v = state.projView[pid] || def;
+  const def = hasNets ? 'map' : 'list';
+  let v = state.projView[pid] || def;
+  if (v === 'focus') {
+    v = 'map';
+    state.projView[pid] = 'map';
+    state.mapMode[pid] = 'one-part';
+  } else if (v === 'metro') {
+    v = 'map';
+    state.projView[pid] = 'map';
+  }
+  const mapMode = state.mapMode[pid] || (isPhone() ? 'one-part' : 'diagram');
   const ws = warningsOfProject(proj);
   const checks = ws.filter((w) => w.sev !== 'ok');
   const doneN = checks.filter((w) => w.src === 'assistant' && w.is_done).length;
   const items = proj.items || [];
   const ownedCount = items.filter((x) => x.part_id).length;
+  const { done: wiredDone, total: wiredTotal } = wiredProgressOfProject(proj);
 
   const tabs = [
-    ['map', 'Map'],
-    ['focus', 'One part'],
-    ['metro', 'Lines'],
-    ['list', 'Parts'],
-    ['code', 'Code'],
-    ['notes', 'Notes'],
+    ['map', 'Map', ''],
+    ['build', 'Build', hasNets && wiredDone > 0 ? `${wiredDone}/${wiredTotal}` : ''],
+    ['list', 'Parts', ''],
+    ['code', 'Code', ''],
+    ['notes', 'Notes', ''],
   ];
 
-  const buildOn = v === 'map' && hasNets && isBuildModeActive(pid);
   let body = '';
   if (v === 'map') {
     if (hasNets) {
-      const dlIcon = sv('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>');
-      const chevIcon = sv('<path d="m6 9 6 6 6-6"/>');
-      const { done: wiredDone, total: wiredTotal } = wiredProgressOfProject(proj);
-      const buildLabel = wiredDone > 0 ? `Build ${wiredDone}/${wiredTotal}` : 'Build';
-      const mapExpOpen = state.menu === 'map-export';
-      body = `<div class="mapwrap${buildOn ? ' build-on' : ''}" id="mapwrap">
-          <div class="zoom">
-            <button class="btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
-            <button class="btn" type="button" data-zoom="fit" title="Reset view to fit">Fit</button>
-            <button class="btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
-            <span class="mapsep" aria-hidden="true"></span>
-            <div class="mn">
-              <button class="btn mnb" type="button" data-menu="map-export" aria-expanded="${mapExpOpen}" title="Export wiring map as PNG or PDF">${dlIcon}<span>Export</span>${chevIcon}</button>
-              <div class="mnp mnp-exp" ${mapExpOpen ? '' : 'hidden'}>
-                <label class="mnp-chk">
-                  <input class="tick" type="checkbox" data-map-export-steps ${state.mapExportSteps ? 'checked' : ''}>
-                  <span>Include build steps</span>
-                </label>
-                <button type="button" data-map-export="png">${dlIcon}<span>Download PNG</span></button>
-                <button type="button" data-map-export="pdf">${dlIcon}<span>Download PDF</span></button>
+      const modeSwitch = `<div class="map-bar">
+        <div class="tabs" role="group" aria-label="Map view">
+          <button type="button" data-map-mode="diagram" aria-pressed="${mapMode === 'diagram'}">Full map</button>
+          <button type="button" data-map-mode="one-part" aria-pressed="${mapMode === 'one-part'}">One part</button>
+        </div>
+      </div>`;
+
+      if (mapMode === 'one-part') {
+        body = `${modeSwitch}${renderFocusView(proj)}`;
+      } else {
+        const dlIcon = sv('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>');
+        const chevIcon = sv('<path d="m6 9 6 6 6-6"/>');
+        const mapExpOpen = state.menu === 'map-export';
+        body = `${modeSwitch}<div class="mapwrap" id="mapwrap">
+            <div class="zoom">
+              <button class="btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
+              <button class="btn" type="button" data-zoom="fit" title="Reset view to fit">Fit</button>
+              <button class="btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+              <span class="mapsep" aria-hidden="true"></span>
+              <div class="mn">
+                <button class="btn mnb" type="button" data-menu="map-export" aria-expanded="${mapExpOpen}" title="Export wiring map as PNG or PDF">${dlIcon}<span>Export</span>${chevIcon}</button>
+                <div class="mnp mnp-exp" ${mapExpOpen ? '' : 'hidden'}>
+                  <label class="mnp-chk">
+                    <input class="tick" type="checkbox" data-map-export-steps ${state.mapExportSteps ? 'checked' : ''}>
+                    <span>Include build steps</span>
+                  </label>
+                  <button type="button" data-map-export="png">${dlIcon}<span>Download PNG</span></button>
+                  <button type="button" data-map-export="pdf">${dlIcon}<span>Download PDF</span></button>
+                </div>
               </div>
             </div>
-            ${
-              guest
-                ? ''
-                : `<span class="mapsep" aria-hidden="true"></span>
-            <button class="btn ${buildOn ? 'ink' : ''}" type="button" data-build-toggle="${esc(pid)}" aria-pressed="${buildOn}" title="Step through wires one by one while wiring on your desk">${esc(buildLabel)}</button>`
-            }
+            <div class="mapstage" id="mapstage">${renderMapSvg(proj)}</div>
+            <div class="maphint" aria-hidden="true">Drag to pan · Ctrl+scroll to zoom</div>
           </div>
-          <div class="mapstage" id="mapstage">${renderMapSvg(proj)}</div>
-          <div class="maphint" aria-hidden="true">Drag to pan · Ctrl+scroll to zoom</div>
-        </div>
-        <div id="build-panel-slot">${buildOn ? renderBuildChecklist(proj) : ''}</div>
-        <div class="legend">
-          <span><i style="background:var(--bat)"></i>battery</span>
-          <span><i style="background:var(--v5)"></i>5 V</span>
-          <span><i style="background:var(--v33)"></i>3.3 V</span>
-          <span><i style="background:var(--i2c)"></i>I2C</span>
-          <span><i style="background:var(--spi)"></i>SPI</span>
-          <span><i style="background:var(--sig)"></i>signal</span>
-          <span><span class="sev danger">!</span>can damage parts</span>
-          <span><span class="sev check">?</span>check first</span>
-          <span><span class="sev ok">✓</span>works together</span>
-          <span class="faint">solid: owned · dashed: to buy · GND not drawn · logical diagram (see Bench for physical pinout)</span>
-        </div>`;
+          <div class="legend">
+            <span><i style="background:var(--bat)"></i>battery</span>
+            <span><i style="background:var(--v5)"></i>5 V</span>
+            <span><i style="background:var(--v33)"></i>3.3 V</span>
+            <span><i style="background:var(--i2c)"></i>I2C</span>
+            <span><i style="background:var(--spi)"></i>SPI</span>
+            <span><i style="background:var(--sig)"></i>signal</span>
+            <span><span class="sev danger">!</span>can damage parts</span>
+            <span><span class="sev check">?</span>check first</span>
+            <span><span class="sev ok">✓</span>works together</span>
+            <span class="faint">solid: owned · dashed: to buy · GND not drawn · logical diagram (see Bench for physical pinout)</span>
+          </div>`;
+      }
     } else {
       body = `<div class="map-empty">
         <p>${
@@ -1499,10 +1433,9 @@ export function renderProjectDetailView(pid) {
         </div>
       </div>`;
     }
-  } else if (v === 'focus') {
-    body = renderFocusView(proj);
-  } else if (v === 'metro') {
-    body = renderMetroView(proj);
+  } else if (v === 'build') {
+    initBuildTabSelection(proj);
+    body = renderProjectBuildView(proj, renderMapSvg);
   } else if (v === 'list') {
     body = renderPartsListView(proj);
   } else if (v === 'code') {
@@ -1514,7 +1447,7 @@ export function renderProjectDetailView(pid) {
   }
 
   const mats = items.filter((x) => x.role === 'material');
-  if ((v === 'map' || v === 'focus') && mats.length) {
+  if (v === 'map' && mats.length) {
     body += `<div class="tray">
       <span class="k">also on the bench</span>
       ${mats
@@ -1533,8 +1466,9 @@ export function renderProjectDetailView(pid) {
     state.sel && (state.sel.startsWith('node:') || state.sel.startsWith('net:') || state.sel.startsWith('warn:'))
   );
   const pwr = computePowerBudget(proj);
+  const fullWidthTab = v === 'build';
 
-  return `<div class="screen">
+  return `<div class="screen${fullWidthTab ? ' full' : ''}">
     <div class="work">
       <div class="projhead">
         <a class="eback pback" href="${appHref('/projects')}">← Projects</a>
@@ -1587,15 +1521,21 @@ export function renderProjectDetailView(pid) {
       <div class="cattabs" role="group" aria-label="View">
         ${tabs
           .map(
-            ([k, label]) =>
-              `<button type="button" data-view="${k}" aria-pressed="${v === k}">${esc(label)}</button>`
+            ([k, label, badge]) =>
+              `<button type="button" data-view="${k}" aria-pressed="${v === k}">${esc(label)}${
+                badge ? `<span class="fc">${esc(badge)}</span>` : ''
+              }</button>`
           )
           .join('')}
       </div>
 
       ${body}
     </div>
-    <aside class="insp ${hasSel && v !== 'code' && !buildOn ? 'open' : ''}" id="insp" aria-label="Project details">${renderProjectInspector(proj)}</aside>
+    ${
+      fullWidthTab
+        ? ''
+        : `<aside class="insp ${hasSel && v !== 'code' ? 'open' : ''}" id="insp" aria-label="Project details">${renderProjectInspector(proj)}</aside>`
+    }
   </div>`;
 }
 

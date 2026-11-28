@@ -475,10 +475,33 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.ok(afterStep.simCur, `[${profile.name}] Simulator Step should highlight current line in gutter`);
   assert.equal(afterStep.afterResetExplain, '', `[${profile.name}] Simulator Reset should clear learning bar`);
 
-  // 4b. Project Map Export menu + Physical Build Checklist mode & exports (desktop + mobile portrait + landscape)
+  // 4b. Project tabs (5 tabs), Map Full map / One part switch, and Map Export menu
   const mapPath = `${projectHref.replace(/\/+$/, '')}/map`;
   await openRoute(cdp, mapPath, '#mapwrap');
   await assertNoHorizontalOverflow(cdp, `${profile.name}/map`);
+
+  const tabAndSwitchCheck = await cdp.evaluate(`
+    const tabs = [...document.querySelectorAll('.cattabs [data-view]')].map((b) => b.dataset.view);
+    const hasSwitch = Boolean(document.querySelector('[data-map-mode="diagram"]') && document.querySelector('[data-map-mode="one-part"]'));
+    let onePartOk = false;
+    let backToDiagramOk = false;
+    if (hasSwitch) {
+      document.querySelector('[data-map-mode="one-part"]').click();
+      onePartOk = Boolean(document.querySelector('.fview')) && document.documentElement.scrollWidth <= window.innerWidth + 1;
+      document.querySelector('[data-map-mode="diagram"]').click();
+      backToDiagramOk = Boolean(document.querySelector('#mapwrap'));
+    }
+    return { tabs, hasSwitch, onePartOk, backToDiagramOk };
+  `);
+  assert.deepEqual(
+    tabAndSwitchCheck.tabs,
+    ['map', 'build', 'list', 'code', 'notes'],
+    `[${profile.name}] Project tabs should be Map, Build, Parts, Code, Notes`
+  );
+  if (tabAndSwitchCheck.hasSwitch) {
+    assert.ok(tabAndSwitchCheck.onePartOk, `[${profile.name}] Switching Map to One part should render .fview without overflow`);
+    assert.ok(tabAndSwitchCheck.backToDiagramOk, `[${profile.name}] Switching Map back to Full map should render #mapwrap`);
+  }
 
   const exportCheck = await cdp.evaluate(`
     // Intercept blob URLs so exports don't trigger disk downloads while letting us inspect exact blobs
@@ -511,15 +534,6 @@ async function runProfileSuite(cdp, profile, errors) {
 
       // Export combined Map + Build steps PDF (expect 2-page PDF)
       mapMenu.querySelector('[data-map-export="pdf"]').click();
-      const waitBlob = async (count) => {
-        const deadline = Date.now() + 6000;
-        while (Date.now() < deadline) {
-          if (captured.length >= count) return;
-          await new Promise((r) => setTimeout(r, 40));
-        }
-      };
-      await waitBlob(2); // 1 SVG blob + 1 PDF blob (or 2 SVG blobs + 1 PDF blob)
-      // Wait briefly until a PDF blob lands
       const deadlinePdf = Date.now() + 6000;
       while (Date.now() < deadlinePdf && !captured.some((b) => b.type === 'application/pdf')) {
         await new Promise((r) => setTimeout(r, 40));
@@ -555,6 +569,11 @@ async function runProfileSuite(cdp, profile, errors) {
     assert.ok(exportCheck.mapPdfTwoPages, `[${profile.name}] Map PDF with Include build steps should produce a 2-page PDF`);
   }
 
+  // 4c. Dedicated 6-phase Build tab (sticky Map on desktop, toggleable Map on mobile, one phase at a time, exports)
+  const buildPath = `${projectHref.replace(/\/+$/, '')}/build`;
+  await openRoute(cdp, buildPath, '#build-workbench, .map-empty');
+  await assertNoHorizontalOverflow(cdp, `${profile.name}/build`);
+
   const buildCheck = await cdp.evaluate(`
     const captured = [];
     const origCreate = URL.createObjectURL.bind(URL);
@@ -568,25 +587,50 @@ async function runProfileSuite(cdp, profile, errors) {
       return origClick.apply(this, arguments);
     };
     try {
-      const toggleBtn = document.querySelector('[data-build-toggle]');
-      if (!toggleBtn) return { hasBuild: false };
-      toggleBtn.click();
-      const wrapOn = document.querySelector('#mapwrap')?.classList.contains('build-on') || false;
-      const panel = document.querySelector('#build-panel');
-      const inspOpen = document.querySelector('#insp')?.classList.contains('open') || false;
+      const root = document.querySelector('#build-workbench');
+      if (!root) return { hasBuild: false };
+
+      const hasAside = Boolean(document.querySelector('#insp'));
+      const pillCount = document.querySelectorAll('.bpill').length;
+      const startPhaseText = document.querySelector('.bstage .bphase-badge')?.textContent || '';
+
+      // Check desktop sticky split vs mobile map toggle
+      const mapPane = document.querySelector('#build-map-pane');
+      const mapVisibleInitially = getComputedStyle(mapPane).display !== 'none';
+      const mapTogBtn = document.querySelector('[data-build-map-toggle]');
+      const mapTogVisible = mapTogBtn ? getComputedStyle(mapTogBtn.parentElement).display !== 'none' : false;
+      let mobileMapExpanded = false;
+      if (mapTogVisible) {
+        mapTogBtn.click();
+        mobileMapExpanded = getComputedStyle(mapPane).display !== 'none' && mapPane.getBoundingClientRect().height > 150;
+      }
+
+      // Advance Phase 1 (Prep) -> Phase 2 (Ground) -> Phase 3 (Signals)
+      document.querySelector('[data-build-advance]')?.click();
+      const phase2Text = document.querySelector('.bstage .bphase-badge')?.textContent || '';
+      const phase2HasGnd = Boolean(document.querySelector('.bgnd-cards, .bstep'));
+
+      document.querySelector('[data-build-phase$="|signals"]')?.click();
+      const phase3Text = document.querySelector('.bstage .bphase-badge')?.textContent || '';
+
+      // Mark first signal wire as wired
       const markBtn = document.querySelector('[data-build-mark]');
       const markNetId = markBtn ? markBtn.dataset.buildMark.split('|')[1] : '';
       if (markBtn) markBtn.click();
       const wiredInSvg = markNetId
         ? Boolean(document.querySelector(\`#map [data-sel="net:\${CSS.escape(markNetId)}"].wired\`))
         : false;
-      const titleAfter = document.querySelector('.bcheck-title b')?.textContent || '';
-      const firstPhaseBadge = document.querySelector('.bphase-badge')?.textContent || '';
-      const hasPrepBox = Boolean(document.querySelector('.bphase-box'));
-      const hasPrePower = Boolean(document.querySelector('.bprepower'));
+      const titleAfter = document.querySelector('.bhead-prog b')?.textContent || '';
+
+      // Check Phase 5 (Checks) & Phase 6 (Power safety stop banner when earlier phases incomplete)
+      document.querySelector('[data-build-phase$="|checks"]')?.click();
+      const phase5HasReminders = document.querySelectorAll('.brem-list .bwarn').length > 0;
+      document.querySelector('[data-build-phase$="|power"]')?.click();
+      const phase6HasGuard = Boolean(document.querySelector('.bstop-guard'));
+
       const scrollOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
 
-      // Test Build checklist Export menu (PNG, PDF, Markdown)
+      // Test Build Export menu (PNG, PDF, Markdown)
       const bExpBtn = document.querySelector('[data-menu="build-export"]');
       bExpBtn.click();
       const bMenu = bExpBtn.closest('.mn').querySelector('.mnp');
@@ -601,20 +645,24 @@ async function runProfileSuite(cdp, profile, errors) {
       const mdBlob = captured.find((b) => b.type.startsWith('text/markdown'));
       const mdText = mdBlob ? await mdBlob.text() : '';
 
-      // Reset & exit build mode so test state stays clean
+      // Reset progress so test state stays clean
       document.querySelector('[data-build-reset]')?.click();
-      document.querySelector('#mapwrap [data-build-toggle]')?.click();
-      const panelGone = !document.querySelector('#build-panel');
+
       return {
         hasBuild: true,
-        wrapOn,
-        hasPanel: Boolean(panel),
-        inspOpen,
+        hasAside,
+        pillCount,
+        startPhaseText,
+        mapVisibleInitially,
+        mapTogVisible,
+        mobileMapExpanded,
+        phase2Text,
+        phase2HasGnd,
+        phase3Text,
         wiredInSvg,
         titleAfter,
-        firstPhaseBadge,
-        hasPrepBox,
-        hasPrePower,
+        phase5HasReminders,
+        phase6HasGuard,
         scrollOverflow,
         bMenuInView,
         bHasAll,
@@ -623,7 +671,6 @@ async function runProfileSuite(cdp, profile, errors) {
           mdText.includes('## 2. Ground (GND) Connections') &&
           mdText.includes('## 6. Connect Power / Battery LAST') &&
           mdText.includes('[x]'),
-        panelGone,
       };
     } finally {
       URL.createObjectURL = origCreate;
@@ -631,19 +678,26 @@ async function runProfileSuite(cdp, profile, errors) {
     }
   `);
   if (buildCheck.hasBuild) {
-    assert.ok(buildCheck.wrapOn && buildCheck.hasPanel, `[${profile.name}] Build mode should open checklist and mark map`);
-    if (profile.width <= 980) {
-      assert.equal(buildCheck.inspOpen, false, `[${profile.name}] Build mode must not open mobile bottom sheet over Map`);
+    assert.equal(buildCheck.hasAside, false, `[${profile.name}] Build tab must be full-width without #insp sidebar`);
+    assert.equal(buildCheck.pillCount, 6, `[${profile.name}] Build stepper must show all 6 phases`);
+    assert.ok(buildCheck.startPhaseText.includes('Phase 1'), `[${profile.name}] Build tab should start at Phase 1 (Prep), got "${buildCheck.startPhaseText}"`);
+    if (profile.width > 1080) {
+      assert.ok(buildCheck.mapVisibleInitially, `[${profile.name}] Desktop Build tab must show sticky Map by default`);
+      assert.equal(buildCheck.mapTogVisible, false, `[${profile.name}] Desktop Build tab must hide mobile Map toggle`);
+    } else {
+      assert.equal(buildCheck.mapVisibleInitially, false, `[${profile.name}] Mobile Build tab should collapse Map by default`);
+      assert.ok(buildCheck.mapTogVisible && buildCheck.mobileMapExpanded, `[${profile.name}] Mobile Map toggle should expand Map cleanly`);
     }
+    assert.ok(buildCheck.phase2Text.includes('Phase 2') && buildCheck.phase2HasGnd, `[${profile.name}] Phase 2 must show Ground steps`);
+    assert.ok(buildCheck.phase3Text.includes('Phase 3'), `[${profile.name}] Phase 3 must show Signals`);
     assert.ok(buildCheck.wiredInSvg, `[${profile.name}] Marking a wire wired should add .wired class on SVG net`);
     assert.ok(/^1\//.test(buildCheck.titleAfter), `[${profile.name}] Build progress should show 1/N wired, got "${buildCheck.titleAfter}"`);
-    assert.ok(buildCheck.hasPrepBox && buildCheck.hasPrePower, `[${profile.name}] Build checklist must show Prep/Ground box and Phase 5 Pre-power checks`);
-    assert.ok(!buildCheck.firstPhaseBadge.includes('Phase 6'), `[${profile.name}] Initial step must not start on battery/power`);
-    assert.equal(buildCheck.scrollOverflow, false, `[${profile.name}] Build checklist caused horizontal overflow`);
+    assert.ok(buildCheck.phase5HasReminders, `[${profile.name}] Phase 5 must show safety checks and reminders`);
+    assert.ok(buildCheck.phase6HasGuard, `[${profile.name}] Phase 6 must warn when earlier phases are incomplete`);
+    assert.equal(buildCheck.scrollOverflow, false, `[${profile.name}] Build workbench caused horizontal overflow`);
     assert.ok(buildCheck.bMenuInView, `[${profile.name}] Build Export menu must stay inside viewport`);
     assert.ok(buildCheck.bHasAll, `[${profile.name}] Build Export menu should offer PNG, PDF, and Markdown`);
     assert.ok(buildCheck.mdOk, `[${profile.name}] Build Markdown export should include all 6 safe phases and [x] item`);
-    assert.ok(buildCheck.panelGone, `[${profile.name}] Exiting Build mode should close checklist cleanly`);
   }
 
   // 5. Check remaining core screens for zero overflow and touch input font sizes

@@ -135,8 +135,9 @@ export const state = {
   menu: null,         // open dropdown menu id
   ptab: 'active',     // 'active' | 'archived'
   tagf: null,         // active tag filter on Projects list
-  projView: {},       // { [projectId]: 'map' | 'focus' | 'metro' | 'list' | 'notes' }
-  buildMode: {},      // { [projectId]: { active: boolean, netId: string | null } }
+  projView: {},       // { [projectId]: 'map' | 'build' | 'list' | 'code' | 'notes' }
+  mapMode: {},        // { [projectId]: 'diagram' | 'one-part' }
+  buildMode: {},      // { [projectId]: { phase, netId, mapOpen, prepDone, gndDone, gndChecks, checksDone, powerDone } }
   mapExportSteps: false,
   focusRef: {},       // { [projectId]: ref }
   trail: {},          // { [projectId]: [ref, ...] }
