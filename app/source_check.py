@@ -59,6 +59,12 @@ def _volt(corpus: str, v: float) -> bool:
     return _has(corpus, rf"(?<![\d.,]){n}\s*(?:v\b|volt){alt}")
 
 
+def _volt_range(corpus: str, lo: float, hi: float) -> bool:
+    """A range with one unit at the end: "7-12V", "7 - 12 V", "1.8 to 5.5 V", "2.3 V ~ 3.6 V"."""
+    sep = r"\s*(?:v\s*)?(?:-|–|—|to|~|∼)\s*"
+    return _has(corpus, rf"(?<![\d.,]){_num_pattern(lo)}{sep}{_num_pattern(hi)}\s*(?:v\b|volt)")
+
+
 def _milliamp(corpus: str, v: float) -> bool:
     if _has(corpus, rf"(?<![\d.,]){_num_pattern(v)}\s*(?:ma\b|milliamp)"):
         return True
@@ -82,7 +88,7 @@ def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str
             continue
         ok: bool | None = None
         if key == "vin" and isinstance(val, list) and len(val) == 2:
-            ok = _volt(corpus, val[0]) and _volt(corpus, val[1])
+            ok = (_volt(corpus, val[0]) and _volt(corpus, val[1])) or _volt_range(corpus, val[0], val[1])
         elif key in VOLT_KEYS and isinstance(val, (int, float)):
             ok = _volt(corpus, val)
         elif key in CURRENT_KEYS and isinstance(val, (int, float)):
@@ -119,7 +125,11 @@ def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str
 def page_text(content_type: str, body: bytes) -> str:
     """Readable text of a web page or a PDF file."""
     if content_type == "application/pdf" or body[:5] == b"%PDF-":
+        import logging
+
         from pypdf import PdfReader
+
+        logging.getLogger("pypdf").setLevel(logging.ERROR)  # font warnings of real datasheets are noise in the log
 
         reader = PdfReader(io.BytesIO(body))
         return " ".join((page.extract_text() or "") for page in reader.pages[:MAX_PDF_PAGES])

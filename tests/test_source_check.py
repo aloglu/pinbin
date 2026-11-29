@@ -44,6 +44,15 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(check_facts({"ma": 1000}, {"u": "up to 1 A"})["facts"], {"ma": "found"})
         self.assertEqual(check_facts({"ma": 50}, {"u": "up to 0.05 A"})["facts"], {"ma": "not_found"})  # under 100 mA: mA only
 
+    def test_voltage_range_with_one_unit(self) -> None:
+        # Real datasheets: Arduino "7 - 12 V" and "VIN 7-12V", Espressif "2.3 V ∼ 3.6 V", Raspberry Pi "1.8 V to 5.5 V".
+        for text in ("DC Barrel Jack Voltage Range 7 - 12 V", "VIN 7-12V input", "input 7 to 12 volts"):
+            self.assertEqual(check_facts({"vin": [7, 12]}, {"u": text})["facts"], {"vin": "found"}, text)
+        self.assertEqual(check_facts({"vin": [2.3, 3.6]}, {"u": "supply (2.3 V ∼ 3.6 V)"})["facts"], {"vin": "found"})
+        self.assertEqual(check_facts({"vin": [7, 12]}, {"u": "7 - 12 mA"})["facts"], {"vin": "not_found"})  # wrong unit
+        self.assertEqual(check_facts({"vin": [7, 12]}, {"u": "17 - 12 V"})["facts"], {"vin": "not_found"})  # 17 is not 7
+        self.assertEqual(check_facts({"vin": [7, 12]}, {"u": "7 - 120 V"})["facts"], {"vin": "not_found"})
+
     def test_pins(self) -> None:
         res = check({"pins": [{"label": "D0", "gpio": "GPIO2"}, {"label": "D9", "gpio": "GPIO9"}, {"label": "GND"}]})
         self.assertEqual(res["facts"], {"pins": "not_found"})
