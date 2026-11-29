@@ -21,7 +21,7 @@ Copy `.env.example` to `.env` and edit the values you need. After editing `.env`
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `DATA_DIR` | `/data` | Folder where Pinbin stores `inventory.db` (SQLite) and the `images/` folder. |
-| `SEED_FILE` | `/app/seed.json` | Optional JSON file imported on first boot when the database is empty. |
+| `SEED_FILE` | `/app/seed.json` | Optional JSON list of parts imported on first boot when the inventory is empty. The shipped file is `[]` (empty inventory). |
 | `MAX_UPLOAD_MB` | `10` | Maximum allowed photo upload size in megabytes. Uploaded photos are converted to `.webp`. |
 
 ### Remote AI Assistant (MCP)

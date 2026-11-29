@@ -16,8 +16,11 @@ from pathlib import Path
 from typing import Any, Iterator
 from urllib.parse import urlparse
 
+from app.boards import normalize_board_facts
+from app.part_facts import normalize_covers, normalize_part_kind_facts
 from app.config import CATEGORIES, Settings
-from app.glossary_seed import GLOSSARY_CATEGORIES, GLOSSARY_META, GLOSSARY_SEED
+from app.glossary_concepts import default_concepts_by_term, normalize_concepts
+from app.glossary_seed import GLOSSARY_CATEGORIES, GLOSSARY_CORRECTIONS, GLOSSARY_META, GLOSSARY_SEED
 from app.images import compute_images_stats, is_valid_image_filename, safe_delete_image, sanitize_pinout_svg
 
 
@@ -164,6 +167,7 @@ CREATE TABLE IF NOT EXISTS project_checks (
     body TEXT NOT NULL DEFAULT '',
     node_refs TEXT NOT NULL DEFAULT '[]',
     net_ids TEXT NOT NULL DEFAULT '[]',
+    covers TEXT NOT NULL DEFAULT '[]',
     is_done INTEGER NOT NULL DEFAULT 0,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
@@ -211,7 +215,7 @@ PROJECT_ITEM_ROLES = ("power", "mcu", "periph", "material")
 NET_KINDS = ("bat", "v5", "v33", "gnd", "i2c", "spi", "sig")
 CHECK_SEVERITIES = ("danger", "check", "ok")
 CARE_SEVERITIES = ("danger", "check", "info")
-ALLOWED_CURRENCIES = {"TRY", "EUR", "USD"}
+ALLOWED_CURRENCIES = {"TRY", "EUR", "USD", "GBP"}
 
 DEFAULT_UI_SETTINGS: dict[str, Any] = {
     "theme": "system",
@@ -345,6 +349,7 @@ def init_db(settings: Settings) -> None:
             )
             _ensure_cols("project_variants", [("notes", "TEXT DEFAULT ''")])
             _ensure_cols("project_nets", [("is_wired", "INTEGER NOT NULL DEFAULT 0")])
+            _ensure_cols("project_checks", [("covers", "TEXT NOT NULL DEFAULT '[]'")])
             _ensure_cols(
                 "project_items",
                 [
@@ -359,6 +364,8 @@ def init_db(settings: Settings) -> None:
                     ("related_ids", "TEXT NOT NULL DEFAULT '[]'"),
                     ("bench_tool", "TEXT NOT NULL DEFAULT ''"),
                     ("figure_key", "TEXT NOT NULL DEFAULT ''"),
+                    # NULL = never set: the start-up seed gives starter terms their first concepts.
+                    ("concepts", "TEXT"),
                 ],
             )
 
@@ -378,97 +385,6 @@ def _infer_care_severity(text: str) -> str:
     return "check"
 
 
-def _infer_electrical_facts_from_row(row: sqlite3.Row) -> dict[str, Any]:
-    """Derive starter electrical_facts from legacy specs/text when none are set yet."""
-    cat = str(row["category"] or "")
-    name = str(row["name"] or "")
-    specs = _normalize_specs(row["specs"])
-    text = f"{name} {row['subtitle'] or ''} {row['notes'] or ''} {json.dumps(specs)}".lower()
-
-    if cat == "Tools":
-        return {"logic": "none"}
-
-    facts: dict[str, Any] = {}
-    ifaces: list[str] = []
-    if re.search(r"\bi2c\b", text):
-        ifaces.append("I2C")
-    if re.search(r"\bspi\b", text):
-        ifaces.append("SPI")
-    if re.search(r"\b(uart|serial)\b", text):
-        ifaces.append("UART")
-    if re.search(r"\b(analog|adc)\b", text):
-        ifaces.append("Analog")
-    if re.search(r"\b(pwm|servo)\b", text):
-        ifaces.append("PWM")
-    if "1-wire" in text or "dht11" in text or "dht22" in text:
-        ifaces.append("1-Wire")
-    if re.search(r"\b(wifi|wi-fi)\b", text):
-        ifaces.append("Wi-Fi")
-    if re.search(r"\b(ble|bluetooth)\b", text):
-        ifaces.append("BLE")
-    if ifaces:
-        facts["interfaces"] = ifaces
-
-    logic_val = str(specs.get("Logic") or specs.get("Supply") or "").lower()
-    has_33 = "3.3v" in logic_val or "3.3" in logic_val
-    has_5 = "5v" in logic_val
-    if has_33 and has_5:
-        facts["logic"] = "vboth"
-    elif has_33:
-        facts["logic"] = "v33"
-    elif has_5:
-        facts["logic"] = "v5"
-
-    if cat == "Microcontrollers":
-        if "esp32" in text:
-            facts["logic"] = "v33"
-            facts["io"] = 3.6
-            facts["strap"] = ["GPIO0", "GPIO2", "GPIO12", "GPIO15"]
-            facts["power"] = {"VIN": [4.5, 12.0], "3V3": [3.0, 3.6]}
-        elif "pico" in text or "rp2350" in text or "rp2040" in text:
-            facts["logic"] = "v33"
-            facts["io"] = 3.6
-            facts["power"] = {"VSYS": [1.8, 5.5], "3V3": [3.0, 3.6]}
-        elif "uno" in text or "atmega328" in text:
-            facts["logic"] = "v5"
-            facts["io"] = 5.5
-            facts["power"] = {"VIN": [7.0, 12.0], "5V": [4.5, 5.5]}
-    else:
-        if "hc-sr04" in text:
-            facts["logic"] = "v5"
-            facts["vin"] = [4.5, 5.5]
-            facts["out"] = {"ECHO": 5.0}
-        elif "rc522" in text:
-            facts["logic"] = "v33"
-            facts["vin"] = [3.0, 3.6]
-        elif "ssd1306" in text or "oled" in text:
-            facts["logic"] = "vboth"
-            facts["vin"] = [3.0, 5.5]
-        elif "1602" in text or "16x2" in text:
-            facts["logic"] = "v5"
-            facts["vin"] = [4.5, 5.5]
-        elif "mq-2" in text:
-            facts["logic"] = "v5"
-            facts["vin"] = [4.9, 5.1]
-        elif "dht11" in text:
-            facts["logic"] = "vboth"
-            facts["vin"] = [3.3, 5.5]
-        elif "rtc" in text or "ds3231" in text or "ds1307" in text:
-            facts["logic"] = "vboth"
-            facts["vin"] = [2.3, 5.5]
-
-    m_i2c = re.search(r"0x[0-9a-f]{2}", text)
-    if m_i2c and "I2C" in ifaces:
-        facts["i2c"] = "0x" + m_i2c.group(0)[2:].upper()
-
-    if "28byj" in text:
-        facts["logic"] = "v5"
-    elif "uln2003" in text or "sg90" in text or "sg-90" in text or "relay" in text or "buzzer" in text:
-        facts.setdefault("logic", "v5")
-
-    return facts
-
-
 def _migrate_parts_care_and_facts(conn: sqlite3.Connection) -> None:
     rows = conn.execute("SELECT * FROM parts").fetchall()
     for r in rows:
@@ -477,11 +393,8 @@ def _migrate_parts_care_and_facts(conn: sqlite3.Connection) -> None:
         warning = str(r["warning"] or "").strip()
         if (not raw_care or raw_care == "[]") and warning:
             updates["care_notes"] = json.dumps([{"severity": _infer_care_severity(warning), "text": warning}])
-        raw_facts = str(r["electrical_facts"] or "").strip()
-        if not raw_facts or raw_facts == "{}":
-            inferred = _infer_electrical_facts_from_row(r)
-            if inferred:
-                updates["electrical_facts"] = json.dumps(inferred)
+        # Electrical facts are never guessed from names or text. Empty facts stay empty,
+        # and the safety checks ask for verified data instead.
         if updates:
             set_sql = ", ".join(f"{k} = ?" for k in updates)
             conn.execute(f"UPDATE parts SET {set_sql} WHERE id = ?", list(updates.values()) + [r["id"]])
@@ -656,6 +569,16 @@ def _migrate_legacy_in_use_projects(conn: sqlite3.Connection) -> None:
 def _seed_glossary_if_empty(conn: sqlite3.Connection) -> None:
     """Insert any missing starter glossary terms and backfill diagram/tool metadata."""
     now = utc_now_iso()
+    # Fix wrong starter text from older versions, only where nobody has edited it.
+    for term_id, fields in GLOSSARY_CORRECTIONS.items():
+        for field, (old_text, new_text) in fields.items():
+            if field not in ("summary", "rule_of_thumb"):
+                continue
+            conn.execute(
+                f"UPDATE glossary SET {field} = ?, updated_at = ? WHERE id = ? AND {field} = ?",
+                (new_text, now, term_id, old_text),
+            )
+    defaults_by_term = default_concepts_by_term()
     for item in GLOSSARY_SEED:
         meta = GLOSSARY_META.get(item["id"], {})
         rel_json = json.dumps(meta.get("related_ids") or [])
@@ -682,6 +605,12 @@ def _seed_glossary_if_empty(conn: sqlite3.Connection) -> None:
                 now,
             ),
         )
+        default_concepts = defaults_by_term.get(item["id"])
+        if default_concepts:
+            conn.execute(
+                "UPDATE glossary SET concepts = ? WHERE id = ? AND concepts IS NULL",
+                (json.dumps(default_concepts), item["id"]),
+            )
         if meta:
             conn.execute(
                 """
@@ -891,7 +820,9 @@ def _normalize_electrical_facts(raw: Any) -> dict[str, Any]:
     if glyph and re.match(r"^[a-z0-9_-]+$", glyph):
         clean["glyph"] = glyph
 
-    for num_key, max_val in (("ma", 20000.0), ("reg_ma", 10000.0), ("mah", 100000.0), ("charge_ma", 10000.0)):
+    for num_key, max_val in (
+        ("ma", 20000.0), ("reg_ma", 10000.0), ("mah", 100000.0), ("charge_ma", 10000.0), ("max_charge_ma", 10000.0),
+    ):
         if raw.get(num_key) not in (None, ""):
             try:
                 nv = float(raw[num_key])
@@ -904,7 +835,31 @@ def _normalize_electrical_facts(raw: Any) -> dict[str, Any]:
         if isinstance(raw.get(bool_key), bool):
             clean[bool_key] = raw[bool_key]
 
+    # Board pin list, default bus pins, built-in LED, code support (see app/boards.py).
+    clean.update(normalize_board_facts(raw))
+    # Part type and hazards (see app/part_facts.py). Never derived from names.
+    clean.update(normalize_part_kind_facts(raw))
+
+    # Where the facts came from (official datasheet / maker pin map URLs).
+    src_raw = raw.get("sources")
+    if isinstance(src_raw, str):
+        src_raw = [src_raw]
+    if isinstance(src_raw, list):
+        srcs = [str(s or "").strip()[:300] for s in src_raw[:8]]
+        srcs = [s for s in srcs if re.match(r"^https?://\S+$", s)]
+        if srcs:
+            clean["sources"] = list(dict.fromkeys(srcs))
+
+    # Fact keys that could not be confirmed from a source. Shown to the user as "not verified".
+    unv_raw = raw.get("unverified")
+    if isinstance(unv_raw, list):
+        unv = [str(x or "").strip()[:24] for x in unv_raw[:24]]
+        unv = [x for x in unv if re.match(r"^[a-z_]+$", x)]
+        if unv:
+            clean["unverified"] = list(dict.fromkeys(unv))
+
     return clean
+
 
 
 def _normalize_care_notes(raw: Any) -> list[dict[str, str]]:
@@ -949,6 +904,16 @@ def _normalize_tags(raw: Any) -> list[str]:
     return seen
 
 
+def _json_list(raw: Any) -> list[Any]:
+    if isinstance(raw, list):
+        return raw
+    try:
+        val = json.loads(raw or "[]")
+    except Exception:
+        return []
+    return val if isinstance(val, list) else []
+
+
 def _normalize_string_list(raw: Any, limit: int = 30) -> list[str]:
     if isinstance(raw, str):
         try:
@@ -977,7 +942,18 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         d["tags"] = _normalize_tags(d["tags"])
     if "related_ids" in d:
         d["related_ids"] = _normalize_string_list(d["related_ids"])
+    if "concepts" in d:
+        d["concepts"] = _normalize_concepts_json(d["concepts"])
     return d
+
+
+def _normalize_concepts_json(raw: Any) -> list[str]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            return []
+    return normalize_concepts(raw)[0]
 
 
 def list_parts(
@@ -1286,8 +1262,14 @@ def list_glossary(db_path: Path) -> list[dict[str, Any]]:
             return [_row_to_dict(r) for r in rows]
 
 
+GLOSSARY_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,47}$")
+
+
 def create_glossary_term(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
-    term_id = str(data.get("id") or uuid.uuid4().hex).strip()
+    term_id = str(data.get("id") or "").strip().lower() or uuid.uuid4().hex
+    if not GLOSSARY_ID_RE.match(term_id):
+        raise ValueError("Term id must be 2-48 characters: lower-case letters, digits and '-'.")
+    concepts = normalize_concepts(data.get("concepts"))[0]
     now = utc_now_iso()
     cat = str(data.get("category") or "Circuit Basics").strip()
     if cat not in GLOSSARY_CATEGORIES:
@@ -1295,12 +1277,14 @@ def create_glossary_term(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
 
     with db_lock:
         with get_connection(db_path) as conn:
+            if conn.execute("SELECT 1 FROM glossary WHERE id = ?", (term_id,)).fetchone():
+                raise ValueError(f"A glossary term with id '{term_id}' already exists. Use update_glossary_term.")
             conn.execute(
                 """
                 INSERT INTO glossary (
                     id, term, category, summary, rule_of_thumb, keywords,
-                    related_ids, bench_tool, figure_key, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    related_ids, bench_tool, figure_key, concepts, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     term_id,
@@ -1312,6 +1296,7 @@ def create_glossary_term(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
                     json.dumps(_normalize_string_list(data.get("related_ids"))),
                     str(data.get("bench_tool", "") or "").strip()[:40],
                     str(data.get("figure_key", "") or "").strip()[:40],
+                    json.dumps(concepts),
                     now,
                     now,
                 ),
@@ -1321,7 +1306,9 @@ def create_glossary_term(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
 
 
 def update_glossary_term(db_path: Path, term_id: str, updates: dict[str, Any]) -> dict[str, Any] | None:
-    allowed = {"term", "category", "summary", "rule_of_thumb", "keywords", "related_ids", "bench_tool", "figure_key"}
+    allowed = {
+        "term", "category", "summary", "rule_of_thumb", "keywords", "related_ids", "bench_tool", "figure_key", "concepts",
+    }
     filtered: dict[str, Any] = {}
     for k, v in updates.items():
         if k not in allowed:
@@ -1336,6 +1323,8 @@ def update_glossary_term(db_path: Path, term_id: str, updates: dict[str, Any]) -
             filtered[k] = cv if cv in GLOSSARY_CATEGORIES else "Circuit Basics"
         elif k == "related_ids":
             filtered[k] = json.dumps(_normalize_string_list(v))
+        elif k == "concepts":
+            filtered[k] = json.dumps(normalize_concepts(v)[0])
         else:
             filtered[k] = str(v or "").strip()
 
@@ -1569,6 +1558,7 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
                 "body": cd.get("body") or "",
                 "node_refs": _normalize_string_list(cd.get("node_refs")),
                 "net_ids": _normalize_string_list(cd.get("net_ids")),
+                "covers": normalize_covers(_json_list(cd.get("covers"))),
                 "is_done": bool(cd.get("is_done")),
                 "sort_order": int(cd.get("sort_order") or 0),
             }
@@ -2204,8 +2194,8 @@ def set_project_checks(db_path: Path, project_id: str, checks: list[dict[str, An
                 conn.execute(
                     """
                     INSERT INTO project_checks (
-                        id, project_id, severity, title, body, node_refs, net_ids, is_done, sort_order, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        id, project_id, severity, title, body, node_refs, net_ids, covers, is_done, sort_order, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         chk_id,
@@ -2215,6 +2205,7 @@ def set_project_checks(db_path: Path, project_id: str, checks: list[dict[str, An
                         str(chk.get("body") or "").strip()[:1000],
                         json.dumps(_normalize_string_list(chk.get("node_refs"))),
                         json.dumps(_normalize_string_list(chk.get("net_ids"))),
+                        json.dumps(normalize_covers(chk.get("covers"))),
                         1 if done else 0,
                         idx,
                         now,
@@ -2229,7 +2220,7 @@ def set_project_checks(db_path: Path, project_id: str, checks: list[dict[str, An
 def update_project_check(
     db_path: Path, project_id: str, check_id: str, updates: dict[str, Any]
 ) -> dict[str, Any] | None:
-    allowed = {"severity", "title", "body", "node_refs", "net_ids", "is_done"}
+    allowed = {"severity", "title", "body", "node_refs", "net_ids", "covers", "is_done"}
     filtered: dict[str, Any] = {}
     for k, v in updates.items():
         if k not in allowed:
@@ -2246,6 +2237,8 @@ def update_project_check(
             filtered[k] = str(v or "").strip()[:1000]
         elif k in ("node_refs", "net_ids"):
             filtered[k] = json.dumps(_normalize_string_list(v))
+        elif k == "covers":
+            filtered[k] = json.dumps(normalize_covers(v))
         elif k == "is_done":
             filtered[k] = 1 if bool(v) else 0
 
@@ -3107,9 +3100,25 @@ def parse_price(price_str: str) -> tuple[float | None, str]:
         return None, currency
 
 
+def price_currency(price_str: str, retailer: dict[str, Any] | None, default_currency: str) -> str:
+    """The currency of one price: its own mark (TL, €, $, £), else the store's currency, else the default.
+
+    Pinbin never converts between currencies (it has no source for exchange rates); callers keep
+    each currency separate.
+    """
+    _, cur = parse_price(price_str or "")
+    if cur:
+        return cur
+    store_cur = str((retailer or {}).get("currency") or "").strip().upper()
+    if store_cur == "TL":
+        store_cur = "TRY"
+    return store_cur or (default_currency or "").upper()
+
+
 def _build_cart_plan_summary(
     assignments: list[tuple[dict[str, Any], dict[str, Any]]],
     retailer_meta: dict[str, dict[str, Any]],
+    default_currency: str = "",
 ) -> dict[str, Any]:
     by_store: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = {}
     for item, offer in assignments:
@@ -3128,11 +3137,14 @@ def _build_cart_plan_summary(
         subtotal = 0.0
         store_priced = True
         cart_items: list[dict[str, Any]] = []
+        cart_currencies: set[str] = set()
 
         for item, offer in entries:
-            unit_price, cur = parse_price(offer.get("price", ""))
+            unit_price, _ = parse_price(offer.get("price", ""))
+            cur = price_currency(offer.get("price", ""), meta, default_currency)
             if cur:
                 currencies.add(cur)
+                cart_currencies.add(cur)
             qty = max(1, int(item.get("quantity") or 1))
             line_total = round(unit_price * qty, 2) if unit_price is not None else None
             if line_total is not None:
@@ -3149,13 +3161,20 @@ def _build_cart_plan_summary(
                     "price": offer.get("price", ""),
                     "unit_price": unit_price,
                     "line_total": line_total,
+                    "currency": cur,
                     "in_stock": offer.get("in_stock", ""),
                     "url": offer.get("url", ""),
                 }
             )
 
-        if meta.get("currency"):
-            currencies.add(str(meta["currency"]).upper())
+        store_cur = price_currency("", meta, "") or (next(iter(cart_currencies)) if len(cart_currencies) == 1 else "")
+        if store_cur:
+            currencies.add(store_cur)
+            cart_currencies.add(store_cur)
+        # A store subtotal in two currencies cannot be one number.
+        if len(cart_currencies) > 1:
+            store_priced = False
+            all_priced = False
 
         shipping_cost = meta.get("shipping_cost")
         free_threshold = meta.get("free_shipping_threshold")
@@ -3177,6 +3196,7 @@ def _build_cart_plan_summary(
             {
                 "retailer": store,
                 "display_name": meta.get("name") or store,
+                "currency": next(iter(cart_currencies)) if len(cart_currencies) == 1 else "",
                 "item_count": len(cart_items),
                 "subtotal": subtotal if store_priced else None,
                 "shipping_cost": applied_shipping if shipping_cost is not None else None,
@@ -3189,6 +3209,10 @@ def _build_cart_plan_summary(
 
     carts.sort(key=lambda c: (-c["item_count"], c["retailer"]))
     mixed_currencies = len(currencies) > 1
+    totals_by_currency: dict[str, float] = {}
+    for c in carts:
+        if c["currency"] and c["total"] is not None:
+            totals_by_currency[c["currency"]] = round(totals_by_currency.get(c["currency"], 0.0) + c["total"], 2)
     comparable_totals = all_priced and bool(carts) and not mixed_currencies
     return {
         "store_count": len(carts),
@@ -3199,6 +3223,7 @@ def _build_cart_plan_summary(
         "currency": next(iter(currencies)) if len(currencies) == 1 else "",
         "all_priced": all_priced,
         "mixed_currencies": mixed_currencies,
+        "totals_by_currency": totals_by_currency,
     }
 
 
@@ -3218,6 +3243,7 @@ def optimize_shopping_carts(
     all_items = list_shopping_items(db_path)
     retailers_list = list_retailers(db_path)
     retailer_meta = {r["domain"]: r for r in retailers_list}
+    default_currency = str(get_ui_settings(db_path).get("currency") or "")
 
     # Filter items by requested scope
     items = all_items
@@ -3265,10 +3291,22 @@ def optimize_shopping_carts(
     def _offer_store(offer: dict[str, Any]) -> str:
         return _normalize_domain(offer.get("retailer") or offer.get("url") or "") or (offer.get("retailer") or "Unknown")
 
+    # Prices in different currencies cannot be compared without exchange rates, which Pinbin does not have.
+    offer_currencies = {
+        price_currency(o.get("price", ""), retailer_meta.get(_offer_store(o), {}), default_currency)
+        for _, cands in assignable
+        for o in cands
+        if parse_price(o.get("price", ""))[0] is not None
+    }
+    offer_currencies.discard("")
+    costs_comparable = len(offer_currencies) <= 1
+
     def _offer_cost(item: dict[str, Any], offer: dict[str, Any]) -> float:
         p, _ = parse_price(offer.get("price", ""))
         if p is None:
             return 1e9
+        if not costs_comparable:
+            return 0.0
         return round(p * max(1, int(item.get("quantity") or 1)), 2)
 
     def _evaluate_subset(
@@ -3302,6 +3340,8 @@ def optimize_shopping_carts(
                 store_all_priced[st] = False
 
         used_stores = {_offer_store(o) for _, o in chosen}
+        if not costs_comparable:
+            return (unpriced_penalty, 0.0, len(used_stores), chosen)
         total_cost = sum(subtotals.values())
         for st in used_stores:
             meta = retailer_meta.get(st, {})
@@ -3374,8 +3414,8 @@ def optimize_shopping_carts(
             if res is not None:
                 best_assignments = res[3]
 
-    current_summary = _build_cart_plan_summary(current_assignments, retailer_meta)
-    recommended_summary = _build_cart_plan_summary(best_assignments, retailer_meta)
+    current_summary = _build_cart_plan_summary(current_assignments, retailer_meta, default_currency)
+    recommended_summary = _build_cart_plan_summary(best_assignments, retailer_meta, default_currency)
 
     changes_list: list[dict[str, Any]] = []
     current_by_item = {it["id"]: off for it, off in current_assignments}
@@ -3441,6 +3481,16 @@ def optimize_shopping_carts(
         "recommended": recommended_summary,
         "stragglers": stragglers,
         "unassigned_items": unassigned_items,
+        "costs_comparable": costs_comparable,
+        "currencies": sorted(offer_currencies),
+        "note": (
+            ""
+            if costs_comparable
+            else (
+                f"The offers use different currencies ({', '.join(sorted(offer_currencies))}). Pinbin has no exchange "
+                "rates, so it cannot compare prices. It chose stores by number of orders only."
+            )
+        ),
     }
 
 

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+
+from tests.board_fixtures import esp32_c3_supermini_facts, xiao_esp32c3_facts
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -233,14 +235,14 @@ class FeatureTests(unittest.TestCase):
             "description": "Wearable wrist watch",
             "tags": ["wearable"],
             "items": [
-                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"strap": ["GPIO8", "GPIO9"]}},
-                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {}},
-                {"ref": "chg", "role": "power", "name": "TP4056 Charger", "electrical_facts": {}},
-                {"ref": "diode", "role": "power", "name": "1N5817 Schottky Diode", "electrical_facts": {}},
-                {"ref": "disp", "role": "periph", "name": "IPS Display", "electrical_facts": {}},
-                {"ref": "rtc", "role": "periph", "name": "DS3231 RTC Module", "electrical_facts": {}},
-                {"ref": "btn", "role": "periph", "name": "6x6 Tactile Button", "electrical_facts": {}},
-                {"ref": "gps", "role": "periph", "name": "GPS Module", "electrical_facts": {}},
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"strap": ["GPIO8", "GPIO9"], "kind": "mcu", "hazards": [], "pin_prefix": "GPIO", "pins": [{"label": "TX", "kind": "io", "role": "uart_tx"}, {"label": "GPIO20", "kind": "io"}, {"label": "GPIO8", "kind": "strap"}, {"label": "GPIO9", "kind": "strap"}, {"label": "5V", "kind": "pwr"}, {"label": "GND", "kind": "gnd"}]}},
+                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {"kind": "battery", "hazards": ["lipo"]}},
+                {"ref": "chg", "role": "power", "name": "TP4056 Charger", "electrical_facts": {"kind": "charger", "hazards": ["charger"]}},
+                {"ref": "diode", "role": "power", "name": "1N5817 Schottky Diode", "electrical_facts": {"kind": "diode", "hazards": []}},
+                {"ref": "disp", "role": "periph", "name": "IPS Display", "electrical_facts": {"kind": "display", "hazards": [], "pins": [{"label": "BLK", "kind": "io", "role": "backlight"}]}},
+                {"ref": "rtc", "role": "periph", "name": "DS3231 RTC Module", "electrical_facts": {"kind": "rtc", "hazards": ["coin_charger"]}},
+                {"ref": "btn", "role": "periph", "name": "6x6 Tactile Button", "electrical_facts": {"kind": "button", "hazards": []}},
+                {"ref": "gps", "role": "periph", "name": "GPS Module", "electrical_facts": {"kind": "module", "hazards": [], "pins": [{"label": "TX", "kind": "io", "role": "uart_tx"}]}},
             ],
             "nets": [
                 {"id": "n_bat", "name": "Battery", "kind": "bat", "conns": [["bat", "B+"], ["chg", "B+"], ["diode", "A"], ["mcu", "5V"]]},
@@ -258,11 +260,24 @@ class FeatureTests(unittest.TestCase):
         joined_warnings = "\n".join(report["warnings"]).lower()
         self.assertIn("headroom risk", joined_warnings)
         self.assertIn("gpio current risk", joined_warnings)
-        self.assertIn("tx to rx", joined_warnings)
+        self.assertTrue(any("serial wiring error" in e.lower() for e in report["errors"]), "TX joined to TX (by pin roles) must be an error")
         self.assertIn("charge_ma", joined_warnings)
-        self.assertIn("cr2032", joined_warnings)
-        self.assertIn("pullup", joined_warnings)
-        self.assertIn("battery pouch", joined_warnings)
+        self.assertIn("'coin_cell_charging'", joined_warnings)
+        self.assertIn("'button_wiring'", joined_warnings)
+        self.assertIn("'battery_pouch'", joined_warnings)
+
+        # Agent-agnostic: a check satisfies the audit by its structured `covers` field, whatever its wording.
+        covered = dict(sample)
+        covered["checks"] = [
+            {"severity": "danger", "title": "Any words at all", "body": "", "covers": ["coin_cell_charging", "button_wiring"]},
+        ]
+        cw = "\n".join(_audit_project_wiring(covered)["warnings"]).lower()
+        self.assertNotIn("'coin_cell_charging'", cw)
+        self.assertNotIn("'button_wiring'", cw)
+        # And wording alone does not satisfy it.
+        worded = dict(sample)
+        worded["checks"] = [{"severity": "danger", "title": "Disable the CR2032 coin cell charging circuit", "body": ""}]
+        self.assertIn("'coin_cell_charging'", "\n".join(_audit_project_wiring(worded)["warnings"]).lower())
         self.assertIn("explicit ground nets", joined_warnings)
         self.assertIn("unverified electrical_facts", joined_warnings)
 
@@ -270,9 +285,9 @@ class FeatureTests(unittest.TestCase):
         overcharge_proj = {
             "name": "Overcharge Test",
             "items": [
-                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"logic": "v33", "ma": 80}},
-                {"ref": "bat", "role": "power", "name": "350mAh Li-Po Battery", "electrical_facts": {"vout": 3.7, "mah": 350, "protected": False}},
-                {"ref": "chg", "role": "power", "name": "Generic 1A Charger", "electrical_facts": {"charge_ma": 1000, "power_path": False}},
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {**esp32_c3_supermini_facts(), "ma": 80, "kind": "mcu", "hazards": []}},
+                {"ref": "bat", "role": "power", "name": "350mAh Li-Po Battery", "electrical_facts": {"vout": 3.7, "mah": 350, "protected": False, "kind": "battery", "hazards": ["lipo"]}},
+                {"ref": "chg", "role": "power", "name": "Generic 1A Charger", "electrical_facts": {"charge_ma": 1000, "power_path": False, "kind": "charger", "hazards": ["charger"]}},
             ],
             "nets": [
                 {"id": "n_gnd", "name": "GND", "kind": "gnd", "conns": [["bat", "-"], ["chg", "B-"], ["mcu", "GND"]]},
@@ -294,13 +309,21 @@ class FeatureTests(unittest.TestCase):
                     "role": "mcu",
                     "category": "Microcontrollers",
                     "name": "Seeed Studio XIAO ESP32-C3",
-                    "electrical_facts": {"logic": "v33", "ma": 35, "charge_ma": 380, "power_path": True},
+                    "electrical_facts": {**xiao_esp32c3_facts(), "ma": 35, "charge_ma": 380, "power_path": True, "kind": "mcu", "hazards": ["charger"]},
                 },
                 {
                     "ref": "bat",
                     "role": "power",
                     "name": "500mAh Li-Po Battery",
-                    "electrical_facts": {"vout": 3.7, "mah": 500, "protected": True},
+                    "electrical_facts": {
+                        "vout": 3.7,
+                        "mah": 500,
+                        "protected": True,
+                        "kind": "battery",
+                        "hazards": ["lipo"],
+                        "max_charge_ma": 500,
+                        "sources": ["https://example.test/fixture/lipo-500mah"],
+                    },
                 },
             ],
             "nets": [
@@ -308,7 +331,12 @@ class FeatureTests(unittest.TestCase):
                 {"id": "n_bat", "name": "BAT+", "kind": "bat", "conns": [["bat", "+"], ["mcu", "BAT+"]]},
             ],
             "checks": [
-                {"severity": "danger", "title": "Protect the battery pouch with Kapton tape and an enclosure", "body": ""},
+                {
+                    "severity": "danger",
+                    "title": "Protect the battery pouch with Kapton tape and an enclosure",
+                    "body": "",
+                    "covers": ["battery_pouch", "shorts", "charge_current"],
+                },
             ],
         }
         r_safe = _audit_project_wiring(safe_lipo_proj)
@@ -320,15 +348,15 @@ class FeatureTests(unittest.TestCase):
         no_charger_proj = {
             "name": "Clock Only",
             "items": [
-                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"logic": "v33", "ma": 80}},
-                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {"mah": 500}},
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {**esp32_c3_supermini_facts(), "ma": 80, "kind": "mcu", "hazards": []}},
+                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {"mah": 500, "kind": "battery", "hazards": ["lipo"]}},
                 {
                     "ref": "rtc",
                     "role": "periph",
                     "category": "Sensors",
                     "name": "DS3231 RTC Module",
                     "project_notes": "Disable the coin-cell charging circuit before inserting CR2032.",
-                    "electrical_facts": {"logic": "v33", "vin": [2.3, 5.5], "ma": 1},
+                    "electrical_facts": {"logic": "v33", "vin": [2.3, 5.5], "ma": 1, "kind": "rtc", "hazards": ["coin_charger"]},
                 },
             ],
             "nets": [
@@ -350,9 +378,9 @@ class FeatureTests(unittest.TestCase):
         boost_proj = {
             "name": "Boosted Sensor",
             "items": [
-                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {"logic": "v33", "ma": 80}},
-                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {"mah": 500, "vout": 3.7}},
-                {"ref": "boost", "role": "power", "name": "5V Step-Up Boost Module", "electrical_facts": {"vout": 5.0, "ma": 200}},
+                {"ref": "mcu", "role": "mcu", "category": "Microcontrollers", "name": "ESP32-C3 SuperMini", "electrical_facts": {**esp32_c3_supermini_facts(), "ma": 80, "kind": "mcu", "hazards": []}},
+                {"ref": "bat", "role": "power", "name": "500mAh Li-Po Battery", "electrical_facts": {"mah": 500, "vout": 3.7, "kind": "battery", "hazards": ["lipo"]}},
+                {"ref": "boost", "role": "power", "name": "5V Step-Up Boost Module", "electrical_facts": {"vout": 5.0, "ma": 200, "kind": "regulator", "hazards": []}},
             ],
             "nets": [
                 {"id": "n_gnd", "name": "Common GND", "kind": "gnd", "conns": [["bat", "-"], ["boost", "GND"], ["mcu", "GND"]]},

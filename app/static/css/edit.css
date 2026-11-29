@@ -499,3 +499,16 @@ textarea.grow { resize: none; overflow: hidden; min-height: var(--ctl); line-hei
   .sb-in #dirty { flex-basis: 100%; }
   .sb-in .btn { flex: 1; justify-content: center; }
 }
+
+/* Per-price currency picker inside a price field */
+.inu .cursel {
+  align-self: stretch;
+  border: 0;
+  border-left: 1px solid var(--hair);
+  background: none;
+  color: var(--ink-3);
+  font: 500 13px var(--sans);
+  padding: 0 8px;
+  cursor: pointer;
+}
+.inu .cursel:focus { outline: none; color: var(--ink); }

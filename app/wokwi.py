@@ -14,58 +14,59 @@ import re
 import zipfile
 from typing import Any
 
+from app.boards import BoardSpec, board_spec, item_facts
+from app.part_facts import part_kind
 from app.project_code import (
     CODE_LANGUAGES,
     default_language_for_project,
-    detect_board_family,
     expand_pin_tokens,
     find_project_mcu,
     generate_starter_code,
     normalize_pin_name,
 )
 
+# Wokwi's own virtual boards (facts about the Wokwi file format, not about the user's parts).
+# Which Wokwi board stands in for a real board comes from that part's data: electrical_facts.wokwi_board.
+# pin_style: "number" = Wokwi names signal pins by bare number (GPIO6 -> "6", D13 -> "13"); "name" = keep the name.
 WOKWI_BOARDS: dict[str, dict[str, Any]] = {
-    "esp32": {
-        "type": "board-esp32-devkit-c-v4",
+    "board-esp32-devkit-c-v4": {
+        "pin_style": "number",
+        "power": {"GND": "GND.1", "AGND": "GND.1", "VIN": "5V", "5V": "5V", "VBUS": "5V", "3V3": "3V3", "3.3V": "3V3"},
         "gnd_pin": "GND.1",
-        "v33_pin": "3V3",
-        "v5_pin": "5V",
+        "micropython": True,
         "new_url_arduino": "https://wokwi.com/projects/new/esp32",
         "new_url_micropython": "https://wokwi.com/projects/new/micropython-esp32",
     },
-    "xiao_c3": {
-        "type": "board-esp32-c3-devkitm-1",
+    "board-esp32-c3-devkitm-1": {
+        "pin_style": "number",
+        "power": {"GND": "GND.1", "AGND": "GND.1", "VIN": "5V", "5V": "5V", "VBUS": "5V", "3V3": "3V3", "3.3V": "3V3"},
         "gnd_pin": "GND.1",
-        "v33_pin": "3V3",
-        "v5_pin": "5V",
+        "micropython": True,
         "new_url_arduino": "https://wokwi.com/projects/new/esp32-c3",
         "new_url_micropython": "https://wokwi.com/projects/new/micropython-esp32",
     },
-    "c3": {
-        "type": "board-esp32-c3-devkitm-1",
+    "board-pi-pico": {
+        "pin_style": "name",
+        "power": {"GND": "GND.1", "AGND": "GND.1", "3V3": "3V3", "3.3V": "3V3", "5V": "VBUS", "VBUS": "VBUS", "VSYS": "VSYS"},
         "gnd_pin": "GND.1",
-        "v33_pin": "3V3",
-        "v5_pin": "5V",
-        "new_url_arduino": "https://wokwi.com/projects/new/esp32-c3",
-        "new_url_micropython": "https://wokwi.com/projects/new/micropython-esp32",
-    },
-    "pico": {
-        "type": "board-pi-pico",
-        "gnd_pin": "GND.1",
-        "v33_pin": "3V3",
-        "v5_pin": "VBUS",
+        "micropython": True,
         "new_url_arduino": "https://wokwi.com/projects/new/pi-pico",
         "new_url_micropython": "https://wokwi.com/projects/new/micropython-pi-pico",
     },
-    "uno": {
-        "type": "wokwi-arduino-uno",
+    "wokwi-arduino-uno": {
+        "pin_style": "number",
+        "power": {"GND": "GND.1", "AGND": "GND.1", "3V3": "3.3V", "3.3V": "3.3V", "5V": "5V", "VIN": "VIN"},
         "gnd_pin": "GND.1",
-        "v33_pin": "3.3V",
-        "v5_pin": "5V",
+        "micropython": False,
         "new_url_arduino": "https://wokwi.com/projects/new/arduino-uno",
         "new_url_micropython": "https://wokwi.com/projects/new/arduino-uno",
     },
 }
+
+
+class WokwiExportError(ValueError):
+    """Raised when the project data does not say which Wokwi board to use."""
+
 
 NET_COLORS: dict[str, str] = {
     "bat": "orange",
@@ -94,263 +95,83 @@ def _slug_id(raw: str, fallback: str) -> str:
     return (s or fallback)[:24]
 
 
-def _detect_led_color(text: str) -> str:
-    low = text.lower()
-    for col in ("green", "blue", "yellow", "white", "orange", "purple", "red"):
-        if col in low:
-            return col
-    return "red"
+# Wokwi's own virtual parts: their pin names and ground pin (facts about the Wokwi file format).
+# Which Wokwi part stands in for a real part comes from that part's data:
+#   electrical_facts.wokwi_part (an exact Wokwi type id), else a generic stand-in for simple part kinds.
+WOKWI_PARTS: dict[str, dict[str, Any]] = {
+    "board-ssd1306": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "VIN": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND", "SDA": "SDA", "SCL": "SCL"}},
+    "wokwi-lcd1602": {"attrs": {"pins": "i2c"}, "gnd_pin": "GND", "pin_map": {"VCC": "VCC", "5V": "VCC", "GND": "GND", "SDA": "SDA", "SCL": "SCL"}},
+    "wokwi-neopixel": {"gnd_pin": "VSS", "pin_map": {"VCC": "VDD", "5V": "VDD", "VDD": "VDD", "GND": "VSS", "VSS": "VSS", "DIN": "DIN", "DI": "DIN", "DATA": "DIN", "IN": "DIN", "DOUT": "DOUT"}},
+    "wokwi-rgb-led": {"attrs": {"common": "cathode"}, "gnd_pin": "COM", "pin_map": {"R": "R", "RED": "R", "G": "G", "GREEN": "G", "B": "B", "BLUE": "B", "GND": "COM", "COM": "COM"}},
+    "wokwi-led": {"gnd_pin": "C", "pin_map": {"A": "A", "ANODE": "A", "+": "A", "IN": "A", "SIG": "A", "C": "C", "K": "C", "CATHODE": "C", "-": "C", "GND": "C"}},
+    "wokwi-pushbutton": {"attrs": {"color": "green"}, "gnd_pin": "2.l", "pin_map": {"OUT": "1.l", "SIG": "1.l", "S": "1.l", "1": "1.l", "IN": "1.l", "GND": "2.l", "2": "2.l"}},
+    "wokwi-slide-switch": {"gnd_pin": "3", "pin_map": {"1": "1", "2": "2", "OUT": "2", "COM": "2", "SIG": "2", "3": "3", "GND": "3"}},
+    "wokwi-potentiometer": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "SIG": "SIG", "OUT": "SIG", "WIPER": "SIG", "AO": "SIG", "AOUT": "SIG", "GND": "GND"}},
+    "wokwi-dht22": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "DATA": "SDA", "OUT": "SDA", "SIG": "SDA", "SDA": "SDA", "GND": "GND"}},
+    "wokwi-hc-sr04": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "5V": "VCC", "TRIG": "TRIG", "TRIGGER": "TRIG", "ECHO": "ECHO", "GND": "GND"}},
+    "wokwi-pir-motion-sensor": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "5V": "VCC", "3V3": "VCC", "OUT": "OUT", "SIG": "OUT", "DATA": "OUT", "GND": "GND"}},
+    "wokwi-photoresistor-sensor": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND", "DO": "DO", "AO": "AO", "AOUT": "AO", "OUT": "AO"}},
+    "wokwi-servo": {"gnd_pin": "GND", "pin_map": {"PWM": "PWM", "SIG": "PWM", "SIGNAL": "PWM", "IN": "PWM", "DATA": "PWM", "VCC": "V+", "5V": "V+", "V+": "V+", "GND": "GND"}},
+    "wokwi-buzzer": {"gnd_pin": "1", "pin_map": {"+": "2", "SIG": "2", "IN": "2", "IO": "2", "VCC": "2", "2": "2", "-": "1", "GND": "1", "1": "1"}},
+    "wokwi-relay-module": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "5V": "VCC", "IN": "IN", "SIG": "IN", "S": "IN", "GND": "GND"}},
+    "wokwi-ds1307": {"gnd_pin": "GND", "pin_map": {"VCC": "5V", "5V": "5V", "3V3": "5V", "GND": "GND", "SDA": "SDA", "SCL": "SCL"}},
+    "wokwi-mpu6050": {"gnd_pin": "GND", "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND", "SDA": "SDA", "SCL": "SCL"}},
+    "wokwi-ky-040": {"gnd_pin": "GND", "pin_map": {"CLK": "CLK", "DT": "DT", "SW": "SW", "VCC": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND"}},
+    "wokwi-resistor": {"gnd_pin": "", "pin_map": {"1": "1", "2": "2", "A": "1", "B": "2", "IN": "1", "OUT": "2"}},
+}
+
+# Generic Wokwi stand-ins for simple part kinds (behaviour only; not a model of the real part).
+WOKWI_STANDIN_BY_KIND = {
+    "led": "wokwi-led",
+    "rgb_led": "wokwi-rgb-led",
+    "button": "wokwi-pushbutton",
+    "switch": "wokwi-slide-switch",
+    "potentiometer": "wokwi-potentiometer",
+    "servo": "wokwi-servo",
+    "buzzer": "wokwi-buzzer",
+    "relay": "wokwi-relay-module",
+    "resistor": "wokwi-resistor",
+}
 
 
 def _map_peripheral_to_wokwi(item: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
-    """Map a Pinbin project item to a Wokwi part descriptor, or return (None, reason)."""
-    name = str(item.get("name") or "")
-    label = str(item.get("label") or "")
-    sub = str(item.get("subtitle") or "")
-    cat = str(item.get("category") or "")
-    text = f"{name} {label} {sub}".lower()
-
-    if "ssd1306" in text or "oled" in text:
-        return (
-            {
-                "type": "board-ssd1306",
-                "attrs": {"i2cAddress": str((item.get("electrical_facts") or {}).get("i2c") or "0x3c").lower()},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "VIN": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND", "SDA": "SDA", "SCL": "SCL"},
-            },
-            "",
-        )
-    if "1602" in text or "16x2" in text or "lcd" in text:
-        return (
-            {
-                "type": "wokwi-lcd1602",
-                "attrs": {"pins": "i2c"},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "5V": "VCC", "GND": "GND", "SDA": "SDA", "SCL": "SCL"},
-            },
-            "",
-        )
-    if "neopixel" in text or "ws2812" in text or "ws2811" in text:
-        return (
-            {
-                "type": "wokwi-neopixel",
-                "attrs": {},
-                "gnd_pin": "VSS",
-                "pin_map": {"VCC": "VDD", "5V": "VDD", "VDD": "VDD", "GND": "VSS", "VSS": "VSS", "DIN": "DIN", "DI": "DIN", "DATA": "DIN", "IN": "DIN", "DOUT": "DOUT"},
-            },
-            "",
-        )
-    if "rgb" in text and "led" in text:
-        return (
-            {
-                "type": "wokwi-rgb-led",
-                "attrs": {"common": "cathode"},
-                "gnd_pin": "COM",
-                "pin_map": {"R": "R", "RED": "R", "G": "G", "GREEN": "G", "B": "B", "BLUE": "B", "GND": "COM", "COM": "COM"},
-            },
-            "",
-        )
-    if "led" in text and "oled" not in text:
-        return (
-            {
-                "type": "wokwi-led",
-                "attrs": {"color": _detect_led_color(text)},
-                "gnd_pin": "C",
-                "pin_map": {"A": "A", "ANODE": "A", "+": "A", "IN": "A", "SIG": "A", "C": "C", "K": "C", "CATHODE": "C", "-": "C", "GND": "C"},
-            },
-            "",
-        )
-    if "button" in text or "tactile" in text or "btn" in text:
-        return (
-            {
-                "type": "wokwi-pushbutton",
-                "attrs": {"color": "green"},
-                "gnd_pin": "2.l",
-                "pin_map": {"OUT": "1.l", "SIG": "1.l", "S": "1.l", "1": "1.l", "IN": "1.l", "GND": "2.l", "2": "2.l"},
-            },
-            "",
-        )
-    if "switch" in text:
-        return (
-            {
-                "type": "wokwi-slide-switch",
-                "attrs": {},
-                "gnd_pin": "3",
-                "pin_map": {"1": "1", "2": "2", "OUT": "2", "COM": "2", "SIG": "2", "3": "3", "GND": "3"},
-            },
-            "",
-        )
-    if "potentiometer" in text or "pot " in text or text.strip() == "pot" or "trimpot" in text:
-        return (
-            {
-                "type": "wokwi-potentiometer",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "SIG": "SIG", "OUT": "SIG", "WIPER": "SIG", "AO": "SIG", "AOUT": "SIG", "GND": "GND"},
-            },
-            "",
-        )
-    if "dht22" in text or "dht11" in text or "am2302" in text:
-        return (
-            {
-                "type": "wokwi-dht22",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "DATA": "SDA", "OUT": "SDA", "SIG": "SDA", "SDA": "SDA", "GND": "GND"},
-            },
-            "",
-        )
-    if "hc-sr04" in text or "hcsr04" in text or "ultrasonic" in text:
-        return (
-            {
-                "type": "wokwi-hc-sr04",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "5V": "VCC", "TRIG": "TRIG", "TRIGGER": "TRIG", "ECHO": "ECHO", "GND": "GND"},
-            },
-            "",
-        )
-    if "pir" in text or "hc-sr501" in text or "motion" in text:
-        return (
-            {
-                "type": "wokwi-pir-motion-sensor",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "5V": "VCC", "3V3": "VCC", "OUT": "OUT", "SIG": "OUT", "DATA": "OUT", "GND": "GND"},
-            },
-            "",
-        )
-    if "ldr" in text or "photoresistor" in text or "light sensor" in text:
-        return (
-            {
-                "type": "wokwi-photoresistor-sensor",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND", "DO": "DO", "AO": "AO", "AOUT": "AO", "OUT": "AO"},
-            },
-            "",
-        )
-    if "servo" in text or "sg90" in text or "sg-90" in text or "mg996" in text:
-        return (
-            {
-                "type": "wokwi-servo",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"PWM": "PWM", "SIG": "PWM", "SIGNAL": "PWM", "IN": "PWM", "DATA": "PWM", "VCC": "V+", "5V": "V+", "V+": "V+", "GND": "GND"},
-            },
-            "",
-        )
-    if "buzzer" in text or "piezo" in text:
-        return (
-            {
-                "type": "wokwi-buzzer",
-                "attrs": {},
-                "gnd_pin": "1",
-                "pin_map": {"+": "2", "SIG": "2", "IN": "2", "IO": "2", "VCC": "2", "2": "2", "-": "1", "GND": "1", "1": "1"},
-            },
-            "",
-        )
-    if "relay" in text:
-        return (
-            {
-                "type": "wokwi-relay-module",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "5V": "VCC", "IN": "IN", "SIG": "IN", "S": "IN", "GND": "GND"},
-            },
-            "",
-        )
-    if "ds1307" in text or "ds3231" in text or "rtc" in text:
-        return (
-            {
-                "type": "wokwi-ds1307",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "5V", "5V": "5V", "3V3": "5V", "GND": "GND", "SDA": "SDA", "SCL": "SCL"},
-            },
-            "",
-        )
-    if "mpu6050" in text or "mpu-6050" in text or "gyro" in text or "accel" in text:
-        return (
-            {
-                "type": "wokwi-mpu6050",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"VCC": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND", "SDA": "SDA", "SCL": "SCL"},
-            },
-            "",
-        )
-    if "rotary" in text or "ky-040" in text or "encoder" in text:
-        return (
-            {
-                "type": "wokwi-ky-040",
-                "attrs": {},
-                "gnd_pin": "GND",
-                "pin_map": {"CLK": "CLK", "DT": "DT", "SW": "SW", "VCC": "VCC", "3V3": "VCC", "5V": "VCC", "GND": "GND"},
-            },
-            "",
-        )
-    if "resistor" in text:
-        return (
-            {
-                "type": "wokwi-resistor",
-                "attrs": {"value": "220"},
-                "gnd_pin": "",
-                "pin_map": {"1": "1", "2": "2", "A": "1", "B": "2", "IN": "1", "OUT": "2"},
-            },
-            "",
-        )
-
-    if str(item.get("role") or "") == "power" or "battery" in text or "lipo" in text or "li-po" in text or "charger" in text:
+    """Map a Pinbin project item to a Wokwi part descriptor from its data, or return (None, reason)."""
+    facts = item_facts(item)
+    label = str(item.get("label") or item.get("name") or "part")
+    kind = part_kind(item)
+    if str(item.get("role") or "") == "power" or kind in ("battery", "charger"):
         return None, "Power/battery part omitted — Wokwi powers the microcontroller board directly over virtual USB."
+    wtype = str(facts.get("wokwi_part") or "") or WOKWI_STANDIN_BY_KIND.get(kind, "")
+    spec = WOKWI_PARTS.get(wtype)
+    if not spec:
+        if facts.get("wokwi_part"):
+            return None, f"'{label}' names Wokwi part '{facts['wokwi_part']}', which Pinbin cannot export yet."
+        return None, (
+            f"Pinbin does not know which Wokwi part matches '{label}' (no wokwi_part in its data). "
+            "You can add a pushbutton or potentiometer in Wokwi as a stand-in to test your logic."
+        )
+    attrs = dict(spec.get("attrs") or {})
+    if wtype == "board-ssd1306" and facts.get("i2c"):
+        attrs["i2cAddress"] = str(facts["i2c"]).lower()
+    if wtype == "wokwi-led" and facts.get("color"):
+        attrs["color"] = str(facts["color"])
+    return {"type": wtype, "attrs": attrs, "gnd_pin": spec["gnd_pin"], "pin_map": spec["pin_map"]}, ""
 
-    return None, (
-        f"No exact Wokwi model for '{label or name}' ({cat or 'part'}). "
-        "You can add a pushbutton or potentiometer in Wokwi as a stand-in to test your logic."
-    )
 
-
-def _wokwi_mcu_pins(pin_raw: str, board_family: str) -> list[str]:
+def _wokwi_mcu_pins(pin_raw: str, spec: BoardSpec | None, board_info: dict[str, Any]) -> list[str]:
     toks = expand_pin_tokens(pin_raw)
     if not toks:
         raw = str(pin_raw or "").strip().upper()
         toks = [raw] if raw else []
     out: list[str] = []
     for tok in toks:
-        norm = normalize_pin_name(tok, board_family) or tok.upper()
-        if board_family in ("esp32", "c3"):
-            if norm in ("GND", "AGND"):
-                out.append("GND.1")
-            elif norm in ("VIN", "5V", "VBUS"):
-                out.append("5V")
-            elif norm in ("3V3", "3.3V"):
-                out.append("3V3")
-            else:
-                m = re.fullmatch(r"GPIO(\d+)", norm)
-                out.append(m.group(1) if m else norm)
-        elif board_family == "pico":
-            if norm in ("GND", "AGND"):
-                out.append("GND.1")
-            elif norm in ("3V3", "3.3V"):
-                out.append("3V3")
-            elif norm in ("5V", "VBUS"):
-                out.append("VBUS")
-            elif norm == "VSYS":
-                out.append("VSYS")
-            else:
-                out.append(norm)
-        elif board_family == "uno":
-            if norm in ("GND", "AGND"):
-                out.append("GND.1")
-            elif norm in ("3V3", "3.3V"):
-                out.append("3.3V")
-            elif norm == "5V":
-                out.append("5V")
-            elif norm == "VIN":
-                out.append("VIN")
-            else:
-                m = re.fullmatch(r"D(\d+)", norm)
-                out.append(m.group(1) if m else norm)
+        norm = normalize_pin_name(tok, spec) or tok.upper()
+        if norm in board_info["power"]:
+            out.append(board_info["power"][norm])
+            continue
+        if board_info["pin_style"] == "number":
+            m = re.fullmatch(r"(?:GPIO|GP|D|IO)(\d+)", norm)
+            out.append(m.group(1) if m else norm)
         else:
             out.append(norm)
     return out
@@ -362,9 +183,8 @@ def _wokwi_periph_pins(pin_raw: str, spec: dict[str, Any]) -> list[str]:
     if clean in pin_map:
         return [pin_map[clean]]
     toks = [t for t in re.split(r"[,/\s]+", clean) if t] if clean else []
-    if toks:
-        return [pin_map.get(tok, tok) for tok in toks]
-    return [next(iter(pin_map.values()), "1")]
+    # An empty pin label gives no pin: the export never chooses a pin that the map does not name.
+    return [pin_map.get(tok, tok) for tok in toks]
 
 
 def export_wokwi_project(
@@ -377,28 +197,30 @@ def export_wokwi_project(
     mcu = find_project_mcu(project)
     mcu_ref = str(mcu.get("ref") or "mcu") if mcu else "mcu"
     mcu_label = str((mcu.get("label") or mcu.get("name")) if mcu else "Microcontroller")
-    board_family = (
-        detect_board_family(f"{mcu.get('name', '')} {mcu.get('label', '')} {mcu.get('subtitle', '')}") if mcu else ""
-    )
+    board = board_spec(mcu)
+    wokwi_type = str(item_facts(mcu).get("wokwi_board") or "")
+    if wokwi_type not in WOKWI_BOARDS:
+        raise WokwiExportError(
+            f"Pinbin does not know which Wokwi board to use for '{mcu_label}'. "
+            "Ask your assistant to set this board's Wokwi board type in its data."
+        )
 
     warnings: list[str] = []
-    if board_family not in WOKWI_BOARDS:
+    board_info = WOKWI_BOARDS[wokwi_type]
+    if board is None:
         warnings.append(
-            f"Could not match '{mcu_label}' to a specific Wokwi board — defaulted to ESP32 DevKit v4."
+            f"'{mcu_label}' has no pin list in its data, so Pinbin cannot translate its pin names for Wokwi."
         )
-        board_family = "esp32"
-
-    board_info = WOKWI_BOARDS[board_family]
     lang = (code_language or project.get("code_language") or default_language_for_project(project)).strip().lower()
     if lang not in CODE_LANGUAGES:
         lang = "arduino"
-    if board_family == "uno" and lang == "micropython":
-        warnings.append("Arduino Uno only supports Arduino C++ in Wokwi — switched exported sketch to sketch.ino.")
+    if lang == "micropython" and not board_info["micropython"]:
+        warnings.append(f"Wokwi's {wokwi_type} runs only Arduino C++ — switched exported sketch to sketch.ino.")
         lang = "arduino"
 
     parts: list[dict[str, Any]] = [
         {
-            "type": board_info["type"],
+            "type": wokwi_type,
             "id": _slug_id(mcu_ref, "mcu"),
             "top": 0,
             "left": 0,
@@ -410,7 +232,7 @@ def export_wokwi_project(
     ref_to_wokwi_id: dict[str, str] = {mcu_ref: mcu_wokwi_id}
     ref_to_spec: dict[str, dict[str, Any]] = {}
     mapped_parts: list[dict[str, Any]] = [
-        {"ref": mcu_ref, "name": mcu_label, "wokwi_type": board_info["type"], "wokwi_id": mcu_wokwi_id}
+        {"ref": mcu_ref, "name": mcu_label, "wokwi_type": wokwi_type, "wokwi_id": mcu_wokwi_id}
     ]
     unmapped_parts: list[dict[str, Any]] = []
 
@@ -471,7 +293,7 @@ def export_wokwi_project(
                 continue
             wid = ref_to_wokwi_id[ref]
             if ref == mcu_ref:
-                wpins = _wokwi_mcu_pins(pin_raw, board_family)
+                wpins = _wokwi_mcu_pins(pin_raw, board, board_info)
             else:
                 spec = ref_to_spec[ref]
                 wpins = _wokwi_periph_pins(pin_raw, spec)
@@ -479,6 +301,11 @@ def export_wokwi_project(
                     grounded_refs.add(ref)
             if wpins:
                 endpoints.append((wid, wpins))
+            else:
+                warnings.append(
+                    f"Wire '{net.get('name') or kind}' to {ref} has no pin label, so it is not in the Wokwi file. "
+                    "Add the printed pin label on the map."
+                )
 
         if len(endpoints) < 2:
             continue
@@ -493,7 +320,7 @@ def export_wokwi_project(
             if len(src_pins) > 1 and len(dst_pins) > 1:
                 pairs = list(zip(src_pins, dst_pins))
             elif len(src_pins) > 1:
-                pairs = [(src_pins[0], p) for p in dst_pins]
+                pairs = [(p, dst_pins[0]) for p in src_pins]
             elif len(dst_pins) > 1:
                 pairs = [(src_pins[0], p) for p in dst_pins]
             else:
@@ -506,7 +333,8 @@ def export_wokwi_project(
                     seen_conns.add(key)
                     connections.append([a, b, color, []])
 
-    # Auto-add GND wires for mapped peripherals (Pinbin's map intentionally omits GND)
+    # Add a GND wire for each mapped part that has no ground wire on the map, so the simulation runs.
+    # (The wiring audit reports the missing ground wire on the real build.)
     auto_grounded = 0
     for ref, spec in ref_to_spec.items():
         gnd_pin = spec.get("gnd_pin")
@@ -523,8 +351,8 @@ def export_wokwi_project(
 
     if auto_grounded:
         warnings.append(
-            f"Auto-added {auto_grounded} black GND wire(s) to {mcu_wokwi_id}:{board_info['gnd_pin']} "
-            "(Pinbin's wiring map omits GND for clarity, but Wokwi needs them)."
+            f"Added {auto_grounded} black GND wire(s) to {mcu_wokwi_id}:{board_info['gnd_pin']} for parts that have "
+            "no ground wire on the map. Wokwi needs them. Add these ground wires to the map too."
         )
 
     diagram = {
@@ -561,7 +389,7 @@ def export_wokwi_project(
         "[wokwi]\n"
         "version = 1\n"
         f"# Exported from Pinbin: {proj_name}\n"
-        f"# Board: {board_info['type']} | Language: {lang}\n"
+        f"# Board: {wokwi_type} | Language: {lang}\n"
     )
     readme_lines = [
         f"{proj_name} — Wokwi Simulation Bundle (exported from Pinbin)",
@@ -593,8 +421,7 @@ def export_wokwi_project(
     return {
         "project_id": str(project.get("id") or ""),
         "project_name": proj_name,
-        "board_family": board_family,
-        "wokwi_board_type": board_info["type"],
+        "wokwi_board_type": wokwi_type,
         "wokwi_new_url": wokwi_new_url,
         "code_language": lang,
         "code_filename": code_filename,

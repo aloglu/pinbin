@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation test of the safety-critical browser code. Run: npm run mutation:js (takes several minutes).",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node tests/test_board_spec.mjs && node tests/test_rules.mjs && node tests/test_build_guide.mjs && node tests/test_build_export.mjs"
+  },
+  "mutate": [
+    "app/static/js/rules.js",
+    "app/static/js/build-guide.js",
+    "app/static/js/part-facts.js",
+    "app/static/js/board-spec.js"
+  ],
+  "coverageAnalysis": "off",
+  "reporters": ["clear-text", "progress-append-only", "json"],
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "tempDirName": ".stryker-tmp",
+  "timeoutMS": 20000
+}

@@ -1,6 +1,8 @@
 // Built-in electrical compatibility rules and project readiness helpers.
-import { state, partById, shoppingById, esc, termButton, sevGlyph, parsePriceNumber, money, currencyLabel, appHref } from './state.js';
+import { state, partById, shoppingById, esc, termButton, sevGlyph, parsePriceNumber, priceCurrency, addMoney, moneySet, appHref } from './state.js';
 import { builtinBoardRegMa, resolveBoardPinAliases } from './views/bench.js';
+import { boardSpec } from './board-spec.js';
+import { isLipoPart, isChargerPart, unclassified, partKind, conceptsOfItem } from './part-facts.js';
 
 const boards = () => state.parts.filter((p) => p.category === 'Microcontrollers');
 
@@ -155,22 +157,20 @@ export function careHtml(care) {
 }
 
 /**
- * Find relevant glossary term IDs for a part based on its electrical facts.
+ * Glossary terms that explain a part, from each term's stored `concepts` (data, not code),
+ * and the concepts of the part that no term explains yet (glossary gaps).
  */
-export function glossaryTermsFor(obj) {
-  const f = (obj && obj.electrical_facts) || {};
-  const ids = [];
-  const ifaces = f.interfaces || [];
-  if (ifaces.includes('I2C')) ids.push('i2c');
-  if (ifaces.includes('SPI')) ids.push('spi');
-  if (ifaces.includes('PWM')) ids.push('pwm');
-  if (ifaces.includes('UART')) ids.push('uart');
-  if (f.logic === 'v33' || f.logic === 'v5') ids.push('logic-level');
-  if (f.out && Object.keys(f.out).length) ids.push('voltage-divider');
-  if (f.strap && f.strap.length) ids.push('gpio');
-
-  const present = new Set(state.glossary.map((g) => g.id));
-  return [...new Set(ids)].filter((id) => present.has(id));
+export function glossaryForPart(obj) {
+  const labels = state.config.glossary_concepts || {};
+  const concepts = conceptsOfItem(obj, new Set(Object.keys(labels)));
+  const have = new Set();
+  for (const g of state.glossary) for (const c of g.concepts || []) have.add(c);
+  const want = new Set(concepts);
+  const terms = state.glossary.filter((g) => (g.concepts || []).some((c) => want.has(c)));
+  const gaps = concepts
+    .filter((c) => !have.has(c))
+    .map((c) => ({ concept: c, label: labels[c] || `Interface: ${c.split(':')[1].toUpperCase()}` }));
+  return { terms, gaps };
 }
 
 /**
@@ -213,6 +213,42 @@ export function runProjectRules(proj) {
   if (!mcu) return out;
   const mf = mcu.facts || {};
   const add = (o) => out.push({ src: 'rule', ...o });
+  const i2cGroupsSeen = new Set();
+  // Board pin facts come only from the board's own data (see board-spec.js).
+  const mSpec = boardSpec(mcu.src || mcu);
+  const strapNames = [...new Set([...(mf.strap || []).map((x) => String(x).toUpperCase()), ...(mSpec ? mSpec.strap : [])])];
+  const wakeNames = [...new Set([...(mf.wake || []).map((x) => String(x).toUpperCase()), ...(mSpec ? mSpec.wake : [])])];
+  if (!mSpec) {
+    add({
+      id: 'r-board-pins-missing',
+      sev: 'check',
+      on: { nodes: [mcu.ref] },
+      t: `Pinbin cannot check the pins of ${esc(mcu.displayName)}.`,
+      b: 'This board has no pin list in its data, and Pinbin does not guess pin facts. Ask your assistant to add the pin list from the maker\'s official pinout page. Until then, use the labels printed on the board.',
+    });
+  } else if (!mSpec.verified) {
+    add({
+      id: 'r-board-pins-unverified',
+      sev: 'check',
+      on: { nodes: [mcu.ref] },
+      t: `The pin list of ${esc(mcu.displayName)} is not verified.`,
+      b: 'The board data has no source page for its pins. Compare each pin with the labels printed on your real board before you connect a wire.',
+    });
+  }
+  const unknown = (proj.items || [])
+    .map((it) => resolveProjectItem(proj, it.ref))
+    .filter((x) => x && unclassified(x).length);
+  if (unknown.length) {
+    add({
+      id: 'r-parts-unclassified',
+      sev: 'check',
+      on: { nodes: unknown.map((x) => x.ref) },
+      t: `Pinbin does not know the type or hazards of ${unknown.length} part${unknown.length === 1 ? '' : 's'}.`,
+      b: `${unknown
+        .map((x) => esc(x.displayName))
+        .join(', ')}. Pinbin cannot choose safety warnings for these parts, and it does not guess from their names. Ask your assistant to add each part's type and hazards from its official page.`,
+    });
+  }
 
   for (const n of proj.nets) {
     const conns = n.conns || [];
@@ -231,7 +267,7 @@ export function runProjectRules(proj) {
           sev: 'danger',
           on: { nets: [n.id] },
           t: `Battery (${v} V) goes into ${esc(mpin)}, which takes ${rng[1]} V at most.`,
-          b: 'Move it to a regulated 5V/VIN pin.',
+          b: 'Move it to a power-input pin that allows this voltage. The board pinout gives each pin\'s range.',
         });
       } else if (rng && v > 0) {
         add({
@@ -355,40 +391,52 @@ export function runProjectRules(proj) {
               id: `r-lvl-${n.id}-${r}`,
               sev: 'ok',
               on: { nets: [n.id] },
-              t: `${esc(pin)} reaches ${esc(mpin)} at ${o} V. Safe.`,
+              t: `${esc(pin)} reaches ${esc(mpin)} at ${o} V, within the limit in the part data.`,
               b: `${esc(mcu.displayName)} pins take up to ${mf.io} V.`,
             });
           }
         });
 
       const mpinTokens = resolveBoardPinAliases(mcu.src || mcu, mpin);
-      const straps = (mf.strap || []).filter((s) => {
-        const sUp = String(s).toUpperCase();
-        return (
-          mpinTokens.includes(sUp) ||
-          mpin.split(/[^\w]/).some((q) => q.toUpperCase() === sUp || `GPIO${q.toUpperCase()}` === sUp)
-        );
-      });
+      const straps = strapNames.filter((s) => mpinTokens.includes(String(s).toUpperCase()));
       if (straps.length) {
         add({
           id: `r-strap-${n.id}`,
           sev: 'check',
           on: { nets: [n.id] },
           t: `${esc(straps.join(' and '))} ${straps.length > 1 ? 'are strapping pins' : 'is a strapping pin'}.`,
-          b: 'Usually fine. If the board will not start or upload, unplug this wire and try again.',
+          b: 'At power-on, the board reads this pin to choose how to start. If the connected part holds the pin HIGH or LOW at that moment, the board may not start or may not accept new code. If that happens, disconnect this wire, power the board again, and check the required level in the board pinout.',
         });
       }
 
-      if (n.wake && mf.wake && mf.wake.length) {
-        const wakeSet = new Set(mf.wake.map((w) => String(w).toUpperCase()));
+      if (n.wake && wakeNames.length) {
+        const wakeSet = new Set(wakeNames);
         const ok = mpinTokens.some((t) => wakeSet.has(t));
-        add({
-          id: `r-wake-${n.id}`,
-          sev: ok ? 'ok' : 'check',
-          on: { nets: [n.id] },
-          t: ok ? `${esc(mpin)} can wake the chip from deep sleep.` : `${esc(mpin)} cannot wake the chip from deep sleep.`,
-          b: ok ? `Only some pins can; ${esc(mpin)} is one of them.` : 'Use a wake-capable pin from the board pinout.',
-        });
+        if (ok) {
+          add({
+            id: `r-wake-${n.id}`,
+            sev: 'ok',
+            on: { nets: [n.id] },
+            t: `${esc(mpin)} can wake the chip from deep sleep.`,
+            b: `Only some pins can; ${esc(mpin)} is one of them.`,
+          });
+        } else if (!mSpec) {
+          add({
+            id: `r-wake-${n.id}`,
+            sev: 'check',
+            on: { nets: [n.id] },
+            t: `Pinbin cannot confirm that ${esc(mpin)} can wake the chip from deep sleep.`,
+            b: 'The board has no pin list in its data, so Pinbin cannot match this printed label with the wake pins. Check the maker\'s pinout page.',
+          });
+        } else {
+          add({
+            id: `r-wake-${n.id}`,
+            sev: 'check',
+            on: { nets: [n.id] },
+            t: `${esc(mpin)} cannot wake the chip from deep sleep.`,
+            b: 'The board data does not list this pin as a wake pin. Use a wake pin from the board pinout.',
+          });
+        }
       }
     }
 
@@ -400,6 +448,10 @@ export function runProjectRules(proj) {
           return x && x.facts && x.facts.i2c ? [x.displayName, x.facts.i2c] : null;
         })
         .filter(Boolean);
+      // SDA and SCL are separate nets with the same devices: report each device group once.
+      const groupKey = adds.map(([nm, a]) => `${nm}|${a}`.toLowerCase()).sort().join(',');
+      if (i2cGroupsSeen.has(groupKey)) continue;
+      i2cGroupsSeen.add(groupKey);
       const seen = {};
       let clash = null;
       adds.forEach(([nm, a]) => {
@@ -429,27 +481,9 @@ export function runProjectRules(proj) {
 
   // Data-driven Li-Po battery safety rules (computed from electrical_facts: charge_ma, mah, protected, power_path + wiring)
   const resolvedItems = (proj.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
-  const identOf = (x) => [x.displayName, x.fullName, x.name, x.category].filter(Boolean).join(' ');
-  const isCoinRe = /\b(cr\d{4}|lir\d{4}|coin\s*cell|rtc|ds3231|ds1307|pcf8523)\b/i;
-  const isLipoItem = (x) => {
-    const id = identOf(x);
-    if (isCoinRe.test(id)) return false;
-    const f = x.facts || {};
-    return (
-      /\b(li-?po|li-?ion|18650|lithium|lipo|3\.7\s*v\s*battery|battery\s*pack)\b/i.test(id) ||
-      (Number(f.mah) >= 50 && Number(f.vout) >= 3.2 && Number(f.vout) <= 4.3)
-    );
-  };
-  const isChargerItem = (x) => {
-    const id = identOf(x);
-    if (isCoinRe.test(id)) return false;
-    const f = x.facts || {};
-    return (
-      Number(f.charge_ma) > 0 ||
-      typeof f.power_path === 'boolean' ||
-      /\b(tp4056|charger|bms|powerboost|mcp73831|bq24\d*)\b/i.test(id)
-    );
-  };
+  // Battery and charger roles come only from each part's data (electrical_facts.hazards), never from names.
+  const isLipoItem = (x) => isLipoPart(x);
+  const isChargerItem = (x) => isChargerPart(x);
 
   const lipos = resolvedItems.filter(isLipoItem);
   if (lipos.length) {
@@ -462,35 +496,47 @@ export function runProjectRules(proj) {
     const batNet = (proj.nets || []).find((n) => n.kind === 'bat' && (n.conns || []).some(([r]) => r === bat.ref));
     const batOn = { nodes: [bat.ref, ...(chg ? [chg.ref] : [])], ...(batNet ? { nets: [batNet.id] } : {}) };
 
-    // 1. Charge rate (charge_ma vs battery capacity mah)
+    // 1. Charge current: compared with the battery's own datasheet maximum (max_charge_ma) when the data has it.
+    //    1C (capacity in mA) is only a common upper bound, so it can prove "too high" but never "safe".
     if (chg) {
       const chargeMa = Number(cf.charge_ma) > 0 ? Number(cf.charge_ma) : null;
-      if (chargeMa && batMah) {
+      const maxMa = Number(bf.max_charge_ma) > 0 ? Number(bf.max_charge_ma) : null;
+      if (chargeMa && maxMa) {
+        add({
+          id: 'r-lipo-charge',
+          sev: chargeMa > maxMa ? 'danger' : 'ok',
+          on: batOn,
+          t:
+            chargeMa > maxMa
+              ? `${esc(chg.displayName)} charges at ${chargeMa} mA, more than the ${maxMa} mA maximum of ${esc(bat.displayName)}.`
+              : `Charge current ${chargeMa} mA is at or below the ${maxMa} mA maximum in the battery data.`,
+          b:
+            chargeMa > maxMa
+              ? `Use a charger or setting at ${maxMa} mA or less before you connect the battery.`
+              : `The battery data gives ${maxMa} mA as its maximum charge current. ${esc(chg.displayName)} charges at ${chargeMa} mA.`,
+        });
+      } else if (chargeMa && batMah) {
         const cRate = Math.round((chargeMa / batMah) * 100) / 100;
-        if (chargeMa > batMah) {
-          add({
-            id: 'r-lipo-charge',
-            sev: 'danger',
-            on: batOn,
-            t: `${esc(chg.displayName)} charges at ${chargeMa} mA into ${esc(bat.displayName)} (${batMah} mAh = ${cRate}C), above the 1C limit.`,
-            b: `Lower the charge current to ${batMah} mA or less (or use a higher-capacity battery) before connecting.`,
-          });
-        } else {
-          add({
-            id: 'r-lipo-charge',
-            sev: 'ok',
-            on: batOn,
-            t: `Charge current (${chargeMa} mA into ${batMah} mAh = ${cRate}C) is within the safe 1C limit.`,
-            b: `${esc(chg.displayName)} safely charges ${esc(bat.displayName)}.`,
-          });
-        }
+        add({
+          id: 'r-lipo-charge',
+          sev: chargeMa > batMah ? 'danger' : 'check',
+          on: batOn,
+          t:
+            chargeMa > batMah
+              ? `${esc(chg.displayName)} charges at ${chargeMa} mA into ${esc(bat.displayName)} (${batMah} mAh = ${cRate}C). This is too high.`
+              : `Check the maximum charge current of ${esc(bat.displayName)}.`,
+          b:
+            chargeMa > batMah
+              ? `Use a charge current of ${batMah} mA or less, or a battery with a larger capacity.`
+              : `${esc(chg.displayName)} charges at ${chargeMa} mA (${cRate}C). Many small batteries allow less than 1C. Find the maximum charge current in the battery's datasheet, and ask your assistant to add it to the battery's data.`,
+        });
       } else {
         add({
           id: 'r-lipo-charge',
           sev: 'check',
           on: batOn,
-          t: `Verify ${esc(chg.displayName)} charge current against ${esc(bat.displayName)}${batMah ? ` (${batMah} mAh)` : ''}.`,
-          b: `Set electrical_facts.charge_ma from the datasheet. Keep charge current at or below 1C${batMah ? ` (${batMah} mA max)` : ''}.`,
+          t: `Check the charge current of ${esc(chg.displayName)} for ${esc(bat.displayName)}.`,
+          b: 'Pinbin does not have the charge current or the battery\'s maximum in the data. Find both in the datasheets, and ask your assistant to add them.',
         });
       }
     }
@@ -503,8 +549,8 @@ export function runProjectRules(proj) {
         id: 'r-lipo-pcm',
         sev: 'ok',
         on: { nodes: [protItem.ref] },
-        t: `Battery protection (PCM) verified on ${esc(protItem.displayName)}.`,
-        b: 'Guards against over-discharge, overcharge, and short circuits.',
+        t: `The data says ${esc(protItem.displayName)} has a battery protection circuit (PCM).`,
+        b: 'A protection circuit guards against over-discharge, overcharge and short circuits. Confirm it on the product page or the battery label.',
       });
     } else if (explicitUnprot) {
       add({
@@ -520,7 +566,7 @@ export function runProjectRules(proj) {
         sev: 'check',
         on: batOn,
         t: `Confirm whether ${esc(bat.displayName)}${chg ? ` or ${esc(chg.displayName)}` : ''} has built-in battery protection (PCM).`,
-        b: 'Check the product specs and set electrical_facts.protected once confirmed.',
+        b: 'Check the product page. Then ask your assistant to add the answer to the part data.',
       });
     }
 
@@ -529,14 +575,14 @@ export function runProjectRules(proj) {
       const seriesSwitch = batNet
         ? (batNet.conns || [])
             .map(([r]) => resolveProjectItem(proj, r))
-            .find((x) => x && x.ref !== bat.ref && x.ref !== chg.ref && /\bswitch\b/i.test(identOf(x)))
+            .find((x) => x && x.ref !== bat.ref && x.ref !== chg.ref && partKind(x) === 'switch')
         : null;
       if (cf.power_path === true) {
         add({
           id: 'r-lipo-path',
           sev: 'ok',
           on: batOn,
-          t: `${esc(chg.displayName)} safely switches between USB and battery power.`,
+          t: `The data says ${esc(chg.displayName)} switches between USB and battery power by itself.`,
           b: seriesSwitch
             ? `${esc(seriesSwitch.displayName)} is wired in series on the battery line: keep it OFF while wiring, and turn it ON to run on battery or charge over USB.`
             : 'You can plug in USB while the battery is connected.',
@@ -555,7 +601,7 @@ export function runProjectRules(proj) {
           sev: 'check',
           on: batOn,
           t: `Verify whether ${esc(chg.displayName)} isolates USB power from ${esc(bat.displayName)}.`,
-          b: 'Check the datasheet and set electrical_facts.power_path before plugging in USB while the battery is connected.',
+          b: 'Check the datasheet before you plug in USB while the battery is connected. Then ask your assistant to add the answer to the part data.',
         });
       }
     }
@@ -614,14 +660,15 @@ export function nextStepOfProject(proj) {
   const buys = (proj.items || []).filter((x) => x.item_type === 'shopping' && (x.shopping_status || 'order') === 'order');
   if (buys.length) {
     const stores = new Set(buys.map((x) => x.retailer || 'store'));
-    const sum = buys.reduce((acc, x) => {
+    const totals = new Map();
+    for (const x of buys) {
       const p = parsePriceNumber(x.price);
       const q = x.buy_quantity || x.quantity_needed || 1;
-      return acc + (p ? p * q : 0);
-    }, 0);
+      if (p) addMoney(totals, priceCurrency(x.price, x.retailer), p * q);
+    }
     return {
       t: `Order ${buys.length} part${buys.length === 1 ? '' : 's'}`,
-      s: `${stores.size} store${stores.size === 1 ? '' : 's'}${sum > 0 ? ` · ${money(sum)} ${currencyLabel()}` : ''}`,
+      s: `${stores.size} store${stores.size === 1 ? '' : 's'}${totals.size ? ` · ${moneySet(totals)}` : ''}`,
       href: appHref('/shopping'),
     };
   }

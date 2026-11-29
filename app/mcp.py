@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, Response
 
 from app.config import CATEGORIES, Settings
 from app.db import (
+    _normalize_net_connections,
     CHECK_SEVERITIES,
     CODE_LANGUAGES,
     NET_KINDS,
@@ -65,19 +66,40 @@ from app.db import (
     update_shopping_offer,
     upsert_retailer,
 )
+from app.glossary_concepts import (
+    concepts_of_item,
+    concepts_of_project,
+    fixed_concepts,
+    glossary_gaps,
+    normalize_concepts,
+)
 from app.glossary_seed import GLOSSARY_CATEGORIES
 from app.images import ImageError, safe_delete_image
+from app.boards import board_spec
+from app.facts_check import electrical_facts_json_schema, facts_feedback, merge_fact_updates
+from app.part_facts import (
+    pin_kind,
+    pin_role,
+    CHECK_TOPICS,
+    HAZARDS,
+    PART_KINDS,
+    SERIES_KINDS,
+    hazards_known,
+    has_hazard,
+    is_electrical,
+    part_kind,
+    unclassified,
+)
 from app.project_code import (
-    BOARD_SPECS,
     analyze_project_code as run_project_code_analysis,
     build_wiring_summary,
-    detect_board_family,
+    POWER_PIN_NAMES,
     expand_pin_tokens,
     generate_starter_code,
     normalize_pin_name,
 )
 from app.scraper import ScrapeError, scrape_url
-from app.wokwi import export_wokwi_project
+from app.wokwi import WokwiExportError, export_wokwi_project
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
@@ -86,6 +108,16 @@ MAX_MCP_BODY_BYTES = 1024 * 1024
 MAX_MCP_BATCH_SIZE = 30
 
 SERVER_INSTRUCTIONS = (
+    "HARD RULES (read first; details follow): "
+    "1) The user is a complete electronics novice: write everything in Simplified Technical English (STE). "
+    "2) Never write a fact from memory. Take every fact from the maker's official page, list the URLs in "
+    "electrical_facts.sources, and list unconfirmed fact keys in electrical_facts.unverified. "
+    "3) Pinbin never guesses from names: every electrical part needs electrical_facts.kind, hazards, and pins "
+    "(label + kind, and role where it applies); boards also need pin_prefix, i2c_default, builtin_led, languages. "
+    "4) Every ground wire has kind='gnd'. Build order: power off, ground, signals, rails, checks, power LAST. "
+    "5) Every safety check lists its topics in `covers`. "
+    "6) Fix every data_warnings and verification_report item that a tool returns before you call the plan ready. "
+    "7) Write prices with their currency mark; never convert currencies. "
     "Pinbin is a personal electronics workbench inventory, project planner, shopping list, and glossary. "
     "TARGET USER — COMPLETE ELECTRONICS NOVICE: Assume the user has zero prior background in electronics, circuits, "
     "wiring, soldering, or hardware safety. NEVER assume prior knowledge. Write ALL descriptions, build notes, "
@@ -109,6 +141,37 @@ SERVER_INSTRUCTIONS = (
     "power_path, protected, strap, wake, power) "
     "and care_notes ([{severity: 'danger'|'check'|'info', text}]) on every electrical part so Pinbin's built-in checks "
     "validate voltage, current, polarity, and compatibility structurally instead of guessing from text. "
+    "FACTS LIVE ONLY IN DATA — PINBIN'S CODE HOLDS NO BOARD OR PART FACTS: Pinbin never guesses a fact from a part name. "
+    "Every board (category Microcontrollers) MUST carry electrical_facts.pins: one entry per physical pin or pad, "
+    "{label: printed silkscreen name, gpio: chip pin name if different, also: [other names], side: 'L'|'R' (top view, "
+    "chip facing up, listed top to bottom), kind: 'pwr'|'v33'|'gnd'|'io'|'inp'|'strap'|'ser'|'ctrl'|'nc', note: plain STE, "
+    "adc: true, wake: true}, plus usb ('top'|'bottom'), pin_prefix (how a bare number in code maps to a pin name, e.g. 'GPIO'), "
+    "i2c_default {sda, scl}, spi_default {sck, miso, mosi}, builtin_led (a pin label, or 'none' if the maker says there is none), "
+    "languages (['arduino','micropython'] in order of preference), wire_begin_pins / spi_begin_pins (true only if the "
+    "board's Arduino core accepts pin arguments), mpy_adc_read, adc_bits and wokwi_board (a Wokwi board type id). "
+    "Without pins, the Bench, simulator, code check and wiring audit refuse to check pins and tell the user so. "
+    "PART TYPE AND HAZARDS ON EVERY PART: Pinbin chooses every safety warning, ground suggestion, simulator control and "
+    "Wokwi stand-in ONLY from electrical_facts.kind and electrical_facts.hazards — never from the part's name. Set kind to "
+    "one of: " + ", ".join(PART_KINDS) + ". Set hazards to the list that applies, from: " + ", ".join(HAZARDS) + " "
+    "(lipo = rechargeable lithium cell/pack; coin_cell = non-rechargeable coin cell; coin_charger = board can charge its "
+    "backup coin cell; charger = charges a battery; inductive = motor/relay/solenoid/servo coil; heat; mains; high_current). "
+    "Use hazards: [] only after you have checked the official page and found none; leave it out if you do not know. "
+    "Optional: color for LEDs, wokwi_part (exact Wokwi part type id) for the Wokwi export. "
+    "Mark worn or carried projects with the project tag 'wearable' or 'portable'. "
+    "PIN DATA ON EVERY ELECTRICAL PART (not only boards): electrical_facts.pins with each printed label and its kind, and "
+    "role where it applies (uart_tx = this pin SENDS serial data, uart_rx = RECEIVES, backlight, battery_neg = protected "
+    "battery input negative, load_neg = output ground, ...). Ground suggestions, serial-direction checks and backlight "
+    "warnings come only from these roles, never from label text, because some modules print labels from the other "
+    "board's side. Mark every ground wire with kind='gnd' in set_project_wiring. "
+    "SAFETY CHECKS ARE STRUCTURED: every set_project_checks item must list the safety topics it covers in `covers`. The "
+    "audit finds missing topics from `covers` only, never from the wording. "
+    "THE SERVER CHECKS YOUR DATA: every write returns data_warnings (values NOT saved) and the wiring tools return a "
+    "verification_report. Fix every item before you tell the user the plan is ready. On update tools, electrical_facts "
+    "are merged with the stored facts (send a key as null to remove it). "
+    "PROVENANCE ON EVERY PART: put the official datasheet / maker pinout URL(s) you actually read in electrical_facts.sources, "
+    "and list every fact key you could NOT confirm from those pages in electrical_facts.unverified (e.g. ['charge_ma']). "
+    "Never copy a fact from memory, a forum or a similar board; if the official page does not state it, leave the key out "
+    "or list it in unverified. Facts without sources are shown to the user as NOT VERIFIED. "
     "SAFE PHYSICAL BUILD ORDER & PHYSICAL HAZARDS: Never tell a user to connect a battery or USB power first. "
     "Physical guidance must follow: (1) Power OFF prep (unplug USB, disconnect battery, switch OFF), "
     "(2) Ground (GND) connections, (3) Signal, sensor, display, and input wires (unpowered), "
@@ -128,10 +191,18 @@ SERVER_INSTRUCTIONS = (
     "analogRead, analogWrite, tone, Servo.attach/write, Serial.print/println, display/lcd.print, delay, millis) and MicroPython "
     "(Pin, PWM, ADC, I2C.scan, time.sleep/sleep_ms, print) — keep beginner sketches clean and standard so they run both live in Pinbin and on real hardware. "
     "Each shopping item supports multiple retailer offers (pass offers=[...] on create_shopping_item or call add_shopping_offer). "
+    "CURRENCY: write every price with its currency mark exactly as the store shows it (e.g. '66.07 TL', '€12.50', '$4.95'), "
+    "and set each store's currency with upsert_retailer. Pinbin never converts currencies: totals in different currencies "
+    "are shown side by side, and optimize_shopping_carts will not compare prices across currencies. Never convert a price yourself. "
     "When planning a project shopping list, try to find parts on the same retailer(s) to minimize separate orders, attach alternative "
     "store offers when found, and call optimize_shopping_carts to check for consolidation opportunities or single-item straggler stores. "
     "All notes fields (notes, project_notes, why_needed) render as Markdown—write them in clean Markdown using STE. "
     f"Valid part categories: {', '.join(CATEGORIES)}. "
+    "GLOSSARY IS A LIVE DOCUMENT: each glossary term lists the Pinbin data concepts it explains (concepts, for example "
+    "'kind:relay', 'hazard:lipo', 'pin_role:i2c_sda', 'topic:shorts'). Part, shopping and project writes return glossary_gaps: "
+    "each concept that the data uses but no term explains. For each gap, add the concept to a fitting term "
+    "(update_glossary_term concepts) or create a new term in plain STE with a readable id and concepts=[...]. "
+    "inventory_summary lists every gap in the user's data. "
     f"Valid glossary categories: {', '.join(GLOSSARY_CATEGORIES)}."
 )
 
@@ -187,7 +258,9 @@ SHOPPING_WRITABLE_FIELDS = {
     "in_stock",
     "why_needed",
 }
-GLOSSARY_WRITABLE_FIELDS = {"term", "category", "summary", "rule_of_thumb", "keywords", "related_ids", "bench_tool", "figure_key"}
+GLOSSARY_WRITABLE_FIELDS = {
+    "term", "category", "summary", "rule_of_thumb", "keywords", "related_ids", "bench_tool", "figure_key", "concepts",
+}
 
 
 class McpToolError(Exception):
@@ -226,17 +299,150 @@ def verify_mcp_access(request: Request, settings: Settings) -> JSONResponse | No
 
 
 def _electrical_facts_schema() -> dict[str, Any]:
-    return {
-        "type": "object",
-        "description": (
-            "Structured electrical facts used by built-in safety and power-budget checks: "
+    return electrical_facts_json_schema(
+        ("Structured electrical facts used by built-in safety and power-budget checks: "
             "{logic: 'v33'|'v5'|'vboth'|'none', interfaces: ['I2C','SPI',...], vin: [minV, maxV], "
             "io: maxPinV, i2c: '0x3C', out: {'ECHO': 5}, vout: 4.2, ma: typicalOrPeakMa, "
             "reg_ma: board3v3RegulatorMaxMa, mah: batteryCapacityMah, charge_ma: chargerMaxChargeMa, "
             "power_path: true|false (isolates USB from battery load), protected: true|false (built-in PCM/BMS), "
-            "strap: ['GPIO0'], wake: ['GPIO0'], power: {'VIN': [4.5, 12]}, pairs: ['part-id'], glyph: 'mcu'}."
+            "strap: ['GPIO0'], wake: ['GPIO0'], power: {'VIN': [4.5, 12]}, pairs: ['part-id'], glyph: 'mcu', "
+            "sources: ['https://official-datasheet-or-pinout-url'], unverified: ['fact_key_not_confirmed']}. "
+            "Every part also needs kind: one of " + ", ".join(PART_KINDS) + "; hazards: list from " + ", ".join(HAZARDS) + " "
+            "([] = checked, none); optional color (LEDs) and wokwi_part (Wokwi part type id). "
+            "Boards also need: pins: [{label, gpio?, also?: [], side: 'L'|'R', kind: 'pwr'|'v33'|'gnd'|'io'|'inp'|'strap'|'ser'|'ctrl'|'nc', "
+            "note?, adc?: true, wake?: true}], usb: 'top'|'bottom', pin_prefix: 'GPIO'|'GP'|'D'|'', "
+            "i2c_default: {sda, scl}, spi_default: {sck, miso, mosi}, builtin_led: '<label>'|'none', "
+            "languages: ['arduino','micropython'], wire_begin_pins: bool, spi_begin_pins: bool, "
+            "mpy_adc_read: 'read_u16'|'read', adc_bits: int, wokwi_board: '<wokwi board type id>'. "
+            "Every value must come from the maker's official pages listed in sources; never from memory." 
+            "On update tools, facts are MERGED with the stored facts: keys you do not send are kept; send a key as null to remove it. "
+            "Every write returns data_warnings naming each value that was NOT saved — fix every one."
+        )
+    )
+
+
+def _with_facts_feedback(result: dict[str, Any], sent: Any, label: str = "") -> dict[str, Any]:
+    """Attach plain feedback for every electrical_facts value the server did not save."""
+    if sent is None or not isinstance(result, dict):
+        return result
+    saved = result.get("electrical_facts") or {}
+    msgs = facts_feedback(sent, saved, label)
+    if msgs:
+        result = {**result, "data_warnings": msgs}
+    return result
+
+
+def _with_concepts_feedback(result: dict[str, Any], sent: Any) -> dict[str, Any]:
+    """Name each glossary concept value that the server did not save."""
+    if sent is None or not isinstance(result, dict):
+        return result
+    bad = normalize_concepts(sent)[1]
+    if not bad:
+        return result
+    return {
+        **result,
+        "data_warnings": [
+            f"concepts value {b!r} was NOT saved. Use '<group>:<value>' with a group from "
+            "kind, hazard, pin_kind, pin_role, interface, fact, topic (see glossary_concepts in inventory_summary)."
+            for b in bad
+        ],
+    }
+
+
+_GAP_TOOLS = {
+    "create_part", "update_part", "batch_update_parts",
+    "create_shopping_item", "update_shopping_item", "move_shopping_to_inventory",
+    "create_project", "update_project", "create_project_variant", "update_project_variant",
+    "add_project_item", "update_project_item", "set_project_wiring", "set_project_checks", "update_project_check",
+}
+_PROJECT_GAP_TOOLS = {
+    "create_project", "update_project", "create_project_variant", "update_project_variant",
+    "add_project_item", "update_project_item", "set_project_wiring", "set_project_checks", "update_project_check",
+}
+
+
+def _concepts_in_result(value: Any, out: list[str], depth: int = 0) -> None:
+    if depth > 4:
+        return
+    if isinstance(value, dict):
+        if isinstance(value.get("electrical_facts"), dict):
+            out.extend(concepts_of_item(value))
+            return
+        for v in value.values():
+            _concepts_in_result(v, out, depth + 1)
+    elif isinstance(value, list):
+        for v in value:
+            _concepts_in_result(v, out, depth + 1)
+
+
+def _attach_glossary_gaps(settings: Settings, name: str, args: dict[str, Any], result: Any) -> Any:
+    """Add `glossary_gaps` to a write result: concepts the written data uses that no glossary term explains.
+
+    The check reads only structured data (kind, hazards, pins, interfaces, fact keys, check topics).
+    """
+    if name not in _GAP_TOOLS or not isinstance(result, dict):
+        return result
+    concepts: list[str] = []
+    if name in _PROJECT_GAP_TOOLS:
+        pid = str(args.get("project_id") or "").strip()
+        if not pid and isinstance(result.get("id"), str) and "items" in result:
+            pid = result["id"]
+        proj = get_project(settings.db_path, pid) if pid else None
+        if proj:
+            concepts = concepts_of_project(proj, proj.get("items") or [])
+    else:
+        _concepts_in_result(result, concepts)
+    if not concepts:
+        return result
+    gaps = glossary_gaps(concepts, list_glossary(settings.db_path))
+    if gaps:
+        result = {**result, "glossary_gaps": gaps}
+    return result
+
+
+def _glossary_concepts_schema() -> dict[str, Any]:
+    return {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": (
+            "Pinbin data concepts that this term explains, as '<group>:<value>'. Groups: kind (part type), hazard, "
+            "pin_kind, pin_role, fact (electrical_facts key), topic (check `covers` topic), interface (any interface "
+            "name, lower case, for example 'interface:i2c'). Write tools return glossary_gaps that name each concept "
+            "with no term. On update, the list REPLACES the stored list."
         ),
     }
+
+
+def _wiring_feedback(nets: list[Any]) -> list[str]:
+    """Name each sent net or wire end that the server did not save, with the correct form."""
+    msgs: list[str] = []
+    if len(nets) > 60:
+        msgs.append(f"Only the first 60 nets were saved; {len(nets) - 60} nets were NOT saved.")
+    for idx, net in enumerate(nets[:60]):
+        if not isinstance(net, dict):
+            msgs.append(f"nets[{idx}] was NOT saved: each net must be an object.")
+            continue
+        label = str(net.get("name") or f"nets[{idx}]")
+        raw = net.get("conns") if "conns" in net else net.get("connections")
+        raw_list = raw if isinstance(raw, list) else []
+        saved = _normalize_net_connections(raw)
+        if len(raw_list) > 40:
+            msgs.append(f"Net {label!r}: only the first 40 ends were saved.")
+        dropped = len(raw_list[:40]) - len(saved)
+        if dropped > 0:
+            msgs.append(
+                f"Net {label!r}: {dropped} end(s) were NOT saved. Write each end as a [ref, pin] pair, "
+                "for example ['U1', 'D1'], not as one string 'U1.D1'."
+            )
+        if len(saved) < 2:
+            msgs.append(
+                f"Net {label!r} was NOT saved: a net needs at least 2 ends, each as a [ref, pin] pair, "
+                "for example conns=[['U1', 'D1'], ['R1', '1']]."
+            )
+        kind = str(net.get("kind") or "").strip().lower()
+        if kind and kind not in NET_KINDS:
+            msgs.append(f"Net {label!r}: kind {kind!r} is not valid, so 'sig' was saved. Use one of {', '.join(NET_KINDS)}.")
+    return msgs
 
 
 def _care_notes_schema() -> dict[str, Any]:
@@ -569,7 +775,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
     write_tools: list[dict[str, Any]] = [
         {
             "name": "create_part",
-            "description": "Create a new part in the Pinbin inventory.",
+            "description": "Create a new part in the Pinbin inventory. RULES: take every fact from the maker's official page (URLs in electrical_facts.sources; unconfirmed keys in electrical_facts.unverified); set kind, hazards and pins (with roles); never guess. Fix every data_warnings item returned.",
             "inputSchema": {
                 "type": "object",
                 "properties": part_props,
@@ -585,7 +791,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
         },
         {
             "name": "update_part",
-            "description": "Update one or more fields on an existing part by part_id.",
+            "description": "Update one or more fields on an existing part by part_id. RULES: take every fact from the maker's official page (URLs in electrical_facts.sources; unconfirmed keys in electrical_facts.unverified); set kind, hazards and pins (with roles); never guess. Fix every data_warnings item returned.",
             "inputSchema": {
                 "type": "object",
                 "properties": {"part_id": {"type": "string"}, **part_props},
@@ -604,6 +810,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
             "description": (
                 f"Update up to {MAX_BATCH_UPDATES} parts in one call (e.g. moving a bin, "
                 "assigning parts to a project, or filling in missing specs/warnings)."
+                "RULES: take every fact from the maker's official page (URLs in electrical_facts.sources; unconfirmed keys in electrical_facts.unverified); set kind, hazards and pins (with roles); never guess. Fix every data_warnings item returned."
             ),
             "inputSchema": {
                 "type": "object",
@@ -796,6 +1003,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                 "before calling. Never reference missing part refs. Returns a verification_report auditing structural circuit invariants "
                 "(missing refs, blank pin labels, missing GND return paths, missing electrical_facts, pin conflicts, invalid pins, "
                 "voltage/headroom risks, high-current GPIO loads, UART crossovers, and missing novice safety checks)."
+                "RULES: every ground wire needs kind='gnd'; use the exact printed pin labels from each part's pin data; fix every verification_report item."
             ),
             "inputSchema": {
                 "type": "object",
@@ -814,6 +1022,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                                 "wake": {"type": "boolean"},
                                 "conns": {
                                     "type": "array",
+                                    "description": "The ends of this net: at least 2, each a [ref, pin] pair, for example [['U1', 'D1'], ['R1', '1']].",
                                     "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2},
                                 },
                             },
@@ -852,6 +1061,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                 "Write every title and body in plain Simplified Technical English (STE) for a complete electronics novice, "
                 "covering both electrical risks (grounding, charge rate, coin-cell charging, pull-ups, polarity, GPIO current) "
                 "and out-of-scope physical risks (short-circuit check, heat, insulation, battery pouch protection)."
+                "RULES: list the safety topics each check covers in `covers` (the audit reads only this field); write in STE."
             ),
             "inputSchema": {
                 "type": "object",
@@ -868,8 +1078,13 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                                 "body": {"type": "string"},
                                 "node_refs": {"type": "array", "items": {"type": "string"}},
                                 "net_ids": {"type": "array", "items": {"type": "string"}},
+                                "covers": {
+                                    "type": "array",
+                                    "items": {"type": "string", "enum": list(CHECK_TOPICS)},
+                                    "description": "Safety topics this check covers. The wiring audit uses this field (never the text) to find missing checks.",
+                                },
                             },
-                            "required": ["severity", "title"],
+                            "required": ["severity", "title", "covers"],
                         },
                     },
                 },
@@ -891,6 +1106,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                     "body": {"type": "string"},
                     "node_refs": {"type": "array", "items": {"type": "string"}},
                     "net_ids": {"type": "array", "items": {"type": "string"}},
+                    "covers": {"type": "array", "items": {"type": "string", "enum": list(CHECK_TOPICS)}},
                     "is_done": {"type": "boolean"},
                 },
                 "required": ["project_id", "check_id"],
@@ -930,7 +1146,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
         },
         {
             "name": "create_shopping_item",
-            "description": "Add a part or supply to the Pinbin shopping list. Set fetch_metadata=true (default) with a store URL to auto-download the product image and fill retailer/price/stock.",
+            "description": "Add a part or supply to the Pinbin shopping list. Set fetch_metadata=true (default) with a store URL to auto-download the product image and fill retailer/price/stock. RULES: take every fact from the maker's official page (URLs in electrical_facts.sources; unconfirmed keys in electrical_facts.unverified); set kind, hazards and pins (with roles); never guess. Fix every data_warnings item returned.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -980,7 +1196,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
         },
         {
             "name": "update_shopping_item",
-            "description": "Update an existing shopping list item by item_id. Set fetch_metadata=true to refresh its product image/stock from url.",
+            "description": "Update an existing shopping list item by item_id. Set fetch_metadata=true to refresh its product image/stock from url. RULES: take every fact from the maker's official page (URLs in electrical_facts.sources; unconfirmed keys in electrical_facts.unverified); set kind, hazards and pins (with roles); never guess. Fix every data_warnings item returned.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1141,6 +1357,11 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                     "summary": {"type": "string"},
                     "rule_of_thumb": {"type": "string"},
                     "keywords": {"type": "string", "description": "Comma-separated lowercase keywords to link parts."},
+                    "id": {
+                        "type": "string",
+                        "description": "Optional readable id: 2-48 characters, lower-case letters, digits and '-' (for example 'flyback-diode').",
+                    },
+                    "concepts": _glossary_concepts_schema(),
                 },
                 "required": ["term"],
                 "additionalProperties": False,
@@ -1164,6 +1385,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                     "summary": {"type": "string"},
                     "rule_of_thumb": {"type": "string"},
                     "keywords": {"type": "string"},
+                    "concepts": _glossary_concepts_schema(),
                 },
                 "required": ["term_id"],
                 "additionalProperties": False,
@@ -1230,23 +1452,33 @@ def _compute_inventory_summary(settings: Settings) -> dict[str, Any]:
         "active_projects": dict(sorted(project_counts.items())),
         "valid_categories": CATEGORIES,
         "valid_glossary_categories": GLOSSARY_CATEGORIES,
+        "glossary_concepts": fixed_concepts(),
+        "glossary_gaps": _all_glossary_gaps(settings, parts, shopping, glossary),
         "read_only": runtime.get("access") == "ro",
     }
 
 
-_AUDIT_CHARGER_RE = re.compile(r"\b(tp4056|charger|bms|powerboost|mcp73831|bq24\d*)\b", re.I)
-_AUDIT_LIPO_RE = re.compile(r"\b(li-?po|li-?ion|18650|lithium|lipo|3\.7\s*v\s*battery)\b", re.I)
-_AUDIT_DIODE_RE = re.compile(r"\b(diode|schottky|1n\d{4})\b", re.I)
-_AUDIT_COIN_RE = re.compile(r"\b(cr2032|cr2025|cr1220|lir2032|coin\s*cell|rtc|ds3231|ds1307|pcf8523)\b", re.I)
-_AUDIT_BUTTON_RE = re.compile(r"\b(button|tactile|push\s*button|momentary)\b", re.I)
-_AUDIT_INDUCTIVE_RE = re.compile(r"\b(motor|relay|solenoid|pump|fan|stepper|servo)\b", re.I)
-_AUDIT_BACKLIGHT_PIN_RE = re.compile(r"\b(blk|bl|backlight|leda|ledk)\b", re.I)
-_AUDIT_WEARABLE_RE = re.compile(r"\b(watch|smartwatch|wearable|wrist|portable)\b", re.I)
-_AUDIT_GND_PIN_RE = re.compile(r"^(gnd|ground|b-|out-|vss|agnd|dgnd|-)$", re.I)
-_AUDIT_NON_ELEC_RE = re.compile(
-    r"\b(tape|kapton|wire|jumper|glue|screw|bolt|nut|case|enclosure|strap|band|heat\s*shrink|solder|flux|breadboard|perfboard|standoff)\b",
-    re.I,
-)
+def _all_glossary_gaps(
+    settings: Settings, parts: list[dict[str, Any]], shopping: list[dict[str, Any]], glossary: list[dict[str, Any]]
+) -> list[dict[str, str]]:
+    """Concepts used anywhere in the user's data that no glossary term explains."""
+    concepts: list[str] = []
+    for it in [*parts, *shopping]:
+        concepts.extend(concepts_of_item(it))
+    for proj in list_projects(settings.db_path):
+        concepts.extend(concepts_of_project(proj))
+    return glossary_gaps(concepts, glossary)
+
+
+_AUDIT_WEARABLE_TAGS = {"wearable", "portable"}
+
+
+# Keys that classify a part or record where facts came from; they are not electrical values.
+_NON_VALUE_FACT_KEYS = {"kind", "hazards", "sources", "unverified", "color", "wokwi_part", "glyph"}
+
+
+def _has_electrical_values(facts: dict[str, Any]) -> bool:
+    return any(k not in _NON_VALUE_FACT_KEYS for k in facts)
 
 
 def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
@@ -1258,19 +1490,20 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
     by_ref = {str(it.get("ref") or ""): it for it in items if it.get("ref")}
     nets = project.get("nets") or []
     checks = project.get("checks") or []
-    checks_text = " ".join(f"{c.get('title', '')} {c.get('body', '')}" for c in checks).lower()
+    # Which safety topics the assistant's checks cover, from each check's structured `covers` field.
+    covered: set[str] = {t for c in checks for t in (c.get("covers") or [])}
+    needed_topics: dict[str, str] = {}
 
-    # Classify components strictly from part identity (label, name, category) — NEVER from free-text notes.
-    def _item_identity(it: dict[str, Any]) -> str:
-        return " ".join(str(x or "") for x in (it.get("label"), it.get("name"), it.get("category")))
+    def _need(topic: str, why: str) -> None:
+        if topic not in covered and topic not in needed_topics:
+            needed_topics[topic] = why
 
+    # Part type and hazards come ONLY from each part's data (electrical_facts.kind / hazards), never from names.
     def _is_charger_item(it: dict[str, Any]) -> bool:
-        ident = _item_identity(it)
-        return bool(_AUDIT_CHARGER_RE.search(ident)) and not bool(_AUDIT_COIN_RE.search(ident))
+        return has_hazard(it, "charger")
 
     def _is_lipo_item(it: dict[str, Any]) -> bool:
-        ident = _item_identity(it)
-        return bool(_AUDIT_LIPO_RE.search(ident)) and not bool(_AUDIT_COIN_RE.search(ident))
+        return has_hazard(it, "lipo")
 
     # Track pin usage per node across distinct nets to detect pin collisions
     pin_owners: dict[tuple[str, str], str] = {}
@@ -1289,15 +1522,40 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         if kind == "i2c":
             has_i2c_net = True
         conns = net.get("conns") or []
-        is_gnd = kind == "gnd" or (
-            bool(conns) and all(_AUDIT_GND_PIN_RE.match(str(p[1] or "").strip()) for p in conns if len(p) >= 2)
-        )
+        # A ground wire is a wire whose data says kind='gnd'; never decided from its name or pin labels.
+        is_gnd = kind == "gnd"
         if is_gnd:
             has_gnd_net = True
+        # Cross-check the wire's kind with the pin kinds in each part's data.
+        data_kinds = [
+            (str(p[0]), str(p[1] or ""), pin_kind(by_ref.get(str(p[0])), str(p[1] or "")))
+            for p in conns
+            if isinstance(p, (list, tuple)) and len(p) >= 2 and by_ref.get(str(p[0]))
+        ]
+        known = [(r, pin, k) for r, pin, k in data_kinds if k]
+        if is_gnd:
+            for r, pin, k in known:
+                if k in ("pwr", "v33"):
+                    errors.append(
+                        f"DANGER on ground wire '{net_name}': pin '{pin}' on {r} is a power pin in its part data. "
+                        "Joining power to ground is a short circuit."
+                    )
+        elif kind in ("bat", "v5", "v33"):
+            for r, pin, k in known:
+                if k == "gnd":
+                    errors.append(
+                        f"DANGER on power wire '{net_name}': pin '{pin}' on {r} is a ground pin in its part data. "
+                        "Joining power to ground is a short circuit."
+                    )
+        elif known and len(known) == len(data_kinds) and all(k == "gnd" for _, _, k in known):
+            warnings.append(
+                f"Wire '{net_name}' joins only ground pins (from the part data) but its kind is '{kind}'. "
+                "Set kind='gnd' so the build guide treats it as a ground wire."
+            )
         if len(conns) < 2:
             warnings.append(f"Net '{net_name}' has fewer than 2 endpoints.")
 
-        i2c_addrs: dict[str, str] = {}
+        i2c_addrs: dict[str, tuple[str, str]] = {}  # address -> (ref, name)
         seen_on_net: set[tuple[str, str]] = set()
         mcu_gpio_on_net: list[tuple[str, str]] = []
         backlight_targets: list[str] = []
@@ -1318,50 +1576,48 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 continue
 
             wired_refs.add(ref)
-            if is_gnd or _AUDIT_GND_PIN_RE.match(pin_raw.strip()):
+            if is_gnd:
                 grounded_refs.add(ref)
 
             item_name = str(item.get("label") or item.get("name") or ref)
             if not pin_raw.strip():
                 warnings.append(f"Net '{net_name}' connects to {item_name} with an empty pin label — specify the exact printed pin.")
 
-            ident = _item_identity(item)
             facts = item.get("electrical_facts") or {}
             tokens = expand_pin_tokens(pin_raw)
             is_mcu = item.get("role") == "mcu" or item.get("category") == "Microcontrollers"
 
             if _is_lipo_item(item):
                 net_has_lipo = True
-            if _AUDIT_DIODE_RE.search(ident):
+            if part_kind(item) == "diode":
                 net_has_diode = True
             vout_val = facts.get("vout")
-            if re.search(r"\b(boost|step[- ]?up|buck[- ]?boost|mt3608|tps61\d+|tps63\d+|sx1308)\b", ident, re.I) or (
-                isinstance(vout_val, (int, float)) and vout_val >= 4.8 and not _is_lipo_item(item)
-            ):
+            if part_kind(item) == "regulator" and isinstance(vout_val, (int, float)) and vout_val >= 4.8:
                 net_has_boost = True
             if is_mcu and any(t in ("5V", "VIN", "VBUS") for t in tokens):
                 net_feeds_mcu_5v = True
 
-            # Danger check: battery or 5V connected directly to a 3.3V pin
-            if kind in ("bat", "v5") and any(t in ("3V3", "3.3V") for t in tokens):
+            # Danger check: battery or 5V connected directly to a 3.3V pin (pin type from the part data, or its name)
+            if kind in ("bat", "v5") and (
+                pin_kind(item, pin_raw) == "v33" or any(t in ("3V3", "3.3V") for t in tokens)
+            ):
                 errors.append(
                     f"DANGER on '{net_name}': {kind.upper()} power connects to 3.3 V pin '{pin_raw}' on {item_name}."
                 )
 
-            # Board-specific pin validation (prevents hallucinated GPIOs)
-            board_family = detect_board_family(str(item.get("name") or ""))
-            if board_family and board_family in BOARD_SPECS and is_mcu:
-                valid_pins = BOARD_SPECS[board_family]["valid_pins"]
+            # Board pin validation from the board's own data (prevents hallucinated GPIOs).
+            spec = board_spec(item) if is_mcu else None
+            if spec is not None:
                 for tok in tokens:
-                    if tok not in valid_pins:
+                    if tok not in spec.alias_map and tok not in POWER_PIN_NAMES:
                         errors.append(
-                            f"Invalid pin '{tok}' on {item_name} (net '{net_name}'): not a real exposed pin on this board."
+                            f"Invalid pin '{tok}' on {item_name} (net '{net_name}'): not in this board's pin list data."
                         )
 
             # Pin conflict across different nets on the same board/MCU
             if is_mcu:
                 for tok in tokens:
-                    canon_tok = normalize_pin_name(tok, board_family) if board_family else tok
+                    canon_tok = normalize_pin_name(tok, spec) if spec else tok
                     chk_tok = canon_tok or tok
                     if chk_tok.startswith(("GPIO", "GP", "D", "A")) and chk_tok not in ("GND", "3V3", "3.3V", "5V", "VIN", "VBUS", "VSYS", "BAT+", "BAT-"):
                         mcu_gpio_on_net.append((item_name, tok))
@@ -1376,27 +1632,24 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                     else:
                         pin_owners[key] = net_name
             else:
-                if _AUDIT_BACKLIGHT_PIN_RE.search(pin_raw):
+                if pin_role(item, pin_raw) == "backlight":
                     backlight_targets.append(f"{item_name} ({pin_raw})")
-                if _AUDIT_INDUCTIVE_RE.search(ident) and kind == "sig":
+                if has_hazard(item, "inductive") and kind == "sig":
                     inductive_targets.append(item_name)
 
-            # Detect TX->TX or RX->RX mistakes on single-wire UART nets
-            p_upper = pin_raw.strip().upper()
-            if re.fullmatch(r"TXD?\d*", p_upper):
-                uart_roles.append("TX")
-            elif re.fullmatch(r"RXD?\d*", p_upper):
-                uart_roles.append("RX")
+            # Serial direction from each pin's role in its part data (labels can be printed from either side).
+            role = pin_role(item, pin_raw)
+            if role in ("uart_tx", "uart_rx"):
+                uart_roles.append(role)
 
             # Wake pin verification (check raw token and canonical GPIO alias)
             wake_pins = {str(p).upper() for p in (facts.get("wake") or [])}
-            if wake_pins and board_family:
-                wake_pins |= {
-                    p2 for p in list(wake_pins) if (p2 := normalize_pin_name(p, board_family))
-                }
+            if spec is not None:
+                wake_pins |= spec.wake
+                wake_pins |= {p2 for p in list(wake_pins) if (p2 := normalize_pin_name(p, spec))}
             if net.get("wake") and wake_pins:
                 for tok in tokens:
-                    canon = normalize_pin_name(tok, board_family) if board_family else tok
+                    canon = normalize_pin_name(tok, spec) if spec else tok
                     if (tok.startswith(("GPIO", "GP", "D", "A")) or (canon and canon.startswith(("GPIO", "GP")))) and (
                         tok not in wake_pins and (not canon or canon not in wake_pins)
                     ):
@@ -1407,12 +1660,11 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
 
             # Strapping pin reminder (check raw token and canonical GPIO alias)
             strap_pins = {str(p).upper() for p in (facts.get("strap") or [])}
-            if strap_pins and board_family:
-                strap_pins |= {
-                    p2 for p in list(strap_pins) if (p2 := normalize_pin_name(p, board_family))
-                }
+            if spec is not None:
+                strap_pins |= spec.strap
+                strap_pins |= {p2 for p in list(strap_pins) if (p2 := normalize_pin_name(p, spec))}
             for tok in tokens:
-                canon = normalize_pin_name(tok, board_family) if board_family else tok
+                canon = normalize_pin_name(tok, spec) if spec else tok
                 if tok in strap_pins or (canon and canon in strap_pins):
                     touches_strap = True
                     warnings.append(
@@ -1420,14 +1672,16 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                     )
 
             # I2C address collision check
+            # Two different parts (refs) on one bus with the same address conflict, even when they have the same name.
             if kind == "i2c" and facts.get("i2c"):
                 addr = str(facts["i2c"]).strip().lower()
-                if addr in i2c_addrs and i2c_addrs[addr] != item_name:
+                if addr in i2c_addrs and i2c_addrs[addr][0] != ref:
+                    other_ref, other_name = i2c_addrs[addr]
                     errors.append(
-                        f"I2C address conflict on '{net_name}': both {i2c_addrs[addr]} and {item_name} use {addr}."
+                        f"I2C address conflict on '{net_name}': both {other_name} ({other_ref}) and {item_name} ({ref}) use {addr}."
                     )
-                else:
-                    i2c_addrs[addr] = item_name
+                elif addr not in i2c_addrs:
+                    i2c_addrs[addr] = (ref, item_name)
 
         # Battery-to-5V headroom / diode voltage drop warning (skip when a 5 V boost/buck-boost regulator is in the chain)
         if kind == "bat" and net_feeds_mcu_5v and (net_has_lipo or net_has_diode) and not net_has_boost:
@@ -1442,7 +1696,8 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         if mcu_gpio_on_net and backlight_targets:
             warnings.append(
                 f"GPIO current risk on '{net_name}': {mcu_gpio_on_net[0][0]} {mcu_gpio_on_net[0][1]} drives "
-                f"{', '.join(backlight_targets)} directly. Verify if BLK is logic-level; otherwise use a transistor/MOSFET driver."
+                f"{', '.join(backlight_targets)} directly. Check the backlight current on the display's official page against the "
+                "pin's current limit in the board datasheet; if it is higher, use a transistor/MOSFET driver."
             )
         if mcu_gpio_on_net and inductive_targets:
             warnings.append(
@@ -1451,9 +1706,11 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
             )
 
         # Serial TX-to-TX or RX-to-RX check
-        if len(uart_roles) == 2 and uart_roles[0] == uart_roles[1]:
-            warnings.append(
-                f"Serial wiring check on '{net_name}': both ends are labeled {uart_roles[0]}. UART wires normally cross (TX to RX)."
+        if uart_roles.count("uart_tx") > 1 or uart_roles.count("uart_rx") > 1:
+            errors.append(
+                f"Serial wiring error on '{net_name}': it joins two "
+                f"{'sending (uart_tx)' if uart_roles.count('uart_tx') > 1 else 'receiving (uart_rx)'} pins, by their part data. "
+                "A sending pin must connect to a receiving pin."
             )
 
     # Structural invariant 1: explicit ground (kind='gnd') return paths for active electrical parts
@@ -1462,9 +1719,8 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         for it in items
         if it.get("ref")
         and it.get("role") != "material"
-        and not _AUDIT_NON_ELEC_RE.search(_item_identity(it))
-        and not _AUDIT_DIODE_RE.search(_item_identity(it))
-        and not re.search(r"\b(switch|resistor|capacitor)\b", _item_identity(it), re.I)
+        and is_electrical(it)
+        and part_kind(it) not in SERIES_KINDS
     ]
     if nets and not has_gnd_net and active_elec_items:
         warnings.append(
@@ -1486,32 +1742,67 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
     missing_facts_names = [
         str(it.get("label") or it.get("name") or it.get("ref"))
         for it in active_elec_items
-        if str(it.get("ref")) in wired_refs and not (it.get("electrical_facts") or {})
+        if str(it.get("ref")) in wired_refs and not _has_electrical_values(it.get("electrical_facts") or {})
     ]
     if missing_facts_names:
         warnings.append(
             f"Unverified electrical_facts on: {', '.join(missing_facts_names)}. Fill in verified specs (vin, logic, ma, etc.) so built-in voltage and power checks can run."
         )
 
+    # Structural invariant 3: board pin data and the provenance of facts (accuracy for a total beginner)
+    for it in items:
+        facts = it.get("electrical_facts") or {}
+        nm = str(it.get("label") or it.get("name") or it.get("ref"))
+        is_board = str(it.get("role") or "") == "mcu" or str(it.get("category") or "") == "Microcontrollers"
+        if is_board and board_spec(it) is None:
+            errors.append(
+                f"No pin list for {nm}: set electrical_facts.pins (label, gpio, side, kind, note), pin_prefix, "
+                "i2c_default, spi_default, builtin_led ('none' if absent) and languages from the maker's OFFICIAL "
+                "pin map, with its URL in electrical_facts.sources. Pinbin never guesses board pins."
+            )
+        if facts and not facts.get("sources") and str(it.get("ref")) in wired_refs:
+            warnings.append(
+                f"No sources for the facts of {nm}: add the datasheet or official product page URL(s) to "
+                "electrical_facts.sources. Facts without a source are shown to the user as not verified."
+            )
+        if facts.get("unverified"):
+            warnings.append(
+                f"{nm} has facts marked as not verified ({', '.join(facts['unverified'])}). Add a set_project_checks "
+                "item that tells the user how to check each one on the real part before power is connected."
+            )
+
     # Project-level beginner safety check coverage audit (strictly using part identity, never notes)
-    all_ident_blob = " ".join(_item_identity(it) for it in items)
-    proj_meta_blob = " ".join(
-        str(x or "")
-        for x in (project.get("name"), project.get("description"), project.get("notes"), " ".join(project.get("tags") or []))
-    )
-    has_charger = any(_is_charger_item(it) or (it.get("electrical_facts") or {}).get("charge_ma") is not None for it in items)
+    proj_tags = {str(t).lower() for t in (project.get("tags") or [])}
+    has_charger = any(_is_charger_item(it) for it in items)
     lipo_items = [it for it in items if _is_lipo_item(it)]
     has_lipo = bool(lipo_items)
     charger_items = [
         it
         for it in items
         if _is_charger_item(it)
-        or (it.get("electrical_facts") or {}).get("charge_ma") is not None
-        or (it.get("electrical_facts") or {}).get("power_path") is not None
     ]
-    has_coin = bool(_AUDIT_COIN_RE.search(all_ident_blob))
-    has_button = bool(_AUDIT_BUTTON_RE.search(all_ident_blob))
-    has_wearable = bool(_AUDIT_WEARABLE_RE.search(f"{proj_meta_blob} {all_ident_blob}"))
+    has_coin = any(has_hazard(it, "coin_cell") or has_hazard(it, "coin_charger") for it in items)
+    has_button = any(part_kind(it) == "button" for it in items)
+    has_wearable = bool(proj_tags & _AUDIT_WEARABLE_TAGS)
+
+    # Every electrical part needs a type and a hazards list from its official page; Pinbin never guesses them.
+    for it in items:
+        missing = unclassified(it)
+        if missing:
+            nm = str(it.get("label") or it.get("name") or it.get("ref"))
+            errors.append(
+                f"Unclassified part {nm}: set electrical_facts.{' and electrical_facts.'.join(missing)} "
+                f"(kind from: {', '.join(PART_KINDS)}; hazards from: {', '.join(HAZARDS)}, or [] after you confirm "
+                "there are none). Pinbin chooses safety warnings only from these fields."
+            )
+    for it in items:
+        if part_kind(it) == "charger" and not has_hazard(it, "charger"):
+            errors.append(f"{it.get('label') or it.get('name')}: kind is 'charger' but hazards does not include 'charger'.")
+        if part_kind(it) == "battery" and hazards_known(it) and not (has_hazard(it, "lipo") or has_hazard(it, "coin_cell")):
+            warnings.append(
+                f"{it.get('label') or it.get('name')}: kind is 'battery' but hazards lists neither 'lipo' nor 'coin_cell'. "
+                "Confirm the battery chemistry from its official page."
+            )
 
     if (has_power_hazard_net or touches_strap) and not checks:
         warnings.append(
@@ -1544,53 +1835,62 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
             charge_ma = chg_facts.get("charge_ma")
             power_path = chg_facts.get("power_path")
 
-            if isinstance(charge_ma, (int, float)) and isinstance(bat_mah, (int, float)) and bat_mah > 0:
+            max_charge = (lipo_items[0].get("electrical_facts") or {}).get("max_charge_ma")
+            if isinstance(charge_ma, (int, float)) and isinstance(max_charge, (int, float)) and max_charge > 0:
+                if charge_ma > max_charge:
+                    errors.append(
+                        f"Unsafe charge current: {chg_name} supplies {charge_ma:g} mA, but {bat_name}'s data gives a maximum "
+                        f"charge current of {max_charge:g} mA. Use a charger setting at or below {max_charge:g} mA."
+                    )
+            elif isinstance(charge_ma, (int, float)) and isinstance(bat_mah, (int, float)) and bat_mah > 0:
                 c_rate = round(charge_ma / bat_mah, 2)
                 if charge_ma > bat_mah:
                     errors.append(
                         f"Unsafe Li-Po charge current: {chg_name} supplies {charge_ma:g} mA into {bat_name} "
-                        f"({bat_mah:g} mAh = {c_rate}C, above the 1C safe limit). Lower charge current to {bat_mah:g} mA or less."
+                        f"({bat_mah:g} mAh = {c_rate}C, above 1C). Lower the charge current to {bat_mah:g} mA or less."
                     )
+                warnings.append(
+                    f"No maximum charge current for {bat_name}: set electrical_facts.max_charge_ma from the battery's datasheet. "
+                    "1C is only a common upper bound; many small cells allow less."
+                )
+                _need("charge_current", f"{chg_name} charges {bat_name}; its datasheet maximum is not in the data")
             else:
                 warnings.append(
-                    f"Unverified Li-Po charge rate: set electrical_facts.charge_ma on {chg_name} and electrical_facts.mah on {bat_name} "
-                    "so Pinbin can verify the charge C-rate."
+                    f"Unverified Li-Po charge rate: set electrical_facts.charge_ma on {chg_name} and electrical_facts.mah "
+                    f"and max_charge_ma on {bat_name} so Pinbin can check the charge current."
                 )
-                if not any(k in checks_text for k in ("prog", "charge current", "charging current", "resistor", "0.5c", "1c", "1000 ma")):
-                    warnings.append(
-                        f"Missing safety check: verify {chg_name} charge current is safe for {bat_name}'s capacity."
-                    )
+                _need("charge_current", f"{chg_name} charges {bat_name}")
 
             if power_path is False:
-                if not any(k in checks_text for k in ("b-", "out-", "usb", "switch off", "isolat", "charging")):
-                    warnings.append(
-                        f"Missing safety check: {chg_name} does not isolate USB from battery power (power_path=false) — "
-                        "add a plain-STE check explaining how to keep load/USB isolated while charging."
-                    )
+                _need("power_isolation", f"{chg_name} does not isolate USB from battery power (power_path=false)")
             elif power_path is None:
                 warnings.append(
                     f"Unverified USB/battery isolation: set electrical_facts.power_path (true/false) on {chg_name} "
                     "so Pinbin gives exact charging and switch guidance."
                 )
-                if not any(k in checks_text for k in ("b-", "out-", "usb", "switch off", "isolat", "charging")):
-                    warnings.append(
-                        "Missing safety check: add a plain-STE check covering USB/battery isolation and charger ground separation (if applicable)."
-                    )
-    if has_coin and not any(k in checks_text for k in ("cr2032", "coin", "charging circuit", "trickle", "non-rechargeable")):
+                _need("power_isolation", f"USB/battery isolation of {chg_name} is not known")
+    if has_coin:
+        _need("coin_cell_charging", "the project has a coin cell or a board that can charge one")
+    if has_button:
+        _need("button_wiring", "the project has a push button")
+    if has_i2c_net:
+        _need("i2c_pullups", "the project uses I2C")
+    if has_wearable and has_lipo:
+        _need("battery_pouch", "a worn or carried project with a Li-Po battery")
+    if touches_strap:
+        _need("strapping_pins", "a wire uses a strapping pin")
+    if any((it.get("electrical_facts") or {}).get("unverified") for it in items):
+        _need("unverified_facts", "some part facts are marked as not verified")
+    for hz in ("mains", "heat", "high_current"):
+        if any(has_hazard(it, hz) for it in items):
+            _need(hz, f"a part has the '{hz}' hazard")
+    if (has_power_hazard_net or any(has_hazard(it, "lipo") for it in items)) and nets:
+        _need("shorts", "the project has battery or 5 V power")
+
+    for topic, why in needed_topics.items():
         warnings.append(
-            "Missing safety check: project includes an RTC/coin cell — add a plain-STE check to verify/disable any onboard coin-cell charging circuit before installing a non-rechargeable CR2032."
-        )
-    if has_button and not any(k in checks_text for k in ("pullup", "pull-up", "floating", "diagonal", "gnd")):
-        warnings.append(
-            "Missing safety check: project includes a push button — add a plain-STE note covering 4-leg orientation, GND return, and INPUT_PULLUP so the pin does not float."
-        )
-    if has_i2c_net and not any(k in checks_text for k in ("pull-up", "pullup", "address", "sdo", "addr")):
-        warnings.append(
-            "Missing safety check: project uses I2C — consider adding a plain-STE check for pull-up resistors and any floating sensor address pins (SDO/ADDR)."
-        )
-    if has_wearable and has_lipo and not any(k in checks_text for k in ("enclosure", "case", "puncture", "insulat", "sharp")):
-        warnings.append(
-            "Missing physical safety check: wearable/portable Li-Po project needs a plain-STE warning to protect the battery pouch from sharp pins, insulate bare leads, and use a case."
+            f"Missing safety check for topic '{topic}' ({why}): add a set_project_checks item in plain STE with "
+            f"covers: ['{topic}']. Topic meaning: {CHECK_TOPICS[topic]}"
         )
 
     return {
@@ -1850,11 +2150,14 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
         proj = get_project(settings.db_path, project_id)
         if proj is None:
             raise McpToolError(f"Project not found: {project_id}")
-        return export_wokwi_project(
-            proj,
-            code_language=args.get("code_language"),
-            include_starter_if_empty=bool(args.get("include_starter_if_empty", True)),
-        )
+        try:
+            return export_wokwi_project(
+                proj,
+                code_language=args.get("code_language"),
+                include_starter_if_empty=bool(args.get("include_starter_if_empty", True)),
+            )
+        except WokwiExportError as exc:
+            raise McpToolError(str(exc)) from exc
 
     if name == "scrape_product_url":
         url = str(args.get("url") or "").strip()
@@ -1936,7 +2239,7 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
                 safe_delete_image(new_pin_img, settings.images_dir)
             raise McpToolError(str(exc)) from exc
         record_mcp_request(settings.db_path, name, "Inventory", f"Added part {created['name']}")
-        return _strip_internal_image_paths(created)
+        return _with_facts_feedback(_strip_internal_image_paths(created), args.get("electrical_facts"))
 
     if name == "update_part":
         part_id = str(args.get("part_id") or "").strip()
@@ -1946,6 +2249,8 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
         if existing is None:
             raise McpToolError(f"Part not found: {part_id}")
         updates = {k: v for k, v in args.items() if k in PART_WRITABLE_FIELDS}
+        if "electrical_facts" in updates:
+            updates["electrical_facts"] = merge_fact_updates(existing.get("electrical_facts"), updates["electrical_facts"])
         new_main_img = await _fetch_optional_image(settings, args.get("image_url", ""))
         try:
             new_pin_img = await _fetch_optional_image(settings, args.get("pinout_image_url", ""))
@@ -1980,7 +2285,7 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             if not is_image_referenced(settings.db_path, existing["pinout_image_path"]):
                 safe_delete_image(existing["pinout_image_path"], settings.images_dir)
         record_mcp_request(settings.db_path, name, "Inventory", f"Updated {updated['name']}")
-        return _strip_internal_image_paths(updated)
+        return _with_facts_feedback(_strip_internal_image_paths(updated), args.get("electrical_facts"))
 
     if name == "batch_update_parts":
         raw_updates = args.get("updates")
@@ -1999,6 +2304,11 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
                 results.append({"status": "error", "detail": "Missing part_id"})
                 continue
             patch = {k: v for k, v in entry.items() if k in PART_WRITABLE_FIELDS}
+            if "electrical_facts" in patch:
+                current = get_part(settings.db_path, pid)
+                patch["electrical_facts"] = merge_fact_updates(
+                    (current or {}).get("electrical_facts"), patch["electrical_facts"]
+                )
             try:
                 updated = update_part(settings.db_path, pid, patch)
             except (ValueError, ImageError) as exc:
@@ -2008,7 +2318,11 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
                 results.append({"part_id": pid, "status": "not_found"})
             else:
                 updated_count += 1
-                results.append({"part_id": pid, "status": "updated", "name": updated["name"]})
+                row = {"part_id": pid, "status": "updated", "name": updated["name"]}
+                fb = facts_feedback(entry.get("electrical_facts"), updated.get("electrical_facts") or {}) if "electrical_facts" in entry else []
+                if fb:
+                    row["data_warnings"] = fb
+                results.append(row)
         if updated_count:
             record_mcp_request(settings.db_path, name, "Inventory", f"Updated {updated_count} parts")
         return {"updated_count": updated_count, "results": results}
@@ -2140,6 +2454,9 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
         )
         result = _strip_project_image_paths(updated)
         result["verification_report"] = _audit_project_wiring(updated)
+        wiring_msgs = _wiring_feedback(nets)
+        if wiring_msgs:
+            result["data_warnings"] = wiring_msgs
         return result
 
     if name == "set_project_code":
@@ -2269,7 +2586,7 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             except ValueError:
                 pass
         created["has_photo"] = bool((created.pop("image_path", "") or "").strip())
-        return created
+        return _with_facts_feedback(created, args.get("electrical_facts"))
 
     if name == "update_shopping_item":
         item_id = str(args.get("item_id") or "").strip()
@@ -2279,6 +2596,8 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
         if existing is None:
             raise McpToolError(f"Shopping item not found: {item_id}")
         updates = {k: v for k, v in args.items() if k in SHOPPING_WRITABLE_FIELDS}
+        if "electrical_facts" in updates:
+            updates["electrical_facts"] = merge_fact_updates(existing.get("electrical_facts"), updates["electrical_facts"])
         fetch_meta = bool(args.get("fetch_metadata", False))
         target_url = str(updates.get("url") or existing.get("url") or "").strip()
         old_img = existing.get("image_path") or ""
@@ -2320,7 +2639,7 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             if not is_image_referenced(settings.db_path, old_img):
                 safe_delete_image(old_img, settings.images_dir)
         updated["has_photo"] = bool((updated.pop("image_path", "") or "").strip())
-        return updated
+        return _with_facts_feedback(updated, args.get("electrical_facts"))
 
     if name == "delete_shopping_item":
         item_id = str(args.get("item_id") or "").strip()
@@ -2423,7 +2742,13 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             raise McpToolError("term is required")
         data = {k: v for k, v in args.items() if k in GLOSSARY_WRITABLE_FIELDS}
         data["term"] = term
-        return create_glossary_term(settings.db_path, data)
+        if args.get("id"):
+            data["id"] = args.get("id")
+        try:
+            created = create_glossary_term(settings.db_path, data)
+        except ValueError as exc:
+            raise McpToolError(str(exc)) from exc
+        return _with_concepts_feedback(created, args.get("concepts"))
 
     if name == "update_glossary_term":
         term_id = str(args.get("term_id") or "").strip()
@@ -2436,7 +2761,7 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             raise McpToolError(str(exc)) from exc
         if updated is None:
             raise McpToolError(f"Glossary term not found: {term_id}")
-        return updated
+        return _with_concepts_feedback(updated, args.get("concepts"))
 
     if name == "delete_glossary_term":
         term_id = str(args.get("term_id") or "").strip()
@@ -2561,6 +2886,7 @@ async def _handle_single_rpc(settings: Settings, msg: Any) -> dict[str, Any] | N
 
         try:
             result = await _execute_tool(settings, tool_name, tool_args)
+            result = _attach_glossary_gaps(settings, tool_name, tool_args, result)
             return _jsonrpc_result(
                 req_id,
                 {

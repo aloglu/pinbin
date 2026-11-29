@@ -7,7 +7,14 @@ import unittest
 import zipfile
 
 from app.project_code import analyze_project_code, build_wiring_summary, generate_starter_code
-from app.wokwi import build_wokwi_zip_bytes, export_wokwi_project
+from app.wokwi import WokwiExportError, build_wokwi_zip_bytes, export_wokwi_project
+from tests.board_fixtures import (
+    esp32_c3_supermini_facts,
+    esp32_devkit_facts,
+    pico_facts,
+    uno_facts,
+    xiao_esp32c3_facts,
+)
 
 
 def _sample_esp32_project() -> dict:
@@ -23,7 +30,7 @@ def _sample_esp32_project() -> dict:
                 "name": "ESP32 30-pin",
                 "label": "ESP32",
                 "category": "Microcontrollers",
-                "electrical_facts": {"logic": "v33", "io": 3.6},
+                "electrical_facts": esp32_devkit_facts(),
             },
             {
                 "ref": "led1",
@@ -31,7 +38,7 @@ def _sample_esp32_project() -> dict:
                 "name": "Status LED",
                 "label": "Status LED",
                 "category": "Passives",
-                "electrical_facts": {},
+                "electrical_facts": {"kind": "led", "hazards": []},
             },
             {
                 "ref": "btn1",
@@ -39,7 +46,7 @@ def _sample_esp32_project() -> dict:
                 "name": "Wake Button",
                 "label": "Button",
                 "category": "Prototyping",
-                "electrical_facts": {},
+                "electrical_facts": {"kind": "button", "hazards": []},
             },
             {
                 "ref": "oled",
@@ -47,7 +54,7 @@ def _sample_esp32_project() -> dict:
                 "name": "SSD1306 OLED",
                 "label": "OLED",
                 "category": "Displays",
-                "electrical_facts": {"i2c": "0x3C"},
+                "electrical_facts": {"i2c": "0x3C", "kind": "display", "hazards": [], "wokwi_part": "board-ssd1306"},
             },
         ],
         "nets": [
@@ -73,6 +80,7 @@ def _sample_pico_project() -> dict:
                 "name": "Raspberry Pi Pico 2",
                 "label": "Pico 2",
                 "category": "Microcontrollers",
+                "electrical_facts": pico_facts(),
             },
             {
                 "ref": "led",
@@ -80,6 +88,7 @@ def _sample_pico_project() -> dict:
                 "name": "Green LED",
                 "label": "Green LED",
                 "category": "Passives",
+                "electrical_facts": {"kind": "led", "color": "green", "hazards": []},
             },
         ],
         "nets": [
@@ -101,6 +110,7 @@ def _sample_uno_project() -> dict:
                 "name": "Arduino Uno",
                 "label": "Uno",
                 "category": "Microcontrollers",
+                "electrical_facts": uno_facts(),
             },
             {
                 "ref": "pot",
@@ -108,6 +118,7 @@ def _sample_uno_project() -> dict:
                 "name": "10k Potentiometer",
                 "label": "Pot",
                 "category": "Passives",
+                "electrical_facts": {"kind": "potentiometer", "hazards": []},
             },
         ],
         "nets": [
@@ -119,7 +130,7 @@ def _sample_uno_project() -> dict:
 class ProjectCodeAnalyzerTests(unittest.TestCase):
     def test_wiring_summary_excludes_power_pins(self) -> None:
         summary = build_wiring_summary(_sample_esp32_project())
-        self.assertEqual(summary["board_family"], "esp32")
+        self.assertEqual(summary["board_pin_data"], "verified")
         pins = [p["pin"] for p in summary["wired_pins"]]
         self.assertEqual(pins, ["GPIO13", "GPIO34", "GPIO21", "GPIO22"])
         self.assertNotIn("3V3", pins)
@@ -189,11 +200,11 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
             "code_language": "",
             "code_source": "",
             "items": [
-                {"ref": "mcu", "role": "mcu", "name": "ESP32-C3 SuperMini", "category": "Microcontrollers"},
-                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C"}},
-                {"ref": "tft", "role": "periph", "name": "ST7789 Display", "category": "Displays"},
-                {"ref": "pot", "role": "periph", "name": "10k Potentiometer", "category": "Passives"},
-                {"ref": "led", "role": "periph", "name": "Status LED", "category": "Passives"},
+                {"ref": "mcu", "role": "mcu", "name": "ESP32-C3 SuperMini", "category": "Microcontrollers", "electrical_facts": esp32_c3_supermini_facts()},
+                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C", "kind": "display", "hazards": [], "wokwi_part": "board-ssd1306"}},
+                {"ref": "tft", "role": "periph", "name": "ST7789 Display", "category": "Displays", "electrical_facts": {"kind": "display", "hazards": []}},
+                {"ref": "pot", "role": "periph", "name": "10k Potentiometer", "category": "Passives", "electrical_facts": {"kind": "potentiometer", "hazards": []}},
+                {"ref": "led", "role": "periph", "name": "Status LED", "category": "Passives", "electrical_facts": {"kind": "led", "hazards": []}},
             ],
             "nets": [
                 {"id": "n-i2c", "name": "I2C", "kind": "i2c", "conns": [["mcu", "GPIO8/9"], ["oled", "SDA/SCL"]]},
@@ -226,8 +237,8 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
             "code_language": "",
             "code_source": "",
             "items": [
-                {"ref": "mcu", "role": "mcu", "name": "Arduino Uno", "category": "Microcontrollers"},
-                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C"}},
+                {"ref": "mcu", "role": "mcu", "name": "Arduino Uno", "category": "Microcontrollers", "electrical_facts": uno_facts()},
+                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C", "kind": "display", "hazards": [], "wokwi_part": "board-ssd1306"}},
             ],
             "nets": [
                 {"id": "n-i2c", "name": "I2C", "kind": "i2c", "conns": [["mcu", "A4/5"], ["oled", "SDA/SCL"]]},
@@ -241,7 +252,7 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
 
     def test_pico_micropython_adc_uses_read_u16(self) -> None:
         proj = _sample_pico_project()
-        proj["items"].append({"ref": "pot", "role": "periph", "name": "10k Potentiometer", "category": "Passives"})
+        proj["items"].append({"ref": "pot", "role": "periph", "name": "10k Potentiometer", "category": "Passives", "electrical_facts": {"kind": "potentiometer", "hazards": []}})
         proj["nets"].append({"id": "n-pot", "name": "POT", "kind": "sig", "conns": [["mcu", "GP26"], ["pot", "SIG"]]})
         gen = generate_starter_code(proj, language="micropython")
         self.assertIn(".read_u16()", gen["code"])
@@ -259,7 +270,7 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
                     "role": "mcu",
                     "name": "Seeed Studio XIAO ESP32-C3",
                     "category": "Microcontrollers",
-                    "electrical_facts": {"logic": "v33", "io": 3.3, "strap": ["GPIO2", "GPIO8", "GPIO9"], "wake": ["GPIO2", "GPIO3", "GPIO4", "GPIO5"]},
+                    "electrical_facts": xiao_esp32c3_facts(),
                 },
                 {"ref": "oled", "role": "periph", "name": "1.3\" SH1106 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C"}},
                 {"ref": "btn", "role": "periph", "name": "6x6 Tactile Button", "category": "Prototyping"},
@@ -271,13 +282,48 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
             ],
         }
         summary = build_wiring_summary(proj)
-        self.assertEqual(summary["board_family"], "xiao_c3")
-        # D4 -> GPIO6, D5 -> GPIO7, D1 -> GPIO3 (NOT SuperMini GPIO4/5/1!)
+        self.assertEqual(summary["board_pin_data"], "verified")
+        # D4 -> GPIO6, D5 -> GPIO7, D1 -> GPIO3, read from the board's pin data
         self.assertEqual([p["pin"] for p in summary["wired_pins"]], ["GPIO6", "GPIO7", "GPIO3"])
         gen = generate_starter_code(proj, language="arduino")
         self.assertTrue(gen["analysis"]["ok"])
         self.assertEqual(gen["analysis"]["matched_pin_count"], 3)
         self.assertEqual(gen["analysis"]["danger_count"], 0)
+
+    def test_board_without_pin_data_is_reported_not_guessed(self) -> None:
+        proj = _sample_esp32_project()
+        proj["items"][0]["electrical_facts"] = {"logic": "v33"}
+        summary = build_wiring_summary(proj)
+        self.assertEqual(summary["board_pin_data"], "missing")
+        # Pin names pass through unchanged: Pinbin does not translate them without data.
+        self.assertEqual([p["pin"] for p in summary["wired_pins"]], ["GPIO13", "GPIO34", "GPIO21", "GPIO22"])
+        res = analyze_project_code(proj, code_source="void setup(){ pinMode(34, OUTPUT); }", code_language="arduino")
+        codes = [i["code"] for i in res["issues"]]
+        self.assertIn("board_pin_data_missing", codes)
+        # Without data, Pinbin must not claim that GPIO34 is input-only.
+        self.assertNotIn("input_only_output", codes)
+        gen = generate_starter_code({**proj, "nets": []}, language="arduino")
+        self.assertNotIn("PIN_LED", gen["code"])  # no guessed LED pin
+
+    def test_board_without_sources_is_unverified(self) -> None:
+        proj = _sample_esp32_project()
+        facts = esp32_devkit_facts()
+        facts.pop("sources")
+        proj["items"][0]["electrical_facts"] = facts
+        self.assertEqual(build_wiring_summary(proj)["board_pin_data"], "unverified")
+        res = analyze_project_code(proj, code_source="", code_language="arduino")
+        self.assertIn("board_pin_data_unverified", [i["code"] for i in res["issues"]])
+
+    def test_board_data_says_no_builtin_led(self) -> None:
+        proj = {
+            "id": "p-x",
+            "name": "Bare XIAO",
+            "items": [{"ref": "mcu", "role": "mcu", "name": "XIAO", "category": "Microcontrollers", "electrical_facts": xiao_esp32c3_facts()}],
+            "nets": [],
+        }
+        gen = generate_starter_code(proj, language="arduino")
+        self.assertNotIn("PIN_LED", gen["code"])
+        self.assertIn("No built-in LED in this board's data", gen["code"])
 
 
 class WokwiExportTests(unittest.TestCase):
@@ -333,7 +379,7 @@ class WokwiExportTests(unittest.TestCase):
         self.assertEqual(bundle["code_language"], "arduino")
         self.assertEqual(bundle["code_filename"], "sketch.ino")
         self.assertTrue(any(u["ref"] == "rfid" for u in bundle["unmapped_parts"]))
-        self.assertTrue(any("Arduino Uno" in w for w in bundle["warnings"]))
+        self.assertTrue(any("runs only Arduino C++" in w for w in bundle["warnings"]))
 
     def test_wokwi_combined_multi_pin_net_exports_all_wires(self) -> None:
         proj = {
@@ -342,8 +388,8 @@ class WokwiExportTests(unittest.TestCase):
             "code_language": "arduino",
             "code_source": "",
             "items": [
-                {"ref": "mcu", "role": "mcu", "name": "ESP32-C3 SuperMini", "category": "Microcontrollers"},
-                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C"}},
+                {"ref": "mcu", "role": "mcu", "name": "ESP32-C3 SuperMini", "category": "Microcontrollers", "electrical_facts": esp32_c3_supermini_facts()},
+                {"ref": "oled", "role": "periph", "name": "SSD1306 OLED", "category": "Displays", "electrical_facts": {"i2c": "0x3C", "kind": "display", "hazards": [], "wokwi_part": "board-ssd1306"}},
             ],
             "nets": [
                 {"id": "n-i2c", "name": "I2C", "kind": "i2c", "conns": [["mcu", "GPIO8/9"], ["oled", "SDA/SCL"]]},
@@ -353,6 +399,21 @@ class WokwiExportTests(unittest.TestCase):
         conns = {(c[0], c[1]) for c in bundle["diagram"]["connections"]}
         self.assertIn(("mcu:8", "oled:SDA"), conns)
         self.assertIn(("mcu:9", "oled:SCL"), conns)
+
+    def test_wokwi_part_comes_from_data_not_name(self) -> None:
+        proj = _sample_esp32_project()
+        # A name that says "OLED" is not enough: without wokwi_part the display is reported, not guessed.
+        proj["items"][3]["electrical_facts"] = {"i2c": "0x3C", "kind": "display", "hazards": []}
+        bundle = export_wokwi_project(proj, code_language="arduino")
+        self.assertTrue(any(u["ref"] == "oled" for u in bundle["unmapped_parts"]))
+        # A generic stand-in is used only for simple kinds, chosen from kind, not from the name.
+        self.assertEqual({p["id"]: p["type"] for p in bundle["diagram"]["parts"]}["led1"], "wokwi-led")
+
+    def test_wokwi_needs_board_type_in_data(self) -> None:
+        proj = _sample_esp32_project()
+        proj["items"][0]["electrical_facts"].pop("wokwi_board")
+        with self.assertRaises(WokwiExportError):
+            export_wokwi_project(proj, code_language="arduino")
 
 
 if __name__ == "__main__":

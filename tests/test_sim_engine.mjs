@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { PinbinSimulator, buildSimTopology, expandPinTokens } from '../app/static/js/sim-engine.js';
+import { esp32Facts, picoFacts, unoFacts } from './board_fixtures.mjs';
 
 const esp32Project = {
   id: 'p1',
   name: 'Sim Test',
   items: [
-    { ref: 'mcu', role: 'mcu', name: 'ESP32 30-pin', category: 'Microcontrollers' },
-    { ref: 'led1', role: 'periph', name: 'Red LED', category: 'Passives' },
-    { ref: 'btn1', role: 'periph', name: 'Push Button', category: 'Prototyping' },
-    { ref: 'pot1', role: 'periph', name: '10k Potentiometer', category: 'Passives' },
-    { ref: 'oled', role: 'periph', name: 'SSD1306 OLED', category: 'Displays', electrical_facts: { i2c: '0x3C' } },
+    { ref: 'mcu', role: 'mcu', name: 'ESP32 30-pin', category: 'Microcontrollers', electrical_facts: esp32Facts() },
+    { ref: 'led1', role: 'periph', name: 'Red LED', category: 'Passives', electrical_facts: { kind: 'led', color: 'red' } },
+    { ref: 'btn1', role: 'periph', name: 'Push Button', category: 'Prototyping', electrical_facts: { kind: 'button' } },
+    { ref: 'pot1', role: 'periph', name: '10k Potentiometer', category: 'Passives', electrical_facts: { kind: 'potentiometer' } },
+    { ref: 'oled', role: 'periph', name: 'SSD1306 OLED', category: 'Displays', electrical_facts: { i2c: '0x3C', kind: 'display' } },
   ],
   nets: [
     { id: 'n-led', name: 'LED', kind: 'sig', conns: [['mcu', 'GPIO13'], ['led1', 'A']] },
@@ -73,9 +74,9 @@ const esp32Project = {
     id: 'p2',
     name: 'Pico Sim',
     items: [
-      { ref: 'mcu', role: 'mcu', name: 'Raspberry Pi Pico 2', category: 'Microcontrollers' },
-      { ref: 'led', role: 'periph', name: 'Green LED', category: 'Passives' },
-      { ref: 'oled', role: 'periph', name: 'SSD1306 OLED', category: 'Displays', electrical_facts: { i2c: '0x3C' } },
+      { ref: 'mcu', role: 'mcu', name: 'Raspberry Pi Pico 2', category: 'Microcontrollers', electrical_facts: picoFacts() },
+      { ref: 'led', role: 'periph', name: 'Green LED', category: 'Passives', electrical_facts: { kind: 'led', color: 'green' } },
+      { ref: 'oled', role: 'periph', name: 'SSD1306 OLED', category: 'Displays', electrical_facts: { i2c: '0x3C', kind: 'display' } },
     ],
     nets: [
       { id: 'n-led', name: 'LED', kind: 'sig', conns: [['mcu', 'GP15'], ['led', 'A']] },
@@ -209,9 +210,9 @@ time.sleep_ms(50)
     id: 'p3',
     name: 'Uno Helpers',
     items: [
-      { ref: 'mcu', role: 'mcu', name: 'Arduino Uno', category: 'Microcontrollers' },
-      { ref: 'rgb', role: 'periph', name: 'RGB LED', category: 'Passives' },
-      { ref: 'oled', role: 'periph', name: 'SSD1306 OLED', category: 'Displays' },
+      { ref: 'mcu', role: 'mcu', name: 'Arduino Uno', category: 'Microcontrollers', electrical_facts: unoFacts() },
+      { ref: 'rgb', role: 'periph', name: 'RGB LED', category: 'Passives', electrical_facts: { kind: 'rgb_led' } },
+      { ref: 'oled', role: 'periph', name: 'SSD1306 OLED', category: 'Displays', electrical_facts: { kind: 'display' } },
     ],
     nets: [
       { id: 'n-r', name: 'RED', kind: 'sig', conns: [['mcu', 'D9'], ['rgb', 'R']] },
@@ -276,4 +277,84 @@ time.sleep_ms(50)
   assert.ok(s.touchedRefs.includes('led1'), 'digitalWrite should touch LED node');
   assert.ok(s.touchedNets.includes('n-led'), 'digitalWrite should touch LED net');
   console.log('✓ Active-step part & net animation tracking test passed');
+}
+
+// 6. Board pin map comes from part data (electrical_facts.pins), never from app code.
+//    Fixture data copies the maker's published table for one board (printed D4 = chip GPIO6).
+{
+  const board = {
+    ref: 'mcu',
+    role: 'mcu',
+    name: 'Test board with printed D labels',
+    category: 'Microcontrollers',
+    electrical_facts: {
+      pins: [
+        { label: 'D1', gpio: 'GPIO3', kind: 'io' },
+        { label: 'D4', gpio: 'GPIO6', kind: 'io' },
+        { label: 'D5', gpio: 'GPIO7', kind: 'io' },
+      ],
+      pin_prefix: 'GPIO',
+    },
+  };
+  const makeProject = (mcu) => ({
+    id: 'px',
+    name: 'Alias Test',
+    items: [
+      mcu,
+      { ref: 'oled', role: 'periph', name: 'OLED', category: 'Displays', electrical_facts: { i2c: '0x3C', kind: 'display' } },
+      { ref: 'btn1', role: 'periph', name: 'Wake Button', category: 'Prototyping', electrical_facts: { kind: 'button' } },
+    ],
+    nets: [
+      { id: 'n-sda', name: 'SDA', kind: 'i2c', conns: [['mcu', 'D4'], ['oled', 'SDA']] },
+      { id: 'n-scl', name: 'SCL', kind: 'i2c', conns: [['mcu', 'D5'], ['oled', 'SCL']] },
+      { id: 'n-btn', name: 'BTN', kind: 'sig', conns: [['mcu', 'D1'], ['btn1', 'OUT']] },
+    ],
+  });
+
+  const withMap = makeProject(board);
+  const topo = buildSimTopology(withMap);
+  const oled = topo.widgets.find((w) => w.ref === 'oled');
+  const btn = topo.widgets.find((w) => w.ref === 'btn1');
+  assert.deepEqual([...oled.pins].sort(), ['GPIO6', 'GPIO7'], 'Printed D4/D5 must follow the data map to GPIO6/GPIO7');
+  assert.deepEqual(btn.pins, ['GPIO3'], 'Printed D1 must follow the data map to GPIO3');
+
+  const touchedWithin = (sim, ref, steps = 4) => {
+    for (let i = 0; i < steps; i++) {
+      sim.stepOne(true);
+      if (sim.getSnapshot().touchedRefs.includes(ref)) return true;
+    }
+    return false;
+  };
+  // Code with the chip number and code with the printed label must reach the same part.
+  const simA = new PinbinSimulator(withMap, 'void setup() {\n  pinMode(3, INPUT_PULLUP);\n  delay(1);\n}\nvoid loop() {}\n', 'arduino');
+  assert.ok(touchedWithin(simA, 'btn1'), 'pinMode(3) should reach the button wired to printed D1');
+  const simB = new PinbinSimulator(withMap, 'void setup() {\n  pinMode(D1, INPUT_PULLUP);\n  delay(1);\n}\nvoid loop() {}\n', 'arduino');
+  assert.ok(touchedWithin(simB, 'btn1'), 'pinMode(D1) should reach the button wired to printed D1');
+
+  // Without a pin map in the data, the app must not invent one.
+  const noMap = makeProject({ ...board, electrical_facts: {} });
+  const btnNoMap = buildSimTopology(noMap).widgets.find((w) => w.ref === 'btn1');
+  assert.notDeepEqual(btnNoMap.pins, ['GPIO3'], 'Without data, the simulator must not guess the D1 -> GPIO3 map');
+  console.log('✓ Data-driven board pin map (electrical_facts.pins) test passed');
+}
+
+// 7. Simulator control comes from the part's data (electrical_facts.kind), never from its name.
+{
+  const proj = {
+    id: 'pk',
+    name: 'Kind Test',
+    items: [
+      { ref: 'mcu', role: 'mcu', name: 'Board', category: 'Microcontrollers', electrical_facts: esp32Facts() },
+      { ref: 'a', role: 'periph', name: 'Blue LED', category: 'Passives' },
+      { ref: 'b', role: 'periph', name: 'Mystery part', category: 'Passives', electrical_facts: { kind: 'button' } },
+    ],
+    nets: [
+      { id: 'na', name: 'A', kind: 'sig', conns: [['mcu', 'GPIO13'], ['a', 'A']] },
+      { id: 'nb', name: 'B', kind: 'sig', conns: [['mcu', 'GPIO4'], ['b', 'OUT']] },
+    ],
+  };
+  const w = buildSimTopology(proj).widgets;
+  assert.equal(w.find((x) => x.ref === 'a').kind, 'generic', 'A name with "LED" but no kind must not become an LED');
+  assert.equal(w.find((x) => x.ref === 'b').kind, 'button', 'kind: button must become a button');
+  console.log('✓ Simulator control from part kind test passed');
 }

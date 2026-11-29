@@ -63,6 +63,29 @@ Add Pinbin to your AI client's MCP configuration file:
 
 ---
 
+## How Pinbin Keeps Facts Accurate
+
+Pinbin's code holds **no facts about boards or parts**. All facts live in each part's data, and your assistant fills them from official sources. If a fact is missing, Pinbin tells you. It does not guess.
+
+- **Sources:** Each part's `electrical_facts.sources` lists the official datasheet or maker pages that the assistant read.
+- **Not verified:** `electrical_facts.unverified` lists each fact that the assistant could not confirm. The app shows these facts as "not verified".
+- **Board pin list:** Each board needs `electrical_facts.pins`. Each entry gives the printed label, the chip pin, the side, the type and a note. A board also needs its default I2C and SPI pins, its built-in LED (or `none`), and the code languages it supports. Without a pin list, the Bench, the simulator, the code check and the wiring check say that they cannot check the pins.
+- **Part type and hazards:** Each part needs `electrical_facts.kind` (what it is, for example `battery` or `button`) and `electrical_facts.hazards` (for example `lipo`, `coin_cell`, `inductive`). Pinbin chooses every safety warning from these two fields, never from the part's name. If they are missing, Pinbin says that it does not know the part.
+
+- **Values that are not saved:** Each write returns `data_warnings`. Each warning names a value that Pinbin did not save, and tells the assistant the correct form.
+
+To fill a board, ask your assistant, for example: *"Add the official pin list for my XIAO ESP32-C3 to Pinbin, with the source page."*
+
+## How the Glossary Stays Complete
+
+Each glossary term lists the data words (concepts) that it explains. For example, the term "Relay" explains `kind:relay`. A concept has a group and a value: `kind`, `hazard`, `pin_kind`, `pin_role`, `fact`, `topic` or `interface`.
+
+- **Gaps:** If a part, a shopping item or a project uses a concept that no term explains, the write returns `glossary_gaps`. `inventory_summary` lists all gaps in your data.
+- **Fix:** The assistant adds the concept to a term (`update_glossary_term` with `concepts`), or creates a new term in plain STE (`create_glossary_term` with an `id` and `concepts`).
+- **In the app:** The part panel shows the terms for the part under "Words to know". It also names each word that the glossary does not explain yet.
+
+---
+
 ## Security Notes
 
 - **Extra token layer:** Setting `MCP_API_TOKEN` adds a second check on top of Cloudflare Access.

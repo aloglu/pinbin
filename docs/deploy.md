@@ -11,7 +11,7 @@ The recommended way to access Pinbin from your phone or another computer is thro
 Create a folder on your server and place these three files inside it:
 
 - `docker-compose.yml`
-- `seed.json` (optional starter data for first boot)
+- `seed.json` (a JSON list of starter parts to import on first boot; use `[]` to start with an empty inventory)
 - `.env` (copied from `.env.example`)
 
 ```bash

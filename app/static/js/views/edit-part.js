@@ -183,7 +183,11 @@ function dirtySections() {
 export function buildElectricalFacts(d) {
   if (d.logic === 'none') {
     const keepIf = (d.ifaces || []).filter((t) => !['I2C', 'SPI', 'UART', 'Analog', 'PWM', '1-Wire'].includes(t));
-    return keepIf.length ? { logic: 'none', interfaces: keepIf } : { logic: 'none' };
+    // Keep classification and provenance: they are not electrical values the form edits.
+    const orig = d._origFacts || {};
+    const kept = {};
+    for (const k of ['kind', 'hazards', 'sources', 'unverified', 'color', 'wokwi_part']) if (k in orig) kept[k] = clone(orig[k]);
+    return keepIf.length ? { ...kept, logic: 'none', interfaces: keepIf } : { ...kept, logic: 'none' };
   }
   const base = clone(d._origFacts || {});
   delete base.logic;

@@ -6,6 +6,8 @@ import {
   esc,
   menuHtml,
   currencyLabel,
+  storeCurrency,
+  defaultCurrency,
   storeDisplayName,
   ago,
   toast,
@@ -27,6 +29,7 @@ const CURRENCIES = [
   ['TRY', 'Turkish lira (TL)'],
   ['EUR', 'Euro (€)'],
   ['USD', 'US dollar ($)'],
+  ['GBP', 'British pound (£)'],
 ];
 
 const srow = (title, desc, control, extra = '') =>
@@ -77,7 +80,6 @@ export function renderSettingsView() {
   const sec = set.sec || 'appearance';
   const curIdx = SETTINGS_SECTIONS.findIndex(([k]) => k === sec);
   const nextSec = SETTINGS_SECTIONS[curIdx + 1] || null;
-  const cur = currencyLabel();
 
   const th = ui.theme || 'system';
   const font = ui.font || 'plex';
@@ -248,8 +250,8 @@ export function renderSettingsView() {
     shopping: `<section class="sgroup" id="s-shopping">
       <h2>Shopping</h2>
       ${srow(
-        'Currency',
-        'Shown on totals and price fields.',
+        'Default currency',
+        'Used only when a price and its store show no currency. Pinbin never converts between currencies: totals in different currencies show side by side.',
         menuHtml(
           'cur',
           '',
@@ -273,16 +275,17 @@ export function renderSettingsView() {
                       const off = (it.offers || []).find((o) => o.is_selected) || (it.offers || [])[0];
                       return (((off && off.retailer) || it.retailer || '').trim().toLowerCase()) === dom;
                     }).length;
+                    const shipCur = esc(currencyLabel(storeCurrency(dom) || defaultCurrency()));
                     return `<div class="str">
                       <span><b>${esc(storeDisplayName(dom))}</b></span>
                       <span class="inu"><input type="number" inputmode="decimal" step="any" value="${
                         rm.shipping_cost ?? ''
-                      }" placeholder="0" data-ship="${esc(dom)}|shipping_cost" aria-label="${esc(dom)} shipping cost"><em>${esc(cur)}</em></span>
+                      }" placeholder="0" data-ship="${esc(dom)}|shipping_cost" aria-label="${esc(dom)} shipping cost"><em>${shipCur}</em></span>
                       <span class="inu"><input type="number" inputmode="decimal" step="any" value="${
                         rm.free_shipping_threshold ?? ''
                       }" placeholder="0" data-ship="${esc(dom)}|free_shipping_threshold" aria-label="${esc(
                       dom
-                    )} free shipping over"><em>${esc(cur)}</em></span>
+                    )} free shipping over"><em>${shipCur}</em></span>
                       <span class="mono">${count}</span>
                     </div>`;
                   })
@@ -590,7 +593,7 @@ export async function saveRetailerShipping(domain, field, rawVal, renderFn) {
     shipping_cost: field === 'shipping_cost' ? val : existing.shipping_cost ?? null,
     free_shipping_threshold:
       field === 'free_shipping_threshold' ? val : existing.free_shipping_threshold ?? null,
-    currency: existing.currency || currencyLabel(),
+    currency: existing.currency || storeCurrency(domain) || defaultCurrency(),
   };
   try {
     await api.upsertRetailer(domain, payload);

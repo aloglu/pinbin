@@ -46,16 +46,32 @@ export function handleBenchClicks(tgt, { render }) {
     render();
     return true;
   }
+  const rbands = tgt.closest('[data-rbands]');
+  if (rbands) {
+    state.bench.resN = Number(rbands.dataset.rbands) === 5 ? 5 : 4;
+    state.bench.resTol = state.bench.resN === 5 ? 0 : 2;
+    render();
+    return true;
+  }
+  const rtol = tgt.closest('[data-rtol]');
+  if (rtol) {
+    state.bench.resTol = Number(rtol.dataset.rtol);
+    render();
+    return true;
+  }
   const band = tgt.closest('[data-band]');
   if (band) {
     const [bi, ci] = band.dataset.band.split(':').map(Number);
-    state.bench.res[bi] = ci;
+    if (state.bench.resN === 5) state.bench.res5[bi] = ci;
+    else state.bench.res[bi] = ci;
     render();
     return true;
   }
   const rpre = tgt.closest('[data-rpre]');
   if (rpre) {
-    state.bench.res = rpre.dataset.rpre.split(',').map(Number);
+    const vals = rpre.dataset.rpre.split(',').map(Number);
+    if (state.bench.resN === 5) state.bench.res5 = vals;
+    else state.bench.res = vals;
     render();
     return true;
   }

@@ -13,8 +13,8 @@ import {
   storeDisplayName,
   termButton,
   parsePriceNumber,
-  money,
-  currencyLabel,
+  moneyIn,
+  priceCurrency,
   sevGlyph,
   isGuest,
   appHref,
@@ -22,8 +22,8 @@ import {
   svgDataUrl,
   safeExternalUrl,
 } from './state.js';
-import { computeRelations, relHtml, careHtml, glossaryTermsFor, warningsOfProject, reservedStockOfPart } from './rules.js';
-import { matchBuiltinBoard } from './views/bench.js';
+import { computeRelations, relHtml, careHtml, glossaryForPart, warningsOfProject, reservedStockOfPart } from './rules.js';
+import { benchToolForBoard } from './views/bench.js';
 
 let closeTimer = null;
 
@@ -57,9 +57,31 @@ export function closePanel(renderFn) {
   closeTimer = setTimeout(done, 400);
 }
 
+/** Where this part's facts came from, in one line (or a clear "not verified" note). */
+function factsSourceLine(f) {
+  const hasValues = Object.keys(f).some((k) => !['kind', 'hazards', 'sources', 'unverified', 'color', 'wokwi_part', 'glyph'].includes(k));
+  if (!hasValues) return '';
+  const srcs = Array.isArray(f.sources) ? f.sources : [];
+  if (!srcs.length) {
+    return '<p class="facts-src nosrc">These facts have no source in the data, so they are not verified. Check them on the official product page.</p>';
+  }
+  const links = srcs
+    .slice(0, 3)
+    .map((u) => {
+      let host = u;
+      try {
+        host = new URL(u).hostname;
+      } catch (_) {
+        /* keep raw */
+      }
+      return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(host)}</a>`;
+    })
+    .join(', ');
+  return `<p class="facts-src">Facts from: ${links}.</p>`;
+}
+
 function benchToolForPart(p) {
-  if (p.pinout_svg) return `part:${p.id}`;
-  return matchBuiltinBoard(`${p.name || ''} ${p.subtitle || ''}`);
+  return benchToolForBoard(p, 'part');
 }
 
 export function renderPartInspector(id) {
@@ -70,7 +92,7 @@ export function renderPartInspector(id) {
   const care = p.care_notes || [];
   const tags = tagsFromFacts(p);
   const rels = computeRelations(p, id);
-  const terms = glossaryTermsFor(p);
+  const { terms, gaps: termGaps } = glossaryForPart(p);
 
   const uses = state.projects.flatMap((pr) =>
     (pr.items || [])
@@ -78,16 +100,22 @@ export function renderPartInspector(id) {
       .map((q) => [pr, q])
   );
 
+  // Third item: the fact key, so a fact listed in electrical_facts.unverified is marked "not verified".
   const facts = [
-    f.vin && ['Supply', `${f.vin[0]}–${f.vin[1]} V`],
-    f.io && ['Pin limit', `${f.io} V`],
-    f.i2c && ['I2C address', f.i2c],
-    f.ma && ['Current draw', `${f.ma} mA`],
-    f.reg_ma && ['3.3 V limit', `${f.reg_ma} mA`],
-    f.mah && ['Capacity', `${f.mah} mAh`],
-    f.charge_ma && ['Charge rate', `${f.charge_ma} mA`],
-    typeof f.power_path === 'boolean' && ['USB / Bat isolation', f.power_path ? 'Built-in power path' : 'None (isolate manually)'],
-    typeof f.protected === 'boolean' && ['Battery PCM', f.protected ? 'Protected' : 'Unprotected'],
+    f.vin && ['Supply', `${f.vin[0]}–${f.vin[1]} V`, 'vin'],
+    f.io && ['Pin limit', `${f.io} V`, 'io'],
+    f.i2c && ['I2C address', f.i2c, 'i2c'],
+    f.ma && ['Current draw', `${f.ma} mA`, 'ma'],
+    f.reg_ma && ['3.3 V limit', `${f.reg_ma} mA`, 'reg_ma'],
+    f.mah && ['Capacity', `${f.mah} mAh`, 'mah'],
+    f.charge_ma && ['Charge current', `${f.charge_ma} mA`, 'charge_ma'],
+    f.max_charge_ma && ['Max charge current', `${f.max_charge_ma} mA`, 'max_charge_ma'],
+    typeof f.power_path === 'boolean' && [
+      'USB / battery switching',
+      f.power_path ? 'Yes (power path)' : 'No: see the warnings',
+      'power_path',
+    ],
+    typeof f.protected === 'boolean' && ['Battery protection (PCM)', f.protected ? 'Yes' : 'No', 'protected'],
     f.out && Object.keys(f.out).length && [
       'Signal out',
       Object.entries(f.out)
@@ -186,7 +214,15 @@ export function renderPartInspector(id) {
 
     <div class="sec">
       <h3>Key facts</h3>
-      <div class="specg">${uniqueFacts.map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+      <div class="specg">${uniqueFacts
+        .map(
+          ([k, v, key]) =>
+            `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b>${
+              key && (f.unverified || []).includes(key) ? '<span class="unv">not verified</span>' : ''
+            }</div>`
+        )
+        .join('')}</div>
+      ${factsSourceLine(f)}
     </div>
 
     ${
@@ -229,8 +265,16 @@ export function renderPartInspector(id) {
     </div>
 
     ${
-      terms.length
-        ? `<div class="sec"><h3>Words to know</h3><div class="chips">${terms.map((t) => termButton(t)).join(' · ')}</div></div>`
+      terms.length || termGaps.length
+        ? `<div class="sec"><h3>Words to know</h3>${
+            terms.length ? `<div class="chips">${terms.map((t) => termButton(t.id)).join(' · ')}</div>` : ''
+          }${
+            termGaps.length
+              ? `<p class="faint">The glossary does not explain these words yet: ${termGaps
+                  .map((g) => esc(g.label))
+                  .join('; ')}. Ask your AI assistant to add them to the glossary.</p>`
+              : ''
+          }</div>`
         : ''
     }
 
@@ -274,7 +318,7 @@ export function renderShoppingInspector(id) {
       <div class="qtyrow">
         <span class="dim">To buy</span>
         ${guest ? `<span class="mono">×${it.quantity}</span>` : stepHtml('data-buy', it.id, it.quantity, 'To buy')}
-        ${unit !== null ? `<span class="faint num">${money(unit * it.quantity)} ${currencyLabel()}</span>` : ''}
+        ${unit !== null ? `<span class="faint num">${moneyIn(unit * it.quantity, priceCurrency(it.price, it.retailer))}</span>` : ''}
       </div>
       <div class="chips">
         ${tagChips(tags)}

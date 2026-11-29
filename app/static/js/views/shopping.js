@@ -6,8 +6,12 @@ import {
   phPart,
   stepHtml,
   parsePriceNumber,
-  money,
-  currencyLabel,
+  priceCurrency,
+  storeCurrency,
+  defaultCurrency,
+  moneyIn,
+  moneySet,
+  addMoney,
   storeDisplayName,
   toast,
   isGuest,
@@ -31,6 +35,11 @@ function unitPriceOf(it) {
   return parsePriceNumber((off && off.price) || it.price || '');
 }
 
+function currencyOf(it) {
+  const off = selectedOfferOf(it);
+  return priceCurrency((off && off.price) || it.price || '', storeKeyOf(it));
+}
+
 function retailerMeta(storeKey) {
   return (state.retailers || []).find((r) => (r.domain || '').toLowerCase() === storeKey) || null;
 }
@@ -38,7 +47,6 @@ function retailerMeta(storeKey) {
 function renderOptimizerPanel() {
   const opt = state.shopOpt;
   if (!opt || !opt.open) return '';
-  const cur = currencyLabel();
 
   let body = '';
   if (opt.loading) {
@@ -50,22 +58,27 @@ function renderOptimizerPanel() {
     const curCart = res.current || {};
     const recCart = res.recommended || curCart;
     const changes = res.changes || [];
-    const sumCarts = (plan) => {
-      if (plan.total != null) return plan.total;
+    // One total per currency; Pinbin never adds different currencies together.
+    const planTotal = (plan) => {
       const carts = plan.carts || [];
-      if (!carts.length) return null;
-      return carts.reduce((acc, c) => acc + (Number(c.total) || Number(c.subtotal) || 0), 0);
+      if (!carts.length) return '—';
+      const totals = new Map();
+      for (const c of carts) {
+        const amount = Number(c.total ?? c.subtotal);
+        if (c.currency && Number.isFinite(amount)) addMoney(totals, c.currency, amount);
+      }
+      return totals.size ? moneySet(totals) : '—';
     };
-    const curSum = sumCarts(curCart);
-    const recSum = sumCarts(recCart);
-    const curTotal = curSum != null ? `${money(curSum)} ${cur}` : '—';
-    const recTotal = recSum != null ? `${money(recSum)} ${cur}` : '—';
+    const curTotal = planTotal(curCart);
+    const recTotal = planTotal(recCart);
+    const currencyNote = res.note ? `<p class="faint">${esc(res.note)}</p>` : '';
 
     body = `<div class="opt-summary">
         <span><span class="k">Now</span> <b>${curCart.store_count ?? 0} store${curCart.store_count === 1 ? '' : 's'}</b> · <span class="num">${esc(curTotal)}</span></span>
         <span>→</span>
         <span><span class="k">Suggested</span> <b>${recCart.store_count ?? 0} store${recCart.store_count === 1 ? '' : 's'}</b> · <span class="num">${esc(recTotal)}</span></span>
       </div>
+      ${currencyNote}
       ${
         changes.length
           ? `<div class="opt-changes">${changes
@@ -106,7 +119,6 @@ function renderOptimizerPanel() {
 export function renderShoppingView() {
   const guest = isGuest();
   const items = state.shopping || [];
-  const cur = currencyLabel();
 
   // Group items by store
   const byStore = new Map();
@@ -121,12 +133,11 @@ export function renderShoppingView() {
     return b[1].length - a[1].length;
   });
 
-  const stillToOrderTotal = items
-    .filter((i) => (i.status || 'order') === 'order')
-    .reduce((acc, it) => {
-      const p = unitPriceOf(it);
-      return acc + (p ? p * (it.quantity || 1) : 0);
-    }, 0);
+  const stillToOrderTotals = new Map();
+  for (const it of items.filter((i) => (i.status || 'order') === 'order')) {
+    const p = unitPriceOf(it);
+    if (p) addMoney(stillToOrderTotals, currencyOf(it), p * (it.quantity || 1));
+  }
 
   const sel = state.sel && state.sel.startsWith('item:') ? state.sel.slice(5) : null;
   const statusLabels = { order: 'to order', ordered: 'on the way', arrived: 'arrived' };
@@ -135,10 +146,15 @@ export function renderShoppingView() {
     ? stores
         .map(([storeKey, list]) => {
           const displayName = storeKey === '__other__' ? 'No store yet' : storeDisplayName(storeKey);
-          const subtotal = list.reduce((acc, it) => {
+          const subtotals = new Map();
+          for (const it of list) {
             const p = unitPriceOf(it);
-            return acc + (p ? p * (it.quantity || 1) : 0);
-          }, 0);
+            if (p) addMoney(subtotals, currencyOf(it), p * (it.quantity || 1));
+          }
+          // The store's shipping rules are in the store's currency; compare only when the subtotal uses it too.
+          const storeCur = storeCurrency(storeKey) || (subtotals.size === 1 ? [...subtotals.keys()][0] : '');
+          const oneCurrency = subtotals.size <= 1 && (!subtotals.size || subtotals.has(storeCur));
+          const subtotal = oneCurrency ? subtotals.get(storeCur) || 0 : null;
 
           const allArrived = list.every((it) => (it.status || 'order') === 'arrived');
           const noneToOrder = list.every((it) => (it.status || 'order') !== 'order');
@@ -153,12 +169,13 @@ export function renderShoppingView() {
           // Shipping hint from retailers table if configured
           const rm = retailerMeta(storeKey);
           let shipHint = '';
-          if (rm && rm.free_shipping_threshold && subtotal < rm.free_shipping_threshold) {
-            shipHint = `· ${money(rm.free_shipping_threshold - subtotal)} ${cur} to free shipping`;
-          } else if (rm && rm.free_shipping_threshold && subtotal >= rm.free_shipping_threshold) {
+          const shipCur = storeCur || defaultCurrency();
+          if (rm && rm.free_shipping_threshold && subtotal !== null && subtotal < rm.free_shipping_threshold) {
+            shipHint = `· ${moneyIn(rm.free_shipping_threshold - subtotal, shipCur)} to free shipping`;
+          } else if (rm && rm.free_shipping_threshold && subtotal !== null && subtotal >= rm.free_shipping_threshold) {
             shipHint = '· free shipping';
           } else if (rm && rm.shipping_cost) {
-            shipHint = `· +${money(rm.shipping_cost)} ${cur} shipping`;
+            shipHint = `· +${moneyIn(rm.shipping_cost, shipCur)} shipping`;
           }
 
           return `<section class="store">
@@ -166,7 +183,7 @@ export function renderShoppingView() {
               <div>
                 <h2>${esc(displayName)}</h2>
                 <span class="faint num">${list.length} item${list.length === 1 ? '' : 's'}${
-            subtotal > 0 ? ` · ${money(subtotal)} ${esc(cur)}` : ''
+            subtotals.size ? ` · ${esc(moneySet(subtotals))}` : ''
           }</span>
                 ${shipHint ? `<span class="ship-hint">${esc(shipHint)}</span>` : ''}
               </div>
@@ -176,7 +193,7 @@ export function renderShoppingView() {
               .map((it) => {
                 const st = it.status || 'order';
                 const unit = unitPriceOf(it);
-                const lineTotal = unit !== null ? money(unit * (it.quantity || 1)) : '—';
+                const lineTotal = unit !== null ? moneyIn(unit * (it.quantity || 1), currencyOf(it)) : '—';
                 const why = it.why_needed || it.notes || '';
                 return `<div class="lrow ${sel === it.id ? 'sel' : ''}" data-sel="item:${esc(it.id)}" role="button" tabindex="0">
                   ${phPart(it)}
@@ -213,7 +230,7 @@ export function renderShoppingView() {
         <div class="shop-head-acts">
           <span class="pstat">
             <span class="k">Still to order</span>
-            <b class="num">${money(stillToOrderTotal)} ${esc(cur)}</b>
+            <b class="num">${esc(moneySet(stillToOrderTotals))}</b>
           </span>
           ${
             !guest && items.length > 1

@@ -19,6 +19,7 @@ import {
   appHref,
   plainWarningText,
   safeExternalUrl,
+  linkGlossaryTerms,
 } from '../state.js';
 import {
   resolveProjectItem,
@@ -1130,7 +1131,7 @@ function renderFocusView(proj) {
     return `<div class="fwarn" data-sel="warn:${esc(w.id)}" role="button" tabindex="0"><span class="sev ${done ? 'done' : esc(w.sev)}">${sevGlyph(
       w.sev,
       done
-    )}</span><b>${w.t}</b></div>`;
+    )}</span><b>${linkGlossaryTerms(w.t)}</b></div>`;
   };
 
   // Part switcher options: MCU first, then power, peripherals, and materials
@@ -1306,8 +1307,8 @@ function warnBlock(proj, w) {
   return `<div class="warn ${done ? 'done' : ''}">
     <span class="sev ${done ? 'done' : esc(w.sev)}">${sevGlyph(w.sev, done)}</span>
     <div>
-      <b>${w.t}</b> <span class="src">${w.src === 'rule' ? 'built-in check' : 'assistant'}</span>
-      ${w.b ? `<p>${w.b}</p>` : ''}
+      <b>${linkGlossaryTerms(w.t)}</b> <span class="src">${w.src === 'rule' ? 'built-in check' : 'assistant'}</span>
+      ${w.b ? `<p>${linkGlossaryTerms(w.b)}</p>` : ''}
       ${
         w.sev !== 'ok'
           ? `<div class="acts">${
@@ -1365,7 +1366,7 @@ export function renderProjectInspector(proj) {
                           } aria-label="Checked">`
                         : `<span class="sev ${done ? 'done' : esc(w.sev)}">${sevGlyph(w.sev, done)}</span>`
                     }
-                    <b>${w.t}</b>
+                    <b>${linkGlossaryTerms(w.t)}</b>
                     ${
                       w.src === 'assistant'
                         ? guest

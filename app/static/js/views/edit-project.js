@@ -14,6 +14,7 @@ import {
   projectHref,
   projectSlug,
   currencyLabel,
+  priceCurrencyMark,
   toast,
   appHref,
   navigate,
@@ -176,7 +177,8 @@ export function addNewBuyItemToProjectDraft() {
   const name = String(d.buyName || '').trim();
   if (!name) return;
   const rawPrice = String(d.buyPrice || '').trim();
-  const priceText = rawPrice ? `${rawPrice} ${currencyLabel()}` : '';
+  // Keep a currency the user typed; add the default only when the price has none.
+  const priceText = rawPrice ? (priceCurrencyMark(rawPrice) ? rawPrice : `${rawPrice} ${currencyLabel()}`) : '';
   const tempId = `newbuy-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   d.newItems[tempId] = {
     id: tempId,

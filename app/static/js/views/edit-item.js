@@ -13,6 +13,10 @@ import {
   menuHtml,
   shoppingById,
   parsePriceNumber,
+  priceCurrency,
+  storeCurrency,
+  defaultCurrency,
+  CURRENCY_SYMBOL,
   currencyLabel,
   toast,
   appHref,
@@ -56,6 +60,13 @@ export function clearItemDraft() {
   state.triedSave = false;
 }
 
+const CURRENCY_CODES = Object.keys(CURRENCY_SYMBOL);
+
+/** Currency of an offer row: chosen in the row, else its store's currency, else the default. */
+function offerCurrency(o) {
+  return (o && o[4]) || storeCurrency(o && o[1]) || defaultCurrency();
+}
+
 export function startItemEdit(itemId) {
   const it = itemId ? shoppingById(itemId) : null;
   const f = (it && it.electrical_facts) || {};
@@ -65,13 +76,14 @@ export function startItemEdit(itemId) {
   if (it && Array.isArray(it.offers) && it.offers.length) {
     offers = it.offers.map((o) => {
       const pNum = parsePriceNumber(o.price);
-      return [o.id || null, o.retailer || '', pNum !== null ? String(pNum) : '', o.url || ''];
+      // Keep each price's own currency; never replace it with the default on save.
+      return [o.id || null, o.retailer || '', pNum !== null ? String(pNum) : '', o.url || '', priceCurrency(o.price, o.retailer)];
     });
     const foundSel = it.offers.findIndex((o) => o.is_selected);
     selIdx = foundSel >= 0 ? foundSel : 0;
   } else if (it && (it.retailer || it.price || it.url)) {
     const pNum = parsePriceNumber(it.price);
-    offers = [[null, it.retailer || '', pNum !== null ? String(pNum) : '', it.url || '']];
+    offers = [[null, it.retailer || '', pNum !== null ? String(pNum) : '', it.url || '', priceCurrency(it.price, it.retailer)]];
   } else {
     offers = [[null, '', '', '']];
   }
@@ -195,7 +207,7 @@ function renderItemSidebar() {
           <div class="tags">${tagChips(o.tags)}</div>
           <div class="f">
             <span class="qty">${d.buy}×</span>
-            ${unitPrice !== null ? `<span class="mono">${unitPrice.toFixed(0)} ${esc(currencyLabel())}</span>` : ''}
+            ${unitPrice !== null ? `<span class="mono">${unitPrice.toFixed(0)} ${esc(currencyLabel(offerCurrency(activeOffer)))}</span>` : ''}
           </div>
         </div>
       </div>
@@ -275,7 +287,6 @@ export function renderItemEditView(itemId) {
   const isEdit = Boolean(d.id);
   const n = dirtyItemCount();
   const title = isEdit ? 'Edit item to buy' : 'Add item to buy';
-  const curLabel = currencyLabel();
 
   const navs = [
     ['basics', 'Basics'],
@@ -337,7 +348,9 @@ export function renderItemEditView(itemId) {
              )}" placeholder="Store (e.g. direnc.net)" aria-label="Store"></span>
                <span class="inu"><input type="number" inputmode="decimal" step="any" data-irow="offers|${i}|2" value="${esc(
                o[2] || ''
-             )}" placeholder="0" aria-label="Price"><em>${esc(curLabel)}</em></span>
+             )}" placeholder="0" aria-label="Price"><select class="cursel" data-irow="offers|${i}|4" aria-label="Currency">${CURRENCY_CODES.map(
+               (c) => `<option value="${c}"${offerCurrency(o) === c ? ' selected' : ''}>${esc(currencyLabel(c))}</option>`
+             ).join('')}</select></span>
                <input class="ei" data-irow="offers|${i}|3" value="${esc(o[3] || '')}" placeholder="Product link" inputmode="url" aria-label="Product link">
                <button class="btn quiet xbtn" type="button" data-idelrow="offers|${i}" aria-label="Remove store">${sv(
                '<path d="M18 6 6 18M6 6l12 12"/>'
@@ -514,18 +527,17 @@ export async function saveItemEdit(renderFn) {
     return;
   }
 
-  const cur = currencyLabel();
-  const fmtPrice = (raw) => {
+  const fmtPrice = (raw, code) => {
     const s = String(raw ?? '').trim();
     if (!s) return '';
-    return /[a-zA-Z₺€$]/.test(s) ? s : `${s} ${cur}`;
+    return /[a-zA-Z₺€$£]/.test(s) ? s : `${s} ${currencyLabel(code)}`;
   };
 
   const validOffers = (d.offers || [])
     .map((o, idx) => ({
       id: o[0] || null,
       retailer: String(o[1] || '').trim(),
-      price: fmtPrice(o[2]),
+      price: fmtPrice(o[2], offerCurrency(o)),
       url: String(o[3] || '').trim(),
       is_selected: idx === d.sel,
     }))

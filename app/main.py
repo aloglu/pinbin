@@ -88,6 +88,7 @@ from app.db import (
     verify_guest_pass_token,
     wipe_all_data,
 )
+from app.glossary_concepts import concept_labels
 from app.glossary_seed import GLOSSARY_CATEGORIES
 from app.images import (
     ImageError,
@@ -98,7 +99,7 @@ from app.images import (
 from app.mcp import handle_mcp_post, verify_mcp_access
 from app.project_code import analyze_project_code, generate_starter_code
 from app.scraper import ScrapeError, scrape_url
-from app.wokwi import build_wokwi_zip_bytes, export_wokwi_project
+from app.wokwi import WokwiExportError, build_wokwi_zip_bytes, export_wokwi_project
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -202,6 +203,7 @@ class GlossaryCreate(BaseModel):
     related_ids: list[str] = Field(default_factory=list)
     bench_tool: str = ""
     figure_key: str = ""
+    concepts: list[str] = Field(default_factory=list)
 
 
 class GlossaryPatch(BaseModel):
@@ -213,6 +215,7 @@ class GlossaryPatch(BaseModel):
     related_ids: list[str] | None = None
     bench_tool: str | None = None
     figure_key: str | None = None
+    concepts: list[str] | None = None
 
 
 class ProjectTeardownRequest(BaseModel):
@@ -686,6 +689,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "guest_mode": True,
             "categories": CATEGORIES,
             "glossary_categories": GLOSSARY_CATEGORIES,
+            "glossary_concepts": concept_labels(),
             "ui_settings": ui,
         }
 
@@ -756,6 +760,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "mcp_read_only": mcp_rt.get("access") == "ro",
             "categories": CATEGORIES,
             "glossary_categories": GLOSSARY_CATEGORIES,
+            "glossary_concepts": concept_labels(),
             "ui_settings": get_ui_settings(settings.db_path),
         }
 
@@ -986,7 +991,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         proj = get_project(settings.db_path, project_id)
         if proj is None:
             raise HTTPException(status_code=404, detail="Project not found")
-        return export_wokwi_project(proj, code_language=language)
+        try:
+            return export_wokwi_project(proj, code_language=language)
+        except WokwiExportError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @application.get("/api/projects/{project_id}/wokwi.zip")
     @application.get("/guest/api/projects/{project_id}/wokwi.zip")
@@ -996,7 +1004,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         proj = get_project(settings.db_path, project_id)
         if proj is None:
             raise HTTPException(status_code=404, detail="Project not found")
-        bundle = export_wokwi_project(proj, code_language=language)
+        try:
+            bundle = export_wokwi_project(proj, code_language=language)
+        except WokwiExportError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         zip_bytes = build_wokwi_zip_bytes(bundle)
         slug = re.sub(r"[^a-z0-9]+", "-", str(proj.get("name") or "pinbin").lower()).strip("-") or "pinbin"
         filename = f"{slug}-wokwi.zip"

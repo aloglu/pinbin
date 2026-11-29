@@ -13,6 +13,7 @@ import {
   toast,
   sevGlyph,
   plainWarningText,
+  linkGlossaryTerms,
 } from '../state.js';
 import { resolveProjectItem, warningsOfProject } from '../rules.js';
 import {
@@ -401,7 +402,7 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
                 `<div class="bwarn ${esc(w.sev)}"><span class="sev ${esc(w.sev)}">${sevGlyph(
                   w.sev,
                   false
-                )}</span><span>${w.t}</span></div>`
+                )}</span><span>${linkGlossaryTerms(w.t)}</span></div>`
             )
             .join('')}
           ${curDesc.tips
@@ -409,7 +410,7 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
               (t) =>
                 `<div class="bwarn ${esc(t.sev)}"><span class="sev ${esc(t.sev === 'info' ? 'ok' : t.sev)}" style="${
                   t.sev === 'info' ? 'background:var(--ink-3)' : ''
-                }">${t.sev === 'info' ? 'i' : sevGlyph(t.sev, false)}</span><span>${esc(t.text)}</span></div>`
+                }">${t.sev === 'info' ? 'i' : sevGlyph(t.sev, false)}</span><span>${linkGlossaryTerms(esc(t.text))}</span></div>`
             )
             .join('')}
         </div>`
@@ -566,7 +567,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
                         } aria-label="Mark check done">`
                       : `<span class="sev ${c.done ? 'done' : esc(c.sev)}">${sevGlyph(c.sev, c.done)}</span>`
                   }
-                  <span>${esc(c.text)}</span>
+                  <span>${linkGlossaryTerms(esc(c.text))}</span>
                 </div>`;
               })
               .join('')}
@@ -583,7 +584,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
                 <span class="sev ${esc(r.sev === 'info' ? 'ok' : r.sev)}" style="${
                   r.sev === 'info' ? 'background:var(--ink-3)' : ''
                 }">${r.sev === 'info' ? 'i' : sevGlyph(r.sev, false)}</span>
-                <span><b>${esc(r.title)}:</b> ${esc(r.body)}</span>
+                <span><b>${esc(r.title)}:</b> ${linkGlossaryTerms(esc(r.body))}</span>
               </div>`
             )
             .join('')}
@@ -609,7 +610,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
         <div class="bpower-usb">
           <ol class="bprep-cards">
             <li class="bprep-item"><span class="bprep-num">1</span><span>Plug the USB cable into your microcontroller board to supply power.</span></li>
-            <li class="bprep-item"><span class="bprep-num">2</span><span>Watch for power LEDs and gently feel near the board for heat. Unplug immediately if any chip or wire gets warm or smells hot.</span></li>
+            <li class="bprep-item"><span class="bprep-num">2</span><span>Look for a power LED (some boards have none, or turn it off on battery power). Hold a finger near, not on, each chip for a few seconds to feel for heat. Unplug at once if any chip, wire or battery gets warm or smells hot.</span></li>
             <li class="bprep-item"><span class="bprep-num">3</span><span>Open the <b>Code</b> tab to review or simulate your program before uploading.</span></li>
           </ol>
           ${

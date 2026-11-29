@@ -1,0 +1,5 @@
+# Tools for the test run (tests/run_all.sh). Not needed to run Pinbin.
+-r requirements.txt
+pytest>=8
+coverage>=7.4
+mutmut>=3.9

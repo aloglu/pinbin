@@ -38,7 +38,38 @@ You need [Docker](https://docs.docker.com/get-docker/) installed.
 
 5. Open `http://127.0.0.1:8080` in your browser.
 
-On first boot, Pinbin imports starter parts and glossary terms from `seed.json`. You can edit or remove them at any time.
+Pinbin starts with an empty inventory: add the parts you own, by hand or through your AI assistant. The glossary starts with a set of basic electronics terms. To load your own starter parts on first boot, put them in `seed.json` (a JSON list of parts).
+
+## Run the Tests
+
+Pinbin has one command that runs every test:
+
+```bash
+pip install -r requirements-dev.txt
+tests/run_all.sh
+```
+
+You also need Node 22 or later and Chromium or Chrome. The command does these steps:
+
+1. It checks the syntax of all Python and JavaScript files.
+2. It runs the Python tests and the Node tests.
+3. It starts a test server with fixed test data (`tests/ui_fixture.py`). Then it runs the browser test on a desktop screen and two phone screens.
+4. It measures how much of the code the tests run. If this share is lower than the minimum in `tests/coverage_min.json`, the run fails.
+
+When you add tests, run `tests/run_all.sh --raise-min`. This raises the minimum to the new value. The minimum never goes down.
+
+GitHub runs the same command before it publishes a new version.
+
+### Mutation tests (safety code)
+
+A mutation test puts many small errors into the code, one at a time, for example `>` instead of `>=`. Each error must make a test fail. An error that no test finds shows a weak test. Run these by hand after you change the safety code. They take a few minutes.
+
+```bash
+npm install            # once: installs StrykerJS (test tool only)
+npm run mutation:js    # browser safety code: rules, build guide, board data
+mutmut run             # server safety code (setup.cfg lists the files)
+mutmut results         # list the errors that no test found
+```
 
 ## Guides
 

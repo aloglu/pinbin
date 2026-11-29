@@ -11,6 +11,7 @@ import {
   plainWarningText,
 } from '../state.js';
 import { warningsOfProject } from '../rules.js';
+import { conceptsOfItem } from '../part-facts.js';
 import { renderPartInspector } from '../inspectors.js';
 
 const isNarrow = () => window.matchMedia('(max-width: 860px)').matches;
@@ -51,31 +52,27 @@ function escapeRegExp(s) {
 }
 
 function partsMatchingTerm(term) {
-  const id = term.id;
   const parts = state.parts || [];
+  const valid = new Set(Object.keys(state.config.glossary_concepts || {}));
 
-  // Exact electrical-fact rules for core technical terms
-  if (id === 'i2c') return parts.filter((p) => (p.electrical_facts?.interfaces || []).includes('I2C') || p.electrical_facts?.i2c);
-  if (id === 'spi') return parts.filter((p) => (p.electrical_facts?.interfaces || []).includes('SPI'));
-  if (id === 'uart') return parts.filter((p) => (p.electrical_facts?.interfaces || []).includes('UART'));
-  if (id === 'pwm') return parts.filter((p) => (p.electrical_facts?.interfaces || []).includes('PWM'));
-  if (id === 'voltage-divider') return parts.filter((p) => p.electrical_facts?.out && Object.keys(p.electrical_facts.out).length > 0);
-  if (id === 'logic-level') return parts.filter((p) => p.electrical_facts?.logic === 'v5' || p.electrical_facts?.logic === 'v33');
-  if (id === 'gpio' || id === 'microcontroller') return parts.filter((p) => p.category === 'Microcontrollers');
-  if (id === 'voltage') return parts.filter((p) => p.electrical_facts?.logic === 'v33' || p.electrical_facts?.logic === 'v5');
+  // Parts whose data uses a concept that this term explains (term.concepts is data, set through MCP).
+  const want = new Set(term.concepts || []);
+  const byConcept = want.size ? parts.filter((p) => conceptsOfItem(p, valid).some((c) => want.has(c))) : [];
 
   // Keyword matching against part name / subtitle / what_it_does
   const kws = String(term.keywords || '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter((s) => s.length >= 3);
-  if (!kws.length) return [];
+  if (!kws.length) return byConcept;
 
+  // Plus parts whose own text uses one of the term's keywords (a reading aid only, never a safety decision).
   const regexes = kws.map((kw) => new RegExp(`\\b${escapeRegExp(kw)}\\b`, 'i'));
-  return parts.filter((p) => {
+  const byWord = parts.filter((p) => {
     const hay = `${p.name || ''} ${p.subtitle || ''} ${p.what_it_does || ''}`;
     return regexes.some((re) => re.test(hay));
   });
+  return [...new Set([...byConcept, ...byWord])];
 }
 
 function projectHitsForTerm(term) {
@@ -196,6 +193,13 @@ export function renderGlossaryView() {
       <p class="lead">${esc(cur.summary)}</p>
       ${figSvg ? `<figure>${figSvg}</figure>` : ''}
       ${cur.rule_of_thumb ? `<h3>Rule of thumb</h3><p>${esc(cur.rule_of_thumb)}</p>` : ''}
+      ${
+        (cur.concepts || []).length
+          ? `<p class="faint">Pinbin shows this term on parts with: ${(cur.concepts || [])
+              .map((c) => esc((state.config.glossary_concepts || {})[c] || c))
+              .join('; ')}.</p>`
+          : ''
+      }
 
       ${
         hits.length

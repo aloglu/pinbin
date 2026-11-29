@@ -1,0 +1,10 @@
+# Python coverage settings for tests/run_all.sh.
+[run]
+source = app
+parallel = true
+# Write data when the test server stops with SIGTERM.
+sigterm = true
+
+[report]
+show_missing = false
+skip_empty = true

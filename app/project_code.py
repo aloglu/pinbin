@@ -8,155 +8,16 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.boards import BoardSpec, board_spec, normalize_pin, pin_literal
+from app.part_facts import part_kind, pin_kind, pin_role
+
 CODE_LANGUAGES = ("arduino", "micropython")
 MAX_CODE_CHARS = 200_000
-
-BOARD_SPECS: dict[str, dict[str, Any]] = {
-    "xiao_c3": {
-        "title": "Seeed Studio XIAO ESP32-C3",
-        "prefix": "GPIO",
-        "default_language": "arduino",
-        "supports_micropython": True,
-        "valid_pins": {
-            "5V", "GND", "3V3", "BAT+", "BAT-",
-            "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10",
-            "GPIO2", "GPIO3", "GPIO4", "GPIO5", "GPIO6", "GPIO7",
-            "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21",
-        },
-        "gpio_nums": {2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21},
-        "input_only": set(),
-        "strap": {"GPIO2", "GPIO8", "GPIO9"},
-        "serial": set(),
-        "adc": {"GPIO2", "GPIO3", "GPIO4", "GPIO5"},
-        "default_i2c": ("GPIO6", "GPIO7"),
-        "default_spi": ("GPIO8", "GPIO9", "GPIO10"),
-        "builtin_led": "GPIO10",
-        "aliases": {
-            "D0": "GPIO2", "A0": "GPIO2",
-            "D1": "GPIO3", "A1": "GPIO3",
-            "D2": "GPIO4", "A2": "GPIO4",
-            "D3": "GPIO5", "A3": "GPIO5",
-            "D4": "GPIO6", "SDA": "GPIO6",
-            "D5": "GPIO7", "SCL": "GPIO7",
-            "D6": "GPIO21", "TX": "GPIO21",
-            "D7": "GPIO20", "RX": "GPIO20",
-            "D8": "GPIO8", "SCK": "GPIO8",
-            "D9": "GPIO9", "MISO": "GPIO9",
-            "D10": "GPIO10", "MOSI": "GPIO10",
-        },
-    },
-    "c3": {
-        "title": "ESP32-C3 SuperMini",
-        "prefix": "GPIO",
-        "default_language": "arduino",
-        "supports_micropython": True,
-        "valid_pins": {
-            "5V", "GND", "3V3",
-            "GPIO0", "GPIO1", "GPIO2", "GPIO3", "GPIO4", "GPIO5", "GPIO6", "GPIO7",
-            "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21",
-        },
-        "gpio_nums": {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21},
-        "input_only": set(),
-        "strap": {"GPIO2", "GPIO8", "GPIO9"},
-        "serial": set(),
-        "adc": {"GPIO0", "GPIO1", "GPIO2", "GPIO3", "GPIO4", "GPIO5"},
-        "default_i2c": ("GPIO8", "GPIO9"),
-        "default_spi": ("GPIO4", "GPIO5", "GPIO6"),
-        "builtin_led": "GPIO8",
-        "aliases": {"SDA": "GPIO8", "SCL": "GPIO9", "LED_BUILTIN": "GPIO8"},
-    },
-    "esp32": {
-        "title": "ESP32 30-pin",
-        "prefix": "GPIO",
-        "default_language": "arduino",
-        "supports_micropython": True,
-        "valid_pins": {
-            "EN", "VIN", "GND", "3V3",
-            "GPIO1", "GPIO2", "GPIO3", "GPIO4", "GPIO5", "GPIO12", "GPIO13", "GPIO14", "GPIO15",
-            "GPIO16", "GPIO17", "GPIO18", "GPIO19", "GPIO21", "GPIO22", "GPIO23", "GPIO25",
-            "GPIO26", "GPIO27", "GPIO32", "GPIO33", "GPIO34", "GPIO35", "GPIO36", "GPIO39",
-            "TX0", "RX0", "TX2", "RX2", "VP", "VN",
-        },
-        "gpio_nums": {
-            1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19,
-            21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39,
-        },
-        "input_only": {"GPIO34", "GPIO35", "GPIO36", "GPIO39"},
-        "strap": {"GPIO0", "GPIO2", "GPIO5", "GPIO12", "GPIO15"},
-        "serial": {"GPIO1", "GPIO3"},
-        "adc": {"GPIO32", "GPIO33", "GPIO34", "GPIO35", "GPIO36", "GPIO39", "GPIO2", "GPIO4", "GPIO12", "GPIO13", "GPIO14", "GPIO15", "GPIO25", "GPIO26", "GPIO27"},
-        "default_i2c": ("GPIO21", "GPIO22"),
-        "default_spi": ("GPIO18", "GPIO19", "GPIO23"),
-        "builtin_led": "GPIO2",
-        "aliases": {
-            "TX0": "GPIO1", "RX0": "GPIO3", "TX2": "GPIO17", "RX2": "GPIO16",
-            "VP": "GPIO36", "VN": "GPIO39", "SDA": "GPIO21", "SCL": "GPIO22",
-            "LED_BUILTIN": "GPIO2",
-        },
-    },
-    "pico": {
-        "title": "Raspberry Pi Pico 2",
-        "prefix": "GP",
-        "default_language": "micropython",
-        "supports_micropython": True,
-        "valid_pins": {
-            "VBUS", "VSYS", "GND", "3V3_EN", "3V3", "ADC_VREF", "RUN", "AGND",
-            *(f"GP{i}" for i in range(23)), "GP25", "GP26", "GP27", "GP28",
-        },
-        "gpio_nums": {*(range(23)), 25, 26, 27, 28},
-        "input_only": set(),
-        "strap": set(),
-        "serial": set(),
-        "adc": {"GP26", "GP27", "GP28"},
-        "default_i2c": ("GP4", "GP5"),
-        "default_spi": ("GP18", "GP16", "GP19"),
-        "builtin_led": "GP25",
-        "aliases": {"LED_BUILTIN": "GP25", "LED": "GP25", "A0": "GP26", "A1": "GP27", "A2": "GP28"},
-    },
-    "uno": {
-        "title": "Arduino Uno",
-        "prefix": "D",
-        "default_language": "arduino",
-        "supports_micropython": False,
-        "valid_pins": {
-            "IOREF", "RESET", "3.3V", "3V3", "5V", "GND", "VIN", "AREF", "SDA", "SCL",
-            *(f"A{i}" for i in range(6)), *(f"D{i}" for i in range(14)),
-        },
-        "gpio_nums": set(range(20)),
-        "input_only": set(),
-        "strap": set(),
-        "serial": {"D0", "D1"},
-        "adc": {f"A{i}" for i in range(6)},
-        "default_i2c": ("A4", "A5"),
-        "default_spi": ("D13", "D12", "D11"),
-        "builtin_led": "D13",
-        "aliases": {
-            "SDA": "A4", "SCL": "A5", "LED_BUILTIN": "D13",
-            "TX": "D1", "RX": "D0",
-            "14": "A0", "15": "A1", "16": "A2", "17": "A3", "18": "A4", "19": "A5",
-        },
-    },
-}
 
 POWER_PIN_NAMES = {
     "5V", "3V3", "3.3V", "VIN", "VBUS", "VSYS", "GND", "AGND",
     "VCC", "BAT", "BAT+", "BAT-", "EN", "RUN", "RESET", "IOREF", "AREF", "3V3_EN", "ADC_VREF",
 }
-
-
-def detect_board_family(name: str) -> str:
-    low = (name or "").lower()
-    if "xiao" in low and ("esp32-c3" in low or "esp32 c3" in low or "esp32c3" in low):
-        return "xiao_c3"
-    if "esp32-c3" in low or "esp32 c3" in low or "esp32c3" in low:
-        return "c3"
-    if "esp32" in low or "esp-32" in low:
-        return "esp32"
-    if "pico" in low or "rp2350" in low or "rp2040" in low:
-        return "pico"
-    if "uno" in low or "atmega328" in low:
-        return "uno"
-    return ""
 
 
 def find_project_mcu(project: dict[str, Any]) -> dict[str, Any] | None:
@@ -174,12 +35,9 @@ def default_language_for_project(project: dict[str, Any]) -> str:
     saved = str(project.get("code_language") or "").strip().lower()
     if saved in CODE_LANGUAGES:
         return saved
-    mcu = find_project_mcu(project)
-    if mcu:
-        family = detect_board_family(f"{mcu.get('name', '')} {mcu.get('label', '')} {mcu.get('subtitle', '')}")
-        spec = BOARD_SPECS.get(family)
-        if spec:
-            return str(spec["default_language"])
+    spec = board_spec(find_project_mcu(project))
+    if spec and spec.languages:
+        return spec.languages[0]
     return "arduino"
 
 
@@ -194,65 +52,23 @@ def expand_pin_tokens(pin_str: str) -> list[str]:
     return [tok.strip().upper() for tok in re.split(r"[,/]", raw) if tok.strip()]
 
 
-def normalize_pin_name(raw_token: str, board_family: str) -> str | None:
-    """Normalize a pin token (e.g. '8', 'GPIO8', 'GP4', 'A0', 'LED_BUILTIN') to canonical board form."""
+def normalize_pin_name(raw_token: str, spec: BoardSpec | None) -> str | None:
+    """Normalize a pin token (e.g. '8', 'GPIO8', 'D4', 'LED_BUILTIN') using only the board's data."""
     tok = str(raw_token or "").strip().strip("'\"").upper()
     if not tok:
         return None
-    spec = BOARD_SPECS.get(board_family)
-    if spec and tok in spec["aliases"]:
-        return spec["aliases"][tok]
-
-    # Direct numeric pin (e.g. '8', '21')
-    if re.fullmatch(r"\d{1,2}", tok):
-        num = int(tok)
-        if board_family == "uno":
-            if 14 <= num <= 19:
-                return f"A{num - 14}"
-            return f"D{num}"
-        if board_family == "pico":
-            return f"GP{num}"
-        if board_family in ("esp32", "c3", "xiao_c3"):
-            return f"GPIO{num}"
-        return f"GPIO{num}"
-
-    # Explicit GPIO / GP / D / A prefixes
-    m = re.fullmatch(r"(GPIO|GP|D|A)(\d{1,2})", tok)
-    if m:
-        pref, num_s = m.group(1), m.group(2)
-        num = int(num_s)
-        if board_family == "uno":
-            if pref == "A":
-                return f"A{num}"
-            return f"D{num}"
-        if board_family == "pico":
-            if pref == "A" and num in (0, 1, 2):
-                return f"GP{26 + num}"
-            return f"GP{num}"
-        if board_family in ("esp32", "c3", "xiao_c3"):
-            if pref in ("GPIO", "GP", "D"):
-                return f"GPIO{num}"
-            return tok
-        return f"{pref}{num}"
-
     if tok in POWER_PIN_NAMES:
         return tok
-    if spec and tok in spec["valid_pins"]:
-        return tok
-    return None
+    norm = normalize_pin(tok, spec)
+    if spec is None:
+        # No verified pin list: accept only tokens that look like pin names; never translate them.
+        return norm if norm and re.fullmatch(r"(?:GPIO|GP|D|A|IO)?\d{1,3}", norm) else None
+    return norm
 
 
-def _pin_number_literal(canonical_pin: str, board_family: str, language: str) -> str:
-    """Convert canonical pin name to idiomatic code literal (e.g. 'GPIO8' -> '8', 'A4' -> 'A4')."""
-    p = canonical_pin.upper()
-    if board_family == "uno" and re.fullmatch(r"A\d+", p):
-        return p
-    m = re.fullmatch(r"(?:GPIO|GP|D)(\d+)", p)
-    if m:
-        return m.group(1)
-    if p == "LED" and board_family == "pico" and language == "micropython":
-        return "'LED'"
-    return f'"{p}"'
+def _pin_number_literal(canonical_pin: str, language: str) -> str:
+    """Convert canonical pin name to a code literal (language syntax only)."""
+    return pin_literal(canonical_pin, language)
 
 
 def _strip_comments_preserve_lines(code: str, language: str) -> list[str]:
@@ -344,7 +160,7 @@ def _strip_comments_preserve_lines(code: str, language: str) -> list[str]:
     return out_c
 
 
-def _extract_symbols(clean_lines: list[str], language: str, board_family: str) -> dict[str, tuple[str, int]]:
+def _extract_symbols(clean_lines: list[str], language: str, spec: BoardSpec | None) -> dict[str, tuple[str, int]]:
     """Extract pin constant definitions: symbol -> (canonical_pin, line_no)."""
     symbols: dict[str, tuple[str, int]] = {}
     if language == "micropython":
@@ -358,14 +174,14 @@ def _extract_symbols(clean_lines: list[str], language: str, board_family: str) -
             m = pat_assign.match(line)
             if m:
                 sym, raw_val = m.group(1), m.group(2)
-                pin = normalize_pin_name(raw_val, board_family)
+                pin = normalize_pin_name(raw_val, spec)
                 if pin:
                     symbols[sym] = (pin, idx)
                 continue
             m2 = pat_pin_obj.match(line)
             if m2:
                 sym, arg = m2.group(1), m2.group(2).strip()
-                pin = symbols[arg][0] if arg in symbols else normalize_pin_name(arg, board_family)
+                pin = symbols[arg][0] if arg in symbols else normalize_pin_name(arg, spec)
                 if pin:
                     symbols[sym] = (pin, idx)
         return symbols
@@ -380,13 +196,13 @@ def _extract_symbols(clean_lines: list[str], language: str, board_family: str) -
         if m:
             sym, raw_val = m.group(1), m.group(2)
             # Only treat as a pin constant if it looks like a pin name or has a pin-like symbol name
-            pin = normalize_pin_name(raw_val, board_family)
+            pin = normalize_pin_name(raw_val, spec)
             if pin:
                 symbols[sym] = (pin, idx)
     return symbols
 
 
-def _resolve_arg_to_pin(arg: str, symbols: dict[str, tuple[str, int]], board_family: str) -> tuple[str | None, str]:
+def _resolve_arg_to_pin(arg: str, symbols: dict[str, tuple[str, int]], spec: BoardSpec | None) -> tuple[str | None, str]:
     tok = arg.strip()
     if not tok:
         return None, ""
@@ -396,7 +212,7 @@ def _resolve_arg_to_pin(arg: str, symbols: dict[str, tuple[str, int]], board_fam
         tok = m_pin.group(1).strip()
     if tok in symbols:
         return symbols[tok][0], tok
-    pin = normalize_pin_name(tok, board_family)
+    pin = normalize_pin_name(tok, spec)
     if pin:
         return pin, tok
     return None, tok
@@ -405,18 +221,18 @@ def _resolve_arg_to_pin(arg: str, symbols: dict[str, tuple[str, int]], board_fam
 def extract_code_pin_references(
     code_source: str,
     language: str,
-    board_family: str,
+    spec: BoardSpec | None,
 ) -> list[dict[str, Any]]:
     """Extract pin references with 1-based line numbers and usage modes from Arduino or MicroPython code."""
     if not code_source.strip():
         return []
     clean_lines = _strip_comments_preserve_lines(code_source, language)
-    symbols = _extract_symbols(clean_lines, language, board_family)
+    symbols = _extract_symbols(clean_lines, language, spec)
     refs: list[dict[str, Any]] = []
     seen_line_pin_mode: set[tuple[int, str, str]] = set()
 
     def add_ref(line_no: int, raw_arg: str, mode: str) -> None:
-        pin, sym = _resolve_arg_to_pin(raw_arg, symbols, board_family)
+        pin, sym = _resolve_arg_to_pin(raw_arg, symbols, spec)
         if not pin or pin in POWER_PIN_NAMES:
             return
         key = (line_no, pin, mode)
@@ -465,8 +281,6 @@ def extract_code_pin_references(
         re_intr = re.compile(r"\bdigitalPinToInterrupt\s*\(\s*([^\)]+)\)")
         re_wire = re.compile(r"\bWire\d?\s*\.\s*begin\s*\(([^\)]*)\)")
         re_spi = re.compile(r"\bSPI\d?\s*\.\s*begin\s*\(([^\)]*)\)")
-        spec = BOARD_SPECS.get(board_family)
-
         for idx, line in enumerate(clean_lines, start=1):
             for m in re_pinmode.finditer(line):
                 mode_arg = m.group(2).upper()
@@ -489,16 +303,16 @@ def extract_code_pin_references(
                 if len(args) >= 2:
                     add_ref(idx, args[0], "i2c")
                     add_ref(idx, args[1], "i2c")
-                elif not args and spec and spec.get("default_i2c"):
-                    for dp in spec["default_i2c"]:
+                elif not args and spec and spec.default_i2c:
+                    for dp in spec.default_i2c:
                         add_ref(idx, dp, "i2c")
             for m in re_spi.finditer(line):
                 args = [a.strip() for a in m.group(1).split(",") if a.strip()]
                 if args:
                     for a in args[:4]:
                         add_ref(idx, a, "spi")
-                elif spec and spec.get("default_spi"):
-                    for dp in spec["default_spi"]:
+                elif spec and spec.default_spi:
+                    for dp in spec.default_spi:
                         add_ref(idx, dp, "spi")
 
     # Also include #define / constant lines if the symbol was actually used as a pin
@@ -511,30 +325,28 @@ def extract_code_pin_references(
     return refs
 
 
+# Simulator control per part type. The type comes from the part's data (electrical_facts.kind), never its name.
+SIM_ARCHETYPE_BY_KIND = {
+    "display": "display",
+    "led": "led",
+    "rgb_led": "led",
+    "addressable_led": "led",
+    "button": "button",
+    "switch": "switch",
+    "servo": "servo",
+    "buzzer": "buzzer",
+    "relay": "relay",
+    "motor": "relay",
+    "motor_driver": "relay",
+    "digital_sensor": "digital_sensor",
+    "potentiometer": "analog",
+    "analog_sensor": "analog",
+}
+
+
 def detect_sim_archetype(item: dict[str, Any] | None) -> str:
-    """Detect the built-in Pinbin live simulator widget archetype for a project part."""
-    if not item:
-        return "generic"
-    text = f"{item.get('name', '')} {item.get('label', '')} {item.get('subtitle', '')} {item.get('category', '')}".lower()
-    if any(k in text for k in ("ssd1306", "oled", "1602", "lcd")):
-        return "display"
-    if "neopixel" in text or "ws2812" in text or ("led" in text and "oled" not in text):
-        return "led"
-    if any(k in text for k in ("button", "tactile", "btn")):
-        return "button"
-    if "switch" in text:
-        return "switch"
-    if any(k in text for k in ("servo", "sg90", "sg-90")):
-        return "servo"
-    if any(k in text for k in ("buzzer", "piezo")):
-        return "buzzer"
-    if any(k in text for k in ("relay", "motor", "pump", "fan")):
-        return "relay"
-    if any(k in text for k in ("pir", "motion", "reed", "hall", "obstacle")):
-        return "digital_sensor"
-    if re.search(r"\b(pot|potentiometer|trimpot|ldr|photoresistor|moisture|analog|dht\d*|temp\w*|ultrasonic|hc-sr04|sensor)\b|mq-", text):
-        return "analog"
-    return "generic"
+    """Pinbin live simulator widget for a project part, from its data kind ('generic' if unknown)."""
+    return SIM_ARCHETYPE_BY_KIND.get(part_kind(item), "generic")
 
 
 def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
@@ -542,9 +354,7 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
     mcu = find_project_mcu(project)
     mcu_ref = str(mcu.get("ref") or "") if mcu else ""
     mcu_name = str(mcu.get("label") or mcu.get("name") or mcu_ref) if mcu else ""
-    board_family = (
-        detect_board_family(f"{mcu.get('name', '')} {mcu.get('label', '')} {mcu.get('subtitle', '')}") if mcu else ""
-    )
+    spec = board_spec(mcu)
     items_by_ref = {str(it.get("ref") or ""): it for it in (project.get("items") or []) if it.get("ref")}
     wired_pins: list[dict[str, Any]] = []
     seen_pins: set[tuple[str, str]] = set()
@@ -559,7 +369,7 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
             ref, pin_raw = str(pair[0]), str(pair[1] or "")
             if ref == mcu_ref:
                 for tok in expand_pin_tokens(pin_raw):
-                    norm = normalize_pin_name(tok, board_family) or tok
+                    norm = normalize_pin_name(tok, spec) or tok
                     mcu_pins_on_net.append(norm)
             else:
                 it = items_by_ref.get(ref)
@@ -571,6 +381,9 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
                         "pin": pin_raw,
                         "i2c": (it.get("electrical_facts") or {}).get("i2c") if it else None,
                         "sim_archetype": detect_sim_archetype(it),
+                        "kind": part_kind(it),
+                        "pin_kind": pin_kind(it, pin_raw),
+                        "pin_role": pin_role(it, pin_raw),
                     }
                 )
         for pin in mcu_pins_on_net:
@@ -594,8 +407,8 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
     return {
         "mcu_ref": mcu_ref,
         "mcu_name": mcu_name,
-        "board_family": board_family or "unknown",
-        "board_title": BOARD_SPECS[board_family]["title"] if board_family in BOARD_SPECS else mcu_name,
+        "board_title": mcu_name,
+        "board_pin_data": "missing" if spec is None else ("verified" if spec.verified else "unverified"),
         "default_language": default_language_for_project(project),
         "wired_pins": wired_pins,
     }
@@ -608,8 +421,7 @@ def analyze_project_code(
 ) -> dict[str, Any]:
     """Audit firmware code against the project's wiring map and MCU board pinout."""
     summary = build_wiring_summary(project)
-    board_family = summary["board_family"]
-    spec = BOARD_SPECS.get(board_family)
+    spec = board_spec(find_project_mcu(project))
     mcu_ref = summary["mcu_ref"]
 
     src = project.get("code_source", "") if code_source is None else code_source
@@ -623,7 +435,7 @@ def analyze_project_code(
     for wp in summary["wired_pins"]:
         wired_by_pin.setdefault(wp["pin"], wp)
 
-    raw_refs = extract_code_pin_references(src or "", lang, board_family if board_family != "unknown" else "")
+    raw_refs = extract_code_pin_references(src or "", lang, spec)
     references: list[dict[str, Any]] = []
     lines_by_pin: dict[str, list[int]] = {}
     modes_by_pin: dict[str, set[str]] = {}
@@ -659,13 +471,47 @@ def analyze_project_code(
 
     issues: list[dict[str, Any]] = []
 
-    if spec and lang == "micropython" and not spec["supports_micropython"]:
+    board_name = spec.title if spec else (summary["mcu_name"] or "this board")
+    if spec is None:
+        issues.append(
+            {
+                "severity": "check",
+                "code": "board_pin_data_missing",
+                "title": f"Pinbin cannot check the pins of {board_name}",
+                "body": (
+                    "This board has no pin list in its data. Pinbin does not guess pin facts. "
+                    "Ask your assistant to add the board's pin list from the maker's official pinout page."
+                ),
+                "line": None,
+                "pin": "",
+                "net_id": "",
+                "node_refs": [mcu_ref] if mcu_ref else [],
+            }
+        )
+    elif not spec.verified:
+        issues.append(
+            {
+                "severity": "check",
+                "code": "board_pin_data_unverified",
+                "title": f"The pin list of {board_name} is not verified",
+                "body": (
+                    "The board data has no source page, or it marks the pin list as not verified. "
+                    "Compare each pin with the labels printed on your real board before you connect wires."
+                ),
+                "line": None,
+                "pin": "",
+                "net_id": "",
+                "node_refs": [mcu_ref] if mcu_ref else [],
+            }
+        )
+
+    if spec and spec.languages and lang not in spec.languages:
         issues.append(
             {
                 "severity": "danger",
                 "code": "unsupported_language",
-                "title": f"{spec['title']} does not run MicroPython",
-                "body": "Switch this project's language to Arduino C++ (ATmega328P doesn't have enough flash/RAM for MicroPython).",
+                "title": f"The data for {board_name} does not list {'MicroPython' if lang == 'micropython' else 'Arduino C++'}",
+                "body": "Switch this project's language to one that the board data lists, or ask your assistant to check the board's official page.",
                 "line": None,
                 "pin": "",
                 "net_id": "",
@@ -681,13 +527,18 @@ def analyze_project_code(
         net_id = wp["net_id"] if wp else ""
         node_refs = ([mcu_ref] if mcu_ref else []) + ([n["ref"] for n in wp["connected_nodes"]] if wp else [])
 
-        if spec and pin not in spec["valid_pins"]:
+        if spec and pin not in spec.valid_pins:
+            numeric_hint = (
+                " The board data does not say how a bare number in code maps to a pin name, so Pinbin cannot check it."
+                if re.fullmatch(r"\d+", pin) and spec.pin_prefix is None
+                else ""
+            )
             issues.append(
                 {
                     "severity": "danger",
                     "code": "invalid_board_pin",
-                    "title": f"{pin} does not exist on {spec['title']}",
-                    "body": f"Referenced on line {first_line}. Check the Bench pinout for valid pins on {spec['title']}.",
+                    "title": f"{pin} is not in the pin list of {spec.title}",
+                    "body": f"Referenced on line {first_line}. Check the Bench pinout for valid pins on {spec.title}.{numeric_hint}",
                     "line": first_line,
                     "pin": pin,
                     "net_id": net_id,
@@ -696,13 +547,13 @@ def analyze_project_code(
             )
             continue
 
-        if spec and pin in spec["input_only"] and (modes & {"output", "pwm"}):
+        if spec and pin in spec.input_only and (modes & {"output", "pwm"}):
             issues.append(
                 {
                     "severity": "danger",
                     "code": "input_only_output",
-                    "title": f"{pin} is input-only on {spec['title']}",
-                    "body": f"Line {first_line} tries to drive {pin} as an output/PWM. Move this output to a regular GPIO.",
+                    "title": f"{pin} is input-only on {spec.title}",
+                    "body": f"Line {first_line} uses {pin} as an output. This pin can only read signals. Move this output to a pin marked as free to use in the Bench pinout.",
                     "line": first_line,
                     "pin": pin,
                     "net_id": net_id,
@@ -710,7 +561,7 @@ def analyze_project_code(
                 }
             )
 
-        if spec and pin in spec["serial"]:
+        if spec and pin in spec.serial:
             issues.append(
                 {
                     "severity": "check",
@@ -724,13 +575,13 @@ def analyze_project_code(
                 }
             )
 
-        if spec and pin in spec["strap"]:
+        if spec and pin in spec.strap:
             issues.append(
                 {
                     "severity": "check",
                     "code": "strapping_pin",
-                    "title": f"{pin} is a boot strapping pin",
-                    "body": f"Used on line {first_line}. Make sure external circuitry doesn't pull {pin} the wrong way at power-on.",
+                    "title": f"{pin} is a strapping pin",
+                    "body": f"Used on line {first_line}. The board reads this pin at power-on to choose how to start. Make sure the connected part does not hold {pin} at the wrong level at that moment.",
                     "line": first_line,
                     "pin": pin,
                     "net_id": net_id,
@@ -738,13 +589,13 @@ def analyze_project_code(
                 }
             )
 
-        if not wp and summary["wired_pins"]:
+        if not wp and summary["wired_pins"] and spec is not None:
             issues.append(
                 {
                     "severity": "check",
                     "code": "unwired_pin",
                     "title": f"{pin} is used in code, but not wired on the map",
-                    "body": f"Referenced on line {first_line}. Add a wire to {pin} on the Map, or update the pin number in code.",
+                    "body": f"Used on line {first_line}. Add a wire to {pin} on the Map, or change the pin number in the code.",
                     "line": first_line,
                     "pin": pin,
                     "net_id": "",
@@ -752,8 +603,31 @@ def analyze_project_code(
                 }
             )
 
+    # Without a pin list, Pinbin cannot tell if '6' in code and 'D4' on the map are the same pin.
+    # Report that once, instead of one misleading "not wired" / "not used" line per pin.
+    if spec is None and (src or "").strip():
+        code_only = sorted(p for p in lines_by_pin if p not in wired_by_pin)
+        wire_only = sorted(wp["pin"] for wp in summary["wired_pins"] if wp["pin"] not in lines_by_pin)
+        if code_only or wire_only:
+            issues.append(
+                {
+                    "severity": "check",
+                    "code": "pins_not_comparable",
+                    "title": "Pinbin cannot match the pins in your code with the wires",
+                    "body": (
+                        f"Pins in code: {', '.join(code_only) or 'none'}. Pins on the map: {', '.join(wire_only) or 'none'}. "
+                        "They may be the same pins with different names, but the board has no pin list in its data. "
+                        "Ask your assistant to add the board's official pin list, then Pinbin can check them."
+                    ),
+                    "line": None,
+                    "pin": "",
+                    "net_id": "",
+                    "node_refs": [mcu_ref] if mcu_ref else [],
+                }
+            )
+
     # Check wired pins that aren't used in code yet (only if code is non-empty)
-    if (src or "").strip():
+    if (src or "").strip() and spec is not None:
         for wp in summary["wired_pins"]:
             p = wp["pin"]
             if p not in lines_by_pin:
@@ -762,7 +636,7 @@ def analyze_project_code(
                     {
                         "severity": "info",
                         "code": "unused_wired_pin",
-                        "title": f"Wired pin {p} ({targets}) isn't used in code yet",
+                        "title": f"Wired pin {p} ({targets}) is not used in the code yet",
                         "body": f"Connected on wire '{wp['net_name']}'. Add it to your code if you want to control or read it.",
                         "line": None,
                         "pin": p,
@@ -777,7 +651,7 @@ def analyze_project_code(
     return {
         "ok": danger_count == 0,
         "language": lang,
-        "board_family": board_family,
+        "board_pin_data": summary["board_pin_data"],
         "board_title": summary["board_title"],
         "mcu_ref": mcu_ref,
         "mcu_name": summary["mcu_name"],
@@ -799,34 +673,107 @@ def _slug_const(name: str, fallback: str) -> str:
     return cleaned[:28]
 
 
-def _guess_direction(wp: dict[str, Any]) -> str:
-    """Guess whether a wired signal pin is likely an input, output, adc, i2c, or spi."""
+# Which way the board pin works for each part type (from electrical_facts.kind; structure, not a fact about any product).
+# "input": the board reads the part. "output": the board drives the part. "adc": the board reads a voltage.
+DIRECTION_BY_KIND = {
+    "button": "input",
+    "switch": "input",
+    "digital_sensor": "input",
+    "analog_sensor": "adc",
+    "potentiometer": "adc",
+    "led": "output",
+    "rgb_led": "output",
+    "addressable_led": "output",
+    "buzzer": "output",
+    "relay": "output",
+    "motor": "output",
+    "servo": "output",
+    "motor_driver": "output",
+    "transistor": "output",
+}
+
+
+def _pin_direction(wp: dict[str, Any]) -> str:
+    """Direction of a wired board pin, read only from data: the net kind, the pin kind and the part kind.
+
+    A part pin of kind 'inp' is an input of that part, so the board drives it ("output").
+    If the data does not say, the result is "unknown". The starter code then reads the pin (an input
+    cannot fight another output) and tells the user to check it.
+    """
     kind = wp.get("net_kind") or "sig"
     if kind in ("i2c", "spi"):
         return kind
-    hay = " ".join(
-        [wp.get("net_name", "")]
-        + [f"{n.get('name', '')} {n.get('category', '')} {n.get('pin', '')}" for n in (wp.get("connected_nodes") or [])]
-    ).lower()
-    if re.search(r"\b(button|btn|switch|pir|echo|sensor|dht\d*|reed|hall|ir|ldr|pot|potentiometer|trimpot)\b|mq-", hay):
-        if re.search(r"\b(pot|potentiometer|trimpot|ldr|analog|aout|ao|moisture)\b|mq-", hay):
-            return "adc"
+    found: set[str] = set()
+    for n in wp.get("connected_nodes") or []:
+        if n.get("pin_kind") == "inp":
+            found.add("output")
+        elif n.get("kind") in DIRECTION_BY_KIND:
+            found.add(DIRECTION_BY_KIND[n["kind"]])
+    for d in ("adc", "input", "output"):
+        if found == {d}:
+            return d
+    # Mixed parts on one wire: a part that sends a signal decides, so two outputs never fight.
+    if "input" in found:
         return "input"
-    if any(k in hay for k in ("led", "relay", "buzzer", "servo", "motor", "trig", "neopixel", "ws2812", "fan", "pump")):
-        return "output"
-    return "output"
+    if "adc" in found:
+        return "adc"
+    return "unknown"
+
+
+_SPI_LABELS = {
+    "sck": {"SCK", "SCLK", "CLK"},
+    "mosi": {"MOSI", "SDI", "DIN", "COPI"},
+    "miso": {"MISO", "SDO", "DOUT", "CIPO"},
+}
+
+
+def _bus_line(wp: dict[str, Any], spec: Any, bus: str) -> str:
+    """Bus line of a wired board pin ('sda', 'scl', 'sck', 'mosi', 'miso', 'cs' or ''), from data only.
+
+    Order: the pin role in the connected part's data, then the board's default bus pins,
+    then the exact printed label of the part pin.
+    """
+    nodes = wp.get("connected_nodes") or []
+    for n in nodes:
+        role = str(n.get("pin_role") or "")
+        if role.startswith(f"{bus}_"):
+            return role.split("_", 1)[1]
+    pin = wp.get("pin")
+    if bus == "i2c" and spec and spec.default_i2c:
+        if pin == spec.default_i2c[0]:
+            return "sda"
+        if pin == spec.default_i2c[1]:
+            return "scl"
+    if bus == "spi" and spec and spec.default_spi:
+        for line, dp in zip(("sck", "miso", "mosi"), spec.default_spi):
+            if pin == dp:
+                return line
+    for n in nodes:
+        label = str(n.get("pin") or "").strip().upper()
+        if bus == "i2c" and label in ("SDA", "SCL"):
+            return label.lower()
+        if bus == "spi":
+            for line, names in _SPI_LABELS.items():
+                if label in names:
+                    return line
+    return ""
 
 
 def generate_starter_code(project: dict[str, Any], language: str | None = None) -> dict[str, Any]:
     """Generate clean, beginner-friendly starter code directly from the project's wiring map."""
     summary = build_wiring_summary(project)
-    board_family = summary["board_family"]
-    spec = BOARD_SPECS.get(board_family)
+    spec = board_spec(find_project_mcu(project))
     lang = (language or summary["default_language"] or "arduino").strip().lower()
     if lang not in CODE_LANGUAGES:
         lang = "arduino"
-    if spec and lang == "micropython" and not spec["supports_micropython"]:
-        lang = "arduino"
+    if spec and spec.languages and lang not in spec.languages:
+        lang = spec.languages[0]
+    led_pin = spec.builtin_led if spec and spec.builtin_led else ""
+    no_led_note = (
+        "No built-in LED in this board's data. Add an LED wire on the map."
+        if spec and spec.builtin_led == ""
+        else "Pinbin has no verified built-in LED pin for this board. Add an LED wire on the map."
+    )
 
     proj_name = str(project.get("name") or "Pinbin Project").strip().replace("\r", " ").replace("\n", " ")
     proj_name_lit = proj_name.replace("\\", "\\\\").replace('"', '\\"')
@@ -847,21 +794,18 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
         pin = wp["pin"]
         nodes = wp.get("connected_nodes") or []
         target_label = nodes[0]["name"] if nodes else wp["net_name"]
-        net_low = f"{wp['net_name']} {' '.join(n.get('pin', '') for n in nodes)}".lower()
-        direction = _guess_direction(wp)
+        direction = _pin_direction(wp)
 
         base_name = f"PIN_{_slug_const(target_label, 'SIG')}"
         if direction == "i2c":
-            has_sda = "sda" in net_low
-            has_scl = "scl" in net_low
-            if has_sda and not has_scl and i2c_sda is None:
+            line = _bus_line(wp, spec, "i2c")
+            if line == "sda" and i2c_sda is None:
                 base_name = "PIN_I2C_SDA"
-            elif has_scl and not has_sda and i2c_scl is None:
+            elif line == "scl" and i2c_scl is None:
                 base_name = "PIN_I2C_SCL"
-            elif i2c_sda is None:
-                # Combined SDA/SCL net (e.g. GPIO8/9 -> SDA/SCL): assign first to SDA, second to SCL
+            elif not line and i2c_sda is None:
                 base_name = "PIN_I2C_SDA"
-            elif i2c_scl is None:
+            elif not line and i2c_scl is None:
                 base_name = "PIN_I2C_SCL"
             for n in nodes:
                 addr = f" ({n['i2c']})" if n.get("i2c") else ""
@@ -869,21 +813,15 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
                 if desc not in i2c_devices:
                     i2c_devices.append(desc)
         elif direction == "spi":
-            if any(k in net_low for k in ("sck", "clk", "sclk")) and spi_sck is None and not ("mosi" in net_low and "miso" in net_low):
+            line = _bus_line(wp, spec, "spi")
+            if line == "sck" and spi_sck is None:
                 base_name = "PIN_SPI_SCK"
-            elif any(k in net_low for k in ("mosi", "sdi", "din", "tx")) and spi_mosi is None and not ("miso" in net_low):
+            elif line == "mosi" and spi_mosi is None:
                 base_name = "PIN_SPI_MOSI"
-            elif any(k in net_low for k in ("miso", "sdo", "dout", "rx")) and spi_miso is None and not ("mosi" in net_low):
-                base_name = "PIN_SPI_MISO"
-            elif any(k in net_low for k in ("cs", "ss", "ce", "dc", "rst", "reset")):
-                base_name = f"PIN_{_slug_const(target_label, 'SPI')}_CS"
-            elif spi_sck is None:
-                base_name = "PIN_SPI_SCK"
-            elif spi_mosi is None:
-                base_name = "PIN_SPI_MOSI"
-            elif spi_miso is None:
+            elif line == "miso" and spi_miso is None:
                 base_name = "PIN_SPI_MISO"
             else:
+                # Chip select and other SPI control lines (DC, RST): the board drives them.
                 base_name = f"PIN_{_slug_const(target_label, 'SPI')}_CS"
 
         const_name = base_name
@@ -908,19 +846,23 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
             else:
                 spi_cs.append((const_name, pin))
 
-        caution = ""
-        if spec and pin in spec["strap"]:
-            caution = " [strapping pin]"
-        elif spec and pin in spec["input_only"]:
-            caution = " [input-only]"
+        notes: list[str] = []
+        if direction == "unknown":
+            notes.append("check: the part data does not say if this pin is an input or an output")
+            direction = "input"
+        if spec and pin in spec.strap:
+            notes.append("strapping pin")
+        if spec and pin in spec.input_only:
+            notes.append("input-only")
             if direction == "output":
                 direction = "input"
+        caution = "".join(f" [{x}]" for x in notes)
 
         pin_entries.append(
             {
                 "const": const_name,
                 "pin": pin,
-                "literal": _pin_number_literal(pin, board_family, lang),
+                "literal": _pin_number_literal(pin, lang),
                 "direction": direction,
                 "comment": f"{pin} -> {target_label} ({wp['net_name']}){caution}",
             }
@@ -951,9 +893,11 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
         ]
         if not pin_entries:
             lines.append("# No signal wires on the map yet — add wires or edit pins below.")
-            led_lit = _pin_number_literal(spec["builtin_led"], board_family, lang) if spec else "2"
-            lines.append(f"PIN_LED = {led_lit}")
-            lines.append("led = Pin(PIN_LED, Pin.OUT)")
+            if led_pin:
+                lines.append(f"PIN_LED = {_pin_number_literal(led_pin, lang)}")
+                lines.append("led = Pin(PIN_LED, Pin.OUT)")
+            else:
+                lines.append(f"# {no_led_note}")
         else:
             for e in pin_entries:
                 lines.append(f"{e['const']} = {e['literal']}  # {e['comment']}")
@@ -994,12 +938,16 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
             "    state = 1 - state",
         ]
         if not pin_entries:
-            lines.append("    led.value(state)")
+            if led_pin:
+                lines.append("    led.value(state)")
+            else:
+                lines.append("    print('tick', state)")
         else:
             for e in in_entries:
                 var = e["const"].lower().replace("pin_", "")
                 lines.append(f'    print("{var}:", {var}.value())')
-            adc_read_call = "read_u16()" if board_family == "pico" else "read()"
+            # read_u16() is the portable machine.ADC method; board data may name another one.
+            adc_read_call = f"{spec.mpy_adc_read}()" if spec and spec.mpy_adc_read else "read_u16()"
             for e in adc_entries:
                 var = e["const"].lower().replace("pin_", "")
                 lines.append(f'    print("{var}:", {var}.{adc_read_call})')
@@ -1026,8 +974,10 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
         lines.append("// --- Pin definitions (from wiring map) ---")
         if not pin_entries:
             lines.append("// No signal wires on the map yet — add wires or edit pins below.")
-            led_lit = _pin_number_literal(spec["builtin_led"], board_family, lang) if spec else "13"
-            lines.append(f"#define PIN_LED {led_lit}")
+            if led_pin:
+                lines.append(f"#define PIN_LED {_pin_number_literal(led_pin, lang)}")
+            else:
+                lines.append(f"// {no_led_note}")
         else:
             for e in pin_entries:
                 lines.append(f"#define {e['const']} {e['literal']}  // {e['comment']}")
@@ -1043,12 +993,14 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
         if i2c_sda and i2c_scl:
             if i2c_devices:
                 lines.append(f"  // I2C devices: {', '.join(i2c_devices)}")
-            if board_family in ("esp32", "c3", "xiao_c3"):
+            if spec and spec.wire_begin_pins:
                 lines.append(f"  Wire.begin({i2c_sda[0]}, {i2c_scl[0]});")
             else:
+                if not (spec and spec.default_i2c == (i2c_sda[1], i2c_scl[1])):
+                    lines.append("  // Check: the board data does not confirm that these wires use the default I2C pins.")
                 lines.append("  Wire.begin();")
         if has_spi:
-            if board_family in ("esp32", "c3", "xiao_c3") and spi_sck and spi_mosi:
+            if spec and spec.spi_begin_pins and spi_sck and spi_mosi:
                 miso_arg = spi_miso[0] if spi_miso else "-1"
                 cs_arg = spi_cs[0][0] if spi_cs else "-1"
                 lines.append(f"  SPI.begin({spi_sck[0]}, {miso_arg}, {spi_mosi[0]}, {cs_arg});")
@@ -1057,7 +1009,8 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
             for cs_const, _ in spi_cs:
                 lines.append(f"  pinMode({cs_const}, OUTPUT);")
         if not pin_entries:
-            lines.append("  pinMode(PIN_LED, OUTPUT);")
+            if led_pin:
+                lines.append("  pinMode(PIN_LED, OUTPUT);")
         else:
             for e in pin_entries:
                 if e["direction"] == "output":
@@ -1073,7 +1026,10 @@ def generate_starter_code(project: dict[str, Any], language: str | None = None) 
             "  tickState = tickState == LOW ? HIGH : LOW;",
         ]
         if not pin_entries:
-            lines.append("  digitalWrite(PIN_LED, tickState);")
+            if led_pin:
+                lines.append("  digitalWrite(PIN_LED, tickState);")
+            else:
+                lines.append("  Serial.println(tickState);")
         else:
             for e in in_entries:
                 var = e["const"].lower().replace("pin_", "")

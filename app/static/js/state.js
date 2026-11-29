@@ -98,7 +98,7 @@ export function navigate(target, { replace = false } = {}) {
   window.dispatchEvent(new CustomEvent('pb:navigate'));
 }
 
-export const CURRENCY_SYMBOL = { TRY: 'TL', EUR: '€', USD: '$' };
+export const CURRENCY_SYMBOL = { TRY: 'TL', EUR: '€', USD: '$', GBP: '£' };
 
 export const state = {
   loaded: false,
@@ -151,9 +151,12 @@ export const state = {
     bb: 'mini',
     bbHot: '',
     res: [2, 4, 2],
+    res5: [1, 0, 0, 1],
+    resN: 4,
+    resTol: 2,
     dial: 'vdc',
     dtask: null,
-    calc: { ledV: 3.3, ledVf: 2.0, ledI: 10, dVin: 5, dR1: 1000, dR2: 2000, oSolve: 'I', oV: 5, oI: 20, oR: 220, bCap: 500, bMa: 50 },
+    calc: { ledV: 3.3, ledVf: 1.6, ledI: 10, dVin: 5, dR1: 1000, dR2: 2000, oSolve: 'I', oV: 5, oI: 20, oR: 220, bCap: 500, bMa: 50 },
     qrExtra: [],
   },
   set: {
@@ -259,17 +262,36 @@ export function menuHtml(id, label, value, opts) {
     .join('')}</div></div>`;
 }
 
+// Currency mark written in a price, e.g. "66.07 TL" -> TRY, "€12" -> EUR (mirror of db.parse_price).
+export function priceCurrencyMark(priceStr) {
+  const s = String(priceStr || '');
+  const up = s.toUpperCase();
+  if (s.includes('₺') || up.includes('TRY') || /\bTL\b/.test(up)) return 'TRY';
+  if (s.includes('$') || up.includes('USD')) return 'USD';
+  if (s.includes('€') || up.includes('EUR')) return 'EUR';
+  if (s.includes('£') || up.includes('GBP')) return 'GBP';
+  return '';
+}
+
+// Number in a human-written price (mirror of db.parse_price, so the app and the server agree).
 export function parsePriceNumber(priceStr) {
   const s = String(priceStr || '').trim();
   if (!s) return null;
   const m = s.match(/\d[\d.,]*/);
   if (!m) return null;
+  const cur = priceCurrencyMark(s);
   let num = m[0];
   if (num.includes('.') && num.includes(',')) {
     num = num.lastIndexOf(',') > num.lastIndexOf('.') ? num.replace(/\./g, '').replace(',', '.') : num.replace(/,/g, '');
   } else if (num.includes(',')) {
     const p = num.split(',');
     num = p.length === 2 && p[1].length <= 2 ? `${p[0]}.${p[1]}` : num.replace(/,/g, '');
+  } else if (num.includes('.')) {
+    const p = num.split('.');
+    // "1.200.000" or "1.200" (not USD/GBP) are thousands separators; "0.125" stays a decimal.
+    if (p.length > 2 || (p.length === 2 && p[1].length === 3 && p[0] !== '0' && p[0].length <= 3 && cur !== 'USD' && cur !== 'GBP')) {
+      num = num.replace(/\./g, '');
+    }
   }
   const v = parseFloat(num);
   return Number.isFinite(v) ? v : null;
@@ -280,9 +302,48 @@ export function money(n) {
   return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export function currencyLabel() {
-  const c = state.config.ui_settings.currency || 'TRY';
-  return CURRENCY_SYMBOL[c] || c;
+/** The user's default currency: used only when a price and its store show no currency. */
+export function defaultCurrency() {
+  return state.config.ui_settings.currency || 'TRY';
+}
+
+export function currencyLabel(code = defaultCurrency()) {
+  return CURRENCY_SYMBOL[code] || code;
+}
+
+/** Currency the store's data says it uses ('' if not stated). */
+export function storeCurrency(storeKey) {
+  const key = String(storeKey || '').trim().toLowerCase();
+  if (!key) return '';
+  const r = (state.retailers || []).find((x) => (x.domain || '').toLowerCase() === key || (x.name || '').toLowerCase() === key);
+  const c = String((r && r.currency) || '').trim().toUpperCase();
+  return c === 'TL' ? 'TRY' : c;
+}
+
+/** Currency of one price: its own mark, else its store's currency, else the default. Never converted. */
+export function priceCurrency(priceStr, storeKey = '') {
+  return priceCurrencyMark(priceStr) || storeCurrency(storeKey) || defaultCurrency();
+}
+
+export function moneyIn(n, code = defaultCurrency()) {
+  return `${money(n)} ${currencyLabel(code)}`;
+}
+
+/** Add an amount to a per-currency total. Different currencies are never added together. */
+export function addMoney(totals, code, n) {
+  if (!Number.isFinite(n)) return totals;
+  totals.set(code, (totals.get(code) || 0) + n);
+  return totals;
+}
+
+/** "418.45 TL + 12.00 €" — one part per currency. */
+export function moneySet(totals) {
+  const def = defaultCurrency();
+  const parts = [...totals.entries()]
+    .filter(([, v]) => v)
+    .sort(([a], [b]) => (a === def ? -1 : b === def ? 1 : a.localeCompare(b)))
+    .map(([c, v]) => moneyIn(v, c));
+  return parts.length ? parts.join(' + ') : moneyIn(0);
 }
 
 export function ago(isoStr) {
@@ -449,4 +510,70 @@ export function plainWarningText(htmlStr) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'");
+}
+
+// ---- Automatic glossary links in warning and check texts ----
+let _termMatchers = null;
+let _termMatchersFor = null;
+
+function termMatchers() {
+  if (_termMatchersFor === state.glossary && _termMatchers) return _termMatchers;
+  const out = [];
+  for (const g of state.glossary || []) {
+    const title = String(g.term || '');
+    const main = title.replace(/\s*\(.*\)\s*$/, '').trim();
+    const paren = (title.match(/\(([^)]+)\)\s*$/) || [])[1] || '';
+    const names = new Set();
+    const isCode = (w) => /^[A-Z0-9][A-Za-z0-9.+-]{1,7}$/.test(w) && /[A-Z]/.test(w) && w !== w.toLowerCase();
+    if (main.includes(' ')) names.add(main);
+    // One-word titles: a code in capitals (GPIO, I2C, LED), or a long word with one clear meaning.
+    // Short everyday words (power, relay, diode) are not linked: their meaning in a sentence is often different.
+    else if (/^[A-Z0-9]{2,}$/.test(main) || main.length >= 7) names.add(main);
+    // A short code in brackets (PCM, Li-Po, mAh, LDR): only one code, no "/" lists, at least 2 characters.
+    if (paren && !/[\/\s]/.test(paren) && paren.length >= 2 && (isCode(paren) || /^[a-z]+[A-Z]/.test(paren))) names.add(paren);
+    for (const n of names) {
+      const exact = n.length <= 8 && /[A-Z]/.test(n) && n === n.toUpperCase();
+      // Plural forms (pin -> pins, address -> addresses) link to the same term.
+      const re = new RegExp(`(^|[^\\w-])(${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:es|s)?)(?![\\w-])`, exact ? '' : 'i');
+      out.push({ id: g.id, len: n.length, re });
+    }
+  }
+  out.sort((a, b) => b.len - a.len);
+  _termMatchers = out;
+  _termMatchersFor = state.glossary;
+  return out;
+}
+
+/**
+ * Wrap the first mention of known glossary terms in an HTML-escaped text with term buttons.
+ * Text inside tags or existing buttons is never changed. At most `max` links per text.
+ */
+export function linkGlossaryTerms(html, max = 3) {
+  const ui = state.config.ui_settings;
+  if (!ui.inline_tooltips || !html || !(state.glossary || []).length) return html;
+  const parts = String(html).split(/(<button[\s\S]*?<\/button>|<[^>]+>)/);
+  const used = new Set();
+  let count = 0;
+  for (const m of termMatchers()) {
+    if (count >= max) break;
+    if (used.has(m.id)) continue;
+    for (let i = 0; i < parts.length; i += 2) {
+      const seg = parts[i];
+      const hit = seg.match(m.re);
+      if (!hit) continue;
+      const at = hit.index + hit[1].length;
+      const word = hit[2];
+      parts[i] = seg.slice(0, at);
+      parts.splice(
+        i + 1,
+        0,
+        `<button class="term" type="button" data-term="${esc(m.id)}">${word}</button>`,
+        seg.slice(at + word.length)
+      );
+      used.add(m.id);
+      count += 1;
+      break;
+    }
+  }
+  return parts.join('');
 }

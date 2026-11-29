@@ -223,3 +223,13 @@
   .qrgrid { grid-template-columns: repeat(3, 1fr) !important; gap: 10px !important; }
   .qrcard { break-inside: avoid; border: 1px solid #999 !important; background: #fff !important; color: #000 !important; }
 }
+
+/* Where a board's pin list came from (data provenance) */
+.board-src { margin: 0 0 10px; font-size: 13px; line-height: 1.45; }
+.board-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.board-src-warn {
+  padding: 8px 10px;
+  border-left: 3px solid var(--check);
+  background: color-mix(in srgb, var(--check) 10%, transparent);
+  border-radius: 6px;
+}

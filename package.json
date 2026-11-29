@@ -1,0 +1,12 @@
+{
+  "name": "pinbin-dev-tools",
+  "private": true,
+  "description": "Test tools only (mutation testing). Pinbin itself needs no Node packages.",
+  "type": "module",
+  "scripts": {
+    "mutation:js": "stryker run"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1"
+  }
+}

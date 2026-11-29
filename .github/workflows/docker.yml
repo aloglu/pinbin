@@ -24,20 +24,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
-      - name: Check Python compilation and security/unit tests
-        run: |
-          python -m py_compile app/*.py
-          python -m unittest discover -s tests -p "test_*.py" -v
-
-      - name: Check frontend JavaScript syntax and simulator tests
-        run: |
-          for f in app/static/js/*.js app/static/js/views/*.js; do
-            node --check "$f"
-          done
-          node tests/test_sim_engine.mjs
+      # All tests: syntax, Python, Node, browser (Chrome is on ubuntu-latest) and coverage minimums.
+      - name: Run all tests
+        run: tests/run_all.sh
 
   build-and-push:
     needs: verify

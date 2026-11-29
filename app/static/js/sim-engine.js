@@ -2,18 +2,9 @@
 // Runs statement-by-statement (no eval/new Function) so Play, Pause, Step, delay/sleep,
 // live pin states, interactive bench widgets, and Serial Monitor all work cleanly.
 
-const POWER_PINS = new Set([
-  '5V', '3V3', '3.3V', 'VIN', 'VBUS', 'VSYS', 'GND', 'AGND', 'VCC', 'BAT', 'EN', 'RUN', 'RESET',
-]);
+import { boardSpec, normalizeBoardPin, POWER_PIN_NAMES } from './board-spec.js';
 
-export function detectBoardFamily(mcuItem) {
-  const low = `${mcuItem?.name || ''} ${mcuItem?.label || ''} ${mcuItem?.subtitle || ''}`.toLowerCase();
-  if (low.includes('esp32-c3') || low.includes('esp32 c3')) return 'c3';
-  if (low.includes('esp32') || low.includes('esp-32')) return 'esp32';
-  if (low.includes('pico') || low.includes('rp2350') || low.includes('rp2040')) return 'pico';
-  if (low.includes('uno') || low.includes('atmega328')) return 'uno';
-  return 'esp32';
-}
+const POWER_PINS = POWER_PIN_NAMES;
 
 export function expandPinTokens(pinRaw) {
   const raw = String(pinRaw || '').trim();
@@ -26,83 +17,45 @@ export function expandPinTokens(pinRaw) {
   return raw.split(/[,/]/).map((s) => s.trim()).filter(Boolean);
 }
 
-export function normalizePin(raw, boardFamily) {
-  const tok = String(raw ?? '').trim().replace(/^['"]|['"]$/g, '').toUpperCase();
-  if (!tok) return '';
-  if (tok === 'LED_BUILTIN' || tok === 'LED') {
-    if (boardFamily === 'uno') return 'D13';
-    if (boardFamily === 'c3') return 'GPIO8';
-    if (boardFamily === 'pico') return 'GP25';
-    return 'GPIO2';
-  }
-  if (tok === 'SDA') {
-    if (boardFamily === 'uno') return 'A4';
-    if (boardFamily === 'c3') return 'GPIO8';
-    if (boardFamily === 'pico') return 'GP4';
-    return 'GPIO21';
-  }
-  if (tok === 'SCL') {
-    if (boardFamily === 'uno') return 'A5';
-    if (boardFamily === 'c3') return 'GPIO9';
-    if (boardFamily === 'pico') return 'GP5';
-    return 'GPIO22';
-  }
-  if (/^\d{1,2}$/.test(tok)) {
-    const n = Number(tok);
-    if (boardFamily === 'uno') return n >= 14 && n <= 19 ? `A${n - 14}` : `D${n}`;
-    if (boardFamily === 'pico') return `GP${n}`;
-    return `GPIO${n}`;
-  }
-  const m = tok.match(/^(GPIO|GP|D|A)(\d{1,2})$/);
-  if (m) {
-    const [, pref, numS] = m;
-    const n = Number(numS);
-    if (boardFamily === 'uno') return pref === 'A' ? `A${n}` : `D${n}`;
-    if (boardFamily === 'pico') return pref === 'A' && n <= 2 ? `GP${26 + n}` : `GP${n}`;
-    return pref === 'A' ? tok : `GPIO${n}`;
-  }
-  return tok;
+/** Map a pin token to the board's canonical pin name, using only the board's data (see board-spec.js). */
+export function normalizePin(raw, spec) {
+  return normalizeBoardPin(raw, spec);
 }
 
+// Simulator control for each part type. The type comes from the part's data (electrical_facts.kind),
+// never from its name; a part without a type gets a plain generic control.
+const SIM_BY_KIND = {
+  display: { kind: 'display', label: 'Display' },
+  led: { kind: 'led', label: 'LED' },
+  rgb_led: { kind: 'led', label: 'LED' },
+  addressable_led: { kind: 'led', label: 'LED' },
+  button: { kind: 'button', label: 'Button' },
+  switch: { kind: 'switch', label: 'Switch' },
+  servo: { kind: 'servo', label: 'Servo' },
+  buzzer: { kind: 'buzzer', label: 'Buzzer' },
+  relay: { kind: 'relay', label: 'Relay / Load' },
+  motor: { kind: 'relay', label: 'Relay / Load' },
+  motor_driver: { kind: 'relay', label: 'Relay / Load' },
+  digital_sensor: { kind: 'digital_sensor', label: 'Digital Sensor' },
+  potentiometer: { kind: 'analog', label: 'Sensor' },
+  analog_sensor: { kind: 'analog', label: 'Sensor' },
+};
+
 export function detectSimArchetype(item) {
-  const text = `${item?.name || ''} ${item?.label || ''} ${item?.subtitle || ''} ${item?.category || ''}`.toLowerCase();
-  if (text.includes('ssd1306') || text.includes('oled') || text.includes('1602') || text.includes('lcd')) {
-    return { kind: 'display', label: 'Display' };
-  }
-  if (text.includes('neopixel') || text.includes('ws2812') || (text.includes('led') && !text.includes('oled'))) {
-    const color = ['green', 'blue', 'yellow', 'white', 'orange', 'purple'].find((c) => text.includes(c)) || 'red';
-    return { kind: 'led', label: 'LED', color };
-  }
-  if (text.includes('button') || text.includes('tactile') || text.includes('btn')) {
-    return { kind: 'button', label: 'Button' };
-  }
-  if (text.includes('switch')) {
-    return { kind: 'switch', label: 'Switch' };
-  }
-  if (text.includes('servo') || text.includes('sg90') || text.includes('sg-90')) {
-    return { kind: 'servo', label: 'Servo' };
-  }
-  if (text.includes('buzzer') || text.includes('piezo')) {
-    return { kind: 'buzzer', label: 'Buzzer' };
-  }
-  if (text.includes('relay') || text.includes('motor') || text.includes('pump') || text.includes('fan')) {
-    return { kind: 'relay', label: 'Relay / Load' };
-  }
-  if (text.includes('pir') || text.includes('motion') || text.includes('reed') || text.includes('hall') || text.includes('obstacle')) {
-    return { kind: 'digital_sensor', label: 'Digital Sensor' };
-  }
-  if (/\b(pot|potentiometer|trimpot|ldr|photoresistor|moisture|analog|dht\d*|temp\w*|ultrasonic|hc-sr04|sensor)\b|mq-/.test(text)) {
-    return { kind: 'analog', label: 'Sensor' };
-  }
-  return { kind: 'generic', label: 'Part' };
+  const f = item?.electrical_facts || item?.facts || {};
+  const arch = SIM_BY_KIND[f.kind];
+  if (!arch) return { kind: 'generic', label: 'Part' };
+  return arch.kind === 'led' ? { ...arch, color: f.color || 'red' } : { ...arch };
 }
 
 export function buildSimTopology(proj) {
   const items = proj?.items || [];
   const mcu = items.find((x) => x.role === 'mcu') || items.find((x) => x.category === 'Microcontrollers') || items[0] || null;
   const mcuRef = mcu?.ref || '';
-  const boardFamily = detectBoardFamily(mcu);
-  const adcMax = boardFamily === 'uno' ? 1023 : 4095;
+  const spec = boardSpec(mcu);
+  // ADC range comes from the board data; without it the simulator shows a 12-bit range and says so.
+  const adcBits = spec?.adcBits || 12;
+  const adcMax = 2 ** adcBits - 1;
   const itemsByRef = new Map(items.map((it) => [it.ref, it]));
 
   const pinToNet = new Map(); // canonicalPin -> { netId, netName, kind, nodes: [ref] }
@@ -118,7 +71,7 @@ export function buildSimTopology(proj) {
       if (ref === mcuRef) {
         const toks = expandPinTokens(pinRaw);
         for (const t of toks) {
-          const norm = normalizePin(t, boardFamily);
+          const norm = normalizePin(t, spec);
           if (norm && !POWER_PINS.has(norm)) mcuPins.push(norm);
         }
       } else {
@@ -156,7 +109,8 @@ export function buildSimTopology(proj) {
 
   return {
     mcuRef,
-    boardFamily,
+    spec,
+    adcKnown: Boolean(spec?.adcBits),
     adcMax,
     pinToNet,
     widgets: [...nodeWidgets.values()],
@@ -484,7 +438,7 @@ export class PinbinSimulator {
     this.env.False = false;
     this.env.true = true;
     this.env.false = false;
-    this.env.LED_BUILTIN = normalizePin('LED_BUILTIN', this.topology.boardFamily);
+    this.env.LED_BUILTIN = normalizePin('LED_BUILTIN', this.topology.spec);
   }
 
   logSerial(text, newline = true) {
@@ -499,7 +453,7 @@ export class PinbinSimulator {
 
   _canonPin(val) {
     if (val && typeof val === 'object' && val.__type === 'Pin') return val.pin;
-    return normalizePin(val, this.topology.boardFamily);
+    return normalizePin(val, this.topology.spec);
   }
 
   _touchPin(pin) {

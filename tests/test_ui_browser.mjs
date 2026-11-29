@@ -11,6 +11,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+// Optional: PINBIN_COVERAGE_DIR=<dir> writes V8 coverage of the app's JavaScript (see tests/js_coverage.mjs).
+const COVERAGE_DIR = process.env.PINBIN_COVERAGE_DIR || '';
+let coverageSeq = 0;
+
+async function saveCoverage(cdp) {
+  if (!COVERAGE_DIR) return;
+  const { result } = await cdp.send('Profiler.takePreciseCoverage');
+  const mine = (result || []).filter((r) => r.url.startsWith(BASE_URL));
+  fs.mkdirSync(COVERAGE_DIR, { recursive: true });
+  fs.writeFileSync(path.join(COVERAGE_DIR, `browser-${process.pid}-${coverageSeq++}.json`), JSON.stringify({ base: BASE_URL, result: mine }));
+}
+
 const BASE_URL = (process.env.PINBIN_TEST_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
 const CHROME_CANDIDATES = [
   process.env.CHROMIUM_BIN,
@@ -176,6 +188,10 @@ async function launchBrowser() {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Network.enable');
+  if (COVERAGE_DIR) {
+    await send('Profiler.enable');
+    await send('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  }
 
   return { send, on, evaluate, waitFor, close };
 }
@@ -210,6 +226,7 @@ async function applyProfile(cdp, profile) {
 }
 
 async function openRoute(cdp, routePath, readySelector) {
+  await saveCoverage(cdp);
   await cdp.send('Page.navigate', { url: `${BASE_URL}${routePath}` });
   await cdp.waitFor(`document.querySelector(${JSON.stringify(readySelector)})`, `route ${routePath} (${readySelector})`);
   // Allow layout & font metrics to settle
@@ -256,6 +273,30 @@ async function assertTouchInputFontSizes(cdp, contextLabel) {
   );
 }
 
+// Finds text that the layout squeezes into a very narrow box (one or two words on each line).
+// Example of the fault: a note that took the style of a 16 px icon column.
+async function assertNoSqueezedText(cdp, contextLabel, rootSelector = 'body') {
+  const bad = await cdp.evaluate(`
+    const root = document.querySelector(${JSON.stringify(rootSelector)});
+    const out = [];
+    if (!root) return out;
+    for (const el of root.querySelectorAll('*')) {
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+      if (own.split(/\\s+/).length < 5) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden') continue;
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
+      const lines = Math.round(r.height / lh);
+      const wordsPerLine = own.split(/\\s+/).length / Math.max(1, lines);
+      if (lines >= 4 && wordsPerLine < 1.6) out.push({ tag: el.tagName, cls: String(el.className), width: Math.round(r.width), text: own.slice(0, 60) });
+    }
+    return out;
+  `);
+  assert.equal(bad.length, 0, `[${contextLabel}] Text squeezed into a narrow box: ${JSON.stringify(bad)}`);
+}
+
 async function runProfileSuite(cdp, profile, errors) {
   await applyProfile(cdp, profile);
 
@@ -271,15 +312,17 @@ async function runProfileSuite(cdp, profile, errors) {
   // 2. Inventory + part details photo centering
   await assertNoHorizontalOverflow(cdp, `${profile.name}/inventory`);
   if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}/inventory`);
+  await assertNoSqueezedText(cdp, `${profile.name}/inventory`);
 
   // Open first part row and verify photo fits inside its frame if present
   const openedPart = await cdp.evaluate(`
-    const row = document.querySelector('.prt[data-sel^="part:"]');
+    const row = document.querySelector('main [data-sel^="part:"]');
     if (!row) return false;
     row.click();
     return true;
   `);
-  if (openedPart) {
+  assert.ok(openedPart, `[${profile.name}] Expected at least one part card on /inventory`);
+  {
     await cdp.waitFor(`document.querySelector('#insp .hero, .insp.float .hero')`, `${profile.name} part inspector`);
     const photoCheck = await cdp.evaluate(`
       const img = document.querySelector('.insp .photo img');
@@ -301,6 +344,41 @@ async function runProfileSuite(cdp, profile, errors) {
       assert.ok(photoCheck.withinBox, `[${profile.name}] part photo overflows its container`);
     }
   }
+
+  // 2b. Part panel of the fixture relay module: "Words to know" and the "not verified" note
+  const relayOpened = await cdp.evaluate(`
+    const card = [...document.querySelectorAll('main [data-sel^="part:"]')].find((c) => c.textContent.includes('Fixture relay module'));
+    if (!card) return false;
+    card.click();
+    return true;
+  `);
+  assert.ok(relayOpened, `[${profile.name}] Fixture relay module card is missing (run tests/ui_fixture.py first)`);
+  await cdp.waitFor(
+    `[...document.querySelectorAll('.insp h3')].some((h) => h.textContent === 'Words to know') && document.querySelector('.insp .facts-src')`,
+    `${profile.name} relay part panel`
+  );
+  const panel = await cdp.evaluate(`
+    const sec = [...document.querySelectorAll('.insp .sec')].find((x) => x.querySelector('h3')?.textContent === 'Words to know');
+    const note = document.querySelector('.insp .facts-src');
+    const nr = note.getBoundingClientRect();
+    const pr = note.parentElement.getBoundingClientRect();
+    return {
+      terms: [...sec.querySelectorAll('.chips .term, .chips')].map((x) => x.textContent).join(' '),
+      gapText: sec.querySelector('p')?.textContent || '',
+      noteText: note.textContent,
+      noteFillsWidth: nr.width >= pr.width * 0.9,
+    };
+  `);
+  for (const t of ['Relay', 'Flyback Diode', 'Voltage']) {
+    assert.ok(panel.terms.includes(t), `[${profile.name}] Words to know should list "${t}", got "${panel.terms}"`);
+  }
+  assert.ok(
+    panel.gapText.includes('Interface: CAN') && panel.gapText.includes('does not explain'),
+    `[${profile.name}] Words to know should name the glossary gap "Interface: CAN", got "${panel.gapText}"`
+  );
+  assert.ok(panel.noteText.includes('not verified'), `[${profile.name}] Part without sources should show the "not verified" note`);
+  assert.ok(panel.noteFillsWidth, `[${profile.name}] The "not verified" note must use the full width of its section`);
+  await assertNoSqueezedText(cdp, `${profile.name}/part panel`, '.insp');
 
   // 3. Projects card grid
   await openRoute(cdp, '/projects', '.plist, .empty');
@@ -809,6 +887,7 @@ async function main() {
       console.log(`✓ UI browser checks passed for ${profile.name} (${profile.width}×${profile.height})`);
     }
   } finally {
+    await saveCoverage(cdp).catch(() => {});
     await cdp.close();
   }
 }

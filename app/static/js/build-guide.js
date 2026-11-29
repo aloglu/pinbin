@@ -3,6 +3,20 @@
 // build exports (build-export.js: PNG, PDF, Markdown) so guidance never drifts.
 import { plainWarningText } from './state.js';
 import { resolveProjectItem, warningsOfProject } from './rules.js';
+import {
+  pinRoleOf,
+  pinLabelWithRole,
+  groundPinLabel,
+  partKind,
+  hasHazard,
+  isElectricalPart,
+  unclassified,
+  isLipoPart,
+  isChargerPart,
+  isCoinCellPart,
+  isInductivePart,
+  SERIES_KINDS,
+} from './part-facts.js';
 
 export const KIND_LABELS = {
   bat: 'Battery',
@@ -14,19 +28,8 @@ export const KIND_LABELS = {
   sig: 'Signal',
 };
 
-const CHARGER_RE = /\b(tp4056|charger|bms|powerboost|mcp73831|bq24\d*|lipo\s+charger)\b/i;
-const LIPO_RE = /\b(li-?po|li-?ion|18650|lithium|lipo|3\.7\s*v\s*battery|battery\s*pack)\b/i;
-const COIN_RE = /\b(cr2032|cr2025|cr1220|lir2032|coin\s*cell|rtc|ds3231|ds1307|pcf8523)\b/i;
-const BUTTON_RE = /\b(button|tactile|push\s*button|momentary)\b/i;
-const PASSIVE_SERIES_RE = /\b(switch|diode|schottky|1n\d{4}|resistor|capacitor|fuse)\b/i;
-const LED_DIODE_RE = /\b(led|diode|1n\d{4}|schottky|neopixel|ws2812)\b/i;
-const INDUCTIVE_RE = /\b(motor|relay|solenoid|pump|fan|stepper|servo)\b/i;
-const BACKLIGHT_PIN_RE = /\b(blk|bl|backlight|leda|ledk)\b/i;
-const UART_PIN_RE = /\b(tx|rx|txd|rxd|uart)\b/i;
-const BREADBOARD_RE = /\b(breadboard|jumper|dupont|protoboard|perfboard)\b/i;
-const WEARABLE_RE = /\b(watch|smartwatch|wearable|wrist|strap|portable|pocket|badge)\b/i;
-const NON_ELECTRICAL_RE = /\b(tape|kapton|wire|jumper|glue|screw|bolt|nut|case|enclosure|strap|band|heat\s*shrink|solder|flux|breadboard|perfboard|standoff)\b/i;
-const GND_PIN_RE = /^(gnd|ground|b-|out-|vss|agnd|dgnd|-)$/i;
+// Project tags (data) that mark a build that is worn or carried.
+const WEARABLE_TAGS = new Set(['wearable', 'portable']);
 
 export function kindLabelOfNet(net) {
   const kind = net?.kind || 'sig';
@@ -34,39 +37,22 @@ export function kindLabelOfNet(net) {
   return net?.rail ? `${net.rail} V` : KIND_LABELS[kind] || 'Signal';
 }
 
-// Classify component hardware strictly by identity (displayName, fullName, name, category) — NEVER from free-text notes.
-function itemIdentity(item) {
-  if (!item) return '';
-  return [item.displayName, item.fullName, item.name, item.category].filter(Boolean).join(' ');
-}
 
-function isChargerItem(item) {
-  const id = itemIdentity(item);
-  return CHARGER_RE.test(id) && !COIN_RE.test(id);
-}
+// Part type and hazards come only from each part's data (see part-facts.js), never from its name.
+const isChargerItem = isChargerPart;
+const isLipoItem = isLipoPart;
 
-function isLipoItem(item) {
-  const id = itemIdentity(item);
-  return LIPO_RE.test(id) && !COIN_RE.test(id);
-}
-
+// A wire is a ground wire only when its data says so (kind: 'gnd'); never from its name or pin labels.
 export function isGndNet(net) {
-  if (!net) return false;
-  if (net.kind === 'gnd') return true;
-  const nm = String(net.name || '').trim().toLowerCase();
-  if (/\b(gnd|ground)\b/.test(nm)) return true;
-  const conns = net.conns || [];
-  return conns.length > 0 && conns.every(([, pin]) => GND_PIN_RE.test(String(pin || '').trim()));
+  return Boolean(net) && net.kind === 'gnd';
 }
 
 function isPowerLastNet(net, proj) {
   if (!net || isGndNet(net)) return false;
   if (net.kind === 'bat') return true;
-  const nm = String(net.name || '').toLowerCase();
-  if (/\b(battery|vbat|li-?po|coin\s*cell|backup\s*bat)\b/.test(nm)) return true;
   return (net.conns || []).some(([ref]) => {
     const it = resolveProjectItem(proj, ref);
-    return it && (isLipoItem(it) || isChargerItem(it));
+    return it && (isLipoItem(it) || isChargerItem(it) || isCoinCellPart(it));
   });
 }
 
@@ -160,19 +146,23 @@ export function describeWireStep(proj, net) {
     });
   }
 
-  const allIdent = stops.map((s) => `${itemIdentity(s.item)} ${s.pin}`).join(' ');
-  const pinNames = stops.map((s) => s.pin).join(' ');
+  const stopItems = stops.map((s) => s.item).filter(Boolean);
+  const stopKinds = new Set(stopItems.map((it) => partKind(it)));
+  // Pin roles come from each part's pin data (electrical_facts.pins[].role), never from label text:
+  // some modules print their labels from the other board's side.
+  const stopRoles = stops.map((s) => pinRoleOf(s.item, s.pin));
 
-  if (phase === 'ground' && !net.autoWarn && /\bB-\b/i.test(pinNames)) {
+  if (!net.autoWarn && stopRoles.includes('battery_neg')) {
+    const bn = stops[stopRoles.indexOf('battery_neg')];
     tips.push({
       sev: 'danger',
-      text: 'Connect battery negative ONLY to B-. Never bridge B- to OUT- or common GND, or you will disable battery protection.',
+      text: `Connect the battery negative ONLY to ${bn.pin} on ${bn.name}. Never join this pin to the output ground or to common GND: that bypasses the battery protection.`,
     });
   }
   if (net.kind === 'i2c') {
     tips.push({
       sev: 'info',
-      text: 'Match SDA to SDA and SCL to SCL (same name to same name). I2C wires need pull-up resistors to 3.3 V (many breakout modules already include them). If a sensor has an address pin (SDO or ADDR), connect it so it does not float.',
+      text: 'Match SDA to SDA and SCL to SCL (same name to same name). I2C wires need pull-up resistors to the same voltage that powers the I2C devices. Many breakout modules already include them; check each module\'s official page. If a module has an address pin (for example ADDR or SDO), connect it as its page says, so it does not float.',
     });
   }
   if (net.kind === 'spi') {
@@ -181,31 +171,35 @@ export function describeWireStep(proj, net) {
       text: 'Check each board’s printed pin names carefully. Some displays label the SPI clock as SCL or SCK, and data as SDA or MOSI.',
     });
   }
-  if (UART_PIN_RE.test(pinNames)) {
+  const txCount = stopRoles.filter((r) => r === 'uart_tx').length;
+  const rxCount = stopRoles.filter((r) => r === 'uart_rx').length;
+  if (txCount > 1 || rxCount > 1) {
     tips.push({
-      sev: 'check',
-      text: 'Cross serial wires: connect TX (transmit) on one board to RX (receive) on the other board.',
+      sev: 'danger',
+      text: `This wire joins two ${txCount > 1 ? 'sending (TX)' : 'receiving (RX)'} pins. A sending pin must connect to a receiving pin. Fix this wire in the plan.`,
     });
+  } else if (txCount === 1 && rxCount === 1) {
+    tips.push({ sev: 'info', text: 'This wire joins a sending (TX) pin to a receiving (RX) pin, as the part data says it should.' });
   }
-  if (BUTTON_RE.test(allIdent) && phase === 'signals') {
+  if (stopKinds.has('button') && phase === 'signals') {
     tips.push({
       sev: 'info',
-      text: 'On a 4-leg push button, wire two diagonally opposite legs—neighboring legs are often joined inside. Connect one side to this GPIO pin and the other side to GND, and use INPUT_PULLUP in code.',
+      text: 'On a 4-leg push button, some pairs of legs are joined inside. Use two legs that are diagonally opposite: they are always on different sides of the switch. Connect one leg to the signal pin and the other to GND. Turn on the pin\'s pull-up in code (INPUT_PULLUP in Arduino, Pin.PULL_UP in MicroPython). Some pins have no internal pull-up; the board pinout tells you.',
     });
   }
-  if (LED_DIODE_RE.test(allIdent) && phase !== 'ground') {
+  if ((stopKinds.has('led') || stopKinds.has('rgb_led') || stopKinds.has('diode')) && phase !== 'ground') {
     tips.push({
       sev: 'check',
-      text: 'Check component direction: on an LED, the longer leg is + and the flat edge is -. On a diode, the printed stripe marks the negative (cathode) side. Always use a resistor with a bare LED.',
+      text: 'Check the direction: on a new LED, the longer leg is usually + (anode), and a flat edge on the rim marks - (cathode). Legs can be cut, so check the flat edge too. On a diode, the printed band marks the - (cathode) side. A bare LED needs a resistor in series.',
     });
   }
-  if (BACKLIGHT_PIN_RE.test(pinNames)) {
+  if (stopRoles.includes('backlight')) {
     tips.push({
       sev: 'check',
-      text: 'Check the display backlight (BLK) current first. A microcontroller GPIO pin can supply only small current (~12–20 mA); use a transistor or MOSFET if BLK drives the LED directly.',
+      text: 'This wire powers a display backlight. A microcontroller pin can supply only a small current; the limit is in the board\'s datasheet. Check the backlight current on the display\'s official page. If it is more than the pin limit, use a transistor or MOSFET.',
     });
   }
-  if (INDUCTIVE_RE.test(allIdent) && phase === 'signals') {
+  if (stopItems.some((it) => isInductivePart(it)) && phase === 'signals') {
     tips.push({
       sev: 'check',
       text: 'Do not drive motors, relays, or solenoids directly from a microcontroller pin. Use a driver module or transistor with a protection diode.',
@@ -251,39 +245,49 @@ export function buildFallbackGroundNets(proj) {
     });
   };
 
+  // Suggested ground wires use ONLY pin labels from each part's pin data. A part without that data
+  // gets no suggestion (Pinbin does not guess pin names); the reminders ask for the data instead.
+  const mcuGnd = mcu ? groundPinLabel(mcu) : '';
   if (charger && lipo) {
-    pushNet({
-      name: `${lipo.displayName} negative to charger B-`,
-      conns: [
-        [lipo.ref, '−'],
-        [charger.ref, 'B-'],
-      ],
-      isolated: true,
-      autoAction:
-        'Connect the battery negative (black) lead to the charger B- pad only. Keep the battery unplugged or switch OFF until Phase 6.',
-      autoNote:
-        'Connect battery negative ONLY to B-. Never bridge B- to OUT- or common GND, or you will disable battery protection.',
-      autoWarn: true,
-    });
-    if (mcu && mcu.ref !== charger.ref) {
+    const batNeg = pinLabelWithRole(lipo, 'battery_neg') || groundPinLabel(lipo);
+    const chgBatNeg = pinLabelWithRole(charger, 'battery_neg');
+    const chgLoadNeg = pinLabelWithRole(charger, 'load_neg');
+    if (batNeg && chgBatNeg) {
       pushNet({
-        name: `${charger.displayName} OUT- to ${mcu.displayName} GND`,
+        name: `${lipo.displayName} negative to ${charger.displayName} ${chgBatNeg}`,
         conns: [
-          [charger.ref, 'OUT-'],
-          [mcu.ref, 'GND'],
+          [lipo.ref, batNeg],
+          [charger.ref, chgBatNeg],
         ],
-        autoNote: 'Connect charger output ground (OUT-) to the microcontroller GND rail.',
+        isolated: true,
+        autoAction: `Connect the battery negative lead to ${chgBatNeg} on ${charger.displayName} only. Keep the battery unplugged or switched OFF until Phase 6.`,
+        autoNote: `Connect the battery negative ONLY to ${chgBatNeg}. Never join ${chgBatNeg} to ${chgLoadNeg || 'the output ground'} or to common GND: that bypasses the battery protection.`,
+        autoWarn: true,
+      });
+    }
+    if (mcu && mcu.ref !== charger.ref && chgLoadNeg && mcuGnd) {
+      pushNet({
+        name: `${charger.displayName} ${chgLoadNeg} to ${mcu.displayName} ${mcuGnd}`,
+        conns: [
+          [charger.ref, chgLoadNeg],
+          [mcu.ref, mcuGnd],
+        ],
+        autoNote: `Connect the charger output ground (${chgLoadNeg}) to ${mcuGnd} on ${mcu.displayName}.`,
       });
     }
   } else if (lipo && mcu && lipo.ref !== mcu.ref) {
-    pushNet({
-      name: `${lipo.displayName} negative to ${mcu.displayName} GND`,
-      conns: [
-        [lipo.ref, '−'],
-        [mcu.ref, 'GND'],
-      ],
-      autoNote: 'Connect battery negative to the shared GND rail (keep battery disconnected until Phase 6).',
-    });
+    const batNeg = pinLabelWithRole(lipo, 'battery_neg') || groundPinLabel(lipo);
+    const mcuBatNeg = pinLabelWithRole(mcu, 'battery_neg') || mcuGnd;
+    if (batNeg && mcuBatNeg) {
+      pushNet({
+        name: `${lipo.displayName} negative to ${mcu.displayName} ${mcuBatNeg}`,
+        conns: [
+          [lipo.ref, batNeg],
+          [mcu.ref, mcuBatNeg],
+        ],
+        autoNote: 'Connect the battery negative here. Keep the battery disconnected until Phase 6.',
+      });
+    }
   }
 
   for (const x of items) {
@@ -291,38 +295,23 @@ export function buildFallbackGroundNets(proj) {
     if (mcu && x.ref === mcu.ref) continue;
     if (charger && x.ref === charger.ref) continue;
     if (lipo && x.ref === lipo.ref) continue;
-    const ident = itemIdentity(x);
-    if (x.role === 'material' || NON_ELECTRICAL_RE.test(ident)) continue;
-    if (PASSIVE_SERIES_RE.test(ident)) continue;
-    if (x.facts?.logic === 'none' && !BUTTON_RE.test(ident) && !LED_DIODE_RE.test(ident)) continue;
-
-    const isBtn = BUTTON_RE.test(ident);
-    const isCoin = COIN_RE.test(ident) && /cr\d{4}|coin\s*cell/i.test(ident);
-    if (isCoin) {
-      const rtc = items.find((q) => q.ref !== x.ref && /\b(rtc|ds3231|ds1307|pcf8523)\b/i.test(itemIdentity(q)));
-      if (rtc) {
-        pushNet({
-          name: `${x.displayName} negative in ${rtc.displayName} holder`,
-          conns: [
-            [x.ref, '−'],
-            [rtc.ref, 'BAT−'],
-          ],
-          isolated: true,
-          autoNote: 'Seat the coin cell flat with the + side matching the holder label.',
-        });
-      }
-      continue;
-    }
-
+    const kind = partKind(x);
+    // Unknown parts get no suggested wire: Pinbin does not guess. The reminders list them instead.
+    if (!kind || !isElectricalPart(x)) continue;
+    if (SERIES_KINDS.has(kind)) continue;
+    if (isCoinCellPart(x)) continue; // a coin cell sits in its holder; its ground comes from the holder's data
+    const partGnd = groundPinLabel(x);
+    if (!mcuGnd || !partGnd) continue;
     pushNet({
-      name: `${x.displayName} GND`,
+      name: `${x.displayName} ${partGnd}`,
       conns: [
-        [mcu.ref, 'GND'],
-        [x.ref, isBtn ? 'GND leg' : 'GND'],
+        [mcu.ref, mcuGnd],
+        [x.ref, partGnd],
       ],
-      autoNote: isBtn
-        ? 'Connect the opposite button leg to GND so pressing it pulls the signal pin LOW.'
-        : 'Connect to the shared ground rail.',
+      autoNote:
+        kind === 'button'
+          ? 'Connect the other button leg to GND, so a press pulls the signal pin LOW.'
+          : 'Connect to the shared ground rail.',
     });
   }
 
@@ -366,17 +355,15 @@ export function mapNetsForProject(proj, { showGnd = true } = {}) {
  */
 export function buildOutOfScopeReminders(proj) {
   const items = (proj?.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
-  const allIdent = items.map((x) => itemIdentity(x)).join(' ');
-  const metaText = [proj?.name, proj?.description, proj?.notes, ...(proj?.tags || []), allIdent]
-    .filter(Boolean)
-    .join(' ');
+  const tags = new Set((proj?.tags || []).map((t) => String(t).toLowerCase()));
 
   const hasCharger = items.some((x) => isChargerItem(x));
   const hasLipo = items.some((x) => isLipoItem(x));
-  const hasCoin = items.some((x) => COIN_RE.test(itemIdentity(x)));
-  const hasBreadboard = BREADBOARD_RE.test(metaText);
-  const hasWearable = WEARABLE_RE.test(metaText);
-  const hasInductive = items.some((x) => INDUCTIVE_RE.test(itemIdentity(x)));
+  const hasCoin = items.some((x) => isCoinCellPart(x) || hasHazard(x, 'coin_charger'));
+  const hasBreadboard = items.some((x) => partKind(x) === 'breadboard' || partKind(x) === 'wire');
+  const hasWearable = [...tags].some((t) => WEARABLE_TAGS.has(t));
+  const hasInductive = items.some((x) => isInductivePart(x));
+  const unknownParts = items.filter((x) => unclassified(x).length);
 
   const out = [
     {
@@ -407,11 +394,59 @@ export function buildOutOfScopeReminders(proj) {
     });
   }
 
+  if (hasLipo) {
+    out.push({
+      sev: 'danger',
+      title: 'If a Li-Po battery swells, gets hot or smells, stop',
+      body: 'Disconnect it at once if you can do this safely. Put it on a non-flammable surface (stone, metal, sand) away from things that burn, and let it cool. Do not use, charge or puncture a swollen battery. Take it to a battery recycling point. Never put it in household waste.',
+    });
+  }
+
   if (hasCoin) {
     out.push({
       sev: 'danger',
-      title: 'Check RTC coin-cell charging circuit',
-      body: 'Some RTC boards try to charge the coin cell. Before inserting a non-rechargeable CR2032 battery, check your exact module and disable its charging resistor or diode if present.',
+      title: 'Never charge a non-rechargeable coin cell',
+      body: 'Some boards have a circuit that charges their backup coin cell. A non-rechargeable cell can leak or burst if it is charged. Before you insert the cell, check your exact board for this circuit and disable it if it is there. Keep coin cells away from children: a swallowed cell can cause serious injury.',
+    });
+  }
+
+  if (items.some((x) => hasHazard(x, 'mains'))) {
+    out.push({
+      sev: 'danger',
+      title: 'Do not work on wall (mains) power',
+      body: 'A part in this project connects to wall power. Wall power can kill. Do not open, wire or touch the mains side. Use only a closed, certified power adapter, and ask a qualified person for help.',
+    });
+  }
+
+  if (items.some((x) => hasHazard(x, 'heat'))) {
+    out.push({
+      sev: 'check',
+      title: 'A part can get hot',
+      body: 'Do not touch it while it is powered or just after. Keep it away from wires, plastic and the battery. Unplug power if it smells or changes colour.',
+    });
+  }
+
+  if (items.some((x) => hasHazard(x, 'high_current'))) {
+    out.push({
+      sev: 'check',
+      title: 'A part uses high current',
+      body: 'Thin jumper wires and breadboard strips can get hot at high current. Use wires that are thick enough, keep them short, and touch-check them for heat during the first test.',
+    });
+  }
+
+  out.push({
+    sev: 'info',
+    title: 'Protect boards from static electricity',
+    body: 'Before you touch a board, touch a large metal object (for example a radiator) to remove static charge. Hold boards by their edges. Do not work on a carpet.',
+  });
+
+  if (unknownParts.length) {
+    out.push({
+      sev: 'check',
+      title: 'Pinbin does not know the type or hazards of some parts',
+      body: `${unknownParts
+        .map((x) => x.displayName || x.name || x.ref)
+        .join(', ')}: Pinbin cannot choose safety warnings for these parts, and it does not guess from their names. Ask your assistant to add each part's type and hazards from its official page.`,
     });
   }
 
