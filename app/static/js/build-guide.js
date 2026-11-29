@@ -224,7 +224,9 @@ export function buildFallbackGroundNets(proj) {
   const items = (proj?.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
   if (!items.length) return [];
 
-  const mcu = items.find((x) => x.role === 'mcu') || items.find((x) => x.category === 'Microcontrollers') || items[0];
+  // The category is on the stored part or shopping item (src), not on the project item.
+  const isBoard = (x) => (x.src?.category || x.category) === 'Microcontrollers';
+  const mcu = items.find((x) => x.role === 'mcu') || items.find(isBoard) || items[0];
   const charger = items.find((x) => isChargerItem(x));
   const lipo = items.find((x) => isLipoItem(x));
 

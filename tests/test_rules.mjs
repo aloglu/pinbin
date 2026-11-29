@@ -26,7 +26,7 @@ function test(name, fn) {
     console.log(`  ok   ${name}`);
   } catch (e) {
     failures++;
-    console.log(`  FAIL ${name}\n       ${e.message.split('\n')[0]}`);
+    console.log(`  FAIL ${name}\n       ${e.message.split("\n").slice(0, 4).join(" ")} @ ${(e.stack.match(/test_rules.mjs:(\d+)/) || [])[1]}`);
   }
 }
 
@@ -348,6 +348,396 @@ test('project items resolve to owned parts or shopping items', () => {
   assert.equal(R.resolveProjectItem(proj, 'B').facts.kind, 'relay');
   assert.equal(R.resolveProjectItem(proj, 'C').facts.kind, 'x');
   assert.equal(R.resolveProjectItem(proj, 'Z'), null);
+});
+
+// ---------- Exact results, map highlights and limit values ----------
+const pick = (out, id) => out.find((w) => w.id === id);
+
+test('power budget: ignored values and the largest battery', () => {
+  const a = part('a', { kind: 'led', ma: 0 });
+  const b = part('b', { kind: 'led', ma: -5 });
+  const c = part('c', { kind: 'led', ma: 'x' });
+  const big = part('big', { kind: 'battery', hazards: ['lipo'], mah: 1000 });
+  const small = part('small', { kind: 'battery', hazards: ['lipo'], mah: 500 });
+  let p = setup([a, b, c, big, small], [item('A', a), item('B', b), item('C', c), item('X', big), item('Y', small)], []);
+  assert.deepEqual(R.computePowerBudget(p), { totalMa: 0, batteryMah: 1000, estHours: null });
+  const load = part('load', { kind: 'module', ma: 1e6 });
+  p = setup([small, big, load], [item('Y', small), item('X', big), item('L', load)], []);
+  assert.deepEqual(R.computePowerBudget(p), { totalMa: 1e6, batteryMah: 1000, estHours: 0.1 });
+  p = setup([load], [item('L', load)], []);
+  assert.equal(R.computePowerBudget(p).estHours, null);
+  p = setup([load], [{ ref: 'L', part_id: 'load', quantity_needed: 0 }], []);
+  assert.equal(R.computePowerBudget(p).totalMa, 1e6);
+});
+
+test('reserved stock ignores other parts and empty projects', () => {
+  state.parts = [part('led', {}, { quantity: 2 })];
+  state.projects = [{ id: 'a' }, { id: 'b', items: [{ part_id: 'other', quantity_needed: 3 }] }];
+  assert.deepEqual(R.reservedStockOfPart('led'), { owned: 2, reserved: 0, free: 2, short: 0, projectCount: 0 });
+  state.projects = undefined;
+  assert.equal(R.reservedStockOfPart('led').reserved, 0);
+  state.projects = [];
+});
+
+test('relations of a board at the exact limits', () => {
+  const b36 = board('b', { io: 3.6 });
+  const at = part('at', { out: { OUT: 3.6 } });
+  const over = part('over', { out: { OUT: 3.61 } });
+  const notBoard = part('nb', { io: 3.6, vin: [3, 5] });
+  state.parts = [b36, at, over, notBoard, part('nofacts', {}), board('b2')];
+  state.parts[4].electrical_facts = undefined;
+  const out = R.computeRelations(b36, 'b');
+  assert.deepEqual(out.filter((r) => r[1]).map((r) => [r[0], r[1].id]), [['check', 'over']]);
+  assert.ok(out.some((r) => r[0] === 'ok' && r[2].startsWith('1 of your sensors')));
+
+  const b4 = board('b4', { io: 4 });
+  const low = part('low', { vin: [3, 3.9] });
+  const edge = part('edge', { vin: [3, 4] });
+  state.parts = [b4, low, edge];
+  assert.deepEqual(R.computeRelations(b4, 'b4').filter((r) => r[1]).map((r) => r[0]), []); // io 4 is not above 4
+  const b41 = board('b41', { io: 4.1 });
+  state.parts = [b41, low, edge];
+  assert.deepEqual(R.computeRelations(b41, 'b41').filter((r) => r[1]).map((r) => [r[0], r[1].id]), [['danger', 'low']]);
+
+  const b39 = board('b39', { io: 3.9 });
+  const need5 = part('n5', { vin: [3.7, 5.5] });
+  const at36 = part('a36', { vin: [3.6, 5.5] });
+  state.parts = [b39, need5, at36];
+  assert.deepEqual(R.computeRelations(b39, 'b39').filter((r) => r[1]).map((r) => [r[0], r[1].id]), [['info', 'n5']]);
+  state.parts = [board('b40', { io: 4 }), need5];
+  assert.deepEqual(R.computeRelations(state.parts[0], 'b40').filter((r) => r[1]), []);
+  // A part that is not a board, with its own io value, is compared with boards, not with parts.
+  state.parts = [notBoard, at];
+  assert.deepEqual(R.computeRelations(notBoard, 'nb'), []);
+  // No ok line when nothing connects directly.
+  state.parts = [b36, over];
+  assert.ok(!R.computeRelations(b36, 'b').some((r) => r[0] === 'ok'));
+});
+
+test('relations of a part at the exact limits', () => {
+  const rel = (p, boards) => {
+    state.parts = [...boards, p];
+    return R.computeRelations(p, p.id).map((r) => [r[0], r[1] && r[1].id]);
+  };
+  assert.deepEqual(rel(part('x', { out: { O: 3.6 } }), [board('b', { io: 3.6 })]), [['ok', 'b']]);
+  assert.deepEqual(rel(part('x', { vin: [3, 4] }), [board('b', { io: 5 })]), [['ok', 'b']]);
+  assert.deepEqual(rel(part('x', { vin: [3, 3.9] }), [board('b', { io: 4 })]), [['ok', 'b']]);
+  assert.deepEqual(rel(part('x', { vin: [3.6, 5] }), [board('b', { io: 3.3 })]), [['ok', 'b']]);
+  assert.deepEqual(rel(part('x', { vin: [3.7, 5] }), [board('b', { io: 4 })]), [['ok', 'b']]);
+  assert.deepEqual(rel(part('x', { vin: [3.7, 5] }), [board('b', { io: 3.9 })]), [['info', 'b']]);
+  assert.deepEqual(rel(part('x', { kind: 'led' }), [board('b')]), []);
+  const sensor = part('s', { kind: 'module', vin: [3, 5] }, { category: 'Sensors' });
+  state.parts = [part('mcuLike', { vin: [3, 5] }, { category: 'Microcontrollers' }), sensor];
+  assert.deepEqual(R.computeRelations(sensor, 's'), []); // a board without io is skipped
+});
+
+test('relations: no I2C line when there are no other I2C parts', () => {
+  const a = part('a', { i2c: '0x3C' });
+  state.parts = [a, part('b', { kind: 'led' })];
+  assert.deepEqual(R.computeRelations(a, 'a'), []);
+});
+
+test('relation and care html per severity', () => {
+  const h = (s) => R.relHtml([[s, null, 'T']]);
+  assert.ok(h('pair').includes('class="sev ok" style="background:var(--spi)">↔</span>'));
+  assert.ok(h('info').includes('class="sev info" style="background:var(--ink-3)">i</span>'));
+  assert.ok(h('danger').includes('class="sev danger" style="">'));
+  assert.ok(!h('danger').includes('>i</span>') && !h('danger').includes('↔'));
+  assert.ok(R.careHtml([{ severity: 'info', text: 'x' }]).includes('<span class="sev info">i</span>'));
+  assert.ok(!R.careHtml([{ severity: 'danger', text: 'x' }]).includes('>i</span>'));
+});
+
+test('board rules mark the board on the map; unknown parts count', () => {
+  const b = board('b', { pins: undefined });
+  const u1 = part('u1', { hazards: undefined });
+  const u2 = part('u2', { hazards: undefined });
+  const n = [{ id: 'n', kind: 'sig', conns: [['U1', 'D1'], ['A', '1']] }];
+  let out = R.runProjectRules(setup([b, u1], [item('U1', b, 'mcu'), item('A', u1)], n));
+  assert.deepEqual(pick(out, 'r-board-pins-missing').on, { nodes: ['U1'] });
+  assert.deepEqual(pick(out, 'r-parts-unclassified').on, { nodes: ['A'] });
+  assert.ok(pick(out, 'r-parts-unclassified').t.endsWith('of 1 part.'));
+  assert.ok(pick(out, 'r-parts-unclassified').b.startsWith('u1.'));
+  out = R.runProjectRules(setup([b, u1, u2], [item('U1', b, 'mcu'), item('A', u1), item('B', u2)], n));
+  assert.ok(pick(out, 'r-parts-unclassified').t.endsWith('of 2 parts.'));
+  assert.ok(pick(out, 'r-parts-unclassified').b.startsWith('u1, u2.'));
+  const u = board('u', { sources: [] });
+  out = R.runProjectRules(setup([u], [item('U1', u, 'mcu')], n));
+  assert.deepEqual(pick(out, 'r-board-pins-unverified').on, { nodes: ['U1'] });
+  // A board item that cannot be resolved gives no rules.
+  assert.deepEqual(R.runProjectRules(setup([], [{ ref: 'U1', role: 'mcu', part_id: 'gone' }], n)).length, 2);
+});
+
+test('battery rule: exact limits and map highlight', () => {
+  const b = board('b', { power: { 'BAT+': [3.0, 4.2] } });
+  const run = (vout, nets) => {
+    const cell = part('c', { kind: 'battery', hazards: ['lipo'], protected: true, ...(vout === null ? {} : { vout }) });
+    return R.runProjectRules(setup([b, cell], [item('U1', b, 'mcu'), item('BT', cell, 'power')], nets));
+  };
+  const batNet = [{ id: 'n', kind: 'bat', conns: [['BT', '+'], ['U1', 'BAT+']] }];
+  assert.deepEqual(pick(run(4.2, batNet), 'r-bat-n'), { src: 'rule', id: 'r-bat-n', sev: 'ok', on: { nets: ['n'] },
+    t: 'Battery enters the BAT+ pin, inside its range.', b: 'Up to 4.2 V in; BAT+ takes 3–4.2 V.' });
+  assert.deepEqual(pick(run(4.3, batNet), 'r-bat-n').on, { nets: ['n'] });
+  assert.equal(pick(run(null, batNet), 'r-bat-n'), undefined); // no voltage in the data: no claim
+  assert.equal(pick(run(5, [{ id: 'n', kind: 'bat', conns: [['BT', '+']] }]), 'r-bat-n'), undefined);
+  assert.equal(pick(run(5, [{ id: 'n', kind: 'sig', conns: [['BT', '+'], ['U1', 'BAT+']] }]), 'r-bat-n'), undefined);
+  assert.equal(pick(run(5, [{ id: 'n', kind: 'bat', conns: [['BT', '+'], ['U1', 'VIN']] }]), 'r-bat-n'), undefined);
+});
+
+test('rail voltage: exact limits, hints and highlights', () => {
+  const b = board();
+  const run = (rail, vin, extraParts = []) => {
+    const p = part('p', { vin });
+    return R.runProjectRules(setup([b, p, ...extraParts.map((x) => x[0])], [item('U1', b, 'mcu'), item('P', p), ...extraParts.map((x) => item(x[1], x[0]))],
+      [{ id: 'r', kind: 'v33', rail, conns: [['U1', '3V3'], ['P', 'VCC'], ...extraParts.map((x) => [x[1], 'VCC'])] }]));
+  };
+  assert.equal(pick(run(3.0, [3.0, 3.6]), 'r-rail-r').sev, 'ok');
+  assert.equal(pick(run(3.6, [3.0, 3.6]), 'r-rail-r').sev, 'ok');
+  assert.deepEqual(pick(run(3.6, [3.0, 3.6]), 'r-rail-r').on, { nets: ['r'] });
+  assert.equal(pick(run(3.6, [3.0, 3.6]), 'r-rail-r').b, 'p: 3–3.6 V');
+  const low = pick(run(2.9, [3.0, 3.6]), 'r-rail-r-P');
+  assert.deepEqual(low.on, { nets: ['r'], nodes: ['P'] });
+  assert.equal(low.b, 'Move it to a 3.3 V pin.');
+  assert.equal(pick(run(3.3, [3.7, 5.5]), 'r-rail-r-P').b, 'Move it to a 5 V pin.');
+  assert.equal(pick(run(3.3, [3.6, 5.5]), 'r-rail-r-P').b, 'Move it to a 3.3 V pin.');
+  assert.ok(pick(run(3.7, [3.0, 3.6]), 'r-rail-r-P'));
+  const novin = part('nv', { kind: 'led' });
+  assert.equal(pick(run(3.3, [3.0, 3.6], [[novin, 'N']]), 'r-rail-r').b, 'p: 3–3.6 V');
+});
+
+test('rail current: counting, limits and highlights', () => {
+  const run = (rail, loads, brdFacts = { reg_ma: 100 }) => {
+    const b = board('brd', { ma: 80, ...brdFacts });
+    const parts = loads.map(([id, ma]) => part(id, { vin: [3, 5.5], ...(ma === null ? {} : { ma }) }));
+    const conns = [['U1', '3V3'], ...loads.map(([id]) => [id.toUpperCase(), 'VCC'])];
+    return R.runProjectRules(setup([b, ...parts], [item('U1', b, 'mcu'), ...parts.map((p) => item(p.id.toUpperCase(), p))], [{ id: 'r', kind: 'v33', rail, conns }]));
+  };
+  // The board's own current (ma: 80) is not a load on its regulator rail.
+  assert.equal(pick(run(3.3, [['a', 50]]), 'r-pwr-r').t, 'The 3.3 V rail draws ~50 mA (under 100 mA limit).');
+  assert.deepEqual(pick(run(3.3, [['a', 50]]), 'r-pwr-r').on, { nets: ['r'] });
+  assert.equal(pick(run(3.3, [['a', 50]]), 'r-pwr-r').b, 'a ~50 mA.');
+  assert.equal(pick(run(3.3, [['a', 100]]), 'r-pwr-r').sev, 'check'); // exactly at the limit: not above it
+  assert.equal(pick(run(3.3, [['a', 100]]), 'r-pwr-r').t, 'The 3.3 V rail draws ~100 mA (100% of 100 mA limit).');
+  assert.equal(pick(run(3.3, [['a', 80]]), 'r-pwr-r').sev, 'check'); // exactly 80%
+  assert.equal(pick(run(3.3, [['a', 79]]), 'r-pwr-r').sev, 'ok');
+  const over = pick(run(3.3, [['a', 60], ['b', 41]]), 'r-pwr-r');
+  assert.equal(over.sev, 'danger');
+  assert.deepEqual(over.on, { nets: ['r'], nodes: ['A', 'B'] });
+  assert.equal(pick(run(3.3, [['a', 85]]), 'r-pwr-r').t, 'The 3.3 V rail draws ~85 mA (85% of 100 mA limit).');
+  assert.deepEqual(pick(run(3.3, [['a', 85]]), 'r-pwr-r').on, { nets: ['r'], nodes: ['A'] });
+  assert.equal(pick(run(3.3, [['a', 0], ['b', null]]), 'r-pwr-r'), undefined);
+  assert.equal(pick(run(3.6, [['a', 120]]), 'r-pwr-r').sev, 'danger'); // 3.6 V still uses the 3.3 V regulator limit
+  assert.equal(pick(run(3.7, [['a', 120]]), 'r-pwr-r'), undefined);
+  assert.equal(pick(run(3.3, [['a', 120]], { reg_ma: undefined }), 'r-pwr-r'), undefined); // no limit in data: no claim
+  assert.equal(pick(run(4.5, [['a', 501]]), 'r-pwr-r').sev, 'check');
+  assert.deepEqual(pick(run(5.5, [['a', 501]]), 'r-pwr-r').on, { nets: ['r'], nodes: ['A'] });
+  assert.equal(pick(run(5.6, [['a', 501]]), 'r-pwr-r'), undefined);
+  assert.equal(pick(run(4.4, [['a', 501]]), 'r-pwr-r'), undefined);
+  assert.equal(pick(run(5, [['a', 500]]), 'r-pwr-r'), undefined);
+});
+
+test('the same part twice on one rail counts once', () => {
+  const b = board('b', { reg_ma: 100 });
+  const a = part('a', { vin: [3, 5.5], ma: 60 });
+  const out = R.runProjectRules(setup([b, a], [item('U1', b, 'mcu'), item('A', a)], [{ id: 'r', kind: 'v33', rail: 3.3, conns: [['U1', '3V3'], ['A', 'VCC'], ['A', 'VDD']] }]));
+  assert.equal(pick(out, 'r-pwr-r').t, 'The 3.3 V rail draws ~60 mA (under 100 mA limit).');
+});
+
+test('signal level: exact limit, highlights, and nets it does not check', () => {
+  const b = board();
+  const run = (v, net) => {
+    const s = part('s', { out: { ECHO: v } });
+    return R.runProjectRules(setup([b, s], [item('U1', b, 'mcu'), item('S', s)], [net]));
+  };
+  const sig = { id: 'n', kind: 'sig', conns: [['U1', 'D2'], ['S', 'ECHO']] };
+  assert.deepEqual(pick(run(3.7, sig), 'r-lvl-n-S').on, { nets: ['n'], nodes: ['S'] });
+  assert.deepEqual(pick(run(3.6, sig), 'r-lvl-n-S'), { src: 'rule', id: 'r-lvl-n-S', sev: 'ok', on: { nets: ['n'] },
+    t: 'ECHO reaches D2 at 3.6 V, within the limit in the part data.', b: 'XIAO pins take up to 3.6 V.' });
+  assert.equal(pick(run(5, { ...sig, rail: 5 }), 'r-lvl-n-S'), undefined);
+  assert.equal(pick(run(5, { ...sig, kind: 'bat' }), 'r-lvl-n-S'), undefined);
+  assert.equal(pick(run(5, { id: 'n', kind: 'sig', conns: [['S', 'ECHO'], ['S', 'X']] }), 'r-lvl-n-S'), undefined);
+  assert.equal(pick(run(5, { id: 'n', kind: 'sig', conns: [['U1', 'D2'], ['S', 'TRIG']] }), 'r-lvl-n-S'), undefined);
+  const noIo = board('x', { io: undefined });
+  const s = part('s', { out: { ECHO: 5 } });
+  assert.equal(pick(R.runProjectRules(setup([noIo, s], [item('U1', noIo, 'mcu'), item('S', s)], [sig])), 'r-lvl-n-S'), undefined);
+});
+
+test('strapping and wake texts and highlights', () => {
+  const b = board();
+  const l = part('l', { kind: 'led' });
+  const run = (brd, net) => R.runProjectRules(setup([brd, l], [item('U1', brd, 'mcu'), item('D1', l)], [net]));
+  const one = pick(run(b, { id: 'n', kind: 'sig', conns: [['U1', 'D8'], ['D1', 'A']] }), 'r-strap-n');
+  assert.equal(one.t, 'GPIO8 is a strapping pin.');
+  assert.deepEqual(one.on, { nets: ['n'] });
+  const two = pick(run(b, { id: 'n', kind: 'sig', conns: [['U1', 'D8/D9'], ['D1', 'A']] }), 'r-strap-n');
+  assert.ok(two.t.endsWith('are strapping pins.'));
+  // Older data: strapping and wake pins listed on the board facts only (lower case is accepted).
+  const legacy = board('lg', { pins: undefined, strap: ['gpio4'], wake: ['gpio4'] });
+  assert.ok(pick(run(legacy, { id: 'n', kind: 'sig', conns: [['U1', 'GPIO4'], ['D1', 'A']] }), 'r-strap-n'));
+  const wakeOk = pick(run(legacy, { id: 'w', kind: 'sig', wake: true, conns: [['U1', 'GPIO4'], ['D1', 'A']] }), 'r-wake-w');
+  assert.equal(wakeOk.sev, 'ok');
+  assert.deepEqual(wakeOk.on, { nets: ['w'] });
+  const no = pick(run(b, { id: 'w', kind: 'sig', wake: true, conns: [['U1', 'D4'], ['D1', 'A']] }), 'r-wake-w');
+  assert.equal(no.t, 'D4 cannot wake the chip from deep sleep.');
+  assert.deepEqual(no.on, { nets: ['w'] });
+  const unknown = pick(run(board('np', { pins: undefined, wake: ['GPIO2'] }), { id: 'w', kind: 'sig', wake: true, conns: [['U1', 'D9'], ['D1', 'A']] }), 'r-wake-w');
+  assert.deepEqual(unknown.on, { nets: ['w'] });
+  assert.equal(pick(run(board('nw', { pins: undefined }), { id: 'w', kind: 'sig', wake: true, conns: [['U1', 'D9'], ['D1', 'A']] }), 'r-wake-w'), undefined);
+});
+
+test('I2C: one device, case of addresses, highlights', () => {
+  const b = board();
+  const o = (id, a, name = id) => part(id, { kind: 'display', i2c: a }, { name });
+  const run = (parts, nets) => R.runProjectRules(setup([b, ...parts], [item('U1', b, 'mcu'), ...parts.map((p) => item(p.id.toUpperCase(), p))], nets));
+  assert.equal(pick(run([o('a', '0x3C')], [{ id: 's', kind: 'i2c', conns: [['U1', 'D4'], ['A', 'SDA']] }]), 'r-i2c-s'), undefined);
+  const clash = pick(run([o('a', '0x3C'), o('b', '0X3c')], [{ id: 's', kind: 'i2c', conns: [['U1', 'D4'], ['A', 'SDA'], ['B', 'SDA']] }]), 'r-i2c-s');
+  assert.deepEqual(clash.on, { nets: ['s'] });
+  assert.equal(clash.t, 'a and b both use I2C address 0X3c.');
+  const ok = pick(run([o('a', '0x3C'), o('b', '0x3D'), part('c', { kind: 'module' })], [{ id: 's', kind: 'i2c', conns: [['U1', 'D4'], ['A', 'SDA'], ['B', 'SDA'], ['C', 'SDA']] }]), 'r-i2c-s');
+  assert.deepEqual(ok.on, { nets: ['s'] });
+  assert.equal(ok.b, 'a 0x3C, b 0x3D. They can share the two wires.');
+  // SDA and SCL nets with the same devices in other letter case still report once.
+  const both = run([o('a', '0x3C'), o('b', '0x3D')], [
+    { id: 's', kind: 'i2c', conns: [['U1', 'D4'], ['A', 'SDA'], ['B', 'SDA']] },
+    { id: 'c', kind: 'i2c', conns: [['U1', 'D5'], ['B', 'SCL'], ['A', 'SCL']] },
+  ]);
+  assert.equal(both.filter((w) => w.id.startsWith('r-i2c')).length, 1);
+  // The board itself on the bus is not a device.
+  const self = part('self', { i2c: '0x3C' });
+  assert.equal(pick(R.runProjectRules(setup([board('bb', { i2c: '0x3C' }), o('a', '0x3C')], [item('U1', board('bb', { i2c: '0x3C' }), 'mcu'), item('A', o('a', '0x3C'))],
+    [{ id: 's', kind: 'i2c', conns: [['U1', 'D4'], ['A', 'SDA']] }])), 'r-i2c-s'), undefined);
+  void self;
+});
+
+test('Li-Po rules: exact limits and highlights', () => {
+  const b = board();
+  const run = (batF, chgF, nets = null) => {
+    const cell = part('cell', { kind: 'battery', hazards: ['lipo'], ...batF }, { name: 'Cell' });
+    const parts = [b, cell];
+    const items = [item('U1', b, 'mcu'), item('BT', cell, 'power')];
+    if (chgF) {
+      const chg = part('chg', { kind: 'charger', hazards: ['charger'], ...chgF }, { name: 'Charger' });
+      parts.push(chg);
+      items.push(item('CH', chg, 'power'));
+    }
+    return R.runProjectRules(setup(parts, items, nets || [{ id: 'bn', kind: 'bat', conns: [['BT', '+'], ['CH', 'B+']] }]));
+  };
+  const at1c = pick(run({ mah: 500, protected: true }, { charge_ma: 500, power_path: true }), 'r-lipo-charge');
+  assert.equal(at1c.sev, 'check'); // exactly 1C is not proven too high, but it is not called safe either
+  assert.deepEqual(at1c.on, { nodes: ['BT', 'CH'], nets: ['bn'] });
+  assert.equal(at1c.t, 'Check the maximum charge current of Cell.');
+  const above = pick(run({ mah: 500, protected: true }, { charge_ma: 501, power_path: true }), 'r-lipo-charge');
+  assert.equal(above.t, 'Charger charges at 501 mA into Cell (500 mAh = 1C). This is too high.');
+  assert.equal(pick(run({ mah: 0, protected: true }, { charge_ma: 100, power_path: true }), 'r-lipo-charge').t, 'Check the charge current of Charger for Cell.');
+  assert.equal(pick(run({ mah: 500, max_charge_ma: 0, protected: true }, { charge_ma: 100, power_path: true }), 'r-lipo-charge').t, 'Check the maximum charge current of Cell.');
+  assert.equal(pick(run({ mah: 500, protected: true }, { charge_ma: 0, power_path: true }), 'r-lipo-charge').t, 'Check the charge current of Charger for Cell.');
+  const maxAt = pick(run({ max_charge_ma: 250, protected: true }, { charge_ma: 250, power_path: true }), 'r-lipo-charge');
+  assert.equal(maxAt.t, 'Charge current 250 mA is at or below the 250 mA maximum in the battery data.');
+  const maxOver = pick(run({ max_charge_ma: 250, protected: true }, { charge_ma: 251, power_path: true }), 'r-lipo-charge');
+  assert.equal(maxOver.t, 'Charger charges at 251 mA, more than the 250 mA maximum of Cell.');
+  assert.equal(maxOver.b, 'Use a charger or setting at 250 mA or less before you connect the battery.');
+  // Without a battery wire, the highlight has only the parts.
+  assert.deepEqual(pick(run({ protected: true }, { power_path: true }, [{ id: 'g', kind: 'gnd', conns: [['BT', '-'], ['CH', 'B-']] }]), 'r-lipo-charge').on, { nodes: ['BT', 'CH'] });
+  assert.deepEqual(pick(run({ protected: true }, null, [{ id: 'g', kind: 'gnd', conns: [['BT', '-'], ['U1', 'GND']] }]), 'r-lipo-pcm').on, { nodes: ['BT'] });
+  // A battery wire that does not touch the battery is not the battery wire.
+  assert.deepEqual(pick(run({ protected: true }, { power_path: true }, [{ id: 'x', kind: 'bat', conns: [['CH', 'B+'], ['U1', 'BAT+']] }]), 'r-lipo-charge').on, { nodes: ['BT', 'CH'] });
+  // Two cells: one unprotected cell is enough for the danger.
+  const two = (() => {
+    const c1 = part('c1', { kind: 'battery', hazards: ['lipo'] });
+    const c2 = part('c2', { kind: 'battery', hazards: ['lipo'], protected: false });
+    return R.runProjectRules(setup([b, c1, c2], [item('U1', b, 'mcu'), item('A', c1), item('B', c2)], [{ id: 'g', kind: 'gnd', conns: [['A', '-'], ['U1', 'GND']] }]));
+  })();
+  assert.equal(pick(two, 'r-lipo-pcm').sev, 'danger');
+  const prot = pick(run({}, { protected: true, power_path: true }), 'r-lipo-pcm');
+  assert.deepEqual(prot.on, { nodes: ['CH'] });
+  assert.equal(prot.t, 'The data says Charger has a battery protection circuit (PCM).');
+});
+
+test('series switch on the battery wire', () => {
+  const b = board();
+  const cell = part('cell', { kind: 'battery', hazards: ['lipo'], protected: true }, { name: 'Cell' });
+  const chg = part('chg', { kind: 'charger', hazards: ['charger'], power_path: true }, { name: 'Charger' });
+  const sw = part('sw', { kind: 'switch' }, { name: 'Slide' });
+  const led = part('led', { kind: 'led' }, { name: 'Lamp' });
+  const run = (conns) => pick(R.runProjectRules(setup([b, cell, chg, sw, led], [item('U1', b, 'mcu'), item('BT', cell, 'power'), item('CH', chg, 'power'), item('SW', sw), item('L', led)], [{ id: 'bn', kind: 'bat', conns }])), 'r-lipo-path').b;
+  assert.ok(run([['BT', '+'], ['L', 'A'], ['SW', '1'], ['CH', 'B+']]).startsWith('Slide is wired in series'));
+  assert.equal(run([['BT', '+'], ['L', 'A'], ['CH', 'B+'], ['ZZ', '1']]), 'You can plug in USB while the battery is connected.');
+});
+
+test('warnings: assistant checks, filters, open checks and use map', () => {
+  const b = board();
+  const s = part('s', { kind: 'digital_sensor', out: { ECHO: 3.3 } });
+  const proj = setup([b, s], [item('U1', b, 'mcu'), item('S', s), { ref: 'X' }], [{ id: 'n', kind: 'sig', conns: [['U1', 'D2'], ['S', 'ECHO']] }]);
+  proj.checks = [
+    { id: 'c1', title: 'T', body: 'B' },
+    { id: 'c2', title: 'T', body: 'B', severity: 'danger', node_refs: ['S'], net_ids: ['n'], is_done: true },
+    { id: 'c3', title: 'T', body: 'B', severity: 'ok' },
+  ];
+  const ws = R.warningsOfProject(proj);
+  assert.deepEqual(pick(ws, 'c1'), { id: 'c1', src: 'assistant', sev: 'check', t: 'T', b: 'B', on: { nodes: [], nets: [] }, is_done: false });
+  assert.deepEqual(pick(ws, 'c2').on, { nodes: ['S'], nets: ['n'] });
+  assert.ok(pick(ws, 'c3') && pick(ws, 'r-lvl-n-S'));
+  state.config.ui_settings.show_ok_checks = false;
+  const hidden = R.warningsOfProject(proj);
+  assert.ok(!pick(hidden, 'c3') && !pick(hidden, 'r-lvl-n-S') && pick(hidden, 'c1') && pick(hidden, 'c2'));
+  state.config.ui_settings.show_ok_checks = true;
+  assert.deepEqual(R.openChecksOfProject(proj).map((w) => w.id), ['r-parts-unclassified', 'c1']); // item X has no part data
+  const use = R.projectUseMap(proj);
+  assert.deepEqual(Object.keys(use).sort(), ['p:brd', 'p:s']);
+  assert.deepEqual(use['p:s'], { role: 'part', warn: [] }); // done and ok items do not count
+  proj.checks[1].is_done = false;
+  assert.deepEqual(R.projectUseMap(proj)['p:s'].warn.map((w) => w.id), ['c2']);
+  proj.items.push({ ref: 'Z', shopping_item_id: 'zz', role: 'odd' });
+  const z = R.projectUseMap(proj)['i:zz'];
+  assert.equal(z.role, 'part');
+  assert.deepEqual(z.warn.map((w) => w.id), ['r-parts-unclassified']); // Z has no part data
+});
+
+test('next step: rule dangers first, plural texts, totals', () => {
+  const b = board();
+  const s = part('s', { kind: 'digital_sensor', out: { ECHO: 5, ECHO2: 5 } });
+  const proj = setup([b, s], [item('U1', b, 'mcu'), item('S', s)], [
+    { id: 'n', kind: 'sig', conns: [['U1', 'D2'], ['S', 'ECHO']] },
+    { id: 'm', kind: 'sig', conns: [['U1', 'D3'], ['S', 'ECHO2']] },
+  ]);
+  proj.checks = [{ id: 'c', title: 't', body: 'b', severity: 'danger' }];
+  assert.deepEqual(R.nextStepOfProject(proj), { t: 'Fix 2 wiring problems', s: 'Found by the built-in checks.', act: 'warn:r-lvl-n-S' });
+  proj.nets.pop();
+  assert.equal(R.nextStepOfProject(proj).t, 'Fix 1 wiring problem');
+  proj.nets = [];
+  proj.items = [{ ref: 'A', item_type: 'shopping', price: '2.50 TL', retailer: 'shop', buy_quantity: 4, quantity_needed: 1 }];
+  const one = R.nextStepOfProject(proj);
+  assert.equal(one.t, 'Order 1 part');
+  assert.ok(one.s.startsWith('1 store · ') && one.s.includes('10'));
+  proj.items = [{ ref: 'A', item_type: 'shopping', retailer: 'shop' }, { ref: 'B', item_type: 'owned' }];
+  assert.equal(R.nextStepOfProject(proj).s, '1 store');
+  proj.items = [];
+  assert.deepEqual(R.nextStepOfProject(proj), { t: 'Go through 1 check', s: 'Then you can build it.', act: 'warn:c' });
+  proj.checks.push({ id: 'd', title: 't', body: 'b' });
+  assert.equal(R.nextStepOfProject(proj).t, 'Go through 2 checks');
+});
+
+test('gaps found by the mutation test', () => {
+  const b = board('brd', { vin: [4.5, 5.5] });
+  const p = part('p', { vin: [3, 3.6], i2c: '0x3C' });
+  const q = part('q', { vin: [3, 3.6], i2c: '0x3D' });
+  // The board's own supply range is not checked against its own 3.3 V output rail.
+  let out = R.runProjectRules(setup([b, p], [item('U1', b, 'mcu'), item('P', p)], [{ id: 'r', kind: 'v33', rail: 3.3, conns: [['U1', '3V3'], ['P', 'VCC']] }]));
+  assert.equal(pick(out, 'r-rail-r-U1'), undefined);
+  assert.equal(pick(out, 'r-rail-r').sev, 'ok');
+  // I2C address rules run only on wires whose data says kind 'i2c'.
+  out = R.runProjectRules(setup([b, p, q], [item('U1', b, 'mcu'), item('P', p), item('Q', q)], [{ id: 's', kind: 'sig', conns: [['U1', 'D4'], ['P', 'SDA'], ['Q', 'SDA']] }]));
+  assert.equal(pick(out, 'r-i2c-s'), undefined);
+  // A rule 'check' is not a wiring problem to fix.
+  const brd = board();
+  const l = part('l', { kind: 'led' });
+  const proj = setup([brd, l], [item('U1', brd, 'mcu'), item('D1', l)], [{ id: 'n', kind: 'sig', conns: [['U1', 'D8'], ['D1', 'A']] }]);
+  assert.deepEqual(R.nextStepOfProject(proj), { t: 'Go through 1 check', s: 'Then you can build it.', act: 'warn:r-strap-n' });
+  // Charge-current texts exactly at the limits.
+  const cell = (f) => part('cell', { kind: 'battery', hazards: ['lipo'], protected: true, ...f }, { name: 'Cell' });
+  const chg = part('chg', { kind: 'charger', hazards: ['charger'], power_path: true, charge_ma: 250 }, { name: 'Charger' });
+  const run = (f) => pick(R.runProjectRules(setup([brd, cell(f), chg], [item('U1', brd, 'mcu'), item('BT', cell(f), 'power'), item('CH', chg, 'power')], [{ id: 'bn', kind: 'bat', conns: [['BT', '+'], ['CH', 'B+']] }])), 'r-lipo-charge');
+  assert.equal(run({ max_charge_ma: 250 }).b, 'The battery data gives 250 mA as its maximum charge current. Charger charges at 250 mA.');
+  assert.ok(run({ mah: 250 }).b.startsWith('Charger charges at 250 mA (1C). Many small batteries allow less than 1C.'));
 });
 
 if (failures) {
