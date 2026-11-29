@@ -105,7 +105,20 @@ def build(base: str) -> dict[str, str]:
     if len(wiring["nets"]) != 2:
         raise SystemExit(f"set_project_wiring saved {len(wiring['nets'])} nets, expected 2")
     call(base, "set_project_code", {"project_id": pid, "code_language": "arduino", "code_source": LED_CODE})
-    return {"project_id": pid, "relay_id": relay["id"]}
+    item = call(
+        base,
+        "create_shopping_item",
+        {
+            "name": "Fixture resistor pack",
+            "category": "Passives",
+            "quantity": 1,
+            "price": "4.50 TL",
+            "fetch_metadata": False,
+            "electrical_facts": {"kind": "resistor", "hazards": []},
+        },
+    )
+    call(base, "add_project_item", {"project_id": pid, "shopping_item_id": item["id"], "ref": "R1", "role": "periph"})
+    return {"project_id": pid, "relay_id": relay["id"], "shopping_id": item["id"], "board_id": board["id"]}
 
 
 if __name__ == "__main__":

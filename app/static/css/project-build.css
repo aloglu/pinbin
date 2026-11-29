@@ -93,7 +93,7 @@
 }
 .bpill.done .bpill-num {
   background: var(--ok);
-  color: #fff;
+  color: var(--sev-glyph);
 }
 .bpill.cur {
   border-color: var(--ink);
@@ -106,13 +106,13 @@
 }
 .bpill.cur.done .bpill-num {
   background: var(--ok);
-  color: #fff;
+  color: var(--sev-glyph);
 }
 .bpill.is-warn:not(.cur) {
   border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
 }
 .bpill.is-warn .bpill-cnt {
-  color: var(--danger);
+  color: var(--danger-ink);
   font-weight: 600;
 }
 .bpill.empty:not(.cur) {
@@ -398,7 +398,7 @@
   text-align: center;
 }
 .bstep-sugg {
-  color: var(--check);
+  color: var(--check-ink);
 }
 
 /* ===== Active Wire Card & Phase Wire List ===== */
@@ -434,7 +434,7 @@
   font-size: 14px;
 }
 .bstep-tag {
-  color: var(--ok);
+  color: var(--ok-ink);
   margin-left: auto;
 }
 .bkind {
@@ -478,7 +478,7 @@
   border-color: var(--danger);
 }
 .bstop-miss {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .bstop-name {
   display: flex;
@@ -586,7 +586,7 @@
   flex: none;
 }
 .brow-guest.ok {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 .bdot {
   width: 8px;
@@ -615,7 +615,7 @@
 .brow-done {
   flex: none;
   font-size: 11px;
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .wire-check-row {

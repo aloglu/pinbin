@@ -1207,6 +1207,7 @@ export function renderProjectCodeView(proj, renderMapSvgFn) {
           <textarea
             id="code-editor"
             class="code-ta"
+            aria-label="Program code"
             spellcheck="false"
             autocomplete="off"
             autocorrect="off"

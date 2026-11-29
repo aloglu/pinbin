@@ -211,7 +211,7 @@ code {
 }
 .btn svg { width: 14px; height: 14px; }
 .dangerbtn { background: var(--danger); color: #fff; border-color: var(--danger); }
-.dangerout { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, var(--line)); }
+.dangerout { color: var(--danger-ink); border-color: color-mix(in srgb, var(--danger) 50%, var(--line)); }
 
 /* Segmented controls */
 .tabs {
@@ -383,14 +383,14 @@ code {
   align-items: center;
   justify-content: center;
   font: 700 11px/1 var(--mono);
-  color: #fff;
+  color: var(--sev-glyph);
   flex: none;
 }
 .sev.danger { background: var(--danger); }
 .sev.check { background: var(--check); color: #1a1400; }
 .sev.ok { background: var(--ok); }
 .sev.info { background: var(--ink-3); color: var(--bg); }
-.sev.done { background: none; box-shadow: inset 0 0 0 1.5px var(--ok); color: var(--ok); }
+.sev.done { background: none; box-shadow: inset 0 0 0 1.5px var(--ok); color: var(--ok-ink); }
 
 .vt {
   font: 500 11.5px var(--mono);
@@ -401,9 +401,9 @@ code {
   border-radius: 2px;
   border: 1px solid;
 }
-.vt.v33 { color: var(--v33); border-color: var(--v33); }
-.vt.v5 { color: var(--danger); border-color: var(--danger); }
-.vt.vboth { color: var(--ok); border-color: var(--ok); }
+.vt.v33 { color: var(--v33-ink); border-color: var(--v33); }
+.vt.v5 { color: var(--danger-ink); border-color: var(--danger); }
+.vt.vboth { color: var(--ok-ink); border-color: var(--ok); }
 .vt.if { color: var(--ink-2); border-color: var(--line); }
 
 .tag {
@@ -421,7 +421,7 @@ code {
 }
 .tag.opt { background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); border-radius: 4px; }
 .tag button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-3); font-size: 13px; line-height: 1; }
-.tag button:hover { color: var(--danger); }
+.tag button:hover { color: var(--danger-ink); }
 .tag.f {
   height: 32px;
   padding: 0 12px;
@@ -854,4 +854,22 @@ code {
 .reduce *, .reduce *::before, .reduce *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Touch screens: every control is at least 24 x 24 CSS pixels (WCAG 2.2, 2.5.8). */
+@media (pointer: coarse) {
+  .term,
+  .fnet .fnet-btn,
+  .insp .rel a,
+  .pcard-head h2 a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    min-width: 24px;
+  }
+  /* Doubled class: wins over the 16 px and 20 px sizes in projects.css and shopping.css, which load later. */
+  .tick.tick { width: 24px; height: 24px; }
+  .tick.tick::after { width: 10px; height: 5px; }
+  .radio.radio { width: 24px; height: 24px; }
+  .radio.radio.on { border-width: 7px; }
 }

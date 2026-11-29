@@ -75,9 +75,9 @@
   font: 500 12px var(--mono);
   color: var(--ink);
 }
-.pcard-stat.warn b { color: var(--check); }
-.pcard-stat.err b { color: var(--danger); }
-.pcard-stat.ok b { color: var(--ok); }
+.pcard-stat.warn b { color: var(--check-ink); }
+.pcard-stat.err b { color: var(--danger-ink); }
+.pcard-stat.ok b { color: var(--ok-ink); }
 .pcard-foot {
   margin-top: auto;
   padding-top: 10px;
@@ -566,7 +566,7 @@
   color: var(--ink-3);
   cursor: pointer;
 }
-.edit .chips > .tag button:hover { background: var(--surface); color: var(--danger); }
+.edit .chips > .tag button:hover { background: var(--surface); color: var(--danger-ink); }
 .tagadd { display: inline-flex; }
 .edit .tagadd input {
   height: var(--ctl);

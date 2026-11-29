@@ -464,7 +464,7 @@ export function renderPartEditView(partId) {
     <div class="ef">
       <span>Store page</span>
       <div class="urlrow">
-        <input class="ei" data-f="url" value="${esc(d.url)}" placeholder="https://www.direnc.net/…" inputmode="url">
+        <input class="ei" data-f="url" value="${esc(d.url)}" placeholder="https://www.direnc.net/…" inputmode="url" aria-label="Product link">
         <button class="btn" type="button" data-fetchstore ${state.fetchingStore ? 'disabled' : ''}>${
           state.fetchingStore ? 'Reading page…' : 'Get photo and details'
         }</button>

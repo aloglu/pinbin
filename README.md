@@ -54,6 +54,7 @@ You also need Node 22 or later and Chromium or Chrome. The command does these st
 1. It checks the syntax of all Python and JavaScript files.
 2. It runs the Python tests and the Node tests.
 3. It starts a test server with fixed test data (`tests/ui_fixture.py`). Then it runs the browser test on a desktop screen and two phone screens.
+   It also runs the UI audit (`tests/test_ui_audit.mjs`). The audit opens every screen at three sizes, in light and dark themes, and checks it for layout faults, text contrast, small touch targets, controls without a name, covered controls and JavaScript errors. A finding that waits for a decision goes into `tests/ui_audit_known.json` with a reason, and each run prints it.
 4. It measures how much of the code the tests run. If this share is lower than the minimum in `tests/coverage_min.json`, the run fails.
 
 When you add tests, run `tests/run_all.sh --raise-min`. This raises the minimum to the new value. The minimum never goes down.

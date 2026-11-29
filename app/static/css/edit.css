@@ -242,7 +242,7 @@
 .ef > span { font-size: 13px; font-weight: var(--w-mid); color: var(--ink-2); }
 .ef > em { font-style: normal; font-size: 12.5px; color: var(--ink-3); }
 .ef > .step, .ef > .tabs, .ef > .chips { justify-self: start; }
-.ef .err { color: var(--danger); font-size: 12.5px; font-style: normal; min-height: 0; }
+.ef .err { color: var(--danger-ink); font-size: 12.5px; font-style: normal; min-height: 0; }
 .ef .err:empty { display: none; }
 
 .ei {
@@ -340,7 +340,7 @@ textarea.grow { resize: none; overflow: hidden; min-height: var(--ctl); line-hei
   color: var(--ink-2);
 }
 .edit .btn.quiet.xbtn:hover,
-.xbtn:hover { border-color: var(--line); color: var(--danger); background: var(--surface); }
+.xbtn:hover { border-color: var(--line); color: var(--danger-ink); background: var(--surface); }
 .xbtn svg { width: 16px; height: 16px; }
 .addrow {
   width: 100%;

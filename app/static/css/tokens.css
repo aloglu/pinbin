@@ -23,6 +23,13 @@
   --check: #C99400;
   --ok: #2E9A61;
   --sel: #17181A;
+  /* Text versions of the colours above: at least 4.5:1 on every page background, including --hair (WCAG 1.4.3).
+     The base colours stay for wires, fills and borders. */
+  --ok-ink: #227148;
+  --danger-ink: #B8312E;
+  --check-ink: #815E00;
+  --v33-ink: #9E4D13;
+  --sev-glyph: #fff;
 
   --sans: 'IBM Plex Sans', 'Segoe UI', Arial, system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
@@ -55,7 +62,7 @@
     --hair: #33322E;
     --ink: #EDEAE4;
     --ink-2: #BDB8AE;
-    --ink-3: #8F8A81;
+    --ink-3: #9A968E;
     --dot: rgba(255, 240, 220, .06);
 
     --bat: #A98BF0;
@@ -69,6 +76,11 @@
     --danger: #F2766B;
     --check: #E8B94A;
     --ok: #6FC08F;
+    --ok-ink: #6FC08F;
+    --danger-ink: #F2766B;
+    --check-ink: #E8B94A;
+    --v33-ink: #F09653;
+    --sev-glyph: #1E1D1B;
     --sel: #EDEAE4;
     color-scheme: dark;
   }
@@ -82,7 +94,7 @@
   --hair: #33322E;
   --ink: #EDEAE4;
   --ink-2: #BDB8AE;
-  --ink-3: #8F8A81;
+  --ink-3: #9A968E;
   --dot: rgba(255, 240, 220, .06);
 
   --bat: #A98BF0;
@@ -96,6 +108,11 @@
   --danger: #F2766B;
   --check: #E8B94A;
   --ok: #6FC08F;
+  --ok-ink: #6FC08F;
+  --danger-ink: #F2766B;
+  --check-ink: #E8B94A;
+  --v33-ink: #F09653;
+  --sev-glyph: #1E1D1B;
   --sel: #EDEAE4;
   color-scheme: dark;
 }

@@ -134,7 +134,7 @@
 .card .qty { font: 600 13px var(--mono); }
 .card .qty-wrap { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; }
 .free { font: 500 11.5px var(--mono); color: var(--ink-3); white-space: nowrap; }
-.free.zero { color: var(--danger); }
+.free.zero { color: var(--danger-ink); }
 
 .card.picked { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .pickbox {
@@ -242,7 +242,7 @@
 .hero .subt { color: var(--ink-2); }
 .qtyrow { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
 .qtyrow .stock-sub { font: 500 12.5px var(--mono); }
-.qtyrow .stock-sub.zero { color: var(--danger); }
+.qtyrow .stock-sub.zero { color: var(--danger-ink); }
 .qtyrow .restock-btn { height: 28px; padding: 0 9px; font-size: 12.5px; }
 
 .care {
@@ -358,7 +358,7 @@
   display: block;
   margin-top: 2px;
   font-size: 11px;
-  color: var(--check);
+  color: var(--check-ink);
 }
 .facts-src { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-3); }
 .facts-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

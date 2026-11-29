@@ -40,7 +40,8 @@ step "2. Python tests"
 step "3. Node tests"
 mkdir -p "$WORK/js-node" "$WORK/js-browser"
 for f in tests/test_*.mjs; do
-  [[ "$f" == tests/test_ui_browser.mjs ]] && continue
+  # Browser tests need the test server: they run in step 4.
+  [[ "$f" == tests/test_ui_browser.mjs || "$f" == tests/test_ui_audit.mjs ]] && continue
   echo "node $f"
   NODE_V8_COVERAGE="$WORK/js-node" node "$f" > "$WORK/node.log" 2>&1 || { cat "$WORK/node.log"; exit 1; }
 done
@@ -60,6 +61,8 @@ done
 curl -fs -o /dev/null "$URL/healthz" || { cat "$WORK/server.log"; echo "Test server did not start."; exit 1; }
 "$PY" tests/ui_fixture.py "$URL" > /dev/null
 PINBIN_TEST_URL="$URL" PINBIN_COVERAGE_DIR="$WORK/js-browser" node tests/test_ui_browser.mjs
+step "4b. UI/UX audit (every screen, 3 sizes, light and dark)"
+PINBIN_TEST_URL="$URL" PINBIN_COVERAGE_DIR="$WORK/js-browser" node tests/test_ui_audit.mjs
 kill -TERM "$SERVER_PID"
 wait "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
