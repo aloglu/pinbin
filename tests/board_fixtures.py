@@ -130,5 +130,13 @@ def xiao_esp32c3_facts() -> dict[str, Any]:
         "wire_begin_pins": True,
         "spi_begin_pins": True,
         "wokwi_board": "board-esp32-c3-devkitm-1",
+        # Upload and header facts: test values only (shaped like the maker's page, not a source of truth).
+        "headers": "soldered",
+        "arduino_board": "XIAO_ESP32C3",
+        "arduino_core": "esp32 by Espressif Systems",
+        "arduino_core_url": "https://example.test/package_esp32_index.json",
+        "upload_mode": "hold_boot_plug",
+        "boot_button": "BOOT",
+        "micropython_install": "thonny",
         "sources": ["https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/"],
     }

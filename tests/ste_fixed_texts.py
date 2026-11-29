@@ -15,6 +15,7 @@ JS_FILES = [
     "app/static/js/rules.js",
     "app/static/js/inspectors.js",
     "app/static/js/views/project-build.js",
+    "app/static/js/build-export.js",
 ]
 PY_FILES = ["app/project_code.py", "app/wokwi.py"]
 _JS_STR = re.compile(r"(?P<key>\b[a-zA-Z_]\w*\s*:\s*)?(?P<q>['`\"])(?P<s>(?:\\.|(?!(?P=q)).)*?)(?P=q)", re.DOTALL)
@@ -30,6 +31,8 @@ def _segments(s: str) -> list[str]:
 
 def _is_prose(s: str) -> bool:
     words = re.findall(r"[A-Za-z][a-z]+", s)
+    if s.count(";") > 2 or s.count("{") > 1:  # CSS or code, not prose
+        return False
     return len(words) >= 6 and not re.search(r"[{};]\s*$|^\s*[.#\[]|class=|=>|\bfunction\b|\bconst\b", s)
 
 

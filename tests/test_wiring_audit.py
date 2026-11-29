@@ -424,3 +424,38 @@ class WiringFeedbackTests(unittest.TestCase):
     def test_connections_key_and_unnamed_net(self) -> None:
         self.assertEqual(self.fb([{"kind": "sig", "connections": [["U1", "D1"], ["D1", "A"]]}]), [])
         self.assertTrue(has(self.fb([{"kind": "sig", "conns": [["U1", "D1"]]}]), "Net 'nets[0]' was NOT saved"))
+
+
+class HeaderAndUploadTests(unittest.TestCase):
+    def test_missing_headers_on_parts_with_pins(self) -> None:
+        mod = part("M1", "module", pins=[{"label": "IN", "kind": "io"}, {"label": "GND", "kind": "gnd"}])
+        rep = audit([board(), mod], [net("S", "sig", ("U1", "D2"), ("M1", "IN")), net("GND", "gnd", ("U1", "GND"), ("M1", "GND"))])
+        self.assertTrue(has(rep["warnings"], "No header data for M1"))
+        self.assertFalse(has(rep["warnings"], "No header data for XIAO"))  # the fixture board has it
+        self.assertFalse(has(rep["warnings"], "No header data for D1"))  # an LED has wire legs
+
+    def test_loose_headers_need_a_soldering_check(self) -> None:
+        mod = part("M1", "module", headers="loose")
+        rep = audit([mod], [])
+        self.assertTrue(topic_missing(rep, "soldering"))
+        covered = audit([mod], [], checks=[{"text": "x", "covers": ["soldering"]}])
+        self.assertFalse(topic_missing(covered, "soldering"))
+        self.assertFalse(topic_missing(audit([part("M1", "module", headers="soldered")], []), "soldering"))
+
+    def test_upload_data(self) -> None:
+        b = board()
+        for k in ("arduino_board", "upload_mode"):
+            b["electrical_facts"].pop(k)
+        rep = audit([b, led()], [LED_SIG, GND])
+        self.assertTrue(has(rep["warnings"], "No upload data for XIAO (arduino)", "electrical_facts.arduino_board, electrical_facts.upload_mode"))
+        mp = board()
+        mp["electrical_facts"]["micropython_install"] = "uf2"
+        rep = _audit_project_wiring({"items": [mp, led()], "nets": [LED_SIG, GND], "checks": [], "code_language": "micropython"})
+        self.assertTrue(has(rep["warnings"], "No upload data for XIAO (micropython)", "micropython_url"))
+        ok = board()
+        ok["electrical_facts"]["languages"] = ["micropython"]
+        self.assertFalse(has(audit([ok, led()], [LED_SIG, GND])["warnings"], "No upload data"))
+        cat = board()
+        cat["role"] = "periph"
+        cat["electrical_facts"].pop("arduino_core")
+        self.assertTrue(has(audit([cat, led()], [LED_SIG, GND])["warnings"], "No upload data for XIAO", "arduino_core"))

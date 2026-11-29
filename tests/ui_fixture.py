@@ -53,7 +53,7 @@ def call(base: str, name: str, args: dict[str, Any]) -> dict[str, Any]:
 
 def build(base: str) -> dict[str, str]:
     board_facts = xiao_esp32c3_facts()
-    board_facts.update({"kind": "mcu", "hazards": [], "sources": [XIAO_SOURCE]})
+    board_facts.update({"kind": "mcu", "hazards": [], "sources": [XIAO_SOURCE], "headers": "loose"})
     board = call(base, "create_part", {"name": "Fixture board", "category": "Microcontrollers", "quantity": 1, "electrical_facts": board_facts})
 
     led = call(

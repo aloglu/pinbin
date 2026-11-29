@@ -22,6 +22,14 @@ PIN_ROLES = (
     "backlight", "battery_pos", "battery_neg", "load_pos", "load_neg",
 )
 CODE_LANGUAGES = ("arduino", "micropython")
+# How a board accepts a program (structure; which one applies comes from the board's official page):
+#   auto            plug in USB and upload
+#   hold_boot_plug  hold the boot button while you plug in USB, then release it
+#   double_reset    press the reset button two times quickly
+#   hold_boot_reset hold the boot button, press and release reset, then release the boot button
+UPLOAD_MODES = ("auto", "hold_boot_plug", "double_reset", "hold_boot_reset")
+# How MicroPython goes onto the board: copy a UF2 file to the USB drive it shows, or let Thonny install it.
+MPY_INSTALL = ("uf2", "thonny")
 MPY_ADC_READ = ("read_u16", "read")
 
 _TOKEN_RE = re.compile(r"^[A-Z0-9_.+\-]{1,16}$")
@@ -116,6 +124,24 @@ def normalize_board_facts(raw: dict[str, Any]) -> dict[str, Any]:
     mpy = str(raw.get("mpy_adc_read") or "").strip().lower()
     if mpy in MPY_ADC_READ:
         clean["mpy_adc_read"] = mpy
+
+    # How to upload a program (see UPLOAD_MODES); names and links exactly as on the maker's page.
+    for key, limit in (("arduino_board", 60), ("arduino_core", 80)):
+        val = re.sub(r"\s+", " ", str(raw.get(key) or "")).strip()
+        if val and len(val) <= limit and re.fullmatch(r"[\w .:/()+\-]+", val):
+            clean[key] = val
+    for key in ("arduino_core_url", "micropython_url"):
+        url = str(raw.get(key) or "").strip()
+        if re.fullmatch(r"https?://\S{3,300}", url):
+            clean[key] = url
+    mode = str(raw.get("upload_mode") or "").strip().lower()
+    if mode in UPLOAD_MODES:
+        clean["upload_mode"] = mode
+    if _token(raw.get("boot_button")):
+        clean["boot_button"] = _token(raw.get("boot_button"))
+    mpy = str(raw.get("micropython_install") or "").strip().lower()
+    if mpy in MPY_INSTALL:
+        clean["micropython_install"] = mpy
 
     # Which Wokwi virtual board stands in for this board in the Wokwi export (see app/wokwi.py).
     wb = str(raw.get("wokwi_board") or "").strip().lower()

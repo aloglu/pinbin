@@ -81,6 +81,12 @@ export function buildStepsMarkdown(proj) {
     lines.push(`- [ ] ${s}`);
   }
   lines.push('');
+  if (guide.solder.parts.length) {
+    lines.push(`### Solder the pin headers first: ${guide.solder.parts.join(', ')}`);
+    lines.push('');
+    for (const s of guide.solder.steps) lines.push(`- [ ] ${s}`);
+    lines.push('');
+  }
 
   // Phase 2: Ground (GND)
   lines.push('## 2. Ground (GND) Connections');
@@ -136,7 +142,13 @@ export function buildStepsMarkdown(proj) {
   if (guide.powerNets.length) {
     appendMarkdownNets(lines, proj, guide.powerNets, wireNum);
   } else {
-    lines.push('- [ ] After finishing all checks in Step 5, plug the USB cable into the microcontroller to power on.');
+    lines.push('- [ ] After you finish all checks in Step 5, plug the USB cable into the microcontroller to turn on power.');
+  }
+  if (guide.upload.steps.length) {
+    lines.push('');
+    lines.push('## Upload your program');
+    lines.push('');
+    guide.upload.steps.forEach((s, i) => lines.push(`${i + 1}. ${s}`));
   }
 
   return `${lines.join('\n')}\n`;
@@ -293,6 +305,10 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
   // Phase 1: Prep (Power OFF)
   renderPhaseTitle('1. Before you start (Power OFF)');
   renderBulletCard(guide.prepSteps.map((text) => ({ text, warn: false })));
+  if (guide.solder.parts.length) {
+    renderPhaseTitle(`Solder the pin headers first: ${guide.solder.parts.join(', ')}`);
+    renderBulletCard(guide.solder.steps.map((text) => ({ text, warn: false })));
+  }
 
   // Phase 2: Ground (GND)
   renderPhaseTitle('2. Ground (GND) connections');
@@ -334,10 +350,14 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
   } else {
     renderBulletCard([
       {
-        text: 'After finishing all checks in Step 5, plug the USB cable into the microcontroller to power on.',
+        text: 'After you finish all checks in Step 5, plug the USB cable into the microcontroller to turn on power.',
         warn: false,
       },
     ]);
+  }
+  if (guide.upload.steps.length) {
+    renderPhaseTitle('Upload your program');
+    renderBulletCard(guide.upload.steps.map((text, i) => ({ text: `${i + 1}. ${text}`, warn: false })));
   }
 
   return { svg: out.join('\n  '), height: curY - y - rowGap };

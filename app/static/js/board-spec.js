@@ -83,6 +83,17 @@ export function boardSpec(item) {
   if (f.builtin_led === 'none') spec.builtinLed = '';
   else if (f.builtin_led) spec.builtinLed = spec.aliasMap.get(up(f.builtin_led)) || null;
   spec.verified = spec.sources.length > 0 && !spec.unverified.includes('pins');
+  // How to upload a program (names and links exactly as on the maker's page; '' = not in the data).
+  const str = (v) => (typeof v === 'string' ? v : '');
+  spec.upload = {
+    arduinoBoard: str(f.arduino_board),
+    arduinoCore: str(f.arduino_core),
+    arduinoCoreUrl: str(f.arduino_core_url),
+    mode: str(f.upload_mode),
+    bootButton: str(f.boot_button),
+    mpyInstall: str(f.micropython_install),
+    mpyUrl: str(f.micropython_url),
+  };
   return spec;
 }
 

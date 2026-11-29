@@ -30,6 +30,10 @@ HAZARDS = (
     "high_current",  # can draw or supply current that heats wires or traces
 )
 
+# Pin headers of a module or board, as delivered: "soldered" (ready for a breadboard), "loose" (in the bag:
+# the user must solder them), "none" (no headers needed, for example a part with wire legs).
+HEADER_STATES = ("soldered", "loose", "none")
+
 # Types that are not part of the electrical circuit (no ground wire, no safety classification needed).
 NON_ELECTRICAL_KINDS = {"breadboard", "wire", "material", "tool"}
 # Types that sit in series on a wire and need no ground of their own.
@@ -51,6 +55,9 @@ def normalize_part_kind_facts(raw: dict[str, Any]) -> dict[str, Any]:
     color = str(raw.get("color") or "").strip().lower()
     if _COLOR_RE.match(color):
         clean["color"] = color
+    headers = str(raw.get("headers") or "").strip().lower()
+    if headers in HEADER_STATES:
+        clean["headers"] = headers
     wp = str(raw.get("wokwi_part") or "").strip().lower()
     if _WOKWI_PART_RE.match(wp):
         clean["wokwi_part"] = wp

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.boards import CODE_LANGUAGES, MPY_ADC_READ, PIN_KINDS, PIN_ROLES, PIN_SIDES
-from app.part_facts import HAZARDS, PART_KINDS
+from app.boards import CODE_LANGUAGES, MPY_ADC_READ, MPY_INSTALL, PIN_KINDS, PIN_ROLES, PIN_SIDES, UPLOAD_MODES
+from app.part_facts import HAZARDS, HEADER_STATES, PART_KINDS
 
 _NUM = {"type": "number"}
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
@@ -28,6 +28,11 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
     "color": {"type": "string", "description": "LED colour, one lowercase word (e.g. red)."},
     "wokwi_part": {"type": "string", "description": "Exact Wokwi part type id, e.g. board-ssd1306."},
     "glyph": {"type": "string"},
+    "headers": {
+        "type": "string",
+        "enum": list(HEADER_STATES),
+        "description": "Pin headers as delivered: soldered (ready), loose (the user must solder them), none (not needed).",
+    },
     # Electrical values
     "logic": {"type": "string", "enum": ["v33", "v5", "vboth", "none"]},
     "interfaces": _STR_LIST,
@@ -86,6 +91,19 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
     "mpy_adc_read": {"type": "string", "enum": list(MPY_ADC_READ)},
     "adc_bits": {"type": "integer"},
     "wokwi_board": {"type": "string"},
+    # How to upload a program, from the board's official page
+    "arduino_board": {"type": "string", "description": "Board name exactly as in the Arduino IDE Tools > Board menu."},
+    "arduino_core": {"type": "string", "description": "Boards Manager package that adds the board, exactly as listed."},
+    "arduino_core_url": {"type": "string", "description": "Additional boards manager URL, only if the maker's page gives one."},
+    "upload_mode": {
+        "type": "string",
+        "enum": list(UPLOAD_MODES),
+        "description": "auto = plug in and upload; hold_boot_plug = hold the boot button while you plug in USB; "
+        "double_reset = press reset two times; hold_boot_reset = hold boot, press reset, release boot.",
+    },
+    "boot_button": {"type": "string", "description": "Printed label of the boot button, e.g. BOOT or BOOTSEL."},
+    "micropython_install": {"type": "string", "enum": list(MPY_INSTALL), "description": "uf2 = copy a UF2 file to the board drive; thonny = Thonny installs it."},
+    "micropython_url": {"type": "string", "description": "Official MicroPython firmware page for this board."},
 }
 
 KNOWN_FACT_KEYS = set(FACT_PROPERTIES)

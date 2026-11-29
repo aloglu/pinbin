@@ -40,6 +40,8 @@ export function unclassified(item) {
 }
 
 export const isLipoPart = (x) => hasHazard(x, 'lipo');
+/** Pin headers as delivered: 'soldered', 'loose' (the user must solder them), 'none', or '' (not in the data). */
+export const headersOf = (x) => String(factsOf(x).headers || '');
 export const isChargerPart = (x) => hasHazard(x, 'charger');
 export const isCoinCellPart = (x) => hasHazard(x, 'coin_cell');
 export const isInductivePart = (x) => hasHazard(x, 'inductive');

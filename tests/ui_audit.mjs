@@ -6,6 +6,7 @@
 //   overflow     the page is wider than the screen (sideways scroll)
 //   squeezed     text squeezed into a very narrow box (one or two words per line)
 //   clipped      text cut off without an ellipsis (…)
+//   spill        text (for example a long link) that runs out of its box
 //   offscreen    a control partly outside the screen and not in a sideways-scroll area
 //   covered      a control covered by another element at its centre (a click would miss it)
 //   target       a touch control smaller than 24 x 24 CSS pixels (WCAG 2.2, 2.5.8)
@@ -78,6 +79,14 @@ export const AUDIT_SOURCE = String.raw`
     if (words >= 5 && lines >= 4 && words / Math.max(1, lines) < 1.6) add('squeezed', el, Math.round(r.width) + 'px wide, ' + lines + ' lines');
     const cut = (cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 1;
     if (cut && cs.textOverflow !== 'ellipsis' && !inScroller(el, 'x')) add('clipped', el, 'text needs ' + el.scrollWidth + 'px, box is ' + el.clientWidth + 'px');
+    // Text that leaves its box: measure the text itself, because a box with visible overflow does not grow.
+    if (!cut && !el.matches('textarea,input,select,svg *') && cs.display !== 'inline' && cs.whiteSpace !== 'nowrap' && !inScroller(el, 'x')) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const tr = range.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      if (tr.right > box.right + 2) add('spill', el, 'text reaches ' + Math.round(tr.right) + 'px, box ends at ' + Math.round(box.right) + 'px');
+    }
     const fs = parseFloat(cs.fontSize);
     if (fs < 11) add('tiny-text', el, fs + 'px');
     // contrast

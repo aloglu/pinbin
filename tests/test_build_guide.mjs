@@ -375,6 +375,85 @@ test('gaps found by the mutation test', () => {
   assert.ok(r.find((x) => x.title.startsWith('Pinbin does not know')).body.startsWith('Stored name:'));
 });
 
+// ---------- Soldering and upload steps (from part and board data) ----------
+test('solder section lists only parts with loose headers', () => {
+  const a = part('a', { kind: 'module', headers: 'loose' }, { name: 'Sensor A' });
+  const b = part('b', { kind: 'module', headers: 'soldered' });
+  const c = part('c', { kind: 'module' });
+  const sec = G.buildSolderSection(proj([a, b, c], [it('A', a), it('B', b), it('C', c)]));
+  assert.deepEqual(sec.parts, ['Sensor A']);
+  assert.equal(sec.steps, G.SOLDER_STEPS);
+  assert.ok(sec.steps.some((t) => t.includes('unless the pinout shows the same pin twice')));
+  assert.deepEqual(G.buildSolderSection(proj([b, c], [it('B', b), it('C', c)])), { parts: [], steps: [] });
+  assert.deepEqual(G.buildSolderSection(null), { parts: [], steps: [] });
+});
+
+function boardWith(up, langs = ['arduino', 'micropython']) {
+  return part('brd', { kind: 'mcu', pins: [{ label: 'D1', kind: 'io' }], languages: langs, ...up }, { category: 'Microcontrollers', name: 'Brd' });
+}
+
+test('Arduino upload steps from the board data', () => {
+  const b = boardWith({ arduino_board: 'BRD_X', arduino_core: 'pkg by Maker', arduino_core_url: 'https://example.test/i.json', upload_mode: 'hold_boot_plug', boot_button: 'BOOT' });
+  const u = G.buildUploadSteps(proj([b], [it('U1', b, 'mcu')]));
+  assert.equal(u.language, 'arduino');
+  assert.deepEqual(u.missing, []);
+  assert.deepEqual(u.steps, [
+    'Install the Arduino IDE (the program that writes and uploads code) from the official Arduino website (arduino.cc).',
+    'In File > Preferences, add this link (URL) to "Additional boards manager URLs": https://example.test/i.json',
+    'Open Tools > Board > Boards Manager, and install the package "pkg by Maker".',
+    'Select "BRD_X" in Tools > Board.',
+    'Plug in the USB cable. Select the port of your board in Tools > Port.',
+    'Copy the program from the Code tab into a new sketch, and click Upload.',
+    'If the upload does not start, unplug USB. Hold BOOT, plug in USB, then release BOOT. Click Upload again.',
+    'Open Tools > Serial Monitor. Set the same baud rate as Serial.begin() in your program (the starter program uses 115200).',
+  ]);
+});
+
+test('each upload mode, and missing Arduino facts', () => {
+  const steps = (up) => G.buildUploadSteps(proj([boardWith(up)], [it('U1', boardWith(up), 'mcu')]));
+  const base = { arduino_board: 'B', arduino_core: 'P' };
+  assert.ok(!steps({ ...base, upload_mode: 'auto' }).steps.some((t) => t.startsWith('If the upload does not start')));
+  assert.ok(steps({ ...base, upload_mode: 'double_reset' }).steps.includes('If the upload does not start, press the reset button two times quickly. Then click Upload again.'));
+  assert.ok(steps({ ...base, upload_mode: 'hold_boot_reset' }).steps.includes('If the upload does not start, hold the boot button. Press and release the reset button, then release the boot button. Click Upload again.'));
+  assert.ok(!steps({ ...base, upload_mode: 'auto' }).steps.some((t) => t.includes('Additional boards manager')));
+  const none = steps({});
+  assert.deepEqual(none.missing, ['arduino_core', 'arduino_board', 'upload_mode']);
+  assert.ok(none.steps.includes("Pinbin does not know the Arduino board package for Brd. Ask your assistant to add it from the maker's page."));
+  assert.ok(none.steps.includes("If the upload does not start, find the boot or reset steps on the maker's page."));
+});
+
+test('MicroPython upload steps', () => {
+  const run = (up, extra = {}) => {
+    const b = boardWith(up, ['micropython', 'arduino']);
+    return G.buildUploadSteps(proj([b], [it('U1', b, 'mcu')], [], extra));
+  };
+  const uf2 = run({ micropython_install: 'uf2', micropython_url: 'https://example.test/mp', boot_button: 'BOOTSEL' });
+  assert.equal(uf2.language, 'micropython');
+  assert.deepEqual(uf2.missing, []);
+  assert.deepEqual(uf2.steps, [
+    'Install Thonny from its official website (thonny.org).',
+    'Download the MicroPython UF2 file (the firmware file) for your board from https://example.test/mp.',
+    'Unplug USB. Hold BOOTSEL, plug in USB, then release BOOTSEL. A new drive appears on your computer.',
+    'Copy the UF2 file to that drive. The board restarts with MicroPython.',
+    'In Thonny, select your board and its port at the bottom right of the window.',
+    'Copy the program from the Code tab into Thonny. Save it on the board as main.py, so that it runs each time the board starts. Then click Run.',
+  ]);
+  assert.deepEqual(run({ micropython_install: 'uf2' }).missing, ['micropython_url']);
+  const th = run({ micropython_install: 'thonny' });
+  assert.ok(th.steps[2].startsWith('Click "Install or update MicroPython"'));
+  assert.deepEqual(run({}).missing, ['micropython_install']);
+  // The project's saved language wins over the board's first language.
+  assert.equal(run({}, { code_language: 'arduino' }).language, 'arduino');
+});
+
+test('no board: no upload steps', () => {
+  const l = part('l', { kind: 'led' });
+  assert.deepEqual(G.buildUploadSteps(proj([l], [it('D1', l)])), { language: '', steps: [], missing: [] });
+  const g = G.buildSafeGuide(proj([l], [it('D1', l)], [{ id: 's', kind: 'sig', conns: [] }]));
+  assert.deepEqual(g.upload.steps, []);
+  assert.deepEqual(g.solder.parts, []);
+});
+
 if (failures) {
   console.error(`✗ ${failures} build guide test(s) failed`);
   process.exit(1);

@@ -301,7 +301,7 @@
   border: 1px solid var(--line);
   background: var(--raised);
   font-size: 13.5px;
-  line-height: 1.45;
+  line-height: 1.45;  overflow-wrap: anywhere; /* long links break inside the card */
 }
 .bprep-num {
   width: 24px;

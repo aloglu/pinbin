@@ -15,8 +15,10 @@ import {
   isChargerPart,
   isCoinCellPart,
   isInductivePart,
+  headersOf,
   SERIES_KINDS,
 } from './part-facts.js';
+import { boardSpec } from './board-spec.js';
 
 export const KIND_LABELS = {
   bat: 'Battery',
@@ -471,6 +473,89 @@ export function buildOutOfScopeReminders(proj) {
   return out;
 }
 
+// General soldering technique for pin headers (not facts about any product).
+export const SOLDER_STEPS = [
+  'Put the iron in its stand when you do not hold it. Wear eye protection, and work in a room with fresh air.',
+  'Push the long ends of the header pins into a breadboard. Put the board on the short ends. The breadboard holds the pins straight.',
+  'Touch the iron tip to the pin and the pad at the same time for 1 to 2 seconds. Then feed solder into the joint, not onto the tip.',
+  'Remove the solder first, then the iron. Each joint takes about 3 seconds. Too much heat can melt the breadboard or lift the pad.',
+  'Solder one pin at each end first. Check that the board is flat, then solder the other pins.',
+  'A good joint is shiny and has the shape of a small cone. Make sure that no solder connects two pins.',
+  'Let the joints cool. Then use the continuity mode of a multimeter on pins that are next to each other. They must not beep, unless the pinout shows the same pin twice, for example two GND pins.',
+  'If your solder contains lead, wash your hands when you finish.',
+];
+
+/** Parts whose data says their pin headers are loose (the user must solder them before wiring). */
+export function buildSolderSection(proj) {
+  const items = (proj?.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
+  const parts = items.filter((x) => headersOf(x) === 'loose').map((x) => x.displayName || x.ref);
+  return { parts, steps: parts.length ? SOLDER_STEPS : [] };
+}
+
+/**
+ * Steps to upload the project's program, built from the board's data (names, links and upload mode).
+ * Missing facts are listed in `missing`, and a step tells the user to ask the assistant: Pinbin never guesses them.
+ */
+export function buildUploadSteps(proj) {
+  const items = (proj?.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
+  const isBoard = (x) => (x.src?.category || x.category) === 'Microcontrollers';
+  const mcu = items.find((x) => x.role === 'mcu') || items.find(isBoard);
+  if (!mcu) return { language: '', steps: [], missing: [] };
+  const spec = boardSpec(mcu.src || mcu);
+  const up = spec?.upload || {};
+  const langs = spec?.languages || [];
+  const language = proj?.code_language || langs[0] || 'arduino';
+  const btn = up.bootButton || 'the boot button';
+  const ask = (what) => `Pinbin does not know ${what} for ${mcu.displayName}. Ask your assistant to add it from the maker's page.`;
+  const steps = [];
+  const missing = [];
+  if (language === 'micropython') {
+    steps.push('Install Thonny from its official website (thonny.org).');
+    if (up.mpyInstall === 'uf2') {
+      if (up.mpyUrl) steps.push(`Download the MicroPython UF2 file (the firmware file) for your board from ${up.mpyUrl}.`);
+      else {
+        missing.push('micropython_url');
+        steps.push(ask('the MicroPython download page'));
+      }
+      steps.push(`Unplug USB. Hold ${btn}, plug in USB, then release ${btn}. A new drive appears on your computer.`);
+      steps.push('Copy the UF2 file to that drive. The board restarts with MicroPython.');
+    } else if (up.mpyInstall === 'thonny') {
+      steps.push('Plug in the USB cable. In Thonny, open Tools > Options > Interpreter, and select MicroPython for your board.');
+      steps.push('Click "Install or update MicroPython", and follow the steps there.');
+    } else {
+      missing.push('micropython_install');
+      steps.push(ask('how to install MicroPython'));
+    }
+    steps.push('In Thonny, select your board and its port at the bottom right of the window.');
+    steps.push('Copy the program from the Code tab into Thonny. Save it on the board as main.py, so that it runs each time the board starts. Then click Run.');
+  } else {
+    steps.push('Install the Arduino IDE (the program that writes and uploads code) from the official Arduino website (arduino.cc).');
+    if (up.arduinoCore) {
+      if (up.arduinoCoreUrl) steps.push(`In File > Preferences, add this link (URL) to "Additional boards manager URLs": ${up.arduinoCoreUrl}`);
+      steps.push(`Open Tools > Board > Boards Manager, and install the package "${up.arduinoCore}".`);
+    } else {
+      missing.push('arduino_core');
+      steps.push(ask('the Arduino board package'));
+    }
+    if (up.arduinoBoard) steps.push(`Select "${up.arduinoBoard}" in Tools > Board.`);
+    else {
+      missing.push('arduino_board');
+      steps.push(ask('the board name in the Arduino program'));
+    }
+    steps.push('Plug in the USB cable. Select the port of your board in Tools > Port.');
+    steps.push('Copy the program from the Code tab into a new sketch, and click Upload.');
+    if (up.mode === 'hold_boot_plug') steps.push(`If the upload does not start, unplug USB. Hold ${btn}, plug in USB, then release ${btn}. Click Upload again.`);
+    else if (up.mode === 'double_reset') steps.push('If the upload does not start, press the reset button two times quickly. Then click Upload again.');
+    else if (up.mode === 'hold_boot_reset') steps.push(`If the upload does not start, hold ${btn}. Press and release the reset button, then release ${btn}. Click Upload again.`);
+    else if (up.mode !== 'auto') {
+      missing.push('upload_mode');
+      steps.push("If the upload does not start, find the boot or reset steps on the maker's page.");
+    }
+    steps.push('Open Tools > Serial Monitor. Set the same baud rate as Serial.begin() in your program (the starter program uses 115200).');
+  }
+  return { language, steps, missing };
+}
+
 /**
  * Build the complete 6-phase safe beginner build guide structure for a project.
  */
@@ -500,8 +585,12 @@ export function buildSafeGuide(proj) {
       text: plainWarningText(w.t),
     }));
   const reminders = buildOutOfScopeReminders(proj);
+  const solder = buildSolderSection(proj);
+  const upload = buildUploadSteps(proj);
 
   return {
+    solder,
+    upload,
     orderedNets,
     prepSteps,
     explicitGroundNets,

@@ -82,6 +82,7 @@ export function getBuildState(pid) {
       pinoutOpen: false,
       autoWired: {},
       prepDone: false,
+      solderDone: false,
       checksDone: false,
       powerDone: false,
     };
@@ -94,6 +95,7 @@ export function getBuildState(pid) {
       pinoutOpen: false,
       autoWired: {},
       prepDone: false,
+      solderDone: false,
       checksDone: false,
       powerDone: false,
     };
@@ -131,7 +133,9 @@ function findMcuItem(proj) {
 
 function phaseStatus(proj, guide, b, phaseKey) {
   if (phaseKey === 'prep') {
-    return { done: Boolean(b.prepDone), empty: false, badge: '' };
+    // Parts with loose pin headers must be soldered before any wire goes in.
+    const needSolder = (guide.solder?.parts || []).length > 0;
+    return { done: Boolean(b.prepDone) && (!needSolder || Boolean(b.solderDone)), empty: false, badge: '' };
   }
   if (phaseKey === 'ground' || phaseKey === 'signals' || phaseKey === 'rails') {
     const list = netsForPhase(guide, phaseKey);
@@ -503,6 +507,40 @@ function renderIncompleteGuard(proj, guide, b, activePhase) {
     </div>`;
 }
 
+function renderSolderSection(proj, guide, b, guest) {
+  const { parts, steps } = guide.solder || { parts: [], steps: [] };
+  if (!parts.length) return '';
+  return `<section class="bcheck-group bsolder" aria-label="Solder the pin headers">
+      <span class="k">Solder the pin headers first</span>
+      <p class="bstage-note">The pin headers of these parts are loose, so solder them before you connect any wire: <b>${parts
+        .map(esc)
+        .join(', ')}</b>.</p>
+      <ol class="bprep-cards">
+        ${steps.map((t, i) => `<li class="bprep-item"><span class="bprep-num">${i + 1}</span><span>${linkGlossaryTerms(esc(t))}</span></li>`).join('')}
+      </ol>
+      ${
+        guest
+          ? ''
+          : `<label class="wire-check-row bstage-confirm">
+              <input class="tick" type="checkbox" data-build-flag="${esc(proj.id)}|solderDone" ${b.solderDone ? 'checked' : ''}>
+              <span>The headers are soldered, and I checked every joint</span>
+            </label>`
+      }
+    </section>`;
+}
+
+function renderUploadSection(guide) {
+  const { language, steps } = guide.upload || { steps: [] };
+  if (!steps.length) return '';
+  const tool = language === 'micropython' ? 'MicroPython and Thonny' : 'the Arduino IDE';
+  return `<section class="bcheck-group bupload" aria-label="Upload your program">
+      <span class="k">Upload your program (${esc(tool)})</span>
+      <ol class="bprep-cards">
+        ${steps.map((t, i) => `<li class="bprep-item"><span class="bprep-num">${i + 1}</span><span>${esc(t)}</span></li>`).join('')}
+      </ol>
+    </section>`;
+}
+
 function renderActivePhaseStage(proj, guide, b, activePhase) {
   const guest = isGuest();
   const phaseIdx = Math.max(0, BUILD_PHASES.findIndex((p) => p.key === activePhase));
@@ -524,6 +562,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
           )
           .join('')}
       </ol>
+      ${renderSolderSection(proj, guide, b, guest)}
       <div class="bstage-tools">
         <button type="button" class="btn" data-gotool="pinout">Open Bench pinout diagrams</button>
         ${
@@ -626,6 +665,8 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
         </div>`;
     }
   }
+
+  if (activePhase === 'power') bodyHtml += renderUploadSection(guide);
 
   // Primary footer action button
   let nextBtnHtml = '';
@@ -882,7 +923,7 @@ export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
 export function toggleBuildFlag(pid, flagKey, checked, renderFn, applyMapFocusFn) {
   if (isGuest()) return;
   const b = getBuildState(pid);
-  if (flagKey === 'prepDone' || flagKey === 'checksDone' || flagKey === 'powerDone') {
+  if (flagKey === 'prepDone' || flagKey === 'solderDone' || flagKey === 'checksDone' || flagKey === 'powerDone') {
     b[flagKey] = Boolean(checked);
     if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
   }

@@ -242,3 +242,26 @@ class FactsFeedbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UploadAndHeaderFactsTests(unittest.TestCase):
+    def test_upload_facts(self) -> None:
+        clean = normalize_board_facts({
+            "arduino_board": "  XIAO_ESP32C3 ", "arduino_core": "esp32 by Espressif Systems",
+            "arduino_core_url": "https://example.test/x.json", "upload_mode": "HOLD_BOOT_PLUG", "boot_button": "boot",
+            "micropython_install": "UF2", "micropython_url": "https://example.test/mp",
+        })
+        self.assertEqual(clean, {
+            "arduino_board": "XIAO_ESP32C3", "arduino_core": "esp32 by Espressif Systems",
+            "arduino_core_url": "https://example.test/x.json", "upload_mode": "hold_boot_plug", "boot_button": "BOOT",
+            "micropython_install": "uf2", "micropython_url": "https://example.test/mp",
+        })
+        bad = normalize_board_facts({
+            "arduino_board": "x" * 61, "arduino_core": "<script>", "arduino_core_url": "ftp://x",
+            "upload_mode": "magic", "boot_button": "a b c", "micropython_install": "pip", "micropython_url": "nope",
+        })
+        self.assertEqual(bad, {})
+
+    def test_headers(self) -> None:
+        self.assertEqual(normalize_part_kind_facts({"headers": "Loose"}), {"headers": "loose"})
+        self.assertEqual(normalize_part_kind_facts({"headers": "half"}), {})

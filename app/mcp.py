@@ -317,7 +317,11 @@ def _electrical_facts_schema() -> dict[str, Any]:
             "note?, adc?: true, wake?: true}], usb: 'top'|'bottom', pin_prefix: 'GPIO'|'GP'|'D'|'', "
             "i2c_default: {sda, scl}, spi_default: {sck, miso, mosi}, builtin_led: '<label>'|'none', "
             "languages: ['arduino','micropython'], wire_begin_pins: bool, spi_begin_pins: bool, "
-            "mpy_adc_read: 'read_u16'|'read', adc_bits: int, wokwi_board: '<wokwi board type id>'. "
+            "mpy_adc_read: 'read_u16'|'read', adc_bits: int, wokwi_board: '<wokwi board type id>', "
+            "and the upload facts: arduino_board (Tools > Board name), arduino_core (Boards Manager package), "
+            "arduino_core_url (only if the maker gives one), upload_mode: 'auto'|'hold_boot_plug'|'double_reset'|'hold_boot_reset', "
+            "boot_button: '<printed label>', micropython_install: 'uf2'|'thonny', micropython_url. "
+            "Every module or board with pins also needs headers: 'soldered'|'loose'|'none' (as delivered; loose = the user solders them). "
             "Every value must come from the maker's official pages listed in sources; never from memory." 
             "On update tools, facts are MERGED with the stored facts: keys you do not send are kept; send a key as null to remove it. "
             "Every write returns data_warnings naming each value that was NOT saved — fix every one."
@@ -1485,6 +1489,10 @@ def _all_glossary_gaps(
 
 
 _AUDIT_WEARABLE_TAGS = {"wearable", "portable"}
+# Part types that usually have pins to connect, so the data must say how their headers come.
+_AUDIT_HEADER_KINDS = {
+    "mcu", "display", "digital_sensor", "analog_sensor", "i2c_sensor", "module", "motor_driver", "charger", "regulator", "rtc", "relay",
+}
 
 
 # Keys that classify a part or record where facts came from; they are not electrical values.
@@ -1883,6 +1891,32 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                     "so Pinbin gives exact charging and switch guidance."
                 )
                 _need("power_isolation", f"USB/battery isolation of {chg_name} is not known")
+    # Pin headers as delivered, and how to upload a program: both come from each part's official page.
+    for it in items:
+        if part_kind(it) in _AUDIT_HEADER_KINDS and not (it.get("electrical_facts") or {}).get("headers"):
+            nm = str(it.get("label") or it.get("name") or it.get("ref"))
+            warnings.append(
+                f"No header data for {nm}: set electrical_facts.headers to 'soldered', 'loose' or 'none' (as delivered, "
+                "from the product page), so the build guide knows if the user must solder pins first."
+            )
+    if any((it.get("electrical_facts") or {}).get("headers") == "loose" for it in items):
+        _need("soldering", "a part has loose pin headers that the user must solder")
+    board_item = next((it for it in items if str(it.get("role") or "") == "mcu"), None) or next(
+        (it for it in items if str(it.get("category") or "") == "Microcontrollers"), None
+    )
+    if board_item:
+        bf = board_item.get("electrical_facts") or {}
+        lang = str(project.get("code_language") or "") or ((bf.get("languages") or ["arduino"])[0])
+        need = ["micropython_install"] if lang == "micropython" else ["arduino_board", "arduino_core", "upload_mode"]
+        if lang == "micropython" and bf.get("micropython_install") == "uf2":
+            need.append("micropython_url")
+        gaps = [k for k in need if not bf.get(k)]
+        if gaps:
+            nm = str(board_item.get("label") or board_item.get("name") or board_item.get("ref"))
+            warnings.append(
+                f"No upload data for {nm} ({lang}): set electrical_facts.{', electrical_facts.'.join(gaps)} from the "
+                "maker's official page, so the build guide can show exact upload steps."
+            )
     if has_coin:
         _need("coin_cell_charging", "the project has a coin cell or a board that can charge one")
     if has_button:

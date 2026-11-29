@@ -68,6 +68,14 @@ export function xiaoEsp32c3Facts() {
     pin_prefix: 'GPIO',
     i2c_default: { sda: 'D4', scl: 'D5' },
     builtin_led: 'none',
+    // Upload and header facts: test values only (shaped like the maker's page, not a source of truth).
+    headers: 'soldered',
+    arduino_board: 'XIAO_ESP32C3',
+    arduino_core: 'esp32 by Espressif Systems',
+    arduino_core_url: 'https://example.test/package_esp32_index.json',
+    upload_mode: 'hold_boot_plug',
+    boot_button: 'BOOT',
+    micropython_install: 'thonny',
     sources: ['https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/'],
   };
 }

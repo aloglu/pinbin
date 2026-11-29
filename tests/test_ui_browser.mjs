@@ -499,6 +499,8 @@ async function runProfileSuite(cdp, profile, errors) {
 
       // Return to Phase 1 and complete Prep -> advance to Phase 2 (Ground)
       document.querySelector('[data-build-phase$="|prep"]')?.click();
+      // The fixture board has loose headers: Phase 1 also needs the soldering tick.
+      document.querySelector('input[data-build-flag$="|solderDone"]')?.click();
       document.querySelector('[data-build-advance]')?.click();
       const phase2Text = document.querySelector('.bstage .bphase-badge')?.textContent || '';
       const phase2UnifiedWireUi = Boolean(document.querySelector('.bstage .bstep'));
@@ -611,7 +613,8 @@ async function runProfileSuite(cdp, profile, errors) {
       HTMLAnchorElement.prototype.click = origClick;
     }
   `);
-  if (buildCheck.hasBuild) {
+  assert.ok(buildCheck.hasBuild, `[${profile.name}] The Build tab did not render (fixture project has wiring)`);
+  {
     assert.equal(buildCheck.hasAside, false, `[${profile.name}] Build tab must be full-width without #insp sidebar`);
     assert.equal(buildCheck.pillCount, 6, `[${profile.name}] Build stepper must show all 6 phases`);
     assert.ok(buildCheck.startPhaseText.includes('Phase 1'), `[${profile.name}] Build tab should start at Phase 1 (Prep), got "${buildCheck.startPhaseText}"`);
@@ -639,6 +642,36 @@ async function runProfileSuite(cdp, profile, errors) {
     assert.ok(buildCheck.bHasAll, `[${profile.name}] Build Export menu should offer PNG, PDF, and Markdown`);
     assert.ok(buildCheck.mdOk, `[${profile.name}] Build Markdown export should include all 6 safe phases and [x] item`);
   }
+
+  // Soldering (fixture board has loose headers) and upload steps (from the board's upload data).
+  await openRoute(cdp, buildPath, '#build-workbench');
+  const solder = await cdp.evaluate(`
+    const pill = (k) => document.querySelector('.bpill[data-build-phase$="|' + k + '"]');
+    pill('prep').click();
+    await new Promise((r) => setTimeout(r, 150));
+    const sec = document.querySelector('.bsolder');
+    const out = { hasSection: Boolean(sec), names: sec?.textContent.includes('Fixture board') || false, steps: sec ? sec.querySelectorAll('.bprep-item').length : 0 };
+    const prep = document.querySelector('input[data-build-flag$="|prepDone"]');
+    const sol = document.querySelector('input[data-build-flag$="|solderDone"]');
+    if (prep && !prep.checked) prep.click();
+    if (sol && sol.checked) sol.click();
+    await new Promise((r) => setTimeout(r, 150));
+    out.doneWithoutSolder = pill('prep').classList.contains('done');
+    document.querySelector('input[data-build-flag$="|solderDone"]')?.click();
+    await new Promise((r) => setTimeout(r, 150));
+    out.doneWithSolder = pill('prep').classList.contains('done');
+    pill('power').click();
+    await new Promise((r) => setTimeout(r, 150));
+    const up = document.querySelector('.bupload');
+    out.upload = up ? up.textContent : '';
+    return out;
+  `);
+  assert.ok(solder.hasSection && solder.names, `[${profile.name}] Phase 1 must show the soldering section for the fixture board`);
+  assert.equal(solder.steps, 8, `[${profile.name}] The soldering section must show all 8 steps`);
+  assert.equal(solder.doneWithoutSolder, false, `[${profile.name}] Phase 1 must not be done before the headers are soldered`);
+  assert.ok(solder.doneWithSolder, `[${profile.name}] Phase 1 must be done after both ticks`);
+  assert.ok(solder.upload.includes('Select "XIAO_ESP32C3" in Tools > Board.') && solder.upload.includes('Hold BOOT'),
+    `[${profile.name}] Phase 6 must show upload steps from the board data, got "${solder.upload.slice(0, 120)}"`);
 
   // 5. Check remaining core screens for zero overflow and touch input font sizes
   for (const [routePath, sel] of [
