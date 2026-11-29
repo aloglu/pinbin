@@ -83,6 +83,7 @@ export function routeToPath(r) {
   if (key === 'new-item') return appHref('/shopping/new');
   if (key.startsWith('edit-item-')) return appHref(`/shopping/${encodeURIComponent(key.slice(10))}/edit`);
   if (key === 'glossary') return appHref('/glossary');
+  if (key === 'start') return appHref('/start');
   if (key === 'bench') return appHref('/bench');
   if (key === 'settings') return appHref('/settings');
   return appHref('/inventory');
@@ -159,6 +160,7 @@ export const state = {
     calc: { ledV: 3.3, ledVf: 1.6, ledI: 10, dVin: 5, dR1: 1000, dR2: 2000, oSolve: 'I', oV: 5, oI: 20, oR: 220, bCap: 500, bMa: 50 },
     qrExtra: [],
   },
+  start: { loaded: false, loading: false, plan: null, error: '', busy: false },
   set: {
     sec: 'appearance',
     loaded: false,

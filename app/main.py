@@ -566,6 +566,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @application.get("/shopping/new")
     @application.get("/shopping/{item_id}/edit")
     @application.get("/glossary")
+    @application.get("/start")
     @application.get("/bench")
     @application.get("/bench/{subtab}")
     @application.get("/settings")

@@ -49,6 +49,7 @@ async function main() {
     ['shopping', '/shopping'],
     ['new shopping item', '/shopping/new'],
     ['edit shopping item', `/shopping/${shop.id}/edit`],
+    ['start here', '/start'],
     ['glossary', '/glossary'],
     ['glossary term', '/glossary', `document.querySelector('.gl-idx button, .gl-idx a')?.click()`],
     ['settings', '/settings'],

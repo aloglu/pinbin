@@ -688,6 +688,30 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.equal(errors.length, 0, `[${profile.name}] Console/page/network errors:\n${errors.join('\n')}`);
 }
 
+// "Start here": the plan shows facts from the fixture data, and the button creates the project.
+// The created project and its shopping items are deleted again, so other checks see the same data.
+async function runStartHereCheck(cdp, errors) {
+  await applyProfile(cdp, PROFILES[0]);
+  await openRoute(cdp, '/start', '.start-sec');
+  await cdp.waitFor(`document.querySelector('[data-start-create]')`, 'Start here plan');
+  const page = await cdp.evaluate(`return document.querySelector('.work.start').innerText;`);
+  for (const want of ['Fixture board', 'pin D1', '220 Ω', 'GND', 'goes on your shopping list']) {
+    assert.ok(page.includes(want), `Start here page should show "${want}"`);
+  }
+  const before = await (await fetch(`${BASE_URL}/api/bootstrap`)).json();
+  await cdp.evaluate(`document.querySelector('[data-start-create]').click(); return true;`);
+  await cdp.waitFor(`location.pathname.endsWith('/build') && document.querySelector('#build-workbench')`, 'first project Build tab', 10000);
+  const after = await (await fetch(`${BASE_URL}/api/bootstrap`)).json();
+  const made = after.projects.filter((p) => !before.projects.some((q) => q.id === p.id));
+  assert.equal(made.length, 1, 'Start here should create exactly one project');
+  assert.equal(made[0].name, 'First project: blink an LED');
+  const newShop = after.shopping.filter((x) => !before.shopping.some((y) => y.id === x.id));
+  assert.deepEqual(newShop.map((x) => x.name).sort(), ['Breadboard (400 or 830 points)', 'Jumper wires, male to male', 'Resistor 220 Ω (or higher, up to 1 kΩ)']); // the fixture LED is owned
+  await fetch(`${BASE_URL}/api/projects/${made[0].id}`, { method: 'DELETE' });
+  for (const x of newShop) await fetch(`${BASE_URL}/api/shopping/${x.id}`, { method: 'DELETE' });
+  assert.equal(errors.length, 0, `Start here: console/page/network errors:\n${errors.join('\n')}`);
+}
+
 async function main() {
   // Confirm server is reachable first
   const health = await fetch(`${BASE_URL}/healthz`);
@@ -715,6 +739,8 @@ async function main() {
       await runProfileSuite(cdp, profile, errors);
       console.log(`✓ UI browser checks passed for ${profile.name} (${profile.width}×${profile.height})`);
     }
+    await runStartHereCheck(cdp, errors);
+    console.log('✓ Start here page creates the first project');
   } finally {
     await saveCoverage(cdp).catch(() => {});
     await cdp.close();

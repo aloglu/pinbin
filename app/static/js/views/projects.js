@@ -148,7 +148,10 @@ export function renderProjectsListView() {
         <h1>Projects</h1>
         <span class="sub">${nActive} active · ${nArchived} archived</span>
       </div>
-      ${guest ? '' : `<a class="btn ink" href="${appHref('/projects/new')}">+ New project</a>`}
+      <div class="ph-actions">
+        ${guest ? '' : `<a class="btn${nActive ? ' quiet' : ' ink'}" href="${appHref('/start')}">Start here</a>`}
+        ${guest ? '' : `<a class="btn ink" href="${appHref('/projects/new')}">+ New project</a>`}
+      </div>
     </div>
 
     <div class="cattabs" role="group" aria-label="Show">

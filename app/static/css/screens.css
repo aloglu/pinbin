@@ -369,3 +369,13 @@
   background: color-mix(in srgb, var(--check) 10%, transparent);
   border-radius: 4px;
 }
+
+/* Start here */
+.start { max-width: 760px; }
+.start-sec { padding: 16px 0; border-top: 1px solid var(--hair); }
+.start-sec h2 { font-size: 16px; margin: 0 0 8px; }
+.start-sec p { margin: 0 0 10px; line-height: 1.5; }
+.start-terms, .start-parts { margin: 0 0 12px; padding-left: 20px; line-height: 1.7; }
+.start-parts .faint { margin-left: 6px; }
+.start .err { color: var(--danger-ink); }
+.ph-actions { display: flex; gap: 8px; flex-wrap: wrap; }

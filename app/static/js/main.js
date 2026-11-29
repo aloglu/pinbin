@@ -68,6 +68,7 @@ import {
   refreshItemEditBits,
 } from './views/edit-item.js';
 import { renderGlossaryView } from './views/glossary.js';
+import { renderStartView, loadStartPlan, createStartProject } from './views/start.js';
 import { renderBenchView, computeCalcOutputs } from './views/bench.js';
 import {
   renderSettingsView,
@@ -154,6 +155,8 @@ function route() {
     else if (segs[1] && segs[2] === 'edit') r = `edit-item-${decodeURIComponent(segs[1])}`;
   } else if (segs[0] === 'glossary') {
     r = 'glossary';
+  } else if (segs[0] === 'start') {
+    r = 'start';
   } else if (segs[0] === 'bench') {
     r = 'bench';
   } else if (segs[0] === 'settings') {
@@ -515,6 +518,9 @@ export function render() {
     html = renderItemEditView(r.slice(10));
   } else if (r === 'glossary') {
     html = renderGlossaryView();
+  } else if (r === 'start') {
+    if (!state.start.loaded && !state.start.loading) loadStartPlan(render);
+    html = renderStartView();
   } else if (r === 'bench') {
     html = renderBenchView();
   } else if (r === 'settings') {
@@ -1245,6 +1251,20 @@ document.addEventListener('click', (e) => {
   if (gf) {
     state.gl.filter = gf.dataset.gf;
     render();
+    return;
+  }
+  if (tgt.closest('[data-start-create]')) {
+    createStartProject(render, loadAllData, (path) => navigate(path));
+    return;
+  }
+  const startTerm = tgt.closest('[data-start-term]');
+  if (startTerm) {
+    e.preventDefault();
+    state.gl.termId = startTerm.dataset.startTerm;
+    state.gl.detail = true;
+    navigate('glossary');
+    render();
+    window.scrollTo(0, 0);
     return;
   }
   const gt = tgt.closest('[data-gterm]');
