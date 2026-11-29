@@ -265,3 +265,46 @@ class UploadAndHeaderFactsTests(unittest.TestCase):
     def test_headers(self) -> None:
         self.assertEqual(normalize_part_kind_facts({"headers": "Loose"}), {"headers": "loose"})
         self.assertEqual(normalize_part_kind_facts({"headers": "half"}), {})
+
+
+class SanityTests(unittest.TestCase):
+    def test_each_rule(self) -> None:
+        from app.facts_check import fact_sanity_warnings as w
+
+        self.assertEqual(w({}), [])
+        self.assertEqual(w(None), [])
+        self.assertTrue(any("outside the normal 7-bit address range" in m for m in w({"i2c": "0x78"})))
+        self.assertTrue(any("outside" in m for m in w({"i2c": "0x07"})))
+        self.assertEqual(w({"i2c": "0x08"}), [])
+        self.assertEqual(w({"i2c": "0x77"}), [])
+        self.assertTrue(any("logic is 'v33' but io is 5 V" in m for m in w({"logic": "v33", "io": 5})))
+        self.assertEqual(w({"logic": "v33", "io": 3.6}), [])
+        self.assertTrue(any("logic is 'v5' but io is 3.3 V" in m for m in w({"logic": "v5", "io": 3.3})))
+        self.assertEqual(w({"logic": "v5", "io": 5.5}), [])
+        self.assertTrue(any("more than 2C" in m for m in w({"mah": 500, "max_charge_ma": 1001})))
+        self.assertEqual(w({"mah": 500, "max_charge_ma": 1000}), [])
+        self.assertTrue(any("hazards does not include 'charger'" in m for m in w({"charge_ma": 500, "hazards": []})))
+        self.assertEqual(w({"charge_ma": 500, "hazards": ["charger"]}), [])
+
+    def test_pin_list_rules(self) -> None:
+        from app.facts_check import fact_sanity_warnings as w
+
+        pins = [{"label": "D0", "gpio": "GPIO2", "kind": "io", "side": "L"}, {"label": "D1", "gpio": "GPIO2", "kind": "io", "side": "L"}, {"label": "GND", "kind": "gnd", "side": "R"}]
+        msgs = w({"kind": "mcu", "pins": pins, "strap": ["GPIO9", "d0"], "wake": ["D7"], "i2c_default": {"sda": "D0", "scl": "D9"},
+                  "builtin_led": "D8", "header_spacing": 6}, label="Board: ")
+        self.assertIn("Board: electrical_facts.pins D0 and D1 both use GPIO2. Check the pin map.", msgs)
+        self.assertIn("Board: electrical_facts.strap lists GPIO9, which is not in the pin list. Check the pin map.", msgs)
+        self.assertIn("Board: electrical_facts.wake lists D7, which is not in the pin list. Check the pin map.", msgs)
+        self.assertIn("Board: electrical_facts.i2c_default.scl = D9 is not in the pin list. Check the pin map.", msgs)
+        self.assertIn("Board: electrical_facts.builtin_led = D8 is not in the pin list. Check the pin map.", msgs)
+        self.assertEqual(len(msgs), 5)
+        no_gnd = w({"kind": "mcu", "pins": [{"label": "D0", "kind": "io", "side": "L"}], "header_spacing": 6, "builtin_led": "none"})
+        self.assertTrue(any("has no GND pin" in m for m in no_gnd))
+        self.assertTrue(any("does not have pins on both sides" in m for m in no_gnd))
+        self.assertEqual(w({"kind": "module", "pins": [{"label": "D0", "kind": "io"}]}), [])
+
+    def test_fixture_board_is_clean(self) -> None:
+        from app.facts_check import fact_sanity_warnings as w
+        from tests.board_fixtures import xiao_esp32c3_facts
+
+        self.assertEqual(w({**xiao_esp32c3_facts(), "kind": "mcu"}), [])

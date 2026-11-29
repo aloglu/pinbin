@@ -192,3 +192,64 @@ def _expected(key: str) -> str:
     if "enum" in items:
         return "a list from " + ", ".join(items["enum"])
     return prop.get("description") or prop.get("type", "see the tool schema")
+
+
+def fact_sanity_warnings(facts: dict[str, Any] | None, label: str = "") -> list[str]:
+    """Saved facts that look wrong or contradict each other. Advice only: the values stay saved.
+
+    The rules are general (address ranges, units, the shape of a pin list); they hold no fact about a product.
+    """
+    f = facts if isinstance(facts, dict) else {}
+    pre = f"{label}electrical_facts."
+    out: list[str] = []
+    i2c = f.get("i2c")
+    if isinstance(i2c, str):
+        try:
+            addr = int(i2c, 16)
+            if not 0x08 <= addr <= 0x77:
+                out.append(f"{pre}i2c = {i2c} is outside the normal 7-bit address range 0x08-0x77. Check the datasheet.")
+        except ValueError:
+            pass
+    io, logic = f.get("io"), f.get("logic")
+    if isinstance(io, (int, float)):
+        if logic == "v33" and io > 4:
+            out.append(f"{pre}logic is 'v33' but io is {io:g} V. A 3.3 V part rarely accepts more than 3.6 V on a pin: check both values.")
+        if logic == "v5" and io < 4.5:
+            out.append(f"{pre}logic is 'v5' but io is {io:g} V. A 5 V part normally accepts 5 V on a pin: check both values.")
+    mah, mcm = f.get("mah"), f.get("max_charge_ma")
+    if isinstance(mah, (int, float)) and isinstance(mcm, (int, float)) and mah > 0 and mcm > 2 * mah:
+        out.append(f"{pre}max_charge_ma {mcm:g} mA is more than 2C for a {mah:g} mAh cell. Check the battery datasheet.")
+    hazards = f.get("hazards") if isinstance(f.get("hazards"), list) else []
+    if f.get("charge_ma") and "charger" not in hazards:
+        out.append(f"{pre}charge_ma is set, but hazards does not include 'charger'. Check both values.")
+    pins = [p for p in (f.get("pins") or []) if isinstance(p, dict)]
+    if pins:
+        names: dict[str, str] = {}
+        seen_gpio: dict[str, str] = {}
+        for p in pins:
+            lbl = str(p.get("label") or "").upper()
+            for n in [lbl, str(p.get("gpio") or "").upper(), *[str(a).upper() for a in p.get("also") or []]]:
+                if n:
+                    names[n] = lbl
+            g = str(p.get("gpio") or "").upper()
+            if g:
+                if g in seen_gpio:
+                    out.append(f"{pre}pins {seen_gpio[g]} and {lbl} both use {g}. Check the pin map.")
+                seen_gpio[g] = lbl
+        for key in ("strap", "wake"):
+            for v in f.get(key) or []:
+                if str(v).upper() not in names:
+                    out.append(f"{pre}{key} lists {v}, which is not in the pin list. Check the pin map.")
+        for bus in ("i2c_default", "spi_default"):
+            for line, v in (f.get(bus) or {}).items():
+                if str(v).upper() not in names:
+                    out.append(f"{pre}{bus}.{line} = {v} is not in the pin list. Check the pin map.")
+        led = f.get("builtin_led")
+        if isinstance(led, str) and led.lower() != "none" and led.upper() not in names:
+            out.append(f"{pre}builtin_led = {led} is not in the pin list. Check the pin map.")
+        if f.get("kind") == "mcu" and not any(p.get("kind") == "gnd" for p in pins):
+            out.append(f"{pre}pins has no GND pin (kind 'gnd'). Every board has one: check the pin map.")
+        sides = {p.get("side") for p in pins}
+        if f.get("header_spacing") and not {"L", "R"} <= sides:
+            out.append(f"{pre}header_spacing is set, but the pin list does not have pins on both sides (L and R).")
+    return out

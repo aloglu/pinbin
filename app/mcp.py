@@ -77,7 +77,7 @@ from app.glossary_seed import GLOSSARY_CATEGORIES
 from app.ste_lint import explained_abbreviations, lint_fields
 from app.images import ImageError, safe_delete_image
 from app.boards import board_spec
-from app.facts_check import electrical_facts_json_schema, facts_feedback, merge_fact_updates
+from app.facts_check import electrical_facts_json_schema, fact_sanity_warnings, facts_feedback, merge_fact_updates
 from app.part_facts import (
     pin_kind,
     pin_role,
@@ -327,7 +327,8 @@ def _electrical_facts_schema() -> dict[str, Any]:
             "for MicroPython: micropython_driver (file name, e.g. ssd1306.py) and micropython_driver_url. "
             "Every value must come from the maker's official pages listed in sources; never from memory." 
             "On update tools, facts are MERGED with the stored facts: keys you do not send are kept; send a key as null to remove it. "
-            "Every write returns data_warnings naming each value that was NOT saved — fix every one."
+            "Every write returns data_warnings naming each value that was NOT saved, and fact_warnings naming saved values that "
+            "look wrong or contradict each other — check and fix every one."
         )
     )
 
@@ -340,6 +341,9 @@ def _with_facts_feedback(result: dict[str, Any], sent: Any, label: str = "") -> 
     msgs = facts_feedback(sent, saved, label)
     if msgs:
         result = {**result, "data_warnings": msgs}
+    sanity = fact_sanity_warnings(saved, label)
+    if sanity:
+        result = {**result, "fact_warnings": sanity}
     return result
 
 

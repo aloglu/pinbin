@@ -117,3 +117,18 @@ class McpWiringFeedbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class McpFactWarningTests(unittest.TestCase):
+    def test_saved_but_suspicious_values_are_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            with TestClient(create_app(_settings(Path(td)))) as client:
+                part = _call(client, "create_part", {
+                    "name": "Sensor", "category": "Sensors",
+                    "electrical_facts": {"kind": "i2c_sensor", "hazards": [], "i2c": "0x7A", "logic": "v33", "io": 5},
+                })
+                self.assertEqual(part["electrical_facts"]["i2c"], "0x7A")  # saved
+                self.assertEqual(len(part["fact_warnings"]), 2)
+                self.assertNotIn("data_warnings", part)
+                ok = _call(client, "update_part", {"part_id": part["id"], "electrical_facts": {"i2c": "0x3C", "io": 3.6}})
+                self.assertNotIn("fact_warnings", ok)
