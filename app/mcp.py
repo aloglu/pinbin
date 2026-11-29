@@ -43,6 +43,7 @@ from app.db import (
     get_part,
     get_project,
     get_shopping_item,
+    set_source_check,
     is_image_referenced,
     list_glossary,
     list_parts,
@@ -75,6 +76,7 @@ from app.glossary_concepts import (
 )
 from app.glossary_seed import GLOSSARY_CATEGORIES
 from app.ste_lint import explained_abbreviations, lint_fields
+from app.source_check import run_source_check, summary_text
 from app.images import ImageError, safe_delete_image
 from app.boards import board_spec
 from app.facts_check import electrical_facts_json_schema, fact_sanity_warnings, facts_feedback, merge_fact_updates
@@ -199,6 +201,9 @@ SERVER_INSTRUCTIONS = (
     "store offers when found, and call optimize_shopping_carts to check for consolidation opportunities or single-item straggler stores. "
     "All notes fields (notes, project_notes, why_needed) render as Markdown—write them in clean Markdown using STE. "
     f"Valid part categories: {', '.join(CATEGORIES)}. "
+    "SOURCE CHECK: after you write the facts of a part, call check_sources. Pinbin opens each source page or PDF and "
+    "reports each fact value that is NOT written there. Check each one on the maker's page, then fix it or add its key "
+    "to electrical_facts.unverified. "
     "PLAIN LANGUAGE: every write returns style_warnings for its text fields (sentence length 20 words in instructions and "
     "25 in descriptions, abbreviations without an explanation or glossary term, '-ing' words used as nouns, passive voice "
     "in instructions). Rewrite each warned text and save it again. "
@@ -582,6 +587,26 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                 "destructiveHint": False,
                 "idempotentHint": True,
                 "openWorldHint": False,
+            },
+        },
+        {
+            "name": "check_sources",
+            "description": (
+                "Open every URL in electrical_facts.sources of a part (part_id) or shopping item (item_id), read the page or "
+                "PDF datasheet, and check that each fact value is written there with its unit. Returns 'found' / 'not_found' "
+                "per fact and the pin names that are missing. Call it after you write facts. For each not_found fact: check "
+                "it on the maker's page, then fix it or add its key to electrical_facts.unverified."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {"part_id": {"type": "string"}, "item_id": {"type": "string"}},
+                "additionalProperties": False,
+            },
+            "annotations": {
+                "readOnlyHint": False,
+                "destructiveHint": False,
+                "idempotentHint": True,
+                "openWorldHint": True,
             },
         },
         {
@@ -2011,7 +2036,7 @@ async def _fetch_optional_image(settings: Settings, url: str) -> str:
         raise McpToolError(f"Could not download image from URL: {exc}") from exc
 
 
-_PART_WRITE_TOOLS = {"create_part", "update_part", "batch_update_parts"}
+_PART_WRITE_TOOLS = {"create_part", "update_part", "batch_update_parts", "check_sources"}
 _PROJECT_WRITE_TOOLS = {
     "create_project",
     "update_project",
@@ -2128,6 +2153,18 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
         compact = bool(args.get("compact", True))
         items = [_compact_part(p) if compact else _strip_internal_image_paths(p) for p in parts]
         return {"count": len(items), "parts": items}
+
+    if name == "check_sources":
+        part_id = str(args.get("part_id") or "").strip()
+        item_id = str(args.get("item_id") or "").strip()
+        if bool(part_id) == bool(item_id):
+            raise McpToolError("Give exactly one of part_id or item_id.")
+        row = get_part(settings.db_path, part_id) if part_id else get_shopping_item(settings.db_path, item_id)
+        if row is None:
+            raise McpToolError(f"Not found: {part_id or item_id}")
+        check = await run_source_check(row.get("electrical_facts") or {})
+        set_source_check(settings.db_path, "parts" if part_id else "shopping_items", part_id or item_id, check)
+        return {"id": part_id or item_id, "name": row.get("name"), "summary": summary_text(check), **check}
 
     if name == "get_part":
         part_id = str(args.get("part_id") or "").strip()

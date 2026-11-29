@@ -92,6 +92,13 @@ Each write also returns `style_warnings` for its text fields (notes, care notes,
 
 The warnings are advice only: Pinbin saves the text in all cases. The assistant rewrites each warned text and saves it again.
 
+## How Pinbin Checks Facts Against Their Sources
+
+- **Sanity rules:** Each write returns `fact_warnings` for saved values that look wrong or contradict each other. Examples: an I2C address outside 0x08-0x77, a 3.3 V part with a 5 V pin limit, or a strapping pin that is not in the pin list.
+- **Source check:** The `check_sources` tool (and the "Check the sources" button in the part panel) opens each link in `electrical_facts.sources`, as a web page or a PDF datasheet. It looks for each fact value with its unit, for example "3.3 V", "500 mAh" or "0x3C", and for each pin name as a whole word. Each fact is then "on the source page" or "not on the source page".
+- **Limits:** A value on the page can still belong to another version of the part. Facts such as yes/no values cannot be checked this way. Always compare the real part with its pinout before you connect power.
+- **Network:** The check fetches only the links in the part data, with the same protection as the product page reader: it blocks internal network addresses, checks every redirect and limits the download size.
+
 ## How the Glossary Stays Complete
 
 Each glossary term lists the data words (concepts) that it explains. For example, the term "Relay" explains `kind:relay`. A concept has a group and a value: `kind`, `hazard`, `pin_kind`, `pin_role`, `fact`, `topic` or `interface`.

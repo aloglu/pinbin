@@ -1,0 +1,131 @@
+"""Source check: each fact is looked for on its source pages, with its unit. No network: pages are sample texts."""
+from __future__ import annotations
+
+import asyncio
+import io
+import unittest
+
+from app.source_check import check_facts, facts_hash, page_text, run_source_check, summary_text
+
+PAGE = """
+XIAO ESP32C3 specifications. Input voltage: 5V (Type-C). Operating voltage 3,3 V. Charge current 380mA
+for a 3.7V battery of 1,000 mAh. Default I2C address 0x3C (or 3Dh). Pins D0 D1 D2 GND 5V 3V3 GPIO2 GPIO3.
+Interfaces: I2C, SPI, UART. Board in Arduino: XIAO_ESP32C3 from esp32 by Espressif Systems. Hold BOOT.
+Max current 1.5 A.
+"""
+
+
+def check(facts: dict) -> dict:
+    return check_facts(facts, {"https://example.test/a": PAGE})
+
+
+class MatchTests(unittest.TestCase):
+    def test_values_with_units(self) -> None:
+        got = check({
+            "vin": [3.3, 5], "io": 3.3, "charge_ma": 380, "mah": 1000, "ma": 1500, "i2c": "0x3C",
+            "interfaces": ["I2C", "SPI"], "arduino_board": "XIAO_ESP32C3", "arduino_core": "esp32 by Espressif Systems",
+            "boot_button": "BOOT", "out": {"D0": 5},
+        })["facts"]
+        self.assertEqual(set(got.values()), {"found"}, got)
+
+    def test_values_not_on_the_page(self) -> None:
+        got = check({"io": 3.6, "charge_ma": 500, "mah": 500, "i2c": "0x77", "vin": [3.0, 5], "interfaces": ["CAN"], "max_charge_ma": 250})["facts"]
+        self.assertEqual(set(got.values()), {"not_found"}, got)
+
+    def test_number_alone_is_not_enough(self) -> None:
+        # "380" is on the page with mA, so 380 V is not found; 3.7 appears only with V, so 3.7 mA is not found.
+        self.assertEqual(check({"vout": 380})["facts"], {"vout": "not_found"})
+        self.assertEqual(check({"ma": 3.7})["facts"], {"ma": "not_found"})
+        self.assertEqual(check({"io": 33})["facts"], {"io": "not_found"})  # "3,3 V" is not 33 V
+
+    def test_other_forms(self) -> None:
+        self.assertEqual(check({"i2c": "0x3D"})["facts"], {"i2c": "found"})  # "3Dh"
+        self.assertEqual(check_facts({"io": 3.3}, {"u": "power 3V3 out"})["facts"], {"io": "found"})
+        self.assertEqual(check_facts({"ma": 1000}, {"u": "up to 1 A"})["facts"], {"ma": "found"})
+        self.assertEqual(check_facts({"ma": 50}, {"u": "up to 0.05 A"})["facts"], {"ma": "not_found"})  # under 100 mA: mA only
+
+    def test_pins(self) -> None:
+        res = check({"pins": [{"label": "D0", "gpio": "GPIO2"}, {"label": "D9", "gpio": "GPIO9"}, {"label": "GND"}]})
+        self.assertEqual(res["facts"], {"pins": "not_found"})
+        self.assertEqual(res["missing_pins"], ["D9", "GPIO9"])
+        self.assertEqual(check({"pins": [{"label": "D1"}, {"label": "5V"}]})["facts"], {"pins": "found"})
+        self.assertEqual(check({"pins": [{"label": "D1"}]})["missing_pins"], [])
+        self.assertEqual(check({"pins": [{"label": "D"}]})["facts"], {"pins": "not_found"})  # whole words only
+
+    def test_not_checkable_and_empty(self) -> None:
+        self.assertEqual(check({"kind": "mcu", "protected": True, "logic": "v33", "headers": "loose", "io": None})["facts"], {})
+        self.assertEqual(check({"builtin_led": "none"})["facts"], {"builtin_led": "not_checkable"})
+        self.assertEqual(check_facts({"io": 3.3}, {"u": None}), {"facts": {}, "missing_pins": [], "read": False})
+
+
+class RunTests(unittest.TestCase):
+    def test_run_with_a_fake_fetcher(self) -> None:
+        async def fetch(url: str):
+            return (PAGE, "") if url.endswith("/ok") else (None, "Remote server returned HTTP 404")
+
+        facts = {"io": 3.3, "mah": 500, "sources": ["https://example.test/ok", "https://example.test/gone"]}
+        res = asyncio.run(run_source_check(facts, fetch))
+        self.assertEqual(res["sources"], [
+            {"url": "https://example.test/ok", "ok": True, "error": ""},
+            {"url": "https://example.test/gone", "ok": False, "error": "Remote server returned HTTP 404"},
+        ])
+        self.assertEqual(res["facts"], {"io": "found", "mah": "not_found"})
+        self.assertEqual(res["facts_hash"], facts_hash(facts))
+        self.assertIn("1 of 2 checkable facts are on the source pages. Not found: mah.", summary_text(res))
+        none = asyncio.run(run_source_check({"io": 3.3}, fetch))
+        self.assertEqual(summary_text(none), "The part data has no sources, so Pinbin cannot check its facts.")
+        unread = asyncio.run(run_source_check({"io": 3.3, "sources": ["https://example.test/gone"]}, fetch))
+        self.assertTrue(summary_text(unread).startswith("Pinbin could not read any source page."))
+
+    def test_page_text_html_and_pdf(self) -> None:
+        html = b"<html><head><script>var x='9V'</script></head><body><p>Input 5V</p></body></html>"
+        txt = page_text("text/html", html)
+        self.assertIn("Input 5V", txt)
+        self.assertNotIn("9V", txt)
+        from pypdf import PdfWriter
+
+        w = PdfWriter()
+        w.add_blank_page(width=200, height=200)
+        buf = io.BytesIO()
+        w.write(buf)
+        self.assertEqual(page_text("application/pdf", buf.getvalue()).strip(), "")  # a PDF without text is read without error
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class ToolTests(unittest.TestCase):
+    def test_mcp_tool_and_api_store_the_result(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from fastapi.testclient import TestClient
+
+        from app.main import create_app
+        from tests.test_mcp_facts import _call, _settings
+
+        async def fake(url: str):
+            return PAGE, ""
+
+        with tempfile.TemporaryDirectory() as td, mock.patch("app.source_check.fetch_source_text", fake):
+            with TestClient(create_app(_settings(Path(td)))) as client:
+                part = _call(client, "create_part", {"name": "Board", "category": "Microcontrollers", "electrical_facts": {
+                    "kind": "mcu", "hazards": [], "io": 3.3, "mah": 900, "sources": ["https://example.test/a"]}})
+                res = _call(client, "check_sources", {"part_id": part["id"]})
+                self.assertEqual(res["facts"], {"io": "found", "mah": "not_found"})
+                self.assertIn("Not found: mah.", res["summary"])
+                stored = next(p for p in client.get("/api/parts").json() if p["id"] == part["id"])
+                self.assertEqual(stored["source_check"]["facts"], {"io": "found", "mah": "not_found"})
+                self.assertFalse(stored["source_check"]["stale"])
+                _call(client, "update_part", {"part_id": part["id"], "electrical_facts": {"mah": 1000}})
+                stored = next(p for p in client.get("/api/parts").json() if p["id"] == part["id"])
+                self.assertTrue(stored["source_check"]["stale"])  # facts changed after the check
+                api = client.post(f"/api/parts/{part['id']}/check-sources").json()
+                self.assertEqual(api["facts"], {"io": "found", "mah": "found"})
+                self.assertEqual(client.post("/api/parts/nope/check-sources").status_code, 404)
+                shop = _call(client, "create_shopping_item", {"name": "Cell", "fetch_metadata": False, "electrical_facts": {"kind": "battery", "hazards": ["lipo"], "mah": 1000, "sources": ["https://example.test/a"]}})
+                self.assertEqual(_call(client, "check_sources", {"item_id": shop["id"]})["facts"], {"mah": "found"})
+                res = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "check_sources", "arguments": {}}}).json()["result"]
+                self.assertTrue(res["isError"])

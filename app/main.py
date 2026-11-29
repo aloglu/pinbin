@@ -24,6 +24,7 @@ from app.auth import CloudflareAccessMiddleware, is_allowed_guest_resource, rend
 from app.backup import BackupError, create_backup_zip_bytes, restore_backup_zip_bytes
 from app.config import CATEGORIES, Settings, load_settings
 from app.db import (
+    set_source_check,
     GUEST_COOKIE_NAME,
     add_project_item,
     add_shopping_offer,
@@ -90,6 +91,7 @@ from app.db import (
 )
 from app.glossary_concepts import concept_labels
 from app.start_project import create_blink_project, plan_blink, plan_summary
+from app.source_check import run_source_check, summary_text
 from app.glossary_seed import GLOSSARY_CATEGORIES
 from app.images import (
     ImageError,
@@ -1376,6 +1378,15 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "updated_count": len(updated),
             "parts": updated,
         }
+
+    @application.post("/api/parts/{part_id}/check-sources")
+    async def api_check_part_sources(part_id: str) -> dict[str, Any]:
+        part = get_part(settings.db_path, part_id)
+        if part is None:
+            raise HTTPException(status_code=404, detail="Part not found")
+        check = await run_source_check(part.get("electrical_facts") or {})
+        set_source_check(settings.db_path, "parts", part_id, check)
+        return {"summary": summary_text(check), **check, "stale": False}
 
     @application.patch("/api/parts/{part_id}")
     async def api_patch_part(part_id: str, payload: PartPatch) -> dict[str, Any]:

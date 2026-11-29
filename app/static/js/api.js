@@ -26,6 +26,7 @@ export const api = {
   getConfig: () => request('/api/config'),
   getBootstrap: () => request('/api/bootstrap'),
   getStartPlan: () => request('/api/start/blink'),
+  checkPartSources: (id) => request(`/api/parts/${encodeURIComponent(id)}/check-sources`, { method: 'POST' }),
   createStartProject: () => request('/api/start/blink', { method: 'POST' }),
   getStats: () => request('/api/stats'),
   patchSettings: (patch) => request('/api/settings', jsonOpts('PATCH', patch)),

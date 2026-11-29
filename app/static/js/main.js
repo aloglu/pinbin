@@ -1257,6 +1257,20 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
+  const srcBtn = tgt.closest('[data-check-sources]');
+  if (srcBtn) {
+    srcBtn.disabled = true;
+    srcBtn.textContent = 'Checking the sources…';
+    api
+      .checkPartSources(srcBtn.dataset.checkSources)
+      .then((res) => {
+        toast(res.summary || 'Source check done.');
+        return loadAllData();
+      })
+      .catch((err) => toast(`Source check failed: ${err.message || err}`))
+      .finally(() => render());
+    return;
+  }
   if (tgt.closest('[data-start-create]')) {
     createStartProject(render, loadAllData, (path) => navigate(path));
     return;

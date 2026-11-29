@@ -58,14 +58,15 @@ async function assertNoSqueezedText(cdp, contextLabel, rootSelector = 'body') {
     if (!root) return out;
     for (const el of root.querySelectorAll('*')) {
       const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
-      if (own.split(/\\s+/).length < 5) continue;
+      const words = own.split(/\\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
+      if (words < 5) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden') continue;
       const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
       const lines = Math.round(r.height / lh);
-      const wordsPerLine = own.split(/\\s+/).length / Math.max(1, lines);
+      const wordsPerLine = words / Math.max(1, lines);
       if (lines >= 4 && wordsPerLine < 1.6) out.push({ tag: el.tagName, cls: String(el.className), width: Math.round(r.width), text: own.slice(0, 60) });
     }
     return out;
@@ -154,6 +155,16 @@ async function runProfileSuite(cdp, profile, errors) {
   );
   assert.ok(panel.noteText.includes('not verified'), `[${profile.name}] Part without sources should show the "not verified" note`);
   assert.ok(panel.noteFillsWidth, `[${profile.name}] The "not verified" note must use the full width of its section`);
+  // The board panel offers the source check (its facts have a source); the browser test never fetches real pages.
+  const srcLine = await cdp.evaluate(`
+    const card = [...document.querySelectorAll('main [data-sel^="part:"]')].find((c) => c.textContent.includes('Fixture board'));
+    card.click();
+    await new Promise((r) => setTimeout(r, 200));
+    const box = document.querySelector('.insp .src-check');
+    return box ? { text: box.textContent, button: Boolean(box.querySelector('[data-check-sources]')) } : null;
+  `);
+  assert.ok(srcLine && srcLine.text.includes('Pinbin has not checked the source pages yet.') && srcLine.button,
+    `[${profile.name}] The part panel should offer the source check, got ${JSON.stringify(srcLine)}`);
   await assertNoSqueezedText(cdp, `${profile.name}/part panel`, '.insp');
 
   // 3. Projects card grid

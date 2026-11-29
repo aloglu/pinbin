@@ -1,0 +1,190 @@
+"""Source check: is each fact of a part really written on its source pages?
+
+Pinbin opens each URL in electrical_facts.sources (web page or PDF datasheet), reads the text, and looks for each
+value with its unit, for example "3.3 V", "500 mAh", "0x3C", or a pin label as a whole word.
+
+Result per fact: "found", "not_found" or "not_checkable" (for example a yes/no fact, or a fact that Pinbin derives).
+"found" only means that the value is on the page. It does not prove that the value belongs to this exact part:
+the user still compares the real part with its pinout before power is connected.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import io
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
+
+MAX_SOURCE_BYTES = 15 * 1024 * 1024
+MAX_PDF_PAGES = 80
+
+VOLT_KEYS = ("io", "vout")
+CURRENT_KEYS = ("ma", "reg_ma", "charge_ma", "max_charge_ma")
+TEXT_KEYS = ("arduino_board", "arduino_core", "boot_button", "arduino_library", "arduino_header", "micropython_driver")
+NOT_CHECKABLE = {
+    "kind", "hazards", "sources", "unverified", "logic", "protected", "power_path", "color", "wokwi_part", "glyph",
+    "wokwi_board", "pin_prefix", "languages", "wire_begin_pins", "spi_begin_pins", "mpy_adc_read", "adc_bits", "usb",
+    "headers", "header_spacing", "upload_mode", "micropython_install", "pairs", "power", "arduino_core_url",
+    "micropython_url", "micropython_driver_url",
+}
+
+
+def facts_hash(facts: dict[str, Any] | None) -> str:
+    return hashlib.sha1(json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _num_pattern(v: float) -> str:
+    """A number as it can appear on a page: 3.3 / 3,3 ; 5 / 5.0 ; 1000 / 1,000 / 1 000."""
+    if float(v).is_integer():
+        n = str(int(v))
+        if len(n) > 3:
+            n = n[:-3] + r"[,. ]?" + n[-3:]
+        return rf"{n}(?:[.,]0+)?"
+    whole, frac = f"{v:g}".split(".")
+    return rf"{whole}[.,]{frac}"
+
+
+def _has(corpus: str, pattern: str) -> bool:
+    return re.search(pattern, corpus, re.IGNORECASE) is not None
+
+
+def _volt(corpus: str, v: float) -> bool:
+    n = _num_pattern(v)
+    alt = ""
+    if not float(v).is_integer():
+        whole, frac = f"{v:g}".split(".")
+        alt = rf"|(?<![\w.]){whole}v{frac}(?!\d)"  # "3V3"
+    return _has(corpus, rf"(?<![\d.,]){n}\s*(?:v\b|volt){alt}")
+
+
+def _milliamp(corpus: str, v: float) -> bool:
+    if _has(corpus, rf"(?<![\d.,]){_num_pattern(v)}\s*(?:ma\b|milliamp)"):
+        return True
+    return v >= 100 and _has(corpus, rf"(?<![\d.,]){_num_pattern(v / 1000)}\s*a\b")
+
+
+def _word(corpus: str, token: str) -> bool:
+    return _has(corpus, rf"(?<![\w]){re.escape(token)}(?![\w])")
+
+
+def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str, Any]:
+    """Compare facts with the text of their sources. texts: {url: page text, or None if Pinbin could not read it}."""
+    corpus = " ".join(t for t in texts.values() if t)
+    corpus = re.sub(r"\s+", " ", corpus)
+    out: dict[str, str] = {}
+    missing_pins: list[str] = []
+    if not corpus:
+        return {"facts": {}, "missing_pins": [], "read": False}
+    for key, val in facts.items():
+        if key in NOT_CHECKABLE or val in (None, "", [], {}):
+            continue
+        ok: bool | None = None
+        if key == "vin" and isinstance(val, list) and len(val) == 2:
+            ok = _volt(corpus, val[0]) and _volt(corpus, val[1])
+        elif key in VOLT_KEYS and isinstance(val, (int, float)):
+            ok = _volt(corpus, val)
+        elif key in CURRENT_KEYS and isinstance(val, (int, float)):
+            ok = _milliamp(corpus, val)
+        elif key == "mah" and isinstance(val, (int, float)):
+            ok = _has(corpus, rf"(?<![\d.,]){_num_pattern(val)}\s*mah\b")
+        elif key == "i2c" and isinstance(val, str):
+            hexd = val[2:].lstrip("0") or "0"
+            ok = _has(corpus, rf"0x0*{hexd}\b") or _has(corpus, rf"(?<![\w]){hexd}h\b")
+        elif key in TEXT_KEYS and isinstance(val, str):
+            ok = _has(corpus, re.escape(val))
+        elif key == "interfaces" and isinstance(val, list):
+            ok = all(_word(corpus, str(i)) for i in val)
+        elif key in ("strap", "wake") and isinstance(val, list):
+            ok = all(_word(corpus, str(i)) for i in val)
+        elif key == "out" and isinstance(val, dict):
+            ok = all(_word(corpus, str(pin)) and _volt(corpus, v) for pin, v in val.items())
+        elif key in ("i2c_default", "spi_default") and isinstance(val, dict):
+            ok = all(_word(corpus, str(v)) for v in val.values())
+        elif key == "builtin_led" and isinstance(val, str):
+            ok = None if val.lower() == "none" else _word(corpus, val)
+        elif key == "pins" and isinstance(val, list):
+            for p in val:
+                if not isinstance(p, dict):
+                    continue
+                for tok in (p.get("label"), p.get("gpio")):
+                    if tok and not _word(corpus, str(tok)) and str(tok) not in missing_pins:
+                        missing_pins.append(str(tok))
+            ok = not missing_pins
+        out[key] = "not_checkable" if ok is None else ("found" if ok else "not_found")
+    return {"facts": out, "missing_pins": missing_pins, "read": True}
+
+
+def page_text(content_type: str, body: bytes) -> str:
+    """Readable text of a web page or a PDF file."""
+    if content_type == "application/pdf" or body[:5] == b"%PDF-":
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(body))
+        return " ".join((page.extract_text() or "") for page in reader.pages[:MAX_PDF_PAGES])
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(body, "html.parser")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+    return soup.get_text(" ")
+
+
+async def fetch_source_text(url: str) -> tuple[str | None, str]:
+    """(text, error). Uses the SSRF-safe fetcher of app/scraper.py."""
+    import httpx
+
+    from app.scraper import REQUEST_TIMEOUT_SEC, USER_AGENT, ScrapeError, _safe_fetch_bytes
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(REQUEST_TIMEOUT_SEC, connect=REQUEST_TIMEOUT_SEC),
+            follow_redirects=False,
+            headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf,*/*;q=0.8"},
+            trust_env=False,
+        ) as client:
+            _final, ctype, body = await _safe_fetch_bytes(client, url, MAX_SOURCE_BYTES)
+        text = await asyncio.to_thread(page_text, ctype, body)
+        return (text, "") if text.strip() else (None, "The page has no readable text.")
+    except ScrapeError as exc:
+        return None, str(exc)
+    except Exception as exc:  # a broken PDF or page must not stop the check of the other sources
+        return None, f"Could not read the page ({exc.__class__.__name__})."
+
+
+async def run_source_check(
+    facts: dict[str, Any], fetch: Callable[[str], Awaitable[tuple[str | None, str]]] | None = None
+) -> dict[str, Any]:
+    """Fetch every source and check the facts. `fetch` (or this module's fetch_source_text) can be replaced in tests."""
+    fetch = fetch or globals()["fetch_source_text"]
+    sources = [s for s in (facts.get("sources") or []) if isinstance(s, str)][:5]
+    texts: dict[str, str | None] = {}
+    results = []
+    for url in sources:
+        text, err = await fetch(url)
+        texts[url] = text
+        results.append({"url": url, "ok": text is not None, "error": err})
+    check = check_facts(facts, texts) if sources else {"facts": {}, "missing_pins": [], "read": False}
+    return {
+        "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "facts_hash": facts_hash(facts),
+        "sources": results,
+        **check,
+    }
+
+
+def summary_text(check: dict[str, Any]) -> str:
+    """One plain sentence for the assistant and the user."""
+    if not check.get("sources"):
+        return "The part data has no sources, so Pinbin cannot check its facts."
+    if not check.get("read"):
+        return "Pinbin could not read any source page. Check that each link opens the maker's page or datasheet."
+    found = [k for k, v in check["facts"].items() if v == "found"]
+    missing = [k for k, v in check["facts"].items() if v == "not_found"]
+    text = f"{len(found)} of {len(found) + len(missing)} checkable facts are on the source pages."
+    if missing:
+        text += f" Not found: {', '.join(missing)}. Check each one on the maker's page, then fix it or add it to electrical_facts.unverified."
+    if check.get("missing_pins"):
+        text += f" Pin names not on the pages: {', '.join(check['missing_pins'][:12])}."
+    return text

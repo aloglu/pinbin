@@ -320,6 +320,7 @@ def init_db(settings: Settings) -> None:
                     ("electrical_facts", "TEXT DEFAULT '{}'"),
                     ("care_notes", "TEXT DEFAULT '[]'"),
                     ("pinout_svg", "TEXT DEFAULT ''"),
+                    ("source_check", "TEXT DEFAULT ''"),
                 ],
             )
             _ensure_cols(
@@ -334,6 +335,7 @@ def init_db(settings: Settings) -> None:
                     ("status", "TEXT NOT NULL DEFAULT 'order'"),
                     ("electrical_facts", "TEXT DEFAULT '{}'"),
                     ("care_notes", "TEXT DEFAULT '[]'"),
+                    ("source_check", "TEXT DEFAULT ''"),
                 ],
             )
             _ensure_cols(
@@ -946,7 +948,31 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         d["related_ids"] = _normalize_string_list(d["related_ids"])
     if "concepts" in d:
         d["concepts"] = _normalize_concepts_json(d["concepts"])
+    if "source_check" in d:
+        d["source_check"] = _source_check_view(d.get("source_check"), d.get("electrical_facts"))
     return d
+
+
+def _source_check_view(raw: Any, facts: Any) -> dict[str, Any] | None:
+    """The stored source check, with `stale` = the facts changed after the check."""
+    try:
+        data = json.loads(raw) if isinstance(raw, str) and raw else None
+    except (TypeError, ValueError):
+        data = None
+    if not isinstance(data, dict):
+        return None
+    from app.source_check import facts_hash
+
+    return {**data, "stale": data.get("facts_hash") != facts_hash(facts if isinstance(facts, dict) else {})}
+
+
+def set_source_check(db_path: Path, table: str, row_id: str, check: dict[str, Any]) -> bool:
+    if table not in ("parts", "shopping_items"):
+        raise ValueError("unknown table")
+    with db_lock:
+        with get_connection(db_path) as conn:
+            cur = conn.execute(f"UPDATE {table} SET source_check = ? WHERE id = ?", (json.dumps(check), row_id))
+            return cur.rowcount > 0
 
 
 def _normalize_concepts_json(raw: Any) -> list[str]:

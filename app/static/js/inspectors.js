@@ -57,6 +57,51 @@ export function closePanel(renderFn) {
   closeTimer = setTimeout(done, 400);
 }
 
+/** Result of the source check for one fact (only when the check is newer than the facts). */
+function sourceMark(check, key) {
+  if (!key || !check || check.stale) return '';
+  const st = (check.facts || {})[key];
+  if (st === 'found') return '<span class="src-ok">on the source page</span>';
+  if (st === 'not_found') return '<span class="unv">not on the source page</span>';
+  return '';
+}
+
+// Plain names of the checked facts (the user never sees program field names).
+const FACT_NAMES = {
+  vin: 'supply voltage', io: 'pin voltage limit', vout: 'output voltage', i2c: 'I2C address', ma: 'current draw',
+  reg_ma: '3.3 V regulator limit', mah: 'capacity', charge_ma: 'charge current', max_charge_ma: 'maximum charge current',
+  pins: 'pin names', interfaces: 'interfaces', out: 'signal output voltage', strap: 'strapping pins', wake: 'wake pins',
+  i2c_default: 'default I2C pins', spi_default: 'default SPI pins', builtin_led: 'built-in LED pin',
+  arduino_board: 'Arduino board name', arduino_core: 'board package', boot_button: 'boot button',
+  arduino_library: 'Arduino library', arduino_header: 'library file', micropython_driver: 'MicroPython driver file',
+};
+
+/** The source check summary and its button. */
+function sourceCheckLine(p, f, guest) {
+  const srcs = Array.isArray(f.sources) ? f.sources : [];
+  if (!srcs.length) return '';
+  const c = p.source_check;
+  let text = 'Pinbin has not checked the source pages yet.';
+  if (c && c.stale) text = 'The facts changed after the last source check.';
+  else if (c && !c.read) text = 'Pinbin could not read the source pages.';
+  else if (c) {
+    const vals = Object.values(c.facts || {});
+    const found = vals.filter((v) => v === 'found').length;
+    const missing = vals.filter((v) => v === 'not_found').length;
+    const missingNames = Object.entries(c.facts || {})
+      .filter(([, v]) => v === 'not_found')
+      .map(([k]) => FACT_NAMES[k] || k);
+    text = `${found} of ${found + missing} checked facts are on the source pages.${
+      missingNames.length ? ` Not on the pages: ${missingNames.join(', ')}.` : ''
+    }${
+      (c.missing_pins || []).length ? ` Pin names not found: ${(c.missing_pins || []).slice(0, 8).join(', ')}.` : ''
+    } A fact on the page can still belong to another version of the part: compare your real part.`;
+  }
+  return `<div class="src-check"><p class="faint">${esc(text)}</p>${
+    guest ? '' : `<button type="button" class="btn" data-check-sources="${esc(p.id)}">${c ? 'Check the sources again' : 'Check the sources'}</button>`
+  }</div>`;
+}
+
 /** Where this part's facts came from, in one line (or a clear "not verified" note). */
 function factsSourceLine(f) {
   const hasValues = Object.keys(f).some((k) => !['kind', 'hazards', 'sources', 'unverified', 'color', 'wokwi_part', 'glyph'].includes(k));
@@ -219,10 +264,11 @@ export function renderPartInspector(id) {
           ([k, v, key]) =>
             `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b>${
               key && (f.unverified || []).includes(key) ? '<span class="unv">not verified</span>' : ''
-            }</div>`
+            }${sourceMark(p.source_check, key)}</div>`
         )
         .join('')}</div>
       ${factsSourceLine(f)}
+      ${sourceCheckLine(p, f, guest)}
     </div>
 
     ${
