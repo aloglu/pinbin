@@ -78,7 +78,7 @@ test('wire step text for each phase', () => {
   assert.equal(G.describeWireStep(p, { kind: 'gnd', autoAction: 'Custom.', conns: [] }).action, 'Custom.');
   const rail = G.describeWireStep(p, { kind: 'v33', rail: 3.3, conns: [['U1', '3V3'], ['D1', 'A']] });
   assert.ok(rail.action.includes('3.3 V power wire while USB and battery power are still OFF'));
-  assert.ok(tipText(rail).includes('Never touch a power rail wire to a GND pin'));
+  assert.ok(tipText(rail).includes('Never let a power wire touch a GND pin'));
   assert.ok(G.describeWireStep(p, { kind: 'v5', conns: [] }).action.includes('5 V power wire'));
   assert.ok(G.describeWireStep(p, { kind: 'bat', conns: [['BT', '+']] }).action.includes('BEFORE connecting this power or battery wire'));
   assert.ok(G.describeWireStep(p, { kind: 'sig', conns: [] }).action.includes('while USB and battery power are OFF'));
@@ -133,7 +133,7 @@ test('part tips: button, LED direction, backlight, inductive loads', () => {
 test('pre-power reminders follow the hazards in the part data', () => {
   const titles = (parts, items, tags = []) => G.buildOutOfScopeReminders(proj(parts, items, [], { tags })).map((r) => r.title);
   const base = titles([led], [it('D1', led)]);
-  assert.ok(base.includes('Check for short circuits before turning power on'));
+  assert.ok(base.includes('Check for short circuits before you turn on power'));
   assert.ok(base.includes('Protect boards from static electricity'));
   assert.ok(!base.some((t) => t.includes('Li-Po')));
 
@@ -196,7 +196,7 @@ test('a plain signal wire has no extra tips', () => {
   const p = proj([m, mod], [it('U1', m, 'mcu'), it('M', mod)]);
   assert.deepEqual(G.describeWireStep(p, { kind: 'sig', conns: [['U1', 'D2'], ['M', 'IN']] }).tips, []);
   assert.deepEqual(G.describeWireStep(p, { kind: 'gnd', conns: [['U1', 'GND'], ['M', 'GND']] }).tips, []);
-  assert.deepEqual(tipKeys(G.describeWireStep(p, { kind: 'v5', conns: [['U1', '5V'], ['M', 'VCC']] })), ['info:Never touch a power rail wire to a GND pin or to a different voltage rail (such as 5 V into a 3']);
+  assert.deepEqual(tipKeys(G.describeWireStep(p, { kind: 'v5', conns: [['U1', '5V'], ['M', 'VCC']] })), ['info:Never let a power wire touch a GND pin or another voltage rail']);
   assert.deepEqual(G.describeWireStep(p, { kind: 'bat', conns: [['U1', 'BAT'], ['M', 'VCC']] }).tips, []);
 });
 
@@ -258,7 +258,7 @@ test('exact reminder list for a simple project', () => {
   const led2 = part('led2', { kind: 'led' });
   const titles = G.buildOutOfScopeReminders(proj([led2], [it('D1', led2)], [], { tags: ['desk'] })).map((r) => r.title);
   assert.deepEqual(titles, [
-    'Check for short circuits before turning power on',
+    'Check for short circuits before you turn on power',
     'Test one part at a time and watch for heat',
     'Protect boards from static electricity',
   ]);

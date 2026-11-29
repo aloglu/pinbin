@@ -217,7 +217,7 @@ withMax.items[1].electrical_facts.max_charge_ma = 250; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'danger'), 'Above max_charge_ma: danger');
 assert.ok(xiaoRules.some((r) => r.id === 'r-lipo-pcm' && r.sev === 'ok'), 'Protected battery should pass PCM rule');
 assert.ok(
-  xiaoRules.some((r) => r.id === 'r-lipo-path' && r.sev === 'ok' && r.b.includes('Power Switch') && r.b.includes('turn it ON')),
+  xiaoRules.some((r) => r.id === 'r-lipo-path' && r.sev === 'ok' && r.b.includes('Power Switch') && r.b.includes('Turn it ON')),
   'Power-path board with series switch must explain switch ON to run/charge'
 );
 assert.ok(xiaoRules.some((r) => r.id === 'r-wake-n_btn' && r.sev === 'ok'), 'XIAO silkscreen D1 must resolve to GPIO3 wake pin');

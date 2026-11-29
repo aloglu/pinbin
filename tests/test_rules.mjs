@@ -292,7 +292,7 @@ test('USB and battery power path, with a series switch', () => {
   assert.ok(has(lipoProject({ protected: true }, { power_path: false }), 'r-lipo-path', 'danger'));
   assert.ok(has(lipoProject({ protected: true }, {}), 'r-lipo-path', 'check'));
   const ok = lipoProject({ protected: true }, { power_path: true }, true);
-  assert.ok(ok.some((w) => w.id === 'r-lipo-path' && w.sev === 'ok' && w.b.includes('Switch is wired in series')));
+  assert.ok(ok.some((w) => w.id === 'r-lipo-path' && w.sev === 'ok' && w.b.includes('Switch is in series')));
   const noSw = lipoProject({ protected: true }, { power_path: true });
   assert.ok(noSw.some((w) => w.id === 'r-lipo-path' && w.b.includes('You can plug in USB')));
 });
@@ -659,7 +659,7 @@ test('series switch on the battery wire', () => {
   const sw = part('sw', { kind: 'switch' }, { name: 'Slide' });
   const led = part('led', { kind: 'led' }, { name: 'Lamp' });
   const run = (conns) => pick(R.runProjectRules(setup([b, cell, chg, sw, led], [item('U1', b, 'mcu'), item('BT', cell, 'power'), item('CH', chg, 'power'), item('SW', sw), item('L', led)], [{ id: 'bn', kind: 'bat', conns }])), 'r-lipo-path').b;
-  assert.ok(run([['BT', '+'], ['L', 'A'], ['SW', '1'], ['CH', 'B+']]).startsWith('Slide is wired in series'));
+  assert.ok(run([['BT', '+'], ['L', 'A'], ['SW', '1'], ['CH', 'B+']]).startsWith('Slide is in series'));
   assert.equal(run([['BT', '+'], ['L', 'A'], ['CH', 'B+'], ['ZZ', '1']]), 'You can plug in USB while the battery is connected.');
 });
 

@@ -76,6 +76,17 @@ Pinbin's code holds **no facts about boards or parts**. All facts live in each p
 
 To fill a board, ask your assistant, for example: *"Add the official pin list for my XIAO ESP32-C3 to Pinbin, with the source page."*
 
+## How Pinbin Keeps the Text Plain
+
+Each write also returns `style_warnings` for its text fields (notes, care notes, checks and similar). Pinbin checks the main ASD-STE100 rules that a program can find:
+
+- A sentence has at most 20 words in an instruction and 25 words in a description.
+- Each abbreviation has an explanation, a glossary term, or is a common unit such as V or mA.
+- Words that end in "-ing" are not used as nouns ("before you connect", not "before connecting").
+- Instructions use the active voice ("connect the wire", not "the wire is connected").
+
+The warnings are advice only: Pinbin saves the text in all cases. The assistant rewrites each warned text and saves it again.
+
 ## How the Glossary Stays Complete
 
 Each glossary term lists the data words (concepts) that it explains. For example, the term "Relay" explains `kind:relay`. A concept has a group and a value: `kind`, `hazard`, `pin_kind`, `pin_role`, `fact`, `topic` or `interface`.

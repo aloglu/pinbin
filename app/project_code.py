@@ -511,7 +511,7 @@ def analyze_project_code(
                 "severity": "danger",
                 "code": "unsupported_language",
                 "title": f"The data for {board_name} does not list {'MicroPython' if lang == 'micropython' else 'Arduino C++'}",
-                "body": "Switch this project's language to one that the board data lists, or ask your assistant to check the board's official page.",
+                "body": "Switch this project to a language that the board data lists. Or ask your assistant to check the board's official page.",
                 "line": None,
                 "pin": "",
                 "net_id": "",

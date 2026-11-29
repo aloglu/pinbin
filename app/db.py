@@ -571,13 +571,15 @@ def _seed_glossary_if_empty(conn: sqlite3.Connection) -> None:
     now = utc_now_iso()
     # Fix wrong starter text from older versions, only where nobody has edited it.
     for term_id, fields in GLOSSARY_CORRECTIONS.items():
-        for field, (old_text, new_text) in fields.items():
+        for field, versions in fields.items():
             if field not in ("summary", "rule_of_thumb"):
                 continue
-            conn.execute(
-                f"UPDATE glossary SET {field} = ?, updated_at = ? WHERE id = ? AND {field} = ?",
-                (new_text, now, term_id, old_text),
-            )
+            *old_texts, new_text = versions
+            for old_text in old_texts:
+                conn.execute(
+                    f"UPDATE glossary SET {field} = ?, updated_at = ? WHERE id = ? AND {field} = ?",
+                    (new_text, now, term_id, old_text),
+                )
     defaults_by_term = default_concepts_by_term()
     for item in GLOSSARY_SEED:
         meta = GLOSSARY_META.get(item["id"], {})

@@ -405,7 +405,7 @@ export function runProjectRules(proj) {
           sev: 'check',
           on: { nets: [n.id] },
           t: `${esc(straps.join(' and '))} ${straps.length > 1 ? 'are strapping pins' : 'is a strapping pin'}.`,
-          b: 'At power-on, the board reads this pin to choose how to start. If the connected part holds the pin HIGH or LOW at that moment, the board may not start or may not accept new code. If that happens, disconnect this wire, power the board again, and check the required level in the board pinout.',
+          b: 'At power-on, the board reads this pin to choose how to start. If the connected part holds the pin HIGH or LOW then, the board may not start or accept new code. If that happens, disconnect this wire, power the board again, and check the required level in the board pinout.',
         });
       }
 
@@ -558,7 +558,7 @@ export function runProjectRules(proj) {
         sev: 'danger',
         on: batOn,
         t: `${esc(bat.displayName)} has no built-in protection circuit (PCM).`,
-        b: 'Unprotected Li-Po cells can be damaged or catch fire if shorted or drained too low. Add a protected charger/BMS or switch to a protected cell.',
+        b: 'A short circuit or a very low charge can damage an unprotected Li-Po cell or set it on fire. Add a protected charger/BMS or switch to a protected cell.',
       });
     } else {
       add({
@@ -584,7 +584,7 @@ export function runProjectRules(proj) {
           on: batOn,
           t: `The data says ${esc(chg.displayName)} switches between USB and battery power by itself.`,
           b: seriesSwitch
-            ? `${esc(seriesSwitch.displayName)} is wired in series on the battery line: keep it OFF while wiring, and turn it ON to run on battery or charge over USB.`
+            ? `${esc(seriesSwitch.displayName)} is in series on the battery wire. Keep it OFF while you wire. Turn it ON to run on the battery or to charge over USB.`
             : 'You can plug in USB while the battery is connected.',
         });
       } else if (cf.power_path === false) {
@@ -601,7 +601,7 @@ export function runProjectRules(proj) {
           sev: 'check',
           on: batOn,
           t: `Verify whether ${esc(chg.displayName)} isolates USB power from ${esc(bat.displayName)}.`,
-          b: 'Check the datasheet before you plug in USB while the battery is connected. Then ask your assistant to add the answer to the part data.',
+          b: 'Check the datasheet before you plug in USB while the battery is in the circuit. Then ask your assistant to add the answer to the part data.',
         });
       }
     }

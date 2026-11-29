@@ -32,7 +32,7 @@ export const BUILD_PHASES = [
     num: 1,
     short: 'Prep',
     title: 'Before you start (Power OFF)',
-    desc: 'Unplug power and clear your desk before touching any wires.',
+    desc: 'Unplug power and clear your desk before you touch any wires.',
   },
   {
     key: 'ground',
@@ -60,14 +60,14 @@ export const BUILD_PHASES = [
     num: 5,
     short: 'Checks',
     title: 'Before you power on',
-    desc: 'Review safety warnings, polarity, and short-circuit checks before turning power on.',
+    desc: 'Review the safety warnings, polarity and short-circuit checks before you turn on power.',
   },
   {
     key: 'power',
     num: 6,
     short: 'Power',
     title: 'Connect power / battery LAST',
-    desc: 'Only after finishing Phases 1 to 5, connect the battery or USB cable and watch for heat.',
+    desc: 'Connect the battery or USB cable only after you finish Phases 1 to 5. Then watch for heat.',
   },
 ];
 
@@ -489,8 +489,8 @@ function renderIncompleteGuard(proj, guide, b, activePhase) {
     blocker.key === 'prep'
       ? `<b>Stop — complete Phase 1 (${esc(blocker.short)}) first.</b> Confirm USB and battery power are unplugged before wiring or moving on.`
       : activePhase === 'power'
-      ? `<b>Stop — complete Phase ${blocker.num} (${esc(blocker.short)}) first.</b> Finish all ground, signal, power rail, and safety checks before connecting power or a battery.`
-      : `<b>Complete Phase ${blocker.num} (${esc(blocker.short)}) first.</b> Finish earlier phases in order before moving on with the build.`;
+      ? `<b>Stop — complete Phase ${blocker.num} (${esc(blocker.short)}) first.</b> Finish all ground, signal, power rail and safety checks before you connect power or a battery.`
+      : `<b>Complete Phase ${blocker.num} (${esc(blocker.short)}) first.</b> Finish the earlier phases in order before you continue.`;
 
   return `<div class="bstop-guard ${isDanger ? 'danger' : 'caution'}">
       <div class="bstop-guard-txt">
@@ -576,7 +576,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
       : '';
 
     const remindersHtml = `<div class="bcheck-group">
-        <span class="k">Physical &amp; safety checks before turning power on</span>
+        <span class="k">Physical &amp; safety checks before you turn on power</span>
         <div class="brem-list">
           ${guide.reminders
             .map(
@@ -611,7 +611,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
           <ol class="bprep-cards">
             <li class="bprep-item"><span class="bprep-num">1</span><span>Plug the USB cable into your microcontroller board to supply power.</span></li>
             <li class="bprep-item"><span class="bprep-num">2</span><span>Look for a power LED (some boards have none, or turn it off on battery power). Hold a finger near, not on, each chip for a few seconds to feel for heat. Unplug at once if any chip, wire or battery gets warm or smells hot.</span></li>
-            <li class="bprep-item"><span class="bprep-num">3</span><span>Open the <b>Code</b> tab to review or simulate your program before uploading.</span></li>
+            <li class="bprep-item"><span class="bprep-num">3</span><span>Open the <b>Code</b> tab to review or simulate your program before you upload it.</span></li>
           </ol>
           ${
             guest

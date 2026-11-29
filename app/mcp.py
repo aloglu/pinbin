@@ -74,6 +74,7 @@ from app.glossary_concepts import (
     normalize_concepts,
 )
 from app.glossary_seed import GLOSSARY_CATEGORIES
+from app.ste_lint import explained_abbreviations, lint_fields
 from app.images import ImageError, safe_delete_image
 from app.boards import board_spec
 from app.facts_check import electrical_facts_json_schema, facts_feedback, merge_fact_updates
@@ -198,6 +199,9 @@ SERVER_INSTRUCTIONS = (
     "store offers when found, and call optimize_shopping_carts to check for consolidation opportunities or single-item straggler stores. "
     "All notes fields (notes, project_notes, why_needed) render as Markdown—write them in clean Markdown using STE. "
     f"Valid part categories: {', '.join(CATEGORIES)}. "
+    "PLAIN LANGUAGE: every write returns style_warnings for its text fields (sentence length 20 words in instructions and "
+    "25 in descriptions, abbreviations without an explanation or glossary term, '-ing' words used as nouns, passive voice "
+    "in instructions). Rewrite each warned text and save it again. "
     "GLOSSARY IS A LIVE DOCUMENT: each glossary term lists the Pinbin data concepts it explains (concepts, for example "
     "'kind:relay', 'hazard:lipo', 'pin_role:i2c_sda', 'topic:shorts'). Part, shopping and project writes return glossary_gaps: "
     "each concept that the data uses but no term explains. For each gap, add the concept to a fitting term "
@@ -443,6 +447,16 @@ def _wiring_feedback(nets: list[Any]) -> list[str]:
         if kind and kind not in NET_KINDS:
             msgs.append(f"Net {label!r}: kind {kind!r} is not valid, so 'sig' was saved. Use one of {', '.join(NET_KINDS)}.")
     return msgs
+
+
+def _attach_style_warnings(settings: Settings, name: str, args: dict[str, Any], result: Any) -> Any:
+    """Add `style_warnings`: plain-language (STE) advice for the text fields that a write sent. Advice only."""
+    if name not in _ALL_WRITE_TOOLS or name in _DELETE_TOOLS or not isinstance(result, dict):
+        return result
+    warnings = lint_fields(args, explained_abbreviations(list_glossary(settings.db_path)))
+    if warnings:
+        result = {**result, "style_warnings": warnings[:40]}
+    return result
 
 
 def _care_notes_schema() -> dict[str, Any]:
@@ -2887,6 +2901,7 @@ async def _handle_single_rpc(settings: Settings, msg: Any) -> dict[str, Any] | N
         try:
             result = await _execute_tool(settings, tool_name, tool_args)
             result = _attach_glossary_gaps(settings, tool_name, tool_args, result)
+            result = _attach_style_warnings(settings, tool_name, tool_args, result)
             return _jsonrpc_result(
                 req_id,
                 {

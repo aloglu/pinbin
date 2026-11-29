@@ -63,7 +63,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "id": "polarity",
         "term": "Polarity (+ / −)",
         "category": "Electricity & Power",
-        "summary": "The required direction of current flow for a part. Polarized parts (LEDs, ICs, sensors) work in only one orientation.",
+        "summary": "The direction in which current must flow through a part. Parts with polarity, for example LEDs, chips and many sensors, work only one way round.",
         "rule_of_thumb": "Check VCC (+) and GND (−) twice before you apply power. Reversed power can destroy many parts, for example sensors such as the LM35.",
         "keywords": "polarity,polarized,non-polarized,vcc,gnd,led,lm35,oled",
     },
@@ -95,8 +95,8 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "id": "usb-c-pd",
         "term": "USB-C PD (Power Delivery)",
         "category": "Electricity & Power",
-        "summary": "A USB-C charging standard in which the charger and the device agree on a higher voltage (the standard steps are 9 V, 15 V and 20 V) for high-power devices such as smart soldering irons.",
-        "rule_of_thumb": "Use a PD charger that supplies the voltage and power your device needs. Above 3 A (more than 60 W), the USB-C cable must be E-marked; check the device's page for its exact needs.",
+        "summary": "A USB-C charging standard (Power Delivery). The charger and the device agree on a higher voltage, for example 9 V, 15 V or 20 V, for devices that need more power.",
+        "rule_of_thumb": "Use a PD charger that supplies the voltage and power that your device needs. Above 3 A (more than 60 W), use a USB-C cable with an E-marker chip. Check the device's page for its exact needs.",
         "keywords": "usb-c,pd,fnirsi,hs-02a,100w",
     },
     # --- Circuit Basics ---
@@ -128,8 +128,8 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "id": "current-limiting-resistor",
         "term": "Current-Limiting Resistor",
         "category": "Circuit Basics",
-        "summary": "A resistor placed in series with an LED or display segment to stop excess current from burning out the diode.",
-        "rule_of_thumb": "Always put a resistor in series with a bare LED. The value depends on the supply voltage and the LED: work it out with the LED resistor calculator on the Bench.",
+        "summary": "A resistor in series with an LED or a display segment. It limits the current, so the LED does not burn out.",
+        "rule_of_thumb": "Always put a resistor in series with a bare LED. The value depends on the supply voltage and the LED. Use the LED resistor calculator on the Bench to find it.",
         "keywords": "current-limiting,220ω,led,5611ah,5641ah,dot matrix",
     },
     {
@@ -145,7 +145,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Anode vs Cathode",
         "category": "Circuit Basics",
         "summary": "The two terminals of a diode or LED. The anode is positive (+, longer leg) and the cathode is negative (−, shorter leg near the flat edge).",
-        "rule_of_thumb": "Look for the flat rim on the plastic base of a 5mm LED to find the negative cathode even if the legs are trimmed.",
+        "rule_of_thumb": "Find the flat edge on the plastic rim of a 5 mm LED: that side is the negative leg (cathode). The flat edge stays when you cut the legs.",
         "keywords": "anode,cathode,led,flat rim,longer leg,ltr-323db",
     },
     {
@@ -186,7 +186,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Microcontroller (MCU)",
         "category": "Components & Parts",
         "summary": "A small single-chip computer (like ATmega328P, ESP32, or RP2350) that runs your code and controls pins directly.",
-        "rule_of_thumb": "Use Arduino Uno for 5V learning, Pico 2 for MicroPython/PIO, and ESP32 when you need WiFi or Bluetooth.",
+        "rule_of_thumb": "Use an Arduino Uno to learn with 5 V parts. Use a Pico 2 for MicroPython. Use an ESP32 when you need WiFi or Bluetooth.",
         "keywords": "microcontroller,esp32,pico,arduino,atmega328p,rp2350",
     },
     {
@@ -250,7 +250,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Voltage Regulator",
         "category": "Components & Parts",
         "summary": "A chip that steps a higher, unstable input voltage (such as 9V) down to a steady 5V or 3.3V output.",
-        "rule_of_thumb": "Each board allows a different input voltage on its VIN, VSYS or 5V pin. Find the range in your board's datasheet before you connect a supply. Too much voltage destroys the regulator or the board.",
+        "rule_of_thumb": "Each board allows a different input voltage on its power-input pin, for example VIN or 5V. On the Pico, this pin is VSYS (system power input). Find the range in your board's datasheet before you connect a supply. Too much voltage destroys the regulator or the board.",
         "keywords": "regulator,vin,barrel jack,ams1117,7805,9v,battery",
     },
     {
@@ -281,7 +281,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "id": "smd",
         "term": "SMD (Surface-Mount Device)",
         "category": "Components & Parts",
-        "summary": "Tiny flat components soldered directly onto the surface of a PCB instead of through drilled holes.",
+        "summary": "Very small flat parts that are soldered onto the surface of a circuit board, not through holes.",
         "rule_of_thumb": "Use tweezers and a fine or knife tip when you work near SMD parts.",
         "keywords": "smd,ch340,arduino uno,rgb",
     },
@@ -290,7 +290,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Breadboard Power Rail",
         "category": "Components & Parts",
         "summary": "The long red (+) and blue (−) columns along the sides of a breadboard that carry power to your circuit.",
-        "rule_of_thumb": "Check the colored lines on 830-point breadboards. A gap in the middle means the rail is split in half.",
+        "rule_of_thumb": "Look at the colored lines on 830-point breadboards. A gap in the middle line shows that the rail has two separate halves.",
         "keywords": "breadboard,power rail,830-point,400-point,170-point",
     },
     {
@@ -298,7 +298,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Perfboard (Protoboard)",
         "category": "Components & Parts",
         "summary": "A rigid drilled board with individual copper solder pads used to turn a breadboard test into a permanent soldered circuit.",
-        "rule_of_thumb": "Do not hold your hot iron on phenolic pads for too long, or the copper ring can lift off the board.",
+        "rule_of_thumb": "Do not hold the hot iron on a pad for too long. Too much heat can lift the copper ring off the board.",
         "keywords": "perfboard,phenolic,copper,solder board",
     },
     {
@@ -306,14 +306,14 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Pin Header (2.54mm)",
         "category": "Components & Parts",
         "summary": "A row of metal pins spaced 2.54mm (0.1 inch) apart that matches standard breadboard holes and jumper wires.",
-        "rule_of_thumb": "Hold a breakaway strip over a desk or bag when you snap it so the cut section does not fly away.",
+        "rule_of_thumb": "Hold a breakaway strip over a desk or a bag when you snap it. Then the cut piece cannot fly away.",
         "keywords": "pin header,2.54mm,male,female,castellated,pico 2",
     },
     {
         "id": "castellated-pads",
         "term": "Castellated Pads",
         "category": "Components & Parts",
-        "summary": "Half-circle plated holes along a PCB edge that let you solder pin headers or mount the board flat onto another PCB.",
+        "summary": "Half holes with metal plating along the edge of a circuit board. You can solder pin headers to them, or solder the board flat onto another board.",
         "rule_of_thumb": "Solder straight male pin headers onto castellated boards (like Pico 2) to plug them into a breadboard.",
         "keywords": "castellated,pico 2,pin header",
     },
@@ -321,7 +321,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "id": "shift-register",
         "term": "Shift Register",
         "category": "Components & Parts",
-        "summary": "An IC (like 74HC595N) that expands 3 microcontroller pins into 8 extra digital outputs by shifting bits in serially.",
+        "summary": "A chip (for example the 74HC595N) that gives you 8 extra digital outputs from 3 microcontroller pins. The microcontroller sends the 8 values one after the other.",
         "rule_of_thumb": "Use a shift register to drive 7-segment displays or LED rows when you run low on GPIO pins.",
         "keywords": "shift register,74hc595",
     },
@@ -330,7 +330,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Active vs Passive Buzzer",
         "category": "Components & Parts",
         "summary": "An active buzzer plays one fixed tone on steady DC power. A passive buzzer needs a PWM square wave to play notes.",
-        "rule_of_thumb": "Check the bottom: a sealed black base is usually active; an exposed green PCB underneath is usually passive.",
+        "rule_of_thumb": "Look at the bottom: a closed black base is usually an active buzzer. A buzzer with a green circuit board under it is usually passive.",
         "keywords": "buzzer,active buzzer,passive buzzer,piezo",
     },
     {
@@ -346,7 +346,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Relay",
         "category": "Components & Parts",
         "summary": "An electrically controlled mechanical switch that lets a low-power 5V signal switch a higher-power circuit on or off.",
-        "rule_of_thumb": "Stick to low-voltage DC loads (5V–12V) until you are trained in mains AC isolation.",
+        "rule_of_thumb": "Use relays only for low-voltage DC loads (5 V to 12 V). Do not switch wall (mains) power: it can kill, and it needs a qualified person.",
         "keywords": "relay,hw-482,no,com,nc",
     },
     {
@@ -354,7 +354,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Ultrasonic Sensor",
         "category": "Components & Parts",
         "summary": "A distance sensor that sends a high-frequency sound pulse (Trig) and times the returning echo (Echo) to calculate range.",
-        "rule_of_thumb": "The classic HC-SR04 needs 5 V and sends a 5 V Echo signal: use a voltage divider on Echo before you connect it to a 3.3 V board. Some newer versions run at 3.3 V; check your module's page.",
+        "rule_of_thumb": "The classic HC-SR04 needs 5 V and sends a 5 V Echo signal. Put a voltage divider on Echo before you connect it to a 3.3 V board. Some newer versions run at 3.3 V: check your module's page.",
         "keywords": "ultrasonic,hc-sr04,sonar,echo,trig",
     },
     {
@@ -362,7 +362,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "RFID / NFC (13.56MHz)",
         "category": "Components & Parts",
         "summary": "Short-range wireless technology that reads and writes data on passive cards or keyfobs using a coil antenna.",
-        "rule_of_thumb": "Power an RC522 module from 3.3 V. Its chip works from 2.5 V to 3.6 V, so 5 V on VCC is above its range and can damage it.",
+        "rule_of_thumb": "Power an RC522 module from 3.3 V. Its chip works from 2.5 V to 3.6 V. 5 V on its VCC pin is above this range and can damage it.",
         "keywords": "rfid,nfc,rc522,13.56mhz,keyfob",
     },
     {
@@ -394,7 +394,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "id": "spi",
         "term": "SPI",
         "category": "Signals & Protocols",
-        "summary": "A fast four-wire bus (MOSI, MISO, SCK, CS) for displays, SD cards, and RFID readers.",
+        "summary": "A fast four-wire bus for displays, SD (memory) cards and RFID readers. The wires are MOSI (data out), MISO (data in), SCK (clock) and CS (chip select).",
         "rule_of_thumb": "Give each SPI device its own CS (Chip Select) pin. Share MOSI, MISO, and SCK across devices.",
         "keywords": "spi,mosi,miso,sck,rc522,rfid",
     },
@@ -419,7 +419,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "UART / Serial",
         "category": "Signals & Protocols",
         "summary": "A two-wire serial link (TX to transmit, RX to receive) used for USB programming, debug output, and wireless modules.",
-        "rule_of_thumb": "Connect the sending pin (TX) of one board to the receiving pin (RX) of the other, and match the baud rate on both sides. Some modules print their labels from the other board's side: check each module's page.",
+        "rule_of_thumb": "Connect the sending pin (TX) of one board to the receiving pin (RX) of the other. Set the same baud rate on both sides. Some modules print their labels from the other board's side: check each module's page.",
         "keywords": "uart,serial,ch340,tx,rx,baud,usb",
     },
     {
@@ -452,7 +452,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Soldering Flux",
         "category": "Soldering & Bench",
         "summary": "A chemical paste or rosin core that removes metal oxide layers so molten solder flows smoothly onto copper pads.",
-        "rule_of_thumb": "Use paste flux sparingly on PCBs and wipe off leftover residue with isopropyl alcohol.",
+        "rule_of_thumb": "Use only a little paste flux on circuit boards. Then clean the board with isopropyl alcohol.",
         "keywords": "flux,lötfett,rosin,solder wire,kurtel",
     },
     {
@@ -476,15 +476,15 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "60/40 Leaded Solder",
         "category": "Soldering & Bench",
         "summary": "An alloy of 60% tin and 40% lead that melts cleanly around 183–190°C and makes shiny joints easy for beginners.",
-        "rule_of_thumb": "Use the iron temperature on your solder's label; many people start around 320–350 °C for leaded solder. Work in a ventilated area, do not eat while you solder, and wash your hands after soldering.",
+        "rule_of_thumb": "Use the iron temperature on your solder's label; many people start at 320–350 °C for leaded solder. Work in a room with fresh air. Do not eat while you solder, and wash your hands when you finish.",
         "keywords": "60/40,sn60pb40,kurtel,lead,solder wire",
     },
     {
         "id": "multimeter-safety",
         "term": "Multimeter Probe Jacks",
         "category": "Soldering & Bench",
-        "summary": "The black probe goes into COM. The red probe goes into the jack for what you measure: the jack marked V (and Ω) for voltage and resistance, or the jack marked mA or A for current. Read the labels on your meter.",
-        "rule_of_thumb": "Move the red probe back to the V jack as soon as you finish measuring current. If you measure voltage with the red probe in a current jack, the meter makes a short circuit. This can blow the fuse, damage the meter or the circuit, and on some meters the high-current jack has no fuse.",
+        "summary": "The black probe goes into COM. The red probe goes into the jack for what you measure. Use the jack marked V (and Ω) for voltage and resistance, or the jack marked mA or A for current. Read the labels on your meter.",
+        "rule_of_thumb": "Move the red probe back to the V jack as soon as you finish a current measurement. If you measure voltage with the red probe in a current jack, the meter makes a short circuit. This can blow the fuse or damage the meter or the circuit. On some meters, the high-current jack has no fuse.",
         "keywords": "multimeter,ut33d,10a,probe,continuity",
     },
     {
@@ -492,7 +492,7 @@ GLOSSARY_SEED: list[dict[str, str]] = [
         "term": "Kapton (Polyimide) Tape",
         "category": "Soldering & Bench",
         "summary": "Translucent amber heat-resistant tape that holds parts in place during soldering and insulates bare contacts.",
-        "rule_of_thumb": "Use Kapton tape to mask nearby components or secure wires before soldering.",
+        "rule_of_thumb": "Use Kapton tape to cover nearby parts or to hold wires before you solder.",
         "keywords": "kapton,polyimide,tape",
     },
 ]
@@ -537,7 +537,7 @@ GLOSSARY_SEED += [
         "term": "Power Path (USB / Battery Switching)",
         "category": "Electricity & Power",
         "summary": "A circuit that chooses between USB power and battery power, so a board can run and charge its battery at the same time.",
-        "rule_of_thumb": "Check the board's datasheet. If the board has no power path, do not connect USB and the battery at the same time unless its official page says that this is safe.",
+        "rule_of_thumb": "Check the board's datasheet. If the board has no power path, do not connect USB and the battery at the same time. Do it only if the official page says that it is safe.",
         "keywords": "power path,usb,battery,switching,charging",
     },
     {
@@ -569,14 +569,14 @@ GLOSSARY_SEED += [
         "term": "Breadboard",
         "category": "Soldering & Bench",
         "summary": "A board with holes for building circuits without solder. Inside, metal strips join each group of 5 holes in a column; the middle gap separates the two halves.",
-        "rule_of_thumb": "Put a chip across the middle gap so that its two rows of pins are not joined. Use the Breadboard guide on the Bench to see which holes connect.",
+        "rule_of_thumb": "Put a chip across the middle gap, so that its two rows of pins stay apart. Use the Breadboard guide on the Bench to see which holes connect.",
         "keywords": "breadboard,solderless,holes,strips,rail",
     },
     {
         "id": "jumper-wire",
         "term": "Jumper Wire",
         "category": "Soldering & Bench",
-        "summary": "A wire with a pin (male) or a socket (female) at each end, for connecting breadboard holes and module pins.",
+        "summary": "A wire with a pin (male) or a socket (female) at each end. Use it to connect breadboard holes and module pins.",
         "rule_of_thumb": "Check both ends before you plug it in. A loose jumper wire is a common cause of a circuit that does not work.",
         "keywords": "jumper,dupont,wire,male,female",
     },
@@ -593,7 +593,7 @@ GLOSSARY_SEED += [
         "term": "Soldering Iron",
         "category": "Soldering & Bench",
         "summary": "A tool with a hot metal tip that melts solder to join wires and pins.",
-        "rule_of_thumb": "The tip is hot enough to burn skin and start a fire. Always put the iron in its stand, wear eye protection, work in a ventilated place, and unplug the iron when you finish.",
+        "rule_of_thumb": "The tip is hot enough to burn skin and start a fire. Always put the iron in its stand and wear eye protection. Work in a room with fresh air, and unplug the iron when you finish.",
         "keywords": "soldering iron,solder,tip,burn,safety",
     },
     {
@@ -601,7 +601,7 @@ GLOSSARY_SEED += [
         "term": "Silkscreen",
         "category": "Circuit Basics",
         "summary": "The printed labels on a circuit board, such as pin names and part outlines.",
-        "rule_of_thumb": "Trust the labels printed on your own board more than a picture from the internet: versions of a module can differ.",
+        "rule_of_thumb": "Trust the labels on your own board more than a picture from the internet. Versions of a module can differ.",
         "keywords": "silkscreen,labels,pin names,printed",
     },
     {
@@ -609,7 +609,7 @@ GLOSSARY_SEED += [
         "term": "U.FL Antenna Connector",
         "category": "Components & Parts",
         "summary": "A very small snap-on connector for an external Wi-Fi or Bluetooth antenna.",
-        "rule_of_thumb": "Press it straight down to connect it, and lift it straight up to remove it. It is made for only a small number of connections and breaks easily.",
+        "rule_of_thumb": "Press it straight down to connect it, and lift it straight up to remove it. It can connect only a small number of times, and it breaks easily.",
         "keywords": "u.fl,ufl,ipex,antenna,wifi,bluetooth",
     },
     # --- Terms that explain Pinbin's part types, hazards and pin types (see app/glossary_concepts.py) ---
@@ -650,7 +650,7 @@ GLOSSARY_SEED += [
         "term": "Coin Cell",
         "category": "Electricity & Power",
         "summary": "A small, flat battery, for example a CR2032. Most coin cells are not rechargeable.",
-        "rule_of_thumb": "Never charge a coin cell that is not rechargeable: it can leak, get hot or burst. Some clock (RTC) modules have a circuit that charges the coin cell, so check the module before you put a cell in it. Keep coin cells away from children: a swallowed cell causes serious injury.",
+        "rule_of_thumb": "Never charge a coin cell that is not rechargeable: it can leak, get hot or burst. Some clock (RTC) modules have a circuit that charges the coin cell. Check the module before you put a cell in it. Keep coin cells away from children: a swallowed cell causes serious injury.",
         "keywords": "coin cell,button cell,cr2032,cr1220,lir2032,backup battery",
     },
     {
@@ -666,7 +666,7 @@ GLOSSARY_SEED += [
         "term": "Enable and Reset Pins",
         "category": "Signals & Protocols",
         "summary": "Control pins that turn a chip or a board on or off, or start it again. Common labels are EN, RST and CE.",
-        "rule_of_thumb": "Read the datasheet: it tells you if the part turns on when the pin is HIGH or when it is LOW. Do not leave the pin unconnected unless the board has its own pull-up resistor.",
+        "rule_of_thumb": "Read the datasheet: it tells you if the part turns on when the pin is HIGH or LOW. Do not leave the pin unconnected unless the board has its own pull-up resistor.",
         "keywords": "enable,en,reset,rst,ce,chip enable",
     },
 ]
@@ -726,121 +726,266 @@ GLOSSARY_META.update(
     }
 )
 
-# Corrections to starter text shipped by older versions. At start-up, a stored term field is replaced
-# ONLY when it still equals the old shipped text, so edits by the user or the assistant are never overwritten.
+# Corrections to starter text shipped by older versions: [oldest, ..., newest] for each field. At start-up, a
+# stored term field is replaced with the newest text ONLY when it still equals one of the old shipped texts,
+# so edits by the user or the assistant are never overwritten.
 GLOSSARY_CORRECTIONS: dict[str, dict[str, list[str]]] = {
     "capacitor": {
         "rule_of_thumb": [
             "Check the stripe on cylindrical electrolytic capacitors — the striped side is negative (−).",
-            "Check the marking before you connect a capacitor that has polarity. On an aluminium electrolytic capacitor (a can), the stripe marks the negative (−) leg. On a tantalum capacitor, the band marks the POSITIVE (+) leg. A capacitor connected the wrong way round can burst or burn."
-        ]
+            "Check the marking before you connect a capacitor that has polarity. On an aluminium electrolytic capacitor (a can), the stripe marks the negative (−) leg. On a tantalum capacitor, the band marks the POSITIVE (+) leg. A capacitor connected the wrong way round can burst or burn.",
+        ],
     },
     "voltage-regulator": {
         "rule_of_thumb": [
             "Feed 7V–12V into a board VIN pin or barrel jack so its onboard regulator supplies clean 5V.",
-            "Each board allows a different input voltage on its VIN, VSYS or 5V pin. Find the range in your board's datasheet before you connect a supply. Too much voltage destroys the regulator or the board."
-        ]
+            "Each board allows a different input voltage on its VIN, VSYS or 5V pin. Find the range in your board's datasheet before you connect a supply. Too much voltage destroys the regulator or the board.",
+            "Each board allows a different input voltage on its power-input pin, for example VIN or 5V. On the Pico, this pin is VSYS (system power input). Find the range in your board's datasheet before you connect a supply. Too much voltage destroys the regulator or the board.",
+        ],
     },
     "current-limiting-resistor": {
         "rule_of_thumb": [
             "Always put a 220Ω to 1kΩ resistor in series with every bare LED.",
-            "Always put a resistor in series with a bare LED. The value depends on the supply voltage and the LED: work it out with the LED resistor calculator on the Bench."
-        ]
+            "Always put a resistor in series with a bare LED. The value depends on the supply voltage and the LED: work it out with the LED resistor calculator on the Bench.",
+            "Always put a resistor in series with a bare LED. The value depends on the supply voltage and the LED. Use the LED resistor calculator on the Bench to find it.",
+        ],
+        "summary": [
+            "A resistor placed in series with an LED or display segment to stop excess current from burning out the diode.",
+            "A resistor in series with an LED or a display segment. It limits the current, so the LED does not burn out.",
+        ],
     },
     "multimeter-safety": {
         "summary": [
             "Black probe plugs into COM. Red probe plugs into VΩmA for voltage and resistance, or 10A only for high-current tests.",
-            "The black probe goes into COM. The red probe goes into the jack for what you measure: the jack marked V (and Ω) for voltage and resistance, or the jack marked mA or A for current. Read the labels on your meter."
+            "The black probe goes into COM. The red probe goes into the jack for what you measure: the jack marked V (and Ω) for voltage and resistance, or the jack marked mA or A for current. Read the labels on your meter.",
+            "The black probe goes into COM. The red probe goes into the jack for what you measure. Use the jack marked V (and Ω) for voltage and resistance, or the jack marked mA or A for current. Read the labels on your meter.",
         ],
         "rule_of_thumb": [
             "Move the red probe back out of the 10A jack immediately after measuring current to avoid blowing the fuse.",
-            "Move the red probe back to the V jack as soon as you finish measuring current. If you measure voltage with the red probe in a current jack, the meter makes a short circuit. This can blow the fuse, damage the meter or the circuit, and on some meters the high-current jack has no fuse."
-        ]
+            "Move the red probe back to the V jack as soon as you finish measuring current. If you measure voltage with the red probe in a current jack, the meter makes a short circuit. This can blow the fuse, damage the meter or the circuit, and on some meters the high-current jack has no fuse.",
+            "Move the red probe back to the V jack as soon as you finish a current measurement. If you measure voltage with the red probe in a current jack, the meter makes a short circuit. This can blow the fuse or damage the meter or the circuit. On some meters, the high-current jack has no fuse.",
+        ],
     },
     "servo-vs-stepper": {
         "rule_of_thumb": [
             "Never drive a stepper motor directly from GPIO pins. Always connect it through a driver board like ULN2003.",
-            "Never drive a motor directly from GPIO pins. Use the driver type that the motor's datasheet names: for example a ULN2003 board for the unipolar 28BYJ-48 motor. Bipolar stepper motors need a different driver."
+            "Never drive a motor directly from GPIO pins. Use the driver type that the motor's datasheet names: for example a ULN2003 board for the unipolar 28BYJ-48 motor. Bipolar stepper motors need a different driver.",
         ],
         "summary": [
             "A micro servo moves to a set angle (0 to 180 degrees) and holds position. A stepper rotates continuously in countable steps.",
-            "A hobby servo moves to a set angle (about 0 to 180 degrees on many models) and holds it. A stepper motor turns in small, countable steps and can keep turning."
-        ]
+            "A hobby servo moves to a set angle (about 0 to 180 degrees on many models) and holds it. A stepper motor turns in small, countable steps and can keep turning.",
+        ],
     },
     "usb-c-pd": {
         "rule_of_thumb": [
             "Use a PD-capable charger and E-marked USB-C cable to reach full heating power on a PD soldering iron.",
-            "Use a PD charger that supplies the voltage and power your device needs. Above 3 A (more than 60 W), the USB-C cable must be E-marked; check the device's page for its exact needs."
+            "Use a PD charger that supplies the voltage and power your device needs. Above 3 A (more than 60 W), the USB-C cable must be E-marked; check the device's page for its exact needs.",
+            "Use a PD charger that supplies the voltage and power that your device needs. Above 3 A (more than 60 W), use a USB-C cable with an E-marker chip. Check the device's page for its exact needs.",
         ],
         "summary": [
             "A smart USB charging standard that negotiates higher voltages (9V, 12V, 20V) for high-power tools like smart soldering irons.",
-            "A USB-C charging standard in which the charger and the device agree on a higher voltage (the standard steps are 9 V, 15 V and 20 V) for high-power devices such as smart soldering irons."
-        ]
+            "A USB-C charging standard in which the charger and the device agree on a higher voltage (the standard steps are 9 V, 15 V and 20 V) for high-power devices such as smart soldering irons.",
+            "A USB-C charging standard (Power Delivery). The charger and the device agree on a higher voltage, for example 9 V, 15 V or 20 V, for devices that need more power.",
+        ],
     },
     "forward-voltage": {
         "summary": [
             "The minimum voltage an LED needs to light up. Red and yellow LEDs need ~2.0V; blue and white LEDs need ~3.0V–3.2V.",
-            "The voltage across an LED when it is on. Typical values: red, yellow and green about 1.6–2.4 V; blue and white about 2.8–4.0 V. Your LED's datasheet gives the exact value."
-        ]
+            "The voltage across an LED when it is on. Typical values: red, yellow and green about 1.6–2.4 V; blue and white about 2.8–4.0 V. Your LED's datasheet gives the exact value.",
+        ],
     },
     "uart": {
         "rule_of_thumb": [
             "Cross the wires: connect TX on one board to RX on the other. Match the baud rate on both sides.",
-            "Connect the sending pin (TX) of one board to the receiving pin (RX) of the other, and match the baud rate on both sides. Some modules print their labels from the other board's side: check each module's page."
-        ]
+            "Connect the sending pin (TX) of one board to the receiving pin (RX) of the other, and match the baud rate on both sides. Some modules print their labels from the other board's side: check each module's page.",
+            "Connect the sending pin (TX) of one board to the receiving pin (RX) of the other. Set the same baud rate on both sides. Some modules print their labels from the other board's side: check each module's page.",
+        ],
     },
     "leaded-solder": {
         "rule_of_thumb": [
             "Set your iron to 320–350°C, work in a ventilated area, and wash your hands after soldering.",
-            "Use the iron temperature on your solder's label; many people start around 320–350 °C for leaded solder. Work in a ventilated area, do not eat while you solder, and wash your hands after soldering."
-        ]
+            "Use the iron temperature on your solder's label; many people start around 320–350 °C for leaded solder. Work in a ventilated area, do not eat while you solder, and wash your hands after soldering.",
+            "Use the iron temperature on your solder's label; many people start at 320–350 °C for leaded solder. Work in a room with fresh air. Do not eat while you solder, and wash your hands when you finish.",
+        ],
     },
     "ohms-law": {
         "rule_of_thumb": [
             "To pick an LED resistor, divide the extra voltage by the target current (around 0.015A).",
-            "To pick an LED resistor, divide the extra voltage (supply minus LED voltage) by the LED current from its datasheet. The LED resistor calculator on the Bench does this for you."
-        ]
+            "To pick an LED resistor, divide the extra voltage (supply minus LED voltage) by the LED current from its datasheet. The LED resistor calculator on the Bench does this for you.",
+        ],
     },
     "polarity": {
         "rule_of_thumb": [
             "Check VCC (+) and GND (−) pins twice before you apply power. Reverse polarity heats up and destroys sensors like LM35.",
-            "Check VCC (+) and GND (−) twice before you apply power. Reversed power can destroy many parts, for example sensors such as the LM35."
-        ]
+            "Check VCC (+) and GND (−) twice before you apply power. Reversed power can destroy many parts, for example sensors such as the LM35.",
+        ],
+        "summary": [
+            "The required direction of current flow for a part. Polarized parts (LEDs, ICs, sensors) work in only one orientation.",
+            "The direction in which current must flow through a part. Parts with polarity, for example LEDs, chips and many sensors, work only one way round.",
+        ],
     },
     "power-watts": {
         "rule_of_thumb": [
             "Standard 1/4W resistors handle small signal and LED circuits. Use higher-wattage parts for heaters or heavy loads.",
-            "Power in a resistor = voltage across it × current through it. Use a resistor rated for at least twice that power. Standard 1/4 W resistors suit most small signal and LED circuits."
-        ]
+            "Power in a resistor = voltage across it × current through it. Use a resistor rated for at least twice that power. Standard 1/4 W resistors suit most small signal and LED circuits.",
+        ],
     },
     "pull-up-resistor": {
         "rule_of_thumb": [
             "Use INPUT_PULLUP in code for push buttons and tilt switches to prevent random floating readings.",
-            "For push buttons, turn on the pin's internal pull-up in code (INPUT_PULLUP in Arduino, Pin.PULL_UP in MicroPython). Some pins have no internal pull-up: check the board pinout, and add a 10 kΩ resistor if needed."
-        ]
+            "For push buttons, turn on the pin's internal pull-up in code (INPUT_PULLUP in Arduino, Pin.PULL_UP in MicroPython). Some pins have no internal pull-up: check the board pinout, and add a 10 kΩ resistor if needed.",
+        ],
     },
     "rfid-nfc": {
         "rule_of_thumb": [
             "Power RC522 modules with 3.3V only. Connecting 5V to VCC damages the chip permanently.",
-            "Power an RC522 module from 3.3 V. Its chip works from 2.5 V to 3.6 V, so 5 V on VCC is above its range and can damage it."
-        ]
+            "Power an RC522 module from 3.3 V. Its chip works from 2.5 V to 3.6 V, so 5 V on VCC is above its range and can damage it.",
+            "Power an RC522 module from 3.3 V. Its chip works from 2.5 V to 3.6 V. 5 V on its VCC pin is above this range and can damage it.",
+        ],
     },
     "ultrasonic": {
         "rule_of_thumb": [
             "Use a voltage divider on the 5V Echo pin before you connect HC-SR04 to a 3.3V board.",
-            "The classic HC-SR04 needs 5 V and sends a 5 V Echo signal: use a voltage divider on Echo before you connect it to a 3.3 V board. Some newer versions run at 3.3 V; check your module's page."
-        ]
+            "The classic HC-SR04 needs 5 V and sends a 5 V Echo signal: use a voltage divider on Echo before you connect it to a 3.3 V board. Some newer versions run at 3.3 V; check your module's page.",
+            "The classic HC-SR04 needs 5 V and sends a 5 V Echo signal. Put a voltage divider on Echo before you connect it to a 3.3 V board. Some newer versions run at 3.3 V: check your module's page.",
+        ],
     },
     "debouncing": {
         "rule_of_thumb": [
             "Wait 20 to 50 milliseconds after a button state change before you read the next press.",
-            "Most buttons bounce for a few milliseconds, but some bounce much longer. Ignore changes for about 20 ms after a press; if one press still counts twice, make the wait longer."
-        ]
+            "Most buttons bounce for a few milliseconds, but some bounce much longer. Ignore changes for about 20 ms after a press; if one press still counts twice, make the wait longer.",
+        ],
     },
     "multiplexing": {
         "rule_of_thumb": [
             "Refresh multiplexed displays fast (above 60 Hz) so the human eye sees a steady image with no flicker.",
-            "Refresh the whole display at least 60 times per second. 100 times per second or more looks steadier, also when you move your eyes."
-        ]
-    }
+            "Refresh the whole display at least 60 times per second. 100 times per second or more looks steadier, also when you move your eyes.",
+        ],
+    },
+    "anode-vs-cathode": {
+        "rule_of_thumb": [
+            "Look for the flat rim on the plastic base of a 5mm LED to find the negative cathode even if the legs are trimmed.",
+            "Find the flat edge on the plastic rim of a 5 mm LED: that side is the negative leg (cathode). The flat edge stays when you cut the legs.",
+        ],
+    },
+    "microcontroller": {
+        "rule_of_thumb": [
+            "Use Arduino Uno for 5V learning, Pico 2 for MicroPython/PIO, and ESP32 when you need WiFi or Bluetooth.",
+            "Use an Arduino Uno to learn with 5 V parts. Use a Pico 2 for MicroPython. Use an ESP32 when you need WiFi or Bluetooth.",
+        ],
+    },
+    "smd": {
+        "summary": [
+            "Tiny flat components soldered directly onto the surface of a PCB instead of through drilled holes.",
+            "Very small flat parts that are soldered onto the surface of a circuit board, not through holes.",
+        ],
+    },
+    "breadboard-rail": {
+        "rule_of_thumb": [
+            "Check the colored lines on 830-point breadboards. A gap in the middle means the rail is split in half.",
+            "Look at the colored lines on 830-point breadboards. A gap in the middle line shows that the rail has two separate halves.",
+        ],
+    },
+    "perfboard": {
+        "rule_of_thumb": [
+            "Do not hold your hot iron on phenolic pads for too long, or the copper ring can lift off the board.",
+            "Do not hold the hot iron on a pad for too long. Too much heat can lift the copper ring off the board.",
+        ],
+    },
+    "pin-header": {
+        "rule_of_thumb": [
+            "Hold a breakaway strip over a desk or bag when you snap it so the cut section does not fly away.",
+            "Hold a breakaway strip over a desk or a bag when you snap it. Then the cut piece cannot fly away.",
+        ],
+    },
+    "castellated-pads": {
+        "summary": [
+            "Half-circle plated holes along a PCB edge that let you solder pin headers or mount the board flat onto another PCB.",
+            "Half holes with metal plating along the edge of a circuit board. You can solder pin headers to them, or solder the board flat onto another board.",
+        ],
+    },
+    "shift-register": {
+        "summary": [
+            "An IC (like 74HC595N) that expands 3 microcontroller pins into 8 extra digital outputs by shifting bits in serially.",
+            "A chip (for example the 74HC595N) that gives you 8 extra digital outputs from 3 microcontroller pins. The microcontroller sends the 8 values one after the other.",
+        ],
+    },
+    "active-vs-passive-buzzer": {
+        "rule_of_thumb": [
+            "Check the bottom: a sealed black base is usually active; an exposed green PCB underneath is usually passive.",
+            "Look at the bottom: a closed black base is usually an active buzzer. A buzzer with a green circuit board under it is usually passive.",
+        ],
+    },
+    "relay": {
+        "rule_of_thumb": [
+            "Stick to low-voltage DC loads (5V–12V) until you are trained in mains AC isolation.",
+            "Use relays only for low-voltage DC loads (5 V to 12 V). Do not switch wall (mains) power: it can kill, and it needs a qualified person.",
+        ],
+    },
+    "spi": {
+        "summary": [
+            "A fast four-wire bus (MOSI, MISO, SCK, CS) for displays, SD cards, and RFID readers.",
+            "A fast four-wire bus for displays, SD (memory) cards and RFID readers. The wires are MOSI (data out), MISO (data in), SCK (clock) and CS (chip select).",
+        ],
+    },
+    "flux": {
+        "rule_of_thumb": [
+            "Use paste flux sparingly on PCBs and wipe off leftover residue with isopropyl alcohol.",
+            "Use only a little paste flux on circuit boards. Then clean the board with isopropyl alcohol.",
+        ],
+    },
+    "kapton-tape": {
+        "rule_of_thumb": [
+            "Use Kapton tape to mask nearby components or secure wires before soldering.",
+            "Use Kapton tape to cover nearby parts or to hold wires before you solder.",
+        ],
+    },
+    "power-path": {
+        "rule_of_thumb": [
+            "Check the board's datasheet. If the board has no power path, do not connect USB and the battery at the same time unless its official page says that this is safe.",
+            "Check the board's datasheet. If the board has no power path, do not connect USB and the battery at the same time. Do it only if the official page says that it is safe.",
+        ],
+    },
+    "breadboard": {
+        "rule_of_thumb": [
+            "Put a chip across the middle gap so that its two rows of pins are not joined. Use the Breadboard guide on the Bench to see which holes connect.",
+            "Put a chip across the middle gap, so that its two rows of pins stay apart. Use the Breadboard guide on the Bench to see which holes connect.",
+        ],
+    },
+    "jumper-wire": {
+        "summary": [
+            "A wire with a pin (male) or a socket (female) at each end, for connecting breadboard holes and module pins.",
+            "A wire with a pin (male) or a socket (female) at each end. Use it to connect breadboard holes and module pins.",
+        ],
+    },
+    "soldering-iron": {
+        "rule_of_thumb": [
+            "The tip is hot enough to burn skin and start a fire. Always put the iron in its stand, wear eye protection, work in a ventilated place, and unplug the iron when you finish.",
+            "The tip is hot enough to burn skin and start a fire. Always put the iron in its stand and wear eye protection. Work in a room with fresh air, and unplug the iron when you finish.",
+        ],
+    },
+    "silkscreen": {
+        "rule_of_thumb": [
+            "Trust the labels printed on your own board more than a picture from the internet: versions of a module can differ.",
+            "Trust the labels on your own board more than a picture from the internet. Versions of a module can differ.",
+        ],
+    },
+    "ufl-connector": {
+        "rule_of_thumb": [
+            "Press it straight down to connect it, and lift it straight up to remove it. It is made for only a small number of connections and breaks easily.",
+            "Press it straight down to connect it, and lift it straight up to remove it. It can connect only a small number of times, and it breaks easily.",
+        ],
+    },
+    "coin-cell": {
+        "rule_of_thumb": [
+            "Never charge a coin cell that is not rechargeable: it can leak, get hot or burst. Some clock (RTC) modules have a circuit that charges the coin cell, so check the module before you put a cell in it. Keep coin cells away from children: a swallowed cell causes serious injury.",
+            "Never charge a coin cell that is not rechargeable: it can leak, get hot or burst. Some clock (RTC) modules have a circuit that charges the coin cell. Check the module before you put a cell in it. Keep coin cells away from children: a swallowed cell causes serious injury.",
+        ],
+    },
+    "enable-pin": {
+        "rule_of_thumb": [
+            "Read the datasheet: it tells you if the part turns on when the pin is HIGH or when it is LOW. Do not leave the pin unconnected unless the board has its own pull-up resistor.",
+            "Read the datasheet: it tells you if the part turns on when the pin is HIGH or LOW. Do not leave the pin unconnected unless the board has its own pull-up resistor.",
+        ],
+    },
 }

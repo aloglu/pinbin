@@ -162,7 +162,7 @@ export function describeWireStep(proj, net) {
   if (net.kind === 'i2c') {
     tips.push({
       sev: 'info',
-      text: 'Match SDA to SDA and SCL to SCL (same name to same name). I2C wires need pull-up resistors to the same voltage that powers the I2C devices. Many breakout modules already include them; check each module\'s official page. If a module has an address pin (for example ADDR or SDO), connect it as its page says, so it does not float.',
+      text: 'Match SDA to SDA and SCL to SCL (same name to same name). I2C wires need pull-up resistors to the same voltage that powers the I2C devices. Many breakout modules already include them; check each module\'s official page. If a module has an address pin, for example ADDR (address) or SDO (serial data out), connect it as its page says. Then the pin does not float.',
     });
   }
   if (net.kind === 'spi') {
@@ -184,13 +184,13 @@ export function describeWireStep(proj, net) {
   if (stopKinds.has('button') && phase === 'signals') {
     tips.push({
       sev: 'info',
-      text: 'On a 4-leg push button, some pairs of legs are joined inside. Use two legs that are diagonally opposite: they are always on different sides of the switch. Connect one leg to the signal pin and the other to GND. Turn on the pin\'s pull-up in code (INPUT_PULLUP in Arduino, Pin.PULL_UP in MicroPython). Some pins have no internal pull-up; the board pinout tells you.',
+      text: 'On a 4-leg push button, some pairs of legs connect inside the button. Use two legs that are diagonally opposite: they are always on different sides of the switch. Connect one leg to the signal pin and the other to GND. Turn on the pin\'s pull-up in code (INPUT_PULLUP in Arduino, Pin.PULL_UP in MicroPython). Some pins have no internal pull-up; the board pinout tells you.',
     });
   }
   if ((stopKinds.has('led') || stopKinds.has('rgb_led') || stopKinds.has('diode')) && phase !== 'ground') {
     tips.push({
       sev: 'check',
-      text: 'Check the direction: on a new LED, the longer leg is usually + (anode), and a flat edge on the rim marks - (cathode). Legs can be cut, so check the flat edge too. On a diode, the printed band marks the - (cathode) side. A bare LED needs a resistor in series.',
+      text: 'Check the direction. On a new LED, the longer leg is usually + (anode). A flat edge on the rim marks - (cathode). Someone can cut the legs, so check the flat edge too. On a diode, the printed band marks the - (cathode) side. A bare LED needs a resistor in series.',
     });
   }
   if (stopRoles.includes('backlight')) {
@@ -208,7 +208,7 @@ export function describeWireStep(proj, net) {
   if (phase === 'rails') {
     tips.push({
       sev: 'info',
-      text: 'Never touch a power rail wire to a GND pin or to a different voltage rail (such as 5 V into a 3.3 V pin).',
+      text: 'Never let a power wire touch a GND pin or another voltage rail. For example, keep 5 V away from 3.3 V.',
     });
   }
 
@@ -370,7 +370,7 @@ export function buildOutOfScopeReminders(proj) {
   const out = [
     {
       sev: 'check',
-      title: 'Check for short circuits before turning power on',
+      title: 'Check for short circuits before you turn on power',
       body: 'Inspect every wire and bare metal pin. If you have a multimeter, test continuity between 3.3 V / 5 V and GND—it must NOT beep continuously.',
     },
     {
@@ -384,7 +384,7 @@ export function buildOutOfScopeReminders(proj) {
     out.push({
       sev: 'info',
       title: 'Breadboard layout check',
-      body: 'Confirm no module has two different pins plugged into the same 5-hole strip, and check whether your breadboard power rails have a split gap in the middle.',
+      body: 'Make sure that no module has two pins in the same 5-hole strip. Check if the power rails of your breadboard have a gap in the middle.',
     });
   }
 
@@ -392,7 +392,7 @@ export function buildOutOfScopeReminders(proj) {
     out.push({
       sev: 'danger',
       title: 'Protect the soft battery pouch',
-      body: 'Keep sharp header pins away from the battery pouch. Never bend, squeeze, or puncture a Li-Po battery, and cover exposed metal leads before closing a case.',
+      body: 'Keep sharp header pins away from the battery pouch. Never bend, squeeze, or puncture a Li-Po battery, and cover exposed metal leads before you close a case.',
     });
   }
 
@@ -408,7 +408,7 @@ export function buildOutOfScopeReminders(proj) {
     out.push({
       sev: 'danger',
       title: 'Never charge a non-rechargeable coin cell',
-      body: 'Some boards have a circuit that charges their backup coin cell. A non-rechargeable cell can leak or burst if it is charged. Before you insert the cell, check your exact board for this circuit and disable it if it is there. Keep coin cells away from children: a swallowed cell can cause serious injury.',
+      body: 'Some boards have a circuit that charges their backup coin cell. A non-rechargeable cell can leak or burst if a circuit charges it. Before you insert the cell, check your exact board for this circuit and disable it if it is there. Keep coin cells away from children: a swallowed cell can cause serious injury.',
     });
   }
 
@@ -424,7 +424,7 @@ export function buildOutOfScopeReminders(proj) {
     out.push({
       sev: 'check',
       title: 'A part can get hot',
-      body: 'Do not touch it while it is powered or just after. Keep it away from wires, plastic and the battery. Unplug power if it smells or changes colour.',
+      body: 'Do not touch it while power is on, or just after. Keep it away from wires, plastic and the battery. Unplug power if it smells or changes colour.',
     });
   }
 
@@ -464,7 +464,7 @@ export function buildOutOfScopeReminders(proj) {
     out.push({
       sev: 'check',
       title: 'Wearable and enclosure safety',
-      body: 'Breadboard jumper wires come loose during movement. Move to soldered connections, insulate every bare lead, and use a protective case before wearing. Remove from your wrist before charging.',
+      body: 'Breadboard jumper wires come loose when you move. Use soldered connections, insulate every bare lead, and put the build in a protective case before you wear it. Take it off your wrist before you charge it.',
     });
   }
 
@@ -486,7 +486,7 @@ export function buildSafeGuide(proj) {
   const prepSteps = [
     'Unplug the USB cable and keep any battery disconnected (or switch OFF). Never move wires while power is connected.',
     'Work on a dry, non-metal desk so bare pins underneath boards cannot short together.',
-    'Read the printed pin labels on each board (for example, GPIO4 vs D4 are often different pins). Never guess by counting holes.',
+    'Read the printed pin labels on each board (for example, GPIO4 vs D4 are often different pins). Never count holes to find a pin.',
   ];
 
   const autoGroundSteps = explicitGroundNets.length ? [] : buildGroundSteps(proj);
