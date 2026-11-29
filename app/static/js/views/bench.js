@@ -51,7 +51,7 @@ function boardSourceLine(spec) {
       .join(', ');
     return `<p class="faint board-src">Pin list source: ${links}. Still compare each pin with the labels printed on your board.</p>`;
   }
-  return `<p class="board-src board-src-warn"><b>Not verified.</b> The pin list in this board's data has no source page. Compare each pin with the labels printed on your real board before you connect a wire.</p>`;
+  return `<p class="board-src board-src-warn"><b>Not verified.</b> No source page in this board's data confirms its pin list. Compare each pin with the labels printed on your real board before you connect a wire.</p>`;
 }
 
 export function builtinBoardUsbSide(obj) {

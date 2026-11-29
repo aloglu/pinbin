@@ -158,6 +158,13 @@ test('board without pin list, unverified pins, unclassified part', () => {
   const u = board('u', { sources: [] });
   out = R.runProjectRules(setup([u], [item('U1', u, 'mcu')], [{ id: 'n', kind: 'sig', conns: [['U1', 'D1']] }]));
   assert.ok(has(out, 'r-board-pins-unverified'));
+  // A board with source pages whose pin list is marked as not verified (pins from a picture) also gets the check.
+  const pic = board('p', { unverified: ['pins'] });
+  out = R.runProjectRules(setup([pic], [item('U1', pic, 'mcu')], [{ id: 'n', kind: 'sig', conns: [['U1', 'D1']] }]));
+  assert.ok(out.find((x) => x.id === 'r-board-pins-unverified').b.startsWith('No source page in the board data confirms its pin list.'));
+  const ok = board('k', {});
+  out = R.runProjectRules(setup([ok], [item('U1', ok, 'mcu')], [{ id: 'n', kind: 'sig', conns: [['U1', 'D1']] }]));
+  assert.ok(!has(out, 'r-board-pins-unverified'));
 });
 
 test('battery voltage against the board pin range from data', () => {
