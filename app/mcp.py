@@ -323,6 +323,8 @@ def _electrical_facts_schema() -> dict[str, Any]:
             "boot_button: '<printed label>', micropython_install: 'uf2'|'thonny', micropython_url. "
             "Every module or board with pins also needs headers: 'soldered'|'loose'|'none' (as delivered; loose = the user solders them). "
             "Parts with two pin rows need header_spacing: the distance between the rows in breadboard holes (0.1 inch), from the maker's drawing, for the breadboard layout. "
+            "Parts that need a code library: arduino_library (exact Library Manager name) and arduino_header (the included .h file); "
+            "for MicroPython: micropython_driver (file name, e.g. ssd1306.py) and micropython_driver_url. "
             "Every value must come from the maker's official pages listed in sources; never from memory." 
             "On update tools, facts are MERGED with the stored facts: keys you do not send are kept; send a key as null to remove it. "
             "Every write returns data_warnings naming each value that was NOT saved — fix every one."

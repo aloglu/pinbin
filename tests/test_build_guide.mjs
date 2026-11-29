@@ -471,6 +471,39 @@ test('pad section lists wires that end on solder pads', () => {
   assert.deepEqual(G.buildSafeGuide(p).pads.pads.length, 2);
 });
 
+test('code dependencies from include and import lines', () => {
+  assert.deepEqual(G.codeDependencies('#include <Wire.h>\n  # include "My_Lib.h"\n// #include <No.h> is a comment line too\n#include <Wire.h>', 'arduino'), ['Wire.h', 'My_Lib.h']);
+  assert.deepEqual(G.codeDependencies('import time\nfrom machine import Pin\nimport ssd1306\nfrom drivers.oled import X\nx = "import y"', 'micropython'), ['time', 'machine', 'ssd1306', 'drivers']);
+  assert.deepEqual(G.codeDependencies(null, 'arduino'), []);
+});
+
+test('library steps from part data and the program', () => {
+  const b = boardWith({ arduino_board: 'B', arduino_core: 'P', upload_mode: 'auto', micropython_install: 'thonny' });
+  const oled = part('oled', { kind: 'display', arduino_library: 'Adafruit SSD1306', arduino_header: 'Adafruit_SSD1306.h', micropython_driver: 'ssd1306.py', micropython_driver_url: 'https://example.test/ssd1306.py' }, { name: 'OLED' });
+  const gfx = part('gfx', { kind: 'module', arduino_library: 'Adafruit GFX Library' }, { name: 'GFX' });
+  const code = '#include <Wire.h>\n#include <Adafruit_SSD1306.h>\n#include <Mystery.h>\nvoid setup(){}';
+  const p = proj([b, oled, gfx], [it('U1', b, 'mcu'), it('O1', oled), it('G1', gfx)], [], { code_source: code, code_language: 'arduino' });
+  const steps = G.buildUploadSteps(p).steps;
+  assert.ok(steps.includes('Open Tools > Manage Libraries, and install "Adafruit SSD1306", "Adafruit GFX Library".'));
+  assert.ok(steps.includes('Your program includes Mystery.h. Pinbin does not know which library gives this file. Ask your assistant to add it to the part data.'));
+  assert.ok(steps.includes('Wire and SPI come with the board package: you do not need to install them.'));
+  // The library steps come after the port step and before the upload step.
+  const i = steps.findIndex((t) => t.startsWith('Plug in the USB cable'));
+  assert.ok(steps[i + 1].startsWith('Open Tools > Manage Libraries'));
+  // No libraries and no includes: no library steps.
+  const plain = G.buildUploadSteps(proj([b], [it('U1', b, 'mcu')], [], { code_source: 'void setup(){}' })).steps;
+  assert.ok(!plain.some((t) => t.includes('Manage Libraries') || t.includes('Wire and SPI')));
+
+  const py = 'import time\nfrom machine import Pin, I2C\nimport ssd1306\nimport bme280';
+  const mp = G.buildUploadSteps(proj([b, oled], [it('U1', b, 'mcu'), it('O1', oled)], [], { code_source: py, code_language: 'micropython' })).steps;
+  assert.ok(mp.includes('OLED needs the driver file ssd1306.py. Download it from https://example.test/ssd1306.py. In Thonny, open it and save it on the board with the same name (File > Save as > MicroPython device).'));
+  assert.ok(mp.includes('Your program imports bme280. Pinbin does not know which file gives this module. Ask your assistant to add it to the part data.'));
+  const noUrl = part('o2', { kind: 'display', micropython_driver: 'ssd1306.py' }, { name: 'OLED2' });
+  const mp2 = G.buildUploadSteps(proj([b, noUrl], [it('U1', b, 'mcu'), it('O2', noUrl)], [], { code_source: 'import ssd1306', code_language: 'micropython' })).steps;
+  assert.ok(mp2.includes('OLED2 needs the driver file ssd1306.py. Pinbin does not know where to download it: ask your assistant to add the download page.'));
+  assert.ok(!mp2.some((t) => t.startsWith('Your program imports')));
+});
+
 if (failures) {
   console.error(`✗ ${failures} build guide test(s) failed`);
   process.exit(1);

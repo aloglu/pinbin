@@ -518,6 +518,65 @@ export function buildSolderSection(proj) {
   return { parts, steps: parts.length ? SOLDER_STEPS : [] };
 }
 
+// Files that come with every Arduino board package (they need no install).
+const ARDUINO_CORE_HEADERS = new Set(['Arduino.h', 'Wire.h', 'SPI.h']);
+// Standard MicroPython modules that are part of the firmware (they need no file on the board).
+const MPY_BUILTINS = new Set([
+  'machine', 'time', 'utime', 'os', 'sys', 'math', 'gc', 'micropython', 'network', 'socket', 'struct', 'json', 're',
+  'random', 'array', 'collections', 'asyncio', 'uasyncio', 'framebuf', 'binascii',
+]);
+
+/** Files that a program includes (Arduino) or modules it imports (MicroPython), in code order. */
+export function codeDependencies(code, language) {
+  const src = String(code || '');
+  const out = [];
+  const re =
+    language === 'micropython'
+      ? /^[ \t]*(?:import[ \t]+([\w.]+)|from[ \t]+([\w.]+)[ \t]+import)/gm
+      : /^[ \t]*#[ \t]*include[ \t]*[<"]([^>"]+)[>"]/gm;
+  for (const m of src.matchAll(re)) {
+    const name = language === 'micropython' ? (m[1] || m[2]).split('.')[0] : m[1];
+    if (!out.includes(name)) out.push(name);
+  }
+  return out;
+}
+
+/** Library steps from the part data and the program's own include / import lines. */
+function libraryStepsFor(items, mcuRef, code, language) {
+  const steps = [];
+  const parts = items.filter((x) => x.ref !== mcuRef);
+  const deps = codeDependencies(code, language);
+  if (language === 'micropython') {
+    const drivers = [];
+    for (const x of parts) {
+      const f = x.facts || {};
+      if (f.micropython_driver && !drivers.some((d) => d.file === f.micropython_driver)) drivers.push({ file: f.micropython_driver, url: f.micropython_driver_url || '', part: x.displayName || x.ref });
+    }
+    for (const d of drivers) {
+      steps.push(
+        d.url
+          ? `${d.part} needs the driver file ${d.file}. Download it from ${d.url}. In Thonny, open it and save it on the board with the same name (File > Save as > MicroPython device).`
+          : `${d.part} needs the driver file ${d.file}. Pinbin does not know where to download it: ask your assistant to add the download page.`
+      );
+    }
+    const known = new Set(drivers.map((d) => d.file.replace(/\.py$/, '')));
+    const unknown = deps.filter((m) => !MPY_BUILTINS.has(m) && !known.has(m));
+    if (unknown.length) steps.push(`Your program imports ${unknown.join(', ')}. Pinbin does not know which file gives this module. Ask your assistant to add it to the part data.`);
+    return steps;
+  }
+  const libs = [];
+  for (const x of parts) {
+    const f = x.facts || {};
+    if (f.arduino_library && !libs.some((l) => l.name === f.arduino_library)) libs.push({ name: f.arduino_library, header: f.arduino_header || '' });
+  }
+  if (libs.length) steps.push(`Open Tools > Manage Libraries, and install ${libs.map((l) => `"${l.name}"`).join(', ')}.`);
+  const fromParts = new Set(libs.map((l) => l.header).filter(Boolean));
+  const unknown = deps.filter((h) => !ARDUINO_CORE_HEADERS.has(h) && !fromParts.has(h));
+  if (unknown.length) steps.push(`Your program includes ${unknown.join(', ')}. Pinbin does not know which library gives this file. Ask your assistant to add it to the part data.`);
+  if (deps.some((h) => h === 'Wire.h' || h === 'SPI.h')) steps.push('Wire and SPI come with the board package: you do not need to install them.');
+  return steps;
+}
+
 /**
  * Steps to upload the project's program, built from the board's data (names, links and upload mode).
  * Missing facts are listed in `missing`, and a step tells the user to ask the assistant: Pinbin never guesses them.
@@ -553,6 +612,7 @@ export function buildUploadSteps(proj) {
       steps.push(ask('how to install MicroPython'));
     }
     steps.push('In Thonny, select your board and its port at the bottom right of the window.');
+    steps.push(...libraryStepsFor(items, mcu.ref, proj?.code_source, language));
     steps.push('Copy the program from the Code tab into Thonny. Save it on the board as main.py, so that it runs each time the board starts. Then click Run.');
   } else {
     steps.push('Install the Arduino IDE (the program that writes and uploads code) from the official Arduino website (arduino.cc).');
@@ -569,6 +629,7 @@ export function buildUploadSteps(proj) {
       steps.push(ask('the board name in the Arduino program'));
     }
     steps.push('Plug in the USB cable. Select the port of your board in Tools > Port.');
+    steps.push(...libraryStepsFor(items, mcu.ref, proj?.code_source, language));
     steps.push('Copy the program from the Code tab into a new sketch, and click Upload.');
     if (up.mode === 'hold_boot_plug') steps.push(`If the upload does not start, unplug USB. Hold ${btn}, plug in USB, then release ${btn}. Click Upload again.`);
     else if (up.mode === 'double_reset') steps.push('If the upload does not start, press the reset button two times quickly. Then click Upload again.');

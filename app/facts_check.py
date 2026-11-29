@@ -109,6 +109,11 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
     "boot_button": {"type": "string", "description": "Printed label of the boot button, e.g. BOOT or BOOTSEL."},
     "micropython_install": {"type": "string", "enum": list(MPY_INSTALL), "description": "uf2 = copy a UF2 file to the board drive; thonny = Thonny installs it."},
     "micropython_url": {"type": "string", "description": "Official MicroPython firmware page for this board."},
+    # Code libraries that a part needs, from the maker's page
+    "arduino_library": {"type": "string", "description": "Library name exactly as in the Arduino Library Manager, e.g. Adafruit SSD1306."},
+    "arduino_header": {"type": "string", "description": "The file a program includes for that library, e.g. Adafruit_SSD1306.h."},
+    "micropython_driver": {"type": "string", "description": "MicroPython driver file the part needs, e.g. ssd1306.py."},
+    "micropython_driver_url": {"type": "string", "description": "Official download page of that driver file."},
 }
 
 KNOWN_FACT_KEYS = set(FACT_PROPERTIES)

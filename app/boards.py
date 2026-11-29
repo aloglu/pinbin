@@ -143,6 +143,19 @@ def normalize_board_facts(raw: dict[str, Any]) -> dict[str, Any]:
         url = str(raw.get(key) or "").strip()
         if re.fullmatch(r"https?://\S{3,300}", url):
             clean[key] = url
+    # Code libraries that a part needs (any part, not only boards), names exactly as the maker gives them.
+    lib = re.sub(r"\s+", " ", str(raw.get("arduino_library") or "")).strip()
+    if lib and len(lib) <= 60 and re.fullmatch(r"[\w .+\-]+", lib):
+        clean["arduino_library"] = lib
+    hdr = str(raw.get("arduino_header") or "").strip()
+    if re.fullmatch(r"[\w./\-]{1,60}\.h", hdr):
+        clean["arduino_header"] = hdr
+    drv = str(raw.get("micropython_driver") or "").strip()
+    if re.fullmatch(r"[\w\-]{1,40}\.py", drv):
+        clean["micropython_driver"] = drv
+    durl = str(raw.get("micropython_driver_url") or "").strip()
+    if re.fullmatch(r"https?://\S{3,300}", durl):
+        clean["micropython_driver_url"] = durl
     mode = str(raw.get("upload_mode") or "").strip().lower()
     if mode in UPLOAD_MODES:
         clean["upload_mode"] = mode
