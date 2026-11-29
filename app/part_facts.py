@@ -39,6 +39,11 @@ NON_ELECTRICAL_KINDS = {"breadboard", "wire", "material", "tool"}
 # Types that sit in series on a wire and need no ground of their own.
 SERIES_KINDS = {"switch", "diode", "resistor", "capacitor"}
 
+# Breadboard size (structure only): numbered rows, and the number of power rail lines (0, 2 = one + and one -
+# line, 4 = a + and a - line on each long side).
+BB_ROWS_RANGE = (5, 100)
+BB_RAILS = (0, 2, 4)
+
 _WOKWI_PART_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,47}$")
 _COLOR_RE = re.compile(r"^[a-z]{3,12}$")
 
@@ -61,6 +66,13 @@ def normalize_part_kind_facts(raw: dict[str, Any]) -> dict[str, Any]:
     wp = str(raw.get("wokwi_part") or "").strip().lower()
     if _WOKWI_PART_RE.match(wp):
         clean["wokwi_part"] = wp
+    # Breadboard size, from the maker's page: numbered rows, and power rail lines (+ and - lines, both sides).
+    rows = raw.get("bb_rows")
+    if isinstance(rows, int) and not isinstance(rows, bool) and BB_ROWS_RANGE[0] <= rows <= BB_ROWS_RANGE[1]:
+        clean["bb_rows"] = rows
+    rails = raw.get("bb_rails")
+    if isinstance(rails, int) and not isinstance(rails, bool) and rails in BB_RAILS:
+        clean["bb_rails"] = rails
     return clean
 
 
@@ -151,6 +163,16 @@ def pin_role(item: dict[str, Any] | None, label: str) -> str:
     """Role of the pin with this label in the part's data ('' when the data does not say)."""
     p = _pin_entry(item, label)
     return str((p or {}).get("role") or "")
+
+
+def part_pin_labels(item: dict[str, Any] | None) -> list[str]:
+    """Printed labels of the part's pins in its data, each once, in list order ([] when the data has no pin list)."""
+    out: list[str] = []
+    for p in _facts(item).get("pins") or []:
+        lbl = str((p or {}).get("label") or "").strip() if isinstance(p, dict) else ""
+        if lbl and lbl not in out:
+            out.append(lbl)
+    return out
 
 
 def pin_kind(item: dict[str, Any] | None, label: str) -> str:

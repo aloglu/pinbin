@@ -132,3 +132,90 @@ class McpFactWarningTests(unittest.TestCase):
                 self.assertNotIn("data_warnings", part)
                 ok = _call(client, "update_part", {"part_id": part["id"], "electrical_facts": {"i2c": "0x3C", "io": 3.6}})
                 self.assertNotIn("fact_warnings", ok)
+
+
+class FactSanityBoundaryTests(unittest.TestCase):
+    """Exact limits of the general sanity rules (found by the mutation test)."""
+
+    def test_limits(self) -> None:
+        from app.db import _normalize_electrical_facts
+        from app.facts_check import fact_sanity_warnings as w
+
+        self.assertEqual(w({"logic": "v33", "io": 4}), [])  # more than 4 V warns
+        self.assertEqual(len(w({"logic": "v33", "io": 4.1})), 1)
+        self.assertEqual(w({"logic": "v5", "io": 4.5}), [])  # less than 4.5 V warns
+        self.assertEqual(w({"logic": "v5", "io": 5}), [])
+        self.assertEqual(len(w({"logic": "v5", "io": 4.4})), 1)
+        self.assertEqual(w({"mah": 0, "max_charge_ma": 10}), [])  # no capacity: no 2C rule
+        self.assertEqual(len(w({"mah": 0.5, "max_charge_ma": 2})), 1)
+        self.assertEqual(w({"mah": 100, "max_charge_ma": 200}), [])
+        self.assertEqual(len(w({"charge_ma": 300, "hazards": "charger"})), 1)  # hazards must be a list
+        # Pin names: chip names (gpio) and other names (also) count in any case; each list is checked.
+        pins = [{"label": "D0", "gpio": "gpio2", "kind": "io"}, {"label": "D8", "also": ["sda1"], "kind": "io"}, {"label": "GND", "kind": "gnd"}]
+        ok = {"kind": "mcu", "pins": pins, "strap": ["GPIO2"], "wake": ["SDA1"], "builtin_led": "D8", "i2c_default": {"sda": "D0"}, "spi_default": {"sck": "D8"}}
+        self.assertEqual(w(ok), [])
+        self.assertEqual(w({**ok, "spi_default": {"sck": "D9"}}), ["electrical_facts.spi_default.sck = D9 is not in the pin list. Check the pin map."])
+        self.assertEqual(w({**ok, "builtin_led": "d8"}), [])
+        # Only the first 12 hazard entries are read.
+        self.assertEqual(_normalize_electrical_facts({"hazards": ["x"] * 12 + ["lipo"]}), {"hazards": []})
+
+
+class BreadboardSizeFactsTests(unittest.TestCase):
+    """bb_rows and bb_rails: the breadboard size for the Breadboard view.
+
+    Values from the makers' pages: Pololu 1491 "170-Point Breadboard" has "17 rows of tie points" (17 x 10 = 170, so
+    no rails); BusBoard BB830 has a "630 tie-point IC-circuit area" (63 rows) and "4 power rails".
+    """
+
+    def test_normalizer(self) -> None:
+        from app.db import _normalize_electrical_facts
+
+        self.assertEqual(_normalize_electrical_facts({"kind": "breadboard", "bb_rows": 17, "bb_rails": 0}),
+                         {"kind": "breadboard", "bb_rows": 17, "bb_rails": 0})
+        self.assertEqual(_normalize_electrical_facts({"bb_rows": 63, "bb_rails": 4}), {"bb_rows": 63, "bb_rails": 4})
+        self.assertEqual(_normalize_electrical_facts({"bb_rails": 2}), {"bb_rails": 2})
+        # Limits: 5..100 rows; 0, 2 or 4 rail lines; whole numbers only (no text, no bool).
+        self.assertEqual(_normalize_electrical_facts({"bb_rows": 5}), {"bb_rows": 5})
+        self.assertEqual(_normalize_electrical_facts({"bb_rows": 100}), {"bb_rows": 100})
+        for bad in (4, 101, 17.5, "17", True, None, -1):
+            self.assertEqual(_normalize_electrical_facts({"bb_rows": bad}), {}, bad)
+        for bad in (1, 3, 6, "0", False, 0.0 + 0.5):
+            self.assertEqual(_normalize_electrical_facts({"bb_rails": bad}), {}, bad)
+
+    def test_schema_and_warnings(self) -> None:
+        from app.facts_check import FACT_PROPERTIES, fact_sanity_warnings, facts_feedback
+
+        self.assertEqual(FACT_PROPERTIES["bb_rows"]["minimum"], 5)
+        self.assertEqual(FACT_PROPERTIES["bb_rails"]["enum"], [0, 2, 4])
+        self.assertEqual(facts_feedback({"bb_rows": 17, "bb_rails": 0}), [])
+        self.assertTrue(any("bb_rails = 3 is not valid" in m for m in facts_feedback({"bb_rails": 3})))
+        self.assertEqual(fact_sanity_warnings({"kind": "breadboard", "bb_rows": 17, "bb_rails": 0}), [])
+        self.assertEqual(
+            fact_sanity_warnings({"kind": "breadboard"}),
+            ["electrical_facts.bb_rows is missing. The breadboard view needs the number of rows and bb_rails from the maker's page."],
+        )
+        self.assertEqual(
+            fact_sanity_warnings({"kind": "breadboard", "bb_rows": 17}),
+            ["electrical_facts.bb_rails is missing. The breadboard view needs the number of power rail lines from the maker's page."],
+        )
+        self.assertEqual(
+            fact_sanity_warnings({"kind": "module", "bb_rows": 17}),
+            ["electrical_facts.bb_rows and bb_rails are only for a part of kind 'breadboard'. Check the kind."],
+        )
+        self.assertEqual(fact_sanity_warnings({"kind": "module", "bb_rails": 0}),
+                         ["electrical_facts.bb_rows and bb_rails are only for a part of kind 'breadboard'. Check the kind."])
+        self.assertEqual(fact_sanity_warnings({"kind": "module"}), [])
+
+    def test_mcp_write_saves_and_reports(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            with TestClient(create_app(_settings(Path(td)))) as client:
+                bb = _call(client, "create_part", {
+                    "name": "Mini breadboard", "category": "Prototyping",
+                    "electrical_facts": {"kind": "breadboard", "hazards": [], "bb_rows": 17, "bb_rails": 0},
+                })
+                self.assertEqual(bb["electrical_facts"]["bb_rows"], 17)
+                self.assertEqual(bb["electrical_facts"]["bb_rails"], 0)
+                self.assertNotIn("fact_warnings", bb)
+                bad = _call(client, "update_part", {"part_id": bb["id"], "electrical_facts": {"bb_rails": 3}})
+                self.assertEqual(bad["electrical_facts"]["bb_rails"], 0)  # the stored value stays
+                self.assertTrue(any("bb_rails" in m for m in bad["data_warnings"]))

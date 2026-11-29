@@ -81,6 +81,7 @@ from app.images import ImageError, safe_delete_image
 from app.boards import board_spec
 from app.facts_check import electrical_facts_json_schema, fact_sanity_warnings, facts_feedback, merge_fact_updates
 from app.part_facts import (
+    part_pin_labels,
     pin_kind,
     pin_role,
     CHECK_TOPICS,
@@ -330,6 +331,7 @@ def _electrical_facts_schema() -> dict[str, Any]:
             "boot_button: '<printed label>', micropython_install: 'uf2'|'thonny', micropython_url. "
             "Every module or board with pins also needs headers: 'soldered'|'loose'|'none' (as delivered; loose = the user solders them). "
             "Parts with two pin rows need header_spacing: the distance between the rows in breadboard holes (0.1 inch), from the maker's drawing, for the breadboard layout. "
+            "Breadboards (kind 'breadboard') need bb_rows (number of numbered rows) and bb_rails (power rail lines: 0, 2 or 4), from the maker's page. "
             "Parts that need a code library: arduino_library (exact Library Manager name) and arduino_header (the included .h file); "
             "for MicroPython: micropython_driver (file name, e.g. ssd1306.py) and micropython_driver_url. "
             "Every value must come from the maker's official pages listed in sources; never from memory." 
@@ -1669,6 +1671,12 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                         errors.append(
                             f"Invalid pin '{tok}' on {item_name} (net '{net_name}'): not in this board's pin list data."
                         )
+            elif pin_raw.strip() and part_pin_labels(item) and not pin_kind(item, pin_raw):
+                # A part with a pin list in its data: the wire must use one of its pin names.
+                errors.append(
+                    f"Invalid pin '{pin_raw}' on {item_name} (net '{net_name}'): not in this part's pin list data "
+                    f"({', '.join(part_pin_labels(item))}). Use the printed pin name, or correct the part's pin list."
+                )
 
             # Pin conflict across different nets on the same board/MCU
             if is_mcu:

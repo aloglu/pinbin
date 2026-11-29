@@ -16,6 +16,14 @@ class PartFactsTests(unittest.TestCase):
         self.assertEqual(_normalize_electrical_facts({"hazards": []}), {"hazards": []})
         self.assertEqual(_normalize_electrical_facts({"kind": "not-a-kind"}), {})
 
+    def test_part_pin_labels(self) -> None:
+        from app.part_facts import part_pin_labels
+
+        item = {"electrical_facts": {"pins": [{"label": "GND"}, {"label": " DAT "}, {"label": "GND"}, {"label": ""}, "x", {}]}}
+        self.assertEqual(part_pin_labels(item), ["GND", "DAT"])
+        self.assertEqual(part_pin_labels({"electrical_facts": {}}), [])
+        self.assertEqual(part_pin_labels(None), [])
+
     def test_audit_reports_unclassified_parts_and_ignores_names(self) -> None:
         proj = {
             "name": "Name only",

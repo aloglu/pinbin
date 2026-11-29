@@ -26,7 +26,7 @@ TEXT_KEYS = ("arduino_board", "arduino_core", "boot_button", "arduino_library", 
 NOT_CHECKABLE = {
     "kind", "hazards", "sources", "unverified", "logic", "protected", "power_path", "color", "wokwi_part", "glyph",
     "wokwi_board", "pin_prefix", "languages", "wire_begin_pins", "spi_begin_pins", "mpy_adc_read", "adc_bits", "usb",
-    "headers", "header_spacing", "upload_mode", "micropython_install", "pairs", "power", "arduino_core_url",
+    "headers", "header_spacing", "bb_rows", "bb_rails", "upload_mode", "micropython_install", "pairs", "power", "arduino_core_url",
     "micropython_url", "micropython_driver_url",
 }
 

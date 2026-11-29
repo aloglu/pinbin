@@ -666,6 +666,60 @@ async function runProfileSuite(cdp, profile, errors) {
     'Wire 3 (GND): from hole 10b to the top − rail.',
   ], `[${profile.name}] breadboard wire steps`);
   await assertNoHorizontalOverflow(cdp, `${profile.name}/breadboard`);
+  const bbText = await cdp.evaluate(`return document.querySelector('.bb-wrap > p.dim')?.textContent || '';`);
+  assert.ok(bbText.startsWith('This project has no breadboard with a known size'), `[${profile.name}] default size note: ${bbText}`);
+
+  // Mini breadboard (17 rows, no rails; Pololu 1491: "17 rows of tie points", 170 points) and a wire to a pin that the
+  // clock module does not have. Holes worked out by hand: board rows 1-7, clock rows 9-13, bus strips in row 15.
+  {
+    const mcp = async (name, args) => {
+      const r = await (await fetch(`${BASE_URL}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json();
+      return r.result.structuredContent || JSON.parse(r.result.content[0].text);
+    };
+    const boardId = (await (await fetch(`${BASE_URL}/api/bootstrap`)).json()).parts.find((x) => x.name === 'Fixture board').id;
+    const mini = await mcp('create_part', { name: 'Fixture mini breadboard', category: 'Prototyping', quantity: 1, electrical_facts: { kind: 'breadboard', hazards: [], bb_rows: 17, bb_rails: 0 } });
+    const clock = await mcp('create_part', { name: 'Fixture clock', category: 'Sensors', quantity: 1, electrical_facts: { kind: 'rtc', hazards: [], pins: ['VCC', 'GND', 'CLK', 'DAT', 'RST'].map((label) => ({ label, kind: label === 'GND' ? 'gnd' : label === 'VCC' ? 'pwr' : 'io' })) } });
+    const proj = await mcp('create_project', { name: 'Fixture mini project' });
+    await mcp('add_project_item', { project_id: proj.id, part_id: boardId, ref: 'U1', role: 'mcu' });
+    await mcp('add_project_item', { project_id: proj.id, part_id: clock.id, ref: 'C1', role: 'periph' });
+    await mcp('add_project_item', { project_id: proj.id, part_id: mini.id, ref: 'BB', role: 'material' });
+    const wired = await mcp('set_project_wiring', { project_id: proj.id, nets: [
+      { name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['C1', 'GND']] },
+      { name: '3V3', kind: 'v33', conns: [['U1', '3V3'], ['C1', 'VCC']] },
+      { name: 'SDA', kind: 'sig', conns: [['U1', 'D4'], ['C1', 'SDA']] },
+    ] });
+    assert.ok(wired.verification_report.errors.some((e) => e.startsWith("Invalid pin 'SDA' on Fixture clock")), `[${profile.name}] server reports the missing pin`);
+    try {
+      await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/breadboard`, '.bb-svg');
+      const view = await cdp.evaluate(`return {
+        warn: [...document.querySelectorAll('.bb-wrap > .bb-warn')].map((x) => x.textContent),
+        size: document.querySelector('.bb-wrap > p.dim')?.textContent || '',
+        bus: [...document.querySelectorAll('.bb-wrap > p.dim')].map((x) => x.textContent).join(' | '),
+        rails: document.querySelectorAll('.bb-svg .bb-rail').length,
+        busRects: document.querySelectorAll('.bb-svg .bb-bus').length,
+        steps: [...(document.querySelectorAll('.bb-list')[1]?.children || [])].map((li) => li.textContent),
+        panel: document.body.innerText.includes('Fixture clock has no pin SDA.'),
+      };`);
+      assert.ok(view.panel, `[${profile.name}] the built-in checks show the missing pin`);
+      assert.deepEqual(view.warn, ['Some wires go to a pin that the part does not have. Do not connect these wires. Correct the wiring first: pin SDA of Fixture clock.'], `[${profile.name}] unknown pin warning`);
+      assert.ok(view.size.startsWith('A layout for Fixture mini breadboard: 17 rows, no power rails.'), `[${profile.name}] mini size: ${view.size}`);
+      assert.ok(view.bus.includes('Pinbin calls it a bus strip.'), `[${profile.name}] bus strip note`);
+      assert.equal(view.rails, 0, `[${profile.name}] a mini breadboard has no rails to draw`);
+      assert.equal(view.busRects, 2, `[${profile.name}] two bus strips drawn`);
+      assert.deepEqual(view.steps, [
+        'Wire 1 (GND): from hole 2h to hole 15a.',
+        'Wire 2 (GND): from hole 10b to hole 15b.',
+        'Wire 3 (3V3): from hole 3h to hole 15f.',
+        'Wire 4 (3V3): from hole 9b to hole 15g.',
+        'Wire 5 (SDA): from hole 5b to pin SDA of Fixture clock. Do not connect this wire. Fixture clock has no pin SDA.',
+      ], `[${profile.name}] mini breadboard wire steps`);
+      await assertNoHorizontalOverflow(cdp, `${profile.name}/breadboard mini`);
+      await assertNoSqueezedText(cdp, `${profile.name}/breadboard mini`, '.bb-wrap');
+    } finally {
+      await fetch(`${BASE_URL}/api/projects/${proj.id}`, { method: 'DELETE' });
+      for (const id of [mini.id, clock.id]) await fetch(`${BASE_URL}/api/parts/${id}`, { method: 'DELETE' });
+    }
+  }
 
   // Soldering (fixture board has loose headers) and upload steps (from the board's upload data).
   await openRoute(cdp, buildPath, '#build-workbench');

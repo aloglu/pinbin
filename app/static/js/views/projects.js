@@ -31,7 +31,7 @@ import {
 import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
 import { wiredProgressOfProject, renderProjectBuildView, initBuildTabSelection, isNetWiredInProject } from './project-build.js';
-import { layoutBreadboard, endText, OFF_REASON } from '../breadboard.js';
+import { layoutBreadboard, endText, OFF_REASON, DEFAULT_BOARD, breadboardOf, BB_TEXT } from '../breadboard.js';
 import { mapNetsForProject, isGndNet } from '../build-guide.js';
 
 const STATUS_META = {
@@ -1116,18 +1116,41 @@ export function applyMapFocus(pid) {
 /* =========================================================== One part (focus) view */
 function renderBreadboardView(proj) {
   const items = (proj.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
-  const lay = layoutBreadboard(items, proj.nets || [], { size: 'full' });
+  // The breadboard size comes only from the project's breadboard data (bb_rows, bb_rails).
+  const bb = breadboardOf(items);
+  const size = bb || DEFAULT_BOARD;
+  const lay = layoutBreadboard(items, proj.nets || [], { rows: size.rows, rails: size.rails });
   const names = Object.fromEntries(items.map((x) => [x.ref, x.displayName || x.ref]));
   const off = lay.parts.filter((p) => p.type === 'off');
   const why = OFF_REASON;
   if (!lay.ok) {
-    return `<div class="bb-wrap"><p class="bb-warn"><b>Pinbin cannot show a safe breadboard layout for this project.</b> Two connections would share one strip of holes, and that can cause a short circuit. Follow the Map and the Build guide.</p></div>`;
+    const noRoom = lay.problems.some((p) => p.code === 'no_bus_room');
+    return `<div class="bb-wrap"><p class="bb-warn"><b>${BB_TEXT.blocked}</b> ${noRoom ? BB_TEXT.noRoom : BB_TEXT.shared} ${BB_TEXT.followMap}</p></div>`;
   }
+  const unknown = lay.problems.filter((p) => p.code === 'unknown_pin');
+  const tooBig = lay.problems.filter((p) => p.code === 'too_big');
   const steps = lay.wires.map((w, i) => {
     const from = endText(w.from, names);
     const to = endText(w.to, names);
-    return `<li><span class="bb-dot ${esc(w.kind)}"></span>Wire ${i + 1} (${esc(w.name || 'wire')}): from ${esc(from)} to ${esc(to)}.</li>`;
+    const bad = [w.from, w.to].find((e) => e && e.unknown);
+    const stop = bad ? ` <b class="bb-stop">${esc(BB_TEXT.stopWire(names[bad.off] || bad.off, bad.pin))}</b>` : '';
+    return `<li><span class="bb-dot ${esc(w.kind)}"></span>Wire ${i + 1} (${esc(w.name || 'wire')}): from ${esc(from)} to ${esc(to)}.${stop}</li>`;
   });
+  const sizeText = esc(bb ? BB_TEXT.size(bb) : BB_TEXT.noSize(DEFAULT_BOARD));
+  const busText = lay.rails === 0 && lay.buses.length ? `<p class="dim">${BB_TEXT.bus}</p>` : '';
+  const gndNets = (proj.nets || []).filter((n) => n.kind === 'gnd');
+  const apart = lay.rails > 0 && gndNets.length > 1
+    ? gndNets.filter((n) => !lay.wires.some((w) => w.net === (n.id ?? n.name) && (w.to.rail || w.from.rail)))
+    : [];
+  const apartText = apart.length
+    ? `<p class="bb-note">${BB_TEXT.apart} ${apart.map((n) => `<b>${esc(n.name || n.id)}</b>`).join(', ')}. ${BB_TEXT.apartDo}</p>`
+    : '';
+  const unknownText = unknown.length
+    ? `<p class="bb-warn"><b>${BB_TEXT.unknown}</b> ${BB_TEXT.unknownDo} ${unknown.map((p) => esc(`pin ${p.pin} of ${names[p.ref] || p.ref}`)).join(', ')}.</p>`
+    : '';
+  const tooBigText = tooBig.length
+    ? `<p class="bb-warn">${BB_TEXT.tooBig} ${tooBig.map((p) => `<b>${esc(p.detail)}</b>`).join(', ')}. ${BB_TEXT.tooBigDo}</p>`
+    : '';
   const placed = lay.parts
     .filter((p) => p.type !== 'off')
     .map((p) =>
@@ -1138,7 +1161,9 @@ function renderBreadboardView(proj) {
         : `<li><b>${esc(p.name)}</b>: column a, ${p.legs.map((l, i) => `${esc(l)} in hole ${p.type === 'two_leg' ? (i ? p.rows[1] : p.rows[0]) : p.rows[0] + i}a`).join(', ')}.</li>`
     );
   return `<div class="bb-wrap">
-      <p class="dim">A layout for a full-size breadboard (63 rows). Holes a to e in one row connect inside the board, and so do holes f to j. Each part pin has its own row, so no two pins touch.</p>
+      ${unknownText}
+      <p class="dim">${sizeText} Holes a to e in one row connect inside the board, and so do holes f to j. Each part pin has its own row, so no two pins touch.</p>
+      ${busText}${tooBigText}
       ${breadboardSvg(lay)}
       <h3>1. Put the parts in</h3>
       <ol class="bb-list">${placed.join('')}</ol>
@@ -1149,6 +1174,7 @@ function renderBreadboardView(proj) {
               .join('; ')}. Connect these parts with jumper wires to their pins.</p>`
           : ''
       }
+      ${apartText}
       <h3>2. Add the wires, in the order of the Build guide</h3>
       <ol class="bb-list">${steps.join('')}</ol>
     </div>`;
@@ -1163,7 +1189,7 @@ function usbText(items, ref) {
 }
 
 function breadboardSvg(lay) {
-  const rows = Math.max(lay.rows + 2, 10);
+  const rows = Math.min(lay.maxRow || DEFAULT_BOARD.rows, Math.max(lay.rows + 2, 10));
   const P = 20; // pixels per 0.1 inch
   const X0 = 30;
   const colY = { a: 3, b: 4, c: 5, d: 6, e: 7, f: 10, g: 11, h: 12, i: 13, j: 14 };
@@ -1177,7 +1203,8 @@ function breadboardSvg(lay) {
     for (const c of Object.keys(colY)) holes.push(`<circle class="bb-h" cx="${hx(r)}" cy="${colY[c] * P}" r="3"/>`);
     if (r % 5 === 0 || r === 1) holes.push(`<text class="bb-n" x="${hx(r)}" y="${2.4 * P}">${r}</text>`);
   }
-  const rails = Object.entries(railY).map(([k, y]) => `<line class="bb-rail ${k.endsWith('+') ? 'plus' : 'minus'}" x1="${X0}" x2="${W - 10}" y1="${y * P}" y2="${y * P}"/><text class="bb-n" x="12" y="${y * P + 4}">${k.endsWith('+') ? '+' : '−'}</text>`);
+  const railNames = { 0: [], 2: ['top+', 'top-'], 4: ['top+', 'top-', 'bottom-', 'bottom+'] }[lay.rails ?? 4] || [];
+  const rails = Object.entries(railY).filter(([k]) => railNames.includes(k)).map(([k, y]) => `<line class="bb-rail ${k.endsWith('+') ? 'plus' : 'minus'}" x1="${X0}" x2="${W - 10}" y1="${y * P}" y2="${y * P}"/><text class="bb-n" x="12" y="${y * P + 4}">${k.endsWith('+') ? '+' : '−'}</text>`);
   const letters = Object.entries(colY).map(([c, y]) => `<text class="bb-n" x="16" y="${y * P + 4}">${c}</text>`);
   const bodies = lay.parts
     .filter((p) => p.rows)
@@ -1188,6 +1215,10 @@ function breadboardSvg(lay) {
       const y2 = p.type === 'dual' ? colY[p.cols.right] * P + 5 : colY.a * P + 5;
       return `<rect class="bb-part ${p.type}" x="${x}" y="${y1}" width="${w}" height="${y2 - y1}" rx="3"><title>${esc(p.name)}</title></rect>`;
     });
+  const buses = (lay.buses || []).map((b) => {
+    const top = (b.half === 'L' ? colY.a : colY.f) * P - 6;
+    return `<rect class="bb-bus" x="${hx(b.row) - P * 0.42}" y="${top}" width="${P * 0.84}" height="${4 * P + 12}" rx="4"><title>Bus strip</title></rect>`;
+  });
   const pins = (lay.holes || []).map((h) => `<circle class="bb-pin" cx="${hx(h.row)}" cy="${colY[h.col] * P}" r="4.6"><title>${esc(h.ref)} ${esc(h.pin)}</title></circle>`);
   const wires = lay.wires
     .map((w) => {
@@ -1202,7 +1233,7 @@ function breadboardSvg(lay) {
     .join('');
   return `<div class="bb-scroll"><svg class="bb-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Breadboard layout">
     <rect class="bb-bg" x="4" y="2" width="${W - 8}" height="${H - 4}" rx="8"/>
-    ${rails.join('')}${letters.join('')}${holes.join('')}${bodies.join('')}${pins.join('')}${wires}
+    ${rails.join('')}${letters.join('')}${buses.join('')}${holes.join('')}${bodies.join('')}${pins.join('')}${wires}
   </svg></div>`;
 }
 

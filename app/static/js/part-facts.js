@@ -59,6 +59,16 @@ function pinMatches(p, label) {
   return [p.label, p.gpio, ...(p.also || [])].some((n) => String(n || '').toUpperCase() === want);
 }
 
+/** True when the part's pin list has a pin with this name (label, chip name or other name; any case). */
+export function hasPin(item, label) {
+  return pinsOf(item).some((x) => x && pinMatches(x, label));
+}
+
+/** Printed labels of the part's pins in its data, each once, in list order ([] when the data has no pin list). */
+export function pinLabels(item) {
+  return [...new Set(pinsOf(item).map((p) => String((p && p.label) || '').trim()).filter(Boolean))];
+}
+
 /** Role of the pin with this label in the part's data ('' when the data does not say). */
 export function pinRoleOf(item, label) {
   const p = pinsOf(item).find((x) => pinMatches(x, label));

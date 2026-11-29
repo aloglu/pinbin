@@ -2,7 +2,7 @@
 import { state, partById, shoppingById, esc, termButton, sevGlyph, parsePriceNumber, priceCurrency, addMoney, moneySet, appHref } from './state.js';
 import { builtinBoardRegMa, resolveBoardPinAliases } from './views/bench.js';
 import { boardSpec } from './board-spec.js';
-import { isLipoPart, isChargerPart, unclassified, partKind, conceptsOfItem } from './part-facts.js';
+import { isLipoPart, isChargerPart, unclassified, partKind, conceptsOfItem, hasPin, pinLabels } from './part-facts.js';
 
 const boards = () => state.parts.filter((p) => p.category === 'Microcontrollers');
 
@@ -248,6 +248,24 @@ export function runProjectRules(proj) {
         .map((x) => esc(x.displayName))
         .join(', ')}. Pinbin cannot choose safety warnings for these parts, and it does not guess from their names. Ask your assistant to add each part's type and hazards from its official page.`,
     });
+  }
+
+  // A wire to a pin that is not in a part's pin list: the wiring or the pin list is wrong. (Board pins are
+  // checked with the board's own pin data in the code checker and the wiring audit.)
+  for (const n of proj.nets) {
+    for (const [r, pin] of n.conns || []) {
+      if (r === mcu.ref || !String(pin || '').trim()) continue;
+      const x = resolveProjectItem(proj, r);
+      const labels = x ? pinLabels(x) : [];
+      if (!labels.length || hasPin(x, pin)) continue;
+      add({
+        id: `r-pin-missing-${n.id}-${r}-${pin}`,
+        sev: 'danger',
+        on: { nets: [n.id], nodes: [r] },
+        t: `${esc(x.displayName)} has no pin ${esc(pin)}.`,
+        b: `The wire "${esc(n.name || n.id)}" goes to pin ${esc(pin)}, but the pin list of this part has only ${esc(labels.join(', '))}. Do not connect this wire. Ask your assistant to correct the wiring or the pin list.`,
+      });
+    }
   }
 
   for (const n of proj.nets) {

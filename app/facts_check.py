@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.boards import CODE_LANGUAGES, MPY_ADC_READ, MPY_INSTALL, PIN_KINDS, PIN_ROLES, PIN_SIDES, UPLOAD_MODES
-from app.part_facts import HAZARDS, HEADER_STATES, PART_KINDS
+from app.part_facts import BB_RAILS, BB_ROWS_RANGE, HAZARDS, HEADER_STATES, PART_KINDS
 
 _NUM = {"type": "number"}
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
@@ -98,6 +98,18 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
     "header_spacing": {
         "type": "integer",
         "description": "Distance between the two pin header rows in breadboard holes (0.1 inch = 2.54 mm), from the maker's drawing. Example: rows 15.24 mm apart = 6.",
+    },
+    # Breadboard size, from the maker's page (kind 'breadboard')
+    "bb_rows": {
+        "type": "integer",
+        "minimum": BB_ROWS_RANGE[0],
+        "maximum": BB_ROWS_RANGE[1],
+        "description": "Breadboard only: number of numbered rows (each row has holes a-e and f-j), from the maker's page.",
+    },
+    "bb_rails": {
+        "type": "integer",
+        "enum": list(BB_RAILS),
+        "description": "Breadboard only: number of power rail lines. 0 = no rails, 2 = one + and one - line, 4 = + and - lines on both long sides.",
     },
     # How to upload a program, from the board's official page
     "arduino_board": {"type": "string", "description": "Board name exactly as in the Arduino IDE Tools > Board menu."},
@@ -201,7 +213,7 @@ def facts_feedback(sent: Any, _stored: dict[str, Any] | None = None, label: str 
 def _expected(key: str) -> str:
     prop = FACT_PROPERTIES.get(key, {})
     if "enum" in prop:
-        return "one of " + ", ".join(prop["enum"])
+        return "one of " + ", ".join(str(v) for v in prop["enum"])
     items = prop.get("items") or {}
     if "enum" in items:
         return "a list from " + ", ".join(items["enum"])
@@ -236,6 +248,12 @@ def fact_sanity_warnings(facts: dict[str, Any] | None, label: str = "") -> list[
     hazards = f.get("hazards") if isinstance(f.get("hazards"), list) else []
     if f.get("charge_ma") and "charger" not in hazards:
         out.append(f"{pre}charge_ma is set, but hazards does not include 'charger'. Check both values.")
+    if f.get("kind") == "breadboard" and "bb_rows" not in f:
+        out.append(f"{pre}bb_rows is missing. The breadboard view needs the number of rows and bb_rails from the maker's page.")
+    elif f.get("kind") == "breadboard" and "bb_rails" not in f:
+        out.append(f"{pre}bb_rails is missing. The breadboard view needs the number of power rail lines from the maker's page.")
+    elif f.get("kind") != "breadboard" and ("bb_rows" in f or "bb_rails" in f):
+        out.append(f"{pre}bb_rows and bb_rails are only for a part of kind 'breadboard'. Check the kind.")
     pins = [p for p in (f.get("pins") or []) if isinstance(p, dict)]
     if pins:
         names: dict[str, str] = {}

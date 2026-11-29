@@ -230,6 +230,18 @@ test('glossary concepts of a part', () => {
   assert.deepEqual(P.conceptsOfItem({ electrical_facts: { kind: 'led', hazards: 'x', interfaces: 'y' } }), ['kind:led']);
 });
 
+test('hasPin and pinLabels read only the pin list', () => {
+  const x = { electrical_facts: { pins: [{ label: 'GND', kind: 'gnd' }, { label: 'DAT', gpio: 'IO2', also: ['SDIO'], kind: 'io' }, { label: 'GND', kind: 'gnd' }, { label: ' ', kind: 'nc' }, null] } };
+  assert.equal(P.hasPin(x, 'dat'), true);
+  assert.equal(P.hasPin(x, 'IO2'), true);
+  assert.equal(P.hasPin(x, 'sdio'), true);
+  assert.equal(P.hasPin(x, 'SDA'), false);
+  assert.equal(P.hasPin(x, ''), false);
+  assert.deepEqual(P.pinLabels(x), ['GND', 'DAT']);
+  assert.deepEqual(P.pinLabels({}), []);
+  assert.equal(P.hasPin({}, 'GND'), false);
+});
+
 if (failures) {
   console.error(`✗ ${failures} board spec test(s) failed`);
   process.exit(1);

@@ -131,6 +131,27 @@ class StructureTests(unittest.TestCase):
         rep = audit([board(), led()], [GND, net("LED", "sig", ("U1", "D1"), ("U1", "GPIO3"), ("D1", "A"))])
         self.assertFalse(has(rep["errors"], "Pin conflict"))
 
+    def test_invalid_pin_on_a_part_with_a_pin_list(self) -> None:
+        # A DS1302 clock module has VCC, GND, CLK, DAT and RST (no I2C pins): a wire to "SDA" uses a pin that is not there.
+        rtc = part("RTC", "rtc", pins=[{"label": l, "kind": "gnd" if l == "GND" else "io"} for l in ("VCC", "GND", "CLK", "DAT", "RST")], name="Clock")
+        rep = audit([board(), rtc], [net("SDA", "i2c", ("U1", "D4"), ("RTC", "SDA")), net("GND", "gnd", ("U1", "GND"), ("RTC", "GND"))])
+        self.assertIn(
+            "Invalid pin 'SDA' on Clock (net 'SDA'): not in this part's pin list data (VCC, GND, CLK, DAT, RST). "
+            "Use the printed pin name, or correct the part's pin list.",
+            rep["errors"],
+        )
+        self.assertEqual(rep["status"], "issues_found")
+
+    def test_part_pin_names_are_not_case_sensitive_and_use_other_names(self) -> None:
+        rtc = part("RTC", "rtc", pins=[{"label": "DAT", "kind": "io", "also": ["IO"]}, {"label": "GND", "kind": "gnd"}])
+        rep = audit([board(), rtc], [net("D", "sig", ("U1", "D4"), ("RTC", "dat")), net("I", "sig", ("U1", "D5"), ("RTC", "IO")), net("GND", "gnd", ("U1", "GND"), ("RTC", "GND"))])
+        self.assertFalse(has(rep["errors"], "Invalid pin"))
+
+    def test_part_without_pin_list_is_not_checked(self) -> None:
+        r = part("R1", "resistor")
+        rep = audit([board(), r, led()], [net("A", "sig", ("U1", "D1"), ("R1", "1")), net("B", "sig", ("R1", "2"), ("D1", "A")), GND])
+        self.assertFalse(has(rep["errors"], "Invalid pin"))
+
     def test_board_without_pin_list(self) -> None:
         b = board()
         b["electrical_facts"] = {"kind": "mcu", "hazards": [], "sources": SRC, "logic": "v33"}

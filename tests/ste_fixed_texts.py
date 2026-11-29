@@ -16,6 +16,7 @@ JS_FILES = [
     "app/static/js/inspectors.js",
     "app/static/js/views/project-build.js",
     "app/static/js/build-export.js",
+    "app/static/js/breadboard.js",
 ]
 PY_FILES = ["app/project_code.py", "app/wokwi.py"]
 _JS_STR = re.compile(r"(?P<key>\b[a-zA-Z_]\w*\s*:\s*)?(?P<q>['`\"])(?P<s>(?:\\.|(?!(?P=q)).)*?)(?P=q)", re.DOTALL)

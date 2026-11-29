@@ -1,7 +1,7 @@
 // Breadboard layout engine (app/static/js/breadboard.js). Expected holes are worked out by hand from the
 // standard breadboard geometry: a..e and f..j are separate strips; the gap puts f three holes after e.
 import assert from 'node:assert/strict';
-import { layoutBreadboard, straddleColumns, stripOf, endText, verifyLayout, OFF_REASON } from '../app/static/js/breadboard.js';
+import { layoutBreadboard, straddleColumns, stripOf, endText, verifyLayout, OFF_REASON, DEFAULT_BOARD, breadboardOf, BB_TEXT } from '../app/static/js/breadboard.js';
 import { xiaoEsp32c3Facts } from './board_fixtures.mjs';
 
 let failures = 0;
@@ -19,6 +19,13 @@ console.log('breadboard.js');
 const board = (extra = {}) => ({ ref: 'U1', name: 'XIAO', facts: { ...xiaoEsp32c3Facts(), kind: 'mcu', header_spacing: 6, ...extra } });
 const led = { ref: 'D1', name: 'LED', facts: { kind: 'led', pins: [{ label: 'A', kind: 'io' }, { label: 'K', kind: 'gnd' }] } };
 const res = { ref: 'R1', name: 'R', facts: { kind: 'resistor' } };
+// Breadboard sizes from the makers' pages (rows = circuit-area tie points / 10 holes per row):
+// - BusBoard BB400 (busboard.com/BB400): "300 tie-point IC-circuit area plus ... 4 power rails" -> 30 rows, 4 rails.
+// - BusBoard BB830 datasheet: "630 tie-point IC-circuit area plus ... 4 power rails" -> 63 rows, 4 rails.
+// - Pololu 1491 (pololu.com/product/1491): "170-Point Breadboard", "17 rows of tie points" -> 17 x 10 = 170, no rails.
+const HALF = { rows: 30, rails: 4 };
+const FULL = { rows: 63, rails: 4 };
+const MINI = { rows: 17, rails: 0 };
 const BLINK = [
   { id: 's', name: 'Signal', kind: 'sig', conns: [['U1', 'D1'], ['R1', '1']] },
   { id: 'l', name: 'LED', kind: 'sig', conns: [['R1', '2'], ['D1', 'A']] },
@@ -104,11 +111,11 @@ test('two supply voltages use the top and bottom + rails, and the GND rails are 
 });
 
 test('parts that do not fit are reported; unused parts are left out', () => {
-  const lay = layoutBreadboard([board(), res, led, { ref: 'Z', name: 'Unused', facts: { kind: 'led' } }], BLINK, { size: 'half' });
+  const lay = layoutBreadboard([board(), res, led, { ref: 'Z', name: 'Unused', facts: { kind: 'led' } }], BLINK, HALF);
   assert.equal(lay.ok, true);
   assert.ok(!lay.parts.some((p) => p.ref === 'Z'));
   const big = { ref: 'M', name: 'Big', facts: { kind: 'module', pins: Array.from({ length: 31 }, (_, i) => ({ label: `P${i}`, kind: 'io' })) } };
-  const l2 = layoutBreadboard([big], [{ id: 'n', name: 'N', kind: 'sig', conns: [['M', 'P0'], ['Q', '1']] }], { size: 'half' });
+  const l2 = layoutBreadboard([big], [{ id: 'n', name: 'N', kind: 'sig', conns: [['M', 'P0'], ['Q', '1']] }], HALF);
   assert.deepEqual(l2.problems, [{ code: 'too_big', detail: 'Big' }]);
 });
 
@@ -116,11 +123,11 @@ test('safety check finds each fault in a layout', () => {
   const ok = layoutBreadboard([board(), res, led], BLINK);
   assert.deepEqual(verifyLayout(ok), []);
   const codes = (lay) => verifyLayout(lay).map((p) => p.code);
-  assert.deepEqual(codes({ size: 'full', holes: [{ ref: 'A', pin: '1', row: 5, col: 'a' }, { ref: 'B', pin: '1', row: 5, col: 'e' }] }), ['shared_strip']);
-  assert.deepEqual(codes({ size: 'full', holes: [{ ref: 'A', pin: '1', row: 5, col: 'e' }, { ref: 'B', pin: '1', row: 5, col: 'f' }] }), []); // e and f: two strips
-  assert.deepEqual(codes({ size: 'full', holes: [{ ref: 'A', pin: '1', row: 5, col: 'a' }], wires: [{ from: { row: 5, col: 'a' }, to: { rail: 'top-' } }] }), ['hole_twice']);
-  assert.deepEqual(codes({ size: 'full', covered: [{ row: 2, col: 'd' }], wires: [{ from: { row: 2, col: 'd' }, to: { rail: 'top-' } }] }), ['under_board']);
-  assert.deepEqual(codes({ size: 'half', holes: [{ ref: 'A', pin: '1', row: 31, col: 'a' }, { ref: 'A', pin: '2', row: 0, col: 'b' }, { ref: 'A', pin: '3', row: 3, col: 'z' }] }), ['off_board', 'off_board', 'off_board']);
+  assert.deepEqual(codes({ holes: [{ ref: 'A', pin: '1', row: 5, col: 'a' }, { ref: 'B', pin: '1', row: 5, col: 'e' }] }), ['shared_strip']);
+  assert.deepEqual(codes({ holes: [{ ref: 'A', pin: '1', row: 5, col: 'e' }, { ref: 'B', pin: '1', row: 5, col: 'f' }] }), []); // e and f: two strips
+  assert.deepEqual(codes({ holes: [{ ref: 'A', pin: '1', row: 5, col: 'a' }], netPins: { g: ['A|1'] }, wires: [{ net: 'g', from: { row: 5, col: 'a' }, to: { rail: 'top-' } }] }), ['hole_twice']);
+  assert.deepEqual(codes({ covered: [{ row: 2, col: 'd' }], wires: [{ from: { row: 2, col: 'd' }, to: { rail: 'top-' } }] }), ['under_board']);
+  assert.deepEqual(codes({ maxRow: 30, holes: [{ ref: 'A', pin: '1', row: 31, col: 'a' }, { ref: 'A', pin: '2', row: 0, col: 'b' }, { ref: 'A', pin: '3', row: 3, col: 'z' }] }), ['off_board', 'off_board', 'off_board']);
   assert.deepEqual(codes({ holes: [{ ref: 'A', pin: '1', row: 63, col: 'j' }] }), []);
 });
 
@@ -136,18 +143,18 @@ test('a full strip blocks the whole layout', () => {
 test('exact size limits', () => {
   const mod = (n) => ({ ref: 'M', name: 'Mod', facts: { kind: 'module', pins: Array.from({ length: n }, (_, i) => ({ label: `P${i}`, kind: 'io' })) } });
   const net = [{ id: 'n', name: 'N', kind: 'sig', conns: [['M', 'P0'], ['Q', '1']] }];
-  assert.deepEqual(layoutBreadboard([mod(30)], net, { size: 'half' }).problems, []);
-  assert.equal(layoutBreadboard([mod(30)], net, { size: 'half' }).rows, 30);
+  assert.deepEqual(layoutBreadboard([mod(30)], net, HALF).problems, []);
+  assert.equal(layoutBreadboard([mod(30)], net, HALF).rows, 30);
   const dual = (n) => ({ ref: 'B', name: 'B', facts: { kind: 'mcu', header_spacing: 6, pins: Array.from({ length: 2 * n }, (_, i) => ({ label: `P${i}`, kind: 'io', side: i < n ? 'L' : 'R' })) } });
   const dn = [{ id: 'n', name: 'N', kind: 'sig', conns: [['B', 'P0'], ['Q', '1']] }];
-  assert.deepEqual(layoutBreadboard([dual(30)], dn, { size: 'half' }).problems, []);
-  assert.deepEqual(layoutBreadboard([dual(31)], dn, { size: 'half' }).problems, [{ code: 'too_big', detail: 'B' }]);
+  assert.deepEqual(layoutBreadboard([dual(30)], dn, HALF).problems, []);
+  assert.deepEqual(layoutBreadboard([dual(31)], dn, HALF).problems, [{ code: 'too_big', detail: 'B' }]);
   const r = { ref: 'R', name: 'R', facts: { kind: 'resistor' } };
   const rn = [{ id: 'n', name: 'N', kind: 'sig', conns: [['R', '1'], ['B', 'P0']] }];
   // Board rows 1-25, gap row 26, resistor needs rows 27-31: row 31 is past the 30 rows of a half-size board.
-  assert.deepEqual(layoutBreadboard([dual(25), r], [...dn, ...rn], { size: 'half' }).problems, [{ code: 'too_big', detail: 'R' }]);
-  assert.deepEqual(layoutBreadboard([dual(24), r], [...dn, ...rn], { size: 'half' }).problems, []); // resistor in rows 26-30
-  assert.equal(layoutBreadboard([dual(24), r], [...dn, ...rn], { size: 'half' }).rows, 30);
+  assert.deepEqual(layoutBreadboard([dual(25), r], [...dn, ...rn], HALF).problems, [{ code: 'too_big', detail: 'R' }]);
+  assert.deepEqual(layoutBreadboard([dual(24), r], [...dn, ...rn], HALF).problems, []); // resistor in rows 26-30
+  assert.equal(layoutBreadboard([dual(24), r], [...dn, ...rn], HALF).rows, 30);
 });
 
 test('the board body covers every hole between its pin rows, on every row', () => {
@@ -236,6 +243,249 @@ test('repeated GND pins keep every pin at its own header position', () => {
   assert.ok(fromRows.includes(5), `GP2 is the 5th left pin (row 5), got ${JSON.stringify(lay.wires)}`);
   assert.ok(fromRows.includes(3), `3V3_EN is the 3rd right pin (row 3), got ${JSON.stringify(lay.wires)}`);
   assert.deepEqual(verifyLayout(lay), []);
+});
+
+test('mini breadboard (17 rows, no rails): power and ground go to bus strips in free rows', () => {
+  const oled = { ref: 'O1', name: 'OLED', facts: { kind: 'display', pins: ['GND', 'VCC', 'SCL', 'SDA'].map((l) => ({ label: l, kind: 'io' })) } };
+  const nets = [
+    { id: 'g', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['O1', 'GND']] },
+    { id: 'p', name: '3V3', kind: 'v33', conns: [['U1', '3V3'], ['O1', 'VCC']] },
+    { id: 's', name: 'SDA', kind: 'i2c', conns: [['U1', 'D4'], ['O1', 'SDA']] },
+  ];
+  const lay = layoutBreadboard([board(), oled], nets, MINI);
+  assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  assert.deepEqual(lay.problems, []);
+  // Board rows 1-7, gap row 8, OLED rows 9-12, gap row 13: the first free row is 14.
+  assert.deepEqual(lay.buses, [{ net: 'g', row: 14, half: 'L' }, { net: 'p', row: 14, half: 'R' }]);
+  assert.deepEqual(lay.wires, [
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 2, col: 'h' }, to: { row: 14, col: 'a', bus: true } },
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 9, col: 'b' }, to: { row: 14, col: 'b', bus: true } },
+    { net: 'p', name: '3V3', kind: 'v33', from: { row: 3, col: 'h' }, to: { row: 14, col: 'f', bus: true } },
+    { net: 'p', name: '3V3', kind: 'v33', from: { row: 10, col: 'b' }, to: { row: 14, col: 'g', bus: true } },
+    { net: 's', name: 'SDA', kind: 'i2c', from: { row: 5, col: 'b' }, to: { row: 12, col: 'b' } },
+  ]);
+  assert.ok(!lay.wires.some((w) => w.from.rail || w.to.rail), 'no wire goes to a rail');
+  assert.equal(lay.rows, 14);
+  assert.equal(lay.maxRow, 17);
+  assert.deepEqual(verifyLayout(lay), []);
+});
+
+test('a bus strip holds 5 holes; more ends use a link wire to the next strip', () => {
+  const mod = { ref: 'M', name: 'M', facts: { kind: 'module', pins: [1, 2, 3, 4, 5, 6].map((i) => ({ label: `G${i}`, kind: 'gnd' })) } };
+  const net = [{ id: 'g', name: 'GND', kind: 'gnd', conns: [1, 2, 3, 4, 5, 6].map((i) => ['M', `G${i}`]) }];
+  const lay = layoutBreadboard([mod], net, MINI);
+  assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  assert.deepEqual(lay.wires.map((w) => [w.from.row + w.from.col, w.to.row + w.to.col]), [
+    ['1b', '8a'], ['2b', '8b'], ['3b', '8c'], ['4b', '8d'], ['5b', '8g'], ['6b', '8h'], ['8e', '8f'],
+  ]);
+  assert.deepEqual(verifyLayout(lay), []);
+  // Exactly 5 ends fit in one strip, with no link wire.
+  const five = layoutBreadboard([mod], [{ ...net[0], conns: net[0].conns.slice(0, 5) }], MINI);
+  assert.deepEqual(five.wires.map((w) => w.to.row + w.to.col), ['8a', '8b', '8c', '8d', '8e']);
+});
+
+test('no free row for a bus strip blocks the layout', () => {
+  const mod = (n) => ({ ref: 'M', name: 'M', facts: { kind: 'module', pins: Array.from({ length: n }, (_, i) => ({ label: `P${i}`, kind: 'io' })) } });
+  const net = [{ id: 'g', name: 'GND', kind: 'gnd', conns: [['M', 'P0'], ['M', 'P1']] }];
+  // 16 pins: rows 1-16, gap row 17, the bus would need row 18 of 17.
+  const full = layoutBreadboard([mod(16)], net, MINI);
+  assert.equal(full.ok, false);
+  assert.deepEqual(full.problems, [{ code: 'no_bus_room', detail: 'g' }]);
+  assert.deepEqual(full.wires, []);
+  // 15 pins: rows 1-15, gap row 16, bus in row 17 (the last row).
+  const fits = layoutBreadboard([mod(15)], net, MINI);
+  assert.equal(fits.ok, true, JSON.stringify(fits.problems));
+  assert.deepEqual(fits.buses, [{ net: 'g', row: 17, half: 'L' }]);
+});
+
+test('a wire to a pin that the part does not have is reported', () => {
+  // DS1302 module pins (VCC, GND, CLK, DAT, RST): a wire to "SDA" uses a pin that is not there.
+  const rtc = { ref: 'rtc', name: 'RTC', facts: { kind: 'rtc', pins: ['VCC', 'GND', 'CLK', 'DAT', 'RST'].map((l) => ({ label: l, kind: 'io' })) } };
+  const lay = layoutBreadboard([board(), rtc], [{ id: 's', name: 'SDA', kind: 'i2c', conns: [['U1', 'D4'], ['rtc', 'SDA']] }]);
+  assert.deepEqual(lay.problems, [{ code: 'unknown_pin', ref: 'rtc', pin: 'SDA' }]);
+  assert.deepEqual(lay.wires[0].to, { off: 'rtc', pin: 'SDA', unknown: true });
+  assert.equal(lay.ok, true); // shown, with a warning in the view
+  // A part that is not on the breadboard, but has a pin list, is checked too.
+  const offRtc = { ...rtc, facts: { ...rtc.facts, pins: rtc.facts.pins.map((p, i) => ({ ...p, side: i ? 'L' : undefined })) } };
+  assert.deepEqual(layoutBreadboard([offRtc], [{ id: 's', conns: [['rtc', 'SDA'], ['Q', '1']] }]).problems, [{ code: 'unknown_pin', ref: 'rtc', pin: 'SDA' }]);
+  // Pin names are not case-sensitive; chip names (gpio) and pads without a side are real pins.
+  const ok = layoutBreadboard([board()], [{ id: 'a', conns: [['U1', 'gpio6'], ['U1', 'BAT+'], ['U1', 'd5']] }]);
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(ok.wires.map((w) => [w.from, w.to]), [[{ row: 5, col: 'b' }, { off: 'U1', pin: 'BAT+' }], [{ off: 'U1', pin: 'BAT+' }, { row: 6, col: 'b' }]]);
+  // A part without a pin list cannot be checked: no warning.
+  assert.deepEqual(layoutBreadboard([res], [{ id: 'a', conns: [['R1', 'X'], ['Q', '1']] }]).problems, []);
+  assert.equal(endText({ off: 'rtc', pin: 'SDA', unknown: true }, { rtc: 'RTC' }), 'pin SDA of RTC');
+});
+
+test('only one ground net goes to the - rail; a separate ground stays apart', () => {
+  // A protected charger: B- (battery side) must stay apart from OUT- (load side). The wiring keeps them as two nets.
+  const chg = { ref: 'C1', name: 'Charger', facts: { kind: 'charger', pins: ['B+', 'B-', 'OUT+', 'OUT-'].map((l) => ({ label: l, kind: l.endsWith('-') ? 'gnd' : 'pwr' })) } };
+  const bat = { ref: 'B1', name: 'Battery', facts: { kind: 'battery', pins: [{ label: '+', kind: 'pwr' }, { label: '-', kind: 'gnd' }] } };
+  const nets = [
+    { id: 'bneg', name: 'Battery -', kind: 'gnd', conns: [['B1', '-'], ['C1', 'B-']] },
+    { id: 'gnd', name: 'GND', kind: 'gnd', conns: [['C1', 'OUT-'], ['U1', 'GND'], ['D1', 'K']] },
+  ];
+  const lay = layoutBreadboard([board(), chg, bat, led], nets, FULL);
+  assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  assert.deepEqual(lay.wires.filter((w) => w.net === 'gnd').map((w) => w.to), [{ rail: 'top-' }, { rail: 'top-' }, { rail: 'top-' }]);
+  const bneg = lay.wires.filter((w) => w.net === 'bneg');
+  assert.equal(bneg.length, 1);
+  assert.ok(!bneg.some((w) => w.from.rail || w.to.rail), 'battery - never touches the GND rail');
+  assert.deepEqual(verifyLayout(lay), []);
+  // On a breadboard without rails, each ground net gets its own bus strip.
+  const mini = layoutBreadboard([chg, bat], nets.map((n) => ({ ...n, conns: n.conns.filter(([r]) => r !== 'U1' && r !== 'D1') })), MINI);
+  assert.deepEqual(mini.buses.map((b) => b.net), ['bneg', 'gnd']);
+});
+
+test('two ground nets that share a pin are joined by the data: the layout is allowed', () => {
+  const rtc = { ref: 'rtc', name: 'RTC', facts: { kind: 'rtc', pins: ['VCC', 'GND'].map((l) => ({ label: l, kind: l === 'GND' ? 'gnd' : 'pwr' })) } };
+  const nets = [
+    { id: 'g1', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['rtc', 'GND'], ['D1', 'K']] },
+    { id: 'g2', name: 'Coin GND', kind: 'gnd', conns: [['rtc', 'GND'], ['X', '-']] },
+  ];
+  const lay = layoutBreadboard([board(), rtc, led], nets);
+  assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  assert.deepEqual(verifyLayout(lay), []);
+});
+
+test('two rail lines: one + and one - line; a second voltage gets its own wires', () => {
+  const nets = [
+    { id: 'p3', name: '3V3', kind: 'v33', conns: [['U1', '3V3'], ['D1', 'A']] },
+    { id: 'p5', name: '5V', kind: 'v5', conns: [['U1', '5V'], ['R1', '1']] },
+    { id: 'g', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['D1', 'K']] },
+  ];
+  const lay = layoutBreadboard([board(), res, led], nets, { rows: 30, rails: 2 });
+  assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  assert.deepEqual(lay.wires.filter((w) => w.net === 'p3').map((w) => w.to), [{ rail: 'top+' }, { rail: 'top+' }]);
+  assert.ok(!lay.wires.some((w) => w.net === 'p5' && (w.to.rail || w.from.rail)));
+  assert.ok(!lay.wires.some((w) => w.net === 'gnd-rails'), 'no bottom - rail to join');
+});
+
+test('safety check: nets mixed in a strip or on a rail, and rails that the board does not have', () => {
+  const codes = (lay) => verifyLayout(lay).map((p) => p.code);
+  // Two nets in one bus strip (no part pin there).
+  assert.deepEqual(codes({ wires: [{ net: 'a', from: { row: 20, col: 'a' }, to: { rail: 'top+' } }, { net: 'b', from: { row: 20, col: 'c' }, to: { rail: 'top-' } }] }), ['mixed_strip']);
+  // A net that does not have the part pin of the strip.
+  const pinHole = [{ ref: 'A', pin: '1', names: ['1'], row: 5, col: 'a' }];
+  assert.deepEqual(codes({ holes: pinHole, netPins: { n: ['B|2'] }, wires: [{ net: 'n', from: { row: 5, col: 'b' }, to: { row: 9, col: 'b' } }] }), ['mixed_strip']);
+  assert.deepEqual(codes({ holes: pinHole, netPins: { n: ['A|1'] }, wires: [{ net: 'n', from: { row: 5, col: 'b' }, to: { row: 9, col: 'b' } }] }), []);
+  // Two nets on one rail.
+  assert.deepEqual(codes({ wires: [{ net: 'a', from: { row: 20, col: 'a' }, to: { rail: 'top-' } }, { net: 'b', from: { row: 21, col: 'a' }, to: { rail: 'top-' } }] }), ['mixed_strip']);
+  // A rail on a breadboard without rails, and the bottom rails on a board with two rail lines.
+  assert.deepEqual(codes({ rails: 0, wires: [{ net: 'a', from: { row: 2, col: 'a' }, to: { rail: 'top-' } }] }), ['no_rail']);
+  assert.deepEqual(codes({ rails: 2, wires: [{ net: 'a', from: { row: 2, col: 'a' }, to: { rail: 'bottom+' } }] }), ['no_rail']);
+  // The join wire between the - rails is allowed.
+  assert.deepEqual(codes({ wires: [{ net: 'g', from: { row: 2, col: 'a' }, to: { rail: 'top-' } }, { net: 'gnd-rails', from: { rail: 'top-' }, to: { rail: 'bottom-' } }] }), []);
+  // Mini breadboard: row 18 is off the board.
+  assert.deepEqual(codes({ maxRow: 17, holes: [{ ref: 'A', pin: '1', row: 18, col: 'a' }] }), ['off_board']);
+  assert.deepEqual(codes({ maxRow: 17, holes: [{ ref: 'A', pin: '1', row: 17, col: 'a' }] }), []);
+});
+
+test('breadboard size comes only from the project breadboard data', () => {
+  const bb = (facts, extra = {}) => ({ ref: 'bb', name: 'Mini', displayName: 'Mini Breadboard', facts: { kind: 'breadboard', ...facts }, ...extra });
+  assert.deepEqual(breadboardOf([board(), bb({ bb_rows: 17, bb_rails: 0 })]), { rows: 17, rails: 0, ref: 'bb', name: 'Mini Breadboard' });
+  assert.equal(breadboardOf([bb({ bb_rows: 17 })]), null); // rails not known
+  assert.equal(breadboardOf([bb({ bb_rails: 0 })]), null); // rows not known
+  assert.equal(breadboardOf([bb({ bb_rows: 17, bb_rails: 3 })]), null); // not a rail count Pinbin knows
+  assert.equal(breadboardOf([bb({ bb_rows: 17.5, bb_rails: 0 })]), null);
+  assert.equal(breadboardOf([{ ref: 'x', facts: { kind: 'module', bb_rows: 17, bb_rails: 0 } }]), null);
+  assert.equal(breadboardOf([]), null);
+  assert.equal(breadboardOf(null), null);
+  assert.deepEqual(breadboardOf([bb({ bb_rows: 30, bb_rails: 4 }, { displayName: '' })]).name, 'Mini');
+  // Without data, the layout uses the full-size default (BusBoard BB830: 63 rows, 4 rails).
+  assert.deepEqual(DEFAULT_BOARD, FULL);
+  assert.equal(layoutBreadboard([], []).maxRow, 63);
+  assert.equal(layoutBreadboard([], []).rails, 4);
+});
+
+test('long bus: three strips for 12 ends, each link wire in the last hole of its strip', () => {
+  const pins = Array.from({ length: 12 }, (_, i) => ({ label: `G${i}`, kind: 'gnd' }));
+  const mod = { ref: 'M', name: 'M', facts: { kind: 'module', pins } };
+  const lay = layoutBreadboard([mod], [{ id: 'g', name: 'GND', kind: 'gnd', conns: pins.map((p) => ['M', p.label]) }], { rows: 30, rails: 0 });
+  assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  // Module rows 1-12, gap row 13. 14L: 4 ends (a-d), link e->14f. 14R: 3 ends (g-i), link j->15a.
+  // 15L: 3 ends (b-d), link e->15f. 15R: the last 2 ends (g, h). 4 + 3 + 3 + 2 = 12.
+  assert.deepEqual(lay.buses, [{ net: 'g', row: 14, half: 'L' }, { net: 'g', row: 14, half: 'R' }, { net: 'g', row: 15, half: 'L' }, { net: 'g', row: 15, half: 'R' }]);
+  const to = lay.wires.filter((w) => w.from.row <= 12).map((w) => w.to.row + w.to.col);
+  assert.deepEqual(to, ['14a', '14b', '14c', '14d', '14g', '14h', '14i', '15b', '15c', '15d', '15g', '15h']);
+  assert.deepEqual(lay.wires.filter((w) => w.from.row > 12), [
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 14, col: 'e', bus: true }, to: { row: 14, col: 'f', bus: true } },
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 14, col: 'j', bus: true }, to: { row: 15, col: 'a', bus: true } },
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 15, col: 'e', bus: true }, to: { row: 15, col: 'f', bus: true } },
+  ]);
+  assert.ok(to.every((h) => /^\d+[a-j]$/.test(h)), 'every hole has a column');
+  assert.deepEqual(verifyLayout(lay), []);
+});
+
+test('three bus nets fill row 15 left and right, then row 16 left', () => {
+  const mod = { ref: 'M', name: 'M', facts: { kind: 'module', pins: ['A', 'B', 'C', 'D', 'E', 'F'].map((label) => ({ label, kind: 'io' })) } };
+  const nets = [
+    { id: 'g1', name: 'G1', kind: 'gnd', conns: [['M', 'A'], ['M', 'B']] },
+    { id: 'g2', name: 'G2', kind: 'gnd', conns: [['M', 'C'], ['M', 'D']] },
+    { id: 'p', name: 'P', kind: 'v33', conns: [['M', 'E'], ['M', 'F']] },
+  ];
+  const lay = layoutBreadboard([mod], nets, MINI);
+  assert.deepEqual(lay.buses, [{ net: 'g1', row: 8, half: 'L' }, { net: 'g2', row: 8, half: 'R' }, { net: 'p', row: 9, half: 'L' }]);
+  assert.deepEqual(lay.wires.map((w) => w.to.row + w.to.col), ['8a', '8b', '8f', '8g', '9a', '9b']);
+  assert.equal(lay.rows, 9);
+  // A bus that needs a second strip, but the board has no more rows, blocks the layout.
+  const pins = Array.from({ length: 6 }, (_, i) => ({ label: `G${i}`, kind: 'gnd' }));
+  const six = { ref: 'S', name: 'S', facts: { kind: 'module', pins } };
+  const tight = layoutBreadboard([six], [{ id: 'g', name: 'G', kind: 'gnd', conns: pins.map((p) => ['S', p.label]) }], { rows: 8, rails: 0 });
+  assert.equal(tight.ok, true, 'row 8 has two halves: 8L and 8R');
+  const tighter = layoutBreadboard([six], [{ id: 'g', name: 'G', kind: 'gnd', conns: [...pins.map((p) => ['S', p.label]), ...pins.map((p) => ['S', p.label])] }], { rows: 8, rails: 0 });
+  assert.equal(tighter.ok, false);
+  assert.deepEqual(tighter.problems.map((p) => p.code), ['no_bus_room']);
+});
+
+test('rail choices: equal ground nets, a voltage of 0, and a printed label before another name', () => {
+  // Two ground nets with the same number of ends: the first one in the wiring goes to the rail.
+  const nets = [
+    { id: 'g1', name: 'G1', kind: 'gnd', conns: [['U1', 'GND'], ['D1', 'K']] },
+    { id: 'g2', name: 'G2', kind: 'gnd', conns: [['R1', '1'], ['R1', '2']] },
+  ];
+  const lay = layoutBreadboard([board(), res, led], nets);
+  assert.deepEqual(lay.wires.filter((w) => w.to.rail).map((w) => w.net), ['g1', 'g1']);
+  // A signal with rail 0 is not a supply voltage.
+  const zero = layoutBreadboard([board(), led], [{ id: 's', name: 'S', kind: 'sig', rail: 0, conns: [['U1', 'D1'], ['D1', 'A']] }]);
+  assert.ok(!zero.wires.some((w) => w.to.rail));
+  // The printed label of a pin wins over another pin's other name.
+  const mod = { ref: 'M', name: 'M', facts: { kind: 'module', pins: [{ label: 'Y', kind: 'io' }, { label: 'X', kind: 'io', also: ['Y'] }] } };
+  const lay2 = layoutBreadboard([mod], [{ id: 'n', conns: [['M', 'Y'], ['Q', '1']] }]);
+  assert.deepEqual(lay2.wires[0].from, { row: 1, col: 'b' });
+});
+
+test('breadboard view texts', () => {
+  assert.equal(BB_TEXT.size({ name: 'Mini', rows: 17, rails: 0 }), 'A layout for Mini: 17 rows, no power rails.');
+  assert.equal(BB_TEXT.size({ name: 'Half', rows: 30, rails: 4 }), 'A layout for Half: 30 rows, 4 power rail lines.');
+  assert.equal(
+    BB_TEXT.noSize(DEFAULT_BOARD),
+    'This project has no breadboard with a known size (bb_rows and bb_rails in its data). This layout is for a full-size breadboard with 63 rows and 4 power rail lines. Count the rows on your breadboard before you start.'
+  );
+  assert.equal(BB_TEXT.stopWire('Clock', 'SDA'), 'Do not connect this wire. Clock has no pin SDA.');
+  assert.deepEqual(BB_TEXT.unknown, 'Some wires go to a pin that the part does not have.');
+  assert.deepEqual(BB_TEXT.unknownDo, 'Do not connect these wires. Correct the wiring first:');
+  assert.equal(BB_TEXT.blocked, 'Pinbin cannot show a safe breadboard layout for this project.');
+  assert.equal(BB_TEXT.shared, 'Two connections would share one strip of holes, and that can cause a short circuit.');
+  assert.equal(BB_TEXT.noRoom, 'The breadboard has no free row for the power and ground wires.');
+  assert.equal(BB_TEXT.followMap, 'Follow the Map and the Build guide.');
+  assert.equal(BB_TEXT.bus, 'This breadboard has no power rails. Each power connection and each ground connection has its own free strip of 5 holes. Pinbin calls it a bus strip.');
+  assert.equal(BB_TEXT.apart, 'These ground connections do not go to the − rail, because the wiring keeps them apart from the main ground:');
+  assert.equal(BB_TEXT.apartDo, 'Do not connect them to the − rail.');
+  assert.equal(BB_TEXT.tooBig, 'These parts do not fit on this breadboard:');
+  assert.equal(BB_TEXT.tooBigDo, 'Use a larger breadboard, or connect them with jumper wires.');
+});
+
+test('which connections go to a + rail: supply voltages only, never battery or ground', () => {
+  const plus = (net) => layoutBreadboard([board()], [net]).wires.filter((w) => w.to.rail).map((w) => w.to.rail);
+  assert.deepEqual(plus({ id: 'b', name: 'B', kind: 'bat', rail: 4, conns: [['U1', '5V'], ['U1', '3V3']] }), []);
+  assert.deepEqual(plus({ id: 's', name: 'S', kind: 'sig', rail: 5, conns: [['U1', '5V'], ['U1', 'D1']] }), ['top+', 'top+']);
+  assert.deepEqual(plus({ id: 'x', name: 'X', kind: 'sig', conns: [['U1', '5V'], ['U1', 'D1']] }), []);
+  assert.deepEqual(plus({ id: 'v', name: 'V', kind: 'v5', conns: [['U1', '5V'], ['U1', 'D1']] }), ['top+', 'top+']);
+  assert.deepEqual(plus({ id: 'g', name: 'G', kind: 'gnd', rail: 3, conns: [['U1', 'GND'], ['U1', 'D1']] }), ['top-', 'top-']);
+  // Without rails, a battery connection is not a power bus: it keeps its own wires.
+  const mini = layoutBreadboard([board()], [{ id: 'b', name: 'B', kind: 'bat', rail: 4, conns: [['U1', '5V'], ['U1', 'D1']] }], MINI);
+  assert.deepEqual(mini.buses, []);
 });
 
 if (failures) {

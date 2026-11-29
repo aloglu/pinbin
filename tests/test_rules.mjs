@@ -756,6 +756,34 @@ test('a glossary word stays on one line with the mark after it', () => {
   state.glossary = keep;
 });
 
+test('a wire to a pin that is not in the part pin list is a danger', () => {
+  // DS1302 clock module pins: VCC, GND, CLK, DAT, RST (no I2C pins).
+  const b = board();
+  const rtc = part('rtc', { kind: 'rtc', pins: ['VCC', 'GND', 'CLK', 'DAT', 'RST'].map((label) => ({ label, kind: 'io' })) }, { name: 'Clock' });
+  const nets = [
+    { id: 'sda', name: 'I2C data', kind: 'i2c', conns: [['U1', 'D4'], ['C1', 'SDA']] },
+    { id: 'clk', name: 'Clock line', kind: 'sig', conns: [['U1', 'D1'], ['C1', 'clk']] },
+    { id: 'e', name: 'Empty', kind: 'sig', conns: [['U1', 'D2'], ['C1', '']] },
+  ];
+  const out = R.runProjectRules(setup([b, rtc], [item('U1', b, 'mcu'), item('C1', rtc)], nets));
+  const w = out.filter((x) => x.id.startsWith('r-pin-missing'));
+  assert.deepEqual(w.map((x) => [x.id, x.sev, x.t, x.on]), [
+    ['r-pin-missing-sda-C1-SDA', 'danger', 'Clock has no pin SDA.', { nets: ['sda'], nodes: ['C1'] }],
+  ]);
+  assert.equal(w[0].b, 'The wire "I2C data" goes to pin SDA, but the pin list of this part has only VCC, GND, CLK, DAT, RST. Do not connect this wire. Ask your assistant to correct the wiring or the pin list.');
+  // A part without a pin list is not checked; the board is not checked by this rule.
+  const r = part('r', { kind: 'resistor' });
+  const out2 = R.runProjectRules(setup([b, r], [item('U1', b, 'mcu'), item('R1', r)], [{ id: 'x', conns: [['U1', 'NOPE'], ['R1', 'X']] }]));
+  assert.ok(!out2.some((x) => x.id.startsWith('r-pin-missing')));
+  // Unknown refs are skipped.
+  const out3 = R.runProjectRules(setup([b], [item('U1', b, 'mcu')], [{ id: 'y', conns: [['U1', 'D1'], ['Q9', 'A']] }]));
+  assert.ok(!out3.some((x) => x.id.startsWith('r-pin-missing')));
+  // Another name of the pin in its data counts.
+  const alias = part('al', { kind: 'module', pins: [{ label: 'DAT', kind: 'io', also: ['IO'] }] });
+  const out4 = R.runProjectRules(setup([b, alias], [item('U1', b, 'mcu'), item('M1', alias)], [{ id: 'z', conns: [['U1', 'D1'], ['M1', 'io']] }]));
+  assert.ok(!out4.some((x) => x.id.startsWith('r-pin-missing')));
+});
+
 if (failures) {
   console.error(`✗ ${failures} rules test(s) failed`);
   process.exit(1);
