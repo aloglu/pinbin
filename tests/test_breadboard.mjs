@@ -46,14 +46,17 @@ test('blink project: every hole and wire', () => {
   const lay = layoutBreadboard([board(), res, led], BLINK);
   assert.equal(lay.ok, true);
   assert.deepEqual(lay.problems, []);
-  assert.deepEqual(lay.parts.map((p) => [p.ref, p.type, p.rows]), [['U1', 'dual', [1, 7]], ['R1', 'two_leg', [9, 13]], ['D1', 'two_leg', [15, 16]]]);
+  // The resistor and the LED both have 2 wire ends; the resistor needs more rows (5), so it goes first, at the left
+  // edge (column a). The LED goes to the right edge (column j), in the first free rows.
+  assert.deepEqual(lay.parts.map((p) => [p.ref, p.type, p.rows, p.col]), [['U1', 'dual', [1, 7], undefined], ['R1', 'two_leg', [9, 13], 'a'], ['D1', 'two_leg', [9, 10], 'j']]);
   assert.deepEqual(lay.parts[0].cols, { left: 'c', right: 'g' });
   // D1 is the 2nd left pin (row 2, column c); its nearest free hole is b (d is under the board).
   // GND is the 2nd right pin (row 2, column g); f is under the board, so the wire uses h.
+  // LED pins in column j: the nearest free hole in their strip is i.
   assert.deepEqual(lay.wires, [
     { net: 's', name: 'Signal', kind: 'sig', from: { row: 2, col: 'b' }, to: { row: 9, col: 'b' } },
-    { net: 'l', name: 'LED', kind: 'sig', from: { row: 13, col: 'b' }, to: { row: 15, col: 'b' } },
-    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 16, col: 'b' }, to: { rail: 'top-' } },
+    { net: 'l', name: 'LED', kind: 'sig', from: { row: 13, col: 'b' }, to: { row: 9, col: 'i' } },
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 10, col: 'i' }, to: { rail: 'top-' } },
     { net: 'g', name: 'GND', kind: 'gnd', from: { row: 2, col: 'h' }, to: { rail: 'top-' } },
   ]);
 });
@@ -65,15 +68,15 @@ test('no two part pins share a strip, and no wire goes under the board', () => {
   const strips = new Set();
   for (const p of lay.parts.filter((x) => x.type === 'two_leg')) {
     for (const r of [p.rows[0], p.rows[1]]) {
-      assert.ok(!strips.has(stripOf(r, 'a')));
-      strips.add(stripOf(r, 'a'));
+      assert.ok(!strips.has(stripOf(r, p.col)));
+      strips.add(stripOf(r, p.col));
     }
   }
 });
 
 test('board without header spacing stays off the board', () => {
   const lay = layoutBreadboard([board({ header_spacing: undefined }), res, led], BLINK);
-  assert.deepEqual(lay.parts[0], { ref: 'U1', name: 'XIAO', type: 'off', reason: 'no_spacing' });
+  assert.deepEqual(lay.parts.find((p) => p.ref === 'U1'), { ref: 'U1', name: 'XIAO', type: 'off', reason: 'no_spacing' });
   assert.deepEqual(lay.wires[0].from, { off: 'U1', pin: 'D1' });
   assert.equal(endText(lay.wires[0].from, { U1: 'XIAO' }), 'pin D1 of XIAO');
   assert.equal(layoutBreadboard([board({ header_spacing: 11 })], BLINK).parts[0].reason, 'spacing');
@@ -245,29 +248,48 @@ test('repeated GND pins keep every pin at its own header position', () => {
   assert.deepEqual(verifyLayout(lay), []);
 });
 
-test('mini breadboard (17 rows, no rails): power and ground go to bus strips in free rows', () => {
+test('mini breadboard (17 rows, no rails): power and ground with 3 or more ends go to bus strips', () => {
   const oled = { ref: 'O1', name: 'OLED', facts: { kind: 'display', pins: ['GND', 'VCC', 'SCL', 'SDA'].map((l) => ({ label: l, kind: 'io' })) } };
+  const rtc = { ref: 'C1', name: 'Clock', facts: { kind: 'rtc', pins: ['VCC', 'GND', 'CLK', 'DAT', 'RST'].map((l) => ({ label: l, kind: 'io' })) } };
   const nets = [
-    { id: 'g', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['O1', 'GND']] },
-    { id: 'p', name: '3V3', kind: 'v33', conns: [['U1', '3V3'], ['O1', 'VCC']] },
+    { id: 'g', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['O1', 'GND'], ['C1', 'GND']] },
+    { id: 'p', name: '3V3', kind: 'v33', conns: [['U1', '3V3'], ['O1', 'VCC'], ['C1', 'VCC']] },
     { id: 's', name: 'SDA', kind: 'i2c', conns: [['U1', 'D4'], ['O1', 'SDA']] },
+    { id: 'c', name: 'CLK', kind: 'sig', conns: [['U1', 'D2'], ['C1', 'CLK']] },
   ];
-  const lay = layoutBreadboard([board(), oled], nets, MINI);
+  const lay = layoutBreadboard([board(), oled, rtc], nets, MINI);
   assert.equal(lay.ok, true, JSON.stringify(lay.problems));
   assert.deepEqual(lay.problems, []);
-  // Board rows 1-7, gap row 8, OLED rows 9-12, gap row 13: the first free row is 14.
+  // Board rows 1-7. Clock and screen both have 3 wire ends; the clock has more pins, so it goes first: left edge,
+  // rows 9-13. The screen goes to the right edge, rows 9-12. The first rows after all parts: 14 left and 14 right.
+  assert.deepEqual(lay.parts.map((p) => [p.ref, p.rows, p.col]), [['U1', [1, 7], undefined], ['C1', [9, 13], 'a'], ['O1', [9, 12], 'j']]);
   assert.deepEqual(lay.buses, [{ net: 'g', row: 14, half: 'L' }, { net: 'p', row: 14, half: 'R' }]);
-  assert.deepEqual(lay.wires, [
-    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 2, col: 'h' }, to: { row: 14, col: 'a', bus: true } },
-    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 9, col: 'b' }, to: { row: 14, col: 'b', bus: true } },
-    { net: 'p', name: '3V3', kind: 'v33', from: { row: 3, col: 'h' }, to: { row: 14, col: 'f', bus: true } },
-    { net: 'p', name: '3V3', kind: 'v33', from: { row: 10, col: 'b' }, to: { row: 14, col: 'g', bus: true } },
-    { net: 's', name: 'SDA', kind: 'i2c', from: { row: 5, col: 'b' }, to: { row: 12, col: 'b' } },
+  assert.deepEqual(lay.wires.map((w) => [w.net, w.from.row + w.from.col, w.to.row + w.to.col]), [
+    ['g', '2h', '14a'], ['g', '9i', '14b'], ['g', '10b', '14c'], // screen GND is its 1st pin (row 9)
+    ['p', '3h', '14f'], ['p', '10i', '14g'], ['p', '9b', '14h'], // clock VCC is its 1st pin (row 9)
+    ['s', '5b', '12i'],
+    ['c', '3b', '11b'],
   ]);
+  assert.ok(lay.wires.filter((w) => w.net === 'g' || w.net === 'p').every((w) => w.to.bus === true));
   assert.ok(!lay.wires.some((w) => w.from.rail || w.to.rail), 'no wire goes to a rail');
   assert.equal(lay.rows, 14);
   assert.equal(lay.maxRow, 17);
   assert.deepEqual(verifyLayout(lay), []);
+  // An empty pin name is not a wire end: 2 real ends, so no bus strip.
+  const blank = layoutBreadboard([board(), oled], [{ id: 'g', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['O1', 'GND'], ['X', '']] }], MINI);
+  assert.deepEqual(blank.buses, []);
+  // A breadboard with rails never gets a bus strip, also not for a second ground connection with 3 ends.
+  const railed = layoutBreadboard([board(), oled], [
+    { id: 'g', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['O1', 'GND'], ['U1', 'BAT-'], ['X', '1']] },
+    { id: 'g2', name: 'GND 2', kind: 'gnd', conns: [['O1', 'SCL'], ['O1', 'SDA'], ['Y', '1']] },
+  ], FULL);
+  assert.deepEqual(railed.buses, []);
+  assert.deepEqual(railed.wires.filter((w) => w.net === 'g2').map((w) => [w.from.row + w.from.col, w.to.row ? w.to.row + w.to.col : w.to.off]), [['11b', '12b'], ['12c', 'Y']]);
+  assert.equal(railed.ok, true, JSON.stringify(railed.problems)); // before the fix, 12b took two wires (hole_twice)
+  // Two ends only: one direct wire, no bus strip.
+  const two = layoutBreadboard([board(), oled], [{ id: 'g', name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['O1', 'GND']] }], MINI);
+  assert.deepEqual(two.buses, []);
+  assert.deepEqual(two.wires.map((w) => [w.from.row + w.from.col, w.to.row + w.to.col]), [['2h', '9b']]);
 });
 
 test('a bus strip holds 5 holes; more ends use a link wire to the next strip', () => {
@@ -275,27 +297,45 @@ test('a bus strip holds 5 holes; more ends use a link wire to the next strip', (
   const net = [{ id: 'g', name: 'GND', kind: 'gnd', conns: [1, 2, 3, 4, 5, 6].map((i) => ['M', `G${i}`]) }];
   const lay = layoutBreadboard([mod], net, MINI);
   assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  // Module rows 1-6 in column a; the first strip after it is row 7 left, then row 7 right.
   assert.deepEqual(lay.wires.map((w) => [w.from.row + w.from.col, w.to.row + w.to.col]), [
-    ['1b', '8a'], ['2b', '8b'], ['3b', '8c'], ['4b', '8d'], ['5b', '8g'], ['6b', '8h'], ['8e', '8f'],
+    ['1b', '7a'], ['2b', '7b'], ['3b', '7c'], ['4b', '7d'], ['5b', '7g'], ['6b', '7h'], ['7e', '7f'],
   ]);
+  assert.deepEqual(lay.wires.at(-1), { net: 'g', name: 'GND', kind: 'gnd', from: { row: 7, col: 'e', bus: true }, to: { row: 7, col: 'f', bus: true } });
   assert.deepEqual(verifyLayout(lay), []);
   // Exactly 5 ends fit in one strip, with no link wire.
   const five = layoutBreadboard([mod], [{ ...net[0], conns: net[0].conns.slice(0, 5) }], MINI);
-  assert.deepEqual(five.wires.map((w) => w.to.row + w.to.col), ['8a', '8b', '8c', '8d', '8e']);
+  assert.deepEqual(five.wires.map((w) => w.to.row + w.to.col), ['7a', '7b', '7c', '7d', '7e']);
 });
 
-test('no free row for a bus strip blocks the layout', () => {
-  const mod = (n) => ({ ref: 'M', name: 'M', facts: { kind: 'module', pins: Array.from({ length: n }, (_, i) => ({ label: `P${i}`, kind: 'io' })) } });
-  const net = [{ id: 'g', name: 'GND', kind: 'gnd', conns: [['M', 'P0'], ['M', 'P1']] }];
-  // 16 pins: rows 1-16, gap row 17, the bus would need row 18 of 17.
-  const full = layoutBreadboard([mod(16)], net, MINI);
+test('bus strips use empty strips beside parts; no empty strip blocks the layout', () => {
+  const mod = (ref, n) => ({ ref, name: ref, facts: { kind: 'module', pins: Array.from({ length: n }, (_, i) => ({ label: `P${i}`, kind: 'io' })) } });
+  const net = [{ id: 'g', name: 'GND', kind: 'gnd', conns: [['A', 'P0'], ['A', 'P1'], ['B', 'P0']] }];
+  // Both edges full (17 + 17 rows): no strip is empty.
+  const full = layoutBreadboard([mod('A', 17), mod('B', 17)], net, MINI);
   assert.equal(full.ok, false);
   assert.deepEqual(full.problems, [{ code: 'no_bus_room', detail: 'g' }]);
   assert.deepEqual(full.wires, []);
-  // 15 pins: rows 1-15, gap row 16, bus in row 17 (the last row).
-  const fits = layoutBreadboard([mod(15)], net, MINI);
+  // Right edge 16 rows: row 17 right is empty.
+  const fits = layoutBreadboard([mod('A', 17), mod('B', 16)], net, MINI);
   assert.equal(fits.ok, true, JSON.stringify(fits.problems));
-  assert.deepEqual(fits.buses, [{ net: 'g', row: 17, half: 'L' }]);
+  assert.deepEqual(fits.buses, [{ net: 'g', row: 17, half: 'R' }]);
+  // No rows after the parts: the bus takes the first empty strip beside them (row 1, right half).
+  const beside = layoutBreadboard([mod('A', 17)], [{ id: 'g', name: 'G', kind: 'gnd', conns: [['A', 'P0'], ['A', 'P1'], ['A', 'P2']] }], MINI);
+  assert.deepEqual(beside.buses, [{ net: 'g', row: 1, half: 'R' }]);
+  assert.deepEqual(verifyLayout(beside), []);
+  // Parts end at row 16: the last row (17) is the first choice, before the empty strips beside the parts.
+  const last = layoutBreadboard([mod('A', 16)], [{ id: 'g', name: 'G', kind: 'gnd', conns: [['A', 'P0'], ['A', 'P1'], ['A', 'P2']] }], MINI);
+  assert.deepEqual(last.buses, [{ net: 'g', row: 17, half: 'L' }]);
+  // A part that stays off the breadboard (here a battery) does not stop the search for a free strip.
+  const bat = { ref: 'B', name: 'Battery', facts: { kind: 'battery', pins: [{ label: '-', kind: 'gnd' }] } };
+  const off = layoutBreadboard([bat, mod('A', 4)], [{ id: 'g', name: 'G', kind: 'gnd', conns: [['A', 'P0'], ['A', 'P1'], ['B', '-']] }], MINI);
+  assert.deepEqual(off.buses, [{ net: 'g', row: 5, half: 'L' }]);
+  // A strip with one pin and no wire is not empty: the narrow board (pins in e and f, no body over the holes)
+  // fills rows 1-7, so the bus goes to row 8.
+  const narrow = layoutBreadboard([board({ header_spacing: 3 })], [{ id: 'g', name: 'G', kind: 'gnd', conns: [['U1', 'GND'], ['U1', 'D0'], ['U1', 'D1']] }], MINI);
+  assert.deepEqual(narrow.buses, [{ net: 'g', row: 8, half: 'L' }]);
+  assert.deepEqual(verifyLayout(narrow), []);
 });
 
 test('a wire to a pin that the part does not have is reported', () => {
@@ -332,9 +372,10 @@ test('only one ground net goes to the - rail; a separate ground stays apart', ()
   assert.equal(bneg.length, 1);
   assert.ok(!bneg.some((w) => w.from.rail || w.to.rail), 'battery - never touches the GND rail');
   assert.deepEqual(verifyLayout(lay), []);
-  // On a breadboard without rails, each ground net gets its own bus strip.
-  const mini = layoutBreadboard([chg, bat], nets.map((n) => ({ ...n, conns: n.conns.filter(([r]) => r !== 'U1' && r !== 'D1') })), MINI);
-  assert.deepEqual(mini.buses.map((b) => b.net), ['bneg', 'gnd']);
+  // The battery never plugs into the breadboard: its wires go straight to the charger.
+  assert.deepEqual(lay.parts.find((p) => p.ref === 'B1'), { ref: 'B1', name: 'Battery', type: 'off', reason: 'leads' });
+  assert.deepEqual(bneg[0].from, { off: 'B1', pin: '-' });
+  assert.ok(OFF_REASON.leads.includes('keep it off the breadboard'));
 });
 
 test('two ground nets that share a pin are joined by the data: the layout is allowed', () => {
@@ -403,39 +444,56 @@ test('long bus: three strips for 12 ends, each link wire in the last hole of its
   const mod = { ref: 'M', name: 'M', facts: { kind: 'module', pins } };
   const lay = layoutBreadboard([mod], [{ id: 'g', name: 'GND', kind: 'gnd', conns: pins.map((p) => ['M', p.label]) }], { rows: 30, rails: 0 });
   assert.equal(lay.ok, true, JSON.stringify(lay.problems));
-  // Module rows 1-12, gap row 13. 14L: 4 ends (a-d), link e->14f. 14R: 3 ends (g-i), link j->15a.
-  // 15L: 3 ends (b-d), link e->15f. 15R: the last 2 ends (g, h). 4 + 3 + 3 + 2 = 12.
-  assert.deepEqual(lay.buses, [{ net: 'g', row: 14, half: 'L' }, { net: 'g', row: 14, half: 'R' }, { net: 'g', row: 15, half: 'L' }, { net: 'g', row: 15, half: 'R' }]);
+  // Module rows 1-12. 13L: 4 ends (a-d), link e->13f. 13R: 3 ends (g-i), link j->14a.
+  // 14L: 3 ends (b-d), link e->14f. 14R: the last 2 ends (g, h). 4 + 3 + 3 + 2 = 12.
+  assert.deepEqual(lay.buses, [{ net: 'g', row: 13, half: 'L' }, { net: 'g', row: 13, half: 'R' }, { net: 'g', row: 14, half: 'L' }, { net: 'g', row: 14, half: 'R' }]);
   const to = lay.wires.filter((w) => w.from.row <= 12).map((w) => w.to.row + w.to.col);
-  assert.deepEqual(to, ['14a', '14b', '14c', '14d', '14g', '14h', '14i', '15b', '15c', '15d', '15g', '15h']);
+  assert.deepEqual(to, ['13a', '13b', '13c', '13d', '13g', '13h', '13i', '14b', '14c', '14d', '14g', '14h']);
   assert.deepEqual(lay.wires.filter((w) => w.from.row > 12), [
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 13, col: 'e', bus: true }, to: { row: 13, col: 'f', bus: true } },
+    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 13, col: 'j', bus: true }, to: { row: 14, col: 'a', bus: true } },
     { net: 'g', name: 'GND', kind: 'gnd', from: { row: 14, col: 'e', bus: true }, to: { row: 14, col: 'f', bus: true } },
-    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 14, col: 'j', bus: true }, to: { row: 15, col: 'a', bus: true } },
-    { net: 'g', name: 'GND', kind: 'gnd', from: { row: 15, col: 'e', bus: true }, to: { row: 15, col: 'f', bus: true } },
   ]);
   assert.ok(to.every((h) => /^\d+[a-j]$/.test(h)), 'every hole has a column');
   assert.deepEqual(verifyLayout(lay), []);
 });
 
-test('three bus nets fill row 15 left and right, then row 16 left', () => {
-  const mod = { ref: 'M', name: 'M', facts: { kind: 'module', pins: ['A', 'B', 'C', 'D', 'E', 'F'].map((label) => ({ label, kind: 'io' })) } };
+test('three bus nets: row 10 left and right, then row 11 left', () => {
+  const mod = { ref: 'M', name: 'M', facts: { kind: 'module', pins: 'ABCDEFGHI'.split('').map((label) => ({ label, kind: 'io' })) } };
   const nets = [
-    { id: 'g1', name: 'G1', kind: 'gnd', conns: [['M', 'A'], ['M', 'B']] },
-    { id: 'g2', name: 'G2', kind: 'gnd', conns: [['M', 'C'], ['M', 'D']] },
-    { id: 'p', name: 'P', kind: 'v33', conns: [['M', 'E'], ['M', 'F']] },
+    { id: 'g1', name: 'G1', kind: 'gnd', conns: [['M', 'A'], ['M', 'B'], ['M', 'C']] },
+    { id: 'g2', name: 'G2', kind: 'gnd', conns: [['M', 'D'], ['M', 'E'], ['M', 'F']] },
+    { id: 'p', name: 'P', kind: 'v33', conns: [['M', 'G'], ['M', 'H'], ['M', 'I']] },
   ];
   const lay = layoutBreadboard([mod], nets, MINI);
-  assert.deepEqual(lay.buses, [{ net: 'g1', row: 8, half: 'L' }, { net: 'g2', row: 8, half: 'R' }, { net: 'p', row: 9, half: 'L' }]);
-  assert.deepEqual(lay.wires.map((w) => w.to.row + w.to.col), ['8a', '8b', '8f', '8g', '9a', '9b']);
-  assert.equal(lay.rows, 9);
-  // A bus that needs a second strip, but the board has no more rows, blocks the layout.
-  const pins = Array.from({ length: 6 }, (_, i) => ({ label: `G${i}`, kind: 'gnd' }));
-  const six = { ref: 'S', name: 'S', facts: { kind: 'module', pins } };
-  const tight = layoutBreadboard([six], [{ id: 'g', name: 'G', kind: 'gnd', conns: pins.map((p) => ['S', p.label]) }], { rows: 8, rails: 0 });
-  assert.equal(tight.ok, true, 'row 8 has two halves: 8L and 8R');
-  const tighter = layoutBreadboard([six], [{ id: 'g', name: 'G', kind: 'gnd', conns: [...pins.map((p) => ['S', p.label]), ...pins.map((p) => ['S', p.label])] }], { rows: 8, rails: 0 });
-  assert.equal(tighter.ok, false);
-  assert.deepEqual(tighter.problems.map((p) => p.code), ['no_bus_room']);
+  assert.deepEqual(lay.buses, [{ net: 'g1', row: 10, half: 'L' }, { net: 'g2', row: 10, half: 'R' }, { net: 'p', row: 11, half: 'L' }]);
+  assert.deepEqual(lay.wires.map((w) => w.to.row + w.to.col), ['10a', '10b', '10c', '10f', '10g', '10h', '11a', '11b', '11c']);
+  assert.equal(lay.rows, 11);
+  assert.deepEqual(verifyLayout(lay), []);
+});
+
+test('placement order: board first, then most wire ends, then most pins; the other edge when one is full', () => {
+  const mod = (ref, n) => ({ ref, name: ref, facts: { kind: 'module', pins: Array.from({ length: n }, (_, i) => ({ label: `P${i}`, kind: 'io' })) } });
+  const wire = (ref, k) => Array.from({ length: k }, (_, i) => ({ id: `${ref}${i}`, conns: [[ref, `P${i}`], ['X', `${i}`]] }));
+  // B has more wire ends than A, so B goes first even though A is first in the list. The board always goes first.
+  const lay = layoutBreadboard([mod('A', 3), mod('B', 3), board()], [...wire('A', 1), ...wire('B', 2), { id: 'u', conns: [['U1', 'D1'], ['X', '9']] }], MINI);
+  assert.deepEqual(lay.parts.map((p) => [p.ref, p.rows, p.col]), [['U1', [1, 7], undefined], ['B', [9, 11], 'a'], ['A', [9, 11], 'j']]);
+  // Same ends: more pins first (C with 4 pins before D with 2).
+  const tie = layoutBreadboard([mod('D', 2), mod('C', 4)], [...wire('D', 1), ...wire('C', 1)], MINI);
+  assert.deepEqual(tie.parts.map((p) => [p.ref, p.rows, p.col]), [['C', [1, 4], 'a'], ['D', [1, 2], 'j']]);
+  // Same ends and pins: project order.
+  const same = layoutBreadboard([mod('E', 2), mod('F', 2), mod('G', 2), mod('H', 2)], [...wire('E', 1), ...wire('F', 1), ...wire('G', 1), ...wire('H', 1)], MINI);
+  assert.deepEqual(same.parts.map((p) => p.ref), ['E', 'F', 'G', 'H']);
+  const rev = layoutBreadboard([mod('H', 2), mod('G', 2), mod('F', 2), mod('E', 2)], [...wire('E', 1), ...wire('F', 1), ...wire('G', 1), ...wire('H', 1)], MINI);
+  assert.deepEqual(rev.parts.map((p) => p.ref), ['H', 'G', 'F', 'E']);
+  // Each part goes to the edge with the most free rows: R1 (most ends) left rows 1-14; then L1, L2 and Z at the
+  // right edge (rows 1-10, 12-13, 15-17). Z ends exactly at row 17, the last row.
+  const fill = layoutBreadboard([mod('L1', 10), mod('R1', 14), mod('L2', 2), mod('Z', 3)], [...wire('R1', 4), ...wire('L1', 3), ...wire('L2', 2), ...wire('Z', 1)], MINI);
+  assert.deepEqual(fill.parts.map((p) => [p.ref, p.rows, p.col]), [['R1', [1, 14], 'a'], ['L1', [1, 10], 'j'], ['L2', [12, 13], 'j'], ['Z', [15, 17], 'j']]);
+  assert.deepEqual(fill.problems, []);
+  // One row more and Z does not fit at either edge.
+  const over = layoutBreadboard([mod('L1', 11), mod('R1', 14), mod('L2', 2), mod('Z', 3)], [...wire('R1', 4), ...wire('L1', 3), ...wire('L2', 2), ...wire('Z', 1)], MINI);
+  assert.deepEqual(over.problems, [{ code: 'too_big', detail: 'Z' }]);
 });
 
 test('rail choices: equal ground nets, a voltage of 0, and a printed label before another name', () => {

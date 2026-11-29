@@ -1158,7 +1158,7 @@ function renderBreadboardView(proj) {
         ? `<li><b>${esc(p.name)}</b>: across the middle gap, rows ${p.rows[0]} to ${p.rows[1]}, pins in columns ${p.cols.left} and ${p.cols.right}.${usbText(items, p.ref)} Check that the pin labels match: ${esc(
             (lay.holes || []).filter((h) => h.ref === p.ref && h.row === p.rows[0]).map((h) => `${h.pin} in hole ${h.row}${h.col}`).join(', ')
           )}.</li>`
-        : `<li><b>${esc(p.name)}</b>: column a, ${p.legs.map((l, i) => `${esc(l)} in hole ${p.type === 'two_leg' ? (i ? p.rows[1] : p.rows[0]) : p.rows[0] + i}a`).join(', ')}.</li>`
+        : `<li><b>${esc(p.name)}</b>: column ${esc(p.col)}, ${p.legs.map((l, i) => `${esc(l)} in hole ${p.type === 'two_leg' ? (i ? p.rows[1] : p.rows[0]) : p.rows[0] + i}${esc(p.col)}`).join(', ')}.</li>`
     );
   return `<div class="bb-wrap">
       ${unknownText}
@@ -1211,8 +1211,8 @@ function breadboardSvg(lay) {
     .map((p) => {
       const x = hx(p.rows[0]) - P * 0.45;
       const w = (p.rows[1] - p.rows[0] + 0.9) * P;
-      const y1 = p.type === 'dual' ? colY[p.cols.left] * P - 5 : colY.a * P - 5;
-      const y2 = p.type === 'dual' ? colY[p.cols.right] * P + 5 : colY.a * P + 5;
+      const y1 = p.type === 'dual' ? colY[p.cols.left] * P - 5 : colY[p.col] * P - 5;
+      const y2 = p.type === 'dual' ? colY[p.cols.right] * P + 5 : colY[p.col] * P + 5;
       return `<rect class="bb-part ${p.type}" x="${x}" y="${y1}" width="${w}" height="${y2 - y1}" rx="3"><title>${esc(p.name)}</title></rect>`;
     });
   const buses = (lay.buses || []).map((b) => {

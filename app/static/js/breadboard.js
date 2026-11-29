@@ -67,11 +67,14 @@ export const OFF_REASON = {
     'the board covers the free holes on one side, so no wire can reach those pins. Use two breadboards side by side, with one pin row on each',
   shape: 'its pin shape does not fit a breadboard',
   no_pins: 'its data has no pin list',
+  leads: 'it is a battery: connect its wires with jumper wires, and keep it off the breadboard',
 };
 
 function classify(item) {
   const f = factsOf(item);
   const kind = String(f.kind || '');
+  // A battery has wire leads or sits in its own holder: it never plugs into the breadboard.
+  if (kind === 'battery') return { type: 'off', reason: 'leads' };
   const pins = (Array.isArray(f.pins) ? f.pins : []).filter((p) => p && p.label);
   const left = pins.filter((p) => p.side === 'L');
   const right = pins.filter((p) => p.side === 'R');
@@ -101,6 +104,11 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
   const holes = []; // every part pin in a hole: { ref, pin, row, col }
   const covered = []; // holes under a board body: { row, col }
   const used = new Set(); // `${row}${col}` holes in use
+  const usedStrips = new Set(); // strips with at least one hole in use (stripOf)
+  const use = (r, col) => {
+    used.add(`${r}${col}`);
+    usedStrips.add(stripOf(r, col));
+  };
   let row = 1;
 
   const usedRefs = new Set((nets || []).flatMap((n) => (n.conns || []).map((c) => String(c[0]))));
@@ -113,12 +121,27 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
       if (n && !pinHole.has(k)) pinHole.set(k, { row: r, col });
     }
     holes.push({ ref, pin: String(pin), names: [String(pin), ...names.map(String)], row: r, col });
-    used.add(`${r}${col}`);
+    use(r, col);
   };
 
-  for (const it of items) {
-    if (!usedRefs.has(it.ref)) continue;
-    const c = classify(it);
+  // Placement order: boards (two pin rows, across the middle gap) first. Then the other parts, the part with the most
+  // wire ends first; with the same number of ends, the part with more pins first. The sort is stable, so equal
+  // parts keep the project order. Parts with one pin row stand at the two long edges: column a
+  // (left half) and column j (right half). Each part goes to the edge with the most free rows.
+  const endsOf = new Map();
+  for (const n of nets || []) for (const c of n.conns || []) endsOf.set(String(c[0]), (endsOf.get(String(c[0])) || 0) + 1);
+  const entries = items
+    .map((it) => ({ it, c: classify(it) }))
+    .filter((e) => usedRefs.has(e.it.ref))
+    .sort(
+      (a, b) =>
+        (a.c.type === 'dual' ? 0 : 1) - (b.c.type === 'dual' ? 0 : 1) ||
+        (endsOf.get(b.it.ref) || 0) - (endsOf.get(a.it.ref) || 0) ||
+        rowsOf(b.c) - rowsOf(a.c)
+    );
+  const lanes = { a: 1, j: 1 };
+
+  for (const { it, c } of entries) {
     const name = it.displayName || it.name || it.ref;
     if (c.type === 'dual') {
       const n = Math.max(c.left.length, c.right.length);
@@ -132,31 +155,37 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
       for (let r = row; r < row + n; r++) {
         for (const col of COLS) {
           if (POS[col] > POS[c.cols.left] && POS[col] < POS[c.cols.right]) {
-            used.add(`${r}${col}`);
+            use(r, col);
             covered.push({ row: r, col });
           }
         }
       }
       parts.push({ ref: it.ref, name, type: 'dual', rows: [row, row + n - 1], cols: c.cols });
       row += n + 1;
+      lanes.a = row;
+      lanes.j = row;
     } else if (c.type === 'single' || c.type === 'two_leg') {
       const labels =
         c.type === 'two_leg'
           ? legLabels(it, nets, c.pins)
           : c.pins.map((p) => p.label);
       const rowsNeeded = c.type === 'two_leg' ? c.span + 1 : labels.length;
-      if (row + rowsNeeded - 1 > maxRow) {
+      // The edge with the most free rows (the left edge when both are the same). If the part does not fit there, it
+      // cannot fit at the other edge either.
+      const col = lanes.j < lanes.a ? 'j' : 'a';
+      const start = lanes[col];
+      if (start + rowsNeeded - 1 > maxRow) {
         problems.push({ code: 'too_big', detail: name });
         continue;
       }
       if (c.type === 'two_leg') {
-        occupy(it.ref, labels[0], row, 'a');
-        occupy(it.ref, labels[1], row + c.span, 'a');
+        occupy(it.ref, labels[0], start, col);
+        occupy(it.ref, labels[1], start + c.span, col);
       } else {
-        labels.forEach((l, i) => occupy(it.ref, l, row + i, 'a', aliases(c.pins[i])));
+        labels.forEach((l, i) => occupy(it.ref, l, start + i, col, aliases(c.pins[i])));
       }
-      parts.push({ ref: it.ref, name, type: c.type, rows: [row, row + rowsNeeded - 1], col: 'a', legs: labels });
-      row += rowsNeeded + 1;
+      parts.push({ ref: it.ref, name, type: c.type, rows: [start, start + rowsNeeded - 1], col, legs: labels });
+      lanes[col] = start + rowsNeeded + 1;
     } else {
       parts.push({ ref: it.ref, name, type: 'off', reason: c.reason });
     }
@@ -175,7 +204,8 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
   });
   const mainGnd = gndNets.reduce((best, n) => (!best || (n.conns || []).length > (best.conns || []).length ? n : best), null);
   if (mainGnd && railSet.minus.length) railOf[keyOf(mainGnd)] = 'top-';
-  const busNets = rails === 0 ? [...gndNets, ...powerNets] : [];
+  // A bus strip only helps when three or more wire ends meet. Two ends get one direct wire.
+  const busNets = rails === 0 ? [...gndNets, ...powerNets].filter((n) => (n.conns || []).filter((c) => Array.isArray(c) && c[1]).length >= 3) : [];
 
   const wires = [];
   const freeHole = (pos) => {
@@ -184,7 +214,7 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
     const order = side.slice().sort((x, y) => Math.abs(POS[x] - POS[pos.col]) - Math.abs(POS[y] - POS[pos.col]));
     for (const col of order) {
       if (!used.has(`${pos.row}${col}`)) {
-        used.add(`${pos.row}${col}`);
+        use(pos.row, col);
         return { row: pos.row, col };
       }
     }
@@ -205,23 +235,26 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
     return { off: ref, pin: String(pin) };
   };
 
-  // Bus strips (breadboard without rails): free strips after the last part, left half first, then right half.
-  let busRow = row;
-  let busHalf = 'L';
+  // Bus strips (breadboard without rails): strips with no hole in use. Rows after all parts first, then free rows
+  // between parts; left half before right half in each row.
   const buses = [];
   const takeStrip = (key) => {
-    if (busRow > maxRow) {
-      problems.push({ code: 'no_bus_room', detail: String(key) });
-      return null;
+    const lastPart = Math.max(0, ...parts.filter((p) => p.rows).map((p) => p.rows[1]));
+    const order = [];
+    for (let r = lastPart + 1; r <= maxRow; r++) order.push(r);
+    for (let r = 1; r <= Math.min(lastPart, maxRow); r++) order.push(r);
+    for (const r of order) {
+      for (const half of ['L', 'R']) {
+        if (usedStrips.has(`${r}${half}`)) continue;
+        const cols = half === 'L' ? COLS.slice(0, 5) : COLS.slice(5);
+        // Reserve the strip now: a later bus must not take it.
+        for (const c of cols) use(r, c);
+        buses.push({ net: key, row: r, half });
+        return { net: key, row: r, cols };
+      }
     }
-    const strip = { net: key, row: busRow, cols: busHalf === 'L' ? ['a', 'b', 'c', 'd', 'e'] : ['f', 'g', 'h', 'i', 'j'] };
-    buses.push({ net: key, row: busRow, half: busHalf });
-    if (busHalf === 'L') busHalf = 'R';
-    else {
-      busHalf = 'L';
-      busRow += 1;
-    }
-    return strip;
+    problems.push({ code: 'no_bus_room', detail: String(key) });
+    return null;
   };
   const busHoles = (key, count) => {
     // Holes for `count` wire ends in bus strips of one net. A strip has 5 holes; when more are needed, the last hole
@@ -244,7 +277,6 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
       }
     }
     if (!strip) return null;
-    for (const h of [...out, ...links.flatMap((l) => [l.from, l.to])]) used.add(`${h.row}${h.col}`);
     return { holes: out, links };
   };
 
@@ -267,7 +299,13 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
       for (const l of bus.links) wires.push({ net: key, name: n.name, kind: n.kind, from: { ...l.from, bus: true }, to: { ...l.to, bus: true } });
     } else {
       const ends = conns.map(([ref, pin]) => endOf(ref, pin)).filter(Boolean);
-      for (let i = 1; i < ends.length; i++) wires.push({ net: key, name: n.name, kind: n.kind || 'sig', from: ends[i - 1], to: ends[i] });
+      // A chain of wires: part 1 to part 2, part 2 to part 3, ... A middle part gets a second free hole in its strip
+      // (one wire end in each hole; the holes of a strip are connected).
+      for (let i = 1; i < ends.length; i++) {
+        const prev = ends[i - 1];
+        const from = i > 1 && prev.row ? freeHole(prev) : prev;
+        if (from) wires.push({ net: key, name: n.name, kind: n.kind || 'sig', from, to: ends[i] });
+      }
     }
   }
   if (gndRails && railSet.minus.includes('bottom-') && Object.values(railOf).includes('bottom+')) {
@@ -347,6 +385,13 @@ export function verifyLayout(lay) {
     }
   }
   return out;
+}
+
+/** Rows that a part with one pin row (or two legs) needs on the breadboard. */
+function rowsOf(c) {
+  if (c.type === 'two_leg') return c.span + 1;
+  if (c.type === 'single') return c.pins.length;
+  return 0;
 }
 
 /** Other names of a pin in its data: chip pin name and `also` names. */
