@@ -676,3 +676,32 @@
   .buyadd { grid-template-columns: minmax(0, 1fr); }
 }
 
+
+/* Breadboard view */
+.bb-wrap { padding: 12px 0; max-width: 1100px; }
+.bb-wrap h3 { font-size: 14px; margin: 16px 0 6px; }
+.bb-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.bb-svg { display: block; }
+.bb-bg { fill: var(--raised); stroke: var(--line); }
+.bb-h { fill: var(--line); }
+.bb-n { font: 500 9px var(--mono); fill: var(--ink-3); text-anchor: middle; }
+.bb-rail { stroke-width: 2; }
+.bb-rail.plus { stroke: var(--v5); }
+.bb-rail.minus { stroke: var(--gnd); }
+.bb-part { fill: color-mix(in srgb, var(--ink) 12%, transparent); stroke: var(--ink-2); }
+.bb-pin { fill: var(--ink); }
+.bb-w { fill: none; stroke-width: 2.5; stroke: var(--sig); }
+.bb-w.gnd { stroke: var(--gnd); }
+.bb-w.v33 { stroke: var(--v33); }
+.bb-w.v5, .bb-w.bat { stroke: var(--v5); }
+.bb-w.i2c { stroke: var(--i2c); }
+.bb-w.spi { stroke: var(--spi); }
+.bb-list { padding-left: 22px; line-height: 1.6; margin: 0; }
+.bb-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--sig); vertical-align: middle; }
+.bb-dot.gnd { background: var(--gnd); }
+.bb-dot.v33 { background: var(--v33); }
+.bb-dot.v5, .bb-dot.bat { background: var(--v5); }
+.bb-dot.i2c { background: var(--i2c); }
+.bb-dot.spi { background: var(--spi); }
+.bb-note { margin-top: 10px; }
+.bb-warn { padding: 10px 12px; border-left: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); border-radius: 4px; }

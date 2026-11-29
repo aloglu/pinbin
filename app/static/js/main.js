@@ -87,6 +87,7 @@ const PROJ_TAB_FROM_URL = {
   map: 'map',
   'by-part': 'map',
   'one-part': 'map',
+  breadboard: 'map',
   focus: 'map',
   build: 'build',
   lines: 'map',
@@ -99,6 +100,7 @@ const PROJ_TAB_FROM_URL = {
 const PROJ_TAB_TO_URL = {
   map: 'map',
   'one-part': 'by-part',
+  breadboard: 'breadboard',
   build: 'build',
   list: 'parts',
   code: 'code',
@@ -141,6 +143,8 @@ function route() {
           state.projView[pid] = PROJ_TAB_FROM_URL[segs[2]];
           if (segs[2] === 'by-part' || segs[2] === 'one-part' || segs[2] === 'focus') {
             state.mapMode[pid] = 'one-part';
+          } else if (segs[2] === 'breadboard') {
+            state.mapMode[pid] = 'breadboard';
           } else if (segs[2] === 'map') {
             state.mapMode[pid] = 'diagram';
           }

@@ -125,6 +125,15 @@ def normalize_board_facts(raw: dict[str, Any]) -> dict[str, Any]:
     if mpy in MPY_ADC_READ:
         clean["mpy_adc_read"] = mpy
 
+    # Distance between the two pin rows, in breadboard holes (0.1 inch), from the maker's drawing.
+    if raw.get("header_spacing") not in (None, ""):
+        try:
+            hs = int(raw["header_spacing"])
+            if 2 <= hs <= 20 and float(raw["header_spacing"]) == hs:
+                clean["header_spacing"] = hs
+        except (TypeError, ValueError):
+            pass
+
     # How to upload a program (see UPLOAD_MODES); names and links exactly as on the maker's page.
     for key, limit in (("arduino_board", 60), ("arduino_core", 80)):
         val = re.sub(r"\s+", " ", str(raw.get(key) or "")).strip()

@@ -130,7 +130,7 @@ export function handleProjectClicks(e, tgt, { route, render, syncProjectTabUrl, 
     if (pid) {
       const mode = mapModeBtn.dataset.mapMode;
       state.mapMode[pid] = mode;
-      syncProjectTabUrl(pid, mode === 'one-part' ? 'one-part' : 'map');
+      syncProjectTabUrl(pid, mode === 'one-part' || mode === 'breadboard' ? mode : 'map');
       render();
     }
     return true;

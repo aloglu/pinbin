@@ -70,6 +70,7 @@ export function xiaoEsp32c3Facts() {
     builtin_led: 'none',
     // Upload and header facts: test values only (shaped like the maker's page, not a source of truth).
     headers: 'soldered',
+    header_spacing: 6,
     arduino_board: 'XIAO_ESP32C3',
     arduino_core: 'esp32 by Espressif Systems',
     arduino_core_url: 'https://example.test/package_esp32_index.json',

@@ -91,6 +91,10 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
     "mpy_adc_read": {"type": "string", "enum": list(MPY_ADC_READ)},
     "adc_bits": {"type": "integer"},
     "wokwi_board": {"type": "string"},
+    "header_spacing": {
+        "type": "integer",
+        "description": "Distance between the two pin header rows in breadboard holes (0.1 inch = 2.54 mm), from the maker's drawing. Example: rows 15.24 mm apart = 6.",
+    },
     # How to upload a program, from the board's official page
     "arduino_board": {"type": "string", "description": "Board name exactly as in the Arduino IDE Tools > Board menu."},
     "arduino_core": {"type": "string", "description": "Boards Manager package that adds the board, exactly as listed."},

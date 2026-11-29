@@ -643,6 +643,19 @@ async function runProfileSuite(cdp, profile, errors) {
     assert.ok(buildCheck.mdOk, `[${profile.name}] Build Markdown export should include all 6 safe phases and [x] item`);
   }
 
+  // Breadboard view: holes worked out by hand. Board rows 1-7 in columns c and g; LED legs in 9a and 10a.
+  await openRoute(cdp, `${projectHref.replace(/\/+$/, '')}/breadboard`, '.bb-svg');
+  const bb = await cdp.evaluate(`return [...document.querySelectorAll('.bb-list')].map((l) => [...l.children].map((li) => li.textContent));`);
+  assert.ok(bb[0][0].includes('Fixture board: across the middle gap, rows 1 to 7, pins in columns c and g.'), `[${profile.name}] breadboard board placement: ${bb[0][0]}`);
+  assert.ok(bb[0][0].includes('The USB connector points to row 1.'), `[${profile.name}] USB direction from board data`);
+  assert.ok(bb[0][1].includes('Fixture LED: column a, A in hole 9a, K in hole 10a.'), `[${profile.name}] LED placement: ${bb[0][1]}`);
+  assert.deepEqual(bb[1], [
+    'Wire 1 (LED): from hole 2b to hole 9b.',
+    'Wire 2 (GND): from hole 2h to the top − rail.',
+    'Wire 3 (GND): from hole 10b to the top − rail.',
+  ], `[${profile.name}] breadboard wire steps`);
+  await assertNoHorizontalOverflow(cdp, `${profile.name}/breadboard`);
+
   // Soldering (fixture board has loose headers) and upload steps (from the board's upload data).
   await openRoute(cdp, buildPath, '#build-workbench');
   const solder = await cdp.evaluate(`

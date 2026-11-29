@@ -31,6 +31,7 @@ import {
 import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
 import { wiredProgressOfProject, renderProjectBuildView, initBuildTabSelection, isNetWiredInProject } from './project-build.js';
+import { layoutBreadboard, endText } from '../breadboard.js';
 import { mapNetsForProject, isGndNet } from '../build-guide.js';
 
 const STATUS_META = {
@@ -1113,6 +1114,98 @@ export function applyMapFocus(pid) {
 }
 
 /* =========================================================== One part (focus) view */
+function renderBreadboardView(proj) {
+  const items = (proj.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
+  const lay = layoutBreadboard(items, proj.nets || [], { size: 'full' });
+  const names = Object.fromEntries(items.map((x) => [x.ref, x.displayName || x.ref]));
+  const off = lay.parts.filter((p) => p.type === 'off');
+  const why = { no_spacing: 'its data has no header_spacing (the distance between its pin rows)', spacing: 'its pin rows do not fit across the middle gap', shape: 'its pin shape does not fit a breadboard', no_pins: 'its data has no pin list' };
+  if (!lay.ok) {
+    return `<div class="bb-wrap"><p class="bb-warn"><b>Pinbin cannot show a safe breadboard layout for this project.</b> Two connections would share one strip of holes, and that can cause a short circuit. Follow the Map and the Build guide.</p></div>`;
+  }
+  const steps = lay.wires.map((w, i) => {
+    const from = endText(w.from, names);
+    const to = endText(w.to, names);
+    return `<li><span class="bb-dot ${esc(w.kind)}"></span>Wire ${i + 1} (${esc(w.name || 'wire')}): from ${esc(from)} to ${esc(to)}.</li>`;
+  });
+  const placed = lay.parts
+    .filter((p) => p.type !== 'off')
+    .map((p) =>
+      p.type === 'dual'
+        ? `<li><b>${esc(p.name)}</b>: across the middle gap, rows ${p.rows[0]} to ${p.rows[1]}, pins in columns ${p.cols.left} and ${p.cols.right}.${usbText(items, p.ref)} Check that the pin labels match: ${esc(
+            (lay.holes || []).filter((h) => h.ref === p.ref && h.row === p.rows[0]).map((h) => `${h.pin} in hole ${h.row}${h.col}`).join(', ')
+          )}.</li>`
+        : `<li><b>${esc(p.name)}</b>: column a, ${p.legs.map((l, i) => `${esc(l)} in hole ${p.type === 'two_leg' ? (i ? p.rows[1] : p.rows[0]) : p.rows[0] + i}a`).join(', ')}.</li>`
+    );
+  return `<div class="bb-wrap">
+      <p class="dim">A layout for a full-size breadboard (63 rows). Holes a to e in one row connect inside the board, and so do holes f to j. Each part pin has its own row, so no two pins touch.</p>
+      ${breadboardSvg(lay)}
+      <h3>1. Put the parts in</h3>
+      <ol class="bb-list">${placed.join('')}</ol>
+      ${
+        off.length
+          ? `<p class="bb-note">Not on the breadboard: ${off
+              .map((p) => `<b>${esc(p.name)}</b> (${esc(why[p.reason] || 'see its pinout')})`)
+              .join('; ')}. Connect these parts with jumper wires to their pins.</p>`
+          : ''
+      }
+      <h3>2. Add the wires, in the order of the Build guide</h3>
+      <ol class="bb-list">${steps.join('')}</ol>
+    </div>`;
+}
+
+// The USB direction comes only from the board data (electrical_facts.usb: the end of the pin list it is at).
+function usbText(items, ref) {
+  const usb = (items.find((x) => x.ref === ref)?.facts || {}).usb;
+  if (usb === 'top') return ' The USB connector points to row 1.';
+  if (usb === 'bottom') return ' The USB connector points away from row 1.';
+  return '';
+}
+
+function breadboardSvg(lay) {
+  const rows = Math.max(lay.rows + 2, 10);
+  const P = 20; // pixels per 0.1 inch
+  const X0 = 30;
+  const colY = { a: 3, b: 4, c: 5, d: 6, e: 7, f: 10, g: 11, h: 12, i: 13, j: 14 };
+  const railY = { 'top+': 0.6, 'top-': 1.6, 'bottom-': 16.4, 'bottom+': 17.4 };
+  const W = X0 + rows * P + 20;
+  const H = 18.6 * P;
+  const hx = (r) => X0 + (r - 0.5) * P;
+  const pt = (e) => (e.rail ? [null, railY[e.rail] * P] : e.row ? [hx(e.row), colY[e.col] * P] : null);
+  const holes = [];
+  for (let r = 1; r <= rows; r++) {
+    for (const c of Object.keys(colY)) holes.push(`<circle class="bb-h" cx="${hx(r)}" cy="${colY[c] * P}" r="3"/>`);
+    if (r % 5 === 0 || r === 1) holes.push(`<text class="bb-n" x="${hx(r)}" y="${2.4 * P}">${r}</text>`);
+  }
+  const rails = Object.entries(railY).map(([k, y]) => `<line class="bb-rail ${k.endsWith('+') ? 'plus' : 'minus'}" x1="${X0}" x2="${W - 10}" y1="${y * P}" y2="${y * P}"/><text class="bb-n" x="12" y="${y * P + 4}">${k.endsWith('+') ? '+' : '−'}</text>`);
+  const letters = Object.entries(colY).map(([c, y]) => `<text class="bb-n" x="16" y="${y * P + 4}">${c}</text>`);
+  const bodies = lay.parts
+    .filter((p) => p.rows)
+    .map((p) => {
+      const x = hx(p.rows[0]) - P * 0.45;
+      const w = (p.rows[1] - p.rows[0] + 0.9) * P;
+      const y1 = p.type === 'dual' ? colY[p.cols.left] * P - 5 : colY.a * P - 5;
+      const y2 = p.type === 'dual' ? colY[p.cols.right] * P + 5 : colY.a * P + 5;
+      return `<rect class="bb-part ${p.type}" x="${x}" y="${y1}" width="${w}" height="${y2 - y1}" rx="3"><title>${esc(p.name)}</title></rect>`;
+    });
+  const pins = (lay.holes || []).map((h) => `<circle class="bb-pin" cx="${hx(h.row)}" cy="${colY[h.col] * P}" r="4.6"><title>${esc(h.ref)} ${esc(h.pin)}</title></circle>`);
+  const wires = lay.wires
+    .map((w) => {
+      const a = pt(w.from);
+      const b = pt(w.to);
+      if (!a || !b) return '';
+      const ax = a[0] ?? b[0];
+      const bx = b[0] ?? a[0];
+      if (ax == null) return '';
+      return `<path class="bb-w ${esc(w.kind)}" d="M${ax} ${a[1]} C ${ax} ${(a[1] + b[1]) / 2 - 18}, ${bx} ${(a[1] + b[1]) / 2 - 18}, ${bx} ${b[1]}"/>`;
+    })
+    .join('');
+  return `<div class="bb-scroll"><svg class="bb-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Breadboard layout">
+    <rect class="bb-bg" x="4" y="2" width="${W - 8}" height="${H - 4}" rx="8"/>
+    ${rails.join('')}${letters.join('')}${holes.join('')}${bodies.join('')}${pins.join('')}${wires}
+  </svg></div>`;
+}
+
 function renderFocusView(proj) {
   const guest = isGuest();
   const mcuRef = findMcuRef(proj);
@@ -1601,14 +1694,21 @@ export function renderProjectDetailView(pid) {
         <div class="tabs" role="group" aria-label="Map view">
           <button type="button" data-map-mode="diagram" aria-pressed="${mapMode === 'diagram'}">Full map</button>
           <button type="button" data-map-mode="one-part" aria-pressed="${mapMode === 'one-part'}">By part</button>
+          <button type="button" data-map-mode="breadboard" aria-pressed="${mapMode === 'breadboard'}">Breadboard</button>
         </div>
-        <button type="button" class="btn gnd-tog" data-gnd-toggle aria-pressed="${Boolean(state.showGnd)}" title="Show or hide Ground (GND) connections on the diagram">
+        ${
+          mapMode === 'breadboard'
+            ? ''
+            : `<button type="button" class="btn gnd-tog" data-gnd-toggle aria-pressed="${Boolean(state.showGnd)}" title="Show or hide Ground (GND) connections on the diagram">
           <i class="gnd-sw" aria-hidden="true"></i><span>Show GND</span>
-        </button>
+        </button>`
+        }
       </div>`;
 
       if (mapMode === 'one-part') {
         body = `${modeSwitch}${renderFocusView(proj)}`;
+      } else if (mapMode === 'breadboard') {
+        body = `${modeSwitch}${renderBreadboardView(proj)}`;
       } else {
         const dlIcon = sv('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>');
         const chevIcon = sv('<path d="m6 9 6 6 6-6"/>');

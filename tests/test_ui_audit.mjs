@@ -40,6 +40,7 @@ async function main() {
     ['new project', '/projects/new'],
     ['project', P],
     ['project map', `${P}/map`],
+    ['project breadboard', `${P}/breadboard`],
     ['project build', `${P}/build`],
     ['project build: power', `${P}/build`, `document.querySelector('.bpill[data-build-phase$="|power"]')?.click()`],
     ['project parts', `${P}/list`],

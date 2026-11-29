@@ -132,6 +132,7 @@ def xiao_esp32c3_facts() -> dict[str, Any]:
         "wokwi_board": "board-esp32-c3-devkitm-1",
         # Upload and header facts: test values only (shaped like the maker's page, not a source of truth).
         "headers": "soldered",
+        "header_spacing": 6,
         "arduino_board": "XIAO_ESP32C3",
         "arduino_core": "esp32 by Espressif Systems",
         "arduino_core_url": "https://example.test/package_esp32_index.json",
