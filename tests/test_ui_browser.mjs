@@ -332,6 +332,26 @@ async function runProfileSuite(cdp, profile, errors) {
   // 4b. Project tabs (5 tabs), Map Full map / One part switch, and Map Export menu
   const mapPath = `${projectHref.replace(/\/+$/, '')}/map`;
   await openRoute(cdp, mapPath, '#mapwrap');
+  if (profile.touch) {
+    // A tap 8 px below a small map part still selects it (data-hit-slop in views/projects.js, main.js).
+    const tap = await cdp.evaluate(`
+      let node = null, x = 0, y = 0, hit = null;
+      for (const n of document.querySelectorAll('#mapwrap svg g.node[data-hit-slop]')) {
+        const r = n.getBoundingClientRect();
+        for (const [px, py] of [[r.left + r.width / 2, r.bottom + 8], [r.left + r.width / 2, r.top - 8], [r.left - 8, r.top + r.height / 2], [r.right + 8, r.top + r.height / 2]]) {
+          const h = document.elementFromPoint(px, py);
+          if (h && h.closest('#mapwrap svg') && !h.closest('[data-sel]')) { node = n; x = px; y = py; hit = h; break; }
+        }
+        if (node) break;
+      }
+      if (!node) return { ok: false, why: 'no free spot 8 px from any map part' };
+      hit.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+      await new Promise((r) => setTimeout(r, 150));
+      return { ok: true, sel: node.classList.contains('sel') };
+    `);
+    assert.ok(tap.ok, `[${profile.name}] Map tap test could not run: ${tap.why}`);
+    assert.ok(tap.sel, `[${profile.name}] A tap 8 px below a map part should select it`);
+  }
   await assertNoHorizontalOverflow(cdp, `${profile.name}/map`);
 
   const tabAndSwitchCheck = await cdp.evaluate(`

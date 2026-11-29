@@ -94,6 +94,21 @@ export const AUDIT_SOURCE = String.raw`
     }
   }
 
+  // A fixed or sticky bar covers the page while it scrolls; that is a fault only if the page cannot scroll the
+  // control out from under the bar. (The test also audits each screen scrolled to the bottom.)
+  const maxScroll = document.documentElement.scrollHeight - H;
+  const canDown = scrollY < maxScroll - 1;
+  const canUp = scrollY > 1;
+  function scrollsFree(hit) {
+    for (let e = hit; e && e.nodeType === 1; e = e.parentElement) {
+      const pos = getComputedStyle(e).position;
+      if (pos === 'fixed' || pos === 'sticky') {
+        const br = e.getBoundingClientRect();
+        return br.top > H / 2 ? canDown : canUp;
+      }
+    }
+    return false;
+  }
   // While a modal sheet or dialog is open (its backdrop is shown), the page behind it is covered on purpose.
   const modalOpen = shown.some((e) => e.matches('[id$="Backdrop"],[class*="backdrop"]'));
   // controls
@@ -111,11 +126,13 @@ export const AUDIT_SOURCE = String.raw`
         const blocker = hit.closest('a,button,input,select,textarea,label,[role],[tabindex]') || hit;
         // A modal backdrop covers the page on purpose while a dialog or sheet is open.
         const modal = hit.closest('[id$="Backdrop"],[class*="backdrop"],[role=dialog][aria-modal=true]');
-        if (!blocker.contains(el) && !modal) add('covered', el, 'covered by ' + describe(hit));
+        if (!blocker.contains(el) && !modal && !scrollsFree(hit)) add('covered', el, 'covered by ' + describe(hit));
       }
     }
     // target size (touch only; links inside running text are excused by WCAG)
-    if (touch && (r.width < 24 || r.height < 24)) {
+    // data-hit-slop: the app also accepts taps this many screen pixels around the element (see main.js).
+    const slop = 2 * (Number(el.getAttribute('data-hit-slop')) || 0);
+    if (touch && (r.width + slop < 24 || r.height + slop < 24)) {
       const inline = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && el.parentElement && ownText(el.parentElement);
       if (!inline) add('target', el, Math.round(r.width) + ' x ' + Math.round(r.height) + 'px');
     }

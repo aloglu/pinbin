@@ -873,3 +873,39 @@ code {
   .radio.radio { width: 24px; height: 24px; }
   .radio.radio.on { border-width: 7px; }
 }
+
+/* Phones: the main menu is a tab bar at the bottom, so all five sections are always visible. */
+@media (max-width: 720px) {
+  :root { --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  .bar .nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--tabbar-h);
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow: visible;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .bar .nav a {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 1px;
+    padding: 10px 2px 0;
+    font-size: 12.5px;
+  }
+  .bar .nav a::before { inset: 5px 3px; }
+  .bar .nav a[aria-current]::after { top: -1px; bottom: auto; left: 22%; right: 22%; }
+  #app { padding-bottom: var(--tabbar-h); }
+  .savebar { bottom: var(--tabbar-h); padding-bottom: 0; }
+  .toast { bottom: calc(16px + var(--tabbar-h)); }
+}
+
+/* Desktop: while the part panel is open, the page makes room for it, so no control is under the panel. */
+@media (min-width: 981px) {
+  .screen > .work { transition: margin-right .26s var(--ease); }
+  .screen:has(> .insp.float.open:not(.leave)) > .work { margin-right: 360px; }
+}

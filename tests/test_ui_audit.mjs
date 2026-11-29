@@ -94,6 +94,11 @@ async function main() {
             await settle();
           }
           record(profile, theme, screen, await auditPage(cdp));
+          // Again at the bottom of the page: the last controls must not stay under a fixed bar.
+          if (await cdp.evaluate(`const m = document.documentElement.scrollHeight - innerHeight; if (m > 2) { scrollTo(0, m); return true; } return false;`)) {
+            await settle();
+            record(profile, theme, screen, (await auditPage(cdp)).filter((f) => f.check === 'covered'));
+          }
           record(profile, theme, screen, pageErrors.map((e) => ({ check: 'error', where: route, detail: e })));
         }
         // Each Bench tool, opened by its own button.

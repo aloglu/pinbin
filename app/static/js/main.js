@@ -804,6 +804,30 @@ async function applyBatchBin(partIds, rawBin) {
 }
 
 // Click delegation
+/**
+ * Touch screens: a tap that misses a small map part or warning mark by up to its data-hit-slop
+ * (in screen pixels) still selects the nearest one. The fitted map can draw parts only ~16 px tall.
+ */
+function nearbyMapTarget(tgt, e) {
+  if (!matchMedia('(pointer: coarse)').matches) return null;
+  const svg = tgt.closest && tgt.closest('#mapwrap svg');
+  if (!svg || typeof e.clientX !== 'number') return null;
+  let best = null;
+  let bestD = Infinity;
+  for (const el of svg.querySelectorAll('[data-sel][data-hit-slop]')) {
+    const r = el.getBoundingClientRect();
+    const slop = Number(el.dataset.hitSlop) || 0;
+    const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+    const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+    const d = Math.hypot(dx, dy);
+    if (d <= slop && d < bestD) {
+      best = el;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
 document.addEventListener('click', (e) => {
   const tgt = e.target;
   const pop = document.getElementById('popRoot');
@@ -1106,7 +1130,7 @@ document.addEventListener('click', (e) => {
   }
 
   // Select part, shopping item, or project map node/net/warn (update inspector in place!)
-  const selEl = tgt.closest('[data-sel]');
+  const selEl = tgt.closest('[data-sel]') || nearbyMapTarget(tgt, e);
   if (selEl) {
     const val = selEl.dataset.sel;
     const r = route();

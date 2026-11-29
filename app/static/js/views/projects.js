@@ -753,7 +753,7 @@ export function buildMapDiagramData(proj, { showGnd = true } = {}) {
 
       return `<g class="node ${x.owned ? 'own' : 'buy'} ${r === L.mcuRef ? 'mcu' : ''}" data-sel="node:${esc(
         r
-      )}" tabindex="0" role="button" aria-label="${esc(x.displayName)}">
+      )}" tabindex="0" role="button" data-hit-slop="12" aria-label="${esc(x.displayName)}">
         <rect class="box" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="5"/>
         <rect class="phb" x="${b.x + NODE_PAD}" y="${b.y + NODE_PAD}" width="28" height="28" rx="3"/>
         <g transform="translate(${b.x + NODE_PAD + 2} ${b.y + NODE_PAD + 2})"><g class="gl">${G[gKey] || G.proto}</g></g>
