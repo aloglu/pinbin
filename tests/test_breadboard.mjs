@@ -1,7 +1,7 @@
 // Breadboard layout engine (app/static/js/breadboard.js). Expected holes are worked out by hand from the
 // standard breadboard geometry: a..e and f..j are separate strips; the gap puts f three holes after e.
 import assert from 'node:assert/strict';
-import { layoutBreadboard, straddleColumns, stripOf, endText, verifyLayout } from '../app/static/js/breadboard.js';
+import { layoutBreadboard, straddleColumns, stripOf, endText, verifyLayout, OFF_REASON } from '../app/static/js/breadboard.js';
 import { xiaoEsp32c3Facts } from './board_fixtures.mjs';
 
 let failures = 0;
@@ -70,6 +70,11 @@ test('board without header spacing stays off the board', () => {
   assert.deepEqual(lay.wires[0].from, { off: 'U1', pin: 'D1' });
   assert.equal(endText(lay.wires[0].from, { U1: 'XIAO' }), 'pin D1 of XIAO');
   assert.equal(layoutBreadboard([board({ header_spacing: 11 })], BLINK).parts[0].reason, 'spacing');
+  // A wide board (rows 10 holes apart, like a 30-pin ESP32 DevKit: left pins in a, right pins in i) crosses the gap
+  // but leaves no free hole on one side: the note says so and does not claim that it cannot cross the gap.
+  assert.equal(layoutBreadboard([board({ header_spacing: 10 })], BLINK).parts[0].reason, 'spacing');
+  assert.ok(OFF_REASON.spacing.includes('covers the free holes on one side'));
+  for (const r of ['no_spacing', 'spacing', 'shape', 'no_pins']) assert.ok(OFF_REASON[r], r);
 });
 
 test('pads without a side are reached with a wire to the pad', () => {

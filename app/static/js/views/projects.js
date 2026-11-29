@@ -31,7 +31,7 @@ import {
 import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
 import { wiredProgressOfProject, renderProjectBuildView, initBuildTabSelection, isNetWiredInProject } from './project-build.js';
-import { layoutBreadboard, endText } from '../breadboard.js';
+import { layoutBreadboard, endText, OFF_REASON } from '../breadboard.js';
 import { mapNetsForProject, isGndNet } from '../build-guide.js';
 
 const STATUS_META = {
@@ -1119,7 +1119,7 @@ function renderBreadboardView(proj) {
   const lay = layoutBreadboard(items, proj.nets || [], { size: 'full' });
   const names = Object.fromEntries(items.map((x) => [x.ref, x.displayName || x.ref]));
   const off = lay.parts.filter((p) => p.type === 'off');
-  const why = { no_spacing: 'its data has no header_spacing (the distance between its pin rows)', spacing: 'its pin rows do not fit across the middle gap', shape: 'its pin shape does not fit a breadboard', no_pins: 'its data has no pin list' };
+  const why = OFF_REASON;
   if (!lay.ok) {
     return `<div class="bb-wrap"><p class="bb-warn"><b>Pinbin cannot show a safe breadboard layout for this project.</b> Two connections would share one strip of holes, and that can cause a short circuit. Follow the Map and the Build guide.</p></div>`;
   }

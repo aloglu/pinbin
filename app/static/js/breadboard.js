@@ -42,6 +42,15 @@ export function straddleColumns(spacing) {
   return best ? { left: best.left, right: best.right } : null;
 }
 
+/** Why a part is not on the breadboard, in words for the user (keys: the `reason` of an 'off' part). */
+export const OFF_REASON = {
+  no_spacing: 'its data has no header_spacing (the distance between its pin rows)',
+  spacing:
+    'on one breadboard, the board covers the free holes on one side, so no wire can reach those pins (use two breadboards side by side, one pin row in each)',
+  shape: 'its pin shape does not fit a breadboard',
+  no_pins: 'its data has no pin list',
+};
+
 function classify(item) {
   const f = factsOf(item);
   const kind = String(f.kind || '');
