@@ -16,6 +16,8 @@ from typing import Any
 # Structural vocabulary only (what each pin is for), not facts about any board.
 PIN_KINDS = ("pwr", "v33", "gnd", "io", "inp", "strap", "ser", "ctrl", "nc")
 PIN_SIDES = ("L", "R")
+# Pin kinds whose label can appear more than once on one board (GND, 3V3, 5V, VIN, NC ...).
+REPEATABLE_PIN_KINDS = ("gnd", "pwr", "v33", "nc")
 # What a pin does in a circuit, from the part's official pinout (structure, not a fact about any part).
 PIN_ROLES = (
     "uart_tx", "uart_rx", "i2c_sda", "i2c_scl", "spi_sck", "spi_mosi", "spi_miso", "spi_cs",
@@ -48,14 +50,17 @@ def normalize_board_facts(raw: dict[str, Any]) -> dict[str, Any]:
     pins_raw = raw.get("pins")
     if isinstance(pins_raw, list):
         pins: list[dict[str, Any]] = []
-        seen: set[str] = set()
+        # A board can repeat a power or ground label (for example eight GND pins). Each copy is a real header
+        # position, and the breadboard view and pinout drawing place pins by their order in this list, so every copy
+        # is kept. A repeated signal label, or a repeat with a different kind, is a mistake: it is not saved, and the
+        # write reports it.
+        first_kind: dict[str, str] = {}
         for p in pins_raw[:80]:
             if not isinstance(p, dict):
                 continue
             label = _token(p.get("label"))
-            if not label or label in seen:
+            if not label:
                 continue
-            seen.add(label)
             pin: dict[str, Any] = {"label": label}
             gpio = _token(p.get("gpio"))
             if gpio and gpio != label:
@@ -72,8 +77,10 @@ def normalize_board_facts(raw: dict[str, Any]) -> dict[str, Any]:
             # a pin with a missing or unknown type is not saved, and the write reports it.
             kind = str(p.get("kind") or "").strip().lower()
             if kind not in PIN_KINDS:
-                seen.discard(label)
                 continue
+            if label in first_kind and (first_kind[label] != kind or kind not in REPEATABLE_PIN_KINDS):
+                continue
+            first_kind[label] = kind
             pin["kind"] = kind
             role = str(p.get("role") or "").strip().lower()
             if role in PIN_ROLES:

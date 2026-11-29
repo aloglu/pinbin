@@ -146,6 +146,8 @@ SERVER_INSTRUCTIONS = (
     "validate voltage, current, polarity, and compatibility structurally instead of guessing from text. "
     "FACTS LIVE ONLY IN DATA — PINBIN'S CODE HOLDS NO BOARD OR PART FACTS: Pinbin never guesses a fact from a part name. "
     "Every board (category Microcontrollers) MUST carry electrical_facts.pins: one entry per physical pin or pad, "
+    "in header order with NO pin left out (the breadboard view puts each pin in the hole of its list position), so "
+    "repeat a power, ground or NC label once for each physical pin (a board with eight GND pins has eight GND entries). "
     "{label: printed silkscreen name, gpio: chip pin name if different, also: [other names], side: 'L'|'R' (top view, "
     "chip facing up, listed top to bottom), kind: 'pwr'|'v33'|'gnd'|'io'|'inp'|'strap'|'ser'|'ctrl'|'nc', note: plain STE, "
     "adc: true, wake: true}, plus usb ('top'|'bottom'), pin_prefix (how a bare number in code maps to a pin name, e.g. 'GPIO'), "

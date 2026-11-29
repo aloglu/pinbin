@@ -173,6 +173,10 @@ class FixedTextTests(unittest.TestCase):
 class AppTextTests(unittest.TestCase):
     """Fixed user-facing texts in the app code (build guide, rules, panels, code checker) must be plain English."""
 
+    @unittest.skipIf(
+        __import__("pathlib").Path(__file__).resolve().parent.parent.name == "mutants",
+        "The mutation tool adds its own code to the copied app files; this text scan reads the real files.",
+    )
     def test_app_texts_are_plain_english(self) -> None:
         from app.glossary_seed import GLOSSARY_SEED
         from app.ste_lint import explained_abbreviations

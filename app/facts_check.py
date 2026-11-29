@@ -58,7 +58,10 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
         "items": {
             "type": "object",
             "properties": {
-                "label": {"type": "string", "description": "Printed silkscreen name."},
+                "label": {
+                    "type": "string",
+                    "description": "Printed silkscreen name. List every physical pin in header order; only power, ground and NC labels can repeat.",
+                },
                 "gpio": {"type": "string", "description": "Chip pin name if different from the label."},
                 "also": _STR_LIST,
                 "side": {"type": "string", "enum": list(PIN_SIDES), "description": "Top view, chip facing up."},
@@ -170,10 +173,21 @@ def facts_feedback(sent: Any, _stored: dict[str, Any] | None = None, label: str 
             out.append(f"{pre}{key} = {val!r} is not valid and was NOT saved. Expected: {_expected(key)}.")
             continue
         if key == "pins" and isinstance(val, list):
-            saved_labels = {str(p.get("label")) for p in saved.get("pins") or []}
+            left: dict[str, int] = {}
+            kind_of: dict[str, str] = {}
+            for p in saved.get("pins") or []:
+                left[str(p.get("label"))] = left.get(str(p.get("label")), 0) + 1
+                kind_of.setdefault(str(p.get("label")), str(p.get("kind")))
             for p in val:
                 lbl = str((p or {}).get("label") or "").strip().upper() if isinstance(p, dict) else ""
-                if not lbl or lbl not in saved_labels:
+                if lbl and left.get(lbl, 0) > 0:
+                    left[lbl] -= 1
+                elif lbl in kind_of:
+                    out.append(
+                        f"{pre}pins entry {p!r} was NOT saved: the label {lbl} is already a pin of kind "
+                        f"'{kind_of[lbl]}'. Only power and ground labels can repeat, with the same kind. Check the pin map."
+                    )
+                else:
                     out.append(
                         f"{pre}pins entry {p!r} was NOT saved: each pin needs a label and a kind from {', '.join(PIN_KINDS)}."
                     )

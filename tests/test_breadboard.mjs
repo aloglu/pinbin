@@ -210,6 +210,29 @@ test('gaps found by the mutation test', () => {
   assert.deepEqual(lay.parts[0].legs, ['A', 'K']);
 });
 
+test('repeated GND pins keep every pin at its own header position', () => {
+  // A board like the Raspberry Pi Pico repeats GND along each header. Each copy holds a hole, so the pins after it
+  // stay at their real rows (row = position in the list).
+  const pins = [
+    { label: 'GP0', kind: 'io', side: 'L' }, { label: 'GND', kind: 'gnd', side: 'L' }, { label: 'GP1', kind: 'io', side: 'L' },
+    { label: 'GND', kind: 'gnd', side: 'L' }, { label: 'GP2', kind: 'io', side: 'L' },
+    { label: 'VBUS', kind: 'pwr', side: 'R' }, { label: 'GND', kind: 'gnd', side: 'R' }, { label: '3V3_EN', kind: 'ctrl', side: 'R' },
+    { label: 'GP3', kind: 'io', side: 'R' }, { label: 'GP4', kind: 'io', side: 'R' },
+  ];
+  const pico = { ref: 'U1', name: 'Pico', facts: { kind: 'mcu', header_spacing: 7, pins } };
+  const nets = [
+    { id: 's', name: 'Signal', kind: 'sig', conns: [['U1', 'GP2'], ['R1', '1']] },
+    { id: 'e', name: 'Enable', kind: 'sig', conns: [['U1', '3V3_EN'], ['R1', '2']] },
+  ];
+  const lay = layoutBreadboard([pico, res], nets);
+  assert.equal(lay.ok, true, JSON.stringify(lay.problems));
+  assert.deepEqual(lay.parts[0].rows, [1, 5]);
+  const fromRows = lay.wires.map((w) => w.from.row);
+  assert.ok(fromRows.includes(5), `GP2 is the 5th left pin (row 5), got ${JSON.stringify(lay.wires)}`);
+  assert.ok(fromRows.includes(3), `3V3_EN is the 3rd right pin (row 3), got ${JSON.stringify(lay.wires)}`);
+  assert.deepEqual(verifyLayout(lay), []);
+});
+
 if (failures) {
   console.error(`✗ ${failures} breadboard test(s) failed`);
   process.exit(1);

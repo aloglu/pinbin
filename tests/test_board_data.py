@@ -61,6 +61,23 @@ class NormalizeBoardFactsTests(unittest.TestCase):
         self.assertNotIn("role", d2)
         self.assertNotIn("side", d2)
 
+    def test_repeated_labels_keep_their_header_positions(self) -> None:
+        pins = [
+            {"label": "GP0", "kind": "io", "side": "L"},
+            {"label": "GND", "kind": "gnd", "side": "L"},
+            {"label": "GP1", "kind": "io", "side": "L"},
+            {"label": "gnd", "kind": "gnd", "side": "L"},
+            {"label": "GND", "kind": "io", "side": "R"},  # same label, other kind: a contradiction
+            {"label": "GP1", "kind": "io", "side": "R"},  # a repeated signal label: a copy mistake
+            {"label": "3V3", "kind": "v33", "side": "R"},
+            {"label": "3V3", "kind": "v33", "side": "R"},
+        ]
+        got = [(p["label"], p["kind"], p["side"]) for p in normalize_board_facts({"pins": pins})["pins"]]
+        self.assertEqual(
+            got,
+            [("GP0", "io", "L"), ("GND", "gnd", "L"), ("GP1", "io", "L"), ("GND", "gnd", "L"), ("3V3", "v33", "R"), ("3V3", "v33", "R")],
+        )
+
     def test_no_valid_pins_gives_no_pins_key(self) -> None:
         self.assertNotIn("pins", normalize_board_facts({"pins": [{"label": "X"}]}))
 
@@ -238,6 +255,12 @@ class FactsFeedbackTests(unittest.TestCase):
         self.assertTrue(any("pins = " in m and "is not valid" in m for m in msgs))  # no valid pin: one message
         msgs = facts_feedback({"pins": [{"label": "D1", "kind": "io"}, {"label": "X"}, "bad"]})
         self.assertEqual(sum("pins entry" in m for m in msgs), 2)
+        # Repeated GND pins are all saved (no message); a repeated label with another kind is reported.
+        msgs = facts_feedback({"pins": [{"label": "GND", "kind": "gnd"}, {"label": "GND", "kind": "gnd"}, {"label": "GND", "kind": "io"},
+                                        {"label": "D1", "kind": "io"}, {"label": "D1", "kind": "io"}]})
+        self.assertEqual(len(msgs), 2, msgs)
+        self.assertIn("already a pin of kind 'gnd'", msgs[0])
+        self.assertIn("the label D1 is already a pin of kind 'io'", msgs[1])
 
 
 if __name__ == "__main__":
