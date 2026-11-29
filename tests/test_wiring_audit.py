@@ -459,3 +459,12 @@ class HeaderAndUploadTests(unittest.TestCase):
         cat["role"] = "periph"
         cat["electrical_facts"].pop("arduino_core")
         self.assertTrue(has(audit([cat, led()], [LED_SIG, GND])["warnings"], "No upload data for XIAO", "arduino_core"))
+
+
+class PadTests(unittest.TestCase):
+    def test_wire_to_a_pad_needs_a_soldering_check(self) -> None:
+        cell = part("BT1", "battery", ["lipo"], protected=True, vin=None, mah=500)
+        rep = audit([board(), cell], [net("BAT", "bat", ("BT1", "+"), ("U1", "BAT+")), net("GND", "gnd", ("BT1", "-"), ("U1", "bat-"))])
+        self.assertTrue(topic_missing(rep, "soldering"))
+        rep2 = audit([board(), led()], [LED_SIG, GND])
+        self.assertFalse(topic_missing(rep2, "soldering"))

@@ -577,5 +577,6 @@ export function linkGlossaryTerms(html, max = 3) {
       break;
     }
   }
-  return parts.join('');
+  // A glossary button is its own box, so the line could break before the mark after it: keep them together.
+  return parts.join('').replace(/(<button class="term"[^>]*>[^<]*<\/button>)([.,:;!?)]+)/g, '<span class="nowrap">$1$2</span>');
 }

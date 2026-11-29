@@ -87,6 +87,12 @@ export function buildStepsMarkdown(proj) {
     for (const s of guide.solder.steps) lines.push(`- [ ] ${s}`);
     lines.push('');
   }
+  if (guide.pads.pads.length) {
+    lines.push(`### Solder wires to small pads: ${guide.pads.pads.map((p) => `${p.pin} on ${p.part}`).join(', ')}`);
+    lines.push('');
+    for (const s of guide.pads.steps) lines.push(`- [ ] ${s}`);
+    lines.push('');
+  }
 
   // Phase 2: Ground (GND)
   lines.push('## 2. Ground (GND) Connections');
@@ -308,6 +314,10 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
   if (guide.solder.parts.length) {
     renderPhaseTitle(`Solder the pin headers first: ${guide.solder.parts.join(', ')}`);
     renderBulletCard(guide.solder.steps.map((text) => ({ text, warn: false })));
+  }
+  if (guide.pads.pads.length) {
+    renderPhaseTitle(`Solder wires to small pads: ${guide.pads.pads.map((p) => `${p.pin} on ${p.part}`).join(', ')}`);
+    renderBulletCard(guide.pads.steps.map((text) => ({ text, warn: false })));
   }
 
   // Phase 2: Ground (GND)

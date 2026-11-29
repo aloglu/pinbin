@@ -1902,6 +1902,19 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
             )
     if any((it.get("electrical_facts") or {}).get("headers") == "loose" for it in items):
         _need("soldering", "a part has loose pin headers that the user must solder")
+    pad_pins = {
+        (str(it.get("ref")), str(p.get("label")).upper())
+        for it in items
+        for p in ((it.get("electrical_facts") or {}).get("pins") or [])
+        if isinstance(p, dict) and p.get("pad") is True
+    }
+    if any(
+        (str(c[0]), str(c[1]).upper()) in pad_pins
+        for n in nets
+        for c in (n.get("conns") or [])
+        if isinstance(c, (list, tuple)) and len(c) >= 2
+    ):
+        _need("soldering", "a wire ends on a solder pad that the user must solder")
     board_item = next((it for it in items if str(it.get("role") or "") == "mcu"), None) or next(
         (it for it in items if str(it.get("category") or "") == "Microcontrollers"), None
     )

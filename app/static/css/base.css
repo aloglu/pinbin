@@ -858,7 +858,6 @@ code {
 
 /* Touch screens: every control is at least 24 x 24 CSS pixels (WCAG 2.2, 2.5.8). */
 @media (pointer: coarse) {
-  .term,
   .fnet .fnet-btn,
   .insp .rel a,
   .pcard-head h2 a {
@@ -867,6 +866,8 @@ code {
     min-height: 24px;
     min-width: 24px;
   }
+  /* Glossary words stay part of the sentence (no line break before the next mark); padding gives the 24 px. */
+  .term { padding-block: 4px; }
   /* Doubled class: wins over the 16 px and 20 px sizes in projects.css and shopping.css, which load later. */
   .tick.tick { width: 24px; height: 24px; }
   .tick.tick::after { width: 10px; height: 5px; }
@@ -909,3 +910,5 @@ code {
   .screen > .work { transition: margin-right .26s var(--ease); }
   .screen:has(> .insp.float.open:not(.leave)) > .work { margin-right: 360px; }
 }
+
+.nowrap { white-space: nowrap; }

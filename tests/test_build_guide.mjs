@@ -454,6 +454,23 @@ test('no board: no upload steps', () => {
   assert.deepEqual(g.solder.parts, []);
 });
 
+test('pad section lists wires that end on solder pads', () => {
+  const brd = part('brd', { kind: 'mcu', pins: [{ label: 'BAT+', kind: 'pwr', pad: true }, { label: 'BAT-', kind: 'gnd', pad: true }, { label: 'GND', kind: 'gnd' }] }, { category: 'Microcontrollers', name: 'Board' });
+  const cell = part('cell', { kind: 'battery', hazards: ['lipo'] }, { name: 'Cell' });
+  const p = proj([brd, cell], [it('U1', brd, 'mcu'), it('BT', cell, 'power')], [
+    { id: 'b', kind: 'bat', conns: [['BT', '+'], ['U1', 'bat+']] },
+    { id: 'g', kind: 'gnd', conns: [['BT', '-'], ['U1', 'BAT-'], ['U1', 'GND']] },
+    { id: 'x', kind: 'bat', conns: [['U1', 'BAT+']] },
+  ]);
+  const sec = G.buildPadSection(p);
+  assert.deepEqual(sec.pads, [{ ref: 'U1', part: 'Board', pin: 'BAT+' }, { ref: 'U1', part: 'Board', pin: 'BAT-' }]);
+  assert.equal(sec.steps, G.PAD_STEPS);
+  assert.ok(sec.steps[0].startsWith('Disconnect the battery'));
+  assert.deepEqual(G.buildPadSection(proj([brd], [it('U1', brd, 'mcu')], [{ id: 'g', kind: 'gnd', conns: [['U1', 'GND']] }])), { pads: [], steps: [] });
+  assert.deepEqual(G.buildPadSection(null), { pads: [], steps: [] });
+  assert.deepEqual(G.buildSafeGuide(p).pads.pads.length, 2);
+});
+
 if (failures) {
   console.error(`✗ ${failures} build guide test(s) failed`);
   process.exit(1);

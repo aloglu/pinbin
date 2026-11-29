@@ -71,6 +71,7 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
                 "note": {"type": "string"},
                 "adc": {"type": "boolean"},
                 "wake": {"type": "boolean"},
+                "pad": {"type": "boolean", "description": "True for a solder pad (for example BAT+ under the board), not a header pin."},
             },
             "required": ["label", "kind"],
             "additionalProperties": False,

@@ -115,8 +115,8 @@ def xiao_esp32c3_facts() -> dict[str, Any]:
         ("D9", "GPIO9", "strap", "R", {}),
         ("D8", "GPIO8", "strap", "R", {}),
         ("D7", "GPIO20", "io", "R", {}),
-        ("BAT+", "", "pwr", "", {}),
-        ("BAT-", "", "gnd", "", {}),
+        ("BAT+", "", "pwr", "", {"pad": True}),
+        ("BAT-", "", "gnd", "", {"pad": True}),
     ]
     return {
         "logic": "v33",

@@ -83,6 +83,7 @@ export function getBuildState(pid) {
       autoWired: {},
       prepDone: false,
       solderDone: false,
+      padsDone: false,
       checksDone: false,
       powerDone: false,
     };
@@ -96,6 +97,7 @@ export function getBuildState(pid) {
       autoWired: {},
       prepDone: false,
       solderDone: false,
+      padsDone: false,
       checksDone: false,
       powerDone: false,
     };
@@ -135,7 +137,12 @@ function phaseStatus(proj, guide, b, phaseKey) {
   if (phaseKey === 'prep') {
     // Parts with loose pin headers must be soldered before any wire goes in.
     const needSolder = (guide.solder?.parts || []).length > 0;
-    return { done: Boolean(b.prepDone) && (!needSolder || Boolean(b.solderDone)), empty: false, badge: '' };
+    const needPads = (guide.pads?.pads || []).length > 0;
+    return {
+      done: Boolean(b.prepDone) && (!needSolder || Boolean(b.solderDone)) && (!needPads || Boolean(b.padsDone)),
+      empty: false,
+      badge: '',
+    };
   }
   if (phaseKey === 'ground' || phaseKey === 'signals' || phaseKey === 'rails') {
     const list = netsForPhase(guide, phaseKey);
@@ -529,6 +536,28 @@ function renderSolderSection(proj, guide, b, guest) {
     </section>`;
 }
 
+function renderPadSection(proj, guide, b, guest) {
+  const { pads, steps } = guide.pads || { pads: [], steps: [] };
+  if (!pads.length) return '';
+  return `<section class="bcheck-group bpads" aria-label="Solder wires to pads">
+      <span class="k">Solder wires to small pads</span>
+      <p class="bstage-note">Some wires end on a solder pad, not on a header pin: <b>${pads
+        .map((p) => `${esc(p.pin)} on ${esc(p.part)}`)
+        .join(', ')}</b>. Solder these wires before you continue.</p>
+      <ol class="bprep-cards">
+        ${steps.map((t, i) => `<li class="bprep-item"><span class="bprep-num">${i + 1}</span><span>${linkGlossaryTerms(esc(t))}</span></li>`).join('')}
+      </ol>
+      ${
+        guest
+          ? ''
+          : `<label class="wire-check-row bstage-confirm">
+              <input class="tick" type="checkbox" data-build-flag="${esc(proj.id)}|padsDone" ${b.padsDone ? 'checked' : ''}>
+              <span>The pad wires are soldered and insulated, and the pads do not beep</span>
+            </label>`
+      }
+    </section>`;
+}
+
 function renderUploadSection(guide) {
   const { language, steps } = guide.upload || { steps: [] };
   if (!steps.length) return '';
@@ -563,6 +592,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
           .join('')}
       </ol>
       ${renderSolderSection(proj, guide, b, guest)}
+      ${renderPadSection(proj, guide, b, guest)}
       <div class="bstage-tools">
         <button type="button" class="btn" data-gotool="pinout">Open Bench pinout diagrams</button>
         ${
@@ -923,7 +953,7 @@ export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
 export function toggleBuildFlag(pid, flagKey, checked, renderFn, applyMapFocusFn) {
   if (isGuest()) return;
   const b = getBuildState(pid);
-  if (flagKey === 'prepDone' || flagKey === 'solderDone' || flagKey === 'checksDone' || flagKey === 'powerDone') {
+  if (['prepDone', 'solderDone', 'padsDone', 'checksDone', 'powerDone'].includes(flagKey)) {
     b[flagKey] = Boolean(checked);
     if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();
   }

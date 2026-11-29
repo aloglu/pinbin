@@ -335,7 +335,8 @@ class FeatureTests(unittest.TestCase):
                     "severity": "danger",
                     "title": "Protect the battery pouch with Kapton tape and an enclosure",
                     "body": "",
-                    "covers": ["battery_pouch", "shorts", "charge_current"],
+                    # The battery wires end on the BAT+ / BAT- solder pads, so the user must solder: "soldering".
+                    "covers": ["battery_pouch", "shorts", "charge_current", "soldering"],
                 },
             ],
         }

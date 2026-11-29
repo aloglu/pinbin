@@ -59,8 +59,8 @@ export function xiaoEsp32c3Facts() {
     ['D9', 'GPIO9', 'strap', 'R', {}],
     ['D8', 'GPIO8', 'strap', 'R', {}],
     ['D7', 'GPIO20', 'io', 'R', {}],
-    ['BAT+', '', 'pwr', '', {}],
-    ['BAT-', '', 'gnd', '', {}],
+    ['BAT+', '', 'pwr', '', { pad: true }],
+    ['BAT-', '', 'gnd', '', { pad: true }],
   ];
   return {
     pins: rows.map(([label, gpio, kind, side, fl]) => ({ label, kind, ...(gpio ? { gpio } : {}), ...(side ? { side } : {}), ...fl })),

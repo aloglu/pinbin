@@ -81,7 +81,7 @@ def normalize_board_facts(raw: dict[str, Any]) -> dict[str, Any]:
             note = str(p.get("note") or "").strip()[:240]
             if note:
                 pin["note"] = note
-            for flag in ("adc", "wake"):
+            for flag in ("adc", "wake", "pad"):
                 if isinstance(p.get(flag), bool) and p.get(flag):
                     pin[flag] = True
             pins.append(pin)

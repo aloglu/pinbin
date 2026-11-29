@@ -6,7 +6,7 @@ import { xiaoEsp32c3Facts } from './board_fixtures.mjs';
 
 globalThis.window = { addEventListener() {}, matchMedia: () => ({ matches: false }) };
 
-const { state } = await import('../app/static/js/state.js');
+const { state, linkGlossaryTerms } = await import('../app/static/js/state.js');
 const R = await import('../app/static/js/rules.js');
 
 state.config = {
@@ -738,6 +738,15 @@ test('gaps found by the mutation test', () => {
   const run = (f) => pick(R.runProjectRules(setup([brd, cell(f), chg], [item('U1', brd, 'mcu'), item('BT', cell(f), 'power'), item('CH', chg, 'power')], [{ id: 'bn', kind: 'bat', conns: [['BT', '+'], ['CH', 'B+']] }])), 'r-lipo-charge');
   assert.equal(run({ max_charge_ma: 250 }).b, 'The battery data gives 250 mA as its maximum charge current. Charger charges at 250 mA.');
   assert.ok(run({ mah: 250 }).b.startsWith('Charger charges at 250 mA (1C). Many small batteries allow less than 1C.'));
+});
+
+test('a glossary word stays on one line with the mark after it', () => {
+  const keep = state.glossary;
+  state.glossary = [{ id: 'short-circuit', term: 'Short Circuit', keywords: 'short circuit' }];
+  const out = linkGlossaryTerms('A beep means a short circuit: remove it.');
+  assert.ok(out.includes('<span class="nowrap"><button class="term" type="button" data-term="short-circuit">short circuit</button>:</span> remove'));
+  assert.ok(!linkGlossaryTerms('A short circuit is bad').includes('nowrap'));
+  state.glossary = keep;
 });
 
 if (failures) {

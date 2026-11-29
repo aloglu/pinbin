@@ -485,6 +485,32 @@ export const SOLDER_STEPS = [
   'If your solder contains lead, wash your hands when you finish.',
 ];
 
+// Soldering a wire to a small pad (for example BAT+ / BAT- under a board): general technique, not product facts.
+export const PAD_STEPS = [
+  'Disconnect the battery and unplug USB before you solder. Never solder a pad while a battery is connected.',
+  'These pads are small. If this is your first soldering work, practise on a spare board first, or ask an experienced person for help.',
+  'Strip about 2 mm of insulation from the wire. Put a little solder on the wire end and on the pad.',
+  'Hold the wire on the pad. Touch both with the iron until the solder melts, then remove the iron. Keep the wire still for 3 seconds.',
+  'Use a red wire for + and a black wire for -, so that you can see the polarity.',
+  'Use the continuity mode of a multimeter on two pads that are next to each other. They must not beep. A beep means a short circuit: remove the extra solder.',
+  'Cover the joints with insulating tape, for example Kapton tape, so that nothing can touch them.',
+];
+
+/** Wires that end on a solder pad (pin data says pad: true): the user must solder these wires. */
+export function buildPadSection(proj) {
+  const pads = [];
+  for (const n of proj?.nets || []) {
+    for (const [ref, pin] of n.conns || []) {
+      const it = resolveProjectItem(proj, ref);
+      const f = it?.facts || {};
+      const want = String(pin || '').toUpperCase();
+      const p = (Array.isArray(f.pins) ? f.pins : []).find((x) => x && x.pad === true && String(x.label).toUpperCase() === want);
+      if (p && !pads.some((x) => x.ref === ref && x.pin === p.label)) pads.push({ ref, part: it.displayName || ref, pin: p.label });
+    }
+  }
+  return { pads, steps: pads.length ? PAD_STEPS : [] };
+}
+
 /** Parts whose data says their pin headers are loose (the user must solder them before wiring). */
 export function buildSolderSection(proj) {
   const items = (proj?.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
@@ -586,10 +612,12 @@ export function buildSafeGuide(proj) {
     }));
   const reminders = buildOutOfScopeReminders(proj);
   const solder = buildSolderSection(proj);
+  const pads = buildPadSection(proj);
   const upload = buildUploadSteps(proj);
 
   return {
     solder,
+    pads,
     upload,
     orderedNets,
     prepSteps,
