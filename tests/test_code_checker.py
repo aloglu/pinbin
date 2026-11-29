@@ -443,8 +443,8 @@ class ExactResultTests(unittest.TestCase):
         self.assertEqual(s["default_language"], "arduino")
         self.assertEqual(s["wired_pins"], [
             {"pin": "GPIO3", "net_id": "n1", "net_name": "LED", "net_kind": "sig", "wake": True, "connected_nodes": [
-                {"ref": "D1", "name": "Lamp", "category": "Passives", "pin": "A", "i2c": None, "sim_archetype": "led", "kind": "led", "pin_kind": "io", "pin_role": ""},
-                {"ref": "Q", "name": "Q", "category": "", "pin": "X", "i2c": None, "sim_archetype": "generic", "kind": "", "pin_kind": "", "pin_role": ""},
+                {"ref": "D1", "name": "Lamp", "category": "Passives", "pin": "A", "i2c": None, "sim_archetype": "led", "kind": "led", "pin_kind": "io", "pin_role": "", "through_kinds": []},
+                {"ref": "Q", "name": "Q", "category": "", "pin": "X", "i2c": None, "sim_archetype": "generic", "kind": "", "pin_kind": "", "pin_role": "", "through_kinds": []},
             ]},
             {"pin": "GPIO4", "net_id": "", "net_name": "NoId", "net_kind": "sig", "wake": False, "connected_nodes": []},
         ])
@@ -716,3 +716,30 @@ class StarterEdgeTests(unittest.TestCase):
     def test_counts(self) -> None:
         a = analyze_project_code(project([mcu(esp32_devkit_facts(), ref="U1")], []), code_source="digitalWrite(40, 1);", code_language="arduino")
         self.assertEqual((a["danger_count"], a["check_count"]), (1, 0))
+
+
+class SeriesPartTests(unittest.TestCase):
+    def test_resistor_before_led_blinks(self) -> None:
+        # Board pin -> resistor -> LED -> GND: the LED behind the resistor makes the pin an output.
+        proj = project([mcu(xiao_esp32c3_facts(), ref="U1"), periph("R1", "resistor", name="Resistor"), periph("D1", "led", name="LED")], [
+            {"id": "1", "name": "SIG", "kind": "sig", "conns": [["U1", "D2"], ["R1", "1"]]},
+            {"id": "2", "name": "LED", "kind": "sig", "conns": [["R1", "2"], ["D1", "A"]]},
+            {"id": "3", "name": "GND", "kind": "gnd", "conns": [["D1", "K"], ["U1", "GND"]]},
+        ])
+        code = generate_starter_code(proj, "arduino")["code"].splitlines()
+        self.assertIn("  pinMode(PIN_RESISTOR, OUTPUT);", code)
+        self.assertFalse(any("[check: the part data does not say" in l for l in code))
+
+    def test_resistor_before_button_reads(self) -> None:
+        proj = project([mcu(xiao_esp32c3_facts(), ref="U1"), periph("R1", "resistor", name="Resistor"), periph("B1", "button", name="Btn")], [
+            {"id": "1", "name": "SIG", "kind": "sig", "conns": [["U1", "D2"], ["R1", "1"]]},
+            {"id": "2", "name": "B", "kind": "sig", "conns": [["R1", "2"], ["B1", "1"]]},
+        ])
+        self.assertIn("  pinMode(PIN_RESISTOR, INPUT_PULLUP);", generate_starter_code(proj, "arduino")["code"].splitlines())
+
+    def test_series_part_alone_is_unknown(self) -> None:
+        proj = project([mcu(xiao_esp32c3_facts(), ref="U1"), periph("R1", "resistor", name="Resistor")], [
+            {"id": "1", "name": "SIG", "kind": "sig", "conns": [["U1", "D2"], ["R1", "1"]]},
+            {"id": "2", "name": "BACK", "kind": "sig", "conns": [["R1", "2"], ["U1", "D3"]]},  # back to the board: not looked through
+        ])
+        self.assertIn("[check: the part data does not say", generate_starter_code(proj, "arduino")["code"])

@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from app.boards import BoardSpec, board_spec, normalize_pin, pin_literal
-from app.part_facts import part_kind, pin_kind, pin_role
+from app.part_facts import SERIES_KINDS, part_kind, pin_kind, pin_role
 
 CODE_LANGUAGES = ("arduino", "micropython")
 MAX_CODE_CHARS = 200_000
@@ -356,6 +356,17 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
     mcu_name = str(mcu.get("label") or mcu.get("name") or mcu_ref) if mcu else ""
     spec = board_spec(mcu)
     items_by_ref = {str(it.get("ref") or ""): it for it in (project.get("items") or []) if it.get("ref")}
+    nets_all = project.get("nets") or []
+
+    def through_kinds(series_ref: str) -> list[str]:
+        """Kinds of the parts behind a series part (resistor, capacitor, diode), on its other wires."""
+        out: list[str] = []
+        for other in nets_all:
+            refs = [str(p[0]) for p in (other.get("conns") or []) if isinstance(p, (list, tuple)) and len(p) >= 2]
+            if series_ref in refs and mcu_ref not in refs:
+                out.extend(part_kind(items_by_ref.get(r)) for r in refs if r != series_ref)
+        return [k for k in out if k]
+
     wired_pins: list[dict[str, Any]] = []
     seen_pins: set[tuple[str, str]] = set()
 
@@ -384,6 +395,7 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
                         "kind": part_kind(it),
                         "pin_kind": pin_kind(it, pin_raw),
                         "pin_role": pin_role(it, pin_raw),
+                        "through_kinds": through_kinds(ref) if part_kind(it) in SERIES_KINDS else [],
                     }
                 )
         for pin in mcu_pins_on_net:
@@ -709,6 +721,9 @@ def _pin_direction(wp: dict[str, Any]) -> str:
             found.add("output")
         elif n.get("kind") in DIRECTION_BY_KIND:
             found.add(DIRECTION_BY_KIND[n["kind"]])
+        else:
+            # A series part (for example the resistor before an LED) has no direction: the part behind it decides.
+            found.update(DIRECTION_BY_KIND[k] for k in n.get("through_kinds") or [] if k in DIRECTION_BY_KIND)
     for d in ("adc", "input", "output"):
         if found == {d}:
             return d
