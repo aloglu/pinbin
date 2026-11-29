@@ -6,6 +6,10 @@ on:
       - main
     tags:
       - "v*.*.*"
+  # Run the tests on every pull request to main, before it is merged.
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 env:
@@ -38,6 +42,8 @@ jobs:
 
   build-and-push:
     needs: verify
+    # A pull request only runs the tests; the image is built and published after the merge.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
