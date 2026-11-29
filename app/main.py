@@ -89,6 +89,7 @@ from app.db import (
     wipe_all_data,
 )
 from app.glossary_concepts import concept_labels
+from app.start_project import create_blink_project, plan_blink, plan_summary
 from app.glossary_seed import GLOSSARY_CATEGORIES
 from app.images import (
     ImageError,
@@ -774,6 +775,14 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "retailers": list_retailers(settings.db_path),
             "glossary": list_glossary(settings.db_path),
         }
+
+    @application.get("/api/start/blink")
+    async def api_start_blink_plan() -> dict[str, Any]:
+        return plan_summary(plan_blink(list_parts(settings.db_path)))
+
+    @application.post("/api/start/blink")
+    async def api_start_blink_create() -> dict[str, Any]:
+        return create_blink_project(settings.db_path)
 
     @application.get("/api/glossary")
     async def api_list_glossary() -> list[dict[str, Any]]:
