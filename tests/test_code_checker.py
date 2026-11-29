@@ -387,3 +387,332 @@ class StarterCodeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExactResultTests(unittest.TestCase):
+    """Whole results, written by hand, so a small change anywhere in the result fails a test."""
+
+    def test_arduino_comment_removal_exact(self) -> None:
+        code = "\n".join([
+            'a(); /* x',
+            'y */ b(); /* z */ c(); // d',
+            's = "a\\"b // no"; t = \'/\';',
+            'u = "end\\\\"; v(); // w',
+            'e = "\\',
+        ])
+        self.assertEqual(
+            _strip_comments_preserve_lines(code, "arduino"),
+            ['a(); ', ' b();  c(); ', 's = "a\\"b // no"; t = \'/\';', 'u = "end\\\\"; v(); ', 'e = "\\'],
+        )
+
+    def test_micropython_comment_removal_exact(self) -> None:
+        code = "\n".join([
+            'x = 1 # c',
+            's = "a\\"b # no" # c',
+            "t = '#' + \"'\"",
+            '"""start',
+            'Pin(4)',
+            'end""" y = 2 # c',
+            "a = '''one''' + b",
+            'e = "\\',
+            "z = \"''' not triple\"",
+        ])
+        self.assertEqual(
+            _strip_comments_preserve_lines(code, "micropython"),
+            ['x = 1 ', 's = "a\\"b # no" ', "t = '#' + \"'\"", '', '', ' y = 2 ', "a =  + b", 'e = "\\', "z = \"''' not triple\""],
+        )
+
+    def test_wiring_summary_exact(self) -> None:
+        from app.project_code import build_wiring_summary
+
+        board = mcu(xiao_esp32c3_facts(), ref="U1")
+        board["label"] = "XIAO"
+        led = {**periph("D1", "led", name="Red LED", pins=[{"label": "A", "kind": "io"}]), "label": "Lamp", "category": "Passives"}
+        mystery = {"ref": "Q", "role": "periph"}
+        proj = project([board, led, mystery], [
+            {"id": "n1", "name": "LED", "kind": "sig", "wake": True, "conns": [["U1", "D1"], ["D1", "A"], "bad", ["Q", "X"]]},
+            {"id": "n1", "name": "LED dup", "kind": "sig", "conns": [["U1", "GPIO3"]]},
+            {"id": "n2", "name": "PWR", "kind": "v33", "conns": [["U1", "3V3"], ["D1", "A"]]},
+            {"name": "NoId", "conns": [["U1", "D2"]]},
+        ])
+        s = build_wiring_summary(proj)
+        self.assertEqual(s["mcu_ref"], "U1")
+        self.assertEqual(s["mcu_name"], "XIAO")
+        self.assertEqual(s["board_title"], "XIAO")
+        self.assertEqual(s["board_pin_data"], "verified")
+        self.assertEqual(s["default_language"], "arduino")
+        self.assertEqual(s["wired_pins"], [
+            {"pin": "GPIO3", "net_id": "n1", "net_name": "LED", "net_kind": "sig", "wake": True, "connected_nodes": [
+                {"ref": "D1", "name": "Lamp", "category": "Passives", "pin": "A", "i2c": None, "sim_archetype": "led", "kind": "led", "pin_kind": "io", "pin_role": ""},
+                {"ref": "Q", "name": "Q", "category": "", "pin": "X", "i2c": None, "sim_archetype": "generic", "kind": "", "pin_kind": "", "pin_role": ""},
+            ]},
+            {"pin": "GPIO4", "net_id": "", "net_name": "NoId", "net_kind": "sig", "wake": False, "connected_nodes": []},
+        ])
+        empty = build_wiring_summary(project([], []))
+        self.assertEqual((empty["mcu_ref"], empty["mcu_name"], empty["board_pin_data"]), ("", "", "missing"))
+        unverified = build_wiring_summary(project([mcu({**xiao_esp32c3_facts(), "sources": []})], []))
+        self.assertEqual(unverified["board_pin_data"], "unverified")
+        named = build_wiring_summary(project([{**mcu(xiao_esp32c3_facts()), "name": "Board"}], []))
+        self.assertEqual(named["mcu_name"], "Board")
+        refonly = build_wiring_summary(project([{"ref": "R9", "role": "mcu"}], []))
+        self.assertEqual(refonly["mcu_name"], "R9")
+
+    def test_analysis_exact(self) -> None:
+        board = mcu(esp32_devkit_facts(), ref="U1")
+        board["label"] = "ESP32"
+        led = {**periph("D1", "led"), "label": "Lamp"}
+        proj = project([board, led], [
+            {"id": "n1", "name": "LED", "kind": "sig", "conns": [["U1", "GPIO4"], ["D1", "A"]]},
+            {"id": "n2", "name": "SPARE", "kind": "sig", "conns": [["U1", "GPIO16"], ["D1", "K"]]},
+        ])
+        code = "pinMode(4, OUTPUT);\ndigitalWrite(4, HIGH);\nanalogWrite(34, 1);\npinMode(40, OUTPUT);\ndigitalWrite(1, 1);"
+        a = analyze_project_code(proj, code_source=code, code_language="Arduino")
+        self.assertEqual(a["language"], "arduino")
+        self.assertEqual((a["mcu_ref"], a["mcu_name"], a["board_title"], a["board_pin_data"]), ("U1", "ESP32", "ESP32", "verified"))
+        self.assertEqual(a["line_count"], 5)
+        self.assertEqual(a["wired_pin_count"], 2)
+        self.assertEqual(a["matched_pin_count"], 1)
+        self.assertEqual(a["references"], [
+            {"line": 1, "pin": "GPIO4", "symbol": "4", "mode": "output", "matched": True, "net_id": "n1", "net_name": "LED", "node_refs": ["D1"]},
+            {"line": 2, "pin": "GPIO4", "symbol": "4", "mode": "output", "matched": True, "net_id": "n1", "net_name": "LED", "node_refs": ["D1"]},
+            {"line": 3, "pin": "GPIO34", "symbol": "34", "mode": "pwm", "matched": False, "net_id": "", "net_name": "", "node_refs": []},
+            {"line": 4, "pin": "GPIO40", "symbol": "40", "mode": "output", "matched": False, "net_id": "", "net_name": "", "node_refs": []},
+            {"line": 5, "pin": "GPIO1", "symbol": "1", "mode": "output", "matched": False, "net_id": "", "net_name": "", "node_refs": []},
+        ])
+        self.assertEqual([(p["pin"], p["used_in_code"], p["code_lines"], p["code_modes"]) for p in a["pin_map"]],
+                         [("GPIO4", True, [1, 2], ["output"]), ("GPIO16", False, [], [])])
+        got = [(i["severity"], i["code"], i["line"], i["pin"], i["net_id"], i["node_refs"]) for i in a["issues"]]
+        # Issues come in pin-name order (as text: GPIO1 < GPIO34 < GPIO40), then the unused-pin notes.
+        self.assertEqual(got, [
+            ("check", "usb_serial_pin", 5, "GPIO1", "", ["U1"]),
+            ("check", "unwired_pin", 5, "GPIO1", "", ["U1"]),
+            ("danger", "input_only_output", 3, "GPIO34", "", ["U1"]),
+            ("check", "unwired_pin", 3, "GPIO34", "", ["U1"]),
+            ("danger", "invalid_board_pin", 4, "GPIO40", "", ["U1"]),
+            ("info", "unused_wired_pin", None, "GPIO16", "n2", ["D1"]),
+        ])
+        titles = {i["code"]: i["title"] for i in a["issues"]}
+        self.assertEqual(titles["invalid_board_pin"], "GPIO40 is not in the pin list of ESP32")
+        self.assertEqual(titles["unused_wired_pin"], "Wired pin GPIO16 (Lamp) is not used in the code yet")
+        bodies = {i["code"]: i["body"] for i in a["issues"]}
+        self.assertEqual(bodies["invalid_board_pin"], "Referenced on line 4. Check the Bench pinout for valid pins on ESP32.")
+        self.assertEqual((a["danger_count"], a["check_count"], a["ok"]), (2, 3, False))
+
+    def test_analysis_edge_cases(self) -> None:
+        board = mcu(esp32_devkit_facts(), ref="U1")
+        wired = project([board, periph("D1", "led")], [{"id": "n1", "name": "LED", "kind": "sig", "conns": [["U1", "GPIO4"], ["D1", "A"]]}])
+        # Saved code and language are used when no code is passed.
+        saved = {**wired, "code_source": "digitalWrite(4, 1);", "code_language": "arduino"}
+        self.assertEqual(analyze_project_code(saved)["matched_pin_count"], 1)
+        self.assertEqual(analyze_project_code({**wired})["line_count"], 0)
+        # Exactly the maximum length is allowed.
+        self.assertEqual(analyze_project_code(wired, code_source="x" * 200_000)["line_count"], 1)
+        # A board without a prefix: a bare number cannot be checked, and the body says so.
+        nopref = mcu({**uno_facts(), "pin_prefix": None}, ref="U1")
+        nopref["electrical_facts"].pop("pin_prefix")
+        a = analyze_project_code(project([nopref], []), code_source="digitalWrite(7, 1);", code_language="arduino")
+        inv = [i for i in a["issues"] if i["code"] == "invalid_board_pin"][0]
+        self.assertTrue(inv["body"].endswith("Pinbin cannot check it."))
+        # Without a pin list: one 'pins_not_comparable' issue, code-only or wire-only both trigger it.
+        nopins = project([mcu({}, ref="U1"), periph("D1", "led")], [{"id": "n", "name": "N", "conns": [["U1", "D4"], ["D1", "A"]]}])
+        b = analyze_project_code(nopins, code_source="delay(1);", code_language="arduino")
+        self.assertEqual(codes(b), ["board_pin_data_missing", "pins_not_comparable"])
+        self.assertIn("Pins in code: none. Pins on the map: D4.", b["issues"][1]["body"])
+        self.assertEqual(b["issues"][0]["title"], "Pinbin cannot check the pins of Board")
+        self.assertEqual(codes(analyze_project_code(nopins, code_source="", code_language="arduino")), ["board_pin_data_missing"])
+        same = project([mcu({}, ref="U1"), periph("D1", "led")], [{"id": "n", "name": "N", "conns": [["U1", "D4"], ["D1", "A"]]}])
+        self.assertEqual(codes(analyze_project_code(same, code_source="digitalWrite(D4, 1);", code_language="arduino")), ["board_pin_data_missing"])
+        # No unused-pin notes when there is no code.
+        self.assertEqual(codes(analyze_project_code(wired, code_source="  ", code_language="arduino")), [])
+        # Unverified board and unsupported language name the board.
+        uv = analyze_project_code(project([{**mcu({**uno_facts(), "sources": []}), "name": "Uno"}], []), code_source="", code_language="micropython")
+        self.assertEqual(codes(uv), ["board_pin_data_unverified", "unsupported_language"])
+        self.assertEqual(uv["issues"][0]["node_refs"], ["mcu"])
+        self.assertEqual(uv["issues"][1]["title"], "The data for Uno does not list MicroPython")
+        ard = analyze_project_code(project([{**mcu({**pico_facts(), "languages": ["micropython"]}), "name": "Pico"}], []), code_source="", code_language="arduino")
+        self.assertEqual(ard["issues"][0]["title"], "The data for Pico does not list Arduino C++")
+
+
+class StarterExactTests(unittest.TestCase):
+    """Complete starter programs, written by hand. XIAO fixture pins: D0=GPIO2 (strapping), D2=GPIO4, D3=GPIO5,
+    D4=GPIO6, D5=GPIO7, D6=GPIO21; the fixture has no mpy_adc_read, so MicroPython uses read_u16()."""
+
+    def _project(self) -> dict:
+        board = mcu(xiao_esp32c3_facts(), ref="U1")
+        board["label"] = "XIAO"
+        oled = periph("O1", "display", name="OLED", i2c="0x3C",
+                      pins=[{"label": "SDA", "kind": "io", "role": "i2c_sda"}, {"label": "SCL", "kind": "io", "role": "i2c_scl"}])
+        return project(
+            [board, periph("B1", "button", name="Btn"), periph("L1", "led", name="Lamp"), periph("P1", "potentiometer", name="Knob"),
+             oled, periph("L2", "led", name="Lamp")],
+            [
+                {"id": "1", "name": "BTN", "kind": "sig", "conns": [["U1", "D2"], ["B1", "1"]]},
+                {"id": "2", "name": "LED", "kind": "sig", "conns": [["U1", "D3"], ["L1", "A"]]},
+                {"id": "3", "name": "POT", "kind": "sig", "conns": [["U1", "D0"], ["P1", "W"]]},
+                {"id": "4", "name": "SDA", "kind": "i2c", "conns": [["U1", "D4"], ["O1", "SDA"]]},
+                {"id": "5", "name": "SCL", "kind": "i2c", "conns": [["U1", "D5"], ["O1", "SCL"]]},
+                {"id": "6", "name": "LED2", "kind": "sig", "conns": [["U1", "D6"], ["L2", "A"]]},
+            ],
+            name="Desk",
+        )
+
+    def test_arduino_program(self) -> None:
+        gen = generate_starter_code(self._project(), "arduino")
+        self.assertEqual(gen["language"], "arduino")
+        self.assertEqual(gen["code"], "\n".join([
+            "// Desk — Arduino C++ starter",
+            "// Board: XIAO",
+            "// Generated from your Pinbin wiring map.",
+            "",
+            "#include <Wire.h>",
+            "",
+            "// --- Pin definitions (from wiring map) ---",
+            "#define PIN_BTN 4  // GPIO4 -> Btn (BTN)",
+            "#define PIN_LAMP 5  // GPIO5 -> Lamp (LED)",
+            "#define PIN_KNOB 2  // GPIO2 -> Knob (POT) [strapping pin]",
+            "#define PIN_I2C_SDA 6  // GPIO6 -> OLED (SDA)",
+            "#define PIN_I2C_SCL 7  // GPIO7 -> OLED (SCL)",
+            "#define PIN_LAMP_2 21  // GPIO21 -> Lamp (LED2)",
+            "",
+            "int tickState = LOW;",
+            "",
+            "void setup() {",
+            "  Serial.begin(115200);",
+            '  Serial.println("Desk started");',
+            "  // I2C devices: OLED (0x3C)",
+            "  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);",
+            "  pinMode(PIN_BTN, INPUT_PULLUP);",
+            "  pinMode(PIN_LAMP, OUTPUT);",
+            "  pinMode(PIN_KNOB, INPUT);",
+            "  pinMode(PIN_LAMP_2, OUTPUT);",
+            "}",
+            "",
+            "void loop() {",
+            "  tickState = tickState == LOW ? HIGH : LOW;",
+            "  int btnVal = digitalRead(PIN_BTN);",
+            '  Serial.println("btn: " + String(btnVal));',
+            "  int knobVal = analogRead(PIN_KNOB);",
+            '  Serial.println("knob: " + String(knobVal));',
+            "  digitalWrite(PIN_LAMP, tickState);",
+            "  digitalWrite(PIN_LAMP_2, tickState);",
+            "  delay(500);",
+            "}",
+            "",
+        ]))
+        self.assertTrue(gen["analysis"]["ok"])
+        self.assertEqual(gen["analysis"]["matched_pin_count"], 6)
+
+    def test_micropython_program(self) -> None:
+        gen = generate_starter_code(self._project(), "micropython")
+        self.assertEqual(gen["code"], "\n".join([
+            "# Desk — MicroPython starter",
+            "# Board: XIAO",
+            "# Generated from your Pinbin wiring map.",
+            "",
+            "import time",
+            "from machine import Pin, I2C, ADC",
+            "",
+            "# --- Pin definitions (from wiring map) ---",
+            "PIN_BTN = 4  # GPIO4 -> Btn (BTN)",
+            "PIN_LAMP = 5  # GPIO5 -> Lamp (LED)",
+            "PIN_KNOB = 2  # GPIO2 -> Knob (POT) [strapping pin]",
+            "PIN_I2C_SDA = 6  # GPIO6 -> OLED (SDA)",
+            "PIN_I2C_SCL = 7  # GPIO7 -> OLED (SCL)",
+            "PIN_LAMP_2 = 21  # GPIO21 -> Lamp (LED2)",
+            "",
+            "# --- Hardware setup ---",
+            "# I2C devices: OLED (0x3C)",
+            "i2c = I2C(0, sda=Pin(PIN_I2C_SDA), scl=Pin(PIN_I2C_SCL), freq=400_000)",
+            "print('I2C scan:', i2c.scan())",
+            "btn = Pin(PIN_BTN, Pin.IN, Pin.PULL_UP)",
+            "lamp = Pin(PIN_LAMP, Pin.OUT)",
+            "knob = ADC(Pin(PIN_KNOB))",
+            "lamp_2 = Pin(PIN_LAMP_2, Pin.OUT)",
+            "",
+            'print("Desk started")',
+            "state = 0",
+            "",
+            "while True:",
+            "    state = 1 - state",
+            '    print("btn:", btn.value())',
+            '    print("knob:", knob.read_u16())',
+            "    lamp.value(state)",
+            "    lamp_2.value(state)",
+            "    time.sleep(0.5)",
+            "",
+        ]))
+        self.assertEqual(gen["analysis"]["matched_pin_count"], 6)
+
+    def test_spi_names_and_no_board_data(self) -> None:
+        tft = periph("T1", "display", name="TFT")
+        proj = project([mcu(esp32_devkit_facts(), ref="U1"), tft], [
+            {"id": "a", "name": "A", "kind": "spi", "conns": [["U1", "GPIO18"], ["T1", "X1"]]},
+            {"id": "b", "name": "B", "kind": "spi", "conns": [["U1", "GPIO23"], ["T1", "X2"]]},
+            {"id": "c", "name": "C", "kind": "spi", "conns": [["U1", "GPIO5"], ["T1", "DC"]]},
+            {"id": "d", "name": "D", "kind": "spi", "conns": [["U1", "GPIO4"], ["T1", "RST"]]},
+        ])
+        code = generate_starter_code(proj, "arduino")["code"]
+        for line in ["#define PIN_SPI_SCK 18  // GPIO18 -> TFT (A)", "#define PIN_SPI_MOSI 23  // GPIO23 -> TFT (B)",
+                     "#define PIN_TFT_CS 5  // GPIO5 -> TFT (C) [strapping pin]", "#define PIN_TFT_CS_2 4  // GPIO4 -> TFT (D)",
+                     "#include <SPI.h>", "  SPI.begin(PIN_SPI_SCK, -1, PIN_SPI_MOSI, PIN_TFT_CS);",
+                     "  pinMode(PIN_TFT_CS, OUTPUT);", "  pinMode(PIN_TFT_CS_2, OUTPUT);"]:
+            self.assertIn(line, code.splitlines())
+        self.assertNotIn("#include <Wire.h>", code)
+        py = generate_starter_code(proj, "micropython")["code"]
+        self.assertIn("from machine import Pin, SPI", py.splitlines())
+        self.assertIn("spi = SPI(0, sck=Pin(PIN_SPI_SCK), mosi=Pin(PIN_SPI_MOSI))", py.splitlines())
+        # Without board data: no languages list, default Arduino, the name of the board is used.
+        bare = project([{"ref": "U1", "role": "mcu", "name": "Mystery board"}], [])
+        g = generate_starter_code(bare)
+        self.assertEqual(g["language"], "arduino")
+        self.assertIn("// Board: Mystery board", g["code"].splitlines())
+        self.assertIn("// Pinbin has no verified built-in LED pin for this board. Add an LED wire on the map.", g["code"].splitlines())
+        self.assertIn("// Board: Microcontroller", generate_starter_code(project([], []))["code"].splitlines())
+        self.assertIn("// Pinbin Project — Arduino C++ starter", generate_starter_code({"items": [], "nets": []})["code"].splitlines())
+        multi = generate_starter_code({**bare, "name": "Line\nbreak \\ \"q\""})["code"]
+        self.assertIn('  Serial.println("Line break \\\\ \\"q\\" started");', multi.splitlines())
+
+
+class StarterEdgeTests(unittest.TestCase):
+    def test_bus_edge_cases(self) -> None:
+        sda = [{"label": "SDA", "kind": "io", "role": "i2c_sda"}]
+        a = periph("A", "display", name="DispA", pins=sda)
+        b = periph("B", "display", name="DispB", pins=sda)
+        # Two wires that both say SDA: only the first is the bus SDA pin; no SCL means no Wire.begin().
+        proj = project([mcu(xiao_esp32c3_facts(), ref="U1"), a, b], [
+            {"id": "1", "name": "S1", "kind": "i2c", "conns": [["U1", "D4"], ["A", "SDA"]]},
+            {"id": "2", "name": "S2", "kind": "i2c", "conns": [["U1", "D5"], ["B", "SDA"]]},
+        ])
+        code = generate_starter_code(proj, "arduino")["code"].splitlines()
+        self.assertIn("#define PIN_I2C_SDA 6  // GPIO6 -> DispA (S1)", code)
+        self.assertIn("#define PIN_DISPB 7  // GPIO7 -> DispB (S2)", code)
+        self.assertIn("#include <Wire.h>", code)
+        self.assertFalse(any("Wire.begin" in l for l in code))
+        py = generate_starter_code(proj, "micropython")["code"].splitlines()
+        self.assertFalse(any(l.startswith("i2c = I2C(") for l in py))
+
+    def test_spi_edge_cases(self) -> None:
+        t = periph("T", "display", name="TFT")
+        cs_only = project([mcu(esp32_devkit_facts(), ref="U1"), t], [{"id": "1", "name": "CS", "kind": "spi", "conns": [["U1", "GPIO4"], ["T", "CS"]]}])
+        c = generate_starter_code(cs_only, "arduino")["code"].splitlines()
+        self.assertIn("#include <SPI.h>", c)
+        self.assertIn("  SPI.begin();", c)  # no clock or data pin: the library's default pins
+        self.assertIn("  pinMode(PIN_TFT_CS, OUTPUT);", c)
+        py = generate_starter_code(cs_only, "micropython")["code"].splitlines()
+        self.assertIn("from machine import Pin", py)
+        self.assertFalse(any(l.startswith("spi = SPI(") for l in py))
+        self.assertIn("tft_cs = Pin(PIN_TFT_CS, Pin.OUT)", py)
+        # Board data says SPI.begin() takes no pins: no pins are passed, even when all are wired.
+        uno = project([mcu(uno_facts(), ref="U1"), t], [
+            {"id": "1", "name": "SCK", "kind": "spi", "conns": [["U1", "D13"], ["T", "SCK"]]},
+            {"id": "2", "name": "MOSI", "kind": "spi", "conns": [["U1", "D11"], ["T", "MOSI"]]},
+        ])
+        self.assertIn("  SPI.begin();", generate_starter_code(uno, "arduino")["code"].splitlines())
+        # Only a data pin, no clock: SPI.begin() without pins, and no CS argument is invented.
+        mosi_only = project([mcu(esp32_devkit_facts(), ref="U1"), t], [{"id": "2", "name": "MOSI", "kind": "spi", "conns": [["U1", "GPIO23"], ["T", "MOSI"]]}])
+        self.assertIn("  SPI.begin();", generate_starter_code(mosi_only, "arduino")["code"].splitlines())
+        self.assertIn("spi = SPI(0, mosi=Pin(PIN_SPI_MOSI))", generate_starter_code(mosi_only, "micropython")["code"].splitlines())
+
+    def test_counts(self) -> None:
+        a = analyze_project_code(project([mcu(esp32_devkit_facts(), ref="U1")], []), code_source="digitalWrite(40, 1);", code_language="arduino")
+        self.assertEqual((a["danger_count"], a["check_count"]), (1, 0))

@@ -137,3 +137,154 @@ class BundleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FullExportTests(unittest.TestCase):
+    """One complete export, checked value by value. Expected values are written by hand from the export rules:
+    parts sit in two columns (left 290 / 500) and rows 145 apart from top -20; ESP32 Wokwi pins are bare numbers."""
+
+    def _project(self) -> dict:
+        board = mcu(esp32_devkit_facts(), ref="U1")
+        board["label"] = "ESP32"
+        return {
+            "id": "p42",
+            "name": " Desk Lamp ",
+            "code_language": "arduino",
+            "code_source": "void setup(){}\nvoid loop(){}\n",
+            "items": [
+                board,
+                {**periph("d1", "led", color="red"), "label": "Lamp"},
+                periph("b1", "button"),
+                {**periph("oled", "display", wokwi_part="board-ssd1306", i2c="0x3D"), "name": "Screen"},
+                periph("s1", "servo"),
+                {"ref": "m", "role": "material", "name": "Tape"},
+                periph("bat", "battery", hazards=["lipo"]),
+                periph("x", "module"),
+            ],
+            "nets": [
+                {"name": "LED", "kind": "sig", "conns": [["U1", "GPIO4"], ["d1", "A"]]},
+                {"name": "GND", "kind": "gnd", "conns": [["U1", "GND"], ["d1", "K"]]},
+                {"name": "BTN", "kind": "sig", "conns": [["b1", "1"], ["U1", "GPIO5"]]},
+                {"name": "I2C", "kind": "i2c", "conns": [["U1", "GPIO21/22"], ["oled", "SDA/SCL"]]},
+                {"name": "SERVO", "conns": [["U1", "GPIO13"], ["s1", "PWM"]]},
+                {"name": "LED again", "kind": "sig", "conns": [["d1", "A"], ["U1", "GPIO4"]]},
+                {"name": "Half", "kind": "sig", "conns": [["U1", "GPIO14"]]},
+                {"name": "Battery", "kind": "bat", "conns": [["bat", "+"], ["U1", "VIN"]]},
+            ],
+        }
+
+    def test_every_value(self) -> None:
+        b = export_wokwi_project(self._project())
+        diagram = json.loads(b["diagram_json"])
+        self.assertEqual(diagram["version"], 1)
+        self.assertEqual(diagram["author"], "Pinbin (Desk Lamp)")
+        self.assertEqual(diagram["editor"], "wokwi")
+        self.assertEqual(diagram["dependencies"], {})
+        self.assertTrue(b["diagram_json"].startswith('{\n  "version": 1,'))
+        self.assertTrue(b["diagram_json"].endswith("}\n"))
+        self.assertEqual(
+            diagram["parts"],
+            [
+                {"type": "board-esp32-devkit-c-v4", "id": "U1", "top": 0, "left": 0, "attrs": {}},
+                {"type": "wokwi-led", "id": "d1", "top": -20, "left": 290, "attrs": {"color": "red"}},
+                {"type": "wokwi-pushbutton", "id": "b1", "top": -20, "left": 500, "attrs": {"color": "green"}},
+                {"type": "board-ssd1306", "id": "oled", "top": 125, "left": 290, "attrs": {"i2cAddress": "0x3d"}},
+                {"type": "wokwi-servo", "id": "s1", "top": 125, "left": 500, "attrs": {}},
+            ],
+        )
+        self.assertEqual(
+            diagram["connections"],
+            [
+                ["U1:4", "d1:A", "green", []],
+                ["U1:GND.1", "d1:C", "black", []],
+                ["U1:5", "b1:1.l", "green", []],
+                ["U1:21", "oled:SDA", "blue", []],
+                ["U1:22", "oled:SCL", "blue", []],
+                ["U1:13", "s1:PWM", "green", []],
+                ["b1:2.l", "U1:GND.1", "black", []],
+                ["oled:GND", "U1:GND.1", "black", []],
+                ["s1:GND", "U1:GND.1", "black", []],
+            ],
+        )
+        self.assertEqual(b["project_id"], "p42")
+        self.assertEqual(b["project_name"], "Desk Lamp")
+        self.assertEqual(b["wokwi_board_type"], "board-esp32-devkit-c-v4")
+        self.assertEqual(b["wokwi_new_url"], "https://wokwi.com/projects/new/esp32")
+        self.assertEqual(b["code_language"], "arduino")
+        self.assertEqual(b["code_filename"], "sketch.ino")
+        self.assertEqual(b["code_source"], "void setup(){}\nvoid loop(){}\n")
+        self.assertFalse(b["used_starter_code"])
+        self.assertEqual(b["libraries"], ["Adafruit SSD1306", "Adafruit GFX Library", "Servo"])
+        self.assertEqual(b["libraries_txt"], "Adafruit SSD1306\nAdafruit GFX Library\nServo\n")
+        self.assertEqual(b["wokwi_toml"], "[wokwi]\nversion = 1\n# Exported from Pinbin: Desk Lamp\n# Board: board-esp32-devkit-c-v4 | Language: arduino\n")
+        self.assertEqual(
+            b["mapped_parts"],
+            [
+                {"ref": "U1", "name": "ESP32", "wokwi_type": "board-esp32-devkit-c-v4", "wokwi_id": "U1"},
+                {"ref": "d1", "name": "Lamp", "wokwi_type": "wokwi-led", "wokwi_id": "d1"},
+                {"ref": "b1", "name": "b1", "wokwi_type": "wokwi-pushbutton", "wokwi_id": "b1"},
+                {"ref": "oled", "name": "Screen", "wokwi_type": "board-ssd1306", "wokwi_id": "oled"},
+                {"ref": "s1", "name": "s1", "wokwi_type": "wokwi-servo", "wokwi_id": "s1"},
+            ],
+        )
+        self.assertEqual([u["ref"] for u in b["unmapped_parts"]], ["bat", "x"])
+        self.assertEqual(len(b["warnings"]), 1)
+        self.assertTrue(b["warnings"][0].startswith("Added 3 black GND wire(s) to U1:GND.1"))
+        lines = b["readme"].splitlines()
+        self.assertEqual(lines[0], "Desk Lamp — Wokwi Simulation Bundle (exported from Pinbin)")
+        self.assertEqual(lines[1], "=" * 60)
+        self.assertIn("1. Open a new Wokwi project for your board: https://wokwi.com/projects/new/esp32", lines)
+        self.assertIn("3. Paste sketch.ino into the code tab (sketch.ino).", lines)
+        self.assertIn("4. In Wokwi's Library Manager (or libraries.txt), add: Adafruit SSD1306, Adafruit GFX Library, Servo.", lines)
+        self.assertIn("5. Press the green Play button to simulate!", lines)
+        mapped = [l for l in lines if l.startswith("Mapped parts (5): ")]
+        self.assertEqual(len(mapped), 1)
+        self.assertIn("ESP32 (board-esp32-devkit-c-v4), Lamp (wokwi-led)", mapped[0])
+        i = lines.index("Parts needing a stand-in or omitted:")
+        self.assertTrue(lines[i + 1].startswith("- bat: Power/battery part omitted"))
+        self.assertTrue(lines[i + 2].startswith("- x: Pinbin does not know which Wokwi part"))
+        self.assertEqual(lines[lines.index("Notes:") + 1], "- " + b["warnings"][0])
+        self.assertTrue(b["readme"].endswith("\n"))
+        self.assertIn("Desk Lamp — Wokwi Simulation Bundle", lines[0])
+
+    def test_micropython_board_without_ref_or_name(self) -> None:
+        from tests.board_fixtures import pico_facts
+
+        board = {"role": "mcu", "category": "Microcontrollers", "electrical_facts": pico_facts()}
+        led = periph("d1", "led")
+        proj = {"items": [board, led], "nets": [{"name": "L", "kind": "sig", "conns": [["mcu", "GP15"], ["d1", "A"]]}]}
+        b = export_wokwi_project(proj)
+        self.assertEqual(b["project_name"], "Pinbin Project")
+        self.assertEqual(b["project_id"], "")
+        self.assertEqual(b["code_language"], "micropython")  # from the board data's first language
+        self.assertEqual(b["code_filename"], "main.py")
+        self.assertEqual(b["wokwi_new_url"], "https://wokwi.com/projects/new/micropython-pi-pico")
+        self.assertTrue(b["used_starter_code"])
+        self.assertIn("from machine import Pin", b["code_source"])
+        self.assertEqual(b["libraries"], [])
+        self.assertEqual(b["libraries_txt"], "")
+        diagram = json.loads(b["diagram_json"])
+        self.assertEqual(diagram["parts"][0]["id"], "mcu")
+        self.assertEqual(diagram["connections"][0], ["mcu:GP15", "d1:A", "green", []])
+        self.assertIn("4. Press the green Play button to simulate!", b["readme"].splitlines())
+        self.assertNotIn("Parts needing a stand-in or omitted:", b["readme"])
+        self.assertFalse(export_wokwi_project(proj, include_starter_if_empty=False)["used_starter_code"])
+        self.assertEqual(export_wokwi_project(proj, include_starter_if_empty=False)["code_source"], "")
+
+    def test_saved_language_and_peripheral_without_board_pin(self) -> None:
+        board = mcu(esp32_devkit_facts())
+        a = periph("a", "led")
+        b_ = periph("b", "led")
+        proj = {"code_language": "micropython", "items": [board, a, b_], "nets": [{"name": "AB", "kind": "sig", "conns": [["a", "A"], ["b", "A"]]}]}
+        b = export_wokwi_project(proj)
+        self.assertEqual(b["code_language"], "micropython")
+        self.assertEqual(b["wokwi_new_url"], "https://wokwi.com/projects/new/micropython-esp32")
+        # Without the board on the wire, the first part is the start of each connection.
+        self.assertIn(["a:A", "b:A", "green", []], json.loads(b["diagram_json"])["connections"])
+
+
+class WokwiIdTests(unittest.TestCase):
+    def test_ids_count_up_without_gaps(self) -> None:
+        items = [mcu(esp32_devkit_facts()), periph("a b", "led"), periph("a_b", "led"), periph("a?b", "led"), periph("", "led"), periph("!!", "led")]
+        b = export(items, [])
+        self.assertEqual([p["id"] for p in json.loads(b["diagram_json"])["parts"]], ["mcu", "a_b", "a_b_2", "a_b_3", "p4"])

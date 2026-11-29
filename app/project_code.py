@@ -376,7 +376,7 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
                 others.append(
                     {
                         "ref": ref,
-                        "name": str((it.get("label") or it.get("name")) if it else ref),
+                        "name": str((it.get("label") or it.get("name") or ref) if it else ref),
                         "category": str(it.get("category") or "") if it else "",
                         "pin": pin_raw,
                         "i2c": (it.get("electrical_facts") or {}).get("i2c") if it else None,
