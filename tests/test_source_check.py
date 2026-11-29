@@ -99,6 +99,67 @@ class RunTests(unittest.TestCase):
         w.write(buf)
         self.assertEqual(page_text("application/pdf", buf.getvalue()).strip(), "")  # a PDF without text is read without error
 
+    def test_zip_archive_with_a_fritzing_part(self) -> None:
+        """An official Fritzing part is a .fzpz (zip) inside a .zip; its .fzp file names each pin as text."""
+        import zipfile
+
+        from app import source_check as sc
+
+        def make_zip(files: dict[str, bytes]) -> bytes:
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as zf:
+                for name, data in files.items():
+                    zf.writestr(name, data)
+            return buf.getvalue()
+
+        fzp = b'<module><connector id="c0" name="pin 1"><description>GP0/UART0 TX</description></connector>' \
+              b'<connector id="c2" name="pin 3"><description>GND ground</description></connector></module>'
+        fzpz = make_zip({"part.x.fzp": fzp, "icon.png": b"\x89PNG GP9"})
+        outer = make_zip({"Board-Fritzing.fzpz": fzpz, "readme.txt": b"Input 5V", "photo.jpg": b"GP7"})
+        text = page_text("application/octet-stream", outer)
+        self.assertIn("GP0/UART0 TX", text)
+        self.assertNotIn("<description>", text)  # tags removed
+        self.assertIn("Input 5V", text)
+        self.assertNotIn("GP9", text)  # images are not read
+        self.assertNotIn("GP7", text)
+        res = check_facts({"pins": [{"label": "GP0"}, {"label": "GND"}, {"label": "GP20"}]}, {"u": text})
+        self.assertEqual(res["missing_pins"], ["GP20"])
+        # A PDF and an SVG inside a zip are read too.
+        from pypdf import PdfWriter
+
+        w = PdfWriter()
+        w.add_blank_page(width=200, height=200)
+        pdf = io.BytesIO()
+        w.write(pdf)
+        mixed = make_zip({"a.pdf": pdf.getvalue(), "b.svg": b"<svg><text>VSYS</text></svg>"})
+        self.assertIn("VSYS", page_text("", mixed))
+        # Depth limit: a zip in a zip in a zip (depth 3) is not opened.
+        deep = make_zip({"l1.zip": make_zip({"l2.zip": make_zip({"l3.zip": make_zip({"t.txt": b"DEEP3"}), "t.txt": b"DEEP2"})})})
+        deep_text = page_text("", deep)
+        self.assertIn("DEEP2", deep_text)
+        self.assertNotIn("DEEP3", deep_text)
+        self.assertEqual(sc.MAX_ZIP_DEPTH, 2)
+        # Only the first MAX_ZIP_MEMBERS files are read.
+        many = make_zip({f"f{i:03}.txt": f"N{i}".encode() for i in range(sc.MAX_ZIP_MEMBERS + 1)})
+        many_text = page_text("", many)
+        self.assertIn(f"N{sc.MAX_ZIP_MEMBERS - 1}", many_text)
+        self.assertNotIn(f"N{sc.MAX_ZIP_MEMBERS}", many_text)
+        # A file larger than the size budget is not read.
+        old = sc.MAX_SOURCE_BYTES
+        try:
+            sc.MAX_SOURCE_BYTES = 10
+            big = make_zip({"a.txt": b"SMALL", "b.txt": b"0123456789ABC"})
+            big_text = page_text("", big)
+            self.assertIn("SMALL", big_text)
+            self.assertNotIn("ABC", big_text)
+            # The budget counts all files: after "SMALL" (5 bytes), a 6-byte file does not fit.
+            two = make_zip({"a.txt": b"SMALL", "b.txt": b"SIXSIX", "c.txt": b"FIVE5"})
+            two_text = page_text("", two)
+            self.assertNotIn("SIXSIX", two_text)
+            self.assertIn("FIVE5", two_text)
+        finally:
+            sc.MAX_SOURCE_BYTES = old
+
 
 if __name__ == "__main__":
     unittest.main()

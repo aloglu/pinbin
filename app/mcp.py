@@ -79,7 +79,7 @@ from app.ste_lint import explained_abbreviations, lint_fields
 from app.source_check import run_source_check, summary_text
 from app.images import ImageError, safe_delete_image
 from app.boards import board_spec
-from app.facts_check import electrical_facts_json_schema, fact_sanity_warnings, facts_feedback, merge_fact_updates
+from app.facts_check import KNOWN_FACT_KEYS, electrical_facts_json_schema, fact_sanity_warnings, facts_feedback, merge_fact_updates
 from app.part_facts import (
     part_pin_labels,
     pin_kind,
@@ -467,6 +467,36 @@ def _wiring_feedback(nets: list[Any]) -> list[str]:
         if kind and kind not in NET_KINDS:
             msgs.append(f"Net {label!r}: kind {kind!r} is not valid, so 'sig' was saved. Use one of {', '.join(NET_KINDS)}.")
     return msgs
+
+
+_TOOL_PARAMS_CACHE: dict[str, set[str]] = {}
+
+
+def _tool_params(name: str) -> set[str] | None:
+    """Parameter names of a tool from its published schema (None for an unknown tool)."""
+    if not _TOOL_PARAMS_CACHE:
+        for tool in _build_tool_definitions(False):
+            _TOOL_PARAMS_CACHE[tool["name"]] = set((tool.get("inputSchema") or {}).get("properties") or {})
+    return _TOOL_PARAMS_CACHE.get(name)
+
+
+def _attach_argument_warnings(name: str, args: dict[str, Any], result: Any) -> Any:
+    """Add a data_warnings item for each argument that is not a parameter of the tool: the tool did not use it.
+
+    Without this, a value sent in the wrong place (for example `pins` next to `electrical_facts`, not inside it)
+    is lost with no message, and the assistant reports a change that never happened.
+    """
+    params = _tool_params(name)
+    if params is None or not isinstance(result, dict):
+        return result
+    unknown = [k for k in args if k not in params]
+    if not unknown:
+        return result
+    msgs = []
+    for k in unknown:
+        hint = " It is an electrical_facts key: put it inside electrical_facts." if k in KNOWN_FACT_KEYS and "electrical_facts" in params else ""
+        msgs.append(f"Argument '{k}' is not a parameter of {name}, so the tool did NOT use it.{hint} Parameters: {', '.join(sorted(params))}.")
+    return {**result, "data_warnings": [*(result.get("data_warnings") or []), *msgs]}
 
 
 def _attach_style_warnings(settings: Settings, name: str, args: dict[str, Any], result: Any) -> Any:
@@ -3001,6 +3031,7 @@ async def _handle_single_rpc(settings: Settings, msg: Any) -> dict[str, Any] | N
 
         try:
             result = await _execute_tool(settings, tool_name, tool_args)
+            result = _attach_argument_warnings(tool_name, tool_args, result)
             result = _attach_glossary_gaps(settings, tool_name, tool_args, result)
             result = _attach_style_warnings(settings, tool_name, tool_args, result)
             return _jsonrpc_result(

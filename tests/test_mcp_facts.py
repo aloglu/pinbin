@@ -219,3 +219,27 @@ class BreadboardSizeFactsTests(unittest.TestCase):
                 bad = _call(client, "update_part", {"part_id": bb["id"], "electrical_facts": {"bb_rails": 3}})
                 self.assertEqual(bad["electrical_facts"]["bb_rails"], 0)  # the stored value stays
                 self.assertTrue(any("bb_rails" in m for m in bad["data_warnings"]))
+
+
+class ArgumentWarningTests(unittest.TestCase):
+    def test_unknown_arguments_are_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            with TestClient(create_app(_settings(Path(td)))) as client:
+                part = _call(client, "create_part", {"name": "Board", "category": "Microcontrollers", "electrical_facts": {"kind": "mcu", "hazards": []}})
+                self.assertNotIn("data_warnings", part)
+                # `pins` next to electrical_facts (not inside it): nothing is saved, and the write says so.
+                res = _call(client, "update_part", {"part_id": part["id"], "pins": [{"label": "D1", "kind": "io"}], "colour": "red"})
+                self.assertNotIn("pins", res["electrical_facts"])
+                warn = res["data_warnings"]
+                self.assertEqual(len(warn), 2)
+                self.assertTrue(warn[0].startswith("Argument 'pins' is not a parameter of update_part, so the tool did NOT use it. It is an electrical_facts key: put it inside electrical_facts. Parameters: "))
+                self.assertTrue(warn[1].startswith("Argument 'colour' is not a parameter of update_part, so the tool did NOT use it. Parameters: "))
+                self.assertIn("electrical_facts", warn[1])
+                # A read tool too, and a tool without electrical_facts gets no hint.
+                listed = _call(client, "list_parts", {"pins": 1})
+                self.assertEqual(listed["data_warnings"], [listed["data_warnings"][0]])
+                self.assertNotIn("put it inside", listed["data_warnings"][0])
+                # Other data_warnings of the tool are kept, the argument warning comes after them.
+                both = _call(client, "update_part", {"part_id": part["id"], "electrical_facts": {"zzz": 1}, "extra": 2})
+                self.assertTrue(both["data_warnings"][0].startswith("electrical_facts.zzz is not a Pinbin fact key"))
+                self.assertTrue(both["data_warnings"][-1].startswith("Argument 'extra' is not a parameter"))

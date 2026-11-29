@@ -1,6 +1,7 @@
 """Source check: is each fact of a part really written on its source pages?
 
-Pinbin opens each URL in electrical_facts.sources (web page or PDF datasheet), reads the text, and looks for each
+Pinbin opens each URL in electrical_facts.sources (web page, PDF datasheet, or a zip archive such as an official
+Fritzing part, whose text files are read), reads the text, and looks for each
 value with its unit, for example "3.3 V", "500 mAh", "0x3C", or a pin label as a whole word.
 
 Result per fact: "found", "not_found" or "not_checkable" (for example a yes/no fact, or a fact that Pinbin derives).
@@ -19,6 +20,11 @@ from typing import Any, Awaitable, Callable
 
 MAX_SOURCE_BYTES = 15 * 1024 * 1024
 MAX_PDF_PAGES = 80
+# Zip archives (for example a Fritzing part .fzpz inside a .zip): limits against very large or deeply nested files.
+MAX_ZIP_MEMBERS = 50
+MAX_ZIP_DEPTH = 2
+ZIP_TEXT_SUFFIXES = (".fzp", ".xml", ".svg", ".txt", ".csv", ".md", ".html", ".htm")
+ZIP_ARCHIVE_SUFFIXES = (".zip", ".fzpz", ".fzbz")
 
 VOLT_KEYS = ("io", "vout")
 CURRENT_KEYS = ("ma", "reg_ma", "charge_ma", "max_charge_ma")
@@ -122,8 +128,41 @@ def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str
     return {"facts": out, "missing_pins": missing_pins, "read": True}
 
 
+def zip_text(body: bytes, depth: int = 0) -> str:
+    """Text of the text files and PDF files in a zip archive, and of archives inside it (up to MAX_ZIP_DEPTH).
+
+    Markup tags are removed, so a Fritzing pin description like <description>GP0/UART0 TX</description> gives
+    "GP0/UART0 TX". At most MAX_ZIP_MEMBERS files and MAX_SOURCE_BYTES of unpacked data are read.
+    """
+    import zipfile
+
+    parts: list[str] = []
+    budget = MAX_SOURCE_BYTES
+    with zipfile.ZipFile(io.BytesIO(body)) as zf:
+        for info in zf.infolist()[:MAX_ZIP_MEMBERS]:
+            name = info.filename.lower()
+            if info.is_dir() or info.file_size > budget:
+                continue
+            if name.endswith(ZIP_ARCHIVE_SUFFIXES):
+                if depth >= MAX_ZIP_DEPTH:
+                    continue
+                data = zf.read(info)
+                budget -= len(data)
+                parts.append(zip_text(data, depth + 1))
+            elif name.endswith(ZIP_TEXT_SUFFIXES) or name.endswith(".pdf"):
+                data = zf.read(info)
+                budget -= len(data)
+                if name.endswith(".pdf"):
+                    parts.append(page_text("application/pdf", data))
+                else:
+                    parts.append(re.sub(r"<[^>]+>", " ", data.decode("utf-8", errors="replace")))
+    return " ".join(p for p in parts if p)
+
+
 def page_text(content_type: str, body: bytes) -> str:
-    """Readable text of a web page or a PDF file."""
+    """Readable text of a web page, a PDF file, or a zip archive (see zip_text)."""
+    if body[:4] == b"PK\x03\x04":
+        return zip_text(body)
     if content_type == "application/pdf" or body[:5] == b"%PDF-":
         import logging
 
