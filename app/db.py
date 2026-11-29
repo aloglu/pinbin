@@ -858,7 +858,9 @@ def _normalize_electrical_facts(raw: Any) -> dict[str, Any]:
     unv_raw = raw.get("unverified")
     if isinstance(unv_raw, list):
         unv = [str(x or "").strip()[:24] for x in unv_raw[:24]]
-        unv = [x for x in unv if re.match(r"^[a-z_]+$", x)]
+        from app.facts_check import KNOWN_FACT_KEYS  # local import: facts_check imports this module lazily
+
+        unv = [x for x in unv if x in KNOWN_FACT_KEYS]
         if unv:
             clean["unverified"] = list(dict.fromkeys(unv))
 

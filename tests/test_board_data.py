@@ -61,6 +61,14 @@ class NormalizeBoardFactsTests(unittest.TestCase):
         self.assertNotIn("role", d2)
         self.assertNotIn("side", d2)
 
+    def test_unverified_accepts_every_fact_key(self) -> None:
+        from app.db import _normalize_electrical_facts
+
+        got = _normalize_electrical_facts({"unverified": ["i2c", "i2c_default", "max_charge_ma", "pins", "i2c", "nonsense", "I2C!"]})
+        self.assertEqual(got["unverified"], ["i2c", "i2c_default", "max_charge_ma", "pins"])
+        msgs = facts_feedback({"unverified": ["i2c", "nonsense"]})
+        self.assertTrue(any("nonsense" in m for m in msgs), msgs)
+
     def test_repeated_labels_keep_their_header_positions(self) -> None:
         pins = [
             {"label": "GP0", "kind": "io", "side": "L"},
