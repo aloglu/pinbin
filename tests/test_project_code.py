@@ -415,6 +415,13 @@ class WokwiExportTests(unittest.TestCase):
         with self.assertRaises(WokwiExportError):
             export_wokwi_project(proj, code_language="arduino")
 
+    def test_esp32_s3_wokwi_export(self) -> None:
+        proj = _sample_esp32_project()
+        proj["items"][0]["electrical_facts"]["wokwi_board"] = "board-esp32-s3-devkitc-1"
+        bundle = export_wokwi_project(proj, code_language="arduino")
+        self.assertEqual(bundle["wokwi_board_type"], "board-esp32-s3-devkitc-1")
+        self.assertEqual(bundle["wokwi_new_url"], "https://wokwi.com/projects/new/esp32-s3")
+
 
 if __name__ == "__main__":
     unittest.main()
