@@ -432,7 +432,11 @@ export function renderShoppingInspector(id) {
           : ''
       }
       ${guest ? '' : `<a class="btn" href="${appHref(`/shopping/${encodeURIComponent(id)}/edit`)}">Edit item</a>`}
-      ${state.tab === 'shopping' ? '' : `<a class="btn quiet" href="${appHref('/shopping')}">Shopping →</a>`}
+      ${
+        typeof location !== 'undefined' && location.pathname.replace(/\/+$/, '') === appHref('/shopping')
+          ? ''
+          : `<a class="btn quiet" href="${appHref('/shopping')}">Shopping →</a>`
+      }
       <button class="btn quiet" type="button" data-act="clear">Close</button>
     </div>
   </div></div>`;

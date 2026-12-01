@@ -769,14 +769,16 @@ async function runProfileSuite(cdp, profile, errors) {
     await assertNoHorizontalOverflow(cdp, `${profile.name}${routePath}`);
     if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}${routePath}`);
     if (routePath === '/shopping') {
-      const hasDup = await cdp.evaluate(`
-        const row = document.querySelector('[data-sel^="shop:"]');
-        if (!row) return false;
+      const shopCheck = await cdp.evaluate(`
+        const row = document.querySelector('[data-sel^="item:"]');
+        if (!row) return { found: false, opened: false, hasDup: false };
         row.click();
-        const links = [...document.querySelectorAll('#insp a, .sheet a')].map((a) => a.textContent.trim());
-        return links.includes('Shopping →');
+        const btns = [...document.querySelectorAll('#insp a, #insp button, .sheet a, .sheet button')].map((el) => el.textContent.trim());
+        return { found: true, opened: btns.includes('Close'), hasDup: btns.includes('Shopping →') };
       `);
-      assert.equal(hasDup, false, `[${profile.name}] Shopping inspector on /shopping must not show redundant Shopping → button`);
+      assert.equal(shopCheck.found, true, `[${profile.name}] /shopping must render a fixture item row`);
+      assert.equal(shopCheck.opened, true, `[${profile.name}] Clicking a shopping row must open the inspector`);
+      assert.equal(shopCheck.hasDup, false, `[${profile.name}] Shopping inspector on /shopping must not show redundant Shopping → button`);
     }
   }
 
