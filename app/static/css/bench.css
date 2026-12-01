@@ -53,7 +53,7 @@
   height: auto;
   max-height: min(72vh, 720px);
   min-width: 0;
-  max-width: 660px;
+  max-width: 100%;
   margin: 0 auto;
 }
 .pinout-art svg.compact { display: none; }
@@ -114,7 +114,7 @@
 
 .pinlist .li { min-height: 40px; }
 .pdot { width: 12px; height: 12px; border-radius: 50%; border: 2.2px solid; flex: none; }
-.pinlist .lt { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: baseline; gap: 8px; }
+.pinlist .lt { display: grid; grid-template-columns: minmax(82px, auto) minmax(0, 1fr); align-items: baseline; gap: 8px; }
 .pinlist .lt > span { white-space: normal; }
 
 /* Breadboard */

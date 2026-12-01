@@ -792,6 +792,25 @@ async function runProfileSuite(cdp, profile, errors) {
       assert.equal(gridCheck.stuckOpen, false, `[${profile.name}] FLIP must clear inline card styles after opening`);
       assert.equal(gridCheck.stuckClosed, false, `[${profile.name}] FLIP must clear inline card styles after closing`);
     }
+    if (routePath === '/bench') {
+      const pinFit = await cdp.evaluate(`
+        const svgs = [...document.querySelectorAll('.pinout-art svg.board2')].filter((s) => getComputedStyle(s).display !== 'none');
+        if (!svgs.length) return { checked: false, clipped: [] };
+        const clipped = [];
+        for (const svg of svgs) {
+          const sr = svg.getBoundingClientRect();
+          for (const t of svg.querySelectorAll('text.bn, text.bu')) {
+            const tr = t.getBoundingClientRect();
+            if (tr.width > 0 && (tr.left < sr.left - 1 || tr.right > sr.right + 1)) {
+              clipped.push(t.textContent.trim());
+            }
+          }
+        }
+        return { checked: true, clipped };
+      `);
+      assert.equal(pinFit.checked, true, `[${profile.name}] /bench must render a visible board pinout SVG`);
+      assert.deepEqual(pinFit.clipped, [], `[${profile.name}] Bench board pin/usage labels must stay inside the SVG bounds`);
+    }
     if (routePath === '/shopping') {
       const shopCheck = await cdp.evaluate(`
         const row = document.querySelector('[data-sel^="item:"]');

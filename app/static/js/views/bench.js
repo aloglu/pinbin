@@ -308,21 +308,46 @@ function renderBoardTool(id, toolDef) {
   const art = (compact) => {
     const boardY = top ? 50 : 20;
     const boardH = n * 30 + 10;
+    const boardCx = 240;
+    const pillWidth = (nm) => Math.round(String(nm || '').length * 7.8 + 16);
+    const usageOf = (nm, alias) =>
+      usage[nm.toUpperCase()] || (alias ? usage[String(alias).toUpperCase()] : '') || '';
+    const useWidth = (u) => (u ? Math.ceil(String(u).length * 7.0) : 0);
+    const maxPillL = Math.max(58, ...b.L.map(([nm]) => pillWidth(nm)));
+    const maxPillR = Math.max(58, ...b.R.map(([nm]) => pillWidth(nm)));
+    const useXL = 125 - maxPillL - 12;
+    const useXR = 355 + maxPillR + 12;
+    const maxUseL = compact ? 0 : Math.max(0, ...b.L.map(([nm, , , alias]) => useWidth(usageOf(nm, alias))));
+    const maxUseR = compact ? 0 : Math.max(0, ...b.R.map(([nm, , , alias]) => useWidth(usageOf(nm, alias))));
+    const leftNeed = compact
+      ? 125 - maxPillL - 8
+      : maxUseL
+      ? useXL - maxUseL - 10
+      : 125 - maxPillL - 14;
+    const rightNeed = compact
+      ? 355 + maxPillR + 8
+      : maxUseR
+      ? useXR + maxUseR + 10
+      : 355 + maxPillR + 14;
+    const minHalf = compact ? 192 : 310;
+    const half = Math.ceil(Math.max(minHalf, boardCx - leftNeed, rightNeed - boardCx));
+    const vbX = boardCx - half;
+    const vbW = half * 2;
+    const leftEdge = vbX + 4;
+    const rightEdge = vbX + vbW - 4;
     const pin = (side, i, [nm, k, desc, alias]) => {
       const y = (top ? 70 : 40) + i * 30;
       const x = side === 'L' ? 150 : 330;
       const key = `${id}:${nm}:${side}:${i}`;
       const on = state.bench.pin === key;
       const isMatch = activePinf ? pinCapabilities([nm, k, desc]).has(activePinf) : false;
-      const u = usage[nm.toUpperCase()] || (alias ? usage[String(alias).toUpperCase()] : '') || '';
-      const leftEdge = compact ? 52 : -66;
-      const rightEdge = compact ? 428 : 546;
+      const u = usageOf(nm, alias);
       const rx = side === 'L' ? leftEdge : x - 14;
       const rw = side === 'L' ? x + 14 - leftEdge : rightEdge - (x - 14);
       const labelX = side === 'L' ? 118 : 362;
-      const useX = side === 'L' ? 46 : 434;
+      const useX = side === 'L' ? useXL : useXR;
       const col = PK[k][0];
-      const pillW = Math.round(nm.length * 7.5 + 14);
+      const pillW = pillWidth(nm);
       const pillX = side === 'L' ? 125 - pillW : 355;
       return `<g class="bp${on ? ' on' : ''}${isMatch ? ' match' : ''}" data-pin="${esc(key)}" style="--pc:${col}" role="button" tabindex="0" aria-label="${esc(nm)}${
         u ? `: ${esc(u)}` : ''
@@ -344,7 +369,7 @@ function renderBoardTool(id, toolDef) {
         }
       </g>`;
     };
-    const vb = compact ? `48 0 384 ${H}` : `-70 0 620 ${H}`;
+    const vb = `${vbX} 0 ${vbW} ${H}`;
     return `<svg viewBox="${vb}" class="board2 ${compact ? 'compact' : 'wide'}${activePinf ? ' filtering' : ''}" role="img" aria-label="${esc(
       b.title
     )} pinout">
