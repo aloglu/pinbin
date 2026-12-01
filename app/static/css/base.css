@@ -908,6 +908,7 @@ code {
 /* Desktop: while the part panel is open, the page makes room for it, so no control is under the panel. */
 @media (min-width: 981px) {
   .screen > .work { transition: margin-right .26s var(--ease); }
+  .screen:has(.cards) > .work { transition: none; }
   .screen:has(> .insp.float.open:not(.leave)) > .work { margin-right: 360px; }
 }
 

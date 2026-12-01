@@ -18,7 +18,7 @@ import {
   dismissToast,
   loadedImgSrcs,
 } from './state.js';
-import { closePanel, renderPartInspector, renderShoppingInspector } from './inspectors.js';
+import { closePanel, flipGridCards, renderPartInspector, renderShoppingInspector } from './inspectors.js';
 import { reservedStockOfPart } from './rules.js';
 import { renderInventoryView } from './views/inventory.js';
 import { sbStick, sbOpen, jumpToSection, initEditScrollSpy, disconnectEditScrollSpy } from './secbar.js';
@@ -307,13 +307,15 @@ function updateFloatingInspector(swapAnim = false) {
       if (inner) inner.classList.add('swap');
     }
   } else {
-    if (existing) existing.remove();
-    const aside = document.createElement('aside');
-    aside.id = 'insp';
-    aside.className = 'insp open float enter';
-    aside.setAttribute('aria-label', 'Details');
-    aside.innerHTML = content;
-    screen.appendChild(aside);
+    flipGridCards(() => {
+      if (existing) existing.remove();
+      const aside = document.createElement('aside');
+      aside.id = 'insp';
+      aside.className = 'insp open float enter';
+      aside.setAttribute('aria-label', 'Details');
+      aside.innerHTML = content;
+      screen.appendChild(aside);
+    });
   }
 
   state.panelWasOpen = true;

@@ -760,6 +760,7 @@ async function runProfileSuite(cdp, profile, errors) {
 
   // 5. Check remaining core screens for zero overflow and touch input font sizes
   for (const [routePath, sel] of [
+    ['/inventory', '.cards'],
     ['/shopping', '.pagehead'],
     ['/bench', '.pagehead'],
     ['/glossary', '#gq'],
@@ -768,6 +769,29 @@ async function runProfileSuite(cdp, profile, errors) {
     await openRoute(cdp, routePath, sel);
     await assertNoHorizontalOverflow(cdp, `${profile.name}${routePath}`);
     if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}${routePath}`);
+    if (routePath === '/inventory' && profile.width >= 981) {
+      const gridCheck = await cdp.evaluate(`
+        const card = document.querySelector('.cards .card[data-sel^="part:"]');
+        const work = document.querySelector('.screen > .work');
+        if (!card || !work) return { ok: false };
+        const workTrans = getComputedStyle(work).transitionProperty;
+        card.click();
+        const openMargin = getComputedStyle(work).marginRight;
+        await new Promise((r) => setTimeout(r, 360));
+        const stuckOpen = [...document.querySelectorAll('.cards .card')].some((c) => c.style.transform || c.style.transition);
+        document.querySelector('#insp [data-act="clear"]')?.click();
+        await new Promise((r) => setTimeout(r, 360));
+        const closedMargin = getComputedStyle(work).marginRight;
+        const stuckClosed = [...document.querySelectorAll('.cards .card')].some((c) => c.style.transform || c.style.transition);
+        return { ok: true, workTrans, openMargin, closedMargin, stuckOpen, stuckClosed };
+      `);
+      assert.equal(gridCheck.ok, true, `[${profile.name}] /inventory grid must render cards`);
+      assert.equal(gridCheck.workTrans, 'none', `[${profile.name}] Grid view .work must disable margin-right transition so FLIP handles card glide`);
+      assert.equal(gridCheck.openMargin, '360px', `[${profile.name}] Grid view .work must reserve 360px when panel opens`);
+      assert.equal(gridCheck.closedMargin, '0px', `[${profile.name}] Grid view .work must restore 0px margin when panel closes`);
+      assert.equal(gridCheck.stuckOpen, false, `[${profile.name}] FLIP must clear inline card styles after opening`);
+      assert.equal(gridCheck.stuckClosed, false, `[${profile.name}] FLIP must clear inline card styles after closing`);
+    }
     if (routePath === '/shopping') {
       const shopCheck = await cdp.evaluate(`
         const row = document.querySelector('[data-sel^="item:"]');

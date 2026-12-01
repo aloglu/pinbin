@@ -27,12 +27,59 @@ import { benchToolForBoard } from './views/bench.js';
 
 let closeTimer = null;
 
+function motionReduced() {
+  const motion = state.config.ui_settings.motion || 'system';
+  return motion === 'reduced' || (motion !== 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+// Smoothly glide Inventory grid cards to their new slots when the desktop sidebar opens or closes (FLIP).
+export function flipGridCards(mutate) {
+  const desktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 981px)').matches;
+  const items = desktop && !motionReduced() ? [...document.querySelectorAll('.cards .card, .work .ghead')] : [];
+  if (!items.length) {
+    mutate();
+    return;
+  }
+  const first = new Map();
+  const vh = window.innerHeight;
+  for (const el of items) {
+    el.style.transition = '';
+    el.style.transform = '';
+    const r = el.getBoundingClientRect();
+    if (r.bottom >= -200 && r.top <= vh + 200) first.set(el, r);
+  }
+  mutate();
+  if (!first.size) return;
+  const moved = [];
+  for (const [el, a] of first) {
+    const b = el.getBoundingClientRect();
+    const dx = a.left - b.left;
+    const dy = a.top - b.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      el.style.transition = 'none';
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      moved.push(el);
+    }
+  }
+  if (!moved.length) return;
+  void document.body.offsetHeight;
+  requestAnimationFrame(() => {
+    for (const el of moved) {
+      el.style.transition = 'transform .26s var(--ease)';
+      el.style.transform = '';
+      const clear = () => {
+        el.style.transition = '';
+        el.style.transform = '';
+      };
+      el.addEventListener('transitionend', clear, { once: true });
+      setTimeout(clear, 320);
+    }
+  });
+}
+
 export function closePanel(renderFn) {
   const el = document.querySelector('.insp.float');
-  const motion = state.config.ui_settings.motion || 'system';
-  const reduce =
-    motion === 'reduced' || (motion !== 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (!el || reduce) {
+  if (!el || motionReduced()) {
     clearTimeout(closeTimer);
     closeTimer = null;
     state.panelClosing = false;
@@ -42,8 +89,10 @@ export function closePanel(renderFn) {
   }
   if (state.panelClosing) return;
   state.panelClosing = true;
-  el.classList.remove('enter');
-  el.classList.add('leave');
+  flipGridCards(() => {
+    el.classList.remove('enter');
+    el.classList.add('leave');
+  });
   const done = () => {
     if (!state.panelClosing) return;
     clearTimeout(closeTimer);
