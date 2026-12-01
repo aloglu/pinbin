@@ -200,8 +200,10 @@ SERVER_INSTRUCTIONS = (
     "CURRENCY: write every price with its currency mark exactly as the store shows it (e.g. '66.07 TL', '€12.50', '$4.95'), "
     "and set each store's currency with upsert_retailer. Pinbin never converts currencies: totals in different currencies "
     "are shown side by side, and optimize_shopping_carts will not compare prices across currencies. Never convert a price yourself. "
-    "When planning a project shopping list, try to find parts on the same retailer(s) to minimize separate orders, attach alternative "
-    "store offers when found, and call optimize_shopping_carts to check for consolidation opportunities or single-item straggler stores. "
+    "When planning a project shopping list, call list_retailers to check the user's saved trusted stores as a starting point, "
+    "but do NOT limit your search to only that list—check other reputable stores too to find the right in-stock part. "
+    "Always pick the right part first (never let shipping cost decide which part to buy), include the direct product page URL "
+    "on every item and offer, and verify live stock with fetch_metadata=true or scrape_product_url. Attach alternative store offers when found. "
     "All notes fields (notes, project_notes, why_needed) render as Markdown—write them in clean Markdown using STE. "
     f"Valid part categories: {', '.join(CATEGORIES)}. "
     "SOURCE CHECK: after you write the facts of a part, call check_sources. Pinbin opens each source page or PDF and "
@@ -815,7 +817,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
         },
         {
             "name": "list_retailers",
-            "description": "List saved retailer shipping rules (shipping_cost, free_shipping_threshold, currency).",
+            "description": "List saved trusted retailers (and optional shipping/currency metadata). Use this as a starting point when searching for parts, but do not limit your search to only these stores.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
             "annotations": {
                 "readOnlyHint": True,
