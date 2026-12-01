@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import json
+import re
 import socket
 from pathlib import Path
 from typing import Any
@@ -251,8 +252,67 @@ def _extract_price(soup: BeautifulSoup) -> str:
     return ""
 
 
+_OOS_SCHEMA_TOKENS = ("outofstock", "soldout", "discontinued", "backorder", "preorder")
+_OOS_CLASS_TOKENS = ("out-of-stock", "outofstock", "sold-out", "soldout", "stokta-yok", "tukendi", "unavailable")
+_STOCK_ATTR_HINT = re.compile(r"(stock|avail|cart|buy|status|badge|sepet|stok)", re.IGNORECASE)
+_OOS_PHRASES = (
+    # English
+    "out of stock",
+    "sold out",
+    "currently unavailable",
+    "notify me when available",
+    # Turkish
+    "stokta yok",
+    "tükendi",
+    "tukendi",
+    "stokta bulunmamaktadır",
+    "stokta bulunmamaktadir",
+    "gelince haber ver",
+    "stoğa gelince haber ver",
+    "temin edilemiyor",
+    # German
+    "nicht auf lager",
+    "ausverkauft",
+    "derzeit nicht verfügbar",
+    "nicht lieferbar",
+    # French
+    "rupture de stock",
+    "épuisé",
+    "epuise",
+    "indisponible",
+    # Spanish
+    "agotado",
+    "sin stock",
+    "no disponible",
+    # Italian
+    "esaurito",
+    "non disponibile",
+    # Dutch
+    "niet op voorraad",
+    "uitverkocht",
+    # Portuguese
+    "esgotado",
+    "indisponível",
+    "indisponivel",
+    # Polish
+    "brak w magazynie",
+    "wyprzedany",
+)
+
+
+def _classify_schema_availability(raw: str) -> str:
+    avail = re.sub(r"[^a-z]", "", str(raw or "").lower())
+    if not avail:
+        return ""
+    if any(tok in avail for tok in _OOS_SCHEMA_TOKENS):
+        return "out_of_stock"
+    if "instock" in avail:
+        return "in_stock"
+    return ""
+
+
 def _extract_availability(soup: BeautifulSoup) -> str:
-    """Best-effort extraction of stock availability from JSON-LD Offer or microdata."""
+    """Best-effort extraction of stock availability from schema.org, meta tags, CSS classes, and multilingual status text."""
     for script in soup.find_all("script", type="application/ld+json"):
         raw = script.get_text() or ""
         if not raw.strip():
@@ -273,17 +333,35 @@ def _extract_availability(soup: BeautifulSoup) -> str:
             if isinstance(offers, list) and offers:
                 offers = offers[0]
             if isinstance(offers, dict):
-                avail = str(offers.get("availability") or "").lower()
-                if "instock" in avail:
-                    return "in_stock"
-                if "outofstock" in avail or "soldout" in avail:
-                    return "out_of_stock"
+                status = _classify_schema_availability(offers.get("availability") or "")
+                if status:
+                    return status
     ip_avail = soup.find(attrs={"itemprop": "availability"})
     if ip_avail:
-        avail = str(ip_avail.get("href") or ip_avail.get("content") or ip_avail.get_text(strip=True) or "").lower()
-        if "instock" in avail:
-            return "in_stock"
-        if "outofstock" in avail or "soldout" in avail:
+        status = _classify_schema_availability(
+            ip_avail.get("href") or ip_avail.get("content") or ip_avail.get_text(strip=True) or ""
+        )
+        if status:
+            return status
+    for attr_name, attr_val in (("property", "product:availability"), ("property", "og:availability"), ("name", "availability")):
+        tag = soup.find("meta", attrs={attr_name: attr_val})
+        if tag and tag.get("content"):
+            status = _classify_schema_availability(tag["content"])
+            if status:
+                return status
+    # Language-independent CSS class markers and concise button / status badge text (multilingual).
+    for el in soup.find_all(["button", "input", "span", "div", "p", "strong", "a", "label"]):
+        cls = " ".join(el.get("class") or []).lower()
+        el_id = str(el.get("id") or "").lower()
+        marker = f"{cls} {el_id}"
+        if any(tok in marker for tok in _OOS_CLASS_TOKENS):
+            return "out_of_stock"
+        is_btn = el.name in ("button", "input") or el.get("role") == "button"
+        if not is_btn and not _STOCK_ATTR_HINT.search(marker):
+            continue
+        txt = (el.get("value") if el.name == "input" else el.get_text(" ", strip=True)) or ""
+        txt_clean = " ".join(txt.split()).lower()
+        if txt_clean and len(txt_clean) <= 80 and any(phrase in txt_clean for phrase in _OOS_PHRASES):
             return "out_of_stock"
     return ""
 

@@ -768,6 +768,16 @@ async function runProfileSuite(cdp, profile, errors) {
     await openRoute(cdp, routePath, sel);
     await assertNoHorizontalOverflow(cdp, `${profile.name}${routePath}`);
     if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}${routePath}`);
+    if (routePath === '/shopping') {
+      const hasDup = await cdp.evaluate(`
+        const row = document.querySelector('[data-sel^="shop:"]');
+        if (!row) return false;
+        row.click();
+        const links = [...document.querySelectorAll('#insp a, .sheet a')].map((a) => a.textContent.trim());
+        return links.includes('Shopping →');
+      `);
+      assert.equal(hasDup, false, `[${profile.name}] Shopping inspector on /shopping must not show redundant Shopping → button`);
+    }
   }
 
   assert.equal(errors.length, 0, `[${profile.name}] Console/page/network errors:\n${errors.join('\n')}`);

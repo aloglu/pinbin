@@ -120,7 +120,7 @@ SERVER_INSTRUCTIONS = (
     "(label + kind, and role where it applies); boards also need pin_prefix, i2c_default, builtin_led, languages. "
     "4) Every ground wire has kind='gnd'. Build order: power off, ground, signals, rails, checks, power LAST. "
     "5) Every safety check lists its topics in `covers`. "
-    "6) Fix every data_warnings and verification_report item that a tool returns before you call the plan ready. "
+    "6) Fix every data_warnings, shopping_warnings, and verification_report item that a tool returns before you call the plan ready. "
     "7) Write prices with their currency mark; never convert currencies. "
     "Pinbin is a personal electronics workbench inventory, project planner, shopping list, and glossary. "
     "TARGET USER — COMPLETE ELECTRONICS NOVICE: Assume the user has zero prior background in electronics, circuits, "
@@ -2061,6 +2061,70 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _shopping_feedback(
+    item: dict[str, Any],
+    *,
+    checked_live: bool,
+    scraped_stock: str = "",
+    scrape_failed: bool = False,
+) -> list[str]:
+    """Plain English reminders for missing store links, unverified or out-of-stock status, and missing photos."""
+    out: list[str] = []
+    offers = item.get("offers") if isinstance(item.get("offers"), list) else []
+    selected_offer = next((o for o in offers if isinstance(o, dict) and o.get("is_selected")), None) or (
+        offers[0] if offers and isinstance(offers[0], dict) else None
+    )
+    has_item_url = bool(str(item.get("url") or "").strip())
+    has_sel_url = bool(selected_offer and str(selected_offer.get("url") or "").strip())
+    missing_offer_urls = [
+        str(o.get("retailer") or "offer").strip()
+        for o in offers
+        if isinstance(o, dict) and not str(o.get("url") or "").strip()
+    ]
+    if not has_item_url and not has_sel_url:
+        out.append(
+            "No store URL saved on this shopping item: add the direct product page URL so the user can open the store listing and Pinbin can check live stock and fetch a photo."
+        )
+    elif missing_offer_urls:
+        out.append(
+            f"Missing store URL on offer(s): {', '.join(missing_offer_urls)}. Add each direct product page URL so every store link is clickable."
+        )
+
+    eff_stock = str((selected_offer or {}).get("in_stock") or item.get("in_stock") or "").strip()
+    if eff_stock == "out_of_stock":
+        out.append(
+            "This store listing is out of stock. Pick an in-stock store or tell the user before ordering."
+        )
+    elif not checked_live or scrape_failed or not scraped_stock:
+        out.append(
+            "Live stock was not confirmed from the store page. Open the product page to verify it is in stock before telling the user to buy it."
+        )
+
+    if not item.get("has_photo"):
+        out.append(
+            "This shopping item has no photo yet. Provide a direct product URL with fetch_metadata=true or pass image_url if a product image is available."
+        )
+    return out
+
+
+def _attach_shopping_feedback(
+    result: dict[str, Any],
+    *,
+    checked_live: bool,
+    scraped_stock: str = "",
+    scrape_failed: bool = False,
+) -> dict[str, Any]:
+    msgs = _shopping_feedback(
+        result,
+        checked_live=checked_live,
+        scraped_stock=scraped_stock,
+        scrape_failed=scrape_failed,
+    )
+    if msgs:
+        result["shopping_warnings"] = [*(result.get("shopping_warnings") or []), *msgs]
+    return result
+
+
 def _compact_part(part: dict[str, Any]) -> dict[str, Any]:
     return {k: part.get(k) for k in COMPACT_PART_KEYS}
 
@@ -2708,10 +2772,19 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
                 saved_img = explicit_img
                 data["image_path"] = explicit_img
         fetch_meta = bool(args.get("fetch_metadata", True))
-        if fetch_meta and data.get("url"):
+        scrape_target = str(data.get("url") or "").strip()
+        if not scrape_target and isinstance(data.get("offers"), list):
+            sel_o = next((o for o in data["offers"] if isinstance(o, dict) and o.get("is_selected") and o.get("url")), None)
+            first_o = next((o for o in data["offers"] if isinstance(o, dict) and o.get("url")), None)
+            scrape_target = str((sel_o or first_o or {}).get("url") or "").strip()
+        checked_live = False
+        scraped_stock = ""
+        scrape_failed = False
+        if fetch_meta and scrape_target:
+            checked_live = True
             try:
                 scraped = await scrape_url(
-                    str(data["url"]),
+                    scrape_target,
                     settings.images_dir,
                     settings.max_upload_bytes,
                     download_image=not bool(data.get("image_path")),
@@ -2723,10 +2796,11 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
                     data["price"] = scraped["price"]
                 if not data.get("retailer") and scraped.get("retailer"):
                     data["retailer"] = scraped["retailer"]
-                if not data.get("in_stock") and scraped.get("in_stock"):
-                    data["in_stock"] = scraped["in_stock"]
+                if scraped.get("in_stock"):
+                    scraped_stock = str(scraped["in_stock"])
+                    data["in_stock"] = scraped_stock
             except ScrapeError:
-                pass
+                scrape_failed = True
         try:
             created = create_shopping_item(settings.db_path, data)
         except ValueError as exc:
@@ -2753,7 +2827,13 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             except ValueError:
                 pass
         created["has_photo"] = bool((created.pop("image_path", "") or "").strip())
-        return _with_facts_feedback(created, args.get("electrical_facts"))
+        res = _with_facts_feedback(created, args.get("electrical_facts"))
+        return _attach_shopping_feedback(
+            res,
+            checked_live=checked_live,
+            scraped_stock=scraped_stock,
+            scrape_failed=scrape_failed,
+        )
 
     if name == "update_shopping_item":
         item_id = str(args.get("item_id") or "").strip()
@@ -2773,7 +2853,11 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             new_img = await _fetch_optional_image(settings, args["image_url"])
             if new_img:
                 updates["image_path"] = new_img
+        checked_live = False
+        scraped_stock = ""
+        scrape_failed = False
         if fetch_meta and target_url:
+            checked_live = True
             try:
                 scraped = await scrape_url(
                     target_url,
@@ -2788,10 +2872,11 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
                     updates["price"] = scraped["price"]
                 if scraped.get("retailer"):
                     updates["retailer"] = scraped["retailer"]
-                if scraped.get("in_stock") and "in_stock" not in updates:
-                    updates["in_stock"] = scraped["in_stock"]
+                if scraped.get("in_stock"):
+                    scraped_stock = str(scraped["in_stock"])
+                    updates["in_stock"] = scraped_stock
             except ScrapeError:
-                pass
+                scrape_failed = True
         try:
             updated = update_shopping_item(settings.db_path, item_id, updates)
         except ValueError as exc:
@@ -2806,7 +2891,15 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             if not is_image_referenced(settings.db_path, old_img):
                 safe_delete_image(old_img, settings.images_dir)
         updated["has_photo"] = bool((updated.pop("image_path", "") or "").strip())
-        return _with_facts_feedback(updated, args.get("electrical_facts"))
+        res = _with_facts_feedback(updated, args.get("electrical_facts"))
+        if any(k in args for k in ("url", "in_stock", "fetch_metadata", "image_url", "retailer", "price")):
+            res = _attach_shopping_feedback(
+                res,
+                checked_live=checked_live,
+                scraped_stock=scraped_stock,
+                scrape_failed=scrape_failed,
+            )
+        return res
 
     if name == "delete_shopping_item":
         item_id = str(args.get("item_id") or "").strip()
@@ -2833,18 +2926,23 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             "notes": str(args.get("notes") or "").strip(),
         }
         scraped_img = ""
+        checked_live = False
+        scraped_stock = ""
+        scrape_failed = False
         if bool(args.get("fetch_metadata", True)) and offer_data["url"]:
+            checked_live = True
             try:
                 scraped = await scrape_url(offer_data["url"], settings.images_dir, settings.max_upload_bytes)
                 if not offer_data["price"] and scraped.get("price"):
                     offer_data["price"] = scraped["price"]
                 if not offer_data["retailer"] and scraped.get("retailer"):
                     offer_data["retailer"] = scraped["retailer"]
-                if not offer_data["in_stock"] and scraped.get("in_stock"):
-                    offer_data["in_stock"] = scraped["in_stock"]
+                if scraped.get("in_stock"):
+                    scraped_stock = str(scraped["in_stock"])
+                    offer_data["in_stock"] = scraped_stock
                 scraped_img = scraped.get("image_path") or ""
             except ScrapeError:
-                pass
+                scrape_failed = True
         try:
             updated = add_shopping_offer(settings.db_path, item_id, offer_data)
         except ValueError as exc:
@@ -2861,7 +2959,12 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             else:
                 safe_delete_image(scraped_img, settings.images_dir)
         updated["has_photo"] = bool((updated.pop("image_path", "") or "").strip())
-        return updated
+        return _attach_shopping_feedback(
+            updated,
+            checked_live=checked_live,
+            scraped_stock=scraped_stock,
+            scrape_failed=scrape_failed,
+        )
 
     if name == "select_shopping_offer":
         item_id = str(args.get("item_id") or "").strip()

@@ -243,3 +243,78 @@ class ArgumentWarningTests(unittest.TestCase):
                 both = _call(client, "update_part", {"part_id": part["id"], "electrical_facts": {"zzz": 1}, "extra": 2})
                 self.assertTrue(both["data_warnings"][0].startswith("electrical_facts.zzz is not a Pinbin fact key"))
                 self.assertTrue(both["data_warnings"][-1].startswith("Argument 'extra' is not a parameter"))
+
+
+class ScraperAvailabilityTests(unittest.TestCase):
+    def test_multilingual_and_schema_availability(self) -> None:
+        from bs4 import BeautifulSoup
+        from app.scraper import _extract_availability
+
+        cases = [
+            ('<script type="application/ld+json">{"offers":{"availability":"https://schema.org/InStock"}}</script>', "in_stock"),
+            ('<script type="application/ld+json">{"offers":{"availability":"https://schema.org/Discontinued"}}</script>', "out_of_stock"),
+            ('<meta property="product:availability" content="out of stock">', "out_of_stock"),
+            ('<meta property="product:availability" content="in stock">', "in_stock"),
+            ('<span class="badge out-of-stock">Nope</span>', "out_of_stock"),
+            ('<button type="button">Stokta Yok</button>', "out_of_stock"),
+            ('<button type="button">Gelince Haber Ver</button>', "out_of_stock"),
+            ('<span class="stock-status">Tükendi</span>', "out_of_stock"),
+            ('<button type="button">Ausverkauft</button>', "out_of_stock"),
+            ('<div class="stock-badge">Rupture de stock</div>', "out_of_stock"),
+            ('<button type="button">Agotado</button>', "out_of_stock"),
+            # Description prose must not trigger false positives.
+            ('<div class="description"><p>This part works great even when other kits are out of stock or stokta yok.</p></div>', ""),
+        ]
+        for html, expected in cases:
+            self.assertEqual(_extract_availability(BeautifulSoup(html, "html.parser")), expected, html)
+
+
+class ShoppingGuardrailTests(unittest.TestCase):
+    def test_missing_url_unconfirmed_stock_and_live_override(self) -> None:
+        from unittest import mock
+
+        async def fake_oos(*_a, **_kw):
+            return {"title": "OLED", "price": "990 TL", "in_stock": "out_of_stock", "retailer": "example.test", "image_path": ""}
+
+        async def fake_ok(*_a, **_kw):
+            return {"title": "OLED", "price": "990 TL", "in_stock": "in_stock", "retailer": "example.test", "image_path": "0123456789abcdef0123456789abcdef.webp"}
+
+        with tempfile.TemporaryDirectory() as td:
+            with TestClient(create_app(_settings(Path(td)))) as client:
+                # Missing URL + no live check + no photo -> three plain warnings.
+                no_url = _call(client, "create_shopping_item", {"name": "Bare item", "in_stock": "in_stock", "fetch_metadata": False})
+                warns = " ".join(no_url.get("shopping_warnings") or [])
+                self.assertIn("No store URL saved", warns)
+                self.assertIn("Live stock was not confirmed", warns)
+                self.assertIn("no photo yet", warns)
+
+                # Live scrape out_of_stock overrides AI-guessed in_stock and warns.
+                with mock.patch("app.mcp.scrape_url", side_effect=fake_oos):
+                    oos = _call(client, "create_shopping_item", {
+                        "name": "OOS item",
+                        "url": "https://example.test/oos",
+                        "in_stock": "in_stock",
+                        "fetch_metadata": True,
+                    })
+                self.assertEqual(oos["in_stock"], "out_of_stock")
+                self.assertTrue(any("out of stock" in w for w in oos.get("shopping_warnings") or []))
+
+                # Clean live in_stock + URL + photo -> zero shopping_warnings.
+                with mock.patch("app.mcp.scrape_url", side_effect=fake_ok):
+                    good = _call(client, "create_shopping_item", {
+                        "name": "Good item",
+                        "url": "https://example.test/ok",
+                        "fetch_metadata": True,
+                    })
+                self.assertEqual(good["in_stock"], "in_stock")
+                self.assertTrue(good["has_photo"])
+                self.assertNotIn("shopping_warnings", good)
+
+                # Adding an offer without URL warns about the missing offer URL.
+                no_offer_url = _call(client, "add_shopping_offer", {
+                    "item_id": good["id"],
+                    "retailer": "Other Store",
+                    "price": "900 TL",
+                    "fetch_metadata": False,
+                })
+                self.assertTrue(any("Missing store URL on offer(s): Other Store" in w for w in no_offer_url.get("shopping_warnings") or []))
