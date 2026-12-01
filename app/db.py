@@ -1514,6 +1514,7 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
             item["specs"] = p.get("specs") or {}
             item["electrical_facts"] = p.get("electrical_facts") or {}
             item["care_notes"] = p.get("care_notes") or []
+            item["source_check"] = p.get("source_check")
         elif item.get("shopping_item_id"):
             s_row = conn.execute(
                 "SELECT * FROM shopping_items WHERE id = ?", (item["shopping_item_id"],)
@@ -1542,6 +1543,7 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
             item["specs"] = s.get("specs") or {}
             item["electrical_facts"] = s.get("electrical_facts") or {}
             item["care_notes"] = s.get("care_notes") or []
+            item["source_check"] = s.get("source_check")
         else:
             continue
         items.append(item)

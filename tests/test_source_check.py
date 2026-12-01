@@ -196,6 +196,13 @@ class ToolTests(unittest.TestCase):
                 self.assertEqual(api["facts"], {"io": "found", "mah": "found"})
                 self.assertEqual(client.post("/api/parts/nope/check-sources").status_code, 404)
                 shop = _call(client, "create_shopping_item", {"name": "Cell", "fetch_metadata": False, "electrical_facts": {"kind": "battery", "hazards": ["lipo"], "mah": 1000, "sources": ["https://example.test/a"]}})
+                proj = _call(client, "create_project", {"name": "Check Test"})
+                _call(client, "add_project_item", {"project_id": proj["id"], "part_id": part["id"], "ref": "U1", "role": "mcu"})
+                _call(client, "add_project_item", {"project_id": proj["id"], "shopping_item_id": shop["id"], "ref": "BT1", "role": "power"})
+                before = _call(client, "set_project_wiring", {"project_id": proj["id"], "nets": [{"name": "GND", "kind": "gnd", "conns": [["U1", "GND"], ["BT1", "-"]]}]})
+                self.assertTrue(any("Source check not run for Cell" in w for w in before["verification_report"]["warnings"]))
                 self.assertEqual(_call(client, "check_sources", {"item_id": shop["id"]})["facts"], {"mah": "found"})
+                after = _call(client, "set_project_wiring", {"project_id": proj["id"], "nets": [{"name": "GND", "kind": "gnd", "conns": [["U1", "GND"], ["BT1", "-"]]}]})
+                self.assertFalse(any("Source check" in w for w in after["verification_report"]["warnings"]))
                 res = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "check_sources", "arguments": {}}}).json()["result"]
                 self.assertTrue(res["isError"])

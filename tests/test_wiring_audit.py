@@ -15,10 +15,13 @@ from tests.board_fixtures import xiao_esp32c3_facts
 SRC = ["https://example.test/datasheet"]
 
 
+SRC_OK = {"read": True, "stale": False, "facts": {}}
+
+
 def board(ref: str = "U1") -> dict[str, Any]:
     f = xiao_esp32c3_facts()
     f.update({"kind": "mcu", "hazards": []})
-    return {"ref": ref, "name": "XIAO", "role": "mcu", "category": "Microcontrollers", "electrical_facts": f}
+    return {"ref": ref, "name": "XIAO", "role": "mcu", "category": "Microcontrollers", "electrical_facts": f, "source_check": SRC_OK}
 
 
 def part(ref: str, kind: str, hazards: list[str] | None = None, pins: list[dict] | None = None, name: str = "", **facts: Any) -> dict[str, Any]:
@@ -27,7 +30,7 @@ def part(ref: str, kind: str, hazards: list[str] | None = None, pins: list[dict]
         f["pins"] = pins
     f.setdefault("vin", [3.0, 5.5])
     f.update(facts)
-    return {"ref": ref, "name": name or ref, "role": "periph", "category": "Modules", "electrical_facts": f}
+    return {"ref": ref, "name": name or ref, "role": "periph", "category": "Modules", "electrical_facts": f, "source_check": SRC_OK}
 
 
 def led(ref: str = "D1") -> dict[str, Any]:
@@ -489,3 +492,33 @@ class PadTests(unittest.TestCase):
         self.assertTrue(topic_missing(rep, "soldering"))
         rep2 = audit([board(), led()], [LED_SIG, GND])
         self.assertFalse(topic_missing(rep2, "soldering"))
+
+
+class SourceCheckAuditTests(unittest.TestCase):
+    def test_missing_source_check_warns_only_for_wired_parts(self) -> None:
+        d = led()
+        d["source_check"] = None
+        rep = audit([board(), d], [LED_SIG, GND])
+        self.assertTrue(has(rep["warnings"], "Source check not run for D1", "check_sources"))
+        spare = part("S2", "digital_sensor")
+        spare["source_check"] = None
+        rep2 = audit([board(), led(), spare], [LED_SIG, GND])
+        self.assertFalse(has(rep2["warnings"], "Source check not run for S2"))
+
+    def test_stale_and_unread_source_checks_warn(self) -> None:
+        d = led()
+        d["source_check"] = {"read": True, "stale": True, "facts": {"ma": "found"}}
+        rep = audit([board(), d], [LED_SIG, GND])
+        self.assertTrue(has(rep["warnings"], "Source check for D1 is out of date", "check_sources"))
+        d["source_check"] = {"read": False, "stale": False, "facts": {}}
+        rep2 = audit([board(), d], [LED_SIG, GND])
+        self.assertTrue(has(rep2["warnings"], "Source check for D1 could not read any source page"))
+
+    def test_not_found_facts_warn_unless_marked_unverified(self) -> None:
+        d = led()
+        d["source_check"] = {"read": True, "stale": False, "facts": {"ma": "not_found", "io": "found"}}
+        rep = audit([board(), d], [LED_SIG, GND])
+        self.assertTrue(has(rep["warnings"], "Source check for D1 did not find ma on its source pages"))
+        d["electrical_facts"]["unverified"] = ["ma"]
+        rep2 = audit([board(), d], [LED_SIG, GND])
+        self.assertFalse(has(rep2["warnings"], "did not find"))

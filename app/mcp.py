@@ -1859,6 +1859,28 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 f"No sources for the facts of {nm}: add the datasheet or official product page URL(s) to "
                 "electrical_facts.sources. Facts without a source are shown to the user as not verified."
             )
+        elif facts.get("sources") and str(it.get("ref")) in wired_refs:
+            sc = it.get("source_check")
+            if not isinstance(sc, dict):
+                warnings.append(
+                    f"Source check not run for {nm}: call check_sources so Pinbin checks its facts against its source pages."
+                )
+            elif sc.get("stale"):
+                warnings.append(
+                    f"Source check for {nm} is out of date: its facts changed after the last check. Call check_sources again."
+                )
+            elif not sc.get("read"):
+                warnings.append(
+                    f"Source check for {nm} could not read any source page: replace broken links in electrical_facts.sources and call check_sources again."
+                )
+            else:
+                unv = {str(u) for u in (facts.get("unverified") or [])}
+                not_found = [k for k, v in (sc.get("facts") or {}).items() if v == "not_found" and k not in unv]
+                if not_found:
+                    warnings.append(
+                        f"Source check for {nm} did not find {', '.join(not_found)} on its source pages: "
+                        "check each value on the maker's page, then fix it or add it to electrical_facts.unverified."
+                    )
         if facts.get("unverified"):
             warnings.append(
                 f"{nm} has facts marked as not verified ({', '.join(facts['unverified'])}). Add a set_project_checks "
