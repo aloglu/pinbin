@@ -273,9 +273,9 @@ function lipoProject(batFacts, chgFacts, withSwitch = false) {
     const sw = part('sw', { kind: 'switch' }, { name: 'Switch' });
     parts.push(sw);
     items.push(item('SW', sw));
-    conns.push(['SW', '1']);
+    conns.splice(1, 0, ['SW', '1'], ['SW', '2']);
   }
-  return R.runProjectRules(setup(parts, items, [{ id: 'bat', kind: 'bat', conns }]));
+  return R.runProjectRules(setup(parts, items, [{ id: 'bat', kind: 'bat', chain: withSwitch, conns }]));
 }
 
 test('charge current against the battery maximum, then 1C, then unknown', () => {
@@ -301,7 +301,7 @@ test('USB and battery power path, with a series switch', () => {
   const ok = lipoProject({ protected: true }, { power_path: true }, true);
   assert.ok(ok.some((w) => w.id === 'r-lipo-path' && w.sev === 'ok' && w.b.includes('Switch is in series')));
   const noSw = lipoProject({ protected: true }, { power_path: true });
-  assert.ok(noSw.some((w) => w.id === 'r-lipo-path' && w.b.includes('You can plug in USB')));
+  assert.ok(noSw.some((w) => w.id === 'r-lipo-path' && w.b.includes('Check the power source')));
 });
 
 // ---------- Project summaries ----------
@@ -483,6 +483,9 @@ test('battery rule: exact limits and map highlight', () => {
   const batNet = [{ id: 'n', kind: 'bat', conns: [['BT', '+'], ['U1', 'BAT+']] }];
   assert.deepEqual(pick(run(4.2, batNet), 'r-bat-n'), { src: 'rule', id: 'r-bat-n', sev: 'ok', on: { nets: ['n'] },
     t: 'Battery enters the BAT+ pin, inside its range.', b: 'Up to 4.2 V in; BAT+ takes 3–4.2 V.' });
+  assert.equal(pick(run(2.9, batNet), 'r-bat-n').sev, 'danger');
+  assert.equal(pick(run(3.0, batNet), 'r-bat-n').sev, 'ok');
+  assert.equal(pick(run(null, batNet), 'r-unverified-battery-n').sev, 'check');
   assert.deepEqual(pick(run(4.3, batNet), 'r-bat-n').on, { nets: ['n'] });
   assert.equal(pick(run(null, batNet), 'r-bat-n'), undefined); // no voltage in the data: no claim
   assert.equal(pick(run(5, [{ id: 'n', kind: 'bat', conns: [['BT', '+']] }]), 'r-bat-n'), undefined);
@@ -503,12 +506,14 @@ test('rail voltage: exact limits, hints and highlights', () => {
   assert.equal(pick(run(3.6, [3.0, 3.6]), 'r-rail-r').b, 'p: 3–3.6 V');
   const low = pick(run(2.9, [3.0, 3.6]), 'r-rail-r-P');
   assert.deepEqual(low.on, { nets: ['r'], nodes: ['P'] });
-  assert.equal(low.b, 'Move it to a 3.3 V pin.');
-  assert.equal(pick(run(3.3, [3.7, 5.5]), 'r-rail-r-P').b, 'Move it to a 5 V pin.');
-  assert.equal(pick(run(3.3, [3.6, 5.5]), 'r-rail-r-P').b, 'Move it to a 3.3 V pin.');
+  assert.equal(low.b, 'Keep power off. Select a supply within the voltage range in the part data sheet.');
+  assert.equal(pick(run(3.3, [3.7, 5.5]), 'r-rail-r-P').b, 'Keep power off. Select a supply within the voltage range in the part data sheet.');
+  assert.equal(pick(run(3.3, [3.6, 5.5]), 'r-rail-r-P').b, 'Keep power off. Select a supply within the voltage range in the part data sheet.');
   assert.ok(pick(run(3.7, [3.0, 3.6]), 'r-rail-r-P'));
   const novin = part('nv', { kind: 'led' });
-  assert.equal(pick(run(3.3, [3.0, 3.6], [[novin, 'N']]), 'r-rail-r').b, 'p: 3–3.6 V');
+  const partial = run(3.3, [3.0, 3.6], [[novin, 'N']]);
+  assert.equal(pick(partial, 'r-rail-r'), undefined);
+  assert.deepEqual(pick(partial, 'r-unverified-voltage-r').on.nodes, ['N']);
 });
 
 test('rail current: counting, limits and highlights', () => {
@@ -666,8 +671,8 @@ test('series switch on the battery wire', () => {
   const sw = part('sw', { kind: 'switch' }, { name: 'Slide' });
   const led = part('led', { kind: 'led' }, { name: 'Lamp' });
   const run = (conns) => pick(R.runProjectRules(setup([b, cell, chg, sw, led], [item('U1', b, 'mcu'), item('BT', cell, 'power'), item('CH', chg, 'power'), item('SW', sw), item('L', led)], [{ id: 'bn', kind: 'bat', conns }])), 'r-lipo-path').b;
-  assert.ok(run([['BT', '+'], ['L', 'A'], ['SW', '1'], ['CH', 'B+']]).startsWith('Slide is in series'));
-  assert.equal(run([['BT', '+'], ['L', 'A'], ['CH', 'B+'], ['ZZ', '1']]), 'You can plug in USB while the battery is connected.');
+  assert.ok(!run([['BT', '+'], ['L', 'A'], ['SW', '1'], ['CH', 'B+']]).includes('in series'));
+  assert.equal(run([['BT', '+'], ['L', 'A'], ['CH', 'B+'], ['ZZ', '1']]), 'Check the power source and switch contacts before you connect power.');
 });
 
 test('warnings: assistant checks, filters, open checks and use map', () => {
@@ -789,9 +794,33 @@ test('server faults remain visible without a controller and suppress contradicto
   const b = board();
   const m = part('m', { kind: 'module', vin: [3, 5] });
   const p = setup([b, m], [item('U1', b, 'mcu'), item('M', m)], [{ id: 's', kind: 'v33', rail: 3.3, conns: [['U1', '3V3'], ['M', 'GND']] }], { circuit_findings: [fault] });
-  assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
+  assert.ok(has(R.runProjectRules(p), 'r-circuit-short-0', 'danger'));
+  assert.ok(!R.runProjectRules(p).some(x => x.sev === 'ok'));
   p.items.shift();
   assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
+});
+
+test('unknown load current and stale evidence cannot produce a pass', () => {
+  const b = board('b', { reg_ma: 100 });
+  const a = part('a', { kind: 'display', ma: 5, vin: [3, 4] });
+  const d = part('d', { kind: 'display', vin: [3, 4] });
+  const p = setup([b, a, d], [item('U', b, 'mcu'), item('A', a), item('D', d)],
+    [{ id: 'n', rail: 3.3, kind: 'v33', conns: [['U', '3V3'], ['A', 'VCC'], ['D', 'VCC']] }]);
+  assert.ok(!has(R.runProjectRules(p), 'r-pwr-n', 'ok'));
+  assert.ok(has(R.runProjectRules(p), 'r-unverified-current-n', 'check'));
+  d.electrical_facts.ma = 5;
+  assert.ok(has(R.runProjectRules(p), 'r-pwr-n', 'ok'));
+  for (const check of [null, { read: true, stale: true }, { read: false }, { read: true, facts: { ma: 'not_found' } }]) {
+    d.source_check = check;
+    const out = R.runProjectRules(p);
+    assert.ok(has(out, 'r-unverified-data-D', 'check'));
+    assert.ok(!out.some(x => x.sev === 'ok'));
+  }
+  d.source_check = { read: true, facts: { ma: 'found' } };
+  assert.ok(has(R.runProjectRules(p), 'r-pwr-n', 'ok'));
+  d.electrical_facts.unverified = ['ma'];
+  d.electrical_facts.ma = 200;
+  assert.ok(has(R.runProjectRules(p), 'r-pwr-n', 'danger'));
 });
 
 if (failures) {

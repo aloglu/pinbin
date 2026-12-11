@@ -210,12 +210,39 @@ export function runProjectRules(proj) {
     on: { nodes: f.node_refs, nets: f.net_ids }, t: esc(f.title), b: esc(f.body),
   }));
   if (!proj || !proj.nets || !proj.nets.length) return out;
-  const mcuItem = (proj.items || []).find((it) => it.role === 'mcu');
-  if (!mcuItem) return out;
-  const mcu = resolveProjectItem(proj, mcuItem.ref);
-  if (!mcu) return out;
-  const mf = mcu.facts || {};
   const add = (o) => out.push({ src: 'rule', ...o });
+  const items = (proj.items || []).map(it => resolveProjectItem(proj, it.ref)).filter(Boolean);
+  const uncertain = new Set();
+  for (const item of items) {
+    const wires = proj.nets.filter(n => n.conns?.some(([r]) => r === item.ref));
+    if (!wires.length) continue;
+    const keys = new Set(item.facts.unverified || []);
+    const source = item.src || item;
+    const check = source.source_check;
+    if ('source_check' in source && (!check?.read || check.stale)) keys.add('source');
+    for (const [key, result] of Object.entries(check?.facts || {})) {
+      if (result === 'not_found') keys.add(key);
+    }
+    if (!keys.size) continue;
+    const nets = wires.map(n => n.id);
+    for (const id of nets) uncertain.add(id);
+    add({
+      id: `r-unverified-data-${item.ref}`, sev: 'check', on: { nodes: [item.ref], nets },
+      t: `Check the part data for ${esc(item.displayName)}.`,
+      b: `Pinbin cannot confirm these facts: ${esc([...keys].join(', '))}. Compare the exact part with its data sheet before you connect power.`,
+    });
+  }
+  const mcu = items.find(it => it.role === 'mcu');
+  if (mcu) boardRules(proj, mcu, add);
+  batteryRules(proj, items, add);
+  for (const warning of out) {
+    if (warning.sev === 'danger') for (const id of warning.on.nets || []) uncertain.add(id);
+  }
+  return out.filter(w => w.sev !== 'ok' || !w.on.nets?.some(id => uncertain.has(id)));
+}
+
+function boardRules(proj, mcu, add) {
+  const mf = mcu.facts;
   const i2cGroupsSeen = new Set();
   // Board pin facts come only from the board's own data (see board-spec.js).
   const mSpec = boardSpec(mcu.src || mcu);
@@ -282,7 +309,13 @@ export function runProjectRules(proj) {
         return (rec && rec.facts && rec.facts.vout) || 0;
       }));
       const rng = (mf.power || {})[mpin];
-      if (rng && v > rng[1]) {
+      if (rng && v > 0 && v < rng[0]) {
+        add({
+          id: `r-bat-${n.id}`, sev: 'danger', on: { nets: [n.id] },
+          t: `The battery supplies ${v} V. Pin ${esc(mpin)} needs at least ${rng[0]} V.`,
+          b: 'Keep power off. Check the full battery voltage range against the board data sheet.',
+        });
+      } else if (rng && v > rng[1]) {
         add({
           id: `r-bat-${n.id}`,
           sev: 'danger',
@@ -290,7 +323,13 @@ export function runProjectRules(proj) {
           t: `Battery (${v} V) goes into ${esc(mpin)}, which takes ${rng[1]} V at most.`,
           b: 'Move it to a power-input pin that allows this voltage. The board pinout gives each pin\'s range.',
         });
-      } else if (rng && v > 0) {
+      } else if (!rng || !v) {
+        add({
+          id: `r-unverified-battery-${n.id}`, sev: 'check', on: { nets: [n.id] },
+          t: 'Check the battery voltage and the board input limits.',
+          b: 'Find the battery voltage when full and the allowed input range for this pin. Add both to the part data.',
+        });
+      } else {
         add({
           id: `r-bat-${n.id}`,
           sev: 'ok',
@@ -301,15 +340,16 @@ export function runProjectRules(proj) {
       }
     }
 
-    if (n.rail) {
+    if (n.rail && n.kind !== 'bat') {
       const bad = [];
       const good = [];
+      const missing = [];
       conns
         .filter(([r]) => r !== mcu.ref)
         .forEach(([r]) => {
           const x = resolveProjectItem(proj, r);
           const vin = x && x.facts && x.facts.vin;
-          if (!vin) return;
+          if (!vin) { missing.push(r); return; }
           (n.rail < vin[0] || n.rail > vin[1] ? bad : good).push([x, vin]);
         });
       bad.forEach(([x, vin]) =>
@@ -318,10 +358,14 @@ export function runProjectRules(proj) {
           sev: 'danger',
           on: { nets: [n.id], nodes: [x.ref] },
           t: `${esc(x.displayName)} needs ${vin[0]}–${vin[1]} V. This rail gives ${n.rail} V.`,
-          b: `Move it to a ${vin[0] > 3.6 ? '5 V' : '3.3 V'} pin.`,
+          b: 'Keep power off. Select a supply within the voltage range in the part data sheet.',
         })
       );
-      if (good.length && !bad.length) {
+      if (missing.length) {
+        add({ id: `r-unverified-voltage-${n.id}`, sev: 'check', on: { nets: [n.id], nodes: missing },
+          t: `Check the supply voltage for ${esc(missing.join(', '))}.`,
+          b: 'The allowed voltage range is missing. Check the part data sheet before you connect power.' });
+      } else if (good.length && !bad.length) {
         add({
           id: `r-rail-${n.id}`,
           sev: 'ok',
@@ -347,6 +391,11 @@ export function runProjectRules(proj) {
           railMa += draw;
         }
       }
+      if (loadParts.length < seenRefs.size || (n.rail <= 3.6 && !mf.reg_ma)) {
+        add({ id: `r-unverified-current-${n.id}`, sev: 'check', on: { nets: [n.id] },
+          t: 'Check how much current the parts need.',
+          b: 'Pinbin needs the current for each part and the supply limit. Check both in the data sheets.' });
+      }
       if (railMa > 0) {
         const roundedMa = Math.round(railMa);
         const breakdown = loadParts.map(([x, ma]) => `${esc(x.displayName)} ~${ma} mA`).join(' · ');
@@ -371,7 +420,7 @@ export function runProjectRules(proj) {
                 t: `The ${n.rail} V rail draws ~${roundedMa} mA (${pct}% of ${regMax} mA limit).`,
                 b: `${breakdown}. Leave headroom for peak current spikes.`,
               });
-            } else {
+            } else if (loadParts.length === seenRefs.size) {
               add({
                 id: `r-pwr-${n.id}`,
                 sev: 'ok',
@@ -500,8 +549,10 @@ export function runProjectRules(proj) {
     }
   }
 
-  // Data-driven Li-Po battery safety rules (computed from electrical_facts: charge_ma, mah, protected, power_path + wiring)
-  const resolvedItems = (proj.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
+}
+
+// Battery and charger checks also apply when the circuit has no controller.
+function batteryRules(proj, resolvedItems, add) {
   // Battery and charger roles come only from each part's data (electrical_facts.hazards), never from names.
   const isLipoItem = (x) => isLipoPart(x);
   const isChargerItem = (x) => isChargerPart(x);
@@ -512,6 +563,11 @@ export function runProjectRules(proj) {
     const bf = bat.facts || {};
     const batMah = Number(bf.mah) > 0 ? Number(bf.mah) : null;
     const chargers = resolvedItems.filter(isChargerItem);
+    if (chargers.length > 1 || lipos.length > 1) {
+      add({ id: 'r-lipo-pair', sev: 'check', on: { nodes: [...lipos, ...chargers].map(x => x.ref) },
+        t: 'Check each battery and its charger.',
+        b: 'Pinbin cannot match several batteries or chargers. Check each charge limit and protection circuit separately.' });
+    }
     const chg = chargers[0] || null;
     const cf = chg ? chg.facts || {} : {};
     const batNet = (proj.nets || []).find((n) => n.kind === 'bat' && (n.conns || []).some(([r]) => r === bat.ref));
@@ -593,10 +649,10 @@ export function runProjectRules(proj) {
 
     // 3. USB / battery power-path isolation + inline series switch behavior (from wiring topology)
     if (chg) {
-      const seriesSwitch = batNet
+      const seriesSwitch = batNet?.chain
         ? (batNet.conns || [])
             .map(([r]) => resolveProjectItem(proj, r))
-            .find((x) => x && x.ref !== bat.ref && x.ref !== chg.ref && partKind(x) === 'switch')
+            .find((x, i, entries) => partKind(x) === 'switch' && entries[i + 1]?.ref === x.ref)
         : null;
       if (cf.power_path === true) {
         add({
@@ -605,8 +661,8 @@ export function runProjectRules(proj) {
           on: batOn,
           t: `The data says ${esc(chg.displayName)} switches between USB and battery power by itself.`,
           b: seriesSwitch
-            ? `${esc(seriesSwitch.displayName)} is in series on the battery wire. Keep it OFF while you wire. Turn it ON to run on the battery or to charge over USB.`
-            : 'You can plug in USB while the battery is connected.',
+            ? `${esc(seriesSwitch.displayName)} is in series on the battery wire. Check both switch positions with the battery and USB cable disconnected.`
+            : 'Check the power source and switch contacts before you connect power.',
         });
       } else if (cf.power_path === false) {
         add({
@@ -628,9 +684,6 @@ export function runProjectRules(proj) {
     }
   }
 
-  // Never show a pass on the same connection as a known fault.
-  const unsafe = new Set(out.filter(w => w.sev === 'danger').flatMap(w => w.on.nets || []));
-  return out.filter(w => w.sev !== 'ok' || !w.on.nets?.some(id => unsafe.has(id)));
 }
 
 export function warningsOfProject(proj) {

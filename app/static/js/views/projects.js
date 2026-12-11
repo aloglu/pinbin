@@ -1126,6 +1126,11 @@ function renderBreadboardView(proj) {
   const off = lay.parts.filter((p) => p.type === 'off');
   const why = OFF_REASON;
   if (!lay.ok) {
+    const unknownPins = lay.problems.filter(p => p.code === 'pin_order');
+    if (unknownPins.length) {
+      const parts = unknownPins.map(p => names[p.detail]).join(', ');
+      return `<div class="bb-wrap"><p class="bb-warn"><b>${BB_TEXT.blocked}</b> ${BB_TEXT.pinOrder} ${esc(parts)}</p></div>`;
+    }
     const noRoom = lay.problems.some((p) => p.code === 'no_bus_room');
     return `<div class="bb-wrap"><p class="bb-warn"><b>${BB_TEXT.blocked}</b> ${noRoom ? BB_TEXT.noRoom : BB_TEXT.shared} ${BB_TEXT.followMap}</p></div>`;
   }

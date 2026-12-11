@@ -102,6 +102,16 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
   nets = physicalNets(nets || []);
   const railSet = RAILS[rails] || RAILS[DEFAULT_BOARD.rails];
   const problems = [];
+  for (const item of items || []) {
+    const f = factsOf(item);
+    const check = item.src?.source_check || item.source_check;
+    if (f.unverified?.includes('pins') || f.unverified?.includes('header_spacing') ||
+        check?.facts?.pins === 'not_found' || check?.stale) {
+      if (nets.some(n => n.conns?.some(([ref]) => ref === item.ref))) {
+        problems.push({ code: 'pin_order', detail: item.ref });
+      }
+    }
+  }
   const parts = [];
   const pinHole = new Map(); // `${ref}|${PIN}` -> { row, col }
   const holes = []; // every part pin in a hole: { ref, pin, row, col }
@@ -327,7 +337,7 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
   return { ok: blocking.length === 0, ...result, wires: blocking.length ? [] : wires };
 }
 
-const BLOCKING = new Set(['open_chain', 'shared_strip', 'strip_full', 'hole_twice', 'under_board', 'off_board', 'mixed_strip', 'no_bus_room', 'no_rail']);
+const BLOCKING = new Set(['pin_order', 'open_chain', 'shared_strip', 'strip_full', 'hole_twice', 'under_board', 'off_board', 'mixed_strip', 'no_bus_room', 'no_rail']);
 
 /**
  * Safety check of a finished layout, independent of how it was made:
@@ -418,6 +428,7 @@ function legLabels(item, nets, pins) {
 
 /** Fixed texts of the Breadboard view (plain STE; tests/test_ste_lint.py checks them). */
 export const BB_TEXT = {
+  pinOrder: 'Check the pin order and spacing on each part below. Pinbin cannot assign holes until you confirm the pin data.',
   blocked: 'Pinbin cannot show a safe breadboard layout for this project.',
   shared: 'Two connections would share one strip of holes, and that can cause a short circuit.',
   noRoom: 'The breadboard has no free row for the power and ground wires.',

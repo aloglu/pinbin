@@ -573,6 +573,18 @@ test('a switch or resistor in a chain has two independent wires, even on a board
   }
 });
 
+test('uncertain physical pin order stops placement for wired parts only', () => {
+  for (const suspect of [board({ unverified: ['pins'] }), board({ unverified: ['header_spacing'] }),
+    { ...board(), source_check: { facts: { pins: 'not_found' } } }, { ...board(), src: { source_check: { stale: true } } }]) {
+    const lay = layoutBreadboard([suspect], [{ id: 'a', conns: [['U1', 'D1'], ['X', 'a']] }]);
+    assert.equal(lay.ok, false);
+    assert.deepEqual(lay.wires, []);
+    assert.deepEqual(lay.problems, [{ code: 'pin_order', detail: 'U1' }]);
+    assert.equal(layoutBreadboard([suspect], []).ok, true);
+  }
+  assert.ok(BB_TEXT.pinOrder.includes('cannot assign holes'));
+});
+
 if (failures) {
   console.error(`✗ ${failures} breadboard test(s) failed`);
   process.exit(1);

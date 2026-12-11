@@ -735,6 +735,9 @@ async function runProfileSuite(cdp, profile, errors) {
       await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/build`, '#build-workbench');
       assert.equal(await cdp.evaluate(`document.querySelector('.bpill[data-build-phase$="|signals"]').click();
         return document.querySelector('.bstep-conns')?.innerText.includes('New wire');`), true);
+      await mcp('update_part', { part_id: clock.id, electrical_facts: { unverified: ['pins'] } });
+      await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/breadboard`, '.bb-warn');
+      assert.ok(await cdp.evaluate(`return !document.querySelector('.bb-svg') && document.querySelector('.bb-warn').textContent.includes('cannot assign holes');`));
       const bad = await mcp('set_project_wiring', { project_id: proj.id, nets: [
         { name: 'Mistake', kind: 'sig', conns: [['U1', '3V3'], ['C1', 'GND']] },
       ] });

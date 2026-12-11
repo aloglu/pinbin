@@ -42,3 +42,10 @@ assert.deepEqual(ids(guide.powerNets), ['return', 'supply']);
 const layout = layoutBreadboard(items, orderedBuildNets(project));
 assert.ok(layout.ok);
 assert.equal(layout.wires.filter(w => w.kind === 'bat').length, 2);
+
+const { runProjectRules } = await import('../app/static/js/rules.js');
+const verdicts = runProjectRules(project);
+assert.ok(verdicts.some(w => w.id === 'r-unverified-data-board'));
+assert.ok(verdicts.some(w => w.id === 'r-unverified-data-lcd'));
+assert.ok(!verdicts.some(w => w.sev === 'ok' && ['r-pwr-screen', 'r-lipo-charge'].includes(w.id)));
+assert.match(guide.powerStop, /Keep power off/);

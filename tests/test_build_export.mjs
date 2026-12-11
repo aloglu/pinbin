@@ -215,6 +215,8 @@ assert.ok(
   'Without max_charge_ma the charge rule must ask for a check, not show a green tick'
 );
 const withMax = JSON.parse(JSON.stringify(xiaoSafeProj));
+withMax.items[0].electrical_facts.power = { 'BAT+': [3, 4.2] };
+withMax.items[1].electrical_facts.vout = 4.2;
 withMax.items[1].electrical_facts.max_charge_ma = 500; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'ok'), 'With max_charge_ma >= charge current: ok');
 assert.ok(buildStepsMarkdown(withMax).includes('New wire: **Power Switch**'));
@@ -222,8 +224,8 @@ withMax.items[1].electrical_facts.max_charge_ma = 250; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'danger'), 'Above max_charge_ma: danger');
 assert.ok(xiaoRules.some((r) => r.id === 'r-lipo-pcm' && r.sev === 'ok'), 'Protected battery should pass PCM rule');
 assert.ok(
-  xiaoRules.some((r) => r.id === 'r-lipo-path' && r.sev === 'ok' && r.b.includes('Power Switch') && r.b.includes('Turn it ON')),
-  'Power-path board with series switch must explain switch ON to run/charge'
+  xiaoRules.some((r) => r.id === 'r-lipo-path' && r.sev === 'ok' && r.b.includes('Power Switch') && r.b.includes('Check both switch positions')),
+  'Power-path board with series switch must tell the user to check both positions'
 );
 assert.ok(xiaoRules.some((r) => r.id === 'r-wake-n_btn' && r.sev === 'ok'), 'XIAO silkscreen D1 must resolve to GPIO3 wake pin');
 assert.ok(!xiaoRules.some((r) => r.id.startsWith('r-board-pins')), 'Board with sourced pin data needs no data warning');
