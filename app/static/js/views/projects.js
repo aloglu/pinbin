@@ -36,9 +36,9 @@ import { mapNetsForProject, isGndNet, orderedBuildNets } from '../build-guide.js
 
 const STATUS_META = {
   danger: ['var(--danger)', 'Wiring problem'],
-  buy: ['var(--spi)', 'Parts to buy'],
+  buy: ['var(--spi)', 'Parts missing'],
   check: ['var(--check)', 'Checks open'],
-  ok: ['var(--ok)', 'Ready to build'],
+  ok: ['var(--ok)', 'Review guide'],
   arch: ['var(--ink-3)', 'Archived'],
 };
 
@@ -98,10 +98,10 @@ function projectState(proj) {
   if (proj.archived) return 'arch';
   const ws = warningsOfProject(proj);
   if (ws.some((w) => w.src === 'rule' && w.sev === 'danger')) return 'danger';
-  if ((proj.items || []).some((x) => x.item_type === 'shopping' && (x.shopping_status || 'order') === 'order')) {
+  if (proj.readiness?.to_buy_count || proj.readiness?.shortages?.length) {
     return 'buy';
   }
-  if (openChecksOfProject(proj).length) return 'check';
+  if (!proj.nets?.length || openChecksOfProject(proj).length) return 'check';
   return 'ok';
 }
 
@@ -181,8 +181,9 @@ export function renderProjectsListView() {
                 const st = projectState(p);
                 const projUrl = projectHref(p);
                 const items = p.items || [];
-                const owned = items.filter((x) => x.part_id).length;
-                const pct = items.length ? Math.round((owned / items.length) * 100) : 0;
+                const owned = p.readiness?.owned_count ?? 0;
+                const total = p.readiness?.total_count ?? items.length;
+                const pct = total ? Math.round((owned / total) * 100) : 0;
                 const wireCount = (p.nets || []).length;
                 const mcuRef = findMcuRef(p);
                 const mcuItem = mcuRef ? resolveProjectItem(p, mcuRef) : null;
@@ -203,8 +204,8 @@ export function renderProjectsListView() {
                   <div class="pcard-stats">
                     <span class="pcard-stat">
                       <span>Parts</span>
-                      <b>${owned}/${items.length}</b>
-                      ${items.length ? `<span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}
+                      <b>${owned}/${total}</b>
+                      ${total ? `<span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}
                     </span>
                     <span class="pcard-stat">
                       <span>Wires</span>
@@ -1714,7 +1715,7 @@ export function renderProjectDetailView(pid) {
   const checks = ws.filter((w) => w.sev !== 'ok');
   const doneN = checks.filter((w) => w.src === 'assistant' && w.is_done).length;
   const items = proj.items || [];
-  const ownedCount = items.filter((x) => x.part_id).length;
+  const ownedCount = proj.readiness?.owned_count ?? 0;
   const { done: wiredDone, total: wiredTotal } = wiredProgressOfProject(proj);
 
   const tabs = [
@@ -1862,7 +1863,7 @@ export function renderProjectDetailView(pid) {
           <div class="chips">${tagsReadonlyHtml(proj)}</div>
           <span style="flex:1"></span>
           <div class="stat">
-            <div><span class="k">owned</span><b class="num">${ownedCount}/${items.length}</b></div>
+            <div><span class="k">owned</span><b class="num">${ownedCount}/${proj.readiness?.total_count ?? items.length}</b></div>
             ${
               pwr.totalMa > 0
                 ? `<div><span class="k">draw</span><b class="num">~${Math.round(pwr.totalMa)} mA${

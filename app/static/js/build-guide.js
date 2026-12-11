@@ -386,7 +386,7 @@ export function buildOutOfScopeReminders(proj) {
     {
       sev: 'check',
       title: 'Test one part at a time and watch for heat',
-      body: 'If you are unsure, test on USB first with one module connected. Unplug power at once if any chip, wire, or battery feels warm or smells hot.',
+      body: 'If you are unsure, keep power off and ask for help. Unplug power at once if any chip, wire, or battery feels warm or smells hot.',
     },
   ];
 
@@ -687,6 +687,7 @@ export function buildSafeGuide(proj) {
     c.id.startsWith('r-circuit-') || c.id.startsWith('r-unverified-') || c.id.startsWith('r-lipo-') ||
     c.id.startsWith('r-board-pins-') || c.id === 'r-parts-unclassified'));
   const powerStop = !orderedNets.length ? 'Keep power off. Add and check the wires first.' :
+    proj.readiness?.shortages?.length || proj.readiness?.to_buy_count ? 'Keep power off. Check the missing parts first.' :
     blocked ? 'Keep power off. Resolve the open safety checks in Phase 5 first.' : '';
   const reminders = buildOutOfScopeReminders(proj);
   const solder = buildSolderSection(proj);

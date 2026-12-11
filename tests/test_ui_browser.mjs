@@ -687,8 +687,11 @@ async function runProfileSuite(cdp, profile, errors) {
     const proj = await mcp('create_project', { name: 'Fixture mini project' });
     await mcp('add_project_item', { project_id: proj.id, part_id: boardId, ref: 'U1', role: 'mcu' });
     await mcp('add_project_item', { project_id: proj.id, part_id: clock.id, ref: 'C1', role: 'periph' });
-    await mcp('add_project_item', { project_id: proj.id, part_id: mini.id, ref: 'BB', role: 'material' });
+    await mcp('add_project_item', { project_id: proj.id, part_id: mini.id, quantity_needed: 3, ref: 'BB', role: 'material' });
     await mcp('add_project_item', { project_id: proj.id, part_id: ledId, ref: 'D1', role: 'periph' });
+    await openRoute(cdp, '/projects', '.pcard');
+    const card = await cdp.evaluate(`return [...document.querySelectorAll('.pcard')].find(x => x.innerText.includes('Fixture mini project'))?.innerText;`);
+    assert.ok(card?.includes('3/4') && card.includes('Check the part count'), card);
     const wired = await mcp('set_project_wiring', { project_id: proj.id, nets: [
       { name: 'GND', kind: 'gnd', conns: [['U1', 'GND'], ['C1', 'GND'], ['D1', 'K']] },
       { name: '3V3', kind: 'v33', conns: [['U1', '3V3'], ['C1', 'VCC']] },

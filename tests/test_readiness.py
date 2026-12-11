@@ -33,3 +33,33 @@ def test_reused_ids_do_not_confirm_changed_work(tmp_path):
         project = client.get("/api/bootstrap").json()["projects"][0]
         assert not project["nets"][0]["wired"]
         assert not project["checks"][0]["is_done"]
+
+
+def test_stock_is_shared_by_core_and_selected_option(tmp_path):
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        pid = _call(client, "create_project", {"name": "Lights"})["id"]
+
+        def write(tool, **kwargs):
+            return _call(client, tool, dict(project_id=pid, **kwargs))
+
+        def counts():
+            return client.get("/api/bootstrap").json()["projects"][0]["readiness"]
+
+        part = _call(client, "create_part", {"name": "Red LED", "category": "Other", "quantity": 2})
+        large = write("create_project_variant", name="Large")
+        small = write("create_project_variant", name="Small")
+        write("add_project_item", part_id=part["id"], quantity_needed=1)
+        extra = write("add_project_item", part_id=part["id"], quantity_needed=2, variant_id=large["id"])
+        assert counts()["shortages"] == [{"part_id": part["id"], "name": "Red LED", "owned": 2, "needed": 3}]
+        assert counts()["owned_count"] == 0
+        write("update_project_variant", variant_id=small["id"], is_selected=True)
+        assert counts()["owned_count"] == counts()["total_count"] == 1
+        assert not counts()["shortages"]
+        write("update_project_variant", variant_id=large["id"], is_selected=True)
+        write("update_project_item", item_id=extra["id"], quantity_needed=1)
+        assert counts()["owned_count"] == counts()["total_count"] == 2
+        item = write("create_shopping_item", name="Case", quantity=1, fetch_metadata=False)
+        assert counts()["to_buy_count"] == 1
+        _call(client, "move_shopping_to_inventory", {"item_id": item["id"]})
+        assert counts()["to_buy_count"] == 0
+        assert counts()["owned_count"] == counts()["total_count"] == 3

@@ -343,7 +343,11 @@ test('next step: order parts, then checks, then ready', () => {
   proj.checks = [{ id: 'c', title: 't', body: 'b' }];
   assert.equal(R.nextStepOfProject(proj).t, 'Go through 1 check');
   proj.checks = [];
-  assert.equal(R.nextStepOfProject(proj).t, 'Ready to build');
+  assert.equal(R.nextStepOfProject(proj).t, 'Add the wiring');
+  proj.readiness = { shortages: [{ name: 'LED', owned: 1, needed: 3 }] };
+  assert.equal(R.nextStepOfProject(proj).s, 'LED · Need 3, have 1.');
+  proj.readiness = { to_buy_count: 1 };
+  assert.equal(R.nextStepOfProject(proj).t, 'Wait for the parts');
 });
 
 test('project items resolve to owned parts or shopping items', () => {
@@ -723,7 +727,7 @@ test('next step: rule dangers first, plural texts, totals', () => {
   proj.items = [{ ref: 'A', item_type: 'shopping', retailer: 'shop' }, { ref: 'B', item_type: 'owned' }];
   assert.equal(R.nextStepOfProject(proj).s, '1 store');
   proj.items = [];
-  assert.deepEqual(R.nextStepOfProject(proj), { t: 'Go through 1 check', s: 'Then you can build it.', act: 'warn:c' });
+  assert.deepEqual(R.nextStepOfProject(proj), { t: 'Go through 1 check', s: 'Keep power off while you check.', act: 'warn:c' });
   proj.checks.push({ id: 'd', title: 't', body: 'b' });
   assert.equal(R.nextStepOfProject(proj).t, 'Go through 2 checks');
 });
@@ -743,7 +747,7 @@ test('gaps found by the mutation test', () => {
   const brd = board();
   const l = part('l', { kind: 'led' });
   const proj = setup([brd, l], [item('U1', brd, 'mcu'), item('D1', l)], [{ id: 'n', kind: 'sig', conns: [['U1', 'D8'], ['D1', 'A']] }]);
-  assert.deepEqual(R.nextStepOfProject(proj), { t: 'Go through 1 check', s: 'Then you can build it.', act: 'warn:r-strap-n' });
+  assert.deepEqual(R.nextStepOfProject(proj), { t: 'Go through 1 check', s: 'Keep power off while you check.', act: 'warn:r-strap-n' });
   // Charge-current texts exactly at the limits.
   const cell = (f) => part('cell', { kind: 'battery', hazards: ['lipo'], protected: true, ...f }, { name: 'Cell' });
   const chg = part('chg', { kind: 'charger', hazards: ['charger'], power_path: true, charge_ma: 250 }, { name: 'Charger' });

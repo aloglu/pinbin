@@ -733,7 +733,9 @@ export function nextStepOfProject(proj) {
       act: `warn:${ruleDanger[0].id}`,
     };
   }
-  const buys = (proj.items || []).filter((x) => x.item_type === 'shopping' && (x.shopping_status || 'order') === 'order');
+  const shortage = proj.readiness?.shortages?.[0];
+  if (shortage) return { t: 'Check the part count', s: `${shortage.name} · Need ${shortage.needed}, have ${shortage.owned}.` };
+  const buys = (proj.items || []).filter((x) => (!x.variant_id || x.variant_id === proj.selected_variant_id) && x.item_type === 'shopping' && (x.shopping_status || 'order') === 'order');
   if (buys.length) {
     const stores = new Set(buys.map((x) => x.retailer || 'store'));
     const totals = new Map();
@@ -748,9 +750,11 @@ export function nextStepOfProject(proj) {
       href: appHref('/shopping'),
     };
   }
+  if (proj.readiness?.to_buy_count) return { t: 'Wait for the parts', s: 'Add them to your inventory when they arrive.' };
   const open = openChecksOfProject(proj);
   if (open.length) {
-    return { t: `Go through ${open.length} check${open.length === 1 ? '' : 's'}`, s: 'Then you can build it.', act: `warn:${open[0].id}` };
+    return { t: `Go through ${open.length} check${open.length === 1 ? '' : 's'}`, s: 'Keep power off while you check.', act: `warn:${open[0].id}` };
   }
-  return { t: 'Ready to build', s: 'Everything is on hand and checked.' };
+  if (!proj.nets?.length) return { t: 'Add the wiring', s: 'Pinbin needs the wires to check the circuit.' };
+  return { t: 'Review the build guide', s: 'Inspect each wire before you connect power.' };
 }

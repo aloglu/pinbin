@@ -1603,7 +1603,18 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
         for it in items
         if it.get("variant_id") is None or (selected_variant_id and it.get("variant_id") == selected_variant_id)
     ]
-    owned_count = sum(1 for it in active_items if it["item_type"] == "part" and it["owned_quantity"] > 0)
+    stock: dict[str, dict[str, Any]] = {}
+    for it in active_items:
+        if it["item_type"] == "part":
+            part = stock.setdefault(it["part_id"], {
+                "part_id": it["part_id"], "name": it["name"], "owned": it["owned_quantity"], "needed": 0,
+            })
+            part["needed"] += it["quantity_needed"]
+    shortages = [part for part in stock.values() if part["owned"] < part["needed"]]
+    owned_count = sum(
+        1 for it in active_items if it["item_type"] == "part"
+        and stock[it["part_id"]]["owned"] >= stock[it["part_id"]]["needed"]
+    )
     to_buy_count = sum(1 for it in active_items if it["item_type"] == "shopping")
     cost_totals: dict[str, float] = {}
     base_cost_totals: dict[str, float] = {}
@@ -1626,6 +1637,7 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
     proj["circuit_findings"] = circuit_findings(proj)
     proj["readiness"] = {
         "owned_count": owned_count,
+        "shortages": shortages,
         "to_buy_count": to_buy_count,
         "total_count": len(active_items),
         "spares_count": spares_total,

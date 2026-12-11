@@ -332,6 +332,9 @@ test('full guide: phases, fallback ground and checks', () => {
   ]);
   p.checks = [{ id: 'c1', title: '<b>Done</b>', body: 'x', is_done: true }, { id: 'c2', title: 'Ok', body: 'x', severity: 'ok' }];
   const g = G.buildSafeGuide(p);
+  for (const readiness of [{ shortages: [{ needed: 2, owned: 1 }] }, { to_buy_count: 1 }]) {
+    assert.match(G.buildSafeGuide({ ...p, readiness }).powerStop, /missing parts/);
+  }
   assert.deepEqual(g.orderedNets.map((n) => n.id), ['s', 'r', 'b']);
   assert.deepEqual(g.explicitGroundNets, []);
   assert.equal(g.fallbackGroundNets.length, 1); // the cell has no pin data, so it gets no suggested wire
