@@ -108,7 +108,7 @@ class StructureTests(unittest.TestCase):
     def test_bad_end_entries_are_skipped(self) -> None:
         bad = {"name": "Odd", "kind": "sig", "conns": [["U1", "D2"], "D1.A", ["D1"]]}
         rep = audit([board(), led()], [LED_SIG, GND, bad])
-        self.assertEqual(rep["errors"], [])
+        self.assertTrue(has(rep["errors"], "open end"))
 
     def test_empty_pin_label(self) -> None:
         rep = audit([board(), led()], [GND, net("LED", "sig", ("U1", "D1"), ("D1", ""))])

@@ -18,7 +18,7 @@ JS_FILES = [
     "app/static/js/build-export.js",
     "app/static/js/breadboard.js",
 ]
-PY_FILES = ["app/project_code.py", "app/wokwi.py"]
+PY_FILES = ["app/circuit.py", "app/project_code.py", "app/wokwi.py"]
 _JS_STR = re.compile(r"(?P<key>\b[a-zA-Z_]\w*\s*:\s*)?(?P<q>['`\"])(?P<s>(?:\\.|(?!(?P=q)).)*?)(?P=q)", re.DOTALL)
 INSTRUCTION_KEYS = {"text", "body", "b", "action", "autoAction", "autoNote"}
 
@@ -55,6 +55,12 @@ def py_texts() -> list[tuple[str, int, str, str]]:
     for rel in PY_FILES:
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "report":
+                for arg in node.args[1:3]:
+                    text = arg.value if isinstance(arg, ast.Constant) else "".join(
+                        chunk.value if isinstance(chunk, ast.Constant) else "X" for chunk in arg.values
+                    )
+                    out.append((rel, arg.lineno, "instruction", text))
             if isinstance(node, ast.Dict):
                 for k, v in zip(node.keys, node.values):
                     key = k.value if isinstance(k, ast.Constant) else ""

@@ -205,7 +205,10 @@ export function resolveProjectItem(proj, ref) {
  * Run built-in electrical safety rules on a project's wiring nets.
  */
 export function runProjectRules(proj) {
-  const out = [];
+  const out = (proj?.circuit_findings || []).map((f, index) => ({
+    src: 'rule', id: `r-circuit-${f.code}-${index}`, sev: f.severity,
+    on: { nodes: f.node_refs, nets: f.net_ids }, t: esc(f.title), b: esc(f.body),
+  }));
   if (!proj || !proj.nets || !proj.nets.length) return out;
   const mcuItem = (proj.items || []).find((it) => it.role === 'mcu');
   if (!mcuItem) return out;
@@ -625,7 +628,9 @@ export function runProjectRules(proj) {
     }
   }
 
-  return out;
+  // Never show a pass on the same connection as a known fault.
+  const unsafe = new Set(out.filter(w => w.sev === 'danger').flatMap(w => w.on.nets || []));
+  return out.filter(w => w.sev !== 'ok' || !w.on.nets?.some(id => unsafe.has(id)));
 }
 
 export function warningsOfProject(proj) {

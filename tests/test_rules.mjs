@@ -784,6 +784,16 @@ test('a wire to a pin that is not in the part pin list is a danger', () => {
   assert.ok(!out4.some((x) => x.id.startsWith('r-pin-missing')));
 });
 
+test('server faults remain visible without a controller and suppress contradictory passes', () => {
+  const fault = { code: 'short', severity: 'danger', title: 'Power meets ground', body: 'Keep power off.', net_ids: ['s'], node_refs: ['M'] };
+  const b = board();
+  const m = part('m', { kind: 'module', vin: [3, 5] });
+  const p = setup([b, m], [item('U1', b, 'mcu'), item('M', m)], [{ id: 's', kind: 'v33', rail: 3.3, conns: [['U1', '3V3'], ['M', 'GND']] }], { circuit_findings: [fault] });
+  assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
+  p.items.shift();
+  assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
+});
+
 if (failures) {
   console.error(`✗ ${failures} rules test(s) failed`);
   process.exit(1);

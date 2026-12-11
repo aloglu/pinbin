@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
+from app.circuit import circuit_findings
 from app.config import CATEGORIES, Settings
 from app.db import (
     _normalize_net_connections,
@@ -1086,7 +1087,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                 "Set the complete list of wiring nets for a project (feeds Map, By part, Build, and built-in checks). "
                 "Include explicit kind='gnd' nets for all ground return paths (and keep protected charger B- separate from OUT-). "
                 "Verify every pin label, voltage rail, current limit, strapping pin, wake pin, and I2C address against real datasheets "
-                "before calling. Never reference missing part refs. Returns a verification_report auditing structural circuit invariants "
+                "before calling. Never reference missing part refs. Saves a draft before checks. Never treat a saved draft as permission to connect power. Returns a verification_report auditing structural circuit invariants "
                 "(missing refs, blank pin labels, missing GND return paths, missing electrical_facts, pin conflicts, invalid pins, "
                 "voltage/headroom risks, high-current GPIO loads, UART crossovers, and missing novice safety checks)."
                 "RULES: every ground wire needs kind='gnd'; use the exact printed pin labels from each part's pin data; fix every verification_report item."
@@ -1580,6 +1581,11 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
     by_ref = {str(it.get("ref") or ""): it for it in items if it.get("ref")}
     nets = project.get("nets") or []
     checks = project.get("checks") or []
+    for finding in circuit_findings(project):
+        target = errors if finding["severity"] == "danger" else warnings
+        target.append(f"{finding['title']} {finding['body']}")
+    if not nets:
+        warnings.append("No wires to check. Keep power off until the project has a complete wire plan.")
     # Which safety topics the assistant's checks cover, from each check's structured `covers` field.
     covered: set[str] = {t for c in checks for t in (c.get("covers") or [])}
     needed_topics: dict[str, str] = {}
@@ -2051,7 +2057,8 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         )
 
     return {
-        "status": "issues_found" if errors else "ok",
+        "status": "issues_found" if errors else "unverified" if warnings else "ok",
+        "draft": bool(errors or warnings or any(not c.get("is_done") and c.get("severity") != "ok" for c in checks)),
         "errors": errors,
         "warnings": warnings,
         "double_check_required": (

@@ -15,7 +15,7 @@ import zipfile
 from typing import Any
 
 from app.boards import BoardSpec, board_spec, item_facts
-from app.circuit import conductors
+from app.circuit import circuit_findings, conductors
 from app.part_facts import part_kind
 from app.project_code import (
     CODE_LANGUAGES,
@@ -214,7 +214,7 @@ def export_wokwi_project(
             "Ask your assistant to set this board's Wokwi board type in its data."
         )
 
-    warnings: list[str] = []
+    warnings = [f"{f['title']} {f['body']}" for f in circuit_findings(project)]
     board_info = WOKWI_BOARDS[wokwi_type]
     if board is None:
         warnings.append(

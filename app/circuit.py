@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.part_facts import _pin_entry, part_kind
+
 
 def conductors(net: dict[str, Any]) -> list[list]:
     """Two consecutive pins on one part in a chain are not a jumper."""
@@ -14,3 +16,96 @@ def conductors(net: dict[str, Any]) -> list[list]:
             groups.append([])
         groups[-1].append(pair)
     return groups
+
+
+def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
+    """Trace copper only. A shared physical pin connects wires even across net names."""
+    items = {item["ref"]: item for item in project.get("items") or [] if item.get("ref")}
+    nets = project.get("nets") or []
+    links: dict[tuple, set] = {}
+    pins: dict[tuple, dict] = {}
+    owners: dict[tuple, set[int]] = {}
+    findings = []
+
+    def report(code, title, body, indices, severity="danger"):
+        rows = [nets[i] for i in sorted(indices)]
+        findings.append(dict(code=code, severity=severity, title=title, body=body,
+                             net_ids=[n["id"] for n in rows if n.get("id")],
+                             node_refs=sorted({str(c[0]) for n in rows for group in conductors(n) for c in group})))
+
+    for index, net in enumerate(nets):
+        for group in conductors(net):
+            if len(group) < 2:
+                report("open_wire", "This wire has an open end.", "Check both pin labels before you add this wire.", [index])
+            previous = None
+            for ref, label, *_ in group:
+                if ref not in items or not str(label or "").strip():
+                    report("missing_end", "Pinbin cannot identify both ends of this wire.",
+                           "Check the part and its printed pin label.", [index])
+                    continue
+                pin = _pin_entry(items[ref], label) or {}
+                key = (ref, str(pin.get("label") or label).strip().upper())
+                pins[key] = pin
+                owners.setdefault(key, set()).add(index)
+                links.setdefault(key, set())
+                if previous is not None:
+                    links[key].add(previous)
+                    links[previous].add(key)
+                previous = key
+
+    seen = set()
+    grounded = set()
+    supplied = set()
+    for start in links:
+        if start in seen:
+            continue
+        pending = [start]
+        connected = set()
+        while pending:
+            key = pending.pop()
+            if key not in connected:
+                connected.add(key)
+                pending.extend(links[key])
+        seen.update(connected)
+        indices = set().union(*(owners[key] for key in connected))
+        kinds = {pins[key].get("kind") for key in connected}
+        net_kinds = {nets[i].get("kind") for i in indices}
+        voltages = {nets[i]["rail"] for i in indices if nets[i].get("rail")}
+        refs = {ref for ref, _ in connected}
+        for key in connected:
+            pin_type = pins[key].get("kind")
+            if pin_type == "gnd" and len(connected) > 1:
+                grounded.add(key[0])
+            if pin_type == "pwr":
+                supplied.add(key[0])
+        names = ", ".join(f"{r} {p}" for r, p in sorted(connected))
+        if ("gnd" in kinds and (kinds & {"pwr", "v33"} or net_kinds & {"v33", "v5", "bat"} or voltages)
+                or "gnd" in net_kinds and kinds & {"pwr", "v33"}):
+            report("short", "Power and ground meet on the same path.",
+                   f"Keep power off. Check these pins for a short circuit: {names}.", indices)
+        if len(voltages) > 1 or ("v33" in kinds and ("v5" in net_kinds or any(v > 3.3 for v in voltages))):
+            report("supplies", "Different supply voltages meet on one wire.",
+                   f"Keep power off. Check the supply at each pin: {names}.", indices)
+        for ref in sorted(refs):
+            entries = [pins[key] for key in connected if key[0] == ref]
+            roles = {p.get("role") for p in entries}
+            if {"battery_neg", "load_neg"} <= roles:
+                report("protection", f"Two separate ground paths meet on {ref}.",
+                       "Keep the battery negative pin separate from the output ground. A wire between them can bypass protection.", indices)
+            if len(entries) > 1 and part_kind(items[ref]) in {"switch", "resistor", "diode", "capacitor", "button"}:
+                report("bypass", f"A wire bypasses {ref}.",
+                       f"Keep power off. Remove the wire path between the two pins of {ref}. Check these pins: {names}.", indices)
+            facts = items[ref].get("electrical_facts") or {}
+            limits = facts.get("vin")
+            if isinstance(limits, list) and len(limits) == 2 and all(isinstance(v, (int, float)) for v in limits) and any(p.get("kind") == "pwr" for p in entries) and part_kind(items[ref]) not in {"battery", "mcu", "switch"}:
+                for voltage in sorted(voltages):
+                    if voltage < limits[0] or voltage > limits[1]:
+                        report("supply_range", f"The supply voltage is outside the range for {ref}.",
+                               f"Keep power off. This wire has {voltage} V. The part needs {limits[0]} to {limits[1]} V.", indices)
+    for ref in sorted(supplied - grounded):
+        facts = items[ref].get("electrical_facts") or {}
+        if any(pin.get("kind") == "gnd" for pin in facts.get("pins") or []):
+            indices = {i for key in owners if key[0] == ref for i in owners[key]}
+            report("return", f"Check the ground wire for {ref}.",
+                   "Pinbin cannot trace a return wire from this part. Check where its ground pin must connect.", indices, "check")
+    return findings

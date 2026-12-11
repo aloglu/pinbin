@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Iterator
 from urllib.parse import urlparse
 
+from app.circuit import circuit_findings
 from app.boards import normalize_board_facts
 from app.part_facts import normalize_covers, normalize_part_kind_facts
 from app.config import CATEGORIES, Settings
@@ -1622,6 +1623,7 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
     proj["items"] = items
     proj["nets"] = nets
     proj["checks"] = checks
+    proj["circuit_findings"] = circuit_findings(proj)
     proj["readiness"] = {
         "owned_count": owned_count,
         "to_buy_count": to_buy_count,

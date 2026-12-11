@@ -1115,6 +1115,8 @@ export function applyMapFocus(pid) {
 
 /* =========================================================== One part (focus) view */
 function renderBreadboardView(proj) {
+  const fault = proj.circuit_findings?.find(f => f.severity === 'danger');
+  if (fault) return `<div class="bb-wrap"><p class="bb-warn"><b>${BB_TEXT.blocked}</b> ${esc(fault.title)} ${esc(fault.body)}</p></div>`;
   const items = (proj.items || []).map((it) => resolveProjectItem(proj, it.ref)).filter(Boolean);
   // The breadboard size comes only from the project's breadboard data (bb_rows, bb_rails).
   const bb = breadboardOf(items);

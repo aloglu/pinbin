@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.circuit import circuit_findings, conductors
 from app.boards import BoardSpec, board_spec, normalize_pin, pin_literal
 from app.part_facts import SERIES_KINDS, part_kind, pin_kind, pin_role
 
@@ -356,7 +357,7 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
     mcu_name = str(mcu.get("label") or mcu.get("name") or mcu_ref) if mcu else ""
     spec = board_spec(mcu)
     items_by_ref = {str(it.get("ref") or ""): it for it in (project.get("items") or []) if it.get("ref")}
-    nets_all = project.get("nets") or []
+    nets_all = [{**net, "conns": group} for net in project.get("nets") or [] for group in conductors(net)]
 
     def through_kinds(series_ref: str) -> list[str]:
         """Kinds of the parts behind a series part (resistor, capacitor, diode), on its other wires."""
@@ -370,7 +371,7 @@ def build_wiring_summary(project: dict[str, Any]) -> dict[str, Any]:
     wired_pins: list[dict[str, Any]] = []
     seen_pins: set[tuple[str, str]] = set()
 
-    for net in project.get("nets") or []:
+    for net in nets_all:
         conns = net.get("conns") or []
         mcu_pins_on_net: list[str] = []
         others: list[dict[str, Any]] = []
@@ -657,6 +658,8 @@ def analyze_project_code(
                     }
                 )
 
+    for finding in circuit_findings(project):
+        issues.append({**finding, "line": None, "pin": "", "net_id": next(iter(finding["net_ids"]), "")})
     danger_count = sum(1 for i in issues if i["severity"] == "danger")
     check_count = sum(1 for i in issues if i["severity"] == "check")
 

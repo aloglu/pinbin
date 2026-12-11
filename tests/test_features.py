@@ -372,7 +372,7 @@ class FeatureTests(unittest.TestCase):
             ],
         }
         r2 = _audit_project_wiring(no_charger_proj)
-        self.assertEqual(r2["status"], "ok")
+        self.assertEqual(r2["status"], "unverified")
         w2 = "\n".join(r2["warnings"]).lower()
         self.assertNotIn("prog resistor", w2, "RTC note about coin-cell charging must not trigger TP4056 charger warning")
         self.assertNotIn("explicit ground nets", w2, "Explicit kind='gnd' net must satisfy ground invariant")
@@ -392,7 +392,7 @@ class FeatureTests(unittest.TestCase):
             "checks": [{"severity": "check", "title": "Verify boost output is 5.0 V before connecting MCU", "body": ""}],
         }
         r3 = _audit_project_wiring(boost_proj)
-        self.assertEqual(r3["status"], "ok")
+        self.assertEqual(r3["status"], "unverified")
         self.assertNotIn("headroom risk", "\n".join(r3["warnings"]).lower())
 
 
