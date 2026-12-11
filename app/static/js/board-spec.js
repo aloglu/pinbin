@@ -82,7 +82,8 @@ export function boardSpec(item) {
   if (sck && miso && mosi) spec.defaultSpi = [sck, miso, mosi];
   if (f.builtin_led === 'none') spec.builtinLed = '';
   else if (f.builtin_led) spec.builtinLed = spec.aliasMap.get(up(f.builtin_led)) || null;
-  spec.verified = spec.sources.length > 0 && !spec.unverified.includes('pins');
+  const check = item.source_check ?? item.src?.source_check;
+  spec.verified = Boolean(check?.read && !check.stale && check.facts?.pins === 'found') && spec.sources.length > 0 && !spec.unverified.includes('pins');
   // How to upload a program (names and links exactly as on the maker's page; '' = not in the data).
   const str = (v) => (typeof v === 'string' ? v : '');
   spec.upload = {

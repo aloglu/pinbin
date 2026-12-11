@@ -235,7 +235,7 @@ export function runProjectRules(proj) {
       sev: 'check',
       on: { nodes: [mcu.ref] },
       t: `The pin list of ${esc(mcu.displayName)} is not verified.`,
-      b: 'No source page in the board data confirms its pin list. Compare each pin with the labels printed on your real board before you connect a wire.',
+      b: 'Pinbin needs a current source check for this pin list. Compare each pin with the labels printed on your real board before you connect a wire.',
     });
   }
   const unknown = (proj.items || [])

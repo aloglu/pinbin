@@ -310,7 +310,7 @@ class FeatureTests(unittest.TestCase):
                     "category": "Microcontrollers",
                     "name": "Seeed Studio XIAO ESP32-C3",
                     "electrical_facts": {**xiao_esp32c3_facts(), "ma": 35, "charge_ma": 380, "power_path": True, "kind": "mcu", "hazards": ["charger"]},
-                    "source_check": {"read": True, "stale": False, "facts": {}},
+                    "source_check": {"read": True, "stale": False, "facts": {"pins": "found"}},
                 },
                 {
                     "ref": "bat",

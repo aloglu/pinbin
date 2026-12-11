@@ -25,7 +25,7 @@ from tests.board_fixtures import esp32_devkit_facts, pico_facts, uno_facts, xiao
 
 
 def mcu(facts: dict | None, ref: str = "mcu", **extra: Any) -> dict:
-    return {"ref": ref, "role": "mcu", "name": "Board", "category": "Microcontrollers", "electrical_facts": facts or {}, **extra}
+    return {"ref": ref, "role": "mcu", "name": "Board", "category": "Microcontrollers", "electrical_facts": facts or {}, "source_check": {"read": True, "facts": {"pins": "found"}}, **extra}
 
 
 def periph(ref: str, kind: str = "", name: str = "", pins: list | None = None, **facts: Any) -> dict:

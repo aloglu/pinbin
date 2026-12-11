@@ -130,7 +130,7 @@ def _sample_uno_project() -> dict:
 class ProjectCodeAnalyzerTests(unittest.TestCase):
     def test_wiring_summary_excludes_power_pins(self) -> None:
         summary = build_wiring_summary(_sample_esp32_project())
-        self.assertEqual(summary["board_pin_data"], "verified")
+        self.assertEqual(summary["board_pin_data"], "unverified")  # a link alone is not evidence
         pins = [p["pin"] for p in summary["wired_pins"]]
         self.assertEqual(pins, ["GPIO13", "GPIO34", "GPIO21", "GPIO22"])
         self.assertNotIn("3V3", pins)
@@ -282,7 +282,7 @@ class ProjectCodeAnalyzerTests(unittest.TestCase):
             ],
         }
         summary = build_wiring_summary(proj)
-        self.assertEqual(summary["board_pin_data"], "verified")
+        self.assertEqual(summary["board_pin_data"], "unverified")  # a link alone is not evidence
         # D4 -> GPIO6, D5 -> GPIO7, D1 -> GPIO3, read from the board's pin data
         self.assertEqual([p["pin"] for p in summary["wired_pins"]], ["GPIO6", "GPIO7", "GPIO3"])
         gen = generate_starter_code(proj, language="arduino")

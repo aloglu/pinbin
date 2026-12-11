@@ -90,7 +90,8 @@ class PlanTests(unittest.TestCase):
     def test_verified_board_first(self) -> None:
         unverified = xiao("a", sources=[])
         unverified["name"] = "AAA"
-        plan = plan_blink([unverified, xiao("b")])
+        verified = {**xiao("b"), "source_check": {"read": True, "facts": {"pins": "found"}}}
+        plan = plan_blink([unverified, verified])
         self.assertEqual(plan["board"], "XIAO")
 
 

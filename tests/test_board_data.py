@@ -147,7 +147,7 @@ class BoardSpecTests(unittest.TestCase):
             "sources": ["https://example.test"],
             **extra,
         }
-        return board_spec({"name": "Fixture", "electrical_facts": facts})
+        return board_spec({"name": "Fixture", "electrical_facts": facts, "source_check": {"read": True, "facts": {"pins": "found"}}})
 
     def test_sets_and_defaults(self) -> None:
         s = self._spec()
@@ -163,6 +163,15 @@ class BoardSpecTests(unittest.TestCase):
         self.assertEqual(s.default_spi, ("GPIO2", "GPIO3", "GPIO21"))
         self.assertEqual(s.builtin_led, "GPIO3")
         self.assertTrue(s.verified)
+
+    def test_link_alone_and_stale_check_do_not_confirm_pins(self) -> None:
+        item = {"electrical_facts": {"pins": [{"label": "P", "kind": "io"}], "sources": ["https://example.test/"]}}
+        self.assertFalse(board_spec(item).verified)
+        for check in [{"read": True, "stale": True, "facts": {"pins": "found"}},
+                      {"read": False, "facts": {"pins": "found"}}, {"read": True, "facts": {"pins": "not_found"}}]:
+            self.assertFalse(board_spec({**item, "source_check": check}).verified)
+        self.assertFalse(self._spec(unverified=["pins"]).verified)
+        self.assertFalse(self._spec(sources=[]).verified)
 
     def test_unverified_and_no_led(self) -> None:
         s = self._spec(builtin_led="none", unverified=["pins"], sources=[])

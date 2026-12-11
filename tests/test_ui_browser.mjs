@@ -666,6 +666,8 @@ async function runProfileSuite(cdp, profile, errors) {
     'Wire 3 (LED): from hole 2b to hole 9b.',
   ], `[${profile.name}] breadboard wire steps`);
   await assertNoHorizontalOverflow(cdp, `${profile.name}/breadboard`);
+  assert.ok(await cdp.evaluate(`return document.body.innerText.includes('The pin list of Fixture board is not verified.');`),
+    `[${profile.name}] a URL alone cannot confirm the board pins`);
   const bbText = await cdp.evaluate(`return document.querySelector('.bb-wrap > p.dim')?.textContent || '';`);
   assert.ok(bbText.startsWith('This project has no breadboard with a known size'), `[${profile.name}] default size note: ${bbText}`);
 

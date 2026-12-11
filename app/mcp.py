@@ -1862,6 +1862,8 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 "i2c_default, spi_default, builtin_led ('none' if absent) and languages from the maker's OFFICIAL "
                 "pin map, with its URL in electrical_facts.sources. Pinbin never guesses board pins."
             )
+        if is_board and facts.get("pins") and (it.get("source_check") or {}).get("facts", {}).get("pins") != "found":
+            warnings.append(f"{nm}: check each pin pair against the board diagram. A link alone does not confirm the pins.")
         if facts and not facts.get("sources") and str(it.get("ref")) in wired_refs:
             warnings.append(
                 f"No sources for the facts of {nm}: add the datasheet or official product page URL(s) to "

@@ -508,7 +508,7 @@ def analyze_project_code(
                 "code": "board_pin_data_unverified",
                 "title": f"The pin list of {board_name} is not verified",
                 "body": (
-                    "The board data has no source page, or it marks the pin list as not verified. "
+                    "Pinbin could not confirm the pin list from a current source check. "
                     "Compare each pin with the labels printed on your real board before you connect wires."
                 ),
                 "line": None,

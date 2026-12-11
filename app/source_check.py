@@ -38,7 +38,7 @@ NOT_CHECKABLE = {
 
 
 def facts_hash(facts: dict[str, Any] | None) -> str:
-    return hashlib.sha1(json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
+    return hashlib.sha1(b"pin-pairs-v2:" + json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def _num_pattern(v: float) -> str:
@@ -94,7 +94,9 @@ def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str
             continue
         ok: bool | None = None
         if key == "vin" and isinstance(val, list) and len(val) == 2:
-            ok = (_volt(corpus, val[0]) and _volt(corpus, val[1])) or _volt_range(corpus, val[0], val[1])
+            # A limit in a warning or a second specification is not a range.
+            lo, hi = val
+            ok = any((_volt(t, lo) if lo == hi else _volt_range(t, lo, hi)) for t in texts.values() if t)
         elif key in VOLT_KEYS and isinstance(val, (int, float)):
             ok = _volt(corpus, val)
         elif key in CURRENT_KEYS and isinstance(val, (int, float)):
@@ -123,7 +125,17 @@ def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str
                 for tok in (p.get("label"), p.get("gpio")):
                     if tok and not _word(corpus, str(tok)) and str(tok) not in missing_pins:
                         missing_pins.append(str(tok))
+            # Require the relation on one page. Two labels anywhere in the
+            # document cannot establish that they name the same pin.
             ok = not missing_pins
+            for pin in val:
+                if not isinstance(pin, dict) or not pin.get("gpio") or not pin.get("label"):
+                    continue
+                label, gpio = re.escape(pin["label"]), re.escape(pin["gpio"])
+                pair = rf"(?<!\w){label}(?!\w)[ \t|:=/()→-]+{gpio}(?!\w)"
+                if not any(_has(t, pair) for t in texts.values() if t):
+                    ok = False
+                    break
         out[key] = "not_checkable" if ok is None else ("found" if ok else "not_found")
     return {"facts": out, "missing_pins": missing_pins, "read": True}
 

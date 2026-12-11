@@ -22,7 +22,7 @@ def check(facts: dict) -> dict:
 class MatchTests(unittest.TestCase):
     def test_values_with_units(self) -> None:
         got = check({
-            "vin": [3.3, 5], "io": 3.3, "charge_ma": 380, "mah": 1000, "ma": 1500, "i2c": "0x3C",
+            "vin": [3.3, 3.3], "io": 3.3, "charge_ma": 380, "mah": 1000, "ma": 1500, "i2c": "0x3C",
             "interfaces": ["I2C", "SPI"], "arduino_board": "XIAO_ESP32C3", "arduino_core": "esp32 by Espressif Systems",
             "boot_button": "BOOT", "out": {"D0": 5},
         })["facts"]
@@ -52,6 +52,15 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(check_facts({"vin": [7, 12]}, {"u": "7 - 12 mA"})["facts"], {"vin": "not_found"})  # wrong unit
         self.assertEqual(check_facts({"vin": [7, 12]}, {"u": "17 - 12 V"})["facts"], {"vin": "not_found"})  # 17 is not 7
         self.assertEqual(check_facts({"vin": [7, 12]}, {"u": "7 - 120 V"})["facts"], {"vin": "not_found"})
+
+    def test_swapped_pins_and_unrelated_voltages(self) -> None:
+        facts = {"pins": [{"label": "D1", "gpio": "GPIO5"}, {"label": "D2", "gpio": "GPIO4"}], "vin": [3.3, 5]}
+        bad = "D1 = GPIO4. D2 = GPIO5. Supply 3.3 V only. Never apply 5 V."
+        self.assertEqual(check_facts(facts, {"a": bad})["facts"], {"pins": "not_found", "vin": "not_found"})
+        good = "D1 = GPIO5. D2 | GPIO4. Input: 3.3 V to 5 V"
+        self.assertEqual(check_facts(facts, {"a": good})["facts"], {"pins": "found", "vin": "found"})
+        self.assertEqual(check_facts(facts, {"a": "D1", "b": "GPIO5 D2 GPIO4 3.3 V", "c": "to 5 V"})["facts"],
+                         {"pins": "not_found", "vin": "not_found"})
 
     def test_pins(self) -> None:
         res = check({"pins": [{"label": "D0", "gpio": "GPIO2"}, {"label": "D9", "gpio": "GPIO9"}, {"label": "GND"}]})

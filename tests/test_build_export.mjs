@@ -187,6 +187,7 @@ const xiaoSafeProj = {
       role: 'mcu',
       name: 'Seeed Studio XIAO ESP32-C3',
       label: 'XIAO ESP32-C3',
+      source_check: { read: true, facts: { pins: 'found' } },
       electrical_facts: { ...xiaoEsp32c3Facts(), kind: 'mcu', hazards: ['charger'], logic: 'v33', io: 3.3, charge_ma: 380, power_path: true },
     },
     {

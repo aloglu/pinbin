@@ -212,9 +212,11 @@ class BoardSpec:
     sources: list[str] = field(default_factory=list)
     unverified: list[str] = field(default_factory=list)
 
+    pins_found: bool = False
+
     @property
     def verified(self) -> bool:
-        return bool(self.sources) and "pins" not in self.unverified
+        return self.pins_found and bool(self.sources) and "pins" not in self.unverified
 
 
 def item_facts(item: dict[str, Any] | None) -> dict[str, Any]:
@@ -288,6 +290,8 @@ def board_spec(item: dict[str, Any] | None) -> BoardSpec | None:
     spec.spi_begin_pins = f.get("spi_begin_pins") if isinstance(f.get("spi_begin_pins"), bool) else None
     spec.mpy_adc_read = f.get("mpy_adc_read") or None
     spec.adc_bits = f.get("adc_bits") if isinstance(f.get("adc_bits"), int) else None
+    check = (item or {}).get("source_check") or {}
+    spec.pins_found = bool(check.get("read") and not check.get("stale") and (check.get("facts") or {}).get("pins") == "found")
     spec.sources = list(f.get("sources") or [])
     spec.unverified = list(f.get("unverified") or [])
     return spec

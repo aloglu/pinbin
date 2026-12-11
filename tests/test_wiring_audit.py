@@ -15,7 +15,7 @@ from tests.board_fixtures import xiao_esp32c3_facts
 SRC = ["https://example.test/datasheet"]
 
 
-SRC_OK = {"read": True, "stale": False, "facts": {}}
+SRC_OK = {"read": True, "stale": False, "facts": {"pins": "found"}}
 
 
 def board(ref: str = "U1") -> dict[str, Any]:

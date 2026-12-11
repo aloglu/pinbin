@@ -35,7 +35,7 @@ function part(id, facts = {}, extra = {}) {
   return { id, name: id, category: 'Modules', quantity: 1, electrical_facts: { hazards: [], sources: SRC, ...facts }, ...extra };
 }
 function board(id = 'brd', facts = {}) {
-  return part(id, { ...xiaoEsp32c3Facts(), kind: 'mcu', io: 3.6, ...facts }, { category: 'Microcontrollers', name: 'XIAO' });
+  return part(id, { ...xiaoEsp32c3Facts(), kind: 'mcu', io: 3.6, ...facts }, { category: 'Microcontrollers', name: 'XIAO', source_check: { read: true, facts: { pins: 'found' } } });
 }
 function item(ref, p, role = 'periph', extra = {}) {
   return { ref, part_id: p.id, role, name: p.name, quantity_needed: 1, ...extra };
@@ -161,7 +161,7 @@ test('board without pin list, unverified pins, unclassified part', () => {
   // A board with source pages whose pin list is marked as not verified (pins from a picture) also gets the check.
   const pic = board('p', { unverified: ['pins'] });
   out = R.runProjectRules(setup([pic], [item('U1', pic, 'mcu')], [{ id: 'n', kind: 'sig', conns: [['U1', 'D1']] }]));
-  assert.ok(out.find((x) => x.id === 'r-board-pins-unverified').b.startsWith('No source page in the board data confirms its pin list.'));
+  assert.ok(out.find((x) => x.id === 'r-board-pins-unverified').b.startsWith('Pinbin needs a current source check for this pin list.'));
   const ok = board('k', {});
   out = R.runProjectRules(setup([ok], [item('U1', ok, 'mcu')], [{ id: 'n', kind: 'sig', conns: [['U1', 'D1']] }]));
   assert.ok(!has(out, 'r-board-pins-unverified'));

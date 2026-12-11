@@ -41,7 +41,7 @@ const FACTS = {
   usb: 'bottom',
   sources: ['https://example.test'],
 };
-const spec = (extra = {}, item = {}) => B.boardSpec({ name: 'Fixture', ...item, electrical_facts: { ...FACTS, ...extra } });
+const spec = (extra = {}, item = {}) => B.boardSpec({ name: 'Fixture', source_check: { read: true, facts: { pins: 'found' } }, ...item, electrical_facts: { ...FACTS, ...extra } });
 const sorted = (s) => [...s].sort();
 
 test('pin type labels (shown on the Bench pinout)', () => {
@@ -240,6 +240,14 @@ test('hasPin and pinLabels read only the pin list', () => {
   assert.deepEqual(P.pinLabels(x), ['GND', 'DAT']);
   assert.deepEqual(P.pinLabels({}), []);
   assert.equal(P.hasPin({}, 'GND'), false);
+});
+
+test('a URL alone, an old report or a failed match cannot verify pins', () => {
+  for (const source_check of [null, { read: false, facts: { pins: 'found' } }, { read: true, stale: true, facts: { pins: 'found' } }, { read: true, facts: { pins: 'not_found' } }]) {
+    assert.equal(spec({}, { source_check }).verified, false);
+  }
+  assert.equal(spec({ sources: [] }).verified, false);
+  assert.equal(spec({ unverified: ['pins'] }).verified, false);
 });
 
 if (failures) {
