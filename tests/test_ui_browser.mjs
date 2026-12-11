@@ -661,9 +661,9 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.ok(bb[0][0].includes('The USB connector points to row 1.'), `[${profile.name}] USB direction from board data`);
   assert.ok(bb[0][1].includes('Fixture LED: column a, A in hole 9a, K in hole 10a.'), `[${profile.name}] LED placement: ${bb[0][1]}`);
   assert.deepEqual(bb[1], [
-    'Wire 1 (LED): from hole 2b to hole 9b.',
-    'Wire 2 (GND): from hole 2h to the top − rail.',
-    'Wire 3 (GND): from hole 10b to the top − rail.',
+    'Wire 1 (GND): from hole 2h to the top − rail.',
+    'Wire 2 (GND): from hole 10b to the top − rail.',
+    'Wire 3 (LED): from hole 2b to hole 9b.',
   ], `[${profile.name}] breadboard wire steps`);
   await assertNoHorizontalOverflow(cdp, `${profile.name}/breadboard`);
   const bbText = await cdp.evaluate(`return document.querySelector('.bb-wrap > p.dim')?.textContent || '';`);
@@ -717,8 +717,8 @@ async function runProfileSuite(cdp, profile, errors) {
         'Wire 1 (GND): from hole 2h to hole 14a.',
         'Wire 2 (GND): from hole 10b to hole 14b.',
         'Wire 3 (GND): from hole 10i to hole 14c.',
-        'Wire 4 (3V3): from hole 3h to hole 9b.',
-        'Wire 5 (SDA): from hole 5b to pin SDA of Fixture clock. Do not connect this wire. Fixture clock has no pin SDA.',
+        'Wire 4 (SDA): from hole 5b to pin SDA of Fixture clock. Do not connect this wire. Fixture clock has no pin SDA.',
+        'Wire 5 (3V3): from hole 3h to hole 9b.',
       ], `[${profile.name}] mini breadboard wire steps`);
       await assertNoHorizontalOverflow(cdp, `${profile.name}/breadboard mini`);
       await assertNoSqueezedText(cdp, `${profile.name}/breadboard mini`, '.bb-wrap');
@@ -730,6 +730,9 @@ async function runProfileSuite(cdp, profile, errors) {
       const path = await cdp.evaluate(`return [...document.querySelectorAll('.bb-list')[1].children].map(li => li.textContent);`);
       assert.equal(path.length, 2, `[${profile.name}] no jumper across a part: ${path}`);
       assert.ok(path.every(line => line.includes('(Path)')));
+      await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/build`, '#build-workbench');
+      assert.equal(await cdp.evaluate(`document.querySelector('.bpill[data-build-phase$="|signals"]').click();
+        return document.querySelector('.bstep-conns')?.innerText.includes('New wire');`), true);
     } finally {
       await fetch(`${BASE_URL}/api/projects/${proj.id}`, { method: 'DELETE' });
       for (const id of [mini.id, clock.id]) await fetch(`${BASE_URL}/api/parts/${id}`, { method: 'DELETE' });

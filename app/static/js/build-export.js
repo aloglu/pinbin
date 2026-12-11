@@ -107,7 +107,7 @@ export function buildStepsMarkdown(proj) {
       lines.push(`- [ ] **${g.from}** → **${g.to}** — ${prefix}${g.note}`);
     }
   } else {
-    lines.push('- [ ] Connect all part `GND` pins together to one shared ground rail.');
+    lines.push('- [ ] Stop. Check the ground wires against each part’s pin list. Keep separate ground paths apart.');
   }
   lines.push('');
 

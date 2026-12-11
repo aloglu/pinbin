@@ -32,7 +32,7 @@ import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
 import { wiredProgressOfProject, renderProjectBuildView, initBuildTabSelection, isNetWiredInProject } from './project-build.js';
 import { layoutBreadboard, endText, OFF_REASON, DEFAULT_BOARD, breadboardOf, BB_TEXT } from '../breadboard.js';
-import { mapNetsForProject, isGndNet } from '../build-guide.js';
+import { mapNetsForProject, isGndNet, orderedBuildNets } from '../build-guide.js';
 
 const STATUS_META = {
   danger: ['var(--danger)', 'Wiring problem'],
@@ -1119,7 +1119,7 @@ function renderBreadboardView(proj) {
   // The breadboard size comes only from the project's breadboard data (bb_rows, bb_rails).
   const bb = breadboardOf(items);
   const size = bb || DEFAULT_BOARD;
-  const lay = layoutBreadboard(items, proj.nets || [], { rows: size.rows, rails: size.rails });
+  const lay = layoutBreadboard(items, orderedBuildNets(proj), { rows: size.rows, rails: size.rails });
   const names = Object.fromEntries(items.map((x) => [x.ref, x.displayName || x.ref]));
   const off = lay.parts.filter((p) => p.type === 'off');
   const why = OFF_REASON;

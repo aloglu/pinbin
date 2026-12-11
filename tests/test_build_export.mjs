@@ -122,7 +122,7 @@ assert.deepEqual(
 const guide = buildSafeGuide(sampleProj);
 assert.ok(guide.prepSteps.length >= 3, 'Should include Power OFF prep steps');
 assert.ok(
-  guide.autoGroundSteps.some((g) => g.to.includes('B-') && g.warn),
+  guide.powerNets.some((g) => g.autoWarn && g.autoNote.includes('Never join B- to OUT-')),
   'Protected charger ground step must warn about B- vs OUT- separation'
 );
 assert.ok(

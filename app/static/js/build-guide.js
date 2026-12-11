@@ -51,11 +51,13 @@ export function isGndNet(net) {
 }
 
 function isPowerLastNet(net, proj) {
-  if (!net || isGndNet(net)) return false;
+  if (!net) return false;
   if (net.kind === 'bat') return true;
-  return (net.conns || []).some(([ref]) => {
+  return (net.conns || []).some(([ref, pin]) => {
     const it = resolveProjectItem(proj, ref);
-    return it && (isLipoItem(it) || isChargerItem(it) || isCoinCellPart(it));
+    // A board with a charger still has ordinary signal and supply pins.
+    return partKind(it) === 'battery' || isLipoItem(it) || isCoinCellPart(it) ||
+      pinRoleOf(it, pin) === 'battery_pos';
   });
 }
 
@@ -72,8 +74,8 @@ function isPowerRailNet(net) {
  *   'power'   (Phase 6) -> Battery / charger / power source connections (LAST)
  */
 export function netBuildPhase(net, proj) {
-  if (isGndNet(net)) return 'ground';
   if (isPowerLastNet(net, proj)) return 'power';
+  if (isGndNet(net)) return 'ground';
   if (isPowerRailNet(net)) return 'rails';
   return 'signals';
 }
@@ -89,7 +91,7 @@ export function orderedBuildNets(proj) {
   const nets = proj?.nets || [];
   return nets
     .map((net, idx) => ({ net, idx, phase: netBuildPhase(net, proj) }))
-    .sort((a, b) => PHASE_RANK[a.phase] - PHASE_RANK[b.phase] || a.idx - b.idx)
+    .sort((a, b) => PHASE_RANK[a.phase] - PHASE_RANK[b.phase] || Number(isGndNet(b.net)) - Number(isGndNet(a.net)) || a.idx - b.idx)
     .map((x) => x.net);
 }
 
@@ -155,8 +157,8 @@ export function describeWireStep(proj, net) {
   // some modules print their labels from the other board's side.
   const stopRoles = stops.map((s) => pinRoleOf(s.item, s.pin));
 
-  if (!net.autoWarn && stopRoles.includes('battery_neg')) {
-    const bn = stops[stopRoles.indexOf('battery_neg')];
+  const bn = stops.find((s, i) => stopRoles[i] === 'battery_neg' && isChargerItem(s.item));
+  if (!net.autoWarn && bn) {
     tips.push({
       sev: 'danger',
       text: `Connect the battery negative ONLY to ${bn.pin} on ${bn.name}. Never join this pin to the output ground or to common GND: that bypasses the battery protection.`,
@@ -331,8 +333,8 @@ export function buildFallbackGroundNets(proj) {
 /**
  * Legacy helper returning simplified ground steps for Markdown/SVG exports.
  */
-export function buildGroundSteps(proj) {
-  return buildFallbackGroundNets(proj).map((n) => {
+export function buildGroundSteps(proj, nets = buildFallbackGroundNets(proj)) {
+  return nets.map((n) => {
     const stops = netStopsData(proj, n);
     const a = stops[0];
     const b = stops[1];
@@ -655,19 +657,21 @@ export function buildUploadSteps(proj) {
 export function buildSafeGuide(proj) {
   const orderedNets = orderedBuildNets(proj);
   const explicitGroundNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'ground');
-  const fallbackGroundNets = explicitGroundNets.length ? [] : buildFallbackGroundNets(proj);
+  const suggested = orderedNets.some(isGndNet) ? [] : buildFallbackGroundNets(proj);
+  const fallbackGroundNets = suggested.filter((n) => netBuildPhase(n, proj) === 'ground');
   const groundNets = explicitGroundNets.length ? explicitGroundNets : fallbackGroundNets;
   const signalNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'signals');
   const railNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'rails');
-  const powerNets = orderedNets.filter((n) => netBuildPhase(n, proj) === 'power');
+  const powerNets = [...suggested, ...orderedNets].filter((n) => netBuildPhase(n, proj) === 'power');
+  powerNets.sort((a, b) => Number(isGndNet(b)) - Number(isGndNet(a)));
 
   const prepSteps = [
-    'Unplug the USB cable and keep any battery disconnected (or switch OFF). Never move wires while power is connected.',
+    'Unplug the USB cable. Disconnect the battery. Set the switch to OFF. Never move wires with power on.',
     'Work on a dry, non-metal desk so bare pins underneath boards cannot short together.',
     'Read the printed pin labels on each board (for example, GPIO4 vs D4 are often different pins). Never count holes to find a pin.',
   ];
 
-  const autoGroundSteps = explicitGroundNets.length ? [] : buildGroundSteps(proj);
+  const autoGroundSteps = buildGroundSteps(proj, fallbackGroundNets);
   const projectChecks = warningsOfProject(proj)
     .filter((w) => w.sev !== 'ok')
     .map((w) => ({
