@@ -2094,10 +2094,10 @@ def set_project_nets(db_path: Path, project_id: str, nets: list[dict[str, Any]])
             proj = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
             if not proj:
                 return None
-            prev_wired = {
-                r["id"]: bool(r["is_wired"])
-                for r in conn.execute("SELECT id, is_wired FROM project_nets WHERE project_id = ?", (project_id,)).fetchall()
+            previous = {
+                r["id"]: r for r in conn.execute("SELECT * FROM project_nets WHERE project_id = ?", (project_id,))
             }
+            changed = False
             conn.execute("DELETE FROM project_nets WHERE project_id = ?", (project_id,))
             used_ids = {
                 r["id"]
@@ -2126,12 +2126,15 @@ def set_project_nets(db_path: Path, project_id: str, nets: list[dict[str, Any]])
                 if not net_id or net_id in used_ids:
                     net_id = uuid.uuid4().hex
                 used_ids.add(net_id)
-                if "wired" in net:
-                    wired = bool(net.get("wired"))
-                elif "is_wired" in net:
-                    wired = bool(net.get("is_wired"))
-                else:
-                    wired = prev_wired.get(net_id, False)
+                chain = bool(net.get("chain") or net.get("is_chain"))
+                wake = bool(net.get("wake") or net.get("is_wake"))
+                old = previous.pop(net_id, None)
+                same = old is not None and (
+                    old["kind"], old["rail"], old["is_chain"], old["is_wake"], _json_list(old["connections"])
+                ) == (kind, rail, chain, wake, conns)
+                changed |= not same
+                # A full project payload may still contain the old tick.
+                wired = (old is None or same) and bool(net.get("wired", net.get("is_wired", old and old["is_wired"])))
                 conn.execute(
                     """
                     INSERT INTO project_nets (
@@ -2144,8 +2147,8 @@ def set_project_nets(db_path: Path, project_id: str, nets: list[dict[str, Any]])
                         name,
                         kind,
                         rail,
-                        1 if bool(net.get("chain") or net.get("is_chain")) else 0,
-                        1 if bool(net.get("wake") or net.get("is_wake")) else 0,
+                        int(chain),
+                        int(wake),
                         1 if wired else 0,
                         json.dumps(conns),
                         idx,
@@ -2153,6 +2156,8 @@ def set_project_nets(db_path: Path, project_id: str, nets: list[dict[str, Any]])
                         now,
                     ),
                 )
+            if changed or previous:
+                conn.execute("UPDATE project_checks SET is_done = 0, updated_at = ? WHERE project_id = ?", (now, project_id))
             conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
             row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             return _hydrate_project(conn, row)
@@ -2202,9 +2207,8 @@ def set_project_checks(db_path: Path, project_id: str, checks: list[dict[str, An
             proj = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
             if not proj:
                 return None
-            prev_done = {
-                r["id"]: bool(r["is_done"])
-                for r in conn.execute("SELECT id, is_done FROM project_checks WHERE project_id = ?", (project_id,)).fetchall()
+            previous = {
+                r["id"]: r for r in conn.execute("SELECT * FROM project_checks WHERE project_id = ?", (project_id,))
             }
             conn.execute("DELETE FROM project_checks WHERE project_id = ?", (project_id,))
             used_ids = {
@@ -2224,7 +2228,16 @@ def set_project_checks(db_path: Path, project_id: str, checks: list[dict[str, An
                 if not chk_id or chk_id in used_ids:
                     chk_id = uuid.uuid4().hex
                 used_ids.add(chk_id)
-                done = bool(chk.get("is_done")) if "is_done" in chk else prev_done.get(chk_id, False)
+                fields = (
+                    sev, title, str(chk.get("body") or "").strip()[:1000],
+                    json.dumps(_normalize_string_list(chk.get("node_refs"))),
+                    json.dumps(_normalize_string_list(chk.get("net_ids"))),
+                    json.dumps(normalize_covers(chk.get("covers"))),
+                )
+                old = previous.get(chk_id)
+                keys = ("severity", "title", "body", "node_refs", "net_ids", "covers")
+                same = old is not None and tuple(old[key] for key in keys) == fields
+                done = (old is None or same) and bool(chk.get("is_done", old and old["is_done"]))
                 conn.execute(
                     """
                     INSERT INTO project_checks (
@@ -2234,12 +2247,7 @@ def set_project_checks(db_path: Path, project_id: str, checks: list[dict[str, An
                     (
                         chk_id,
                         project_id,
-                        sev,
-                        title,
-                        str(chk.get("body") or "").strip()[:1000],
-                        json.dumps(_normalize_string_list(chk.get("node_refs"))),
-                        json.dumps(_normalize_string_list(chk.get("net_ids"))),
-                        json.dumps(normalize_covers(chk.get("covers"))),
+                        *fields,
                         1 if done else 0,
                         idx,
                         now,
