@@ -2,6 +2,7 @@
 // Runs statement-by-statement (no eval/new Function) so Play, Pause, Step, delay/sleep,
 // live pin states, interactive bench widgets, and Serial Monitor all work cleanly.
 
+import { physicalNets } from './circuit.js';
 import { boardSpec, normalizeBoardPin, POWER_PIN_NAMES } from './board-spec.js';
 
 const POWER_PINS = POWER_PIN_NAMES;
@@ -61,7 +62,7 @@ export function buildSimTopology(proj) {
   const pinToNet = new Map(); // canonicalPin -> { netId, netName, kind, nodes: [ref] }
   const nodeWidgets = new Map(); // ref -> { ref, name, kind, color, pins: [canonicalPin], netIds: [netId], i2c }
 
-  for (const net of proj?.nets || []) {
+  for (const net of physicalNets(proj?.nets || [])) {
     const conns = net.conns || [];
     const mcuPins = [];
     const otherRefs = [];

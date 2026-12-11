@@ -722,6 +722,14 @@ async function runProfileSuite(cdp, profile, errors) {
       ], `[${profile.name}] mini breadboard wire steps`);
       await assertNoHorizontalOverflow(cdp, `${profile.name}/breadboard mini`);
       await assertNoSqueezedText(cdp, `${profile.name}/breadboard mini`, '.bb-wrap');
+      // A path through two pins on one part must break between them.
+      await mcp('set_project_wiring', { project_id: proj.id, nets: [
+        { name: 'Path', kind: 'sig', chain: true, conns: [['U1', 'D4'], ['D1', 'A'], ['D1', 'K'], ['C1', 'GND']] },
+      ] });
+      await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/breadboard`, '.bb-svg');
+      const path = await cdp.evaluate(`return [...document.querySelectorAll('.bb-list')[1].children].map(li => li.textContent);`);
+      assert.equal(path.length, 2, `[${profile.name}] no jumper across a part: ${path}`);
+      assert.ok(path.every(line => line.includes('(Path)')));
     } finally {
       await fetch(`${BASE_URL}/api/projects/${proj.id}`, { method: 'DELETE' });
       for (const id of [mini.id, clock.id]) await fetch(`${BASE_URL}/api/parts/${id}`, { method: 'DELETE' });

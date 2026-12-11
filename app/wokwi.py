@@ -15,6 +15,7 @@ import zipfile
 from typing import Any
 
 from app.boards import BoardSpec, board_spec, item_facts
+from app.circuit import conductors
 from app.part_facts import part_kind
 from app.project_code import (
     CODE_LANGUAGES,
@@ -289,13 +290,11 @@ def export_wokwi_project(
     seen_conns: set[tuple[str, str]] = set()
     grounded_refs: set[str] = set()
 
-    for net in project.get("nets") or []:
+    for net, group in ((net, group) for net in project.get("nets") or [] for group in conductors(net)):
         kind = str(net.get("kind") or "sig")
         color = NET_COLORS.get(kind, "green")
         endpoints: list[tuple[str, list[str]]] = []
-        for pair in net.get("conns") or []:
-            if not isinstance(pair, (list, tuple)) or len(pair) < 2:
-                continue
+        for pair in group:
             ref, pin_raw = str(pair[0]), str(pair[1] or "")
             if ref not in ref_to_wokwi_id:
                 continue

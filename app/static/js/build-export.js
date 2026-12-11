@@ -33,14 +33,14 @@ function appendMarkdownNets(lines, proj, nets, startNum) {
     const desc = describeWireStep(proj, n);
     const mark = n.wired ? 'x' : ' ';
     const kind = kindLabelOfNet(n);
-    const stopText = desc.stops
+    const stopText = desc.wires.map((wire) => wire
       .map((s) => {
         const pinPart = s.pin ? ` \`${s.pin}\`` : '';
         const binPart = s.bin ? ` _(bin ${s.bin})_` : '';
         const missPart = s.missing ? ' **(missing part)**' : '';
         return `**${s.name}**${pinPart}${binPart}${missPart}`;
       })
-      .join(' → ');
+      .join(' → ')).join(' / New wire: ');
     lines.push(`${num}. [${mark}] **${n.name}** (${kind}) — ${stopText}`);
     lines.push(`   - *Action:* ${desc.action}`);
     for (const t of desc.tips) {
@@ -227,10 +227,10 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
       const col = pal[kind] || pal.sig;
       const wired = Boolean(n.wired);
       const kindLbl = kindLabelOfNet(n);
-      const stopStr = desc.stops
+      const stopStr = desc.wires.map((wire) => wire
         .map((s) => `${s.name}${s.pin ? ` [${s.pin}]` : ''}${s.bin ? ` (bin ${s.bin})` : ''}${s.missing ? ' [MISSING]' : ''}`)
-        .join('  →  ');
-      const connLines = wrapLines(stopStr, maxCharsConn, 2);
+        .join('  →  ')).join(' / New wire: ');
+      const connLines = wrapLines(stopStr, maxCharsConn, Infinity);
 
       // Combine wire warnings and high-priority (danger/check) beginner tips
       const alerts = [

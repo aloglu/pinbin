@@ -71,6 +71,11 @@ class WireTests(unittest.TestCase):
         self.assertEqual(wires(b), {("mcu:4", "d1:A"), ("mcu:GND.1", "d1:C")})
         self.assertFalse(any("GND wire(s)" in w for w in b["warnings"]))
 
+    def test_chain_keeps_the_two_sides_of_a_resistor_apart(self) -> None:
+        parts = [mcu(uno_facts()), periph("R", "resistor"), periph("L", "led")]
+        net = {"kind": "sig", "chain": True, "conns": [["mcu", "D2"], ["R", "1"], ["R", "2"], ["L", "A"]]}
+        self.assertEqual(wires(export(parts, [net])), {("mcu:2", "R:1"), ("R:2", "L:A"), ("L:C", "mcu:GND.1")})
+
     def test_missing_ground_is_added_with_a_note(self) -> None:
         b = export([mcu(esp32_devkit_facts()), periph("d1", "led")], [{"name": "LED", "kind": "sig", "conns": [["mcu", "GPIO4"], ["d1", "A"]]}])
         self.assertIn(("d1:C", "mcu:GND.1"), wires(b))

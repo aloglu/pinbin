@@ -546,6 +546,33 @@ test('which connections go to a + rail: supply voltages only, never battery or g
   assert.deepEqual(mini.buses, []);
 });
 
+test('a switch or resistor in a chain has two independent wires, even on a board with rails', () => {
+  for (const kind of ['switch', 'resistor']) {
+    const part = { ref: 'X', facts: { kind, pins: ['A', 'B'].map(label => ({ label, kind: 'io' })) } };
+    const net = { id: 's', kind: 'bat', chain: true, conns: [['cell', '+'], ['X', 'A'], ['X', 'B'], ['load', 'in']] };
+    for (const size of [MINI, FULL]) {
+      const lay = layoutBreadboard([part], [net], size);
+      assert.equal(lay.ok, true);
+      assert.equal(lay.wires.length, 2);
+      const [a, b] = lay.wires;
+      assert.deepEqual(a.from, { off: 'cell', pin: '+' });
+      assert.deepEqual(b.to, { off: 'load', pin: 'in' });
+      assert.notEqual(a.net, b.net);
+      assert.equal(a.to.row, lay.holes[0].row);
+      assert.equal(b.from.row, lay.holes[1].row);
+      assert.notEqual(a.to.row, b.from.row);
+      const bridge = { net: a.net, from: a.to, to: b.from };
+      assert.ok(verifyLayout({ ...lay, wires: [bridge] }).some(p => p.code === 'mixed_strip'));
+      const broken = layoutBreadboard([part], [{ ...net, conns: net.conns.slice(1) }], size);
+      assert.equal(broken.ok, false);
+      assert.deepEqual(broken.wires, []);
+      const rail = layoutBreadboard([part], [{ ...net, kind: 'v33' }], size);
+      assert.equal(rail.wires.length, 2);
+      assert.ok(rail.wires.every(w => !w.to.rail && !w.from.rail));
+    }
+  }
+});
+
 if (failures) {
   console.error(`✗ ${failures} breadboard test(s) failed`);
   process.exit(1);

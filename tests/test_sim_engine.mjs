@@ -358,3 +358,9 @@ time.sleep_ms(50)
   assert.equal(w.find((x) => x.ref === 'b').kind, 'button', 'kind: button must become a button');
   console.log('✓ Simulator control from part kind test passed');
 }
+
+// An open switch in a chain must not make the display a direct board connection.
+const chained = buildSimTopology({ ...esp32Project, nets: [
+  { id: 's', chain: true, conns: [['mcu', 'GPIO13'], ['btn1', '1'], ['btn1', '2'], ['led1', 'A']] },
+] });
+assert.deepEqual(chained.pinToNet.get('GPIO13').nodes, ['btn1']);

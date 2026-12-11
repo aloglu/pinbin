@@ -243,7 +243,7 @@ function wireKindBadge(net) {
 
 function netEndpointsSummary(proj, net) {
   const desc = describeWireStep(proj, net);
-  return desc.stops.map((s) => (s.pin ? `${s.name} (${s.pin})` : s.name)).join(' → ');
+  return desc.wires.map((wire) => wire.map((s) => (s.pin ? `${s.name} (${s.pin})` : s.name)).join(' → ')).join(' / New wire: ');
 }
 
 function renderBuildHeaderInner(proj, guide, b, activePhase) {
@@ -393,7 +393,7 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
       </div>`
     : '';
 
-  const stopsHtml = curDesc.stops
+  const stopsHtml = curDesc.wires.map((wire) => wire
     .map((s) => {
       const bin = s.bin ? `<span class="faint mono">bin ${esc(s.bin)}</span>` : '';
       const missBadge = s.missing ? '<span class="tag bstop-miss">missing part</span>' : '';
@@ -402,7 +402,7 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
         ${s.pin ? `<span class="bstop-pin mono">${esc(s.pin)}</span>` : '<span class="faint mono">—</span>'}
       </div>`;
     })
-    .join('');
+    .join('')).join('<b>New wire</b>');
 
   const warnsHtml =
     ws.length || curDesc.tips.length

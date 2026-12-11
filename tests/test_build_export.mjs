@@ -200,10 +200,13 @@ const xiaoSafeProj = {
     { ref: 'btn', role: 'periph', name: '6x6 Push Button', label: 'Wake Button', electrical_facts: { kind: 'button', hazards: [], logic: 'v33' } },
   ],
   nets: [
-    { id: 'n_bat', name: 'Battery', kind: 'bat', conns: [['bat', '+'], ['sw', 'COM'], ['sw', 'NO'], ['mcu', 'BAT+']] },
+    { id: 'n_bat', name: 'Battery', kind: 'bat', chain: true, conns: [['bat', '+'], ['sw', 'COM'], ['sw', 'NO'], ['mcu', 'BAT+']] },
     { id: 'n_btn', name: 'Wake', kind: 'sig', wake: true, conns: [['mcu', 'D1'], ['btn', 'OUT']] },
   ],
 };
+const pathStep = describeWireStep(xiaoSafeProj, xiaoSafeProj.nets[0]);
+assert.deepEqual(pathStep.wires.map(wire => wire.map(s => s.pin)), [['+', 'COM'], ['NO', 'BAT+']]);
+assert.ok(buildStepsMarkdown(xiaoSafeProj).includes('New wire: **Power Switch**'));
 const xiaoRules = runProjectRules(xiaoSafeProj);
 // Without the battery's datasheet maximum, 0.76C is NOT reported as safe: the user is told to check.
 assert.ok(

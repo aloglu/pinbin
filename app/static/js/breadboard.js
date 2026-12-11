@@ -17,6 +17,8 @@
 // header_spacing (distance between the two pin rows, in holes), and the breadboard size (bb_rows, bb_rails of the
 // project's breadboard). Pinbin never guesses these.
 
+import { physicalNets } from './circuit.js';
+
 export const COLS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
 const POS = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 7, g: 8, h: 9, i: 10, j: 11 };
 // Used only when the project has no breadboard with a known size; the view tells the user so.
@@ -97,6 +99,7 @@ function classify(item) {
  * Returns { ok, rows, parts, wires, problems }.
  */
 export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.rows, rails = DEFAULT_BOARD.rails } = {}) {
+  nets = physicalNets(nets || []);
   const railSet = RAILS[rails] || RAILS[DEFAULT_BOARD.rails];
   const problems = [];
   const parts = [];
@@ -195,10 +198,10 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
   // with the most ends (the common ground). Every other ground net keeps its own wires, so it stays apart.
   // Without rails, each power and ground net gets a bus strip in a free row.
   const railOf = {};
-  const keyOf = (n) => n.id ?? n.name;
+  const keyOf = (n) => n.section ? JSON.stringify([n.id ?? n.name, n.section]) : n.id ?? n.name;
   const isPower = (n) => n.kind === 'v33' || n.kind === 'v5' || (n.kind !== 'gnd' && n.kind !== 'bat' && Number(n.rail) > 0);
-  const powerNets = (nets || []).filter(isPower);
-  const gndNets = (nets || []).filter((n) => n.kind === 'gnd');
+  const powerNets = (nets || []).filter((n) => !n.section && isPower(n));
+  const gndNets = (nets || []).filter((n) => !n.section && n.kind === 'gnd');
   powerNets.forEach((n, i) => {
     if (i < railSet.plus.length) railOf[keyOf(n)] = railSet.plus[i];
   });
@@ -283,6 +286,7 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
   let gndRails = 0;
   for (const n of nets || []) {
     const conns = (n.conns || []).filter((c) => Array.isArray(c) && c.length >= 2 && c[1]);
+    if (n.section && conns.length < 2) problems.push({ code: 'open_chain', detail: n.name });
     const key = keyOf(n);
     const rail = railOf[key];
     if (rail) {
@@ -323,7 +327,7 @@ export function layoutBreadboard(items, nets, { rows: maxRow = DEFAULT_BOARD.row
   return { ok: blocking.length === 0, ...result, wires: blocking.length ? [] : wires };
 }
 
-const BLOCKING = new Set(['shared_strip', 'strip_full', 'hole_twice', 'under_board', 'off_board', 'mixed_strip', 'no_bus_room', 'no_rail']);
+const BLOCKING = new Set(['open_chain', 'shared_strip', 'strip_full', 'hole_twice', 'under_board', 'off_board', 'mixed_strip', 'no_bus_room', 'no_rail']);
 
 /**
  * Safety check of a finished layout, independent of how it was made:

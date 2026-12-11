@@ -282,7 +282,7 @@ function layoutProject(proj, { showGnd = true } = {}) {
   // Partition nets
   const validNets = allNets.filter((n) => Array.isArray(n.conns) && n.conns.length > 1);
   const gndNets = validNets.filter((n) => isGndNet(n));
-  const railNets = validNets.filter((n) => !isGndNet(n) && n.rail && n.conns.some(([r]) => r === mcuRef));
+  const railNets = validNets.filter((n) => !isGndNet(n) && n.kind !== 'bat' && n.rail && n.conns.some(([r]) => r === mcuRef));
   const sigNets = validNets.filter((n) => !isGndNet(n) && !n.rail && n.kind !== 'bat' && n.conns.some(([r]) => r === mcuRef));
   const sideNets = validNets.filter((n) => !isGndNet(n) && !n.rail && n.kind !== 'bat' && !n.conns.some(([r]) => r === mcuRef));
   const batNets = validNets.filter((n) => !isGndNet(n) && n.kind === 'bat');

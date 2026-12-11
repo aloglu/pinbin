@@ -1104,7 +1104,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
                                 "name": {"type": "string"},
                                 "kind": {"type": "string", "enum": list(NET_KINDS)},
                                 "rail": {"type": ["number", "null"]},
-                                "chain": {"type": "boolean"},
+                                "chain": {"type": "boolean", "description": "Set true for a path through a part. List both pins of that part in order. Never add a wire between those pins. Prefer separate wires on each side."},
                                 "wake": {"type": "boolean"},
                                 "conns": {
                                     "type": "array",

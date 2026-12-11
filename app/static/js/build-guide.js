@@ -1,6 +1,7 @@
 // Shared 6-phase beginner-safe physical build guide engine.
 // Used by the Wiring Map (GND overlay), Build workbench (project-build.js), and all
 // build exports (build-export.js: PNG, PDF, Markdown) so guidance never drifts.
+import { conductors } from './circuit.js';
 import { plainWarningText } from './state.js';
 import { resolveProjectItem, warningsOfProject } from './rules.js';
 import {
@@ -214,7 +215,12 @@ export function describeWireStep(proj, net) {
     });
   }
 
-  return { phase, action, stops, tips };
+  let index = 0;
+  const wires = conductors(net).map((group) => group.map(() => stops[index++]));
+  if (wires.length > 1) {
+    tips.push({ sev: 'check', text: 'Use a separate wire for each group. Do not join the two pins of the same part with a wire.' });
+  }
+  return { phase, action, stops, wires, tips };
 }
 
 /**
