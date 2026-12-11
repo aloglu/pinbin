@@ -343,7 +343,7 @@ test('full guide: phases, fallback ground and checks', () => {
   assert.equal(g.prepSteps.length, 3);
   assert.ok(g.prepSteps[0].startsWith('Unplug the USB cable'));
   const c1 = g.projectChecks.find((c) => c.id === 'c1');
-  assert.deepEqual(c1, { id: 'c1', src: 'assistant', sev: 'check', done: true, text: '<b>Done</b>' }); // the assistant's text stays plain text
+  assert.deepEqual(c1, { id: 'c1', src: 'assistant', sev: 'check', done: true, text: '<b>Done</b>', detail: 'x' }); // the assistant's text stays plain text
   assert.ok(!g.projectChecks.some((c) => c.id === 'c2'));
   assert.ok(g.projectChecks.some((c) => c.src === 'rule' && c.done === false));
   p.nets.push({ id: 'g', kind: 'gnd', conns: [['U1', 'GND'], ['M', 'G']] });

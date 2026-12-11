@@ -680,7 +680,14 @@ export function buildSafeGuide(proj) {
       sev: w.sev,
       done: w.src === 'assistant' && Boolean(w.is_done),
       text: plainWarningText(w.t),
+      detail: plainWarningText(w.b),
     }));
+  // Unresolved dangers cannot be acknowledged by ticking the whole phase.
+  const blocked = projectChecks.some(c => !c.done && (c.sev === 'danger' || c.src === 'assistant' ||
+    c.id.startsWith('r-circuit-') || c.id.startsWith('r-unverified-') || c.id.startsWith('r-lipo-') ||
+    c.id.startsWith('r-board-pins-') || c.id === 'r-parts-unclassified'));
+  const powerStop = !orderedNets.length ? 'Keep power off. Add and check the wires first.' :
+    blocked ? 'Keep power off. Resolve the open safety checks in Phase 5 first.' : '';
   const reminders = buildOutOfScopeReminders(proj);
   const solder = buildSolderSection(proj);
   const pads = buildPadSection(proj);
@@ -699,6 +706,7 @@ export function buildSafeGuide(proj) {
     signalNets,
     railNets,
     projectChecks,
+    powerStop,
     reminders,
     powerNets,
   };

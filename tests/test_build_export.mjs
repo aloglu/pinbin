@@ -206,7 +206,7 @@ const xiaoSafeProj = {
 };
 const pathStep = describeWireStep(xiaoSafeProj, xiaoSafeProj.nets[0]);
 assert.deepEqual(pathStep.wires.map(wire => wire.map(s => s.pin)), [['+', 'COM'], ['NO', 'BAT+']]);
-assert.ok(buildStepsMarkdown(xiaoSafeProj).includes('New wire: **Power Switch**'));
+assert.ok(buildStepsMarkdown(xiaoSafeProj).includes('STOP. Keep power off'));
 const xiaoRules = runProjectRules(xiaoSafeProj);
 // Without the battery's datasheet maximum, 0.76C is NOT reported as safe: the user is told to check.
 assert.ok(
@@ -216,6 +216,7 @@ assert.ok(
 const withMax = JSON.parse(JSON.stringify(xiaoSafeProj));
 withMax.items[1].electrical_facts.max_charge_ma = 500; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'ok'), 'With max_charge_ma >= charge current: ok');
+assert.ok(buildStepsMarkdown(withMax).includes('New wire: **Power Switch**'));
 withMax.items[1].electrical_facts.max_charge_ma = 250; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'danger'), 'Above max_charge_ma: danger');
 assert.ok(xiaoRules.some((r) => r.id === 'r-lipo-pcm' && r.sev === 'ok'), 'Protected battery should pass PCM rule');
@@ -267,7 +268,8 @@ const idx5 = md.indexOf('## 5. Before You Power On (Safety & Physical Checks)');
 const idx6 = md.indexOf('## 6. Connect Power / Battery LAST');
 assert.ok(idx1 >= 0 && idx1 < idx2 && idx2 < idx3 && idx3 < idx4 && idx4 < idx5 && idx5 < idx6, 'All 6 safe phases must appear in order');
 assert.ok(md.includes('[x] **3.3V power**'), 'Wired step should use [x]');
-assert.ok(md.indexOf('**Battery power**') > idx6, 'Battery step must appear ONLY in Phase 6 (LAST)');
+assert.ok(md.indexOf('STOP. Keep power off') > idx6);
+assert.ok(!md.includes('**Battery power**') && !md.includes('Upload your program'));
 assert.ok(md.includes('_(bin A1)_') && md.includes('_(bin B2)_'), 'Markdown should include bin locations');
 console.log('✓ 6-phase Safe Build Markdown export test passed');
 
@@ -293,6 +295,7 @@ assert.ok(sec.height > 400, 'SVG 6-phase build guide should have positive height
 assert.ok(sec.svg.includes('1. Before you start (Power OFF)'));
 assert.ok(sec.svg.includes('2. Ground (GND) connections'));
 assert.ok(sec.svg.includes('6. Connect power / battery LAST'));
+assert.ok(sec.svg.includes('Keep power off.') && !sec.svg.split('6. Connect power / battery LAST').at(-1).includes('Battery power'));
 console.log('✓ 6-phase Safe Build SVG section test passed');
 
 // 5. Multi-page PDF encoder test (Page 1 landscape + Page 2 portrait)

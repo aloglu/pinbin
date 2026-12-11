@@ -155,13 +155,14 @@ function phaseStatus(proj, guide, b, phaseKey) {
     const openIssues = guide.projectChecks.filter((c) => !c.done);
     const hasDanger = openIssues.some((c) => c.sev === 'danger');
     return {
-      done: Boolean(b.checksDone),
+      done: Boolean(b.checksDone) && !guide.powerStop,
       empty: false,
-      warn: !b.checksDone && hasDanger,
-      badge: !b.checksDone && openIssues.length ? `${openIssues.length}` : '',
+      warn: hasDanger,
+      badge: (!b.checksDone || guide.powerStop) && openIssues.length ? `${openIssues.length}` : '',
     };
   }
   if (phaseKey === 'power') {
+    if (guide.powerStop || firstIncompleteBefore(proj, guide, b, 'power')) return { done: false, empty: false, badge: '' };
     if (guide.powerNets.length) {
       const t = guide.powerNets.length;
       const d = guide.powerNets.filter((n) => isNetWiredInProject(proj, n)).length;
@@ -579,6 +580,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
   const st = phaseStatus(proj, guide, b, activePhase);
   const guardHtml = renderIncompleteGuard(proj, guide, b, activePhase);
 
+  const locked = activePhase === 'power' && (guardHtml || guide.powerStop);
   let bodyHtml = '';
   if (activePhase === 'prep') {
     bodyHtml = `<ol class="bprep-cards">
@@ -636,7 +638,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
                         } aria-label="Mark check done">`
                       : `<span class="sev ${c.done ? 'done' : esc(c.sev)}">${sevGlyph(c.sev, c.done)}</span>`
                   }
-                  <span>${linkGlossaryTerms(esc(c.text))}</span>
+                  <span><b>${linkGlossaryTerms(esc(c.text))}</b>${c.detail ? `<br>${linkGlossaryTerms(esc(c.detail))}` : ''}</span>
                 </div>`;
               })
               .join('')}
@@ -661,7 +663,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
       </div>`;
 
     bodyHtml = `${guardHtml}${projectChecksHtml}${remindersHtml}${
-      guest
+      guide.powerStop ? `<p class="bstage-note">${esc(guide.powerStop)}</p>` : guest
         ? ''
         : `<label class="wire-check-row bstage-confirm">
             <input class="tick" type="checkbox" data-build-flag="${esc(proj.id)}|checksDone" ${
@@ -671,7 +673,9 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
           </label>`
     }`;
   } else if (activePhase === 'power') {
-    if (guide.powerNets.length) {
+    if (guardHtml || guide.powerStop) {
+      bodyHtml = guardHtml + (guide.powerStop ? `<p class="bstage-note">${esc(guide.powerStop)}</p>` : '');
+    } else if (guide.powerNets.length) {
       const cur = currentPhaseNet(proj, guide.powerNets, b);
       bodyHtml = `${guardHtml}${renderWirePhaseBody(proj, guide.powerNets, cur, 'power', b)}`;
     } else {
@@ -696,11 +700,11 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
     }
   }
 
-  if (activePhase === 'power') bodyHtml += renderUploadSection(guide);
+  if (activePhase === 'power' && !guardHtml && !guide.powerStop) bodyHtml += renderUploadSection(guide);
 
   // Primary footer action button
   let nextBtnHtml = '';
-  if (nextP) {
+  if (nextP && !(activePhase === 'checks' && guide.powerStop)) {
     const isNonWireConfirm = !guest && (activePhase === 'prep' || activePhase === 'checks');
     if (isNonWireConfirm && !st.done) {
       const ctaText =
@@ -715,7 +719,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
         proj.id
       )}|${nextP.key}">Phase ${nextP.num}: ${esc(nextP.short)} →</button>`;
     }
-  } else {
+  } else if (activePhase === 'power' && !guardHtml && !guide.powerStop) {
     nextBtnHtml = `<button type="button" class="btn${st.done ? ' ink' : ''}" data-view="code">Open Code tab →</button>`;
   }
 
@@ -724,8 +728,8 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
         <span class="bphase-badge">Phase ${p.num} of ${BUILD_PHASES.length}</span>
         ${st.done ? '<span class="tag bstep-tag">✓ Complete</span>' : ''}
       </div>
-      <h2>${esc(p.title)}</h2>
-      <p class="dim bstage-desc">${esc(p.desc)}</p>
+      <h2>${locked ? 'Keep power off' : esc(p.title)}</h2>
+      <p class="dim bstage-desc">${locked ? 'Leave USB power and the battery disconnected.' : esc(p.desc)}</p>
     </div>
     <div class="bstage-body">${bodyHtml}</div>
     <div class="bphase-foot">
@@ -875,6 +879,7 @@ export function advanceBuildPhase(pid, currentPhaseKey, renderFn, applyMapFocusF
   const proj = projectById(pid);
   if (!proj) return;
   const b = getBuildState(pid);
+  if (currentPhaseKey === 'checks' && buildSafeGuide(proj).powerStop) return;
   if (!isGuest()) {
     if (currentPhaseKey === 'prep') b.prepDone = true;
     else if (currentPhaseKey === 'checks') b.checksDone = true;
@@ -953,6 +958,10 @@ export function stepBuildWire(pid, delta, renderFn, applyMapFocusFn) {
 export function toggleBuildFlag(pid, flagKey, checked, renderFn, applyMapFocusFn) {
   if (isGuest()) return;
   const b = getBuildState(pid);
+  if (checked && ['checksDone', 'powerDone'].includes(flagKey)) {
+    const proj = projectById(pid);
+    if (!proj || buildSafeGuide(proj).powerStop) return;
+  }
   if (['prepDone', 'solderDone', 'padsDone', 'checksDone', 'powerDone'].includes(flagKey)) {
     b[flagKey] = Boolean(checked);
     if (!syncBuildStageInPlace(pid, applyMapFocusFn)) renderFn();

@@ -134,7 +134,7 @@ export function buildStepsMarkdown(proj) {
   for (const c of guide.projectChecks) {
     const mark = c.done ? 'x' : ' ';
     const tag = c.sev === 'danger' ? 'WARNING' : 'Check';
-    lines.push(`- [${mark}] **${tag}:** ${c.text}`);
+    lines.push(`- [${mark}] **${tag}:** ${c.text} ${c.detail}`);
   }
   for (const r of guide.reminders) {
     const tag = r.sev === 'danger' ? 'WARNING' : r.sev === 'check' ? 'Check' : 'Note';
@@ -145,12 +145,14 @@ export function buildStepsMarkdown(proj) {
   // Phase 6: Connect Power / Battery LAST
   lines.push('## 6. Connect Power / Battery LAST');
   lines.push('');
-  if (guide.powerNets.length) {
+  if (guide.powerStop) {
+    lines.push(`**STOP. ${guide.powerStop}**`);
+  } else if (guide.powerNets.length) {
     appendMarkdownNets(lines, proj, guide.powerNets, wireNum);
   } else {
     lines.push('- [ ] After you finish all checks in Step 5, plug the USB cable into the microcontroller to turn on power.');
   }
-  if (guide.upload.steps.length) {
+  if (!guide.powerStop && guide.upload.steps.length) {
     lines.push('');
     lines.push('## Upload your program');
     lines.push('');
@@ -200,7 +202,7 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
   const renderBulletCard = (items, borderCol = pal.line) => {
     const wrapped = items.map((it) => ({
       warn: Boolean(it.warn),
-      lines: wrapLines(it.text, maxCharsBox, 2),
+      lines: wrapLines(it.text, maxCharsBox, Infinity),
     }));
     const bodyH = wrapped.reduce((acc, w) => acc + w.lines.length * 15 + 5, 0);
     const cardH = rowPadY * 2 + Math.max(16, bodyH - 5);
@@ -348,14 +350,16 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
   // Phase 5: Pre-power safety & physical checks
   renderPhaseTitle('5. Before you power on (safety and physical checks)');
   const preItems = [
-    ...guide.projectChecks.map((c) => ({ text: c.text, warn: c.sev === 'danger' })),
+    ...guide.projectChecks.map((c) => ({ text: [c.text, c.detail].join(' '), warn: c.sev === 'danger' })),
     ...guide.reminders.map((r) => ({ text: `${r.title}: ${r.body}`, warn: r.sev === 'danger' })),
   ];
   renderBulletCard(preItems, preItems.some((i) => i.warn) ? pal.danger : pal.check);
 
   // Phase 6: Connect power / battery LAST
   renderPhaseTitle('6. Connect power / battery LAST');
-  if (guide.powerNets.length) {
+  if (guide.powerStop) {
+    renderBulletCard([{ text: guide.powerStop, warn: true }], pal.danger);
+  } else if (guide.powerNets.length) {
     renderNetCards(guide.powerNets);
   } else {
     renderBulletCard([
@@ -365,7 +369,7 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
       },
     ]);
   }
-  if (guide.upload.steps.length) {
+  if (!guide.powerStop && guide.upload.steps.length) {
     renderPhaseTitle('Upload your program');
     renderBulletCard(guide.upload.steps.map((text, i) => ({ text: `${i + 1}. ${text}`, warn: false })));
   }

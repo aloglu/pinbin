@@ -738,6 +738,16 @@ async function runProfileSuite(cdp, profile, errors) {
       ] });
       assert.equal(bad.verification_report.status, 'issues_found');
       assert.equal(bad.verification_report.draft, true);
+      await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/build`, '#build-workbench');
+      assert.ok(await cdp.evaluate(`
+        const phase = key => document.querySelector('.bpill[data-build-phase$="|' + key + '"]').click();
+        phase('checks');
+        const blocked = !document.querySelector('[data-build-advance], [data-build-flag$="|checksDone"]') &&
+          document.querySelector('.bstage').innerText.includes('short circuit');
+        phase('power');
+        return blocked && !document.querySelector('.bupload,.bpower-usb,[data-build-mark]') &&
+          document.querySelector('.bstage').innerText.includes('Keep power off');
+      `));
       await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/breadboard`, '.bb-warn');
       assert.ok(await cdp.evaluate(`return !document.querySelector('.bb-svg') && document.querySelector('.bb-warn').textContent.includes('Power and ground meet');`));
     } finally {
@@ -773,8 +783,7 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.equal(solder.steps, 8, `[${profile.name}] The soldering section must show all 8 steps`);
   assert.equal(solder.doneWithoutSolder, false, `[${profile.name}] Phase 1 must not be done before the headers are soldered`);
   assert.ok(solder.doneWithSolder, `[${profile.name}] Phase 1 must be done after both ticks`);
-  assert.ok(solder.upload.includes('Select "XIAO_ESP32C3" in Tools > Board.') && solder.upload.includes('Hold BOOT'),
-    `[${profile.name}] Phase 6 must show upload steps from the board data, got "${solder.upload.slice(0, 120)}"`);
+  assert.equal(solder.upload, '', `[${profile.name}] no USB upload instructions before wiring and inspection`);
 
   // 5. Check remaining core screens for zero overflow and touch input font sizes
   for (const [routePath, sel] of [
