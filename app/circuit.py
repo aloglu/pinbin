@@ -102,7 +102,7 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
         for key in sorted(connected):
             pin_type = pins[key].get("kind")
             if pin_type == "gnd" and len(grounds) > 1:
-                ground_peers.setdefault(key[0], set()).update(grounds)
+                ground_peers.setdefault(key[0], set()).update(grounds - {key[0]})
             if pin_type == "v33" and key[0] not in sources:
                 supplied.add(key[0])
             if pin_type == "pwr":
@@ -118,11 +118,11 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
                         report("battery_range", f"The battery voltage is outside the limits for {ref} {label}.",
                                f"Keep power off. This pin needs {allowed[0]} to {allowed[1]} V.", indices)
         names = ", ".join(f"{r} {p}" for r, p in sorted(connected))
-        if ("gnd" in kinds and (kinds & {"pwr", "v33"} or net_kinds & {"v33", "v5", "bat"} or voltages)
+        if ("gnd" in kinds and (kinds & {"pwr", "v33"} or "bat" in net_kinds or voltages)
                 or "gnd" in net_kinds and kinds & {"pwr", "v33"}):
             report("short", "Power and ground meet on the same path.",
                    f"Keep power off. Check these pins for a short circuit: {names}.", indices)
-        if len(voltages) > 1 or ("v33" in kinds and ("v5" in net_kinds or any(v > 3.3 for v in voltages | battery_limits))):
+        if len(voltages) > 1 or ("v33" in kinds and any(v > 3.3 for v in voltages | battery_limits)):
             report("supplies", "Different supply voltages meet on one wire.",
                    f"Keep power off. Check the supply at each pin: {names}.", indices)
         for ref in sorted(refs):
@@ -170,6 +170,15 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
             report("current_data", f"Check the total current on the 3.3 V supply from {board}.",
                    "Keep power off. Find the board limit and the current for each part in the data sheets.",
                    branches[board], "check")
+    for ref in sorted({key[0] for key in owners} - supplied):
+        facts = _facts(items[ref])
+        # Only check declared loads. A controller may receive power over USB.
+        if (facts.get("vin") and part_kind(items[ref]) not in {"battery", "mcu", "switch"}
+                and any(pin.get("kind") in {"pwr", "v33"} for pin in facts.get("pins") or [])):
+            indices = {i for key in owners if key[0] == ref for i in owners[key]}
+            report("missing_supply", f"Check the power input on {ref}.",
+                   "Keep power off. No wire reaches a supply pin on this part. Check the pin labels and the wire plan.",
+                   indices, "check")
     for ref in sorted(supplied):
         if ref in ground_peers and supply_peers.get(ref, set()) <= ground_peers[ref]:
             continue

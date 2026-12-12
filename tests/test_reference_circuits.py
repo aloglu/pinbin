@@ -88,6 +88,7 @@ def test_wire_type_alone_still_carries_a_voltage():
 
 def test_incomplete_supply_data_needs_review():
     project = sample(connection("feed", "sig", "U/+5V", "A/VS"))
+    project["nets"][0]["conns"].remove(["T", "GND"])
     # "pwr" does not specify a voltage. Do not guess from the pin name.
     issue, = circuit_findings(project)
     assert issue["code"] == "supply_data" and issue["severity"] == "check"
@@ -144,6 +145,7 @@ def test_current_budget_is_shared_across_branches():
     }
     assert issue["title"] in " ".join(_audit_project_wiring(project)["errors"])
     project["nets"].pop()
+    project["nets"][0]["conns"].remove(["Z", "GND"])
     assert not circuit_findings(project)
     project["nets"].append(connection("repeat", "sig", "Y/VIN", "X/VIN"))
     assert not circuit_findings(project)
@@ -191,6 +193,7 @@ def test_known_overload_survives_unknown_load_and_separate_supplies_stay_separat
 def test_typed_supply_on_sensor_still_needs_a_return():
     project = displays()
     project["nets"].pop()
+    project["nets"][0]["conns"].remove(["Z", "GND"])
     project["items"][1]["electrical_facts"]["pins"][0]["kind"] = "v33"
     project["nets"][0]["conns"].remove(["X", "GND"])
     issue, = circuit_findings(project)
@@ -219,3 +222,15 @@ def test_mcp_and_saved_project_agree_on_the_overload(tmp_path):
         assert issue["code"] == "current_limit" and issue["severity"] == "danger"
         assert issue["title"] in " ".join(report["errors"])
         assert set(issue["net_ids"]) == {n["id"] for n in saved["nets"] if n["kind"] != "gnd"}
+
+def test_ground_alone_does_not_power_a_sensor_but_spares_need_no_wires():
+    project = sample(connection("low", "v33", "U/+3V3", "A/VS"))
+    issue, = circuit_findings(project)
+    assert issue == {
+        "code": "missing_supply", "severity": "check", "node_refs": ["A", "T", "U"],
+        "net_ids": ["return"], "title": "Check the power input on T.",
+        "body": "Keep power off. No wire reaches a supply pin on this part. Check the pin labels and the wire plan.",
+    }
+    assert issue["body"] in " ".join(_audit_project_wiring(project)["warnings"])
+    project["nets"][0]["conns"].remove(["T", "GND"])
+    assert not circuit_findings(project)

@@ -124,7 +124,8 @@ def test_input_limits_only_apply_to_power_inputs_and_return_needs_a_peer():
     for kind in ("mcu", "battery", "switch", "module"):
         device = part("X", kind, {"label": "V", "kind": "pwr"}, {"label": "D", "kind": "io"})
         device["electrical_facts"]["vin"] = [2, 4]
-        assert not circuit_findings({"items": [device, switch], "nets": [wire("n", "X.D", "S.in", rail=5)]})
+        signal_only = circuit_findings({"items": [device, switch], "nets": [wire("n", "X.D", "S.in", rail=5)]})
+        assert [f["code"] for f in signal_only] == (["missing_supply"] if kind == "module" else [])
         hits = circuit_findings({"items": [device, switch], "nets": [wire("n", "X.V", "S.in", rail=5)]})
         if kind == "module":
             issue, = hits
@@ -180,3 +181,53 @@ def test_trace_battery_voltage_across_wires_without_trusting_the_wire_type():
     issue = circuit_findings({"items": [source, cell], "nets": [conflict]})[0]
     assert issue["title"] == "Two batteries share a positive wire."
     assert issue["body"] == "Keep the batteries disconnected. Ask for a review of the battery connections."
+
+
+def test_current_compare_at_one_storage_increment():
+    # Synthetic boundary values exercise the storage precision, not product ratings.
+    from tests.test_reference_circuits import displays
+
+    project = displays()
+    project["items"][3]["electrical_facts"]["ma"] = 10
+    assert not circuit_findings(project)
+    project["items"][3]["electrical_facts"]["ma"] = 10.01
+    issue, = circuit_findings(project)
+    assert issue["code"] == "current_limit" and "50.01 mA" in issue["title"]
+
+
+def test_empty_branch_does_not_hide_another_board_or_a_missing_return():
+    from tests.test_reference_circuits import displays
+
+    project = displays()
+    spare = part("A", "mcu", {"label": "V", "kind": "v33"})
+    project["items"].extend([spare, switch])
+    project["nets"].append(wire("idle", "A.V", "S.in"))
+    project["nets"][0]["conns"].remove(["Z", "GND"])
+    assert [r["code"] for r in circuit_findings(project)] == ["current_limit", "return"]
+
+
+def test_low_voltage_pin_is_counted_for_current_and_voltage():
+    from tests.test_reference_circuits import displays
+
+    project = displays()
+    facts = project["items"][1]["electrical_facts"]
+    facts["pins"][0]["kind"] = "v33"
+    assert [r["code"] for r in circuit_findings(project)] == ["current_limit"]
+    del facts["vin"]
+    assert [r["code"] for r in circuit_findings(project)] == ["supply_data", "current_limit"]
+
+
+def test_missing_supply_requires_a_declared_input_and_highlights_all_related_wires():
+    for supply in ("v33", "pwr", "io"):
+        device = part("X", "module", {"label": "V", "kind": supply}, {"label": "G", "kind": "gnd"})
+        project = {"items": [device, switch], "nets": [
+            wire("unrelated", "S.in"), wire("one", "X.G", "S.in"), wire("two", "X.G", "S.in"),
+        ]}
+        assert [r["code"] for r in circuit_findings(project)] == ["open_wire"]
+        device["electrical_facts"]["vin"] = [2, 4]
+        issues = circuit_findings(project)[1:]
+        if supply == "io":
+            assert not issues
+        else:
+            issue, = issues
+            assert issue["code"] == "missing_supply" and issue["net_ids"] == ["one", "two"]
