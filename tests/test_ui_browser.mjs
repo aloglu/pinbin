@@ -490,6 +490,30 @@ async function runProfileSuite(cdp, profile, errors) {
     phase('prep');
     return blocked;
   `), `[${profile.name}] do not confirm an inspection before prep and wiring`);
+  // Render the last phase with and without a known USB connector. Keep the fixture local to this tab.
+  assert.ok(await cdp.evaluate(`
+    const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
+    const { getBuildState, renderProjectBuildView } = await import(new URL('views/project-build.js', script.src));
+    const board = { ref: 'U', role: 'mcu', name: 'Test controller',
+      source_check: { read: true, facts: { pins: 'found' } },
+      electrical_facts: { kind: 'mcu', hazards: [], sources: ['https://example.test/board'],
+        pins: [{ label: 'GND', kind: 'gnd', side: 'L' }] } };
+    const part = { ref: 'L', name: 'Test light', electrical_facts: { kind: 'led', hazards: [],
+      pins: [{ label: 'K', kind: 'gnd' }] } };
+    const p = { id: 'phase-test', name: 'Phase test', items: [board, part], checks: [],
+      nets: [{ id: 'g', kind: 'gnd', wired: true, conns: [['U', 'GND'], ['L', 'K']] }] };
+    const b = getBuildState(p.id);
+    Object.assign(b, { phase: 'power', prepDone: true });
+    const draw = () => renderProjectBuildView(p, () => '');
+    const blocked = draw();
+    board.electrical_facts.usb = 'top';
+    draw();
+    b.checksDone = true;
+    const allowed = draw();
+    return blocked.includes('Pinbin cannot identify the power connection') && !blocked.includes('bpower-usb')
+      && allowed.includes('Connect USB only if the board accepts USB power') && allowed.includes('bpower-usb');
+  `), `[${profile.name}] do not assume the board can use USB power`);
+
   const buildCheck = await cdp.evaluate(`
     const captured = [];
     const origCreate = URL.createObjectURL.bind(URL);

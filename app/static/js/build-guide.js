@@ -57,7 +57,7 @@ function isPowerLastNet(net, proj) {
     const it = resolveProjectItem(proj, ref);
     // A board with a charger still has ordinary signal and supply pins.
     return partKind(it) === 'battery' || isLipoItem(it) || isCoinCellPart(it) ||
-      pinRoleOf(it, pin) === 'battery_pos';
+      ['battery_pos', 'battery_neg'].includes(pinRoleOf(it, pin));
   });
 }
 
@@ -236,9 +236,20 @@ export function buildFallbackGroundNets(proj) {
 
   // The category is on the stored part or shopping item (src), not on the project item.
   const isBoard = (x) => (x.src?.category || x.category) === 'Microcontrollers';
-  const mcu = items.find((x) => x.role === 'mcu') || items.find(isBoard) || items[0];
-  const charger = items.find((x) => isChargerItem(x));
-  const lipo = items.find((x) => isLipoItem(x));
+  const boards = items.filter(x => x.role === 'mcu' || partKind(x) === 'mcu' || isBoard(x));
+  const chargers = items.filter(x => isChargerItem(x) || partKind(x) === 'charger');
+  const batteries = items.filter(x => partKind(x) === 'battery' || isLipoItem(x) || isCoinCellPart(x));
+  // Item order cannot establish a common ground or match a cell to its charger.
+  if (boards.length !== 1 || chargers.length > 1 || batteries.length > 1) return [];
+  const [mcu] = boards;
+  const [charger] = chargers;
+  const lipo = batteries.find(isLipoItem);
+  if (batteries.includes(mcu) || batteries.includes(charger)) return [];
+  function uncertainPins(x) {
+    const check = (x.src || x).source_check;
+    return x.facts.unverified?.includes('pins') || check?.stale || check?.facts?.pins === 'not_found';
+  }
+  if (uncertainPins(mcu) || (charger && uncertainPins(charger)) || (lipo && uncertainPins(lipo))) return [];
 
   const out = [];
   let seq = 0;
@@ -259,7 +270,7 @@ export function buildFallbackGroundNets(proj) {
 
   // Suggested ground wires use ONLY pin labels from each part's pin data. A part without that data
   // gets no suggestion (Pinbin does not guess pin names); the reminders ask for the data instead.
-  const mcuGnd = mcu ? groundPinLabel(mcu) : '';
+  const mcuGnd = groundPinLabel(mcu);
   if (charger && lipo) {
     const batNeg = pinLabelWithRole(lipo, 'battery_neg') || groundPinLabel(lipo);
     const chgBatNeg = pinLabelWithRole(charger, 'battery_neg');
@@ -277,7 +288,7 @@ export function buildFallbackGroundNets(proj) {
         autoWarn: true,
       });
     }
-    if (mcu && mcu.ref !== charger.ref && chgLoadNeg && mcuGnd) {
+    if (mcu.ref !== charger.ref && chgLoadNeg && mcuGnd) {
       pushNet({
         name: `${charger.displayName} ${chgLoadNeg} to ${mcu.displayName} ${mcuGnd}`,
         conns: [
@@ -287,9 +298,9 @@ export function buildFallbackGroundNets(proj) {
         autoNote: `Connect the charger output ground (${chgLoadNeg}) to ${mcuGnd} on ${mcu.displayName}.`,
       });
     }
-  } else if (lipo && mcu && lipo.ref !== mcu.ref) {
+  } else if (lipo) {
     const batNeg = pinLabelWithRole(lipo, 'battery_neg') || groundPinLabel(lipo);
-    const mcuBatNeg = pinLabelWithRole(mcu, 'battery_neg') || mcuGnd;
+    const mcuBatNeg = pinLabelWithRole(mcu, 'battery_neg');
     if (batNeg && mcuBatNeg) {
       pushNet({
         name: `${lipo.displayName} negative to ${mcu.displayName} ${mcuBatNeg}`,
@@ -303,15 +314,11 @@ export function buildFallbackGroundNets(proj) {
   }
 
   for (const x of items) {
-    if (!x) continue;
-    if (mcu && x.ref === mcu.ref) continue;
-    if (charger && x.ref === charger.ref) continue;
-    if (lipo && x.ref === lipo.ref) continue;
+    if (x === mcu || x === charger || batteries.includes(x) || uncertainPins(x)) continue;
     const kind = partKind(x);
     // Unknown parts get no suggested wire: Pinbin does not guess. The reminders list them instead.
     if (!kind || !isElectricalPart(x)) continue;
     if (SERIES_KINDS.has(kind)) continue;
-    if (isCoinCellPart(x)) continue; // a coin cell sits in its holder; its ground comes from the holder's data
     const partGnd = groundPinLabel(x);
     if (!mcuGnd || !partGnd) continue;
     pushNet({
@@ -686,9 +693,14 @@ export function buildSafeGuide(proj) {
   const blocked = projectChecks.some(c => !c.done && (c.sev === 'danger' || c.src === 'assistant' ||
     c.id.startsWith('r-circuit-') || c.id.startsWith('r-unverified-') || c.id.startsWith('r-lipo-') ||
     c.id.startsWith('r-board-pins-') || c.id === 'r-parts-unclassified'));
+  const items = (proj.items || []).map(it => resolveProjectItem(proj, it.ref));
+  const boards = items.filter(it => it.role === 'mcu');
+  const usb = boards.length === 1 && boards[0].facts.usb &&
+    !items.some(it => partKind(it) === 'battery' || isLipoItem(it) || isCoinCellPart(it));
   const powerStop = !orderedNets.length ? 'Keep power off. Add and check the wires first.' :
     proj.readiness?.shortages?.length || proj.readiness?.to_buy_count ? 'Keep power off. Check the missing parts first.' :
-    blocked ? 'Keep power off. Resolve the open safety checks in Phase 5 first.' : '';
+    blocked ? 'Keep power off. Resolve the open safety checks in Phase 5 first.' :
+    !powerNets.some(n => !isGndNet(n)) && !usb ? 'Keep power off. Pinbin cannot identify the power connection. Check the power source and the board data.' : '';
   const reminders = buildOutOfScopeReminders(proj);
   const solder = buildSolderSection(proj);
   const pads = buildPadSection(proj);
@@ -708,6 +720,7 @@ export function buildSafeGuide(proj) {
     railNets,
     projectChecks,
     powerStop,
+    usbStep: 'Check the board data sheet. Connect USB only if the board accepts USB power and all other power sources are disconnected.',
     reminders,
     powerNets,
   };

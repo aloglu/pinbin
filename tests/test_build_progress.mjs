@@ -5,7 +5,10 @@ const { state } = await import('../app/static/js/state.js');
 const { initBuildTabSelection, getBuildState } = await import('../app/static/js/views/project-build.js');
 state.config = { ui_settings: {} };
 const wire = { id: 'test', kind: 'sig', conns: [['a', '1'], ['b', '2']], wired: true };
-const p = { id: 'example', items: [], checks: [], nets: [wire] };
+const board = { ref: 'a', role: 'mcu', name: 'Board', source_check: { read: true, facts: { pins: 'found' } },
+  electrical_facts: { kind: 'mcu', hazards: [], usb: 'top', sources: ['https://example.test/board'],
+    pins: ['1', '3'].map(label => ({ label, kind: 'io', side: 'L' })) } };
+const p = { id: 'example', items: [board], checks: [], nets: [wire] };
 const b = getBuildState(p.id);
 b.prepDone = true;
 initBuildTabSelection(p);

@@ -150,7 +150,7 @@ export function buildStepsMarkdown(proj) {
   } else if (guide.powerNets.length) {
     appendMarkdownNets(lines, proj, guide.powerNets, wireNum);
   } else {
-    lines.push('- [ ] After you finish all checks in Step 5, plug the USB cable into the microcontroller to turn on power.');
+    lines.push(`- [ ] ${guide.usbStep}`);
   }
   if (!guide.powerStop && guide.upload.steps.length) {
     lines.push('');
@@ -364,7 +364,7 @@ export function buildStepsSectionSvg(proj, pal, { x, y, width, showHeading = tru
   } else {
     renderBulletCard([
       {
-        text: 'After you finish all checks in Step 5, plug the USB cable into the microcontroller to turn on power.',
+        text: guide.usbStep,
         warn: false,
       },
     ]);

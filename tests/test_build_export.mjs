@@ -174,7 +174,12 @@ assert.ok(
   'RTC module must NEVER be mistaken for a Li-Po charger B- terminal'
 );
 assert.ok(fallbackGnd.every((n) => n.kind === 'gnd' && n.suggested === true), 'Fallback GND nets must be kind=gnd and marked suggested');
-assert.ok(mapNetsForProject(rtcNoteProj, { showGnd: true }).some((n) => n.kind === 'gnd'), 'Show GND should include GND nets on Map');
+assert.deepEqual(fallbackGnd, [], 'No battery terminal or clock ground is known. Do not invent either wire.');
+assert.deepEqual(mapNetsForProject(rtcNoteProj), rtcNoteProj.nets);
+const isolated = { ...rtcNoteProj, items: rtcNoteProj.items.slice(1) };
+const noBoard = buildStepsMarkdown(isolated);
+assert.ok(noBoard.includes('Keep power off'));
+assert.ok(!noBoard.includes('plug the USB cable into the microcontroller'));
 assert.ok(!mapNetsForProject(rtcNoteProj, { showGnd: false }).some((n) => n.kind === 'gnd'), 'Hide GND should filter GND nets from Map');
 
 // Data-driven Li-Po rules (charge_ma / mah, protected, power_path + series switch, XIAO D1 wake alias)

@@ -64,7 +64,53 @@ test('build order: ground, signals, rails, power LAST (original order inside a p
   assert.deepEqual(G.orderedBuildNets(null), []);
 });
 
+test('battery identity, pin roles and net labels independently put power last', () => {
+  const b = part('b', { kind: 'mcu', pins: [
+    { label: 'P', role: 'battery_pos' }, { label: 'N', role: 'battery_neg', also: ['NEG'] },
+    { label: 'D', kind: 'io' },
+  ] });
+  const cell = part('cell', { kind: 'battery' });
+  const holder = part('holder', { kind: 'module', hazards: ['coin_cell'] });
+  const pouch = part('pouch', { kind: 'module', hazards: ['lipo'] });
+  const p = proj([b, cell, holder, pouch], [it('U', b, 'mcu'), it('C', cell), it('H', holder), it('P', pouch)]);
+  for (const end of [['U', 'P'], ['U', 'neg'], ['C', '-'], ['H', '+'], ['P', '-']]) {
+    assert.equal(G.netBuildPhase({ kind: 'sig', conns: [['X', 'other'], end] }, p), 'power');
+  }
+  assert.equal(G.netBuildPhase({ kind: 'bat', conns: [['X', 'a'], ['Y', 'b']] }, p), 'power');
+  assert.equal(G.netBuildPhase({ kind: 'sig', conns: [['U', 'D']] }, p), 'signals');
+  assert.equal(G.netBuildPhase(null, p), 'signals');
+  p.nets = [
+    { id: 'plus', kind: 'bat', conns: [['C', '+'], ['U', 'P']] },
+    { id: 'negative', kind: 'gnd', conns: [['C', '-'], ['U', 'N']] },
+    { id: 'common', kind: 'gnd', conns: [['U', 'G'], ['X', 'G']] },
+  ];
+  assert.deepEqual(G.orderedBuildNets(p).map(n => n.id), ['common', 'negative', 'plus']);
+  assert.deepEqual(G.buildSafeGuide(p).powerNets.map(n => n.id), ['negative', 'plus']);
+});
+
+test('never choose the first part as a ground or guess between sources', () => {
+  const ground = { label: 'GND', kind: 'gnd' };
+  const b = part('b', { kind: 'mcu', pins: [ground] });
+  const x = part('x', { kind: 'module', pins: [ground] });
+  const y = part('y', { kind: 'button', pins: [ground] });
+  const c = part('cell', { kind: 'battery', pins: [ground] });
+  const run = (...ps) => G.buildFallbackGroundNets(proj(ps, ps.map(q => it(q.id, q))));
+  for (const list of [[x, y], [y, x], [c, x], [b, c], [b, x, c, bat], [b, x, chg, { ...chg, id: 'other' }],
+    [b, x, { ...b, id: 'other' }]]) assert.deepEqual(run(...list), []);
+  assert.deepEqual(run(x, b).map(n => n.conns), [[['b', 'GND'], ['x', 'GND']]]);
+  assert.deepEqual(G.buildFallbackGroundNets(null), []);
+  for (const check of [{ stale: true }, { facts: { pins: 'not_found' } }]) {
+    assert.deepEqual(run(b, { ...x, source_check: check }), []);
+    assert.deepEqual(run({ ...b, source_check: check }, x), []);
+  }
+  x.electrical_facts.unverified = ['pins'];
+  assert.deepEqual(run(b, x), []);
+});
+
 test('net labels', () => {
+  for (const [kind, label] of Object.entries({ bat: 'Battery', v33: '3.3 V', spi: 'SPI', sig: 'Signal' })) {
+    assert.equal(G.kindLabelOfNet({ kind }), label);
+  }
   assert.equal(G.kindLabelOfNet({ kind: 'gnd', rail: 5 }), 'GND');
   assert.equal(G.kindLabelOfNet({ kind: 'v5', rail: 5 }), '5 V');
   assert.equal(G.kindLabelOfNet({ kind: 'i2c' }), 'I2C');
@@ -182,9 +228,14 @@ test('suggested ground wires keep the charger battery negative apart', () => {
   assert.deepEqual(nets.map((n) => n.conns), [[['BT', '-'], ['CH', 'B-']], [['CH', 'OUT-'], ['U1', 'GND']]]);
   assert.ok(nets[0].isolated && nets[0].autoWarn);
   assert.ok(nets[0].autoNote.includes('Never join B- to OUT-'));
-  // Without a charger, the cell negative goes to the board ground.
+  // A common ground label does not identify a battery terminal.
   const solo = G.buildFallbackGroundNets(proj([m, cell], [it('U1', m, 'mcu'), it('BT', cell, 'power')]));
-  assert.deepEqual(solo.map((n) => n.conns), [[['BT', '-'], ['U1', 'GND']]]);
+  assert.deepEqual(solo, []);
+  m.electrical_facts.pins.push({ label: 'CELL-', kind: 'gnd', role: 'battery_neg' });
+  const direct = G.buildFallbackGroundNets(proj([m, cell], [it('U1', m, 'mcu'), it('BT', cell, 'power')]));
+  assert.deepEqual(direct.map(n => n.conns), [[['BT', '-'], ['U1', 'CELL-']]]);
+  assert.equal(direct[0].name, 'Cell negative to Board CELL-');
+  assert.equal(direct[0].autoNote, 'Connect the battery negative here. Keep the battery disconnected until Phase 6.');
 });
 
 // ---------- Exact tip lists: a tip must appear only where it belongs ----------
@@ -283,7 +334,7 @@ test('suggested ground wires: exact output and skipped parts', () => {
     id: 'auto_gnd_0', name: 'Btn 2', kind: 'gnd', conns: [['U1', 'GND'], ['B', '2']], wired: false, suggested: true,
     isolated: false, autoNote: 'Connect the other button leg to GND, so a press pulls the signal pin LOW.', autoWarn: false, autoAction: '',
   }]);
-  // The board is found by category when no item has the role 'mcu'; else the first item.
+  // The board can be found by category when no item has the role 'mcu'.
   // Before the fix, the first item (the button) was taken as the board, and every wire went to its pin 2.
   const mod2 = part('mod2', { kind: 'module', pins: [{ label: 'G', kind: 'gnd' }] });
   const n2 = G.buildFallbackGroundNets(proj([btn, m, mod2], [it('B', btn), { ...it('U1', m), role: 'periph' }, it('M', mod2)]));
@@ -510,10 +561,20 @@ test('library steps from part data and the program', () => {
 test('each unresolved safety check locks the last phase on its own', () => {
   const net = { id: 's', kind: 'sig', conns: [['U', 'D1'], ['L', 'A']] };
   const b = part('board', {
-    kind: 'mcu', sources: ['https://example.test/board'], pins: [{ label: 'D1', kind: 'io', side: 'L' }],
+    kind: 'mcu', usb: 'top', sources: ['https://example.test/board'], pins: [{ label: 'D1', kind: 'io', side: 'L' }],
   }, { category: 'Microcontrollers', source_check: { read: true, facts: { pins: 'found' } } });
   const clean = () => proj([b, led], [it('U', b, 'mcu'), it('L', led)], [net]);
   const p = clean();
+  assert.equal(G.buildSafeGuide(p).usbStep, 'Check the board data sheet. Connect USB only if the board accepts USB power and all other power sources are disconnected.');
+  delete b.electrical_facts.usb;
+  assert.match(G.buildSafeGuide(p).powerStop, /cannot identify the power connection/);
+  b.electrical_facts.usb = 'top';
+  const battery = part('cell', { kind: 'battery' });
+  state.parts.push(battery);
+  const withCell = { ...p, items: [...p.items, it('BT', battery)] };
+  assert.match(G.buildSafeGuide(withCell).powerStop, /cannot identify the power connection/);
+  withCell.nets = [{ kind: 'gnd', conns: [['BT', '-'], ['U', 'GND']] }];
+  assert.match(G.buildSafeGuide(withCell).powerStop, /cannot identify the power connection/);
   assert.equal(G.buildSafeGuide(p).powerStop, '');
   assert.equal(G.buildSafeGuide({ ...p, nets: [] }).powerStop, 'Keep power off. Add and check the wires first.');
   const stop = 'Keep power off. Resolve the open safety checks in Phase 5 first.';

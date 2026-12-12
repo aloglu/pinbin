@@ -695,7 +695,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
       bodyHtml = `${guardHtml}
         <div class="bpower-usb">
           <ol class="bprep-cards">
-            <li class="bprep-item"><span class="bprep-num">1</span><span>Plug the USB cable into your microcontroller board to supply power.</span></li>
+            <li class="bprep-item"><span class="bprep-num">1</span><span>${esc(guide.usbStep)}</span></li>
             <li class="bprep-item"><span class="bprep-num">2</span><span>Look for a power LED (some boards have none, or turn it off on battery power). Hold a finger near, not on, each chip for a few seconds to feel for heat. Unplug at once if any chip, wire or battery gets warm or smells hot.</span></li>
             <li class="bprep-item"><span class="bprep-num">3</span><span>Open the <b>Code</b> tab to review or simulate your program before you upload it.</span></li>
           </ol>
