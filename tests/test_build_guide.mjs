@@ -103,8 +103,52 @@ test('never choose the first part as a ground or guess between sources', () => {
     assert.deepEqual(run(b, { ...x, source_check: check }), []);
     assert.deepEqual(run({ ...b, source_check: check }, x), []);
   }
+  const uncertain = q => ({ ...q, source_check: { stale: true } });
+  assert.deepEqual(run(b, x, uncertain(chg), bat), []);
+  assert.deepEqual(run(b, x, chg, uncertain(bat)), []);
+  for (const hazard of ['coin_cell', 'lipo']) {
+    const source = part('source', { kind: 'module', hazards: [hazard], pins: [ground] });
+    assert.deepEqual(run(b, source), []);
+    assert.deepEqual(run(b, x, source, c), []);
+  }
+  const combined = part('both', { kind: 'charger', hazards: ['lipo'], pins: [ground] });
+  assert.deepEqual(run(b, x, combined), []);
+  const charger = part('power', { kind: 'charger', pins: [ground] });
+  assert.deepEqual(run(b, charger), []);
   x.electrical_facts.unverified = ['pins'];
   assert.deepEqual(run(b, x), []);
+});
+
+test('ground suggestions recognize a board by role or category alone', () => {
+  const pins = [{ label: 'G', kind: 'gnd' }];
+  const a = part('a', { pins });
+  const x = part('x', { kind: 'module', pins }, { source_check: { read: false } });
+  for (const role of ['mcu', 'periph']) {
+    if (role === 'periph') a.category = 'Microcontrollers';
+    const p = proj([a, x], [it('U', a, role), it('X', x)]);
+    const [wire] = G.buildFallbackGroundNets(p);
+    assert.deepEqual(wire.conns, [['U', 'G'], ['X', 'G']]);
+    assert.equal(wire.autoNote, 'Connect to the shared ground rail.');
+  }
+  const orphan = proj([], [it('X', x)]);
+  assert.equal(G.netStopsData(orphan, { conns: [['X', 'G']] })[0].bin, '');
+});
+
+test('a suggested battery lead appears only in the last phase', () => {
+  const cell = part('pack', { kind: 'battery', hazards: ['lipo'], pins: [{ label: '-', kind: 'gnd' }] });
+  const controller = part('board', { kind: 'mcu', pins: [{ label: 'G', kind: 'gnd' }] });
+  const charger = part('charger', { kind: 'charger', pins: [{ label: 'B-', kind: 'gnd', role: 'battery_neg' }] });
+  const p = proj([cell, controller, charger], [it('B', cell), it('U', controller, 'mcu'), it('C', charger)]);
+  const g = G.buildSafeGuide(p);
+  assert.deepEqual(g.groundNets, []);
+  assert.deepEqual(g.fallbackGroundNets, []);
+  assert.deepEqual(g.autoGroundSteps, []);
+  assert.equal(g.powerNets.length, 1);
+  assert.match(g.powerNets[0].autoNote, /Never join B- to the output ground/);
+  assert.deepEqual(g.upload, { language: '', steps: [], missing: [] });
+  assert.match(g.prepSteps[1], /dry, non-metal desk/);
+  assert.match(g.prepSteps[2], /Read the printed pin labels/);
+  assert.deepEqual(G.buildSafeGuide({ nets: [] }).upload.steps, []);
 });
 
 test('net labels', () => {
@@ -227,7 +271,11 @@ test('suggested ground wires keep the charger battery negative apart', () => {
   const nets = G.buildFallbackGroundNets(proj([m, cell, chg], [it('U1', m, 'mcu'), it('BT', cell, 'power'), it('CH', chg, 'power')]));
   assert.deepEqual(nets.map((n) => n.conns), [[['BT', '-'], ['CH', 'B-']], [['CH', 'OUT-'], ['U1', 'GND']]]);
   assert.ok(nets[0].isolated && nets[0].autoWarn);
-  assert.ok(nets[0].autoNote.includes('Never join B- to OUT-'));
+  assert.equal(nets[0].name, 'Cell negative to Charger B-');
+  assert.equal(nets[0].autoAction, 'Connect the battery negative lead to B- on Charger only. Keep the battery unplugged or switched OFF until Phase 6.');
+  assert.equal(nets[0].autoNote, 'Connect the battery negative ONLY to B-. Never join B- to OUT- or to common GND: that bypasses the battery protection.');
+  assert.equal(nets[1].name, 'Charger OUT- to Board GND');
+  assert.equal(nets[1].autoNote, 'Connect the charger output ground (OUT-) to GND on Board.');
   // A common ground label does not identify a battery terminal.
   const solo = G.buildFallbackGroundNets(proj([m, cell], [it('U1', m, 'mcu'), it('BT', cell, 'power')]));
   assert.deepEqual(solo, []);
@@ -587,6 +635,9 @@ test('each unresolved safety check locks the last phase on its own', () => {
     assert.equal(guide.upload.language, language);
     assert.ok(guide.upload.steps[1].startsWith('Install '));
   }
+  b.electrical_facts.unverified = ['usb'];
+  assert.deepEqual(G.buildSafeGuide(withCell).upload.steps, []);
+  delete b.electrical_facts.unverified;
   delete b.electrical_facts.usb;
   assert.deepEqual(G.buildSafeGuide(withCell).upload.steps, []);
   b.electrical_facts.usb = 'bottom';
