@@ -1379,6 +1379,15 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "parts": updated,
         }
 
+    @application.post("/api/shopping/{item_id}/check-sources")
+    async def api_check_shopping_sources(item_id: str) -> dict[str, Any]:
+        item = get_shopping_item(settings.db_path, item_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Shopping item not found")
+        check = await run_source_check(item.get("electrical_facts") or {})
+        set_source_check(settings.db_path, "shopping_items", item_id, check)
+        return {"summary": summary_text(check), **check, "stale": False}
+
     @application.post("/api/parts/{part_id}/check-sources")
     async def api_check_part_sources(part_id: str) -> dict[str, Any]:
         part = get_part(settings.db_path, part_id)

@@ -4,6 +4,11 @@ import { builtinBoardRegMa, resolveBoardPinAliases } from './views/bench.js';
 import { boardSpec } from './board-spec.js';
 import { isLipoPart, isChargerPart, unclassified, partKind, conceptsOfItem, hasPin, pinLabels } from './part-facts.js';
 
+export const reviewNames = {
+  protected: 'battery protection', power_path: 'automatic power switching',
+  reg_ma: 'regulator current limit', charge_ma: 'charge current', max_charge_ma: 'maximum charge current',
+};
+
 const boards = () => state.parts.filter((p) => p.category === 'Microcontrollers');
 
 /**
@@ -199,6 +204,26 @@ export function runProjectRules(proj) {
     if ('source_check' in source && (!check?.read || check.stale)) keys.add('source');
     for (const [key, result] of Object.entries(check?.facts || {})) {
       if (result === 'not_found') keys.add(key);
+    }
+    if (check?.read && !check.stale) {
+      for (const [key, status] of Object.entries(check.review || {})) {
+        const name = reviewNames[key];
+        const entry = item.facts.evidence?.[key];
+        if (status !== 'quoted' || !entry || keys.has(key) || entry.value !== item.facts[key]) {
+          keys.add(name);
+          continue;
+        }
+        if (!wires.length) continue;
+        const nets = wires.map(n => n.id);
+        uncertainParts.add(item.ref);
+        for (const id of nets) uncertain.add(id);
+        const value = typeof entry.value === 'boolean' ? (entry.value ? 'yes' : 'no') : entry.value + ' mA';
+        add({
+          id: `r-review-${item.ref}-${key}`, sev: 'check', on: { nodes: [item.ref], nets },
+          t: `Check ${name} for ${esc(item.displayName)}. The part data says ${esc(value)}.`,
+          b: `The source says “${esc(entry.quote)}” Compare these words with the exact model and its data sheet. If you are unsure, keep power off and ask for help.`,
+        });
+      }
     }
     if (!keys.size) continue;
     uncertainParts.add(item.ref);

@@ -22,7 +22,7 @@ import {
   svgDataUrl,
   safeExternalUrl,
 } from './state.js';
-import { computeRelations, relHtml, careHtml, glossaryForPart, warningsOfProject, reservedStockOfPart } from './rules.js';
+import { reviewNames, computeRelations, relHtml, careHtml, glossaryForPart, warningsOfProject, reservedStockOfPart } from './rules.js';
 import { benchToolForBoard } from './views/bench.js';
 
 let closeTimer = null;
@@ -108,16 +108,18 @@ export function closePanel(renderFn) {
 
 /** Result of the source check for one fact (only when the check is newer than the facts). */
 function sourceMark(check, key) {
-  if (!key || !check || check.stale) return '';
+  if (!key || !check?.read || check.stale) return '';
+  if (check.review?.[key]) return check.review[key] === 'quoted'
+    ? '<span class="unv">check the quote below</span>' : '<span class="unv">evidence needed</span>';
   const st = (check.facts || {})[key];
-  if (st === 'found') return '<span class="src-ok">on the source page</span>';
-  if (st === 'not_found') return '<span class="unv">not on the source page</span>';
+  if (st === 'found') return '<span class="src-match">text match only</span>';
+  if (st === 'not_found') return '<span class="unv">no text match</span>';
   return '';
 }
 
 // Plain names of the checked facts (the user never sees program field names).
 const FACT_NAMES = {
-  vin: 'supply voltage', io: 'pin voltage limit', vout: 'output voltage', i2c: 'I2C address', ma: 'current draw',
+  ...reviewNames, power: 'power pin limits', vin: 'supply voltage', io: 'pin voltage limit', vout: 'output voltage', i2c: 'I2C address', ma: 'current draw',
   reg_ma: '3.3 V regulator limit', mah: 'capacity', charge_ma: 'charge current', max_charge_ma: 'maximum charge current',
   pins: 'pin names', interfaces: 'interfaces', out: 'signal output voltage', strap: 'strapping pins', wake: 'wake pins',
   i2c_default: 'default I2C pins', spi_default: 'default SPI pins', builtin_led: 'built-in LED pin',
@@ -125,29 +127,41 @@ const FACT_NAMES = {
   arduino_library: 'Arduino library', arduino_header: 'library file', micropython_driver: 'MicroPython driver file',
 };
 
-/** The source check summary and its button. */
-function sourceCheckLine(p, f, guest) {
-  const srcs = Array.isArray(f.sources) ? f.sources : [];
-  if (!srcs.length) return '';
+function sourceCheckLine(p, f, guest, shopping = false) {
+  const sources = f.sources || [];
+  if (!sources.length) return '';
   const c = p.source_check;
   let text = 'Pinbin has not checked the source pages yet.';
-  if (c && c.stale) text = 'The facts changed after the last source check.';
+  let details = '';
+  if (c?.stale) text = 'The source check is out of date. Check the sources again.';
   else if (c && !c.read) text = 'Pinbin could not read the source pages.';
   else if (c) {
-    const vals = Object.values(c.facts || {});
-    const found = vals.filter((v) => v === 'found').length;
-    const missing = vals.filter((v) => v === 'not_found').length;
-    const missingNames = Object.entries(c.facts || {})
-      .filter(([, v]) => v === 'not_found')
-      .map(([k]) => FACT_NAMES[k] || k);
-    text = `${found} of ${found + missing} checked facts are on the source pages.${
-      missingNames.length ? ` Not on the pages: ${missingNames.join(', ')}.` : ''
-    }${
-      (c.missing_pins || []).length ? ` Pin names not found: ${(c.missing_pins || []).slice(0, 8).join(', ')}.` : ''
-    } A fact on the page can still belong to another version of the part: compare your real part.`;
+    const names = keys => esc(keys.map(k => FACT_NAMES[k] || k).join(', '));
+    const missing = Object.keys(c.facts || {}).filter(k => c.facts[k] === 'not_found');
+    text = 'Pinbin checks the words and numbers only. Check the exact model and the meaning on the maker’s page.';
+    const failed = c.sources?.filter(s => !s.ok).length;
+    if (failed) text += ` Pages Pinbin could not read: ${failed}.`;
+    if (missing.length) details += `<p>No text match: ${names(missing)}.</p>`;
+    if (c.missing_pins?.length) details += `<p>Pin names not found: ${esc(c.missing_pins.join(', '))}.</p>`;
+    for (const [key, status] of Object.entries(c.review || {})) {
+      const entry = f.evidence?.[key];
+      const url = safeExternalUrl(entry?.source);
+      const value = typeof f[key] === 'boolean' ? (f[key] ? 'yes' : 'no') : f[key] + ' mA';
+      const claim = `<b>${names([key])} · ${esc(value)}</b>`;
+      if (status === 'quoted' && url && !f.unverified?.includes(key)) {
+        details += `<p>${claim}<br>Source text: “${esc(entry.quote)}” <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Read the source</a></p>`;
+      } else {
+        details += `<p>${claim}<br>Keep power off. Ask your assistant to check this claim and add the exact words from the maker.</p>`;
+      }
+    }
+    for (const [index, raw] of sources.entries()) {
+      const url = safeExternalUrl(raw);
+      const keys = Object.keys(c.matches || {}).filter(k => c.matches[k].includes(raw) && !f.unverified?.includes(k));
+      if (url && keys.length) details += `<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Source ${index + 1}</a> · Text matches: ${names(keys)}.</p>`;
+    }
   }
-  return `<div class="src-check"><p class="faint">${esc(text)}</p>${
-    guest ? '' : `<button type="button" class="btn" data-check-sources="${esc(p.id)}">${c ? 'Check the sources again' : 'Check the sources'}</button>`
+  return `<div class="src-check"><p class="faint">${esc(text)}</p>${details}${
+    guest ? '' : `<button type="button" class="btn" data-check-sources="${esc(p.id)}" data-shopping-source="${shopping}">${c ? 'Check the sources again' : 'Check the sources'}</button>`
   }</div>`;
 }
 
@@ -160,7 +174,7 @@ function factsSourceLine(f) {
     return '<p class="facts-src nosrc">These facts have no source in the data, so they are not verified. Check them on the official product page.</p>';
   }
   const links = srcs
-    .slice(0, 3)
+    .filter(safeExternalUrl)
     .map((u) => {
       let host = u;
       try {
@@ -171,7 +185,7 @@ function factsSourceLine(f) {
       return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(host)}</a>`;
     })
     .join(', ');
-  return `<p class="facts-src">Facts from: ${links}.</p>`;
+  return `<p class="facts-src">Listed sources: ${links}.</p>`;
 }
 
 function benchToolForPart(p) {
@@ -313,7 +327,7 @@ export function renderPartInspector(id) {
           ([k, v, key]) =>
             `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b>${
               key && (f.unverified || []).includes(key) ? '<span class="unv">not verified</span>' : ''
-            }${sourceMark(p.source_check, key)}</div>`
+            }${f.unverified?.includes(key) ? '' : sourceMark(p.source_check, key)}</div>`
         )
         .join('')}</div>
       ${factsSourceLine(f)}
@@ -421,6 +435,7 @@ export function renderShoppingInspector(id) {
       </div>
     </div>
 
+    ${f.sources?.length ? `<div class="sec"><h3>Sources</h3>${factsSourceLine(f)}${sourceCheckLine(it, f, guest, true)}</div>` : ''}
     ${it.why_needed ? `<div class="sec"><h3>Why buy it</h3><p>${esc(it.why_needed)}</p></div>` : ''}
     ${care.length ? `<div class="sec"><h3>Handle with care <span class="cnt">${care.length}</span></h3>${careHtml(care)}</div>` : ''}
     ${rels.length ? `<div class="sec"><h3>With your parts <span class="cnt">${rels.length}</span></h3>${relHtml(rels)}</div>` : ''}

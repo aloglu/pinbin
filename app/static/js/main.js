@@ -1264,7 +1264,7 @@ document.addEventListener('click', (e) => {
     srcBtn.disabled = true;
     srcBtn.textContent = 'Checking the sources…';
     api
-      .checkPartSources(srcBtn.dataset.checkSources)
+      .checkPartSources(srcBtn.dataset.checkSources, srcBtn.dataset.shoppingSource === 'true')
       .then((res) => {
         toast(res.summary || 'Source check done.');
         return loadAllData();

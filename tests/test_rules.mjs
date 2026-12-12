@@ -781,6 +781,38 @@ test('server faults remain visible without a controller and suppress contradicto
   assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
 });
 
+test('a matched quote stays a manual check and suppresses a green result', () => {
+  const b = board('b', { reg_ma: 100 });
+  const a = part('a', { kind: 'display', ma: 5, vin: [3, 4] });
+  const p = setup([b, a], [item('U', b, 'mcu'), item('A', a)],
+    [{ id: 'n', rail: 3.3, kind: 'v33', conns: [['U', '3V3'], ['A', 'VCC']] }]);
+  b.source_check.review = { reg_ma: 'quoted' };
+  const entry = { quote: 'Regulator: 100 mA <test>', value: 100 };
+  b.electrical_facts.evidence = { reg_ma: entry };
+  const out = R.runProjectRules(p);
+  assert.ok(!out.some(w => w.sev === 'ok'));
+  const check = out.find(w => w.id === 'r-review-U-reg_ma');
+  assert.equal(check.sev, 'check');
+  assert.deepEqual(check.on, { nodes: ['U'], nets: ['n'] });
+  assert.equal(check.t, 'Check regulator current limit for XIAO. The part data says 100 mA.');
+  assert.ok(check.b.includes('Regulator: 100 mA &lt;test&gt;'));
+  for (const status of ['missing', 'unverified', 'mismatch']) {
+    b.source_check.review.reg_ma = status;
+    const result = R.runProjectRules(p);
+    assert.ok(has(result, 'r-unverified-data-U', 'check'));
+    assert.ok(!has(result, 'r-review-U-reg_ma'));
+    assert.ok(!has(result, 'r-pwr-n', 'ok'));
+  }
+  b.source_check.review.reg_ma = 'quoted';
+  for (const invalid of [{ ...entry, value: 90 }, null]) {
+    b.electrical_facts.evidence.reg_ma = invalid;
+    assert.ok(has(R.runProjectRules(p), 'r-unverified-data-U', 'check'));
+  }
+  b.electrical_facts.evidence.reg_ma = entry;
+  b.source_check.stale = true;
+  assert.ok(!has(R.runProjectRules(p), 'r-review-U-reg_ma'));
+});
+
 test('unknown load current and stale evidence cannot produce a pass', () => {
   const b = board('b', { reg_ma: 100 });
   const a = part('a', { kind: 'display', ma: 5, vin: [3, 4] });

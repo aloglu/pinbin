@@ -242,6 +242,9 @@ class ToolTests(unittest.TestCase):
                 before = _call(client, "set_project_wiring", {"project_id": proj["id"], "nets": [{"name": "GND", "kind": "gnd", "conns": [["U1", "GND"], ["BT1", "-"]]}]})
                 self.assertTrue(any("Source check not run for Cell" in w for w in before["verification_report"]["warnings"]))
                 self.assertEqual(_call(client, "check_sources", {"item_id": shop["id"]})["facts"], {"mah": "found"})
+                endpoint = f"/api/shopping/{shop['id']}/check-sources"
+                assert client.post(endpoint).json()["matches"]["mah"] == ["https://example.test/a"]
+                assert client.post("/api/shopping/missing/check-sources").status_code == 404
                 after = _call(client, "set_project_wiring", {"project_id": proj["id"], "nets": [{"name": "GND", "kind": "gnd", "conns": [["U1", "GND"], ["BT1", "-"]]}]})
                 self.assertFalse(any("Source check" in w for w in after["verification_report"]["warnings"]))
                 res = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "check_sources", "arguments": {}}}).json()["result"]

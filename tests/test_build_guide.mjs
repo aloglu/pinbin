@@ -613,6 +613,22 @@ test('each unresolved safety check locks the last phase on its own', () => {
   }, { category: 'Microcontrollers', source_check: { read: true, facts: { pins: 'found' } } });
   const clean = () => proj([b, led], [it('U', b, 'mcu'), it('L', led)], [net]);
   const p = clean();
+  for (const value of [true, false]) {
+    b.electrical_facts.protected = value;
+    b.electrical_facts.evidence = { protected: { value, quote: 'Test protection.' } };
+    b.source_check.review = { protected: 'mismatch' };
+    assert.match(G.buildSafeGuide(p).powerStop, /Keep power off/);
+    assert.deepEqual(G.buildSafeGuide(p).upload.steps, []);
+    b.source_check.review.protected = 'quoted';
+    const guide = G.buildSafeGuide(p);
+    assert.equal(guide.powerStop, '');
+    const review = guide.projectChecks.find(c => c.id === 'r-review-U-protected');
+    assert.equal(review.text, 'Check battery protection for board. The part data says ' + (value ? 'yes.' : 'no.'));
+    assert.match(review.detail, /Test protection/);
+  }
+  delete b.electrical_facts.protected;
+  delete b.electrical_facts.evidence;
+  delete b.source_check.review;
   assert.equal(G.buildSafeGuide(p).usbStep, 'Check the board data sheet. Connect USB only if the board accepts USB power and all other power sources are disconnected.');
   delete b.electrical_facts.usb;
   assert.match(G.buildSafeGuide(p).powerStop, /cannot identify the power connection/);

@@ -169,6 +169,42 @@ async function runProfileSuite(cdp, profile, errors) {
     `[${profile.name}] The part panel should offer the source check, got ${JSON.stringify(srcLine)}`);
   assert.ok(await cdp.evaluate(`return [...document.querySelectorAll('.insp p .sev')].some(el => parseFloat(getComputedStyle(el).fontSize) >= 12);`),
     `[${profile.name}] board warning icon is readable`);
+  assert.ok(await cdp.evaluate(`
+    const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
+    const { state } = await import(new URL('state.js', script.src));
+    const { renderPartInspector, renderShoppingInspector } = await import(new URL('inspectors.js', script.src));
+    const url = 'https://example.test/guide';
+    const sample = { id: 'temporary-source-test', name: 'Test module', category: 'Modules', quantity: 1,
+      source_check: { read: true, facts: { ma: 'found', charge_ma: 'not_found' }, matches: { ma: [url] },
+        review: { protected: 'quoted', charge_ma: 'mismatch' }, sources: [{ ok: true }, { ok: false }] },
+      electrical_facts: { kind: 'module', hazards: [], sources: [url, 'https://example.test/unread'],
+        protected: true, ma: 80, charge_ma: 50, evidence: { protected: { source: url, quote: 'Battery protection for <model A>.', value: true } } } };
+    state.parts.push(sample);
+    state.shopping.push(sample);
+    const panel = document.createElement('div');
+    const show = shopping => {
+      panel.innerHTML = (shopping ? renderShoppingInspector : renderPartInspector)(sample.id);
+      return panel.querySelector('.src-check');
+    };
+    try {
+      for (const shopping of [false, true]) {
+        const box = show(shopping);
+        if (!box.textContent.includes('Battery protection for <model A>.') || box.querySelector('model')
+          || !box.textContent.includes('Keep power off') || !box.textContent.includes('No text match: charge current')
+          || !box.textContent.includes('Text matches: current draw') || !box.textContent.includes('could not read: 1')
+          || box.querySelector('a').href !== url || box.querySelector('button').dataset.shoppingSource !== String(shopping)) return false;
+        if (!shopping && !panel.textContent.includes('text match only')) return false;
+      }
+      sample.electrical_facts.unverified = ['ma', 'protected'];
+      if (show(false).textContent.includes('Source text') || panel.textContent.includes('text match only')) return false;
+      sample.source_check.stale = true;
+      const stale = show(true);
+      return stale.textContent.includes('out of date') && !stale.querySelector('a');
+    } finally {
+      state.parts.pop();
+      state.shopping.pop();
+    }
+  `), `[${profile.name}] show source text separately from the claim in inventory and shopping`);
   await assertNoSqueezedText(cdp, `${profile.name}/part panel`, '.insp');
 
   // 3. Projects card grid
@@ -510,6 +546,17 @@ async function runProfileSuite(cdp, profile, errors) {
     draw();
     b.checksDone = true;
     const allowed = draw();
+    board.electrical_facts.protected = true;
+    board.electrical_facts.evidence = { protected: { value: true, quote: 'Test protection.' } };
+    board.source_check.review = { protected: 'quoted' };
+    b.phase = 'checks';
+    if (!draw().includes('Test protection.') || b.checksDone) return false;
+    board.source_check.review.protected = 'missing';
+    if (draw().includes('|checksDone"') || !draw().includes('Keep power off')) return false;
+    delete board.electrical_facts.evidence;
+    delete board.electrical_facts.protected;
+    delete board.source_check.review;
+    b.phase = 'power';
     board.electrical_facts.power = { BAT: [2, 4] };
     p.items.push({ ref: 'C', name: 'Test cell', electrical_facts: { kind: 'battery', hazards: [], vout: 3 } });
     p.nets.push({ id: 'supply', kind: 'bat', conns: [['C', '+'], ['U', 'BAT']] });
