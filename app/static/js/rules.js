@@ -62,51 +62,27 @@ export function computeRelations(obj, selfId) {
   const out = [];
   if (f.logic === 'none') return out;
 
-  if (obj.category === 'Microcontrollers' && f.io) {
-    state.parts
-      .filter((x) => x.id !== selfId)
-      .forEach((x) => {
-        const xf = x.electrical_facts || {};
-        const outs = xf.out ? Object.entries(xf.out) : [];
-        const maxOut = outs.reduce((m, [, v]) => Math.max(m, Number(v) || 0), 0);
-        if (maxOut && maxOut > f.io) {
-          out.push([
-            'check',
-            x,
-            `Its ${esc(outs[0][0])} pin sends ${maxOut} V. Add a ${termButton('voltage-divider', 'voltage divider')} before it reaches this board.`,
-          ]);
-        } else if (xf.vin && xf.vin[1] < 4 && f.io > 4) {
-          out.push(['danger', x, '3.3 V only. This board’s pins send 5 V: use a level shifter.']);
-        } else if (xf.vin && xf.vin[0] > 3.6 && f.io < 4) {
-          out.push(['info', x, 'Needs 5 V power. Feed it from this board’s 5V/VIN pin; its signals are fine.']);
-        }
-      });
-    const okCount = state.parts.filter(
-      (x) => x.category !== 'Microcontrollers' && x.electrical_facts && x.electrical_facts.vin && !out.some((r) => r[1] === x)
-    ).length;
-    if (okCount) {
-      out.push(['ok', null, `${okCount} of your sensors and screens connect to it directly.`]);
-    }
-  } else if (f.vin || f.out) {
-    boards().forEach((b) => {
-      const bf = b.electrical_facts || {};
-      if (!bf.io) return;
-      const outs = f.out ? Object.entries(f.out) : [];
-      const maxOut = outs.reduce((m, [, v]) => Math.max(m, Number(v) || 0), 0);
-      if (maxOut && maxOut > bf.io) {
-        out.push([
-          'check',
-          b,
-          `Needs a ${termButton('voltage-divider', 'voltage divider')} on ${esc(outs[0][0])}: it sends ${maxOut} V, the board takes ${bf.io} V.`,
-        ]);
-      } else if (f.vin && f.vin[1] < 4 && bf.io > 4) {
-        out.push(['danger', b, 'The board sends 5 V on its pins. Use a level shifter.']);
-      } else if (f.vin && f.vin[0] > 3.6 && bf.io < 4) {
-        out.push(['info', b, 'Power it from the board’s 5V/VIN pin. Signals connect directly.']);
-      } else {
-        out.push(['ok', b, 'Connects directly.']);
+  // A supply range says nothing about a signal pin. Compare outputs only
+  // with a declared input limit, and name the actual pin that exceeds it.
+  function compareSignals(other, sensor, limit) {
+    for (const [pin, volts] of Object.entries(sensor.out || {})) {
+      if (limit && volts > limit) {
+        out.push(['danger', other,
+          `Do not connect pin ${esc(pin)} directly. It can send ${volts} V. The board input allows at most ${limit} V.`]);
       }
-    });
+    }
+  }
+  if (obj.category === 'Microcontrollers') {
+    for (const x of state.parts) {
+      if (x.id !== selfId) compareSignals(x, x.electrical_facts || {}, f.io);
+    }
+    out.push(['info', null, 'Check the supply and signal voltages separately. Check each pin in the board data sheet before you wire it.']);
+  } else if (f.vin || f.out) {
+    for (const b of boards()) {
+      compareSignals(b, f, b.electrical_facts?.io);
+    }
+    if (f.vin) out.push(['info', null,
+      `This part needs ${f.vin[0]} to ${f.vin[1]} V for power. Check the signal pins separately before you connect them.`]);
   }
 
   if (f.i2c) {
@@ -121,7 +97,7 @@ export function computeRelations(obj, selfId) {
     );
     if (!clash.length && others.length) {
       const list = others.map((x) => `${esc(x.name.split(' (')[0])} ${esc(x.electrical_facts.i2c)}`).join(', ');
-      out.push(['ok', null, `I2C ${esc(f.i2c)} differs from your other I2C parts (${list}). They can share the wires.`]);
+      out.push(['info', null, `I2C ${esc(f.i2c)} differs from the other addresses (${list}). Check the signal voltages before you join the wires.`]);
     }
   }
 
@@ -410,7 +386,7 @@ function boardRules(proj, mcu, add) {
                 sev: 'danger',
                 on: { nets: [n.id], nodes: nodesOnRail },
                 t: `The ${n.rail} V rail draws ~${roundedMa} mA, above ${esc(mcu.displayName)}’s ${regMax} mA regulator limit.`,
-                b: `${breakdown}. Power heavy parts from a separate regulator or 5 V supply.`,
+                b: `${breakdown}. Keep power off. Check the voltage and current limits before you choose a supply.`,
               });
             } else if (railMa >= regMax * 0.8) {
               add({
@@ -418,7 +394,7 @@ function boardRules(proj, mcu, add) {
                 sev: 'check',
                 on: { nets: [n.id], nodes: nodesOnRail },
                 t: `The ${n.rail} V rail draws ~${roundedMa} mA (${pct}% of ${regMax} mA limit).`,
-                b: `${breakdown}. Leave headroom for peak current spikes.`,
+                b: `${breakdown}. Check the highest current each part can draw at the same time.`,
               });
             } else if (loadParts.length === seenRefs.size) {
               add({
@@ -436,7 +412,7 @@ function boardRules(proj, mcu, add) {
             sev: 'check',
             on: { nets: [n.id], nodes: nodesOnRail },
             t: `The ${n.rail} V rail draws ~${roundedMa} mA (over a 500 mA USB port).`,
-            b: `${breakdown}. Use a dedicated 5 V power supply instead of a computer USB port.`,
+            b: `${breakdown}. Check the current limit of the USB port before you connect it.`,
           });
         }
       }

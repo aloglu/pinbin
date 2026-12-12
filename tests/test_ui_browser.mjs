@@ -163,6 +163,8 @@ async function runProfileSuite(cdp, profile, errors) {
     const box = document.querySelector('.insp .src-check');
     return box ? { text: box.textContent, button: Boolean(box.querySelector('[data-check-sources]')) } : null;
   `);
+  assert.ok(await cdp.evaluate(`return document.querySelector('.insp').innerText.includes('Check the supply and signal voltages separately.');`),
+    `[${profile.name}] inventory does not promise a direct connection`);
   assert.ok(srcLine && srcLine.text.includes('Pinbin has not checked the source pages yet.') && srcLine.button,
     `[${profile.name}] The part panel should offer the source check, got ${JSON.stringify(srcLine)}`);
   assert.ok(await cdp.evaluate(`return [...document.querySelectorAll('.insp p .sev')].some(el => parseFloat(getComputedStyle(el).fontSize) >= 12);`),

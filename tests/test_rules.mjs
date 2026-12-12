@@ -77,40 +77,39 @@ test('power budget adds current and estimates runtime with 85% of capacity', () 
 });
 
 // ---------- Part relations (part panel) ----------
-test('relations of a board: divider, level shifter, 5 V power, ok count', () => {
+test('compare every output to the receiving board limit in both inventory views', () => {
   const b = board();
-  const echo = part('echo', { kind: 'digital_sensor', out: { ECHO: 5 }, vin: [4.5, 5.5] });
-  const only33 = part('lcd', { kind: 'display', vin: [3.0, 3.6] });
-  const five = part('five', { kind: 'module', vin: [4.5, 5.5] });
-  const fine = part('fine', { kind: 'module', vin: [3.0, 5.5] });
-  state.parts = [b, echo, only33, five, fine];
-  const out = R.computeRelations(b, b.id);
-  const bySev = Object.fromEntries(out.filter((r) => r[1]).map((r) => [r[1].id, r[0]]));
-  assert.equal(bySev.echo, 'check'); // 5 V output > 3.6 V pin limit
-  assert.ok(!('lcd' in bySev)); // 3.3 V board pins are fine for a 3.3 V part
-  assert.equal(bySev.five, 'info');
-  assert.ok(out.some((r) => r[0] === 'ok' && r[2].includes('2 of your sensors')));
-
-  const five5 = board('b5', { io: 5.0 });
-  state.parts = [five5, only33];
-  assert.equal(R.computeRelations(five5, 'b5')[0][0], 'danger');
+  const sensor = part('sensor', { out: { LOW: 2, EQUAL: 3.6, HIGH: 5, '<other>': 4 }, vin: [3, 5] });
+  state.parts = [b, sensor, part('empty', {}, { electrical_facts: undefined })];
+  for (const [self, other] of [[b, sensor], [sensor, b]]) {
+    const out = R.computeRelations(self, self.id);
+    assert.deepEqual(out.filter(r => r[1]), [
+      ['danger', other, 'Do not connect pin HIGH directly. It can send 5 V. The board input allows at most 3.6 V.'],
+      ['danger', other, 'Do not connect pin &lt;other&gt; directly. It can send 4 V. The board input allows at most 3.6 V.'],
+    ]);
+    assert.ok(!out.some(r => r[0] === 'ok'));
+  }
+  assert.deepEqual(R.computeRelations(part('n', { logic: 'none', vin: [1, 2] }), 'n'), []);
 });
 
-test('relations of a part with each board', () => {
-  const b33 = board('b33');
-  const b5 = board('b5', { io: 5.0 });
-  const noIo = board('bx', { io: undefined });
-  const echo = part('echo', { out: { ECHO: 5 }, vin: [4.5, 5.5] });
-  state.parts = [b33, b5, noIo, echo];
-  const out = R.computeRelations(echo, 'echo');
-  assert.deepEqual(out.map((r) => [r[0], r[1] && r[1].id]), [['check', 'b33'], ['ok', 'b5']]);
-  const lcd = part('lcd', { vin: [3.0, 3.6] });
-  state.parts = [b33, b5, lcd];
-  assert.deepEqual(R.computeRelations(lcd, 'lcd').map((r) => r[0]), ['ok', 'danger']);
-  const five = part('five', { vin: [4.5, 5.5] });
-  state.parts = [b33, five];
-  assert.deepEqual(R.computeRelations(five, 'five').map((r) => r[0]), ['info']);
-  assert.deepEqual(R.computeRelations(part('n', { logic: 'none', vin: [1, 2] }), 'n'), []);
+test('supply limits alone never claim direct wiring or a specific board output', () => {
+  for (const io of [undefined, 3.6, 4, 5]) {
+    const b = board('b', { io });
+    const lcd = part('lcd', { vin: [3, 3.6] });
+    const five = part('five', { vin: [4.5, 5.5] });
+    state.parts = [b, lcd, five];
+    assert.deepEqual(R.computeRelations(b, b.id), [['info', null,
+      'Check the supply and signal voltages separately. Check each pin in the board data sheet before you wire it.']]);
+    for (const x of [lcd, five]) {
+      const [low, high] = x.electrical_facts.vin;
+      assert.deepEqual(R.computeRelations(x, x.id), [['info', null,
+        `This part needs ${low} to ${high} V for power. Check the signal pins separately before you connect them.`]]);
+    }
+  }
+  const b = board('unknown', { io: undefined });
+  const sensor = part('out', { out: { X: 5 } });
+  state.parts = [b, sensor];
+  assert.deepEqual(R.computeRelations(sensor, sensor.id), []);
 });
 
 test('relations: I2C address clash and pairs', () => {
@@ -122,7 +121,7 @@ test('relations: I2C address clash and pairs', () => {
   assert.ok(out.some((r) => r[0] === 'danger' && r[1].id === 'b'));
   state.parts = [a, c];
   const ok = R.computeRelations(a, 'a');
-  assert.ok(ok.some((r) => r[0] === 'ok' && r[2].includes('0x68')));
+  assert.ok(ok.some((r) => r[0] === 'info' && r[2].includes('0x68') && r[2].includes('Check the signal voltages')));
   state.parts = [part('x', { pairs: ['c', 'gone'] }), c];
   assert.deepEqual(R.computeRelations(state.parts[0], 'x').map((r) => r[0]), ['pair']);
 });
@@ -390,58 +389,6 @@ test('reserved stock ignores other parts and empty projects', () => {
   state.projects = [];
 });
 
-test('relations of a board at the exact limits', () => {
-  const b36 = board('b', { io: 3.6 });
-  const at = part('at', { out: { OUT: 3.6 } });
-  const over = part('over', { out: { OUT: 3.61 } });
-  const notBoard = part('nb', { io: 3.6, vin: [3, 5] });
-  state.parts = [b36, at, over, notBoard, part('nofacts', {}), board('b2')];
-  state.parts[4].electrical_facts = undefined;
-  const out = R.computeRelations(b36, 'b');
-  assert.deepEqual(out.filter((r) => r[1]).map((r) => [r[0], r[1].id]), [['check', 'over']]);
-  assert.ok(out.some((r) => r[0] === 'ok' && r[2].startsWith('1 of your sensors')));
-
-  const b4 = board('b4', { io: 4 });
-  const low = part('low', { vin: [3, 3.9] });
-  const edge = part('edge', { vin: [3, 4] });
-  state.parts = [b4, low, edge];
-  assert.deepEqual(R.computeRelations(b4, 'b4').filter((r) => r[1]).map((r) => r[0]), []); // io 4 is not above 4
-  const b41 = board('b41', { io: 4.1 });
-  state.parts = [b41, low, edge];
-  assert.deepEqual(R.computeRelations(b41, 'b41').filter((r) => r[1]).map((r) => [r[0], r[1].id]), [['danger', 'low']]);
-
-  const b39 = board('b39', { io: 3.9 });
-  const need5 = part('n5', { vin: [3.7, 5.5] });
-  const at36 = part('a36', { vin: [3.6, 5.5] });
-  state.parts = [b39, need5, at36];
-  assert.deepEqual(R.computeRelations(b39, 'b39').filter((r) => r[1]).map((r) => [r[0], r[1].id]), [['info', 'n5']]);
-  state.parts = [board('b40', { io: 4 }), need5];
-  assert.deepEqual(R.computeRelations(state.parts[0], 'b40').filter((r) => r[1]), []);
-  // A part that is not a board, with its own io value, is compared with boards, not with parts.
-  state.parts = [notBoard, at];
-  assert.deepEqual(R.computeRelations(notBoard, 'nb'), []);
-  // No ok line when nothing connects directly.
-  state.parts = [b36, over];
-  assert.ok(!R.computeRelations(b36, 'b').some((r) => r[0] === 'ok'));
-});
-
-test('relations of a part at the exact limits', () => {
-  const rel = (p, boards) => {
-    state.parts = [...boards, p];
-    return R.computeRelations(p, p.id).map((r) => [r[0], r[1] && r[1].id]);
-  };
-  assert.deepEqual(rel(part('x', { out: { O: 3.6 } }), [board('b', { io: 3.6 })]), [['ok', 'b']]);
-  assert.deepEqual(rel(part('x', { vin: [3, 4] }), [board('b', { io: 5 })]), [['ok', 'b']]);
-  assert.deepEqual(rel(part('x', { vin: [3, 3.9] }), [board('b', { io: 4 })]), [['ok', 'b']]);
-  assert.deepEqual(rel(part('x', { vin: [3.6, 5] }), [board('b', { io: 3.3 })]), [['ok', 'b']]);
-  assert.deepEqual(rel(part('x', { vin: [3.7, 5] }), [board('b', { io: 4 })]), [['ok', 'b']]);
-  assert.deepEqual(rel(part('x', { vin: [3.7, 5] }), [board('b', { io: 3.9 })]), [['info', 'b']]);
-  assert.deepEqual(rel(part('x', { kind: 'led' }), [board('b')]), []);
-  const sensor = part('s', { kind: 'module', vin: [3, 5] }, { category: 'Sensors' });
-  state.parts = [part('mcuLike', { vin: [3, 5] }, { category: 'Microcontrollers' }), sensor];
-  assert.deepEqual(R.computeRelations(sensor, 's'), []); // a board without io is skipped
-});
-
 test('relations: no I2C line when there are no other I2C parts', () => {
   const a = part('a', { i2c: '0x3C' });
   state.parts = [a, part('b', { kind: 'led' })];
@@ -537,6 +484,18 @@ test('rail current: counting, limits and highlights', () => {
   assert.equal(pick(run(3.3, [['a', 79]]), 'r-pwr-r').sev, 'ok');
   const over = pick(run(3.3, [['a', 60], ['b', 41]]), 'r-pwr-r');
   assert.equal(over.sev, 'danger');
+  assert.equal(over.t, 'The 3.3 V rail draws ~101 mA, above XIAO’s 100 mA regulator limit.');
+  assert.equal(over.b, 'a ~60 mA · b ~41 mA. Keep power off. Check the voltage and current limits before you choose a supply.');
+  for (const ma of [0, null]) {
+    assert.ok(has(run(3.3, [['a', 50], ['b', ma]]), 'r-unverified-current-r', 'check'));
+  }
+  assert.ok(!has(run(3.3, [['a', 50]]), 'r-unverified-current-r'));
+  assert.ok(!has(run(3.7, [['a', 50]], { reg_ma: undefined }), 'r-unverified-current-r'));
+  assert.deepEqual(pick(run(3.6, [['a', 50]], { reg_ma: undefined }), 'r-unverified-current-r'), {
+    src: 'rule', id: 'r-unverified-current-r', sev: 'check', on: { nets: ['r'] },
+    t: 'Check how much current the parts need.',
+    b: 'Pinbin needs the current for each part and the supply limit. Check both in the data sheets.',
+  });
   assert.deepEqual(over.on, { nets: ['r'], nodes: ['A', 'B'] });
   assert.equal(pick(run(3.3, [['a', 85]]), 'r-pwr-r').t, 'The 3.3 V rail draws ~85 mA (85% of 100 mA limit).');
   assert.deepEqual(pick(run(3.3, [['a', 85]]), 'r-pwr-r').on, { nets: ['r'], nodes: ['A'] });
