@@ -70,6 +70,25 @@ def clean_evidence(raw: Any) -> dict[str, dict[str, Any]]:
     return clean
 
 
+def _quote_matches(text: str, quote: str, value: bool | float) -> bool:
+    """Reject obvious contradictions around a yes/no claim, even if the quote omits the negative."""
+    pattern = rf"(?<!\w){re.escape(quote)}(?!\w)"
+    for page in text.split("\f"):
+        line = " ".join(page.split())
+        match = re.search(pattern, line)
+        if not match:
+            continue
+        if isinstance(value, bool):
+            before = re.split(r"[.!?;]", line[:match.start()])[-1]
+            after = "" if quote.endswith((".", "!", "?", ";")) else re.split(r"[.!?;]", line[match.end():], maxsplit=1)[0]
+            negative = _has(before + quote + after,
+                            r"\b(?:no|not|without|unprotected|absent|unsupported|disabled|false|none|lacks?)\b")
+            if negative == value:
+                return False
+        return True
+    return False
+
+
 def _review(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str, str]:
     """'quoted' is a text match only. Pinbin cannot decide what the maker meant."""
     entries = clean_evidence(facts.get("evidence"))
@@ -86,23 +105,19 @@ def _review(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str, st
             url = entry["source"]
             text = texts.get(url) if url in (facts.get("sources") or []) else None
             quote = " ".join(entry["quote"].split())
-            # Do not let a clipped quote remove the first digit of a larger number.
-            pattern = rf"(?<!\w){re.escape(quote)}(?!\w)"
-            matched = text and _has(quote, REVIEW_CONTEXT[key]) and any(re.search(pattern, " ".join(page.split())) for page in text.split("\f"))
+            matched = text and _has(quote, REVIEW_CONTEXT[key]) and _quote_matches(text, quote, entry["value"])
             if key in CURRENT_KEYS:
                 # A nearby but unrelated rating must not supply the current.
                 label = re.search(REVIEW_CONTEXT[key], quote, re.I)
                 tail = quote[label.end():] if label else ""
-                first = re.match(
-                    r"^[\s:|=().]*(?:output current[\s:|=().]*)?"
-                    r"(\d[\d., ]*\s*(?:ma|a|milliamps?|milliamperes?)\b)", tail, re.I)
-                matched = matched and first and _milliamp(first.group(1).replace(" ", ""), facts[key])
+                prefix = r"^[\s:|=()]*(?:output current[\s:|=()]*)?"
+                matched = matched and _has(tail, prefix + _current_pattern(facts[key]))
             review[key] = "quoted" if matched else "mismatch"
     return review
 
 
 def facts_hash(facts: dict[str, Any] | None) -> str:
-    return hashlib.sha1(b"source-evidence-v4:" + json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
+    return hashlib.sha1(b"source-evidence-v5:" + json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def _num_pattern(v: float) -> str:
@@ -113,7 +128,7 @@ def _num_pattern(v: float) -> str:
             n = n[:-3] + r"[,. ]?" + n[-3:]
         return rf"{n}(?:[.,]0+)?"
     whole, frac = f"{v:g}".split(".")
-    return rf"{whole}[.,]{frac}"
+    return rf"{whole}[.,]{frac}0*"
 
 
 def _has(corpus: str, pattern: str) -> bool:
@@ -135,10 +150,16 @@ def _volt_range(corpus: str, lo: float, hi: float) -> bool:
     return _has(corpus, rf"(?<![\w.,]){_num_pattern(lo)}{sep}{_num_pattern(hi)}\s*(?:v|volts?)\b")
 
 
+def _current_pattern(v: float) -> str:
+    """Match the whole current, never a suffix of a larger number or a capacity in amp-hours."""
+    units = rf"{_num_pattern(v)}\s*(?:ma|milliamps?|milliamperes?)"
+    if v >= 100:
+        units += rf"|{_num_pattern(v / 1000)}\s*a"
+    return rf"(?:{units})\b(?![\s·⋅*-]*(?:h|hrs?|hours?)\b)"
+
+
 def _milliamp(corpus: str, v: float) -> bool:
-    if _has(corpus, rf"(?<![\w.,]){_num_pattern(v)}\s*(?:ma|milliamps?|milliamperes?)\b"):
-        return True
-    return v >= 100 and _has(corpus, rf"(?<![\w.,]){_num_pattern(v / 1000)}\s*a\b")
+    return _has(corpus, r"(?<![\w.,])(?<!\d\s)" + _current_pattern(v))
 
 
 def _word(corpus: str, token: str) -> bool:

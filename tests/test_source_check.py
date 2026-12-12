@@ -64,7 +64,7 @@ class MatchTests(unittest.TestCase):
 
     def test_check_cache_is_versioned_and_stable_across_key_order(self):
         import hashlib
-        expected = hashlib.sha1(b'source-evidence-v4:{"kind": "led", "pins": []}').hexdigest()[:16]
+        expected = hashlib.sha1(b'source-evidence-v5:{"kind": "led", "pins": []}').hexdigest()[:16]
         self.assertEqual(facts_hash({"pins": [], "kind": "led"}), expected)
         self.assertEqual(facts_hash({"kind": "led", "pins": []}), expected)
         self.assertNotEqual(facts_hash({"kind": "led", "pins": [{"label": "K"}]}), expected)
@@ -327,3 +327,97 @@ def test_invalid_evidence_is_reported():
     assert clean_evidence(None) == {}
     for value in (False, 0, "20", 10001):
         assert clean_evidence({"charge_ma": {**valid, "value": value}}) == {}
+
+
+def test_evidence_limits_and_independent_entries():
+    from app.source_check import clean_evidence, _review
+
+    url = "https://example.test/a"
+    entry = {"source": url, "quote": "Q", "value": False}
+    for change in ({"source": "bad"}, {"quote": " "}, {"value": 0}):
+        raw = {"protected": {**entry, **change}, "power_path": entry}
+        assert clean_evidence(raw) == {"power_path": entry}
+    for value in (0.01, 10000):
+        last = {**entry, "value": value, "quote": "A" * 400}
+        assert clean_evidence({"charge_ma": entry, "reg_ma": last}) == {"reg_ma": last}
+    record = {"value": 2500, "source": url, "quote": "Regulator: 2 500 mA"}
+    facts = {"reg_ma": 2500, "evidence": {"reg_ma": record}}
+    assert _review(facts, {url: record["quote"]}) == {"reg_ma": "mismatch"}
+    assert _review({**facts, "sources": [url]}, {url: record["quote"]}) == {"reg_ma": "quoted"}
+
+
+def test_mcp_keeps_the_claim_and_quote_separate():
+    import tempfile
+    from pathlib import Path
+    from unittest import mock
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from tests.test_mcp_facts import _call, _settings
+
+    url = "https://example.test/a"
+    statement = "The test module has battery protection."
+    facts = {"protected": True, "kind": "module", "hazards": [], "sources": [url],
+             "evidence": {"protected": {"value": True, "source": url, "quote": statement}}}
+    with tempfile.TemporaryDirectory() as td, mock.patch("app.source_check.fetch_source_text",
+                                                         return_value=(statement, "")):
+        with TestClient(create_app(_settings(Path(td)))) as client:
+            part = _call(client, "create_part", {"name": "Sample", "category": "Modules", "electrical_facts": facts})
+            args = {"part_id": part["id"]}
+            assert _call(client, "check_sources", args)["review"] == {"protected": "quoted"}
+            _call(client, "update_part", {**args, "electrical_facts": {"protected": False}})
+            stored = _call(client, "get_part", args)
+            assert stored["source_check"]["stale"]
+            assert stored["electrical_facts"]["evidence"] == facts["evidence"]
+            assert _call(client, "check_sources", args)["review"] == {"protected": "missing"}
+
+
+def test_clipped_or_contradictory_quotes_cannot_confirm_protection():
+    from app.source_check import _review
+
+    url = "https://example.test/a"
+    for key, quote, page in [
+        ("protected", "protection circuit", "No protection circuit."),
+        ("protected", "protection circuit", "The protection circuit is absent."),
+        ("protected", "Unprotected", "Unprotected"),
+        ("power_path", "Power path", "Power path: no"),
+        ("power_path", "power path", "This model does not have a power path."),
+    ]:
+        entry = {"value": True, "source": url, "quote": quote}
+        facts = {key: True, "sources": [url], "evidence": {key: entry}}
+        assert _review(facts, {url: page})[key] == "mismatch"
+        assert _review(facts, {url: "No other option. " + page})[key] == "mismatch"
+    entry = {"value": False, "source": url, "quote": "Battery protection"}
+    facts = {"protected": False, "sources": [url], "evidence": {"protected": entry}}
+    assert _review(facts, {url: "Battery protection: yes."})["protected"] == "mismatch"
+    assert _review(facts, {url: "Battery protection: no."})["protected"] == "quoted"
+
+
+def test_quote_context_ends_with_the_statement_and_can_be_on_a_later_page():
+    from app.source_check import _review
+
+    url = "https://example.test/a"
+    for end in (".", "!", "?", ";", ""):
+        quote = "Battery protection" + end
+        entry = {"value": True, "source": url, "quote": quote}
+        facts = {"protected": True, "sources": [url], "evidence": {"protected": entry}}
+        page = "Contents\fNo other option. " + quote + ("" if end else ".") + " No cable."
+        assert _review(facts, {url: page}) == {"protected": "quoted"}
+
+
+def test_current_cannot_match_capacity_or_the_end_of_a_larger_value():
+    from app.source_check import _review
+
+    url = "https://example.test/charge"
+    for suffix in ("2 500 mA", "1,500 mA", "500 mAh", "500 milliamp-hours", "500 mA h",
+                   "500 mA·h", "0.5 A hours", "0.5 A-hr", "500 mA * h", "500 mA⋅h"):
+        text = "Charge current: " + suffix
+        entry = {"value": 500, "source": url, "quote": text}
+        facts = {"charge_ma": 500, "sources": [url], "evidence": {"charge_ma": entry}}
+        assert check_facts(facts, {url: text})["facts"]["charge_ma"] == "not_found", text
+        assert _review(facts, {url: text})["charge_ma"] == "mismatch", text
+    for value, units in [(500, "0.500 A"), (2500, "2 500 mA"), (5, "5 milliamperes")]:
+        text = "Charge current: " + units
+        entry = {"value": value, "source": url, "quote": text}
+        facts = {"charge_ma": value, "sources": [url], "evidence": {"charge_ma": entry}}
+        assert check_facts(facts, {url: text})["facts"]["charge_ma"] == "found"
+        assert _review(facts, {url: text})["charge_ma"] == "quoted"
