@@ -1,6 +1,7 @@
 // Breadboard layout engine (app/static/js/breadboard.js). Expected holes are worked out by hand from the
 // standard breadboard geometry: a..e and f..j are separate strips; the gap puts f three holes after e.
 import assert from 'node:assert/strict';
+import { conductors, physicalNets } from '../app/static/js/circuit.js';
 import { layoutBreadboard, straddleColumns, stripOf, endText, verifyLayout, OFF_REASON, DEFAULT_BOARD, breadboardOf, BB_TEXT } from '../app/static/js/breadboard.js';
 import { xiaoEsp32c3Facts } from './board_fixtures.mjs';
 
@@ -15,6 +16,21 @@ function test(name, fn) {
   }
 }
 console.log('breadboard.js');
+
+test('only consecutive pins on one part split a chain into numbered wire groups', () => {
+  const first = [['A', '+'], ['S', 'in']];
+  const middle = [['S', 'out'], ['R', '1']];
+  const last = [['R', '2'], ['L', 'V']];
+  const net = { id: 'line', kind: 'sig', conns: [...first, ...middle, ...last] };
+  assert.deepEqual(conductors({}), [[]]);
+  assert.deepEqual(conductors(net), [net.conns]);
+  const chain = { ...net, chain: true };
+  assert.deepEqual(conductors(chain), [first, middle, last]);
+  assert.deepEqual(physicalNets([net, chain]), [
+    net, { ...chain, section: 1, conns: first }, { ...chain, section: 2, conns: middle },
+    { ...chain, section: 3, conns: last },
+  ]);
+});
 
 const board = (extra = {}) => ({ ref: 'U1', name: 'XIAO', facts: { ...xiaoEsp32c3Facts(), kind: 'mcu', header_spacing: 6, ...extra } });
 const led = { ref: 'D1', name: 'LED', facts: { kind: 'led', pins: [{ label: 'A', kind: 'io' }, { label: 'K', kind: 'gnd' }] } };
