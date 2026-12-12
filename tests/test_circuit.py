@@ -69,3 +69,69 @@ def test_missing_return_path_is_unverified():
     incomplete = circuit_findings({"items": parts, "nets": [supply]})
     assert [(f["code"], f["severity"]) for f in incomplete] == [("return", "check"), ("return", "check")]
     assert circuit_findings({"items": parts, "nets": [supply, wire("two", "L.G", "A.-")]}) == []
+
+
+def test_bad_ends_do_not_hide_faults_later_in_the_wire():
+    assert conductors({"conns": [[], "no", ("A", "+"), ["S", "in"]]}) == [[("A", "+"), ["S", "in"]]]
+    findings = circuit_findings({"items": parts, "nets": [
+        wire("open", "S.in"), wire("bad", "X.a", "A.+", "L.G"),
+    ]})
+    assert [(f["title"], f["body"]) for f in findings if f["severity"] == "danger"] == [
+        ("This wire has an open end.", "Check both pin labels before you add this wire."),
+        ("Pinbin cannot identify both ends of this wire.", "Check the part and its printed pin label."),
+        ("Power and ground meet on the same path.", "Keep power off. Check these pins for a short circuit: A +, L G."),
+    ]
+
+
+def test_supply_pin_and_wire_labels_are_independent_evidence():
+    board = part("U", "mcu", {"label": "3V3", "kind": "v33"})
+    devices = [*parts, board]
+    for kind in ("bat", "v5", "v33"):
+        assert codes(wire("n", "A.-", "S.in", kind=kind)) == ["short"]
+    assert codes(wire("n", "S.in", "A.-", rail=3)) == ["short"]
+    assert not codes(wire("n", "A.-", "S.in", kind="gnd"))
+    for pin in ("U.3V3", "A.+"):
+        assert codes(wire("n", pin, "S.in", kind="gnd"), items=devices) == ["short"]
+        assert codes(wire("n", pin, "L.G"), items=devices) == ["short"]
+    assert not codes(wire("n", "U.3V3", "L.V", rail=3.3), items=devices)
+    for kwargs in ({"rail": 3.4}, {"kind": "v5"}):
+        issue, = circuit_findings({"items": devices, "nets": [wire("n", "U.3V3", "S.in", **kwargs)]})
+        assert (issue["code"], issue["title"], issue["body"]) == (
+            "supplies", "Different supply voltages meet on one wire.",
+            "Keep power off. Check the supply at each pin: S IN, U 3V3.",
+        )
+
+
+def test_bypass_instructions_identify_both_ends():
+    for kind in ("button", "capacitor", "diode", "resistor", "switch"):
+        issue, = circuit_findings({"items": [part("X", kind)], "nets": [wire("link", "X.a", "X.b")]})
+        assert (issue["code"], issue["title"], issue["body"]) == (
+            "bypass", "A wire bypasses X.",
+            "Keep power off. Remove the wire path between the two pins of X. Check these pins: X A, X B.",
+        )
+    charger = part("C", "charger", {"label": "B-", "role": "battery_neg"}, {"label": "OUT-", "role": "load_neg"})
+    issue, = circuit_findings({"items": [charger], "nets": [wire("link", "C.B-", "C.OUT-")]})
+    assert issue["title"] == "Two separate ground paths meet on C."
+    assert issue["body"] == ("Keep the battery negative pin separate from the output ground. "
+                             "A wire between them can bypass protection.")
+
+
+def test_input_limits_only_apply_to_power_inputs_and_return_needs_a_peer():
+    for kind in ("mcu", "battery", "switch", "module"):
+        device = part("X", kind, {"label": "V", "kind": "pwr"}, {"label": "D", "kind": "io"})
+        device["electrical_facts"]["vin"] = [2, 4]
+        assert not circuit_findings({"items": [device, switch], "nets": [wire("n", "X.D", "S.in", rail=5)]})
+        hits = circuit_findings({"items": [device, switch], "nets": [wire("n", "X.V", "S.in", rail=5)]})
+        if kind == "module":
+            issue, = hits
+            assert issue["title"] == "The supply voltage is outside the range for X."
+            assert issue["body"] == "Keep power off. This wire has 5 V. The part needs 2 to 4 V."
+        else:
+            assert not hits
+    hits = circuit_findings({"items": parts, "nets": [
+        wire("supply", "S.in", "L.V"), wire("loose", "L.G"), wire("other", "A.-", "S.out"),
+    ]})
+    issue, = [f for f in hits if f["code"] == "return"]
+    assert issue["net_ids"] == ["supply", "loose"]
+    assert issue["title"] == "Check the ground wire for L."
+    assert issue["body"] == "Pinbin cannot trace a return wire from this part. Check where its ground pin must connect."
