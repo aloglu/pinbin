@@ -212,6 +212,7 @@ test('part tips: button, LED direction, backlight, inductive loads', () => {
   const p = proj([mcu, btn, led, dio, disp, relay], [it('U1', mcu, 'mcu'), it('B', btn), it('D1', led), it('D2', dio), it('L', disp), it('K', relay)]);
   const sig = (ref, pin = '1') => tipText(G.describeWireStep(p, { kind: 'sig', conns: [['U1', 'D2'], [ref, pin]] }));
   const button = sig('B');
+  assert.equal(G.describeWireStep(p, { kind: 'sig', conns: [['U1', 'D2'], ['B', '1']] }).tips[0].sev, 'info');
   const prep = G.buildSafeGuide(p).prepSteps;
   assert.equal(prep.length, 4);
   assert.match(prep[3], /Keep USB and the battery disconnected.*loose button.*continuity mode/);
