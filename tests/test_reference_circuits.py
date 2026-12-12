@@ -177,11 +177,21 @@ def test_board_current_quote_must_name_the_right_supply():
         assert _review(facts, {url: quote}) == {"reg_ma": status}
 
 
-def test_known_overload_survives_unknown_load_and_separate_supplies_stay_separate():
+@pytest.mark.parametrize("unknown", ["X", "Y", "Z"])
+def test_known_overload_survives_unknown_load(unknown):
+    # The checker can visit the three branches in any order. Never stop at an unknown draw.
     project = displays()
-    project["items"][1]["quantity_needed"] = 3
-    del project["items"][2]["electrical_facts"]["ma"]
-    assert circuit_findings(project)[0]["title"] == "The estimated load on U is 80 mA. The limit is 50 mA."
+    for panel in project["items"][1:]:
+        if panel["ref"] == unknown:
+            del panel["electrical_facts"]["ma"]
+        else:
+            panel["quantity_needed"] = 2
+    issue, = circuit_findings(project)
+    assert issue["code"] == "current_limit" and issue["severity"] == "danger"
+    assert issue["title"] == "The estimated load on U is 80 mA. The limit is 50 mA."
+
+
+def test_separate_boards_have_independent_current_limits():
     project = displays()
     second = {**project["items"][0], "ref": "B"}
     project["items"].append(second)
