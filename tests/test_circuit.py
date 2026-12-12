@@ -153,7 +153,7 @@ def test_ground_needs_another_ground_and_not_just_any_pin():
 def test_trace_battery_voltage_across_wires_without_trusting_the_wire_type():
     board = part("U", "mcu", {"label": "Bat", "kind": "pwr", "also": ["Cell"]},
                  {"label": "3V3", "kind": "v33"})
-    board["electrical_facts"]["power"] = {"Bat": [2, 4]}
+    board["electrical_facts"].update(power={"Bat": [2, 4]}, board_3v3_ma=1, battery_total_ma=2)
     cell = part("B", "battery", {"label": "+", "kind": "pwr"})
     project = {"items": [board, cell, switch], "nets": [
         wire("a", "B.+", "S.in"), wire("b", "S.COM", "U.Cell"),
@@ -161,7 +161,7 @@ def test_trace_battery_voltage_across_wires_without_trusting_the_wire_type():
     issue, = circuit_findings(project)
     assert (issue["code"], issue["severity"], issue["net_ids"]) == ("battery_data", "check", ["a", "b"])
     assert issue["title"] == "Check the battery input on U BAT."
-    assert issue["body"] == "Find the full battery voltage and the voltage limits for this pin. Keep power off."
+    assert issue["body"] == "Keep power off. Check the voltage at discharge cutoff and full charge. Check both pin limits."
     for value in (1, 2, 3, 4, 5):
         cell["electrical_facts"]["vout"] = value
         findings = circuit_findings(project)
@@ -171,7 +171,7 @@ def test_trace_battery_voltage_across_wires_without_trusting_the_wire_type():
             assert issue["title"] == "The battery voltage is outside the limits for U BAT."
             assert issue["body"] == "Keep power off. This pin needs 2 to 4 V."
         else:
-            assert not findings
+            assert [i["code"] for i in findings] == ["battery_data"]
     board["electrical_facts"].pop("power")
     assert circuit_findings(project)[0]["code"] == "battery_data"
     project["nets"][1] = wire("b", "S.in", "U.3V3")

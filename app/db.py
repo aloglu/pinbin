@@ -1648,7 +1648,8 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
     proj["items"] = items
     proj["nets"] = nets
     proj["checks"] = checks
-    proj["circuit_findings"] = circuit_findings(proj)
+    proj["power_budgets"] = []
+    proj["circuit_findings"] = circuit_findings(proj, budgets=proj["power_budgets"])
     proj["readiness"] = {
         "owned_count": owned_count,
         "shortages": shortages,
