@@ -548,6 +548,12 @@ function batteryRules(proj, resolvedItems, add) {
       add({ id: 'r-lipo-pair', sev: 'check', on: { nodes: [...lipos, ...chargers].map(x => x.ref) },
         t: 'Check each battery and its charger.',
         b: 'Pinbin cannot match several batteries or chargers. Check each charge limit and protection circuit separately.' });
+      for (const cell of lipos.filter(x => x.facts.protected === false)) {
+        add({ id: `r-lipo-pcm-${cell.ref}`, sev: 'danger', on: { nodes: [cell.ref] },
+          t: `${esc(cell.displayName)} has no built-in battery protection.`,
+          b: 'Keep this battery disconnected. Verify which circuit protects it.' });
+      }
+      return;
     }
     const chg = chargers[0] || null;
     const cf = chg ? chg.facts || {} : {};

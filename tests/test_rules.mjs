@@ -626,7 +626,12 @@ test('Li-Po rules: exact limits and highlights', () => {
     const c2 = part('c2', { kind: 'battery', hazards: ['lipo'], protected: false });
     return R.runProjectRules(setup([b, c1, c2], [item('U1', b, 'mcu'), item('A', c1), item('B', c2)], [{ id: 'g', kind: 'gnd', conns: [['A', '-'], ['U1', 'GND']] }]));
   })();
-  assert.equal(pick(two, 'r-lipo-pcm').sev, 'danger');
+  assert.deepEqual(pick(two, 'r-lipo-pcm-B'), {
+    src: 'rule', id: 'r-lipo-pcm-B', sev: 'danger', on: { nodes: ['B'] },
+    t: 'c2 has no built-in battery protection.',
+    b: 'Keep this battery disconnected. Verify which circuit protects it.',
+  });
+  assert.equal(pick(two, 'r-lipo-pcm-A'), undefined);
   assert.deepEqual(pick(two, 'r-lipo-pair'), {
     src: 'rule', id: 'r-lipo-pair', sev: 'check', on: { nodes: ['A', 'B'] },
     t: 'Check each battery and its charger.',
@@ -821,7 +826,8 @@ test('one battery and two chargers require a separate review', () => {
   const out = R.runProjectRules(setup([a, b, c], [item('A', a), item('B', b), item('C', c)],
     [{ id: 'n', kind: 'bat', conns: [['A', '+'], ['B', '+']] }]));
   assert.deepEqual(pick(out, 'r-lipo-pair').on, { nodes: ['A', 'B', 'C'] });
-  assert.equal(pick(out, 'r-lipo-charge').b, "Pinbin does not have the charge current or the battery's maximum in the data. Find both in the datasheets, and ask your assistant to add them.");
+  assert.deepEqual(ids(out), ['r-lipo-pair:check']);
+  assert.equal(pick(lipoProject({}, {}), 'r-lipo-charge').b, "Pinbin does not have the charge current or the battery's maximum in the data. Find both in the datasheets, and ask your assistant to add them.");
 });
 
 if (failures) {

@@ -788,6 +788,14 @@ async function runProfileSuite(cdp, profile, errors) {
         return text.includes('The capacity of 500 mAh does not give the charge limit.') &&
           !text.includes('500 mA or less') && !document.querySelector('[data-build-advance]');
       `), `[${profile.name}] missing battery limit keeps power locked without guessing a setting`);
+      await mcp('update_part', { part_id: clock.id, electrical_facts: { kind: 'battery', hazards: ['lipo'], protected: false } });
+      await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/build`, '#build-workbench');
+      assert.ok(await cdp.evaluate(`
+        document.querySelector('.bpill[data-build-phase$="|checks"]').click();
+        const text = document.querySelector('.bstage').innerText;
+        return text.includes('Pinbin cannot match several batteries') &&
+          text.includes('Fixture clock has no built-in battery protection.') && !document.querySelector('[data-build-advance]');
+      `), `[${profile.name}] mark the specific unprotected cell when several are present`);
     } finally {
       await fetch(`${BASE_URL}/api/projects/${proj.id}`, { method: 'DELETE' });
       for (const id of [mini.id, clock.id]) await fetch(`${BASE_URL}/api/parts/${id}`, { method: 'DELETE' });

@@ -275,6 +275,16 @@ class PowerTests(unittest.TestCase):
         self.assertFalse(has(rep["errors"], "Unprotected"))
         self.assertFalse(has(rep["warnings"], "Unverified battery protection"))
 
+    def test_other_battery_or_charger_cannot_confirm_protection(self):
+        first = self._lipo(protected=True)
+        other = dict(self._lipo(protected=False), ref="BT2")
+        charger = part("C1", "charger", ["charger"], protected=True, power_path=True, charge_ma=100)
+        for items in ([first, other], [other, first], [other, charger, dict(charger, ref="C2")]):
+            rep = audit(items, [])
+            self.assertTrue(has(rep["warnings"], "cannot match several batteries"))
+            self.assertTrue(has(rep["errors"], "Unprotected Li-Po cell (BT2)"))
+            self.assertTrue(rep["draft"])
+
     def test_protection_unknown(self) -> None:
         rep = audit([self._lipo()], [])
         self.assertTrue(has(rep["warnings"], "Unverified battery protection (PCM) on BT1"))

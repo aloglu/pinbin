@@ -1941,7 +1941,12 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
         )
 
     # Data-driven Li-Po safety audits (computed from electrical_facts: charge_ma, mah, protected, power_path)
-    if has_lipo:
+    if has_lipo and (len(lipo_items) > 1 or len(charger_items) > 1):
+        warnings.append("Pinbin cannot match several batteries or chargers. Check each charge limit and protection circuit separately.")
+        for cell in lipo_items:
+            if (cell.get("electrical_facts") or {}).get("protected") is False:
+                errors.append(f"Unprotected Li-Po cell ({cell['ref']}). Keep this battery disconnected. Verify which circuit protects it.")
+    elif has_lipo:
         bat_item = lipo_items[0]
         bat_name = str(bat_item.get("label") or bat_item.get("name") or bat_item.get("ref"))
         bat_facts = bat_item.get("electrical_facts") or {}
