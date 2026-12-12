@@ -259,7 +259,9 @@ export function runProjectRules(proj) {
   if (mcu) boardRules(proj, mcu, add);
   batteryRules(proj, items, add);
   for (const warning of out) {
-    if (warning.sev === 'danger') for (const id of warning.on.nets || []) uncertain.add(id);
+    if (warning.sev === 'danger' || (warning.sev === 'check' && warning.id.startsWith('r-circuit-'))) {
+      for (const id of warning.on.nets || []) uncertain.add(id);
+    }
   }
   return out.filter(w => w.sev !== 'ok' || (
     !w.on.nets?.some(id => uncertain.has(id)) && !w.on.nodes?.some(ref => uncertainParts.has(ref))
@@ -323,7 +325,8 @@ function boardRules(proj, mcu, add) {
     }
   }
 
-  for (const n of proj.nets) {
+  for (const wire of proj.nets) {
+    const n = { ...wire, rail: wire.rail ?? ({ v33: 3.3, v5: 5 })[wire.kind] };
     const conns = n.conns || [];
     const mEntry = conns.find(([r]) => r === mcu.ref);
     const mpin = mEntry ? mEntry[1] : '';

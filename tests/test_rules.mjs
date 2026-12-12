@@ -781,6 +781,41 @@ test('server faults remain visible without a controller and suppress contradicto
   assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
 });
 
+test('typed supplies carry voltage and a pending circuit check suppresses only the affected passes', () => {
+  // UNO R3, Tech Specs https://store.arduino.cc/products/arduino-uno-rev3
+  // Adafruit OLED, Vin version https://learn.adafruit.com/monochrome-oled-breakouts/power-requirements
+  // Bare ADXL335 Rev B p. 5 https://www.analog.com/media/en/technical-documentation/data-sheets/adxl335.pdf
+  const b = part('uno', { kind: 'mcu', reg_ma: 50, pins: [
+    { label: '+3V3', kind: 'v33' }, { label: '+5V', kind: 'pwr' },
+  ] }, { source_check: { read: true, facts: { pins: 'found' } } });
+  const a = part('motion', { kind: 'analog_sensor', vin: [1.8, 3.6], ma: 0.35 });
+  const d = part('display', { kind: 'display', vin: [3, 5], ma: 20 });
+  const p = setup([b, a, d], [item('U', b, 'mcu'), item('A', a), item('D', d)], [
+    { id: 'sensor', kind: 'v5', conns: [['U', '+5V'], ['A', 'VS']] },
+    { id: 'screen', kind: 'v33', rail: null, conns: [['U', '+3V3'], ['D', 'VIN']] },
+  ]);
+  let out = R.runProjectRules(p);
+  assert.ok(has(out, 'r-rail-sensor-A', 'danger'));
+  assert.ok(has(out, 'r-rail-screen', 'ok'));
+  assert.ok(has(out, 'r-pwr-screen', 'ok'));
+  p.items[2].quantity_needed = 3;
+  assert.ok(has(R.runProjectRules(p), 'r-pwr-screen', 'danger'));
+  p.items[2].quantity_needed = 1;
+  p.circuit_findings = [{ code: 'return', severity: 'check', net_ids: ['screen'], node_refs: ['D'],
+    title: 'Check the ground wire for D.', body: 'Keep power off.' }];
+  out = R.runProjectRules(p);
+  assert.ok(has(out, 'r-circuit-return-0', 'check'));
+  assert.ok(!has(out, 'r-pwr-screen') && !has(out, 'r-rail-screen'));
+  p.circuit_findings[0].severity = 'ok';
+  assert.ok(has(R.runProjectRules(p), 'r-rail-screen', 'ok'));
+  p.circuit_findings[0].severity = 'check';
+  p.circuit_findings[0].net_ids = ['sensor'];
+  assert.ok(has(R.runProjectRules(p), 'r-rail-screen', 'ok'));
+  p.circuit_findings = [];
+  p.nets[1].kind = 'sig';
+  assert.ok(!has(R.runProjectRules(p), 'r-rail-screen'));
+});
+
 test('review only current claims on wired parts', () => {
   const x = part('X', { kind: 'module', ma: 5, unverified: ['ma'] },
     { source_check: { read: true, facts: { ma: 'found', vin: 'found' } } });
@@ -789,7 +824,7 @@ test('review only current claims on wired parts', () => {
   delete x.source_check.facts;
   delete x.electrical_facts.unverified;
   assert.ok(!has(R.runProjectRules(p), 'r-review-values-X'));
-  p.circuit_findings = [{ code: 'note', severity: 'ok', node_refs: ['X'], net_ids: [], title: 'OK', body: 'OK' }];
+  p.circuit_findings = [{ code: 'note', severity: 'ok', node_refs: ['X', 'U'], net_ids: [], title: 'OK', body: 'OK' }];
   assert.ok(has(R.runProjectRules(p), 'r-circuit-note-0', 'ok'));
   x.source_check.facts = { ma: 'found' };
   assert.ok(!has(R.runProjectRules(p), 'r-circuit-note-0', 'ok'));

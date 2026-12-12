@@ -526,6 +526,32 @@ async function runProfileSuite(cdp, profile, errors) {
     phase('prep');
     return blocked;
   `), `[${profile.name}] do not confirm an inspection before prep and wiring`);
+  // Supply fragment only. ADXL335 Rev B, page 5.
+  // https://www.analog.com/media/en/technical-documentation/data-sheets/adxl335.pdf
+  assert.ok(await cdp.evaluate(`
+    const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
+    const { getBuildState, renderProjectBuildView } = await import(new URL('views/project-build.js', script.src));
+    const board = { ref: 'U', role: 'mcu', name: 'Test controller',
+      source_check: { read: true, facts: { pins: 'found' } },
+      electrical_facts: { kind: 'mcu', hazards: [], sources: ['https://example.test/board'], usb: 'top',
+        pins: [{ label: '+5V', kind: 'pwr', side: 'L' }, { label: 'GND', kind: 'gnd', side: 'L' }] } };
+    const sensor = { ref: 'A', name: 'ADXL335', electrical_facts: { kind: 'analog_sensor', hazards: [],
+      vin: [1.8, 3.6], ma: 0.35, pins: [{ label: 'VS', kind: 'pwr' }, { label: 'COM', kind: 'gnd' }] } };
+    const p = { id: 'rail-test', name: 'Supply check', items: [board, sensor], checks: [],
+      nets: [{ id: 'g', kind: 'gnd', wired: true, conns: [['U', 'GND'], ['A', 'COM']] },
+             { id: 's', kind: 'v5', wired: true, conns: [['U', '+5V'], ['A', 'VS']] }] };
+    const b = getBuildState(p.id);
+    Object.assign(b, { phase: 'checks', prepDone: true });
+    const panel = document.createElement('div');
+    panel.innerHTML = renderProjectBuildView(p, () => '');
+    if (!panel.textContent.includes('ADXL335 needs 1.8–3.6 V. This rail gives 5 V.')
+      || panel.querySelector('[data-build-advance]')) return false;
+    b.phase = 'power';
+    b.checksDone = true;
+    panel.innerHTML = renderProjectBuildView(p, () => '');
+    return !b.checksDone && panel.textContent.includes('Keep power off') && !panel.querySelector('.bupload');
+  `), `[${profile.name}] a 5 V wire must block power even without a separate voltage field`);
+
   // Render the last phase with and without a known USB connector. Keep the fixture local to this tab.
   assert.ok(await cdp.evaluate(`
     const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
