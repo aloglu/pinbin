@@ -552,6 +552,23 @@ async function runProfileSuite(cdp, profile, errors) {
     return !b.checksDone && panel.textContent.includes('Keep power off') && !panel.querySelector('.bupload');
   `), `[${profile.name}] a 5 V wire must block power even without a separate voltage field`);
 
+  assert.ok(await cdp.evaluate(`
+    const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
+    const { getBuildState, renderProjectBuildView } = await import(new URL('views/project-build.js', script.src));
+    const p = { id: 'key-test', name: 'Button test', checks: [],
+      items: [{ ref: 'U', role: 'mcu', name: 'Board', electrical_facts: { kind: 'mcu' } },
+              { ref: 'K', name: 'Key', electrical_facts: { kind: 'button' } }],
+      nets: [{ id: 'key', kind: 'sig', conns: [['U', 'D4'], ['K', '1']] }] };
+    const b = getBuildState(p.id);
+    const panel = document.createElement('div');
+    b.phase = 'prep';
+    panel.innerHTML = renderProjectBuildView(p, () => '');
+    if (!panel.textContent.includes('beeps only when you press the button')) return false;
+    b.phase = 'signals';
+    panel.innerHTML = renderProjectBuildView(p, () => '');
+    return panel.textContent.includes('pair of legs you tested') && panel.textContent.includes('INPUT_PULLUP');
+  `), `[${profile.name}] test the loose button before wiring and use the same pair for the signal`);
+
   // Render the last phase with and without a known USB connector. Keep the fixture local to this tab.
   assert.ok(await cdp.evaluate(`
     const script = document.querySelector('script[type="module"][src*="/js/main.js"]');

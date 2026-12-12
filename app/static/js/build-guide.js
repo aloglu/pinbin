@@ -189,7 +189,7 @@ export function describeWireStep(proj, net) {
   if (stopKinds.has('button') && phase === 'signals') {
     tips.push({
       sev: 'info',
-      text: 'On a 4-leg push button, some pairs of legs connect inside the button. Use two legs that are diagonally opposite: they are always on different sides of the switch. Connect one leg to the signal pin and the other to GND. Turn on the pin\'s pull-up in code (INPUT_PULLUP in Arduino, Pin.PULL_UP in MicroPython). Some pins have no internal pull-up; the board pinout tells you.',
+      text: 'Use the pair of legs you tested during prep. If the other leg goes to ground (GND), use an input with a pull-up. A pull-up keeps the input high until you press the button. Check that the pin has one before you use INPUT_PULLUP in Arduino or Pin.PULL_UP in MicroPython.',
     });
   }
   if ((stopKinds.has('led') || stopKinds.has('rgb_led') || stopKinds.has('diode')) && phase !== 'ground') {
@@ -694,6 +694,11 @@ export function buildSafeGuide(proj) {
     c.id.startsWith('r-circuit-') || c.id.startsWith('r-unverified-') || c.id.startsWith('r-lipo-') ||
     c.id.startsWith('r-board-pins-') || c.id === 'r-parts-unclassified'));
   const items = (proj.items || []).map(it => resolveProjectItem(proj, it.ref));
+  if (items.some(it => partKind(it) === 'button')) {
+    prepSteps.push(
+      'Keep USB and the battery disconnected. Test the loose button before you fit it. Set your meter to continuity mode. Touch the two probe tips together. If the meter does not beep, stop and check its manual. Touch one probe to each of two legs. Use a pair that beeps only when you press the button. If you cannot find a pair, stop. Check the button diagram.'
+    );
+  }
   const boards = items.filter(it => it.role === 'mcu');
   const hasUsb = boards.length === 1 && boards[0].facts.usb && !boards[0].facts.unverified?.includes('usb');
   const usbOnly = hasUsb && !powerNets.length &&

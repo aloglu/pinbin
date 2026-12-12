@@ -211,7 +211,13 @@ test('part tips: button, LED direction, backlight, inductive loads', () => {
   const relay = part('rly', { kind: 'relay', hazards: ['inductive'] });
   const p = proj([mcu, btn, led, dio, disp, relay], [it('U1', mcu, 'mcu'), it('B', btn), it('D1', led), it('D2', dio), it('L', disp), it('K', relay)]);
   const sig = (ref, pin = '1') => tipText(G.describeWireStep(p, { kind: 'sig', conns: [['U1', 'D2'], [ref, pin]] }));
-  assert.ok(sig('B').includes('diagonally opposite'));
+  const button = sig('B');
+  const prep = G.buildSafeGuide(p).prepSteps;
+  assert.equal(prep.length, 4);
+  assert.match(prep[3], /Keep USB and the battery disconnected.*loose button.*continuity mode/);
+  assert.match(prep[3], /beeps only when you press the button.*stop/);
+  assert.match(button, /pair of legs you tested.*INPUT_PULLUP.*Pin\.PULL_UP/);
+  assert.doesNotMatch(button, /diagonally opposite/);
   assert.ok(sig('D1').includes('longer leg is usually + (anode)'));
   assert.ok(sig('D2').includes('printed band marks the - (cathode)'));
   assert.ok(sig('L', 'BL').includes('display backlight'));

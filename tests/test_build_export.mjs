@@ -135,8 +135,8 @@ assert.ok(
 );
 const btnDesc = describeWireStep(sampleProj, sampleProj.nets[3]);
 assert.ok(
-  btnDesc.tips.some((t) => /diagonally opposite/i.test(t.text)),
-  'Button step should include 4-leg tactile button orientation tip'
+  btnDesc.tips.some((t) => /pair of legs you tested during prep/i.test(t.text)),
+  'Button step should include the tested button contacts'
 );
 const brokenDesc = describeWireStep(sampleProj, sampleProj.nets[4]);
 assert.ok(
@@ -277,6 +277,7 @@ const md = buildStepsMarkdown(sampleProj);
 assert.ok(md.startsWith('# Pocket Weather Watch — Safe Physical Build Guide\n'));
 const idx1 = md.indexOf('## 1. Before You Start (Power OFF)');
 const idx2 = md.indexOf('## 2. Ground (GND) Connections');
+assert.match(md.slice(idx1, idx2), /loose button.*beeps only when you press the button/);
 const idx3 = md.indexOf('## 3. Signal, Sensor, Display, and Button Wires (Power OFF)');
 const idx4 = md.indexOf('## 4. Power Distribution Rails (Still Unpowered)');
 const idx5 = md.indexOf('## 5. Before You Power On (Safety & Physical Checks)');
