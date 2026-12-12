@@ -550,3 +550,13 @@ def test_quote_is_a_review_request_not_a_verified_claim():
     report = audit([board(), d], [LED_SIG, GND])
     assert has(report["warnings"], "keep power off", "protected (missing)")
     assert has(report["warnings"], "quote for reg_ma", "words only")
+
+
+def test_matching_a_number_does_not_confirm_the_rating():
+    d = led()
+    d["electrical_facts"].update({"ma": 7, "vin": [1, 2], "unverified": ["ma"]})
+    d["source_check"] = {"read": True, "facts": {"ma": "found", "vin": "found", "io": "found"}}
+    d["electrical_facts"].pop("io", None)
+    report = audit([board(), d], [LED_SIG, GND])
+    assert has(report["warnings"], "Pinbin found the numbers for vin.", "exact model")
+    assert report["status"] != "ok"

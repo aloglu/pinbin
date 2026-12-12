@@ -206,6 +206,25 @@ export function runProjectRules(proj) {
       if (result === 'not_found') keys.add(key);
     }
     if (check?.read && !check.stale) {
+      // A number can belong to a different limit or to a different model on the same page.
+      const ratings = { vin: 'supply range', vout: 'output voltage', io: 'pin limit', ma: 'current draw', mah: 'capacity' };
+      const values = [];
+      for (const [key, name] of Object.entries(ratings)) {
+        const value = item.facts[key];
+        if (value == null || keys.has(key) || check.facts?.[key] !== 'found') continue;
+        const unit = key === 'ma' ? 'mA' : key === 'mah' ? 'mAh' : 'V';
+        values.push(name + ' ' + (Array.isArray(value) ? value.join('–') : value) + ' ' + unit);
+      }
+      if (wires.length && values.length) {
+        const nets = wires.map(n => n.id);
+        uncertainParts.add(item.ref);
+        for (const id of nets) uncertain.add(id);
+        add({
+          id: `r-review-values-${item.ref}`, sev: 'check', on: { nodes: [item.ref], nets },
+          t: `Check the values for ${esc(item.displayName)} against the maker’s data sheet.`,
+          b: `Part data: ${esc(values.join(', '))}. Pinbin found the numbers only. Check what each number means for this model. If you are unsure, keep power off.`,
+        });
+      }
       for (const [key, status] of Object.entries(check.review || {})) {
         const name = reviewNames[key];
         const entry = item.facts.evidence?.[key];

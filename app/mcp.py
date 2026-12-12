@@ -1895,6 +1895,11 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 )
             else:
                 unv = {str(u) for u in (facts.get("unverified") or [])}
+                values = [key for key in ("vin", "vout", "io", "ma", "mah")
+                          if key in facts and key not in unv and (sc.get("facts") or {}).get(key) == "found"]
+                if values:
+                    warnings.append(f"{nm}: Pinbin found the numbers for {', '.join(values)}. "
+                                    "Check what each number means for this exact model before power.")
                 for key, result in sc.get("review", {}).items():
                     if result == "quoted":
                         warnings.append(f"{nm}: compare the quote for {key} with the exact part before power. "

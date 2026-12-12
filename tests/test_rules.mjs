@@ -781,6 +781,30 @@ test('server faults remain visible without a controller and suppress contradicto
   assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
 });
 
+test('review only current claims on wired parts', () => {
+  const x = part('X', { kind: 'module', ma: 5, unverified: ['ma'] },
+    { source_check: { read: true, facts: { ma: 'found', vin: 'found' } } });
+  const p = setup([x], [item('X', x)], [{ id: 's', kind: 'sig', conns: [['X', 'A'], ['U', 'pin']] }]);
+  assert.ok(!has(R.runProjectRules(p), 'r-review-values-X'));
+  delete x.source_check.facts;
+  delete x.electrical_facts.unverified;
+  assert.ok(!has(R.runProjectRules(p), 'r-review-values-X'));
+  p.circuit_findings = [{ code: 'note', severity: 'ok', node_refs: ['X'], net_ids: [], title: 'OK', body: 'OK' }];
+  assert.ok(has(R.runProjectRules(p), 'r-circuit-note-0', 'ok'));
+  x.source_check.facts = { ma: 'found' };
+  assert.ok(!has(R.runProjectRules(p), 'r-circuit-note-0', 'ok'));
+  delete x.source_check.facts;
+  x.source_check.review = { power_path: 'quoted', charge_ma: 'quoted', max_charge_ma: 'quoted' };
+  const failed = R.runProjectRules(p).find(w => w.id === 'r-unverified-data-X');
+  assert.ok(failed.b.includes('automatic power switching, charge current, maximum charge current'));
+  x.electrical_facts.power_path = true;
+  x.electrical_facts.evidence = { power_path: { value: true, quote: 'Power path.' } };
+  x.source_check.review = { power_path: 'quoted' };
+  assert.ok(!has(R.runProjectRules(p), 'r-circuit-note-0', 'ok'));
+  p.nets[0].conns[0][0] = 'Y';
+  assert.ok(!has(R.runProjectRules(p), 'r-review-X-power_path'));
+});
+
 test('a matched quote stays a manual check and suppresses a green result', () => {
   const b = board('b', { reg_ma: 100 });
   const a = part('a', { kind: 'display', ma: 5, vin: [3, 4] });
@@ -829,8 +853,15 @@ test('unknown load current and stale evidence cannot produce a pass', () => {
     assert.ok(has(out, 'r-unverified-data-D', 'check'));
     assert.ok(!out.some(x => x.sev === 'ok'));
   }
-  d.source_check = { read: true, facts: { ma: 'found' } };
-  assert.ok(has(R.runProjectRules(p), 'r-pwr-n', 'ok'));
+  d.source_check = { read: true, facts: { ma: 'found', vin: 'found', io: 'found', vout: 'found', mah: 'found' } };
+  Object.assign(d.electrical_facts, { io: 2, vout: 1, mah: 123 });
+  const result = R.runProjectRules(p);
+  assert.ok(!has(result, 'r-pwr-n', 'ok'));
+  const check = result.find(w => w.id === 'r-review-values-D');
+  assert.equal(check.sev, 'check');
+  assert.deepEqual(check.on, { nodes: ['D'], nets: ['n'] });
+  assert.equal(check.t, 'Check the values for d against the maker’s data sheet.');
+  assert.equal(check.b, 'Part data: supply range 3–4 V, output voltage 1 V, pin limit 2 V, current draw 5 mA, capacity 123 mAh. Pinbin found the numbers only. Check what each number means for this model. If you are unsure, keep power off.');
   d.electrical_facts.unverified = ['ma'];
   d.electrical_facts.ma = 200;
   assert.ok(has(R.runProjectRules(p), 'r-pwr-n', 'danger'));
