@@ -2181,7 +2181,7 @@ def update_project_net_wired(
     with db_lock:
         with get_connection(db_path) as conn:
             existing = conn.execute(
-                "SELECT id FROM project_nets WHERE id = ? AND project_id = ?",
+                "SELECT is_wired FROM project_nets WHERE id = ? AND project_id = ?",
                 (net_id, project_id),
             ).fetchone()
             if not existing:
@@ -2191,6 +2191,8 @@ def update_project_net_wired(
                 "UPDATE project_nets SET is_wired = ?, updated_at = ? WHERE id = ? AND project_id = ?",
                 (1 if bool(wired) else 0, now, net_id, project_id),
             )
+            if existing["is_wired"] and not wired:
+                conn.execute("UPDATE project_checks SET is_done = 0, updated_at = ? WHERE project_id = ?", (now, project_id))
             conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
             row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             return _hydrate_project(conn, row)
@@ -2207,6 +2209,7 @@ def reset_project_nets_wired(db_path: Path, project_id: str) -> dict[str, Any] |
                 "UPDATE project_nets SET is_wired = 0, updated_at = ? WHERE project_id = ?",
                 (now, project_id),
             )
+            conn.execute("UPDATE project_checks SET is_done = 0, updated_at = ? WHERE project_id = ?", (now, project_id))
             conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
             row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             return _hydrate_project(conn, row)
@@ -2299,11 +2302,13 @@ def update_project_check(
     with db_lock:
         with get_connection(db_path) as conn:
             existing = conn.execute(
-                "SELECT id FROM project_checks WHERE id = ? AND project_id = ?",
+                "SELECT * FROM project_checks WHERE id = ? AND project_id = ?",
                 (check_id, project_id),
             ).fetchone()
             if not existing:
                 return None
+            if any(k != "is_done" and existing[k] != v for k, v in filtered.items()):
+                filtered["is_done"] = 0
             if filtered:
                 now = utc_now_iso()
                 filtered["updated_at"] = now

@@ -26,6 +26,17 @@ def test_reused_ids_do_not_confirm_changed_work(tmp_path):
         write("set_project_wiring", nets=[dict(net, name="New label")])
         same = write("set_project_checks", checks=[check])
         assert same["nets"][0]["wired"] and same["checks"][0]["is_done"]
+        changed_body = write("update_project_check", check_id="inspect", body="Read the label.", is_done=True)
+        assert not changed_body["checks"][0]["is_done"]
+        write("update_project_check", check_id="inspect", is_done=True)
+        for reset in ("wire", "all"):
+            if reset == "wire":
+                response = client.patch(url, json={"wired": False}, headers=headers)
+            else:
+                response = client.post(f"/api/projects/{pid}/nets/reset-wired", headers=headers)
+            assert not response.json()["checks"][0]["is_done"]
+            client.patch(url, json={"wired": True}, headers=headers).raise_for_status()
+            write("update_project_check", check_id="inspect", is_done=True)
         changed = dict(check, title="Check pin 2.", is_done=True)
         assert not write("set_project_checks", checks=[changed])["checks"][0]["is_done"]
         write("update_project_check", check_id="inspect", is_done=True)
