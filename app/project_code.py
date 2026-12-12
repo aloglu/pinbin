@@ -532,6 +532,23 @@ def analyze_project_code(
             }
         )
 
+    # A pin number can match the map even if the program drives a button wire.
+    for wp in pin_map:
+        pin = wp["pin"]
+        if not any(node["kind"] == "button" for node in wp["connected_nodes"]):
+            continue
+        line = next((r["line"] for r in references
+                     if r["pin"] == pin and r["mode"] in {"output", "pwm"}), None)
+        if line is not None:
+            issues.append({
+                "severity": "danger", "code": "button_output",
+                "title": f"Check the output on button pin {pin}",
+                "body": (f"Line {line} can drive this pin. A button can connect it to ground or power. "
+                         "Keep power off. Check the wire and set the button pin to input."),
+                "line": line, "pin": pin, "net_id": wp["net_id"],
+                "node_refs": [mcu_ref] + [n["ref"] for n in wp["connected_nodes"]],
+            })
+
     # Check every pin referenced in code
     for pin, line_list in sorted(lines_by_pin.items()):
         modes = modes_by_pin.get(pin, set())

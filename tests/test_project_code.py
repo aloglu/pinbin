@@ -423,5 +423,29 @@ class WokwiExportTests(unittest.TestCase):
         self.assertEqual(bundle["wokwi_new_url"], "https://wokwi.com/projects/new/esp32-s3")
 
 
+class ButtonWiringTests(unittest.TestCase):
+    def test_button_output_even_when_every_pin_matches(self):
+        project = _sample_pico_project()
+        project["items"].append({"ref": "key", "electrical_facts": {"kind": "button"}})
+        project["nets"].append({"id": "key-wire", "kind": "sig", "conns": [["mcu", "GP14"], ["key", "1"]]})
+        for lang, drive, read in [
+            ("arduino", "pinMode(14, OUTPUT);", "pinMode(14, INPUT_PULLUP);"),
+            ("micropython", "Pin(14, Pin.OUT)", "Pin(14, Pin.IN, Pin.PULL_UP)"),
+            ("micropython", "PWM(Pin(14))", "Pin(14, Pin.IN)"),
+        ]:
+            other = "pinMode(15, OUTPUT);" if lang == "arduino" else "Pin(15, Pin.OUT)"
+            safe = analyze_project_code(project, other + "\n" + read, lang)
+            assert not any(i["code"] == "button_output" for i in safe["issues"])
+            result = analyze_project_code(project, "\n".join([other, read, drive]), lang)
+            assert result["matched_pin_count"] == result["wired_pin_count"] == 2
+            assert not result["ok"]
+            assert [i for i in result["issues"] if i["code"] == "button_output"] == [{
+                "severity": "danger", "code": "button_output",
+                "title": "Check the output on button pin GP14",
+                "body": "Line 3 can drive this pin. A button can connect it to ground or power. Keep power off. Check the wire and set the button pin to input.",
+                "line": 3, "pin": "GP14", "net_id": "key-wire", "node_refs": ["mcu", "key"],
+            }]
+
+
 if __name__ == "__main__":
     unittest.main()
