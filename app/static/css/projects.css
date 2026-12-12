@@ -414,7 +414,7 @@
 }
 .nbr .ph { width: 26px; height: 26px; }
 .nbr small { display: block; font: 500 11.5px var(--mono); color: var(--ink-3); }
-.fwarn { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-size: 13px; cursor: pointer; }
+.fwarn { min-height: 28px; display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-size: 13px; cursor: pointer; }
 .fcenter-warns .fwarn { margin-top: 0; }
 .fwarn:hover b { text-decoration: underline; }
 .fwarn b { font-weight: var(--w-mid); }

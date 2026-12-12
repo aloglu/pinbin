@@ -791,7 +791,7 @@ export function buildMapDiagramData(proj, { showGnd = true } = {}) {
       const plainLabel = plainWarningText(w.t);
       return `<g class="mk ${esc(w.sev)} ${done ? 'done' : ''}" data-sel="warn:${esc(
         w.id
-      )}" tabindex="0" role="button" aria-label="${esc(plainLabel)}">
+      )}" tabindex="0" role="button" data-hit-slop="12" aria-label="${esc(plainLabel)}">
         <circle class="ring" cx="${a[0]}" cy="${a[1]}" r="${MARK_R - 1}"/>
         <circle class="b" cx="${a[0]}" cy="${a[1]}" r="${MARK_R}"/>
         <text x="${a[0]}" y="${a[1] + 0.5}">${sevGlyph(w.sev, done)}</text>

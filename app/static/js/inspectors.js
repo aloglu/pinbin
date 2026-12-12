@@ -350,7 +350,7 @@ export function renderPartInspector(id) {
                 }${q.project_notes ? `<p>${esc(q.project_notes)}</p>` : ''}${ws
                   .map(
                     (x) =>
-                      `<p><span class="sev ${esc(x.sev)}" style="width:14px;height:14px;font-size:9px">${sevGlyph(x.sev)}</span> ${x.t}</p>`
+                      `<p><span class="sev ${esc(x.sev)}" style="width:16px;height:16px;font-size:12px">${sevGlyph(x.sev)}</span> ${x.t}</p>`
                   )
                   .join('')}</div></div>`;
               })

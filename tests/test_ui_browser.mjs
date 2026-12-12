@@ -165,6 +165,8 @@ async function runProfileSuite(cdp, profile, errors) {
   `);
   assert.ok(srcLine && srcLine.text.includes('Pinbin has not checked the source pages yet.') && srcLine.button,
     `[${profile.name}] The part panel should offer the source check, got ${JSON.stringify(srcLine)}`);
+  assert.ok(await cdp.evaluate(`return [...document.querySelectorAll('.insp p .sev')].some(el => parseFloat(getComputedStyle(el).fontSize) >= 12);`),
+    `[${profile.name}] board warning icon is readable`);
   await assertNoSqueezedText(cdp, `${profile.name}/part panel`, '.insp');
 
   // 3. Projects card grid
@@ -343,6 +345,10 @@ async function runProfileSuite(cdp, profile, errors) {
   // 4b. Project tabs (5 tabs), Map Full map / One part switch, and Map Export menu
   const mapPath = `${projectHref.replace(/\/+$/, '')}/map`;
   await openRoute(cdp, mapPath, '#mapwrap');
+  assert.ok(await cdp.evaluate(`
+    const marks = [...document.querySelectorAll('#map .mk')];
+    return marks.length && marks.every(m => Number(m.dataset.hitSlop) === 12);
+  `), `[${profile.name}] small warning marks accept nearby taps`);
   if (profile.touch) {
     // A tap 8 px below a small map part still selects it (data-hit-slop in views/projects.js, main.js).
     const tap = await cdp.evaluate(`
@@ -384,7 +390,8 @@ async function runProfileSuite(cdp, profile, errors) {
     let backToDiagramOk = false;
     if (hasSwitch) {
       document.querySelector('[data-map-mode="one-part"]').click();
-      onePartOk = Boolean(document.querySelector('.fview')) && document.documentElement.scrollWidth <= window.innerWidth + 1;
+      onePartOk = Boolean(document.querySelector('.fview')) &&
+        [...document.querySelectorAll('.fwarn')].every(el => el.getBoundingClientRect().height >= 24) && document.documentElement.scrollWidth <= window.innerWidth + 1;
       document.querySelector('[data-map-mode="diagram"]').click();
       backToDiagramOk = Boolean(document.querySelector('#mapwrap'));
     }
