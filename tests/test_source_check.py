@@ -62,6 +62,37 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(check_facts(facts, {"a": "D1", "b": "GPIO5 D2 GPIO4 3.3 V", "c": "to 5 V"})["facts"],
                          {"pins": "not_found", "vin": "not_found"})
 
+    def test_check_cache_is_versioned_and_stable_across_key_order(self):
+        import hashlib
+        expected = hashlib.sha1(b'pin-pairs-v2:{"kind": "led", "pins": []}').hexdigest()[:16]
+        self.assertEqual(facts_hash({"pins": [], "kind": "led"}), expected)
+        self.assertEqual(facts_hash({"kind": "led", "pins": []}), expected)
+        self.assertNotEqual(facts_hash({"kind": "led", "pins": [{"label": "K"}]}), expected)
+        self.assertEqual(facts_hash(None), facts_hash({}))
+
+    def test_independent_fields_and_whole_pin_names(self):
+        # Synthetic tokens exercise the parser. These are not ratings for a product.
+        fields = {"kind": "mcu", "ma": 100, "unused": "", "strap": ["D1"], "wake": ["D9"],
+                  "i2c_default": {"sda": "D1"}, "spi_default": {"mosi": "D1", "clk": "D9"},
+                  "builtin_led": "D1", "out": {"D8": 5}, "i2c": "0x003C", "unknown": ["D1"],
+                  "arduino_board": "test board", "other": 100}
+        self.assertEqual(check_facts(fields, {"a": "test  \n board 0.1 A 0x3C 5 V D1", "b": "D90"}), {
+            "facts": {"ma": "found", "strap": "found", "wake": "not_found", "i2c_default": "found",
+                      "spi_default": "not_found", "builtin_led": "found", "out": "not_found",
+                      "i2c": "found", "unknown": "not_checkable", "arduino_board": "found", "other": "not_checkable"},
+            "missing_pins": [], "read": True,
+        })
+        self.assertEqual(check_facts({"i2c": "0x00"}, {"a": "0x0"})["facts"], {"i2c": "found"})
+        self.assertEqual(check_facts({"ma": 380}, {"a": "1,380 mA"})["facts"], {"ma": "not_found"})
+        self.assertEqual(check_facts({"ma": 380}, {"a": ",380 mA"})["facts"], {"ma": "not_found"})
+        self.assertEqual(check({"extra": {"clk": "D1"}, "note": "D1"})["facts"],
+                         {"extra": "not_checkable", "note": "not_checkable"})
+
+    def test_bad_rows_do_not_skip_the_next_pin_pair(self):
+        pins = [None, {"label": "X"}, {"label": "X"}, {"label": "D1", "gpio": "GPIO9"}]
+        self.assertEqual(check_facts({"pins": pins}, {"a": "D1 GPIO2 GPIO9"})["missing_pins"], ["X"])
+        self.assertEqual(check_facts({"pins": pins}, {"a": "X D1 GPIO2 GPIO9"})["facts"], {"pins": "not_found"})
+
     def test_pins(self) -> None:
         res = check({"pins": [{"label": "D0", "gpio": "GPIO2"}, {"label": "D9", "gpio": "GPIO9"}, {"label": "GND"}]})
         self.assertEqual(res["facts"], {"pins": "not_found"})
