@@ -43,7 +43,7 @@ REVIEW_CONTEXT = {
     "power_path": r"\b(?:power[ -]?path|load[ -]?sharing|power multiplex(?:er|ing))\b",
     "charge_ma": r"\bcharg(?:e|ing) current\b",
     "max_charge_ma": r"\bmax(?:imum)?\.?\s+charg(?:e|ing) current\b|\bcharg(?:e|ing) current\s*\(?max(?:imum)?\b",
-    "reg_ma": r"\b(?:regulator|LDO)\b",
+    "reg_ma": r"\b(?:regulator|LDO|current for 3[.,]3\s*V pin)\b",
 }
 
 

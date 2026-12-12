@@ -9,6 +9,8 @@ Source of the expected results, independent of Pinbin and its built-in part data
   https://www.analog.com/media/en/technical-documentation/data-sheets/TMP35_36_37.pdf
 
 The parts are bare sensors. A module that includes a regulator may have different limits.
+Current estimates use the typical ADXL335 draw and the TMP36 upper bound from page 1 of each sheet.
+The board current limit comes from https://store.arduino.cc/products/arduino-uno-rev3 (Tech Specs).
 Repeated pins with the same label are represented by a single electrical terminal.
 """
 import pytest
@@ -29,9 +31,9 @@ def connection(name, kind, *ends, **fields):
 
 def sensors():
     return [
-        component("U", "mcu", {"+3V3": "v33", "+5V": "pwr", "GND": "gnd"}),
-        component("A", "analog_sensor", {"VS": "pwr", "COM": "gnd"}, vin=[1.8, 3.6]),
-        component("T", "analog_sensor", {"+VS": "pwr", "GND": "gnd"}, vin=[2.7, 5.5]),
+        component("U", "mcu", {"+3V3": "v33", "+5V": "pwr", "GND": "gnd"}, reg_ma=50),
+        component("A", "analog_sensor", {"VS": "pwr", "COM": "gnd"}, vin=[1.8, 3.6], ma=0.35),
+        component("T", "analog_sensor", {"+VS": "pwr", "GND": "gnd"}, vin=[2.7, 5.5], ma=0.05),
     ]
 
 
@@ -111,3 +113,109 @@ def test_two_floating_sensors_do_not_supply_each_other_with_ground():
         assert all(set(r["net_ids"]) == {"feed", "island"} for r in results)
     project["nets"].append(connection("link", "gnd", "T/GND", "U/GND"))
     assert not circuit_findings(project)
+
+
+def displays():
+    """Power fragments for three monochrome OLED breakouts. Draw depends on the image.
+
+    UNO R3, Tech Specs, 3.3 V pin limit: https://store.arduino.cc/products/arduino-uno-rev3
+    Adafruit, Power Requirements, Vin/GND version: 3 to 5 V, about 20 mA average at 3.3 V.
+    https://learn.adafruit.com/monochrome-oled-breakouts/power-requirements
+    These numbers test an estimate. They cannot establish a safe peak load.
+    """
+    board = sensors()[0]
+    panels = [component(r, "display", {"VIN": "pwr", "GND": "gnd"}, vin=[3, 5], ma=20)
+              for r in "XYZ"]
+    return {"items": [board, *panels], "nets": [
+        connection("return", "gnd", "U/GND", "X/GND", "Y/GND", "Z/GND"),
+        connection("a", "v33", "U/+3V3", "X/VIN", rail=3.3),
+        connection("b", "v33", "U/+3V3", "Y/VIN"),
+        connection("c", "sig", "Y/VIN", "Z/VIN"),
+    ]}
+
+
+def test_current_budget_is_shared_across_branches():
+    project = displays()
+    issue, = circuit_findings(project)
+    assert issue == {
+        "code": "current_limit", "severity": "danger", "node_refs": ["U", "X", "Y", "Z"],
+        "net_ids": ["a", "b", "c"], "title": "The estimated load on U is 60 mA. The limit is 50 mA.",
+        "body": "Keep power off. Check the total current on all wires from the 3.3 V supply.",
+    }
+    assert issue["title"] in " ".join(_audit_project_wiring(project)["errors"])
+    project["nets"].pop()
+    assert not circuit_findings(project)
+    project["nets"].append(connection("repeat", "sig", "Y/VIN", "X/VIN"))
+    assert not circuit_findings(project)
+    project["items"][1]["quantity_needed"] = 2
+    assert circuit_findings(project)[0]["title"] == issue["title"]
+
+
+def test_separate_sources_and_missing_current_data():
+    project = displays()
+    project["nets"][-1] = connection("other", "v5", "U/+5V", "Z/VIN", rail=5)
+    assert not circuit_findings(project)
+    for index, key in [(0, "reg_ma"), (1, "ma")]:
+        project = displays()
+        del project["items"][index]["electrical_facts"][key]
+        issue, = circuit_findings(project)
+        assert issue["code"] == "current_data" and issue["severity"] == "check"
+        assert issue["net_ids"] == ["a", "b", "c"]
+        assert issue["title"] == "Check the total current on the 3.3 V supply from U."
+        assert issue["body"] == "Keep power off. Find the board limit and the current for each part in the data sheets."
+
+
+def test_board_current_quote_must_name_the_right_supply():
+    from app.source_check import _review
+    url = "https://store.arduino.cc/products/arduino-uno-rev3"
+    for label, amount, status in [("3.3V", 50, "quoted"), ("5V", 50, "mismatch"), ("3.3V", 20, "mismatch")]:
+        quote = f"DC Current for {label} Pin {amount} mA"
+        facts = {"reg_ma": 50, "sources": [url], "evidence": {
+            "reg_ma": {"value": 50, "quote": quote, "source": url}}}
+        assert _review(facts, {url: quote}) == {"reg_ma": status}
+
+
+def test_known_overload_survives_unknown_load_and_separate_supplies_stay_separate():
+    project = displays()
+    project["items"][1]["quantity_needed"] = 3
+    del project["items"][2]["electrical_facts"]["ma"]
+    assert circuit_findings(project)[0]["title"] == "The estimated load on U is 80 mA. The limit is 50 mA."
+    project = displays()
+    second = {**project["items"][0], "ref": "B"}
+    project["items"].append(second)
+    project["nets"][0]["conns"].append(["B", "GND"])
+    project["nets"][-1] = connection("separate", "v33", "B/+3V3", "Z/VIN")
+    assert not circuit_findings(project)
+
+
+def test_typed_supply_on_sensor_still_needs_a_return():
+    project = displays()
+    project["nets"].pop()
+    project["items"][1]["electrical_facts"]["pins"][0]["kind"] = "v33"
+    project["nets"][0]["conns"].remove(["X", "GND"])
+    issue, = circuit_findings(project)
+    assert issue["code"] == "return" and issue["title"] == "Check the ground wire for X."
+
+
+def test_mcp_and_saved_project_agree_on_the_overload(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from tests.test_mcp_facts import _call, _settings
+
+    project = displays()
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        pid = _call(client, "create_project", {"name": "Independent power check"})["id"]
+        for item in project["items"]:
+            part = _call(client, "create_part", {"name": item["name"], "quantity": 1,
+                         "category": "Microcontrollers" if item["role"] == "mcu" else "Modules",
+                         "electrical_facts": item["electrical_facts"]})
+            _call(client, "add_project_item", {"project_id": pid, "ref": item["ref"],
+                                               "role": item["role"], "part_id": part["id"]})
+        result = _call(client, "set_project_wiring", {"project_id": pid, "nets": project["nets"]})
+        report = result["verification_report"]
+        assert report["status"] == "issues_found"
+        saved = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
+        issue, = saved["circuit_findings"]
+        assert issue["code"] == "current_limit" and issue["severity"] == "danger"
+        assert issue["title"] in " ".join(report["errors"])
+        assert set(issue["net_ids"]) == {n["id"] for n in saved["nets"] if n["kind"] != "gnd"}
