@@ -26,7 +26,8 @@ def test_short_across_wires_and_aliases_without_a_controller():
     nets = [wire("one", "A.+", "S.COM"), wire("two", "S.in", "A.-")]
     project = {"items": parts, "nets": nets}
     assert codes(*nets) == ["short"]
-    issue, = circuit_findings(project)
+    issue, extra = circuit_findings(project)
+    assert extra["code"] == "return"
     assert issue["net_ids"] == ["one", "two"]
     assert issue["node_refs"] == ["A", "S"]
     assert issue["severity"] == "danger"
@@ -135,3 +136,44 @@ def test_input_limits_only_apply_to_power_inputs_and_return_needs_a_peer():
     assert issue["net_ids"] == ["supply", "loose"]
     assert issue["title"] == "Check the ground wire for L."
     assert issue["body"] == "Pinbin cannot trace a return wire from this part. Check where its ground pin must connect."
+
+
+def test_ground_needs_another_ground_and_not_just_any_pin():
+    for peer in ("S.in", "L.G"):
+        hits = circuit_findings({"items": parts, "nets": [
+            wire("p", "S.out", "L.V"), wire("g", "L.G", peer, kind="gnd"),
+        ]})
+        assert [f["code"] for f in hits] == ["return"]
+
+
+def test_trace_battery_voltage_across_wires_without_trusting_the_wire_type():
+    board = part("U", "mcu", {"label": "Bat", "kind": "pwr", "also": ["Cell"]},
+                 {"label": "3V3", "kind": "v33"})
+    board["electrical_facts"]["power"] = {"Bat": [2, 4]}
+    cell = part("B", "battery", {"label": "+", "kind": "pwr"})
+    project = {"items": [board, cell, switch], "nets": [
+        wire("a", "B.+", "S.in"), wire("b", "S.COM", "U.Cell"),
+    ]}
+    issue, = circuit_findings(project)
+    assert (issue["code"], issue["severity"], issue["net_ids"]) == ("battery_data", "check", ["a", "b"])
+    assert issue["title"] == "Check the battery input on U BAT."
+    assert issue["body"] == "Find the full battery voltage and the voltage limits for this pin. Keep power off."
+    for value in (1, 2, 3, 4, 5):
+        cell["electrical_facts"]["vout"] = value
+        findings = circuit_findings(project)
+        if value in (1, 5):
+            issue, = findings
+            assert (issue["code"], issue["severity"], issue["net_ids"]) == ("battery_range", "danger", ["a", "b"])
+            assert issue["title"] == "The battery voltage is outside the limits for U BAT."
+            assert issue["body"] == "Keep power off. This pin needs 2 to 4 V."
+        else:
+            assert not findings
+    board["electrical_facts"].pop("power")
+    assert circuit_findings(project)[0]["code"] == "battery_data"
+    project["nets"][1] = wire("b", "S.in", "U.3V3")
+    assert circuit_findings(project)[0]["code"] == "supplies"
+    conflict = wire("n", "A.+", "B.+")
+    assert codes(conflict, items=[source, cell]) == ["cells"]
+    issue = circuit_findings({"items": [source, cell], "nets": [conflict]})[0]
+    assert issue["title"] == "Two batteries share a positive wire."
+    assert issue["body"] == "Keep the batteries disconnected. Ask for a review of the battery connections."

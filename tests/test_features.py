@@ -347,9 +347,11 @@ class FeatureTests(unittest.TestCase):
         self.assertTrue(r_safe["draft"])
         safe_lipo_proj["checks"][0]["is_done"] = True
         r_safe = _audit_project_wiring(safe_lipo_proj)
-        self.assertEqual(r_safe["status"], "ok")
+        self.assertEqual(r_safe["status"], "unverified")
         self.assertEqual(r_safe["errors"], [])
-        self.assertEqual(r_safe["warnings"], [])
+        # The battery has no pin data. The wire name alone cannot prove its return.
+        self.assertEqual(len(r_safe["warnings"]), 1)
+        self.assertIn("cannot trace a return wire", r_safe["warnings"][0])
 
         # Regression test: an RTC note mentioning "coin-cell charging" must NOT trigger Li-Po charger warnings
         no_charger_proj = {

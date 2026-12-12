@@ -233,9 +233,10 @@ class FullExportTests(unittest.TestCase):
             ],
         )
         self.assertEqual([u["ref"] for u in b["unmapped_parts"]], ["bat", "x"])
-        self.assertEqual(len(b["warnings"]), 2)
+        self.assertEqual(len(b["warnings"]), 3)
         self.assertIn("open end", b["warnings"][0])
-        self.assertTrue(b["warnings"][1].startswith("Added 3 black GND wire(s) to U1:GND.1"))
+        self.assertIn("cannot trace a return wire", b["warnings"][1])
+        self.assertTrue(b["warnings"][2].startswith("Added 3 black GND wire(s) to U1:GND.1"))
         lines = b["readme"].splitlines()
         self.assertEqual(lines[0], "Desk Lamp — Wokwi Simulation Bundle (exported from Pinbin)")
         self.assertEqual(lines[1], "=" * 60)

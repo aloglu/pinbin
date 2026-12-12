@@ -72,18 +72,37 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
         net_kinds = {nets[i].get("kind") for i in indices}
         voltages = {nets[i]["rail"] for i in indices if nets[i].get("rail")}
         refs = {ref for ref, _ in connected}
-        for key in connected:
+        grounds = {ref for ref, label in connected if pins[ref, label].get("kind") == "gnd"}
+        cells = {ref for ref, label in connected if pins[ref, label].get("kind") == "pwr"
+                 and part_kind(items[ref]) == "battery"}
+        battery_limits = {(items[ref].get("electrical_facts") or {}).get("vout") for ref in cells}
+        missing_voltage = None in battery_limits
+        battery_limits.discard(None)
+        if len(cells) > 1:
+            report("cells", "Two batteries share a positive wire.",
+                   "Keep the batteries disconnected. Ask for a review of the battery connections.", indices)
+        for key in sorted(connected):
             pin_type = pins[key].get("kind")
-            if pin_type == "gnd" and len(connected) > 1:
+            if pin_type == "gnd" and len(grounds) > 1:
                 grounded.add(key[0])
             if pin_type == "pwr":
                 supplied.add(key[0])
+                ref, label = key
+                if cells and part_kind(items[ref]) == "mcu":
+                    power = (items[ref].get("electrical_facts") or {}).get("power") or {}
+                    allowed = next((v for pin, v in power.items() if pin.upper() == label), None)
+                    if not allowed or missing_voltage:
+                        report("battery_data", f"Check the battery input on {ref} {label}.",
+                               "Find the full battery voltage and the voltage limits for this pin. Keep power off.", indices, "check")
+                    elif any(v < allowed[0] or v > allowed[1] for v in battery_limits):
+                        report("battery_range", f"The battery voltage is outside the limits for {ref} {label}.",
+                               f"Keep power off. This pin needs {allowed[0]} to {allowed[1]} V.", indices)
         names = ", ".join(f"{r} {p}" for r, p in sorted(connected))
         if ("gnd" in kinds and (kinds & {"pwr", "v33"} or net_kinds & {"v33", "v5", "bat"} or voltages)
                 or "gnd" in net_kinds and kinds & {"pwr", "v33"}):
             report("short", "Power and ground meet on the same path.",
                    f"Keep power off. Check these pins for a short circuit: {names}.", indices)
-        if len(voltages) > 1 or ("v33" in kinds and ("v5" in net_kinds or any(v > 3.3 for v in voltages))):
+        if len(voltages) > 1 or ("v33" in kinds and ("v5" in net_kinds or any(v > 3.3 for v in voltages | battery_limits))):
             report("supplies", "Different supply voltages meet on one wire.",
                    f"Keep power off. Check the supply at each pin: {names}.", indices)
         for ref in sorted(refs):
@@ -98,7 +117,7 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
             facts = items[ref].get("electrical_facts") or {}
             limits = facts.get("vin")
             if isinstance(limits, list) and len(limits) == 2 and all(isinstance(v, (int, float)) for v in limits) and any(p.get("kind") == "pwr" for p in entries) and part_kind(items[ref]) not in {"battery", "mcu", "switch"}:
-                for voltage in sorted(voltages):
+                for voltage in sorted(voltages | battery_limits):
                     if voltage < limits[0] or voltage > limits[1]:
                         report("supply_range", f"The supply voltage is outside the range for {ref}.",
                                f"Keep power off. This wire has {voltage} V. The part needs {limits[0]} to {limits[1]} V.", indices)
