@@ -288,6 +288,9 @@ test('charge current against the battery maximum, then 1C, then unknown', () => 
 });
 
 test('battery protection circuit', () => {
+  const unknown = lipoProject({ protected: true, unverified: ['protected'] }, null);
+  assert.ok(!has(unknown, 'r-lipo-pcm', 'ok'));
+  assert.ok(has(unknown, 'r-unverified-data-BT', 'check'));
   assert.ok(has(lipoProject({ protected: true }, null), 'r-lipo-pcm', 'ok'));
   assert.ok(has(lipoProject({ protected: false }, null), 'r-lipo-pcm', 'danger'));
   assert.ok(has(lipoProject({ protected: false }, { protected: true, power_path: true }), 'r-lipo-pcm', 'ok'));
@@ -601,7 +604,9 @@ test('Li-Po rules: exact limits and highlights', () => {
   assert.deepEqual(at1c.on, { nodes: ['BT', 'CH'], nets: ['bn'] });
   assert.equal(at1c.t, 'Check the maximum charge current of Cell.');
   const above = pick(run({ mah: 500, protected: true }, { charge_ma: 501, power_path: true }), 'r-lipo-charge');
-  assert.equal(above.t, 'Charger charges at 501 mA into Cell (500 mAh = 1C). This is too high.');
+  assert.equal(above.sev, 'danger');
+  assert.equal(above.t, 'Check the maximum charge current of Cell.');
+  assert.equal(above.b, 'Charger charges at 501 mA. The capacity of 500 mAh does not give the charge limit. Leave the battery disconnected until you find the maximum charge current in its data sheet.');
   assert.equal(pick(run({ mah: 0, protected: true }, { charge_ma: 100, power_path: true }), 'r-lipo-charge').t, 'Check the charge current of Charger for Cell.');
   assert.equal(pick(run({ mah: 500, max_charge_ma: 0, protected: true }, { charge_ma: 100, power_path: true }), 'r-lipo-charge').t, 'Check the maximum charge current of Cell.');
   assert.equal(pick(run({ mah: 500, protected: true }, { charge_ma: 0, power_path: true }), 'r-lipo-charge').t, 'Check the charge current of Charger for Cell.');
@@ -712,7 +717,7 @@ test('gaps found by the mutation test', () => {
   const chg = part('chg', { kind: 'charger', hazards: ['charger'], power_path: true, charge_ma: 250 }, { name: 'Charger' });
   const run = (f) => pick(R.runProjectRules(setup([brd, cell(f), chg], [item('U1', brd, 'mcu'), item('BT', cell(f), 'power'), item('CH', chg, 'power')], [{ id: 'bn', kind: 'bat', conns: [['BT', '+'], ['CH', 'B+']] }])), 'r-lipo-charge');
   assert.equal(run({ max_charge_ma: 250 }).b, 'The battery data gives 250 mA as its maximum charge current. Charger charges at 250 mA.');
-  assert.ok(run({ mah: 250 }).b.startsWith('Charger charges at 250 mA (1C). Many small batteries allow less than 1C.'));
+  assert.ok(run({ mah: 250 }).b.startsWith('Charger charges at 250 mA. The capacity of 250 mAh does not give the charge limit.'));
 });
 
 test('a glossary word stays on one line with the mark after it', () => {

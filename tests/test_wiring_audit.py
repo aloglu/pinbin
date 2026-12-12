@@ -293,7 +293,9 @@ class PowerTests(unittest.TestCase):
     def test_charge_above_1c_without_maximum(self) -> None:
         chg = part("C1", "charger", ["charger"], charge_ma=1000, power_path=True)
         rep = audit([self._lipo(protected=True), chg], [])
-        self.assertTrue(has(rep["errors"], "Unsafe Li-Po charge current", "2.0C"))
+        self.assertTrue(has(rep["errors"], "C1 supplies 1000 mA", "Keep the battery disconnected."))
+        self.assertTrue(has(rep["warnings"], "Do not use the capacity as the charge limit."))
+        self.assertFalse(has(rep["errors"], "500 mA or less"))
         self.assertTrue(has(rep["warnings"], "No maximum charge current for BT1"))
         self.assertTrue(topic_missing(rep, "charge_current"))
 

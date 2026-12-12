@@ -775,6 +775,19 @@ async function runProfileSuite(cdp, profile, errors) {
       `));
       await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/breadboard`, '.bb-warn');
       assert.ok(await cdp.evaluate(`return !document.querySelector('.bb-svg') && document.querySelector('.bb-warn').textContent.includes('Power and ground meet');`));
+      // Reuse the two disposable records as a synthetic battery and charger.
+      await mcp('update_part', { part_id: clock.id, electrical_facts: { kind: 'charger', hazards: ['charger'], charge_ma: 501 } });
+      await mcp('update_part', { part_id: mini.id, electrical_facts: { kind: 'battery', hazards: ['lipo'], mah: 500 } });
+      await mcp('set_project_wiring', { project_id: proj.id, nets: [
+        { name: 'Supply', kind: 'bat', conns: [['BB', '+'], ['C1', 'VCC']] },
+      ] });
+      await openRoute(cdp, `/projects/${encodeURIComponent(proj.slug)}/build`, '#build-workbench');
+      assert.ok(await cdp.evaluate(`
+        document.querySelector('.bpill[data-build-phase$="|checks"]').click();
+        const text = document.querySelector('.bstage').innerText;
+        return text.includes('The capacity of 500 mAh does not give the charge limit.') &&
+          !text.includes('500 mA or less') && !document.querySelector('[data-build-advance]');
+      `), `[${profile.name}] missing battery limit keeps power locked without guessing a setting`);
     } finally {
       await fetch(`${BASE_URL}/api/projects/${proj.id}`, { method: 'DELETE' });
       for (const id of [mini.id, clock.id]) await fetch(`${BASE_URL}/api/parts/${id}`, { method: 'DELETE' });

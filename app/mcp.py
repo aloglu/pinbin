@@ -1974,15 +1974,14 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                         f"charge current of {max_charge:g} mA. Use a charger setting at or below {max_charge:g} mA."
                     )
             elif isinstance(charge_ma, (int, float)) and isinstance(bat_mah, (int, float)) and bat_mah > 0:
-                c_rate = round(charge_ma / bat_mah, 2)
                 if charge_ma > bat_mah:
                     errors.append(
-                        f"Unsafe Li-Po charge current: {chg_name} supplies {charge_ma:g} mA into {bat_name} "
-                        f"({bat_mah:g} mAh = {c_rate}C, above 1C). Lower the charge current to {bat_mah:g} mA or less."
+                        f"Check the Li-Po charge current. {chg_name} supplies {charge_ma:g} mA. "
+                        f"The capacity of {bat_name} is {bat_mah:g} mAh. Keep the battery disconnected."
                     )
                 warnings.append(
                     f"No maximum charge current for {bat_name}: set electrical_facts.max_charge_ma from the battery's datasheet. "
-                    "1C is only a common upper bound; many small cells allow less."
+                    "Do not use the capacity as the charge limit."
                 )
                 _need("charge_current", f"{chg_name} charges {bat_name}; its datasheet maximum is not in the data")
             else:

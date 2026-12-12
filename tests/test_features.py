@@ -298,7 +298,7 @@ class FeatureTests(unittest.TestCase):
         r_over = _audit_project_wiring(overcharge_proj)
         self.assertEqual(r_over["status"], "issues_found")
         joined_err = "\n".join(r_over["errors"]).lower()
-        self.assertIn("unsafe li-po charge current", joined_err)
+        self.assertIn("check the li-po charge current", joined_err)
         self.assertIn("unprotected li-po cell", joined_err)
 
         safe_lipo_proj = {

@@ -211,7 +211,7 @@ assert.ok(buildStepsMarkdown(xiaoSafeProj).includes('STOP. Keep power off'));
 const xiaoRules = runProjectRules(xiaoSafeProj);
 // Without the battery's datasheet maximum, 0.76C is NOT reported as safe: the user is told to check.
 assert.ok(
-  xiaoRules.some((r) => r.id === 'r-lipo-charge' && r.sev === 'check' && r.b.includes('0.76C')),
+  xiaoRules.some((r) => r.id === 'r-lipo-charge' && r.sev === 'check' && r.b.includes('The capacity of 500 mAh does not give the charge limit.')),
   'Without max_charge_ma the charge rule must ask for a check, not show a green tick'
 );
 const withMax = JSON.parse(JSON.stringify(xiaoSafeProj));
@@ -255,7 +255,7 @@ const unsafeLipoProj = {
   nets: [{ id: 'n_bat', name: 'Battery', kind: 'bat', conns: [['bat', '+'], ['chg', 'B+'], ['mcu', '5V']] }],
 };
 const unsafeRules = runProjectRules(unsafeLipoProj);
-assert.ok(unsafeRules.some((r) => r.id === 'r-lipo-charge' && r.sev === 'danger' && r.t.includes('2.86C')), '1000mA into 350mAh must trigger danger');
+assert.ok(unsafeRules.some((r) => r.id === 'r-lipo-charge' && r.sev === 'danger' && r.b.includes('1000 mA. The capacity of 350 mAh does not give the charge limit.')), '1000mA into 350mAh must trigger danger');
 assert.ok(unsafeRules.some((r) => r.id === 'r-lipo-pcm' && r.sev === 'danger'), 'Unprotected Li-Po must trigger danger');
 assert.ok(unsafeRules.some((r) => r.id === 'r-lipo-path' && r.sev === 'danger'), 'power_path=false must trigger isolation danger');
 console.log('✓ 6-phase safe build ordering, grounding, and novice tips test passed');

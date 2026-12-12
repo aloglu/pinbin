@@ -189,9 +189,10 @@ export function runProjectRules(proj) {
   const add = (o) => out.push({ src: 'rule', ...o });
   const items = (proj.items || []).map(it => resolveProjectItem(proj, it.ref)).filter(Boolean);
   const uncertain = new Set();
+  const uncertainParts = new Set();
   for (const item of items) {
     const wires = proj.nets.filter(n => n.conns?.some(([r]) => r === item.ref));
-    if (!wires.length) continue;
+
     const keys = new Set(item.facts.unverified || []);
     const source = item.src || item;
     const check = source.source_check;
@@ -200,6 +201,8 @@ export function runProjectRules(proj) {
       if (result === 'not_found') keys.add(key);
     }
     if (!keys.size) continue;
+    uncertainParts.add(item.ref);
+    if (!wires.length) continue;
     const nets = wires.map(n => n.id);
     for (const id of nets) uncertain.add(id);
     add({
@@ -214,7 +217,9 @@ export function runProjectRules(proj) {
   for (const warning of out) {
     if (warning.sev === 'danger') for (const id of warning.on.nets || []) uncertain.add(id);
   }
-  return out.filter(w => w.sev !== 'ok' || !w.on.nets?.some(id => uncertain.has(id)));
+  return out.filter(w => w.sev !== 'ok' || (
+    !w.on.nets?.some(id => uncertain.has(id)) && !w.on.nodes?.some(ref => uncertainParts.has(ref))
+  ));
 }
 
 function boardRules(proj, mcu, add) {
@@ -550,7 +555,7 @@ function batteryRules(proj, resolvedItems, add) {
     const batOn = { nodes: [bat.ref, ...(chg ? [chg.ref] : [])], ...(batNet ? { nets: [batNet.id] } : {}) };
 
     // 1. Charge current: compared with the battery's own datasheet maximum (max_charge_ma) when the data has it.
-    //    1C (capacity in mA) is only a common upper bound, so it can prove "too high" but never "safe".
+    //    A high rate is a reason to stop. Capacity cannot set the charge limit.
     if (chg) {
       const chargeMa = Number(cf.charge_ma) > 0 ? Number(cf.charge_ma) : null;
       const maxMa = Number(bf.max_charge_ma) > 0 ? Number(bf.max_charge_ma) : null;
@@ -569,19 +574,12 @@ function batteryRules(proj, resolvedItems, add) {
               : `The battery data gives ${maxMa} mA as its maximum charge current. ${esc(chg.displayName)} charges at ${chargeMa} mA.`,
         });
       } else if (chargeMa && batMah) {
-        const cRate = Math.round((chargeMa / batMah) * 100) / 100;
         add({
           id: 'r-lipo-charge',
           sev: chargeMa > batMah ? 'danger' : 'check',
           on: batOn,
-          t:
-            chargeMa > batMah
-              ? `${esc(chg.displayName)} charges at ${chargeMa} mA into ${esc(bat.displayName)} (${batMah} mAh = ${cRate}C). This is too high.`
-              : `Check the maximum charge current of ${esc(bat.displayName)}.`,
-          b:
-            chargeMa > batMah
-              ? `Use a charge current of ${batMah} mA or less, or a battery with a larger capacity.`
-              : `${esc(chg.displayName)} charges at ${chargeMa} mA (${cRate}C). Many small batteries allow less than 1C. Find the maximum charge current in the battery's datasheet, and ask your assistant to add it to the battery's data.`,
+          t: `Check the maximum charge current of ${esc(bat.displayName)}.`,
+          b: `${esc(chg.displayName)} charges at ${chargeMa} mA. The capacity of ${batMah} mAh does not give the charge limit. Leave the battery disconnected until you find the maximum charge current in its data sheet.`,
         });
       } else {
         add({
