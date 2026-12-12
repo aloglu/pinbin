@@ -58,6 +58,14 @@ def topic_missing(rep: dict, topic: str) -> bool:
 
 
 class BaselineTests(unittest.TestCase):
+    def test_open_check_keeps_a_clean_plan_in_draft(self) -> None:
+        check = {"title": "Check the wires.", "severity": "check"}
+        rep = audit([board(), led()], [LED_SIG, GND], [check])
+        self.assertTrue(rep["draft"])
+        self.assertEqual(rep["status"], "unverified")
+        check["is_done"] = True
+        self.assertFalse(audit([board(), led()], [LED_SIG, GND], [check])["draft"])
+
     def test_clean_led_project_has_no_findings(self) -> None:
         rep = audit([board(), led()], [LED_SIG, GND])
         self.assertEqual(rep["status"], "ok")

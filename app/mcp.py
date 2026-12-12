@@ -1581,6 +1581,11 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
     by_ref = {str(it.get("ref") or ""): it for it in items if it.get("ref")}
     nets = project.get("nets") or []
     checks = project.get("checks") or []
+    readiness = project.get("readiness") or {}
+    for part in readiness.get("shortages") or []:
+        warnings.append(f"Missing parts. You need {part['needed']} of {part['name']}. You have {part['owned']}.")
+    if readiness.get("to_buy_count"):
+        warnings.append("Some parts are still on the shopping list. Add them to the inventory when they arrive.")
     for finding in circuit_findings(project):
         target = errors if finding["severity"] == "danger" else warnings
         target.append(f"{finding['title']} {finding['body']}")
@@ -2058,9 +2063,10 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
             f"covers: ['{topic}']. Topic meaning: {CHECK_TOPICS[topic]}"
         )
 
+    draft = bool(errors or warnings or any(not c.get("is_done") and c.get("severity") != "ok" for c in checks))
     return {
-        "status": "issues_found" if errors else "unverified" if warnings else "ok",
-        "draft": bool(errors or warnings or any(not c.get("is_done") and c.get("severity") != "ok" for c in checks)),
+        "status": "issues_found" if errors else "unverified" if draft else "ok",
+        "draft": draft,
         "errors": errors,
         "warnings": warnings,
         "double_check_required": (
@@ -2156,6 +2162,7 @@ def _strip_project_image_paths(proj: dict[str, Any]) -> dict[str, Any]:
         c["has_photo"] = bool((c.pop("image_path", "") or "").strip())
         clean_items.append(c)
     out["items"] = clean_items
+    out["verification_report"] = _audit_project_wiring(proj)
     raw_code = str(out.pop("code_source", "") or "")
     out["has_code"] = bool(raw_code.strip())
     out["code_lines"] = len(raw_code.splitlines()) if raw_code.strip() else 0
@@ -2695,7 +2702,6 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
             settings.db_path, name, updated["name"], f"Wrote {len(updated['nets'])} wiring connections"
         )
         result = _strip_project_image_paths(updated)
-        result["verification_report"] = _audit_project_wiring(updated)
         wiring_msgs = _wiring_feedback(nets)
         if wiring_msgs:
             result["data_warnings"] = wiring_msgs

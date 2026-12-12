@@ -45,13 +45,17 @@ def test_stock_is_shared_by_core_and_selected_option(tmp_path):
         def counts():
             return client.get("/api/bootstrap").json()["projects"][0]["readiness"]
 
-        part = _call(client, "create_part", {"name": "Red LED", "category": "Other", "quantity": 2})
+        part = _call(client, "create_part", {"name": "Red LED", "category": "Other", "quantity": 2,
+                                               "electrical_facts": {"kind": "led", "hazards": []}})
         large = write("create_project_variant", name="Large")
         small = write("create_project_variant", name="Small")
         write("add_project_item", part_id=part["id"], quantity_needed=1)
         extra = write("add_project_item", part_id=part["id"], quantity_needed=2, variant_id=large["id"])
         assert counts()["shortages"] == [{"part_id": part["id"], "name": "Red LED", "owned": 2, "needed": 3}]
         assert counts()["owned_count"] == 0
+        report = _call(client, "list_projects", {})["projects"][0]["verification_report"]
+        assert report["draft"] and report["status"] == "unverified"
+        assert "Missing parts. You need 3 of Red LED. You have 2." in report["warnings"]
         write("update_project_variant", variant_id=small["id"], is_selected=True)
         assert counts()["owned_count"] == counts()["total_count"] == 1
         assert not counts()["shortages"]
@@ -60,6 +64,9 @@ def test_stock_is_shared_by_core_and_selected_option(tmp_path):
         assert counts()["owned_count"] == counts()["total_count"] == 2
         item = write("create_shopping_item", name="Case", quantity=1, fetch_metadata=False)
         assert counts()["to_buy_count"] == 1
+        report = _call(client, "list_projects", {})["projects"][0]["verification_report"]
+        assert not any("Missing parts." in w for w in report["warnings"])
+        assert any("shopping list" in w for w in report["warnings"])
         _call(client, "move_shopping_to_inventory", {"item_id": item["id"]})
         assert counts()["to_buy_count"] == 0
         assert counts()["owned_count"] == counts()["total_count"] == 3
