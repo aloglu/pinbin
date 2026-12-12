@@ -18,7 +18,7 @@ function test(name, fn) {
 console.log('breadboard.js');
 
 test('only consecutive pins on one part split a chain into numbered wire groups', () => {
-  const first = [['A', '+'], ['S', 'in']];
+  const first = [['A', '+'], ['T', 'tap'], ['S', 'in']];
   const middle = [['S', 'out'], ['R', '1']];
   const last = [['R', '2'], ['L', 'V']];
   const net = { id: 'line', kind: 'sig', conns: [...first, ...middle, ...last] };
