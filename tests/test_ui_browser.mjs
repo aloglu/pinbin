@@ -480,6 +480,14 @@ async function runProfileSuite(cdp, profile, errors) {
   await openRoute(cdp, buildPath, '#build-workbench, .map-empty');
   await assertNoHorizontalOverflow(cdp, `${profile.name}/build`);
 
+  assert.ok(await cdp.evaluate(`
+    const phase = k => document.querySelector('.bpill[data-build-phase$="|' + k + '"]').click();
+    phase('checks');
+    const blocked = document.querySelector('.bstop-guard.danger') &&
+      !document.querySelector('[data-build-advance], [data-build-flag$="|checksDone"]');
+    phase('prep');
+    return blocked;
+  `), `[${profile.name}] do not confirm an inspection before prep and wiring`);
   const buildCheck = await cdp.evaluate(`
     const captured = [];
     const origCreate = URL.createObjectURL.bind(URL);

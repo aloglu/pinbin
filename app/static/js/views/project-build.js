@@ -174,6 +174,19 @@ function phaseStatus(proj, guide, b, phaseKey) {
 }
 
 function resolveActivePhase(proj, guide, b) {
+  // A tick in this tab only applies to the wiring and checks the user saw.
+  const plan = JSON.stringify([
+    proj.nets.map(n => [n.id, n.kind, n.rail, n.chain, n.wake, n.conns]),
+    guide.projectChecks, proj.selected_variant_id,
+  ]);
+  if (b.plan !== plan) {
+    b.plan = plan;
+    b.autoWired = {};
+    b.checksDone = false;
+    b.powerDone = false;
+  }
+  if (guide.powerStop || firstIncompleteBefore(proj, guide, b, 'checks')) b.checksDone = false;
+  if (!b.checksDone) b.powerDone = false;
   if (b.phase && PHASE_KEYS.includes(b.phase)) return b.phase;
   const { done } = wiredProgressOfProject(proj);
   if (done === 0 && !b.prepDone) {
@@ -663,7 +676,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
       </div>`;
 
     bodyHtml = `${guardHtml}${projectChecksHtml}${remindersHtml}${
-      guide.powerStop ? `<p class="bstage-note">${esc(guide.powerStop)}</p>` : guest
+      guide.powerStop ? `<p class="bstage-note">${esc(guide.powerStop)}</p>` : guest || guardHtml
         ? ''
         : `<label class="wire-check-row bstage-confirm">
             <input class="tick" type="checkbox" data-build-flag="${esc(proj.id)}|checksDone" ${
@@ -704,7 +717,7 @@ function renderActivePhaseStage(proj, guide, b, activePhase) {
 
   // Primary footer action button
   let nextBtnHtml = '';
-  if (nextP && !(activePhase === 'checks' && guide.powerStop)) {
+  if (nextP && !(activePhase === 'checks' && (guide.powerStop || guardHtml))) {
     const isNonWireConfirm = !guest && (activePhase === 'prep' || activePhase === 'checks');
     if (isNonWireConfirm && !st.done) {
       const ctaText =
