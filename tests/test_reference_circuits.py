@@ -234,3 +234,11 @@ def test_ground_alone_does_not_power_a_sensor_but_spares_need_no_wires():
     assert issue["body"] in " ".join(_audit_project_wiring(project)["warnings"])
     project["nets"][0]["conns"].remove(["T", "GND"])
     assert not circuit_findings(project)
+
+
+def test_component_reference_can_equal_another_parts_pin_label():
+    # A board called COM and a sensor pin called COM are different things.
+    project = sample(connection("low", "v33", "COM/+3V3", "A/VS", "T/+VS"))
+    project["items"][0]["ref"] = "COM"
+    project["nets"][0]["conns"][1] = ["COM", "GND"]
+    assert circuit_findings(project) == []
