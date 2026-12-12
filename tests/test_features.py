@@ -343,6 +343,10 @@ class FeatureTests(unittest.TestCase):
             ],
         }
         r_safe = _audit_project_wiring(safe_lipo_proj)
+        self.assertEqual(r_safe["status"], "unverified")
+        self.assertTrue(r_safe["draft"])
+        safe_lipo_proj["checks"][0]["is_done"] = True
+        r_safe = _audit_project_wiring(safe_lipo_proj)
         self.assertEqual(r_safe["status"], "ok")
         self.assertEqual(r_safe["errors"], [])
         self.assertEqual(r_safe["warnings"], [])
