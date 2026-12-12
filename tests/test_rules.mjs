@@ -627,6 +627,11 @@ test('Li-Po rules: exact limits and highlights', () => {
     return R.runProjectRules(setup([b, c1, c2], [item('U1', b, 'mcu'), item('A', c1), item('B', c2)], [{ id: 'g', kind: 'gnd', conns: [['A', '-'], ['U1', 'GND']] }]));
   })();
   assert.equal(pick(two, 'r-lipo-pcm').sev, 'danger');
+  assert.deepEqual(pick(two, 'r-lipo-pair'), {
+    src: 'rule', id: 'r-lipo-pair', sev: 'check', on: { nodes: ['A', 'B'] },
+    t: 'Check each battery and its charger.',
+    b: 'Pinbin cannot match several batteries or chargers. Check each charge limit and protection circuit separately.',
+  });
   const prot = pick(run({}, { protected: true, power_path: true }), 'r-lipo-pcm');
   assert.deepEqual(prot.on, { nodes: ['CH'] });
   assert.equal(prot.t, 'The data says Charger has a battery protection circuit (PCM).');
@@ -762,7 +767,10 @@ test('server faults remain visible without a controller and suppress contradicto
   const b = board();
   const m = part('m', { kind: 'module', vin: [3, 5] });
   const p = setup([b, m], [item('U1', b, 'mcu'), item('M', m)], [{ id: 's', kind: 'v33', rail: 3.3, conns: [['U1', '3V3'], ['M', 'GND']] }], { circuit_findings: [fault] });
-  assert.ok(has(R.runProjectRules(p), 'r-circuit-short-0', 'danger'));
+  assert.deepEqual(pick(R.runProjectRules(p), 'r-circuit-short-0'), {
+    src: 'rule', id: 'r-circuit-short-0', sev: 'danger', on: { nodes: ['M'], nets: ['s'] },
+    t: 'Power meets ground', b: 'Keep power off.',
+  });
   assert.ok(!R.runProjectRules(p).some(x => x.sev === 'ok'));
   p.items.shift();
   assert.deepEqual(ids(R.runProjectRules(p)), ['r-circuit-short-0:danger']);
@@ -789,6 +797,31 @@ test('unknown load current and stale evidence cannot produce a pass', () => {
   d.electrical_facts.unverified = ['ma'];
   d.electrical_facts.ma = 200;
   assert.ok(has(R.runProjectRules(p), 'r-pwr-n', 'danger'));
+});
+
+test('unverified facts highlight only the affected wires and parts', () => {
+  const x = part('X', { kind: 'led', unverified: ['pins'] }, { source_check: null });
+  const y = part('Y', { kind: 'led' }, { source_check: null });
+  const p = setup([x, y], [item('X', x), item('Y', y)], [
+    { id: 'x', kind: 'sig', conns: [['X', 'A'], ['U', 'pin']] },
+    { id: 'z', kind: 'sig', conns: [['Z', 'A'], ['Z', 'B']] },
+    { id: 'empty', kind: 'sig' },
+  ]);
+  assert.deepEqual(R.runProjectRules(p), [{
+    src: 'rule', id: 'r-unverified-data-X', sev: 'check', on: { nodes: ['X'], nets: ['x'] },
+    t: 'Check the part data for X.',
+    b: 'Pinbin cannot confirm these facts: pins, source. Compare the exact part with its data sheet before you connect power.',
+  }]);
+});
+
+test('one battery and two chargers require a separate review', () => {
+  const a = part('A', { kind: 'battery', hazards: ['lipo'] });
+  const b = part('B', { kind: 'charger', hazards: ['charger'] });
+  const c = part('C', { kind: 'charger', hazards: ['charger'] });
+  const out = R.runProjectRules(setup([a, b, c], [item('A', a), item('B', b), item('C', c)],
+    [{ id: 'n', kind: 'bat', conns: [['A', '+'], ['B', '+']] }]));
+  assert.deepEqual(pick(out, 'r-lipo-pair').on, { nodes: ['A', 'B', 'C'] });
+  assert.equal(pick(out, 'r-lipo-charge').b, "Pinbin does not have the charge current or the battery's maximum in the data. Find both in the datasheets, and ask your assistant to add them.");
 });
 
 if (failures) {

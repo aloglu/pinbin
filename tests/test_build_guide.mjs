@@ -507,6 +507,48 @@ test('library steps from part data and the program', () => {
   assert.ok(!mp2.some((t) => t.startsWith('Your program imports')));
 });
 
+test('each unresolved safety check locks the last phase on its own', () => {
+  const net = { id: 's', kind: 'sig', conns: [['U', 'D1'], ['L', 'A']] };
+  const b = part('board', {
+    kind: 'mcu', sources: ['https://example.test/board'], pins: [{ label: 'D1', kind: 'io', side: 'L' }],
+  }, { category: 'Microcontrollers', source_check: { read: true, facts: { pins: 'found' } } });
+  const clean = () => proj([b, led], [it('U', b, 'mcu'), it('L', led)], [net]);
+  const p = clean();
+  assert.equal(G.buildSafeGuide(p).powerStop, '');
+  assert.equal(G.buildSafeGuide({ ...p, nets: [] }).powerStop, 'Keep power off. Add and check the wires first.');
+  const stop = 'Keep power off. Resolve the open safety checks in Phase 5 first.';
+  for (const severity of ['check', 'danger']) {
+    const check = { id: 'inspect', title: 'Inspect the wire.', severity };
+    const plan = { ...p, checks: [check] };
+    const g = G.buildSafeGuide(plan);
+    assert.equal(g.powerStop, stop);
+    assert.equal(g.projectChecks[0].done, false);
+    check.is_done = true;
+    assert.equal(G.buildSafeGuide(plan).powerStop, '');
+  }
+  // A start-up reminder can be reviewed during inspection. It is not a
+  // confirmed fault or an unanswered question about a part's limits.
+  b.electrical_facts.strap = ['D1'];
+  const reminder = G.buildSafeGuide(p);
+  assert.deepEqual(reminder.projectChecks.map(c => [c.id, c.done]), [['r-strap-s', false]]);
+  assert.equal(reminder.powerStop, '');
+  delete b.electrical_facts.strap;
+  const returnCheck = { code: 'return', severity: 'check', title: 'Check the ground.', body: 'Keep power off.', net_ids: ['s'], node_refs: ['L'] };
+  assert.equal(G.buildSafeGuide({ ...p, circuit_findings: [returnCheck] }).powerStop, stop);
+  const verifySingle = (device, id) => {
+    const g = G.buildSafeGuide(proj([b, device], [it('U', b, 'mcu'), it('L', device)], [net]));
+    assert.deepEqual(g.projectChecks.map(c => c.id), [id]);
+    assert.equal(g.powerStop, stop);
+  };
+  verifySingle(part('unknown'), 'r-parts-unclassified');
+  verifySingle(part('unknownData', { kind: 'led', unverified: ['ma'] }), 'r-unverified-data-L');
+  verifySingle(part('cell', { kind: 'battery', hazards: ['lipo'] }), 'r-lipo-pcm');
+  verifySingle(part('wrong', { kind: 'led', pins: [{ label: 'K', kind: 'io' }] }), 'r-pin-missing-s-L-A');
+  const g = G.buildSafeGuide(proj([mcu, led], [it('U', mcu, 'mcu'), it('L', led)], [net]));
+  assert.deepEqual(g.projectChecks.map(c => c.id), ['r-board-pins-missing']);
+  assert.equal(g.powerStop, stop);
+});
+
 if (failures) {
   console.error(`✗ ${failures} build guide test(s) failed`);
   process.exit(1);
