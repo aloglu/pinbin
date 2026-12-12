@@ -695,16 +695,20 @@ export function buildSafeGuide(proj) {
     c.id.startsWith('r-board-pins-') || c.id === 'r-parts-unclassified'));
   const items = (proj.items || []).map(it => resolveProjectItem(proj, it.ref));
   const boards = items.filter(it => it.role === 'mcu');
-  const usb = boards.length === 1 && boards[0].facts.usb &&
+  const hasUsb = boards.length === 1 && boards[0].facts.usb && !boards[0].facts.unverified?.includes('usb');
+  const usbOnly = hasUsb && !powerNets.length &&
     !items.some(it => partKind(it) === 'battery' || isLipoItem(it) || isCoinCellPart(it));
   const powerStop = !orderedNets.length ? 'Keep power off. Add and check the wires first.' :
     proj.readiness?.shortages?.length || proj.readiness?.to_buy_count ? 'Keep power off. Check the missing parts first.' :
     blocked ? 'Keep power off. Resolve the open safety checks in Phase 5 first.' :
-    !powerNets.some(n => !isGndNet(n)) && !usb ? 'Keep power off. Pinbin cannot identify the power connection. Check the power source and the board data.' : '';
+    !powerNets.some(n => !isGndNet(n)) && !usbOnly ? 'Keep power off. Pinbin cannot identify the power connection. Check the power source and the board data.' : '';
   const reminders = buildOutOfScopeReminders(proj);
   const solder = buildSolderSection(proj);
   const pads = buildPadSection(proj);
-  const upload = buildUploadSteps(proj);
+  const upload = powerStop || !hasUsb ? { language: '', steps: [], missing: [] } : buildUploadSteps(proj);
+  if (powerNets.length && upload.steps.length) {
+    upload.steps.unshift('Switch off and disconnect the battery and all other power sources. Check the board data sheet before you connect USB. If you cannot disconnect the battery, stop and ask for help.');
+  }
 
   return {
     solder,

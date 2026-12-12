@@ -225,6 +225,13 @@ withMax.items[1].electrical_facts.vout = 4.2;
 withMax.items[1].electrical_facts.max_charge_ma = 500; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'ok'), 'With max_charge_ma >= charge current: ok');
 assert.ok(buildStepsMarkdown(withMax).includes('New wire: **Power Switch**'));
+withMax.items[0].electrical_facts.usb = 'top';
+const uploadGuide = buildStepsMarkdown(withMax);
+const disconnect = uploadGuide.indexOf('Switch off and disconnect the battery and all other power sources.');
+assert.ok(disconnect > uploadGuide.indexOf('## Upload your program'));
+assert.ok(uploadGuide.indexOf('Plug in the USB cable.') > disconnect);
+delete withMax.items[0].electrical_facts.usb;
+assert.ok(!buildStepsMarkdown(withMax).includes('## Upload your program'));
 withMax.items[1].electrical_facts.max_charge_ma = 250; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'danger'), 'Above max_charge_ma: danger');
 assert.ok(xiaoRules.some((r) => r.id === 'r-lipo-pcm' && r.sev === 'ok'), 'Protected battery should pass PCM rule');

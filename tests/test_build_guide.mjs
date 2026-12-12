@@ -569,12 +569,27 @@ test('each unresolved safety check locks the last phase on its own', () => {
   delete b.electrical_facts.usb;
   assert.match(G.buildSafeGuide(p).powerStop, /cannot identify the power connection/);
   b.electrical_facts.usb = 'top';
-  const battery = part('cell', { kind: 'battery' });
+  // Synthetic limits for the upload test only.
+  b.electrical_facts.power = { BAT: [2, 4] };
+  const battery = part('cell', { kind: 'battery', vout: 3 });
   state.parts.push(battery);
   const withCell = { ...p, items: [...p.items, it('BT', battery)] };
   assert.match(G.buildSafeGuide(withCell).powerStop, /cannot identify the power connection/);
   withCell.nets = [{ kind: 'gnd', conns: [['BT', '-'], ['U', 'GND']] }];
   assert.match(G.buildSafeGuide(withCell).powerStop, /cannot identify the power connection/);
+  assert.deepEqual(G.buildSafeGuide(withCell).upload.steps, []);
+  withCell.nets.push({ kind: 'bat', conns: [['BT', '+'], ['U', 'BAT']] });
+  for (const language of ['arduino', 'micropython']) {
+    withCell.code_language = language;
+    const guide = G.buildSafeGuide(withCell);
+    assert.equal(guide.powerStop, '');
+    assert.equal(guide.upload.steps[0], 'Switch off and disconnect the battery and all other power sources. Check the board data sheet before you connect USB. If you cannot disconnect the battery, stop and ask for help.');
+    assert.equal(guide.upload.language, language);
+    assert.ok(guide.upload.steps[1].startsWith('Install '));
+  }
+  delete b.electrical_facts.usb;
+  assert.deepEqual(G.buildSafeGuide(withCell).upload.steps, []);
+  b.electrical_facts.usb = 'bottom';
   assert.equal(G.buildSafeGuide(p).powerStop, '');
   assert.equal(G.buildSafeGuide({ ...p, nets: [] }).powerStop, 'Keep power off. Add and check the wires first.');
   const stop = 'Keep power off. Resolve the open safety checks in Phase 5 first.';

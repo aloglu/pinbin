@@ -510,7 +510,15 @@ async function runProfileSuite(cdp, profile, errors) {
     draw();
     b.checksDone = true;
     const allowed = draw();
-    return blocked.includes('Pinbin cannot identify the power connection') && !blocked.includes('bpower-usb')
+    board.electrical_facts.power = { BAT: [2, 4] };
+    p.items.push({ ref: 'C', name: 'Test cell', electrical_facts: { kind: 'battery', hazards: [], vout: 3 } });
+    p.nets.push({ id: 'supply', kind: 'bat', conns: [['C', '+'], ['U', 'BAT']] });
+    draw();
+    b.checksDone = true;
+    const battery = document.createElement('div');
+    battery.innerHTML = draw();
+    return battery.querySelector('.bupload li')?.textContent.includes('disconnect the battery and all other power sources')
+      && blocked.includes('Pinbin cannot identify the power connection') && !blocked.includes('bpower-usb')
       && allowed.includes('Connect USB only if the board accepts USB power') && allowed.includes('bpower-usb');
   `), `[${profile.name}] do not assume the board can use USB power`);
 
