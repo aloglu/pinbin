@@ -542,3 +542,11 @@ class SourceCheckAuditTests(unittest.TestCase):
         d["electrical_facts"]["unverified"] = ["ma"]
         rep2 = audit([board(), d], [LED_SIG, GND])
         self.assertFalse(has(rep2["warnings"], "did not find"))
+
+
+def test_quote_is_a_review_request_not_a_verified_claim():
+    d = led()
+    d["source_check"] = {"read": True, "review": {"protected": "missing", "reg_ma": "quoted"}}
+    report = audit([board(), d], [LED_SIG, GND])
+    assert has(report["warnings"], "keep power off", "protected (missing)")
+    assert has(report["warnings"], "quote for reg_ma", "words only")

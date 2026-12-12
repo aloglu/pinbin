@@ -855,6 +855,13 @@ def _normalize_electrical_facts(raw: Any) -> dict[str, Any]:
         if srcs:
             clean["sources"] = list(dict.fromkeys(srcs))
 
+    if "evidence" in raw:
+        from app.source_check import clean_evidence
+
+        evidence = clean_evidence(raw["evidence"])
+        if evidence:
+            clean["evidence"] = evidence
+
     # Fact keys that could not be confirmed from a source. Shown to the user as "not verified".
     unv_raw = raw.get("unverified")
     if isinstance(unv_raw, list):

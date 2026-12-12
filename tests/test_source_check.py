@@ -64,7 +64,7 @@ class MatchTests(unittest.TestCase):
 
     def test_check_cache_is_versioned_and_stable_across_key_order(self):
         import hashlib
-        expected = hashlib.sha1(b'source-evidence-v3:{"kind": "led", "pins": []}').hexdigest()[:16]
+        expected = hashlib.sha1(b'source-evidence-v4:{"kind": "led", "pins": []}').hexdigest()[:16]
         self.assertEqual(facts_hash({"pins": [], "kind": "led"}), expected)
         self.assertEqual(facts_hash({"kind": "led", "pins": []}), expected)
         self.assertNotEqual(facts_hash({"kind": "led", "pins": [{"label": "K"}]}), expected)
@@ -120,7 +120,7 @@ class RunTests(unittest.TestCase):
         ])
         self.assertEqual(res["facts"], {"io": "found", "mah": "not_found"})
         self.assertEqual(res["facts_hash"], facts_hash(facts))
-        self.assertIn("1 of 2 checkable facts are on the source pages. Not found: mah.", summary_text(res))
+        self.assertIn("1 of 2 values match the text on a source page. Not found: mah.", summary_text(res))
         none = asyncio.run(run_source_check({"io": 3.3}, fetch))
         self.assertEqual(summary_text(none), "The part data has no sources, so Pinbin cannot check its facts.")
         unread = asyncio.run(run_source_check({"io": 3.3, "sources": ["https://example.test/gone"]}, fetch))
@@ -268,3 +268,59 @@ def test_keep_table_rows_and_units_separate():
     for pages in ({"a": "4", "b": "V"}, {"a": "4 voltage. X4 V. 4 milliamperehours."}):
         assert check_facts({"io": 4, "ma": 4}, pages)["matches"] == {}
     assert check_facts({"io": 4}, {"empty": "   "})["read"] is False
+
+
+def test_safety_quotes_require_the_right_claim_and_the_right_document():
+    from app.db import _normalize_electrical_facts
+    from app.facts_check import facts_feedback, merge_fact_updates
+
+    url = "https://example.test/a"
+    other = "https://example.test/b"
+    claims = {"protected": True, "power_path": False, "reg_ma": 320, "max_charge_ma": 210, "charge_ma": 180}
+    quotes = {"protected": "Cell has protection.", "power_path": "No power path.",
+              "reg_ma": "Regulator output current: 320 mA", "max_charge_ma": "Maximum charge current: 210 mA",
+              "charge_ma": "Charging current: 180 mA"}
+    entries = {k: {"source": url, "quote": quotes[k], "value": v} for k, v in claims.items()}
+    facts = {**claims, "sources": [url, other], "evidence": entries}
+    text = "  \n".join(quotes.values()).replace("Cell has", "Cell  has")
+
+    def run(values, page=text):
+        async def fetch(link):
+            return (page if link == url else text), ""
+        return asyncio.run(run_source_check(values, fetch))
+
+    assert _normalize_electrical_facts(facts) == facts
+    assert facts_feedback(facts) == []
+    result = run(facts)
+    assert result["review"] == dict.fromkeys(claims, "quoted")
+    assert result["matches"]["charge_ma"] == [url, other]
+    assert "Check what the quote for protected means" in summary_text(result)
+    assert run(facts, "different")["review"] == dict.fromkeys(claims, "mismatch")
+    assert run({**facts, "sources": [other]})["review"] == dict.fromkeys(claims, "mismatch")
+    assert run({**facts, "unverified": ["protected"]})["review"]["protected"] == "unverified"
+    changed = merge_fact_updates(facts, {"protected": False, "reg_ma": 150})
+    assert run(changed)["review"]["protected"] == run(changed)["review"]["reg_ma"] == "missing"
+    assert run({**facts, "evidence": {}})["review"] == dict.fromkeys(claims, "missing")
+    for quote in ("210 mA", "Discharge current: 210 mA", "Charge current: 210 mA",
+                  "Max charge current: 1210 mA", "Max charge current: 200 mA. Draw: 210 mA",
+                  "Maximum charge current: 210 mAh", "Maximum charge current: 0.210 mA"):
+        bad = {**entries["max_charge_ma"], "quote": quote}
+        check = run({**facts, "evidence": {"max_charge_ma": bad}}, quote)
+        assert check["review"]["max_charge_ma"] == "mismatch", quote
+        assert "Keep power off" in summary_text(check)
+    assert run(facts, "Cell has\fprotection.")["review"]["protected"] == "mismatch"
+    assert run(facts, "Unprotected.")["review"]["protected"] == "mismatch"
+
+
+def test_invalid_evidence_is_reported():
+    from app.facts_check import facts_feedback
+    from app.source_check import clean_evidence
+
+    valid = {"source": "https://example.test/a", "quote": "Protection circuit", "value": True}
+    for bad in (None, {}, {"value": 1}, {"source": "file://fake"}, {"quote": "  "}, {"quote": "a" * 401}):
+        entry = {**valid, **bad} if bad else bad
+        assert clean_evidence({"protected": entry}) == {}
+        assert facts_feedback({"evidence": {"protected": entry, "power_path": valid}})
+    assert clean_evidence(None) == {}
+    for value in (False, 0, "20", 10001):
+        assert clean_evidence({"charge_ma": {**valid, "value": value}}) == {}

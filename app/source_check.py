@@ -30,15 +30,79 @@ VOLT_KEYS = ("io", "vout")
 CURRENT_KEYS = ("ma", "reg_ma", "charge_ma", "max_charge_ma")
 TEXT_KEYS = ("arduino_board", "arduino_core", "boot_button", "arduino_library", "arduino_header", "micropython_driver")
 NOT_CHECKABLE = {
-    "kind", "hazards", "sources", "unverified", "logic", "protected", "power_path", "color", "wokwi_part", "glyph",
+    "evidence", "kind", "hazards", "sources", "unverified", "logic", "protected", "power_path", "color", "wokwi_part", "glyph",
     "wokwi_board", "pin_prefix", "languages", "wire_begin_pins", "spi_begin_pins", "mpy_adc_read", "adc_bits", "usb",
     "headers", "header_spacing", "bb_rows", "bb_rails", "upload_mode", "micropython_install", "pairs", "arduino_core_url",
     "micropython_url", "micropython_driver_url",
 }
 
 
+# These claims can make a battery or regulator check appear safe. A value alone is not evidence.
+REVIEW_CONTEXT = {
+    "protected": r"\b(?:protection|protected|unprotected|PCM|BMS)\b",
+    "power_path": r"\b(?:power[ -]?path|load[ -]?sharing|power multiplex(?:er|ing))\b",
+    "charge_ma": r"\bcharg(?:e|ing) current\b",
+    "max_charge_ma": r"\bmax(?:imum)?\.?\s+charg(?:e|ing) current\b|\bcharg(?:e|ing) current\s*\(?max(?:imum)?\b",
+    "reg_ma": r"\b(?:regulator|LDO)\b",
+}
+
+
+def clean_evidence(raw: Any) -> dict[str, dict[str, Any]]:
+    """Bind the quotation to the exact claim, including its value, across partial updates."""
+    if not isinstance(raw, dict):
+        return {}
+    clean = {}
+    for key in REVIEW_CONTEXT:
+        entry = raw.get(key)
+        if not isinstance(entry, dict):
+            continue
+        url, quote, value = entry.get("source"), entry.get("quote"), entry.get("value")
+        if not isinstance(url, str) or not re.fullmatch(r"https?://\S{1,292}", url):
+            continue
+        if not isinstance(quote, str) or not 1 <= len(quote.strip()) <= 400:
+            continue
+        if key in ("protected", "power_path"):
+            if not isinstance(value, bool):
+                continue
+        elif type(value) not in (int, float) or not 0 < value <= 10000:
+            continue
+        clean[key] = {"source": url, "quote": quote.strip(), "value": value}
+    return clean
+
+
+def _review(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str, str]:
+    """'quoted' is a text match only. Pinbin cannot decide what the maker meant."""
+    entries = clean_evidence(facts.get("evidence"))
+    review = {}
+    for key in REVIEW_CONTEXT:
+        if key not in facts:
+            continue
+        entry = entries.get(key)
+        if key in (facts.get("unverified") or []):
+            review[key] = "unverified"
+        elif not entry or entry["value"] != facts[key]:
+            review[key] = "missing"
+        else:
+            url = entry["source"]
+            text = texts.get(url) if url in (facts.get("sources") or []) else None
+            quote = " ".join(entry["quote"].split())
+            # Do not let a clipped quote remove the first digit of a larger number.
+            pattern = rf"(?<!\w){re.escape(quote)}(?!\w)"
+            matched = text and _has(quote, REVIEW_CONTEXT[key]) and any(re.search(pattern, " ".join(page.split())) for page in text.split("\f"))
+            if key in CURRENT_KEYS:
+                # A nearby but unrelated rating must not supply the current.
+                label = re.search(REVIEW_CONTEXT[key], quote, re.I)
+                tail = quote[label.end():] if label else ""
+                first = re.match(
+                    r"^[\s:|=().]*(?:output current[\s:|=().]*)?"
+                    r"(\d[\d., ]*\s*(?:ma|a|milliamps?|milliamperes?)\b)", tail, re.I)
+                matched = matched and first and _milliamp(first.group(1).replace(" ", ""), facts[key])
+            review[key] = "quoted" if matched else "mismatch"
+    return review
+
+
 def facts_hash(facts: dict[str, Any] | None) -> str:
-    return hashlib.sha1(b"source-evidence-v3:" + json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
+    return hashlib.sha1(b"source-evidence-v4:" + json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def _num_pattern(v: float) -> str:
@@ -246,6 +310,7 @@ async def run_source_check(
         texts[url] = text
         results.append({"url": url, "ok": text is not None, "error": err})
     check = check_facts(facts, texts)
+    check["review"] = _review(facts, texts)
     return {
         "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "facts_hash": facts_hash(facts),
@@ -262,9 +327,14 @@ def summary_text(check: dict[str, Any]) -> str:
         return "Pinbin could not read any source page. Check that each link opens the maker's page or datasheet."
     found = [k for k, v in check["facts"].items() if v == "found"]
     missing = [k for k, v in check["facts"].items() if v == "not_found"]
-    text = f"{len(found)} of {len(found) + len(missing)} checkable facts are on the source pages."
+    text = f"{len(found)} of {len(found) + len(missing)} values match the text on a source page."
     if missing:
         text += f" Not found: {', '.join(missing)}. Check each one on the maker's page, then fix it or add it to electrical_facts.unverified."
     if check.get("missing_pins"):
         text += f" Pin names not on the pages: {', '.join(check['missing_pins'][:12])}."
-    return text
+    for key, result in check.get("review", {}).items():
+        if result == "quoted":
+            text += f" Check what the quote for {key} means for this part."
+        else:
+            text += f" Check the evidence for {key} ({result}). Keep power off."
+    return text + " A text match does not prove that the part or the value is correct."

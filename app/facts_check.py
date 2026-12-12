@@ -24,6 +24,16 @@ FACT_PROPERTIES: dict[str, dict[str, Any]] = {
         "description": "Risks of the part. [] only after you checked the official page and found none.",
     },
     "sources": {**_STR_LIST, "description": "Official datasheet / maker page URLs you read (http/https)."},
+    "evidence": {
+        "type": "object",
+        "description": "For protected, power_path, charge_ma, max_charge_ma and reg_ma, give the fact key, "
+                       "its exact value, one URL from sources and a short exact quote with the context and units.",
+        "additionalProperties": {
+            "type": "object", "required": ["source", "quote", "value"], "additionalProperties": False,
+            "properties": {"source": {"type": "string"}, "quote": {"type": "string", "maxLength": 400},
+                           "value": {"type": ["boolean", "number"]}},
+        },
+    },
     "unverified": {**_STR_LIST, "description": "Fact keys you could NOT confirm from the sources."},
     "color": {"type": "string", "description": "LED colour, one lowercase word (e.g. red)."},
     "wokwi_part": {"type": "string", "description": "Exact Wokwi part type id, e.g. board-ssd1306."},
@@ -184,6 +194,8 @@ def facts_feedback(sent: Any, _stored: dict[str, Any] | None = None, label: str 
         if key not in saved:
             out.append(f"{pre}{key} = {val!r} is not valid and was NOT saved. Expected: {_expected(key)}.")
             continue
+        if key == "evidence" and saved[key].keys() != val.keys():
+            out.append(f"{pre}evidence: some entries were NOT saved. Check each key, value, source and quote.")
         if key == "pins" and isinstance(val, list):
             left: dict[str, int] = {}
             kind_of: dict[str, str] = {}
