@@ -252,3 +252,16 @@ def test_component_reference_can_equal_another_parts_pin_label():
     project["items"][0]["ref"] = "COM"
     project["nets"][0]["conns"][1] = ["COM", "GND"]
     assert circuit_findings(project) == []
+
+
+def test_total_board_load_is_not_evidence_for_an_external_current_allowance():
+    # Table 4-2 spans two pages. Neither result is a rating for accessories alone.
+    from app.source_check import _review, check_facts
+
+    url = "https://files.seeedstudio.com/wiki/XIAO/Seeed_Studio_XIAO_ESP32-S3_Series_Datasheet-26.11.3.pdf#page=43"
+    for supply, total in [("USB", 1000), ("Battery", 650)]:
+        row = f"{supply} supply + includes board current {total} mA"
+        facts = {"reg_ma": total, "sources": [url], "evidence": {
+            "reg_ma": {"value": total, "quote": row, "source": url}}}
+        assert check_facts(facts, {url: row})["facts"]["reg_ma"] == "found"
+        assert _review(facts, {url: row}) == {"reg_ma": "mismatch"}

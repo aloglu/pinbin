@@ -49,3 +49,13 @@ assert.ok(verdicts.some(w => w.id === 'r-unverified-data-board'));
 assert.ok(verdicts.some(w => w.id === 'r-unverified-data-lcd'));
 assert.ok(!verdicts.some(w => w.sev === 'ok' && ['r-pwr-screen', 'r-lipo-charge'].includes(w.id)));
 assert.match(guide.powerStop, /Keep power off/);
+
+// Power-Xtra Rev003 gives 3.7 V nominal and 4.2 V at full charge.
+// Neither value proves a match when the switched input has no known limits.
+for (const vout of [3.7, 4.2]) {
+  const copy = structuredClone(project);
+  copy.items.find(it => it.ref === 'cell').electrical_facts.vout = vout;
+  const results = runProjectRules(copy);
+  assert.equal(results.find(w => w.id === 'r-unverified-battery-supply')?.sev, 'check');
+  assert.ok(!results.some(w => w.id === 'r-bat-supply' && w.sev === 'ok'));
+}
