@@ -18,6 +18,10 @@ def conductors(net: dict[str, Any]) -> list[list]:
     return groups
 
 
+def _has_battery_range(facts):
+    return 0 < (facts.get("battery_min_v") or 0) < (facts.get("battery_max_v") or 0)
+
+
 def _battery_paths(items, links, pins, owners, report):
     """Trace possible battery supply with a two-contact switch closed. Keep copper groups separate."""
     contacts = {}
@@ -31,6 +35,7 @@ def _battery_paths(items, links, pins, owners, report):
             starts.append(key)
 
     boards = set()
+    feeds = {}
     for start in starts:
         cell = _facts(items[start[0]])
         low, high = cell.get("battery_min_v"), cell.get("battery_max_v")
@@ -42,6 +47,7 @@ def _battery_paths(items, links, pins, owners, report):
             if key in reached:
                 continue
             reached.add(key)
+            feeds.setdefault(key, set()).add(start[0])
             pending.extend(links[key])
             ends = contacts.get(key[0], [])
             if len(ends) > 2:
@@ -59,10 +65,10 @@ def _battery_paths(items, links, pins, owners, report):
             if allowed and any(v < allowed[0] or v > allowed[1] for v in values):
                 report("battery_range", f"The battery voltage is outside the limits for {ref} {label}.",
                        f"Keep power off. This pin needs {allowed[0]} to {allowed[1]} V.", indices)
-            elif not allowed or not low or not high or low >= high:
+            elif not allowed or not _has_battery_range(cell):
                 report("battery_data", f"Check the battery input on {ref} {label}.",
                        "Keep power off. Check the voltage at discharge cutoff and full charge. Check both pin limits.", indices, "check")
-    return boards
+    return boards, feeds
 
 
 def _check_current(board, facts, battery, total, incomplete, indices, report, budgets):
@@ -84,7 +90,7 @@ def _check_current(board, facts, battery, total, incomplete, indices, report, bu
     combined = total + round((own or 0) * 100)
     for mode, key in modes:
         maximum = facts.get(key)
-        uncertain = incomplete or bool({key, "board_3v3_ma"}.intersection(facts.get("unverified", [])))
+        uncertain = bool({key, "board_3v3_ma"}.intersection(facts.get("unverified", []))) or incomplete
         if budgets is not None:
             budgets.append(dict(board=board, source=mode, limit_ma=maximum, board_ma=own,
                                 load_ma=total / 100, incomplete=uncertain))
@@ -132,7 +138,7 @@ def circuit_findings(project: dict[str, Any], *, budgets=None) -> list[dict[str,
                     links[previous].add(key)
                 previous = key
 
-    battery_boards = _battery_paths(items, links, pins, owners, report)
+    battery_boards, feeds = _battery_paths(items, links, pins, owners, report)
     seen = set()
     # Compare each load's return path with its supply after tracing all wires.
     ground_peers: dict[str, set[str]] = {}
@@ -162,8 +168,8 @@ def circuit_findings(project: dict[str, Any], *, budgets=None) -> list[dict[str,
             voltages.add(3.3)
         refs = {ref for ref, _ in connected}
         grounds = {ref for ref, label in connected if pins[ref, label].get("kind") == "gnd"}
-        cells = {ref for ref, label in connected if pins[ref, label].get("kind") == "pwr"
-                 and part_kind(items[ref]) == "battery"}
+        # All pins on this conductor have the same possible battery feeds.
+        cells = feeds.get(start, set())
         sources = cells | {ref for ref, label in connected if part_kind(items[ref]) == "mcu"
                            and pins[ref, label].get("kind") in {"pwr", "v33"}}
         # Board current limits describe the 3.3 V output only. Do not combine independent supplies.
@@ -187,7 +193,7 @@ def circuit_findings(project: dict[str, Any], *, budgets=None) -> list[dict[str,
             if pin_type == "pwr":
                 supplied.add(key[0])
         names = ", ".join(f"{r} {p}" for r, p in sorted(connected))
-        if ("gnd" in kinds and (kinds & {"pwr", "v33"} or "bat" in net_kinds or voltages)
+        if ("gnd" in kinds and (kinds & {"pwr", "v33"} or "bat" in net_kinds or voltages or cells)
                 or "gnd" in net_kinds and kinds & {"pwr", "v33"}):
             report("short", "Power and ground meet on the same path.",
                    f"Keep power off. Check these pins for a short circuit: {names}.", indices)
@@ -211,7 +217,8 @@ def circuit_findings(project: dict[str, Any], *, budgets=None) -> list[dict[str,
                 supply_peers.setdefault(ref, set()).update(sources)
             known_limits = (isinstance(limits, list) and len(limits) == 2
                             and all(isinstance(v, (int, float)) for v in limits))
-            if (sources or voltages) and (not known_limits or not (voltages or battery_limits)):
+            missing_range = any(not _has_battery_range(_facts(items[cell])) for cell in cells)
+            if (sources or voltages) and (not known_limits or missing_range or not (voltages or battery_limits)):
                 report("supply_data", f"Check the supply voltage for {ref}.",
                        "Keep power off. Check the wire voltage and the input limits for this part.", indices, "check")
             if known_limits:

@@ -9,6 +9,22 @@ With MCP enabled, you can ask your assistant to:
 - Plan a project's parts list, wiring connections, and safety checks.
 - Track shopping list items, compare store offers, and maintain glossary terms.
 
+## Power checks for a project
+
+Ask the assistant to check the exact board version and the battery data sheet. Keep USB and the battery disconnected while you check the plan.
+
+| Part | Fields in `electrical_facts` | What to record |
+| --- | --- | --- |
+| Battery | `battery_min_v`, `battery_max_v` | Voltage at discharge cutoff and at full charge. The nominal voltage in `vout` cannot replace these limits. |
+| Board input | `power` | The lowest and highest voltage allowed on each input pin. Use the actual pin label. |
+| Board output | `usb_total_ma`, `battery_total_ma` | Total current available at 3.3 V for each power source. Both totals must include the board. |
+| Board itself | `board_3v3_ma` | The board's own peak current on the 3.3 V supply. A USB input reading cannot replace it. |
+| Other parts | `ma` | Peak current for one part. Pinbin counts the quantity in the project. |
+
+Use milliamps (mA) for current and volts (V) for voltage. If the maker gives a separate limit for external parts, use `reg_ma` for that limit. Never copy a combined total into that field. Mark estimates in `unverified`. A number on a page can refer to a different test or model.
+
+Open **3.3 V current estimates** in the project to see the totals. A board can have different limits on USB and battery power. Pinbin checks battery operation when it can trace a battery to a board input. It can follow a switch with two wired contacts. It cannot infer a voltage after a separate power converter. Check that converter and the battery discharge current separately. The estimates do not predict battery life.
+
 ---
 
 ## 1. Enable MCP in `.env`

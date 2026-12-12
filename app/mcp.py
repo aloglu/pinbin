@@ -326,8 +326,8 @@ def _electrical_facts_schema() -> dict[str, Any]:
     return electrical_facts_json_schema(
         ("Structured electrical facts used by built-in safety and power-budget checks: "
             "{logic: 'v33'|'v5'|'vboth'|'none', interfaces: ['I2C','SPI',...], vin: [minV, maxV], "
-            "io: maxPinV, i2c: '0x3C', out: {'ECHO': 5}, vout: 4.2, ma: typicalOrPeakMa, "
-            "reg_ma: board3v3RegulatorMaxMa, mah: batteryCapacityMah, charge_ma: chargerMaxChargeMa, "
+            "io: maxPinV, i2c: '0x3C', out: {'ECHO': 5}, vout: 4.2, ma: peakLoadMa, "
+            "reg_ma: external3v3LimitMa, mah: batteryCapacityMah, charge_ma: chargerMaxChargeMa, "
             "power_path: true|false (isolates USB from battery load), protected: true|false (built-in PCM/BMS), "
             "strap: ['GPIO0'], wake: ['GPIO0'], power: {'VIN': [4.5, 12]}, pairs: ['part-id'], glyph: 'mcu', "
             "sources: ['https://official-datasheet-or-pinout-url'], unverified: ['fact_key_not_confirmed']}. "

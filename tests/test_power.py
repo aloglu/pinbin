@@ -184,3 +184,34 @@ def test_unverified_values_never_complete_the_affected_budget(index, key, modes)
     issues, budgets = audit(p)
     assert [row["source"] for row in budgets if row["incomplete"]] == modes
     assert [i["title"] for i in issues] == [f"Check the 3.3 V supply on U with {m} power." for m in modes]
+
+
+def test_switched_load_sees_full_battery_range_and_missing_data():
+    from tests.test_reference_circuits import connection
+    p = supply()
+    p["nets"] = [connection("a", "sig", "B/+", "S/A"), connection("b", "sig", "S/B", "X/V")]
+    assert [i["code"] for i in audit(p)[0]] == ["supply_range"] * 3
+    load = p["items"][3]["electrical_facts"]
+    load["vin"] = [2.75, 4.2]
+    assert not audit(p)[0]
+    del p["items"][1]["electrical_facts"]["battery_min_v"]
+    assert [i["code"] for i in audit(p)[0]] == ["supply_data"]
+    load["pins"][0]["kind"] = "gnd"
+    assert audit(p)[0][0]["code"] == "short"
+
+
+def test_range_requires_both_bounds_even_at_storage_precision():
+    # Synthetic validation boundaries, not ratings for any real battery.
+    from app.circuit import _has_battery_range
+    bounds = {"battery_min_v": 0.01}
+    assert not _has_battery_range(bounds)
+    assert _has_battery_range({**bounds, "battery_max_v": 0.02})
+    assert not _has_battery_range({"battery_max_v": 0.02})
+
+
+def test_short_with_no_cell_and_no_voltage_label():
+    from tests.test_reference_circuits import connection
+    p = supply()
+    p["items"][3]["electrical_facts"]["pins"][0]["kind"] = "gnd"
+    p["nets"] = [connection("bad", "sig", "U/BAT", "X/V")]
+    assert audit(p)[0][0]["code"] == "short"
