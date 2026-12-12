@@ -142,6 +142,11 @@ SERVER_INSTRUCTIONS = (
     "the printed silkscreen on their physical module first. "
     "COMPLETE STRUCTURED CIRCUITS (NEVER OMIT GROUND OR SPECS): Represent EVERY electrical path in set_project_wiring, "
     "including explicit kind='gnd' nets for ground return paths (and keep protected charger B- separate from OUT-/common GND). "
+    "For batteries record battery_min_v at discharge cutoff and battery_max_v at full charge. Never infer them from nominal vout. "
+    "Set power for the exact board input pin. For the 3.3 V output give usb_total_ma and battery_total_ma only for limits "
+    "that include the board. Set board_3v3_ma to its own peak on that output, never the USB or battery input current. "
+    "Use reg_ma only for a separate limit for external parts. Use peak ma for each load. Mark estimates as unverified. "
+    "Check the maker's test conditions, battery discharge limit and regulator losses separately. Do not promise runtime. "
     "Fill in structured electrical_facts (logic, interfaces, vin, io, i2c, out, vout, ma, reg_ma, mah, charge_ma, "
     "power_path, protected, strap, wake, power) "
     "and care_notes ([{severity: 'danger'|'check'|'info', text}]) on every electrical part so Pinbin's built-in checks "
@@ -1895,7 +1900,8 @@ def _audit_project_wiring(project: dict[str, Any]) -> dict[str, Any]:
                 )
             else:
                 unv = {str(u) for u in (facts.get("unverified") or [])}
-                values = [key for key in ("vin", "vout", "io", "ma", "mah")
+                values = [key for key in ("vin", "vout", "io", "ma", "mah", "battery_min_v", "battery_max_v",
+                                          "usb_total_ma", "battery_total_ma", "board_3v3_ma")
                           if key in facts and key not in unv and (sc.get("facts") or {}).get(key) == "found"]
                 if values:
                     warnings.append(f"{nm}: Pinbin found the numbers for {', '.join(values)}. "

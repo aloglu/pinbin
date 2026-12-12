@@ -26,8 +26,8 @@ MAX_ZIP_DEPTH = 2
 ZIP_TEXT_SUFFIXES = (".fzp", ".xml", ".svg", ".txt", ".csv", ".md", ".html", ".htm")
 ZIP_ARCHIVE_SUFFIXES = (".zip", ".fzpz", ".fzbz")
 
-VOLT_KEYS = ("io", "vout")
-CURRENT_KEYS = ("ma", "reg_ma", "charge_ma", "max_charge_ma")
+VOLT_KEYS = ("io", "vout", "battery_min_v", "battery_max_v")
+CURRENT_KEYS = ("ma", "usb_total_ma", "battery_total_ma", "board_3v3_ma", "reg_ma", "charge_ma", "max_charge_ma")
 TEXT_KEYS = ("arduino_board", "arduino_core", "boot_button", "arduino_library", "arduino_header", "micropython_driver")
 NOT_CHECKABLE = {
     "evidence", "kind", "hazards", "sources", "unverified", "logic", "protected", "power_path", "color", "wokwi_part", "glyph",

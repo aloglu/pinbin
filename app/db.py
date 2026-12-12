@@ -825,6 +825,13 @@ def _normalize_electrical_facts(raw: Any) -> dict[str, Any]:
     if glyph and re.match(r"^[a-z0-9_-]+$", glyph):
         clean["glyph"] = glyph
 
+    # Do not round a battery boundary inward or accept booleans as ratings.
+    for key in ("battery_min_v", "battery_max_v", "usb_total_ma", "battery_total_ma", "board_3v3_ma"):
+        value = raw.get(key)
+        maximum = 60 if key.endswith("_v") else 10000
+        if type(value) in (int, float) and 0 < value <= maximum and round(value, 2) == value:
+            clean[key] = value
+
     for num_key, max_val in (
         ("ma", 20000.0), ("reg_ma", 10000.0), ("mah", 100000.0), ("charge_ma", 10000.0), ("max_charge_ma", 10000.0),
     ):
