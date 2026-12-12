@@ -65,3 +65,49 @@ def test_separate_rails_then_an_accidental_bridge():
         assert row["title"] in " ".join(_audit_project_wiring(project)["errors"])
     project["nets"][-1] = connection("short", "sig", "A/VS", "T/GND")
     assert [r["code"] for r in circuit_findings(project)] == ["short"]
+
+
+def test_wire_type_alone_still_carries_a_voltage():
+    project = sample(connection("feed", "v5", "U/+5V", "T/+VS"),
+                     connection("branch", "sig", "T/+VS", "A/VS"))
+    issue, = circuit_findings(project)
+    assert issue["code"] == "supply_range"
+    assert issue["severity"] == "danger"
+    assert issue["net_ids"] == ["feed", "branch"]
+    assert issue["body"] == "Keep power off. This wire has 5 V. The part needs 1.8 to 3.6 V."
+    report = _audit_project_wiring(project)
+    assert report["status"] == "issues_found" and issue["body"] in " ".join(report["errors"])
+    project["nets"][1]["rail"] = 3.3
+    assert [r["code"] for r in circuit_findings(project)] == ["supplies", "supply_range"]
+    project["nets"][1].pop("rail")
+    project["nets"][1] = connection("low", "v33", "U/+3V3", "T/+VS")
+    assert circuit_findings(project) == []
+
+
+def test_incomplete_supply_data_needs_review():
+    project = sample(connection("feed", "sig", "U/+5V", "A/VS"))
+    # "pwr" does not specify a voltage. Do not guess from the pin name.
+    issue, = circuit_findings(project)
+    assert issue["code"] == "supply_data" and issue["severity"] == "check"
+    assert issue["net_ids"] == ["feed"]
+    assert issue["title"] == "Check the supply voltage for A."
+    assert issue["body"] == "Keep power off. Check the wire voltage and the input limits for this part."
+    assert issue["title"] in " ".join(_audit_project_wiring(project)["warnings"])
+    project["nets"][1]["kind"] = "v5"
+    del project["items"][1]["electrical_facts"]["vin"]
+    issue, = circuit_findings(project)
+    assert issue["code"] == "supply_data" and issue["severity"] == "check"
+    assert issue["node_refs"] == ["A", "U"]
+
+
+def test_two_floating_sensors_do_not_supply_each_other_with_ground():
+    project = sample(connection("feed", "v33", "U/+3V3", "A/VS", "T/+VS"))
+    assert not circuit_findings(project)
+    project["nets"][0] = connection("island", "gnd", "A/COM", "T/GND")
+    for nets in (project["nets"], project["nets"][::-1]):
+        results = circuit_findings({**project, "nets": nets})
+        assert [(r["code"], r["severity"], r["title"]) for r in results] == [
+            ("return", "check", f"Check the ground wire for {ref}.") for ref in ("A", "T")]
+        assert all(set(r["net_ids"]) == {"feed", "island"} for r in results)
+    project["nets"].append(connection("link", "gnd", "T/GND", "U/GND"))
+    assert not circuit_findings(project)

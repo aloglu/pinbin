@@ -67,9 +67,12 @@ def test_voltage_limits_and_separate_charger_returns():
 
 def test_missing_return_path_is_unverified():
     supply = wire("one", "A.+", "L.V")
+    # Both the source voltage and the input range are absent in these fixtures.
     incomplete = circuit_findings({"items": parts, "nets": [supply]})
-    assert [(f["code"], f["severity"]) for f in incomplete] == [("return", "check"), ("return", "check")]
-    assert circuit_findings({"items": parts, "nets": [supply, wire("two", "L.G", "A.-")]}) == []
+    assert [(f["code"], f["severity"]) for f in incomplete] == [
+        ("supply_data", "check"), ("return", "check"), ("return", "check")]
+    complete_return = circuit_findings({"items": parts, "nets": [supply, wire("two", "L.G", "A.-")]})
+    assert [r["code"] for r in complete_return] == ["supply_data"]
 
 
 def test_bad_ends_do_not_hide_faults_later_in_the_wire():

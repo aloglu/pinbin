@@ -54,7 +54,9 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
                 previous = key
 
     seen = set()
-    grounded = set()
+    # Compare each load's return path with its supply after tracing all wires.
+    ground_peers: dict[str, set[str]] = {}
+    supply_peers: dict[str, set[str]] = {}
     supplied = set()
     for start in links:
         if start in seen:
@@ -71,10 +73,17 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
         kinds = {pins[key].get("kind") for key in connected}
         net_kinds = {nets[i].get("kind") for i in indices}
         voltages = {nets[i]["rail"] for i in indices if nets[i].get("rail")}
+        # Wire type and explicit voltage are independent claims. Keep both to expose conflicts.
+        if "v5" in net_kinds:
+            voltages.add(5)
+        if "v33" in net_kinds:
+            voltages.add(3.3)
         refs = {ref for ref, _ in connected}
         grounds = {ref for ref, label in connected if pins[ref, label].get("kind") == "gnd"}
         cells = {ref for ref, label in connected if pins[ref, label].get("kind") == "pwr"
                  and part_kind(items[ref]) == "battery"}
+        sources = cells | {ref for ref, label in connected if part_kind(items[ref]) == "mcu"
+                           and pins[ref, label].get("kind") in {"pwr", "v33"}}
         battery_limits = {(items[ref].get("electrical_facts") or {}).get("vout") for ref in cells}
         missing_voltage = None in battery_limits
         battery_limits.discard(None)
@@ -84,7 +93,7 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
         for key in sorted(connected):
             pin_type = pins[key].get("kind")
             if pin_type == "gnd" and len(grounds) > 1:
-                grounded.add(key[0])
+                ground_peers.setdefault(key[0], set()).update(grounds)
             if pin_type == "pwr":
                 supplied.add(key[0])
                 ref, label = key
@@ -116,12 +125,23 @@ def circuit_findings(project: dict[str, Any]) -> list[dict[str, Any]]:
                        f"Keep power off. Remove the wire path between the two pins of {ref}. Check these pins: {names}.", indices)
             facts = items[ref].get("electrical_facts") or {}
             limits = facts.get("vin")
-            if isinstance(limits, list) and len(limits) == 2 and all(isinstance(v, (int, float)) for v in limits) and any(p.get("kind") == "pwr" for p in entries) and part_kind(items[ref]) not in {"battery", "mcu", "switch"}:
+            if not any(p.get("kind") == "pwr" for p in entries) or part_kind(items[ref]) in {"battery", "mcu", "switch"}:
+                continue
+            if sources:
+                supply_peers.setdefault(ref, set()).update(sources)
+            known_limits = (isinstance(limits, list) and len(limits) == 2
+                            and all(isinstance(v, (int, float)) for v in limits))
+            if (sources or voltages) and (not known_limits or not (voltages or battery_limits)):
+                report("supply_data", f"Check the supply voltage for {ref}.",
+                       "Keep power off. Check the wire voltage and the input limits for this part.", indices, "check")
+            if known_limits:
                 for voltage in sorted(voltages | battery_limits):
                     if voltage < limits[0] or voltage > limits[1]:
                         report("supply_range", f"The supply voltage is outside the range for {ref}.",
                                f"Keep power off. This wire has {voltage} V. The part needs {limits[0]} to {limits[1]} V.", indices)
-    for ref in sorted(supplied - grounded):
+    for ref in sorted(supplied):
+        if ref in ground_peers and supply_peers.get(ref, set()) <= ground_peers[ref]:
+            continue
         facts = items[ref].get("electrical_facts") or {}
         if any(pin.get("kind") == "gnd" for pin in facts.get("pins") or []):
             indices = {i for key in owners if key[0] == ref for i in owners[key]}
