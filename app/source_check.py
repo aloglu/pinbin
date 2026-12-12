@@ -32,13 +32,13 @@ TEXT_KEYS = ("arduino_board", "arduino_core", "boot_button", "arduino_library", 
 NOT_CHECKABLE = {
     "kind", "hazards", "sources", "unverified", "logic", "protected", "power_path", "color", "wokwi_part", "glyph",
     "wokwi_board", "pin_prefix", "languages", "wire_begin_pins", "spi_begin_pins", "mpy_adc_read", "adc_bits", "usb",
-    "headers", "header_spacing", "bb_rows", "bb_rails", "upload_mode", "micropython_install", "pairs", "power", "arduino_core_url",
+    "headers", "header_spacing", "bb_rows", "bb_rails", "upload_mode", "micropython_install", "pairs", "arduino_core_url",
     "micropython_url", "micropython_driver_url",
 }
 
 
 def facts_hash(facts: dict[str, Any] | None) -> str:
-    return hashlib.sha1(b"pin-pairs-v2:" + json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
+    return hashlib.sha1(b"source-evidence-v3:" + json.dumps(facts or {}, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def _num_pattern(v: float) -> str:
@@ -62,33 +62,41 @@ def _volt(corpus: str, v: float) -> bool:
     if not float(v).is_integer():
         whole, frac = f"{v:g}".split(".")
         alt = rf"|(?<![\w.]){whole}v{frac}(?!\d)"  # "3V3"
-    return _has(corpus, rf"(?<![\d.,]){n}\s*(?:v\b|volt){alt}")
+    return _has(corpus, rf"(?<![\w.,]){n}\s*(?:v|volts?)\b{alt}")
 
 
 def _volt_range(corpus: str, lo: float, hi: float) -> bool:
     """A range with one unit at the end: "7-12V", "7 - 12 V", "1.8 to 5.5 V", "2.3 V ~ 3.6 V"."""
     sep = r"\s*(?:v\s*)?(?:-|–|—|to|~|∼)\s*"
-    return _has(corpus, rf"(?<![\d.,]){_num_pattern(lo)}{sep}{_num_pattern(hi)}\s*(?:v\b|volt)")
+    return _has(corpus, rf"(?<![\w.,]){_num_pattern(lo)}{sep}{_num_pattern(hi)}\s*(?:v|volts?)\b")
 
 
 def _milliamp(corpus: str, v: float) -> bool:
-    if _has(corpus, rf"(?<![\d.,]){_num_pattern(v)}\s*(?:ma\b|milliamp)"):
+    if _has(corpus, rf"(?<![\w.,]){_num_pattern(v)}\s*(?:ma|milliamps?|milliamperes?)\b"):
         return True
-    return v >= 100 and _has(corpus, rf"(?<![\d.,]){_num_pattern(v / 1000)}\s*a\b")
+    return v >= 100 and _has(corpus, rf"(?<![\w.,]){_num_pattern(v / 1000)}\s*a\b")
 
 
 def _word(corpus: str, token: str) -> bool:
     return _has(corpus, rf"(?<![\w]){re.escape(token)}(?![\w])")
 
 
-def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str, Any]:
-    """Compare facts with the text of their sources. texts: {url: page text, or None if Pinbin could not read it}."""
-    corpus = " ".join(t for t in texts.values() if t)
-    corpus = re.sub(r"\s+", " ", corpus)
+def _paired(text: str, left: str, right: str) -> bool:
+    # Preserve row boundaries. A label in the next row may name another pin.
+    return _has(text, rf"(?<!\w){re.escape(left)}(?!\w)[ \t|:=/()→-]+{re.escape(right)}(?!\w)")
+
+
+def _pin_voltage(text: str, pin: str, value: Any) -> bool:
+    lo, hi = value if isinstance(value, list) else (value, value)
+    number = _num_pattern(lo)
+    if lo != hi:
+        number += rf"[ \t]*(?:v[ \t]*)?(?:-|–|—|to|~|∼)[ \t]*{_num_pattern(hi)}"
+    return _has(text, rf"(?<!\w){re.escape(pin)}(?!\w)[ \t|:=/()→]+{number}[ \t]*(?:v|volts?)\b")
+
+
+def _check_page(facts: dict[str, Any], text: str) -> dict[str, str]:
+    corpus = re.sub(r"\s+", " ", text)
     out: dict[str, str] = {}
-    missing_pins: list[str] = []
-    if not corpus:
-        return {"facts": {}, "missing_pins": [], "read": False}
     for key, val in facts.items():
         if key in NOT_CHECKABLE or val in (None, "", [], {}):
             continue
@@ -96,13 +104,13 @@ def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str
         if key == "vin" and isinstance(val, list) and len(val) == 2:
             # A limit in a warning or a second specification is not a range.
             lo, hi = val
-            ok = any((_volt(t, lo) if lo == hi else _volt_range(t, lo, hi)) for t in texts.values() if t)
+            ok = _volt(text, lo) if lo == hi else _volt_range(text, lo, hi)
         elif key in VOLT_KEYS and isinstance(val, (int, float)):
             ok = _volt(corpus, val)
         elif key in CURRENT_KEYS and isinstance(val, (int, float)):
             ok = _milliamp(corpus, val)
         elif key == "mah" and isinstance(val, (int, float)):
-            ok = _has(corpus, rf"(?<![\d.,]){_num_pattern(val)}\s*mah\b")
+            ok = _has(corpus, rf"(?<![\w.,]){_num_pattern(val)}\s*mah\b")
         elif key == "i2c" and isinstance(val, str):
             hexd = val[2:].lstrip("0") or "0"
             ok = _has(corpus, rf"0x0*{hexd}\b") or _has(corpus, rf"(?<![\w]){hexd}h\b")
@@ -112,32 +120,40 @@ def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str
             ok = all(_word(corpus, str(i)) for i in val)
         elif key in ("strap", "wake") and isinstance(val, list):
             ok = all(_word(corpus, str(i)) for i in val)
-        elif key == "out" and isinstance(val, dict):
-            ok = all(_word(corpus, str(pin)) and _volt(corpus, v) for pin, v in val.items())
+        elif key in ("out", "power") and isinstance(val, dict):
+            ok = all(_pin_voltage(text, pin, v) for pin, v in val.items())
         elif key in ("i2c_default", "spi_default") and isinstance(val, dict):
-            ok = all(_word(corpus, str(v)) for v in val.values())
+            ok = (all(_paired(text, role, pin) for role, pin in val.items())
+                  or all(_paired(text, pin, role) for role, pin in val.items()))
         elif key == "builtin_led" and isinstance(val, str):
-            ok = None if val.lower() == "none" else _word(corpus, val)
+            ok = None if val.lower() == "none" else _paired(text, "LED", val) or _paired(text, val, "LED")
         elif key == "pins" and isinstance(val, list):
-            for p in val:
-                if not isinstance(p, dict):
-                    continue
-                for tok in (p.get("label"), p.get("gpio")):
-                    if tok and not _word(corpus, str(tok)) and str(tok) not in missing_pins:
-                        missing_pins.append(str(tok))
-            # Require the relation on one page. Two labels anywhere in the
-            # document cannot establish that they name the same pin.
-            ok = not missing_pins
-            for pin in val:
-                if not isinstance(pin, dict) or not pin.get("gpio") or not pin.get("label"):
-                    continue
-                label, gpio = re.escape(pin["label"]), re.escape(pin["gpio"])
-                pair = rf"(?<!\w){label}(?!\w)[ \t|:=/()→-]+{gpio}(?!\w)"
-                if not any(_has(t, pair) for t in texts.values() if t):
-                    ok = False
-                    break
+            ok = all(isinstance(pin, dict) and bool(pin.get("label")) and _word(text, pin["label"])
+                     and (not pin.get("gpio") or _paired(text, pin["label"], pin["gpio"])) for pin in val)
         out[key] = "not_checkable" if ok is None else ("found" if ok else "not_found")
-    return {"facts": out, "missing_pins": missing_pins, "read": True}
+    return out
+
+
+def check_facts(facts: dict[str, Any], texts: dict[str, str | None]) -> dict[str, Any]:
+    """A complete match must come from one document. Keep the matching URLs for review."""
+    pages = {url: text for url, text in texts.items() if text and text.strip()}
+    results = ((url, _check_page(facts, page)) for url, text in pages.items()
+               for page in text.split("\f") if page.strip())
+    out = {}
+    matches: dict[str, list[str]] = {}
+    for url, result in results:
+        for key, status in result.items():
+            if status == "found" and url not in matches.get(key, []):
+                matches.setdefault(key, []).append(url)
+            out[key] = "found" if key in matches else status
+    missing = []
+    if pages:
+        for pin in facts.get("pins") or []:
+            if isinstance(pin, dict):
+                for token in (pin.get("label"), pin.get("gpio")):
+                    if token and token not in missing and not any(_word(t, token) for t in pages.values()):
+                        missing.append(token)
+    return {"facts": out, "missing_pins": missing, "read": bool(pages), "matches": matches}
 
 
 def zip_text(body: bytes, depth: int = 0) -> str:
@@ -168,7 +184,7 @@ def zip_text(body: bytes, depth: int = 0) -> str:
                     parts.append(page_text("application/pdf", data))
                 else:
                     parts.append(re.sub(r"<[^>]+>", " ", data.decode("utf-8", errors="replace")))
-    return " ".join(p for p in parts if p)
+    return "\f".join(p for p in parts if p)
 
 
 def page_text(content_type: str, body: bytes) -> str:
@@ -183,12 +199,15 @@ def page_text(content_type: str, body: bytes) -> str:
         logging.getLogger("pypdf").setLevel(logging.ERROR)  # font warnings of real datasheets are noise in the log
 
         reader = PdfReader(io.BytesIO(body))
-        return " ".join((page.extract_text() or "") for page in reader.pages[:MAX_PDF_PAGES])
+        return "\f".join((page.extract_text() or "") for page in reader.pages[:MAX_PDF_PAGES])
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(body, "html.parser")
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
+    for row in soup.find_all(["tr", "p", "br", "li"]):
+        row.insert_before("\n")
+        row.insert_after("\n")
     return soup.get_text(" ")
 
 
@@ -219,14 +238,14 @@ async def run_source_check(
 ) -> dict[str, Any]:
     """Fetch every source and check the facts. `fetch` (or this module's fetch_source_text) can be replaced in tests."""
     fetch = fetch or globals()["fetch_source_text"]
-    sources = [s for s in (facts.get("sources") or []) if isinstance(s, str)][:5]
+    sources = [s for s in (facts.get("sources") or []) if isinstance(s, str)][:8]
     texts: dict[str, str | None] = {}
     results = []
     for url in sources:
         text, err = await fetch(url)
         texts[url] = text
         results.append({"url": url, "ok": text is not None, "error": err})
-    check = check_facts(facts, texts) if sources else {"facts": {}, "missing_pins": [], "read": False}
+    check = check_facts(facts, texts)
     return {
         "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "facts_hash": facts_hash(facts),

@@ -24,7 +24,7 @@ class MatchTests(unittest.TestCase):
         got = check({
             "vin": [3.3, 3.3], "io": 3.3, "charge_ma": 380, "mah": 1000, "ma": 1500, "i2c": "0x3C",
             "interfaces": ["I2C", "SPI"], "arduino_board": "XIAO_ESP32C3", "arduino_core": "esp32 by Espressif Systems",
-            "boot_button": "BOOT", "out": {"D0": 5},
+            "boot_button": "BOOT",
         })["facts"]
         self.assertEqual(set(got.values()), {"found"}, got)
 
@@ -64,7 +64,7 @@ class MatchTests(unittest.TestCase):
 
     def test_check_cache_is_versioned_and_stable_across_key_order(self):
         import hashlib
-        expected = hashlib.sha1(b'pin-pairs-v2:{"kind": "led", "pins": []}').hexdigest()[:16]
+        expected = hashlib.sha1(b'source-evidence-v3:{"kind": "led", "pins": []}').hexdigest()[:16]
         self.assertEqual(facts_hash({"pins": [], "kind": "led"}), expected)
         self.assertEqual(facts_hash({"kind": "led", "pins": []}), expected)
         self.assertNotEqual(facts_hash({"kind": "led", "pins": [{"label": "K"}]}), expected)
@@ -76,11 +76,11 @@ class MatchTests(unittest.TestCase):
                   "i2c_default": {"sda": "D1"}, "spi_default": {"mosi": "D1", "clk": "D9"},
                   "builtin_led": "D1", "out": {"D8": 5}, "i2c": "0x003C", "unknown": ["D1"],
                   "arduino_board": "test board", "other": 100}
-        self.assertEqual(check_facts(fields, {"a": "test  \n board 0.1 A 0x3C 5 V D1", "b": "D90"}), {
+        self.assertEqual(check_facts(fields, {"a": "test  \n board 0.1 A 0x3C 5 V D1. SDA = D1. LED = D1.", "b": "D90"}), {
             "facts": {"ma": "found", "strap": "found", "wake": "not_found", "i2c_default": "found",
                       "spi_default": "not_found", "builtin_led": "found", "out": "not_found",
                       "i2c": "found", "unknown": "not_checkable", "arduino_board": "found", "other": "not_checkable"},
-            "missing_pins": [], "read": True,
+            "missing_pins": [], "read": True, "matches": {k: ["a"] for k in ("ma","strap","i2c_default","builtin_led","i2c","arduino_board")},
         })
         self.assertEqual(check_facts({"i2c": "0x00"}, {"a": "0x0"})["facts"], {"i2c": "found"})
         self.assertEqual(check_facts({"ma": 380}, {"a": "1,380 mA"})["facts"], {"ma": "not_found"})
@@ -104,7 +104,7 @@ class MatchTests(unittest.TestCase):
     def test_not_checkable_and_empty(self) -> None:
         self.assertEqual(check({"kind": "mcu", "protected": True, "logic": "v33", "headers": "loose", "io": None})["facts"], {})
         self.assertEqual(check({"builtin_led": "none"})["facts"], {"builtin_led": "not_checkable"})
-        self.assertEqual(check_facts({"io": 3.3}, {"u": None}), {"facts": {}, "missing_pins": [], "read": False})
+        self.assertEqual(check_facts({"io": 3.3}, {"u": None}), {"facts": {}, "missing_pins": [], "read": False, "matches": {}})
 
 
 class RunTests(unittest.TestCase):
@@ -246,3 +246,25 @@ class ToolTests(unittest.TestCase):
                 self.assertFalse(any("Source check" in w for w in after["verification_report"]["warnings"]))
                 res = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "check_sources", "arguments": {}}}).json()["result"]
                 self.assertTrue(res["isError"])
+
+
+def test_match_records_only_sources_with_the_whole_claim():
+    facts = {"out": {"X": 4}, "power": {"Y": [2, 6]}, "i2c_default": {"sda": "A", "scl": "B"},
+             "spi_default": {"mosi": "C"}, "builtin_led": "D", "pins": [{"label": "X"}, {"label": "Y"}]}
+    good = "X: 4 V. Y = 2 V to 6 V. A = SDA. B = SCL. MOSI | C. D = LED."
+    bad = "X: 2 V. Y: 4 V. Z: 2-6 V. B = SDA. A = SCL. MISO C. MOSI D. LED = E."
+    split = {"one": "X: 4", "two": "V. Y:\n2-6 V. SDA A. MOSI", "three": "C. SCL B. LED\nD."}
+    assert check_facts(facts, split)["facts"] == dict.fromkeys(facts, "not_found")
+    assert check_facts(facts, {"one": "\f".join(split.values())})["matches"] == {}
+    checked = check_facts(facts, {"bad": bad, "a": good, "b": good + "\f" + good, "empty": None})
+    assert checked["matches"] == {k: (["bad", "a", "b"] if k == "pins" else ["a", "b"]) for k in facts}
+    assert checked["facts"] == dict.fromkeys(facts, "found")
+    assert check_facts(facts, {"a": good, "bad": bad})["facts"] == checked["facts"]
+
+
+def test_keep_table_rows_and_units_separate():
+    text = page_text("text/html", b"<table><tr><td>D1</td></tr><tr><td>GPIO4</td></tr></table>")
+    assert check_facts({"pins": [{"label": "D1", "gpio": "GPIO4"}]}, {"a": text})["matches"] == {}
+    for pages in ({"a": "4", "b": "V"}, {"a": "4 voltage. X4 V. 4 milliamperehours."}):
+        assert check_facts({"io": 4, "ma": 4}, pages)["matches"] == {}
+    assert check_facts({"io": 4}, {"empty": "   "})["read"] is False
