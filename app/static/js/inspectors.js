@@ -119,7 +119,9 @@ function sourceMark(check, key) {
 
 // Plain names of the checked facts (the user never sees program field names).
 const FACT_NAMES = {
-  ...reviewNames, power: 'power pin limits', vin: 'supply voltage', io: 'pin voltage limit', vout: 'output voltage', i2c: 'I2C address', ma: 'current draw',
+  ...reviewNames, battery_min_v: 'battery cutoff', battery_max_v: 'full battery',
+  usb_total_ma: 'total limit on USB', battery_total_ma: 'total limit on battery', board_3v3_ma: 'board current at 3.3 V',
+  power: 'power pin limits', vin: 'supply voltage', io: 'pin voltage limit', vout: 'output voltage', i2c: 'I2C address', ma: 'current draw',
   reg_ma: '3.3 V regulator limit', mah: 'capacity', charge_ma: 'charge current', max_charge_ma: 'maximum charge current',
   pins: 'pin names', interfaces: 'interfaces', out: 'signal output voltage', strap: 'strapping pins', wake: 'wake pins',
   i2c_default: 'default I2C pins', spi_default: 'default SPI pins', builtin_led: 'built-in LED pin',
@@ -215,6 +217,11 @@ export function renderPartInspector(id) {
     f.i2c && ['I2C address', f.i2c, 'i2c'],
     f.ma && ['Current draw', `${f.ma} mA`, 'ma'],
     f.reg_ma && ['3.3 V limit', `${f.reg_ma} mA`, 'reg_ma'],
+    f.battery_min_v && ['Discharge cutoff', `${f.battery_min_v} V`, 'battery_min_v'],
+    f.battery_max_v && ['Full charge', `${f.battery_max_v} V`, 'battery_max_v'],
+    f.usb_total_ma && ['3.3 V total on USB', `${f.usb_total_ma} mA`, 'usb_total_ma'],
+    f.battery_total_ma && ['3.3 V total on battery', `${f.battery_total_ma} mA`, 'battery_total_ma'],
+    f.board_3v3_ma && ['Board draw at 3.3 V', `${f.board_3v3_ma} mA`, 'board_3v3_ma'],
     f.mah && ['Capacity', `${f.mah} mAh`, 'mah'],
     f.charge_ma && ['Charge current', `${f.charge_ma} mA`, 'charge_ma'],
     f.max_charge_ma && ['Max charge current', `${f.max_charge_ma} mA`, 'max_charge_ma'],

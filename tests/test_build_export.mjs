@@ -222,6 +222,7 @@ assert.ok(
 const withMax = JSON.parse(JSON.stringify(xiaoSafeProj));
 withMax.items[0].electrical_facts.power = { 'BAT+': [3, 4.2] };
 withMax.items[1].electrical_facts.vout = 4.2;
+Object.assign(withMax.items[1].electrical_facts, { battery_min_v: 3, battery_max_v: 4.2 });
 withMax.items[1].electrical_facts.max_charge_ma = 500; // test fixture value
 assert.ok(runProjectRules(withMax).some((r) => r.id === 'r-lipo-charge' && r.sev === 'ok'), 'With max_charge_ma >= charge current: ok');
 assert.ok(buildStepsMarkdown(withMax).includes('New wire: **Power Switch**'));

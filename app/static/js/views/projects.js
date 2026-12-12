@@ -26,7 +26,8 @@ import {
   warningsOfProject,
   openChecksOfProject,
   nextStepOfProject,
-  computePowerBudget,
+  powerBudgetText,
+  powerBudgetNote,
 } from '../rules.js';
 import { builtinBoardUsbSide } from './bench.js';
 import { renderProjectCodeView } from './project-code.js';
@@ -1832,7 +1833,6 @@ export function renderProjectDetailView(pid) {
   const hasSel = Boolean(
     state.sel && (state.sel.startsWith('node:') || state.sel.startsWith('net:') || state.sel.startsWith('warn:'))
   );
-  const pwr = computePowerBudget(proj);
   const fullWidthTab = v === 'build';
 
   return `<div class="screen${fullWidthTab ? ' full' : ''}">
@@ -1864,18 +1864,16 @@ export function renderProjectDetailView(pid) {
           <span style="flex:1"></span>
           <div class="stat">
             <div><span class="k">owned</span><b class="num">${ownedCount}/${proj.readiness?.total_count ?? items.length}</b></div>
-            ${
-              pwr.totalMa > 0
-                ? `<div><span class="k">draw</span><b class="num">~${Math.round(pwr.totalMa)} mA${
-                    pwr.estHours ? ` · ~${pwr.estHours} h` : ''
-                  }</b></div>`
-                : ''
-            }
             <div><span class="k">checks</span><b class="num">${doneN}/${checks.length}</b><span class="meter"><i style="width:${
     checks.length ? (doneN / checks.length) * 100 : 100
   }%"></i></span></div>
           </div>
         </div>
+        ${proj.power_budgets?.length ? `<details class="power-budget">
+          <summary>3.3 V current estimates</summary>
+          ${proj.power_budgets.map(row => `<p>${esc(powerBudgetText(row))}</p>`).join('')}
+          <p>${powerBudgetNote}</p>
+        </details>` : ''}
         ${
           proj.archived
             ? `<div class="archived-note"><span>Archived. It is hidden from Inventory and Shopping.</span>${

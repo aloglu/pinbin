@@ -37,26 +37,19 @@ export function reservedStockOfPart(partId) {
   return { owned, reserved, free, short, projectCount };
 }
 
-/**
- * Estimate total current draw (mA) and optional battery runtime for a project.
- */
-export function computePowerBudget(proj) {
-  if (!proj) return { totalMa: 0, batteryMah: 0, estHours: null };
-  let totalMa = 0;
-  let batteryMah = 0;
-  for (const it of proj.items || []) {
-    const rec = resolveProjectItem(proj, it.ref);
-    const f = (rec && rec.facts) || {};
-    const qty = Math.max(1, Number(it.quantity_needed) || 1);
-    const ma = Number(f.ma);
-    if (Number.isFinite(ma) && ma > 0) totalMa += ma * qty;
-    const mah = Number(f.mah);
-    if (Number.isFinite(mah) && mah > batteryMah) batteryMah = mah;
+// Use the server's traced loads. USB input current and battery capacity cannot give a runtime here.
+export function powerBudgetText(row) {
+  const name = row.board + ' on ' + row.source + ' power';
+  if (!row.board_ma || !row.limit_ma || row.incomplete) {
+    return name + ' · Check the board draw, parts and total limit.';
   }
-  const estHours =
-    batteryMah > 0 && totalMa > 0 ? Math.max(0.1, Math.round(((batteryMah * 0.85) / totalMa) * 10) / 10) : null;
-  return { totalMa: Math.round(totalMa * 10) / 10, batteryMah, estHours };
+  const total = (Math.round(row.board_ma * 100) + Math.round(row.load_ma * 100)) / 100;
+  const status = total > row.limit_ma ? ' Keep power off.' : '';
+  return name + ' · Board ' + row.board_ma + ' mA + parts ' + row.load_ma + ' mA = ' + total +
+    ' mA. Limit ' + row.limit_ma + ' mA.' + status;
 }
+
+export const powerBudgetNote = 'Check the part data before you connect power. These values do not tell you how long the battery will last.';
 
 /**
  * Compute compatibility relationships between a part/shopping item and owned inventory.
@@ -207,12 +200,13 @@ export function runProjectRules(proj) {
     }
     if (check?.read && !check.stale) {
       // A number can belong to a different limit or to a different model on the same page.
-      const ratings = { vin: 'supply range', vout: 'output voltage', io: 'pin limit', ma: 'current draw', mah: 'capacity' };
+      const ratings = { battery_min_v: 'battery cutoff', battery_max_v: 'full battery',
+        usb_total_ma: 'total limit on USB', battery_total_ma: 'total limit on battery', board_3v3_ma: 'board current at 3.3 V', vin: 'supply range', vout: 'output voltage', io: 'pin limit', ma: 'current draw', mah: 'capacity' };
       const values = [];
       for (const [key, name] of Object.entries(ratings)) {
         const value = item.facts[key];
         if (value == null || keys.has(key) || check.facts?.[key] !== 'found') continue;
-        const unit = key === 'ma' ? 'mA' : key === 'mah' ? 'mAh' : 'V';
+        const unit = key === 'ma' || key.endsWith('_ma') ? 'mA' : key === 'mah' ? 'mAh' : 'V';
         values.push(name + ' ' + (Array.isArray(value) ? value.join('–') : value) + ' ' + unit);
       }
       if (wires.length && values.length) {
@@ -332,39 +326,23 @@ function boardRules(proj, mcu, add) {
     const mpin = mEntry ? mEntry[1] : '';
 
     if (n.kind === 'bat' && mpin) {
-      const v = Math.max(0, ...conns.map(([r]) => {
-        const rec = resolveProjectItem(proj, r);
-        return (rec && rec.facts && rec.facts.vout) || 0;
-      }));
-      const rng = (mf.power || {})[mpin];
-      if (rng && v > 0 && v < rng[0]) {
-        add({
-          id: `r-bat-${n.id}`, sev: 'danger', on: { nets: [n.id] },
-          t: `The battery supplies ${v} V. Pin ${esc(mpin)} needs at least ${rng[0]} V.`,
-          b: 'Keep power off. Check the full battery voltage range against the board data sheet.',
-        });
-      } else if (rng && v > rng[1]) {
-        add({
-          id: `r-bat-${n.id}`,
-          sev: 'danger',
-          on: { nets: [n.id] },
-          t: `Battery (${v} V) goes into ${esc(mpin)}, which takes ${rng[1]} V at most.`,
-          b: 'Move it to a power-input pin that allows this voltage. The board pinout gives each pin\'s range.',
-        });
-      } else if (!rng || !v) {
-        add({
-          id: `r-unverified-battery-${n.id}`, sev: 'check', on: { nets: [n.id] },
+      const cells = conns.map(([r]) => resolveProjectItem(proj, r)).filter(x => partKind(x) === 'battery');
+      const cell = cells[0]?.facts || {};
+      const lo = cell.battery_min_v;
+      const hi = cell.battery_max_v;
+      const rng = mf.power?.[mpin];
+      if (rng && [lo, hi, cell.vout].some(v => v < rng[0] || v > rng[1])) {
+        add({ id: `r-bat-${n.id}`, sev: 'danger', on: { nets: [n.id] },
+          t: `The battery voltage is outside the limits for ${esc(mpin)}.`,
+          b: `Keep power off. This pin needs ${rng[0]} to ${rng[1]} V.` });
+      } else if (!rng || cells.length !== 1 || !(lo < hi)) {
+        add({ id: `r-unverified-battery-${n.id}`, sev: 'check', on: { nets: [n.id] },
           t: 'Check the battery voltage and the board input limits.',
-          b: 'Find the battery voltage when full and the allowed input range for this pin. Add both to the part data.',
-        });
+          b: 'Keep power off. Check the voltage at discharge cutoff and full charge. Check both pin limits.' });
       } else {
-        add({
-          id: `r-bat-${n.id}`,
-          sev: 'ok',
-          on: { nets: [n.id] },
-          t: `Battery enters the ${esc(mpin)} pin, inside its range.`,
-          b: `Up to ${v} V in; ${esc(mpin)} takes ${rng[0]}–${rng[1]} V.`,
-        });
+        add({ id: `r-bat-${n.id}`, sev: 'ok', on: { nets: [n.id] },
+          t: `The battery range fits ${esc(mpin)}.`,
+          b: `Battery ${lo}–${hi} V. Pin limits ${rng[0]}–${rng[1]} V.` });
       }
     }
 
@@ -403,10 +381,12 @@ function boardRules(proj, mcu, add) {
         });
       }
 
+      // The server compares all branches together when the board shares the supply.
+      const shared = proj.power_budgets?.some(row => row.board === mcu.ref);
       // Rail-load current budget check (when parts declare electrical_facts.ma)
       const seenRefs = new Set();
       const loadParts = [];
-      let railMa = 0;
+      let hundredths = 0;
       for (const [r] of conns) {
         if (r === mcu.ref || seenRefs.has(r)) continue;
         seenRefs.add(r);
@@ -414,18 +394,18 @@ function boardRules(proj, mcu, add) {
         const ma = Number(x && x.facts && x.facts.ma);
         if (Number.isFinite(ma) && ma > 0) {
           const qty = Math.max(1, Number(x.quantity_needed) || 1);
-          const draw = Math.round(ma * qty * 10) / 10;
-          loadParts.push([x, draw]);
-          railMa += draw;
+          const draw = Math.round(ma * 100) * qty;
+          loadParts.push([x, draw / 100]);
+          hundredths += draw;
         }
       }
-      if (loadParts.length < seenRefs.size || (n.rail <= 3.6 && !mf.reg_ma)) {
+      if (loadParts.length < seenRefs.size || (n.rail <= 3.6 && !mf.reg_ma && !shared)) {
         add({ id: `r-unverified-current-${n.id}`, sev: 'check', on: { nets: [n.id] },
           t: 'Check how much current the parts need.',
           b: 'Pinbin needs the current for each part and the supply limit. Check both in the data sheets.' });
       }
+      const railMa = hundredths / 100;
       if (railMa > 0) {
-        const roundedMa = Math.round(railMa);
         const breakdown = loadParts.map(([x, ma]) => `${esc(x.displayName)} ~${ma} mA`).join(' · ');
         const nodesOnRail = loadParts.map(([x]) => x.ref);
         if (n.rail <= 3.6) {
@@ -437,7 +417,7 @@ function boardRules(proj, mcu, add) {
                 id: `r-pwr-${n.id}`,
                 sev: 'danger',
                 on: { nets: [n.id], nodes: nodesOnRail },
-                t: `The ${n.rail} V rail draws ~${roundedMa} mA, above ${esc(mcu.displayName)}’s ${regMax} mA regulator limit.`,
+                t: `The ${n.rail} V rail draws ~${railMa} mA, above ${esc(mcu.displayName)}’s ${regMax} mA regulator limit.`,
                 b: `${breakdown}. Keep power off. Check the voltage and current limits before you choose a supply.`,
               });
             } else if (railMa >= regMax * 0.8) {
@@ -445,15 +425,15 @@ function boardRules(proj, mcu, add) {
                 id: `r-pwr-${n.id}`,
                 sev: 'check',
                 on: { nets: [n.id], nodes: nodesOnRail },
-                t: `The ${n.rail} V rail draws ~${roundedMa} mA (${pct}% of ${regMax} mA limit).`,
+                t: `The ${n.rail} V rail draws ~${railMa} mA (${pct}% of ${regMax} mA limit).`,
                 b: `${breakdown}. Check the highest current each part can draw at the same time.`,
               });
-            } else if (loadParts.length === seenRefs.size) {
+            } else if (!shared && loadParts.length === seenRefs.size) {
               add({
                 id: `r-pwr-${n.id}`,
                 sev: 'ok',
                 on: { nets: [n.id] },
-                t: `The ${n.rail} V rail draws ~${roundedMa} mA (under ${regMax} mA limit).`,
+                t: `The ${n.rail} V rail draws ~${railMa} mA (under ${regMax} mA limit).`,
                 b: `${breakdown}.`,
               });
             }
@@ -463,7 +443,7 @@ function boardRules(proj, mcu, add) {
             id: `r-pwr-${n.id}`,
             sev: 'check',
             on: { nets: [n.id], nodes: nodesOnRail },
-            t: `The ${n.rail} V rail draws ~${roundedMa} mA (over a 500 mA USB port).`,
+            t: `The ${n.rail} V rail draws ~${railMa} mA (over a 500 mA USB port).`,
             b: `${breakdown}. Check the current limit of the USB port before you connect it.`,
           });
         }

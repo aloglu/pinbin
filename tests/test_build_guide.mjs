@@ -642,7 +642,7 @@ test('each unresolved safety check locks the last phase on its own', () => {
   b.electrical_facts.usb = 'top';
   // Synthetic limits for the upload test only.
   b.electrical_facts.power = { BAT: [2, 4] };
-  const battery = part('cell', { kind: 'battery', vout: 3 });
+  const battery = part('cell', { kind: 'battery', vout: 3, battery_min_v: 2, battery_max_v: 4 });
   state.parts.push(battery);
   const withCell = { ...p, items: [...p.items, it('BT', battery)] };
   assert.match(G.buildSafeGuide(withCell).powerStop, /cannot identify the power connection/);

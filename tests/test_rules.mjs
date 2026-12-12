@@ -67,16 +67,17 @@ test('reserved stock counts active projects only', () => {
   assert.equal(R.reservedStockOfPart('missing').owned, 0);
 });
 
-test('power budget adds current and estimates runtime with 85% of capacity', () => {
-  const a = part('a', { kind: 'led', ma: 20 });
-  const bat = part('bat', { kind: 'battery', hazards: ['lipo'], mah: 1000 });
-  const proj = setup([a, bat], [item('A', a, 'periph', { quantity_needed: 2 }), item('B', bat, 'power')], []);
-  // 2 x 20 mA = 40 mA; 1000 mAh x 0.85 / 40 mA = 21.25 h, rounded to one decimal.
-  assert.deepEqual(R.computePowerBudget(proj), { totalMa: 40, batteryMah: 1000, estHours: 21.3 });
-  assert.deepEqual(R.computePowerBudget(null), { totalMa: 0, batteryMah: 0, estHours: null });
+test('show only traced loads and limits on the same supply', () => {
+  assert.equal(R.powerBudgetNote, 'Check the part data before you connect power. These values do not tell you how long the battery will last.');
+  const row = { board: 'A', source: 'USB', limit_ma: 1000, board_ma: 50, load_ma: 950 };
+  assert.equal(R.powerBudgetText(row), 'A on USB power · Board 50 mA + parts 950 mA = 1000 mA. Limit 1000 mA.');
+  assert.equal(R.powerBudgetText({ ...row, source: 'battery', limit_ma: 650, board_ma: 50.01, load_ma: 600 }),
+    'A on battery power · Board 50.01 mA + parts 600 mA = 650.01 mA. Limit 650 mA. Keep power off.');
+  for (const patch of [{ board_ma: null }, { limit_ma: null }, { incomplete: true }]) {
+    assert.equal(R.powerBudgetText({ ...row, ...patch }), 'A on USB power · Check the board draw, parts and total limit.');
+  }
 });
 
-// ---------- Part relations (part panel) ----------
 test('compare every output to the receiving board limit in both inventory views', () => {
   const b = board();
   const sensor = part('sensor', { out: { LOW: 2, EQUAL: 3.6, HIGH: 5, '<other>': 4 }, vin: [3, 5] });
@@ -168,7 +169,7 @@ test('board without pin list, unverified pins, unclassified part', () => {
 
 test('battery voltage against the board pin range from data', () => {
   const b = board('b', { power: { 'BAT+': [3.0, 4.2] } });
-  const hi = part('hi', { kind: 'battery', hazards: ['lipo'], vout: 4.2, protected: true });
+  const hi = part('hi', { kind: 'battery', hazards: ['lipo'], vout: 4.2, battery_min_v: 3, battery_max_v: 4.2, protected: true });
   let out = R.runProjectRules(setup([b, hi], [item('U1', b, 'mcu'), item('BT', hi, 'power')], [{ id: 'n', kind: 'bat', conns: [['U1', 'BAT+'], ['BT', '+']] }]));
   assert.ok(has(out, 'r-bat-n', 'ok'));
   hi.electrical_facts.vout = 5.0;
@@ -366,23 +367,6 @@ test('project items resolve to owned parts or shopping items', () => {
 // ---------- Exact results, map highlights and limit values ----------
 const pick = (out, id) => out.find((w) => w.id === id);
 
-test('power budget: ignored values and the largest battery', () => {
-  const a = part('a', { kind: 'led', ma: 0 });
-  const b = part('b', { kind: 'led', ma: -5 });
-  const c = part('c', { kind: 'led', ma: 'x' });
-  const big = part('big', { kind: 'battery', hazards: ['lipo'], mah: 1000 });
-  const small = part('small', { kind: 'battery', hazards: ['lipo'], mah: 500 });
-  let p = setup([a, b, c, big, small], [item('A', a), item('B', b), item('C', c), item('X', big), item('Y', small)], []);
-  assert.deepEqual(R.computePowerBudget(p), { totalMa: 0, batteryMah: 1000, estHours: null });
-  const load = part('load', { kind: 'module', ma: 1e6 });
-  p = setup([small, big, load], [item('Y', small), item('X', big), item('L', load)], []);
-  assert.deepEqual(R.computePowerBudget(p), { totalMa: 1e6, batteryMah: 1000, estHours: 0.1 });
-  p = setup([load], [item('L', load)], []);
-  assert.equal(R.computePowerBudget(p).estHours, null);
-  p = setup([load], [{ ref: 'L', part_id: 'load', quantity_needed: 0 }], []);
-  assert.equal(R.computePowerBudget(p).totalMa, 1e6);
-});
-
 test('reserved stock ignores other parts and empty projects', () => {
   state.parts = [part('led', {}, { quantity: 2 })];
   state.projects = [{ id: 'a' }, { id: 'b', items: [{ part_id: 'other', quantity_needed: 3 }] }];
@@ -430,21 +414,47 @@ test('board rules mark the board on the map; unknown parts count', () => {
 
 test('battery rule: exact limits and map highlight', () => {
   const b = board('b', { power: { 'BAT+': [3.0, 4.2] } });
-  const run = (vout, nets) => {
-    const cell = part('c', { kind: 'battery', hazards: ['lipo'], protected: true, ...(vout === null ? {} : { vout }) });
+  const run = (vout, nets, range = {}) => {
+    const cell = part('c', { kind: 'battery', hazards: ['lipo'], protected: true, ...range, ...(vout === null ? {} : { vout }) });
     return R.runProjectRules(setup([b, cell], [item('U1', b, 'mcu'), item('BT', cell, 'power')], nets));
   };
   const batNet = [{ id: 'n', kind: 'bat', conns: [['BT', '+'], ['U1', 'BAT+']] }];
-  assert.deepEqual(pick(run(4.2, batNet), 'r-bat-n'), { src: 'rule', id: 'r-bat-n', sev: 'ok', on: { nets: ['n'] },
-    t: 'Battery enters the BAT+ pin, inside its range.', b: 'Up to 4.2 V in; BAT+ takes 3–4.2 V.' });
+  const full = { battery_min_v: 3, battery_max_v: 4.2 };
+  assert.deepEqual(pick(run(3.7, batNet, full), 'r-bat-n'), { src: 'rule', id: 'r-bat-n', sev: 'ok', on: { nets: ['n'] },
+    t: 'The battery range fits BAT+.', b: 'Battery 3–4.2 V. Pin limits 3–4.2 V.' });
+  for (const range of [{ battery_min_v: 2.75 }, { battery_max_v: 4.21 }]) {
+    assert.deepEqual(pick(run(3.7, batNet, range), 'r-bat-n'), { src: 'rule', id: 'r-bat-n', sev: 'danger', on: { nets: ['n'] },
+      t: 'The battery voltage is outside the limits for BAT+.', b: 'Keep power off. This pin needs 3 to 4.2 V.' });
+  }
+  for (const range of [{}, { battery_min_v: 3.3, battery_max_v: 3.3 }, { battery_min_v: 4, battery_max_v: 3 }]) {
+    assert.deepEqual(pick(run(3.7, batNet, range), 'r-unverified-battery-n'), { src: 'rule', id: 'r-unverified-battery-n',
+      sev: 'check', on: { nets: ['n'] }, t: 'Check the battery voltage and the board input limits.',
+      b: 'Keep power off. Check the voltage at discharge cutoff and full charge. Check both pin limits.' });
+  }
+  assert.equal(pick(run(3.7, [{ ...batNet[0], conns: [...batNet[0].conns, ['BT', '2']] }], full), 'r-unverified-battery-n').sev, 'check');
   assert.equal(pick(run(2.9, batNet), 'r-bat-n').sev, 'danger');
-  assert.equal(pick(run(3.0, batNet), 'r-bat-n').sev, 'ok');
   assert.equal(pick(run(null, batNet), 'r-unverified-battery-n').sev, 'check');
   assert.deepEqual(pick(run(4.3, batNet), 'r-bat-n').on, { nets: ['n'] });
   assert.equal(pick(run(null, batNet), 'r-bat-n'), undefined); // no voltage in the data: no claim
   assert.equal(pick(run(5, [{ id: 'n', kind: 'bat', conns: [['BT', '+']] }]), 'r-bat-n'), undefined);
   assert.equal(pick(run(5, [{ id: 'n', kind: 'sig', conns: [['BT', '+'], ['U1', 'BAT+']] }]), 'r-bat-n'), undefined);
   assert.equal(pick(run(5, [{ id: 'n', kind: 'bat', conns: [['BT', '+'], ['U1', 'VIN']] }]), 'r-bat-n'), undefined);
+});
+
+test('shared output totals suppress the single-branch pass for the correct board', () => {
+  const b = board('b', { reg_ma: 700 });
+  const d = part('d', { ma: 50, vin: [3.3, 3.3] });
+  const p = setup([b, d], [item('U', b, 'mcu'), item('D', d)],
+    [{ id: 'n', kind: 'v33', conns: [['U', '3V3'], ['D', 'V']] }], { power_budgets: [{ board: 'other' }] });
+  assert.ok(has(R.runProjectRules(p), 'r-pwr-n', 'ok'));
+  p.power_budgets.push({ board: 'U' });
+  assert.ok(!has(R.runProjectRules(p), 'r-pwr-n'));
+  delete b.electrical_facts.reg_ma;
+  assert.ok(!has(R.runProjectRules(p), 'r-unverified-current-n'));
+  Object.assign(b.electrical_facts, { usb_total_ma: 1000, battery_total_ma: 650, board_3v3_ma: 50,
+    battery_min_v: 2.75, battery_max_v: 4.2 });
+  for (const key of ['usb_total_ma', 'battery_total_ma', 'board_3v3_ma', 'battery_min_v', 'battery_max_v']) b.source_check.facts[key] = 'found';
+  assert.ok(pick(R.runProjectRules(p), 'r-review-values-U').b.includes('battery cutoff 2.75 V, full battery 4.2 V, total limit on USB 1000 mA, total limit on battery 650 mA, board current at 3.3 V 50 mA'));
 });
 
 test('rail voltage: exact limits, hints and highlights', () => {
@@ -477,7 +487,12 @@ test('rail current: counting, limits and highlights', () => {
     const conns = [['U1', '3V3'], ...loads.map(([id]) => [id.toUpperCase(), 'VCC'])];
     return R.runProjectRules(setup([b, ...parts], [item('U1', b, 'mcu'), ...parts.map((p) => item(p.id.toUpperCase(), p))], [{ id: 'r', kind: 'v33', rail, conns }]));
   };
-  // The board's own current (ma: 80) is not a load on its regulator rail.
+  assert.ok(!has(run(3.3, []), 'r-pwr-r'));
+  const alone = board();
+  const dangling = setup([alone], [item('U1', alone, 'mcu')],
+    [{ id: 'r', kind: 'v33', conns: [['U1', '3V3'], ['missing', 'VCC']] }]);
+  assert.ok(has(R.runProjectRules(dangling), 'r-unverified-current-r', 'check'));
+  // An input current cannot stand in for the board draw on its 3.3 V output.
   assert.equal(pick(run(3.3, [['a', 50]]), 'r-pwr-r').t, 'The 3.3 V rail draws ~50 mA (under 100 mA limit).');
   assert.deepEqual(pick(run(3.3, [['a', 50]]), 'r-pwr-r').on, { nets: ['r'] });
   assert.equal(pick(run(3.3, [['a', 50]]), 'r-pwr-r').b, 'a ~50 mA.');
@@ -485,6 +500,10 @@ test('rail current: counting, limits and highlights', () => {
   assert.equal(pick(run(3.3, [['a', 100]]), 'r-pwr-r').t, 'The 3.3 V rail draws ~100 mA (100% of 100 mA limit).');
   assert.equal(pick(run(3.3, [['a', 80]]), 'r-pwr-r').sev, 'check'); // exactly 80%
   assert.equal(pick(run(3.3, [['a', 79]]), 'r-pwr-r').sev, 'ok');
+  const fractional = pick(run(3.3, [['a', 60.01], ['b', 40]]), 'r-pwr-r');
+  assert.equal(fractional.sev, 'danger');
+  assert.equal(fractional.t, 'The 3.3 V rail draws ~100.01 mA, above XIAO’s 100 mA regulator limit.');
+  assert.ok(fractional.b.startsWith('a ~60.01 mA · b ~40 mA.'));
   const over = pick(run(3.3, [['a', 60], ['b', 41]]), 'r-pwr-r');
   assert.equal(over.sev, 'danger');
   assert.equal(over.t, 'The 3.3 V rail draws ~101 mA, above XIAO’s 100 mA regulator limit.');

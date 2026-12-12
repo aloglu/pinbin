@@ -5,6 +5,7 @@
 // Usage:
 //   PINBIN_TEST_URL=http://127.0.0.1:8080 node tests/test_ui_browser.mjs
 
+import { openPowerPanel } from './power_panel.mjs';
 import assert from 'node:assert/strict';
 
 import { BASE_URL, PROFILES, launchBrowser, applyProfile, openRoute, saveCoverage } from './cdp.mjs';
@@ -178,6 +179,7 @@ async function runProfileSuite(cdp, profile, errors) {
       source_check: { read: true, facts: { ma: 'found', charge_ma: 'not_found' }, matches: { ma: [url] },
         review: { protected: 'quoted', charge_ma: 'mismatch' }, sources: [{ ok: true }, { ok: false }] },
       electrical_facts: { kind: 'module', hazards: [], sources: [url, 'https://example.test/unread'],
+        battery_min_v: 2.75, battery_max_v: 4.2, usb_total_ma: 1000, battery_total_ma: 650, board_3v3_ma: 50,
         protected: true, ma: 80, charge_ma: 50, evidence: { protected: { source: url, quote: 'Battery protection for <model A>.', value: true } } } };
     state.parts.push(sample);
     state.shopping.push(sample);
@@ -194,6 +196,8 @@ async function runProfileSuite(cdp, profile, errors) {
           || !box.textContent.includes('Text matches: current draw') || !box.textContent.includes('could not read: 1')
           || box.querySelector('a').href !== url || box.querySelector('button').dataset.shoppingSource !== String(shopping)) return false;
         if (!shopping && !panel.textContent.includes('text match only')) return false;
+        if (!shopping && !['Discharge cutoff2.75 V', 'Full charge4.2 V', '3.3 V total on USB1000 mA',
+          '3.3 V total on battery650 mA', 'Board draw at 3.3 V50 mA'].every(t => panel.textContent.includes(t))) return false;
       }
       sample.electrical_facts.unverified = ['ma', 'protected'];
       if (show(false).textContent.includes('Source text') || panel.textContent.includes('text match only')) return false;
@@ -409,6 +413,16 @@ async function runProfileSuite(cdp, profile, errors) {
   }
   await assertNoHorizontalOverflow(cdp, `${profile.name}/map`);
 
+  assert.ok(await cdp.evaluate(`
+    ${openPowerPanel}
+    const rows = budget.querySelectorAll('p');
+    const ok = budget.open && rows[0].textContent.includes('U1 on USB power')
+      && !rows[0].textContent.includes('Keep power off') && rows[1].textContent.includes('650.01 mA. Limit 650 mA. Keep power off.')
+      && rows[2].textContent.includes('how long the battery will last') && budget.scrollWidth <= budget.clientWidth + 1;
+    budget.remove();
+    return ok;
+  `), `[${profile.name}] show separate 3.3 V totals and warn on the lower limit`);
+
   const tabAndSwitchCheck = await cdp.evaluate(`
     const tabs = [...document.querySelectorAll('.cattabs [data-view]')].map((b) => b.dataset.view);
     const byPartBtn = document.querySelector('[data-map-mode="one-part"]');
@@ -607,7 +621,7 @@ async function runProfileSuite(cdp, profile, errors) {
     delete board.source_check.review;
     b.phase = 'power';
     board.electrical_facts.power = { BAT: [2, 4] };
-    p.items.push({ ref: 'C', name: 'Test cell', electrical_facts: { kind: 'battery', hazards: [], vout: 3 } });
+    p.items.push({ ref: 'C', name: 'Test cell', electrical_facts: { kind: 'battery', hazards: [], vout: 3, battery_min_v: 2, battery_max_v: 4 } });
     p.nets.push({ id: 'supply', kind: 'bat', conns: [['C', '+'], ['U', 'BAT']] });
     draw();
     b.checksDone = true;

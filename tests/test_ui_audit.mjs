@@ -5,6 +5,7 @@
 // Usage: PINBIN_TEST_URL=http://127.0.0.1:8091 node tests/test_ui_audit.mjs [--report=<file.json>]
 //
 // A finding that is accepted on purpose goes into tests/ui_audit_known.json with a reason.
+import { openPowerPanel } from './power_panel.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,7 @@ async function main() {
     ['projects', '/projects'],
     ['new project', '/projects/new'],
     ['project', P],
+    ['project power estimates', `${P}/map`, openPowerPanel],
     ['project map', `${P}/map`],
     ['project breadboard', `${P}/breadboard`],
     ['project build', `${P}/build`],
