@@ -135,6 +135,33 @@ async function runProfileSuite(cdp, profile, errors) {
       document.querySelector('.mark').getAttribute('href') === '/inventory';
   `), profile.name + ' header and navigation');
 
+  assert.ok(await cdp.evaluate(`
+    return document.querySelector('.stock-count').innerText.includes(String(document.querySelectorAll('.card').length)) &&
+      document.querySelector('.card .part-kind').innerText.trim().length > 0;
+  `), profile.name + ' inventory count and category');
+
+  for (const key of ['sort', 'lens']) {
+    assert.ok(await cdp.evaluate(`
+      const button = document.querySelector('[data-menu="${key}"]');
+      button.click();
+      const bounds = button.nextElementSibling.getBoundingClientRect();
+      button.click();
+      return bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth;
+    `), profile.name + ' inventory menu fits ' + key);
+  }
+  assert.ok(await cdp.evaluate(`
+    const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
+    const { state } = await import(new URL('state.js', script.src));
+    const { render } = await import(script.src);
+    state.inv.view = 'list';
+    render();
+    const fits = document.querySelectorAll('.inventory .prt').length === state.parts.length &&
+      document.documentElement.scrollWidth <= innerWidth;
+    state.inv.view = 'grid';
+    render();
+    return fits;
+  `), profile.name + ' inventory list fits');
+
   // 2. Inventory + part details photo centering
   await assertNoHorizontalOverflow(cdp, `${profile.name}/inventory`);
   if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}/inventory`);
@@ -313,6 +340,14 @@ async function runProfileSuite(cdp, profile, errors) {
     await openRoute(cdp, path, selector);
     await cdp.evaluate(`document.querySelector(${JSON.stringify(selector)}).click(); return true;`);
     await cdp.waitFor("document.querySelector('.insp [data-part-model]')", 'model button');
+    if (path === '/inventory') {
+      await cdp.waitFor("document.querySelector('.part-hero part-preview canvas')?.width > 0", 'part illustration');
+      assert.ok(await cdp.evaluate(`
+        const canvas = document.querySelector('.part-hero canvas');
+        return canvas.getContext('2d').getImageData(canvas.width/2, canvas.height/2, 1, 1).data[3] > 0 &&
+          !!document.querySelector('.card.sel part-preview');
+      `), profile.name + ' sample in grid and inspector');
+    }
     assert.ok(await cdp.evaluate(`
       const test = document.querySelector('.insp .sample-tests details');
       test.querySelector('summary').click();

@@ -44,6 +44,14 @@ async function main() {
   // [screen name, path, optional action after load]
   const screens = [
     ['inventory', '/inventory'],
+    // Keep the saved view unchanged for the next screen and profile.
+    ['inventory list', '/inventory', `
+      const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
+      const { state } = await import(new URL('state.js', script.src));
+      const { render } = await import(script.src);
+      state.inv.view = 'list';
+      render();`],
+    ['inventory illustration', '/inventory', `document.querySelector('main [data-sel="part:${sample.id}"]').click()`],
     ['inventory test history', '/inventory', showTest(`main [data-sel="part:${sample.id}"]`)],
     ['project test history', `/projects/${modelProject.slug}/list`, showTest('.lrow[data-sel="node:BTN1"]')],
     ['inventory model', '/inventory', showModel(`main [data-sel="part:${sample.id}"]`)],

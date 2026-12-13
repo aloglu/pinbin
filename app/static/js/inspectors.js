@@ -278,17 +278,20 @@ export function renderPartInspector(id) {
       : `<div class="pinimg empty"><span>No pinout yet</span></div><p class="faint">Add the seller’s pinout image when you edit the part, or ask your assistant to find it.</p>`;
   }
 
+  const model = modelButton(p, false, '', true);
   return `<div class="insp-h insp-h-bar">
     <span class="insp-htitle">${esc(p.name)}</span>
     <button class="btn quiet close" type="button" data-act="clear" aria-label="Close">${sv('<path d="M18 6 6 18M6 6l12 12"/>')}</button>
   </div>
   <div class="insp-body"><div class="insp-in">
-    <div class="hero">
-      ${phPart(p, 'photo', Boolean(p.image_path), true)}
+    <div class="hero part-hero">
+      <span class="part-kind">${esc(p.category)}</span>
       <div>
         <h2>${esc(p.name)}</h2>
         ${p.subtitle ? `<div class="subt">${esc(p.subtitle)}</div>` : ''}
       </div>
+      ${p.image_path || !model ? phPart(p, 'photo', Boolean(p.image_path), true) : ''}
+      ${model}
       <div class="chips">
         ${tagChips(tags)}
         ${p.location ? `<span class="bin">${esc(p.location)}</span>` : ''}
@@ -311,8 +314,7 @@ export function renderPartInspector(id) {
       </div>
     </div>
 
-    ${modelButton(p)}
-      ${sampleTests(p)}
+    ${sampleTests(p)}
     <div class="sec">
       <h3>What it is for</h3>
       ${

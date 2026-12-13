@@ -1,6 +1,6 @@
 import { pairedEnds } from '../app/static/js/components/jumper.js';
 import assert from 'node:assert/strict';
-import { wireStop } from '../app/static/js/components/part-model.js';
+import { modelPreview, wireStop } from '../app/static/js/components/part-model.js';
 import { modelContact, modelFor, models, boardContacts, position, stripLabel } from '../app/static/js/components/catalog.js';
 
 assert.equal(new Set(models.map(m => m.id)).size, models.length);
@@ -51,6 +51,9 @@ assert.equal(match({kind: 'breadboard', bb_rows: 30}), 'half');
 assert.equal(match({kind: 'breadboard', bb_rows: 17}), undefined);
 const button = {kind: 'button', pins: [{label:'1'}, {label:'2'}]};
 assert.equal(match(button), undefined);
+assert.equal(modelPreview({ electrical_facts: button }), '');
+assert.match(modelPreview({ id: 'a"b', electrical_facts: button, name: 'Tactile switch', subtitle: 'Normally open' }),
+  /<part-preview data-id="a&quot;b"/);
 assert.equal(match(button, {name:'Tactile switch', subtitle:'Normally open'}), 'sx27');
 assert.equal(match(button, {name:'Tactile switch', subtitle:'Normally closed'}), undefined);
 

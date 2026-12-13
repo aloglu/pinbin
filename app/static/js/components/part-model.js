@@ -1,14 +1,32 @@
 // Open a scoped viewer without navigating away from the selected part or project.
 import { esc, partById, shoppingById, sv } from '../state.js';
 import { createScene } from './scene.js';
-import { modelContact, modelFor } from './catalog.js';
+import { boardContacts, modelContact, modelFor } from './catalog.js';
 
-export function modelButton(item, shopping = false, ref = '') {
+// Only draw matched samples. A preview has no selected pin or electrical meaning.
+export function modelPreview(item) {
+  return modelFor(item)
+    ? `<part-preview data-id="${esc(item.id)}" aria-hidden="true"></part-preview>`
+    : '';
+}
+
+export function paintModelPreview(element) {
+  const item = partById(element.dataset.id);
+  const model = modelFor(item);
+  if (!model) return;
+  const labels = model.family === 'board' ? boardContacts(model, [item]) : null;
+  const canvas = document.createElement('canvas');
+  element.replaceChildren(canvas);
+  createScene(canvas, model, labels).paint({ index: -1 }, [-0.42, 0.6, 1, 1]);
+}
+
+export function modelButton(item, shopping = false, ref = '', preview = false) {
   const model = modelFor(item);
   if (!model) return '';
   const label = model.family === 'button' ? 'View sample button' : 'View 3D model';
   return `<button class="btn part-model-open" type="button" aria-haspopup="dialog"
     data-part-model="${esc(item.id)}" data-source="${shopping ? 'shop' : 'part'}" data-ref="${esc(ref)}">
+    ${preview ? modelPreview(item) : ''}
     ${sv('<path d="M12 2 21 7V17L12 22 3 17V7Z M3 7 12 12 21 7 M12 12V22"/>')}${label}</button>`;
 }
 

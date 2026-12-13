@@ -18,6 +18,7 @@ import {
   appHref,
 } from '../state.js';
 import { projectUseMap, openChecksOfProject, reservedStockOfPart } from '../rules.js';
+import { modelPreview } from '../components/part-model.js';
 import { renderPartInspector } from '../inspectors.js';
 
 function dangerCount(p) {
@@ -115,6 +116,7 @@ export function renderInventoryView() {
     const isSel = !binMode && state.sel === `part:${p.id}`;
     const isPicked = binMode && pickedSet.has(p.id);
     const st = reservedStockOfPart(p.id);
+    const preview = !p.image_path && modelPreview(p);
     const qtyHtml =
       st.reserved > 0
         ? `<span class="qty-wrap"><span class="qty">×${p.quantity}</span><span class="free${st.free === 0 ? ' zero' : ''}">${st.free} free</span></span>`
@@ -128,10 +130,11 @@ export function renderInventoryView() {
       binMode ? `<span class="pickbox" aria-hidden="true">${isPicked ? '✓' : ''}</span>` : ''
     }${u ? `<span class="role">${esc(u.role)}</span>` : ''}${
       !binMode && u ? flagHtml(u.warn) : ''
-    }${phPart(p)}<div class="b">
+    }${preview ? `<div class="ph">${preview}</div>` : phPart(p)}<div class="b">
+      <span class="part-kind">${esc(p.category)}</span>
       <div>
         <div class="n">${esc(p.name)}</div>
-        <div class="sub2">${esc(p.subtitle || p.category)}</div>
+        ${p.subtitle ? `<div class="sub2">${esc(p.subtitle)}</div>` : ''}
       </div>
       <div class="tags">${tagChips(tagsFromFacts(p))}</div>
       <div class="f">
@@ -279,12 +282,12 @@ export function renderInventoryView() {
   let inspHtml = '';
   if (!binMode && sel && sel.startsWith('part:')) inspHtml = renderPartInspector(sel.slice(5));
 
-  return `<div class="screen full">
+  return `<div class="screen full inventory">
     <div class="work">
       <div class="pagehead">
         <div class="ph-title">
+          <span class="stock-count">${state.parts.length} part${state.parts.length === 1 ? '' : 's'} · ${binCount} bin${binCount === 1 ? '' : 's'}</span>
           <h1>Inventory</h1>
-          <span class="sub num">${state.parts.length} parts · ${binCount} bin${binCount === 1 ? '' : 's'}</span>
           ${
             f.binFilter
               ? `<button type="button" class="tag f" aria-pressed="true" data-act="clearbin">Bin ${esc(f.binFilter)} ×</button>`
