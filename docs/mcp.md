@@ -144,3 +144,19 @@ Each glossary term lists the data words (concepts) that it explains. For example
 - **Extra token layer:** Setting `MCP_API_TOKEN` adds a second check on top of Cloudflare Access.
 - **Read-only mode:** Set `MCP_READ_ONLY=true` if you only want the assistant to answer questions and suggest projects without changing data.
 - **Protected actions:** Backup download, restore upload, app secrets, and raw server paths are never exposed through MCP.
+
+### Project history
+
+Use `list_projects` to find the project ID and `history_count`. Read
+`get_project_history` with `project_id` before you suggest another test.
+Entries appear in the order you saved them. The date shows when you saved
+the report. It may differ from the date of the test.
+
+Use `record_project_event` with `project_id`, `title`, `source` and
+`observation`. Add `change`, `reason` and `result` when you know them.
+Put an untested explanation in `suspected_cause`. Use `variant_id` only
+when you know which version the owner used. Pinbin keeps its name at that time.
+
+You need permission to change projects. Each write adds an entry.
+Check the history before you repeat a write. Add a new entry for a correction.
+A report does not verify a part or clear a safety check.

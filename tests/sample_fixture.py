@@ -19,3 +19,16 @@ def button_test(part_id):
             for state, beep in [("Released",released), ("Pressed",True)]
         ],
     }
+
+
+def jumper_event(pid):
+    return {
+        "project_id": pid,
+        "title": "Vertical stripes on the display",
+        "source": "Owner report during the desk clock test",
+        "observation": "The display showed stripes. The yellow light still flashed.",
+        "change": "The owner replaced the purple jumper wire on the DC pin.",
+        "reason": "The tip looked damaged. It was hard to insert.",
+        "result": "The display showed solid red. The button also worked.",
+        "suspected_cause": "The old wire may have made poor contact.",
+    }

@@ -17,6 +17,7 @@ from typing import Any, Iterator
 from urllib.parse import urlparse
 
 from app.circuit import circuit_findings
+from app.project_history import ProjectEvent
 from app.sample_tests import SampleTest, photo_id, sample_history
 from app.boards import normalize_board_facts
 from app.part_facts import normalize_covers, normalize_part_kind_facts
@@ -345,6 +346,7 @@ def init_db(settings: Settings) -> None:
                 "projects",
                 [
                     ("slug", "TEXT DEFAULT ''"),
+                    ("history", "TEXT NOT NULL DEFAULT '[]'"),
                     ("option_label", "TEXT DEFAULT ''"),
                     ("tags", "TEXT DEFAULT '[]'"),
                     ("code_language", "TEXT DEFAULT ''"),
@@ -1504,6 +1506,7 @@ def _sync_project_in_use_flags(conn: sqlite3.Connection, project_id: str) -> Non
 
 def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[str, Any]:
     proj = _row_to_dict(proj_row)
+    proj["history"] = json.loads(proj["history"])
     pid = proj["id"]
     proj["slug"] = str(proj.get("slug") or "").strip() or pid
     proj["option"] = str(proj.get("option_label") or "").strip()
@@ -1710,6 +1713,29 @@ def get_project(db_path: Path, project_id: str) -> dict[str, Any] | None:
             if not row:
                 return None
             return _hydrate_project(conn, row)
+
+
+def record_project_event(db_path: Path, event: ProjectEvent) -> dict[str, Any]:
+    with db_lock, get_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        pid = event.project_id
+        row = conn.execute("SELECT history FROM projects WHERE id = ?", (pid,)).fetchone()
+        if not row:
+            raise ValueError("Project not found.")
+        history = json.loads(row["history"])
+        entry = event.model_dump(exclude_none=True, exclude={"project_id"})
+        if event.variant_id:
+            variant = conn.execute(
+                "SELECT name FROM project_variants WHERE project_id = ? AND id = ?", (pid, event.variant_id)
+            ).fetchone()
+            if not variant:
+                raise ValueError("This project does not have that variant.")
+            entry["variant_name"] = variant["name"]
+        now = utc_now_iso()
+        entry.update(id=uuid.uuid4().hex, recorded_at=now)
+        history.append(entry)
+        conn.execute("UPDATE projects SET history=?, updated_at=? WHERE id=?", (json.dumps(history), now, pid))
+        return {"project_id": pid, "event": entry}
 
 
 def set_project_code(
