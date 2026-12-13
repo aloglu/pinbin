@@ -1,6 +1,6 @@
 # Pinbin redesign: notes for implementation
 
-`prototype.html` is the approved reference design. Open it in a browser; it is one self-contained file with sample data. It is a prototype, not production code: copy its look and behaviour, not its structure.
+These notes describe the earlier design. `prototype.html` is a self-contained example with sample data. The [product vision](../vision.md) leaves future layouts, navigation, styling, and interactions open. Use the preferences below as historical context when comparing designs.
 
 ## What the app is for
 - Inventory of electronics the owner has (the home screen).
@@ -11,7 +11,7 @@
 - AI works through the MCP server. No AI buttons in the UI; the UI only says where the assistant can help (e.g. filling in a part's facts, photo and pinout).
 - Everything the assistant can do, the owner can also do by hand (e.g. "New project" opens a blank project form).
 
-## Owner's preferences (hard rules)
+## Preferences for the earlier prototype
 - Uses Linux and iOS. Never design only for macOS. Works on phones.
 - Fonts: IBM Plex Sans / Mono by default; Instrument Sans as an option in Settings.
 - Light and dark themes; dark is graphite. Accents are quiet in both.

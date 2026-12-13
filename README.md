@@ -74,6 +74,7 @@ mutmut results         # list the errors that no test found
 
 ## Guides
 
+- [Product vision and architecture](docs/vision.md) — How Pinbin, the owner, and AI agents can work together.
 - [Deploy with Docker and Cloudflare](docs/deploy.md) — Host Pinbin safely behind Cloudflare Tunnel and Cloudflare Access.
 - [Share Read-Only Access (Guest Pass)](docs/guest-pass.md) — Let someone browse your workbench without giving edit access.
 - [Connect an AI Assistant (MCP)](docs/mcp.md) — Let an AI tool search your parts, plan projects, and update lists.
