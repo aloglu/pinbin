@@ -1,3 +1,4 @@
+import { profileDraft, profileFields, profilePayload, profileErrors } from '../components/project-profile.js';
 // Full-page Add / Edit Project screen (Basics, Parts, Wiring, Notes, Delete).
 import { api } from '../api.js';
 import {
@@ -42,6 +43,7 @@ const NET_KINDS = [
 ];
 
 const SECT_MAP = {
+  ...Object.fromEntries(Object.keys(profileDraft()).map(k => [k, 'summary'])),
   name: 'basics',
   desc: 'basics',
   option: 'basics',
@@ -64,6 +66,7 @@ export function clearProjectDraft() {
 export function startProjectEdit(projectId) {
   const p = projectId ? projectById(projectId) : null;
   state.projDraft = {
+    ...profileDraft(p),
     id: p ? p.id : '',
     name: p ? p.name || '' : '',
     desc: p ? p.description || '' : '',
@@ -117,6 +120,7 @@ function dirtySections() {
 export function validateProjectDraft(d) {
   const e = {};
   if (!d) return e;
+  Object.assign(e, profileErrors(d));
   if (!String(d.name || '').trim()) e.name = 'Needs a name.';
   return e;
 }
@@ -269,6 +273,7 @@ export function renderProjectEditView(projectId) {
     ['basics', 'Basics'],
     ['parts', 'Parts'],
     ['wiring', 'Wiring'],
+    ['summary', 'Summary'],
     ['notes', 'Notes'],
     ['danger', isEdit ? 'Delete' : ''],
   ].filter(([, label]) => Boolean(label));
@@ -432,6 +437,8 @@ export function renderProjectEditView(projectId) {
     </div>`
   );
 
+  body += esec('summary', 'Project summary', '', profileFields(d, fIn, fArea));
+
   // Notes
   body += esec(
     'notes',
@@ -552,7 +559,10 @@ export async function saveProjectEdit(renderFn) {
   const isNew = !d.id;
   try {
     // 1. Create or update the project itself
-    const metaPayload = {
+    const sections = dirtySections();
+    const summaryOnly = !isNew && sections.size === 1 && sections.has('summary');
+    const metaPayload = summaryOnly ? profilePayload(d) : {
+      ...(isNew || sections.has('summary') ? profilePayload(d) : {}),
       name: d.name.trim(),
       description: d.desc.trim(),
       option: d.option.trim(),
@@ -563,6 +573,16 @@ export async function saveProjectEdit(renderFn) {
     const pid = proj.id;
     // Record created project ID immediately so retrying after a later failure updates instead of duplicating
     if (isNew) d.id = pid;
+
+    if (summaryOnly) {
+      state.projects = state.projects.map(p => p.id === pid ? proj : p);
+      clearProjectDraft();
+      state.sel = null;
+      navigate(`/projects/${encodeURIComponent(projectSlug(pid))}/notes`);
+      renderFn();
+      toast('Project summary saved');
+      return;
+    }
 
     // 2. Create any new "Something to buy" shopping items
     const tempToRealShopId = {};
@@ -671,6 +691,7 @@ export async function deleteProjectWithUndo(pid, renderFn) {
     toast(`${snap.name} deleted`, async () => {
         try {
           const restored = await api.createProject({
+            ...profilePayload(profileDraft(snap)),
             name: snap.name,
             description: snap.description || '',
             option: snap.option || snap.option_label || '',

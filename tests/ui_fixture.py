@@ -126,7 +126,11 @@ def build(base: str) -> dict[str, str]:
         ]},
     })
     call(base, "record_sample_test", button_test(sample["id"]))
-    models = call(base, "create_project", {"name": "Model samples"})
+    models = call(base, "create_project", {
+        "name": "Model samples", "aliases": ["Desk demo"], "purpose": "Test the button.",
+        "current_state": "The button works.", "next_steps": "Inspect the wire.",
+        "notes": "Original plan", "firmware_ref": {"repository": "example/demo", "folder": "clock", "revision": "a"*40},
+    })
     call(base, "add_project_item", {
         "project_id": models["id"], "part_id": sample["id"], "ref": "BTN1", "role": "periph",
     })

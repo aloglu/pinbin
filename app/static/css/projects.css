@@ -764,3 +764,12 @@
   .project-history dl { display: block; }
   .project-history dd { margin: 2px 0 12px; }
 }
+
+.project-aliases { margin: 3px 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.project-profile { margin-bottom: 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.project-profile h2, .notes .plan-title { margin: 0 0 10px; font-size: 18px; }
+.project-profile dl { margin: 0 0 18px; }
+.project-profile dt { margin-top: 12px; font-weight: 600; }
+.project-profile dd { margin: 2px 0; white-space: pre-line; }
+.project-profile small { display: block; color: var(--ink-2); font-size: 12px; }
+.project-profile a { display: inline-block; max-width: 100%; padding: 12px 0; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }

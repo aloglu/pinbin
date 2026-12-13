@@ -1,3 +1,4 @@
+import { projectProfile, matchesProject } from '../components/project-profile.js';
 import { projectHistory } from '../components/project-history.js';
 import { sampleTests } from '../components/sample-tests.js';
 // Projects list, Project detail (Map / Build / Parts / Code / Notes), and Project Inspector.
@@ -138,11 +139,13 @@ export function findMcuRef(proj) {
 /* =========================================================== Projects list */
 export function renderProjectsListView() {
   const guest = isGuest();
+  const query = state.projectQuery || '';
   const tab = state.ptab || 'active';
   const all = state.projects || [];
   const tagsAll = [...new Set(all.flatMap((p) => p.tags || []))].sort();
   const list = all
     .filter((p) => (tab === 'archived') === Boolean(p.archived))
+    .filter((p) => matchesProject(p, query))
     .filter((p) => !state.tagf || (p.tags || []).includes(state.tagf));
   const nActive = all.filter((p) => !p.archived).length;
   const nArchived = all.length - nActive;
@@ -175,6 +178,12 @@ export function renderProjectsListView() {
         : ''
     }
 
+    <div class="toolbar">
+      <label class="search big">
+        ${sv('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}
+        <input id="projectQuery" placeholder="Search names and aliases" value="${esc(query)}" aria-label="Search projects">
+      </label>
+    </div>
     <div class="plist">
       ${
         list.length
@@ -202,6 +211,7 @@ export function renderProjectsListView() {
                   </div>
                   <div class="pcard-head">
                     <h2><a href="${projUrl}">${esc(p.name)}</a></h2>
+                    ${p.aliases?.length ? `<p class="project-aliases">${esc(p.aliases.join(' · '))}</p>` : ''}
                     ${p.description ? `<p class="pcard-desc">${esc(p.description)}</p>` : ''}
                   </div>
                   ${(p.tags || []).length ? `<div class="chips">${tagsReadonlyHtml(p)}</div>` : ''}
@@ -243,7 +253,7 @@ export function renderProjectsListView() {
               })
               .join('')
           : `<p class="faint">${
-              tab === 'archived'
+              query.trim() ? 'No matching projects in this list.' : tab === 'archived'
                 ? 'Nothing archived.'
                 : state.tagf
                 ? 'No active projects match that tag.'
@@ -1809,7 +1819,7 @@ export function renderProjectDetailView(pid) {
   } else if (v === 'code') {
     body = renderProjectCodeView(proj, renderMapSvg);
   } else if (v === 'notes') {
-    body = `<div class="notes">${mdLite(
+    body = `<div class="notes">${projectProfile(proj)}${mdLite(
       proj.notes
     )}<p class="faint" style="margin-top:16px">Safety notes live on the map, attached to the wire or part they are about.</p>${projectHistory(proj.history)}</div>`;
   }

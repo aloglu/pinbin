@@ -258,6 +258,36 @@ async function runProfileSuite(cdp, profile, errors) {
   `);
   assert.equal(await cdp.evaluate("return !!document.querySelector('.insp [data-part-model]')"), false,
     'The fixture board is a different XIAO model');
+  await openRoute(cdp, '/projects', '#projectQuery');
+  assert.ok(await cdp.evaluate(`
+    const input = document.getElementById('projectQuery');
+    input.value = 'DESK dem';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    return document.querySelectorAll('.pcard').length === 1 &&
+      document.querySelector('.project-aliases').textContent === 'Desk demo';
+  `), profile.name + ' find by alias');
+  await openRoute(cdp, `/projects/${samples[1]}/edit`, '#e-summary');
+  assert.ok(await cdp.evaluate(`
+    const field = key => document.querySelector('[data-pf="'+key+'"]');
+    const fill = (key, value) => {
+      field(key).value = value;
+      field(key).dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    if (field('aliases').value !== 'Desk demo' || field('folder').value !== 'clock') return false;
+    fill('revision','bad');
+    if (field('revision').getAttribute('aria-invalid') !== 'true') return false;
+    fill('revision','a'.repeat(40));
+    fill('current_state','Tested on ${profile.name}');
+    document.querySelector('[data-psave]').click();
+    return true;
+  `), profile.name + ' edit project summary');
+  await cdp.waitFor("document.querySelector('.project-profile')", 'saved summary');
+  assert.ok(await cdp.evaluate(`
+    const summary = document.querySelector('.project-profile');
+    return summary.querySelector('a').getBoundingClientRect().height >= 44 && summary.innerText.includes('Tested on ${profile.name}') &&
+      summary.querySelector('a').href === 'https://github.com/example/demo/tree/' + 'a'.repeat(40) + '/clock' &&
+      document.querySelector('.notes').innerText.includes('Original plan');
+  `), profile.name + ' summary and original plan');
   await openRoute(cdp, `/projects/${samples[1]}/notes`, '.project-history details');
   assert.ok(await cdp.evaluate(`
     const [latest, first] = document.querySelectorAll('.project-history details');

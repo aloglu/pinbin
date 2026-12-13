@@ -1449,11 +1449,13 @@ document.addEventListener('input', (e) => {
     }
     return;
   }
-  if (e.target.id === 'gq') {
-    state.gl.q = e.target.value;
+  if (e.target.id === 'gq' || e.target.id === 'projectQuery') {
+    const id = e.target.id;
+    if (id === 'projectQuery') state.projectQuery = e.target.value;
+    else state.gl.q = e.target.value;
     const pos = e.target.selectionStart;
     render();
-    const inp = document.getElementById('gq');
+    const inp = document.getElementById(id);
     if (inp) {
       inp.focus();
       if (pos !== null) inp.setSelectionRange(pos, pos);
