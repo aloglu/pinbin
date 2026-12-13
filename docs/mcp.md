@@ -97,6 +97,20 @@ Pinbin's code holds **no facts about boards or parts**. All facts live in each p
 
 To fill a board, ask your assistant, for example: *"Add the official pin list for my XIAO ESP32-C3 to Pinbin, with the source page."*
 
+## Tests on one physical part
+
+Use `record_sample_test` to save a continuity test from the owner. A continuity test checks whether the meter beeps between two points. Record only the pairs and conditions the owner tested.
+
+- Give each copy its own `sample` name. Keep the same name and leg labels on repeat tests.
+- Record the view in `orientation` and who made the measurement in `source`. Use the same words for each test condition.
+- In `contacts`, give each physical leg a label. Omit unknown positions. Add a `pin` only when the owner confirmed the link to a pin in the inventory.
+- In `readings`, give the two leg labels, the state and the actual beep result. A missing reading means unknown.
+- The optional `photo` field links the current part or pinout photo to the test. Pinbin does not copy the image. If the photo changes, the test keeps its readings and loses the preview.
+
+Use `list_parts` to see the test count. Use `get_part` to see the full history. A new test keeps all earlier results. Pinbin flags conflicting readings for the same sample, leg pair and state. It also flags conflicting pin links and positions. It compares positions only for the same view. Different names for a sample or test condition can hide a conflict.
+
+These records apply to one copy. They do not change maker data, clear warnings or approve power.
+
 ## How Pinbin Keeps the Text Plain
 
 Each write also returns `style_warnings` for its text fields (notes, care notes, checks and similar). Pinbin checks the main ASD-STE100 rules that a program can find:

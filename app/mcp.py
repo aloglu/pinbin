@@ -13,10 +13,12 @@ import re
 from collections import Counter
 from typing import Any
 
+from pydantic import ValidationError
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
 from app.circuit import circuit_findings
+from app.sample_tests import SampleTest
 from app.config import CATEGORIES, Settings
 from app.db import (
     _normalize_net_connections,
@@ -26,6 +28,7 @@ from app.db import (
     PROJECT_ITEM_ROLES,
     PROJECT_STATUSES,
     SHOPPING_STATUSES,
+    record_sample_test,
     add_project_item,
     add_shopping_offer,
     create_glossary_term,
@@ -128,6 +131,9 @@ SERVER_INSTRUCTIONS = (
     "wiring, soldering, or hardware safety. NEVER assume prior knowledge. Write ALL descriptions, build notes, "
     "project_notes, care_notes, safety checks, and glossary terms in Simplified Technical English (STE): short, clear "
     "sentences, active voice, everyday words, one idea per sentence, explaining any technical term plainly. "
+    "Use get_part to read sample_tests. Record only owner-reported meter results with record_sample_test. "
+    "Keep sample names and leg labels stable. Read conflicts and unmatched_pins before reuse. "
+    "A sample test applies to one copy only. Never use it to clear unverified facts or approve power. "
     "Use inventory_summary or list_parts to inspect available components, bins, and projects before suggesting builds. "
     "Keep inventory strictly for parts the user actually owns; never create quantity=0 inventory parts for unbought items. "
     "Instead, add unbought items to the shopping list (create_shopping_item, with fetch_metadata=true to grab product photos) "
@@ -231,6 +237,7 @@ SERVER_INSTRUCTIONS = (
 )
 
 COMPACT_PART_KEYS = (
+    "sample_test_count",
     "id",
     "name",
     "subtitle",
@@ -621,7 +628,7 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
         },
         {
             "name": "get_part",
-            "description": "Get full details for a single part by its ID.",
+            "description": "Get full details and sample_tests for one part. Check conflicts before you reuse a measurement.",
             "inputSchema": {
                 "type": "object",
                 "properties": {"part_id": {"type": "string"}},
@@ -870,6 +877,17 @@ def _build_tool_definitions(read_only: bool) -> list[dict[str, Any]]:
 
     part_props = _part_properties_schema()
     write_tools: list[dict[str, Any]] = [
+        {
+            "name": "record_sample_test",
+            "description": (
+                "Append one continuity test for one physical copy. Use only results the owner reported. "
+                "Keep power off. Record each measured pair and state. Omit unknown positions and links. "
+                "A photo refers to the current part or pinout photo. Never infer a reading from a photo. "
+                "Check conflicts with get_part. This does not change electrical facts or safety checks."
+            ),
+            "inputSchema": SampleTest.model_json_schema(),
+            "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+        },
         {
             "name": "create_part",
             "description": "Create a new part in the Pinbin inventory. RULES: take every fact from the maker's official page (URLs in electrical_facts.sources; unconfirmed keys in electrical_facts.unverified); set kind, hazards and pins (with roles); never guess. Fix every data_warnings item returned.",
@@ -2207,7 +2225,7 @@ async def _fetch_optional_image(settings: Settings, url: str) -> str:
         raise McpToolError(f"Could not download image from URL: {exc}") from exc
 
 
-_PART_WRITE_TOOLS = {"create_part", "update_part", "batch_update_parts", "check_sources"}
+_PART_WRITE_TOOLS = {"record_sample_test", "create_part", "update_part", "batch_update_parts", "check_sources"}
 _PROJECT_WRITE_TOOLS = {
     "create_project",
     "update_project",
@@ -2487,6 +2505,16 @@ async def _execute_tool(settings: Settings, name: str, args: dict[str, Any]) -> 
         return {"count": len(terms), "terms": terms}
 
     # --- Write tools ---
+    if name == "record_sample_test":
+        try:
+            return record_sample_test(settings.db_path, SampleTest.model_validate(args))
+        except ValidationError as exc:
+            error = exc.errors()[0]
+            key = ".".join(map(str, error["loc"])) or "test"
+            raise McpToolError(f"{key}: {error['msg']}") from exc
+        except ValueError as exc:
+            raise McpToolError(str(exc)) from exc
+
     if name == "create_part":
         part_name = str(args.get("name") or "").strip()
         if not part_name:

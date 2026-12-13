@@ -17,6 +17,7 @@ from typing import Any, Iterator
 from urllib.parse import urlparse
 
 from app.circuit import circuit_findings
+from app.sample_tests import SampleTest, photo_id, sample_history
 from app.boards import normalize_board_facts
 from app.part_facts import normalize_covers, normalize_part_kind_facts
 from app.config import CATEGORIES, Settings
@@ -321,6 +322,7 @@ def init_db(settings: Settings) -> None:
                     ("electrical_facts", "TEXT DEFAULT '{}'"),
                     ("care_notes", "TEXT DEFAULT '[]'"),
                     ("pinout_svg", "TEXT DEFAULT ''"),
+                    ("sample_tests", "TEXT NOT NULL DEFAULT '[]'"),
                     ("source_check", "TEXT DEFAULT ''"),
                 ],
             )
@@ -965,6 +967,9 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         d["related_ids"] = _normalize_string_list(d["related_ids"])
     if "concepts" in d:
         d["concepts"] = _normalize_concepts_json(d["concepts"])
+    if "sample_tests" in d:
+        d["sample_tests"] = sample_history(d, json.loads(d["sample_tests"]))
+        d["sample_test_count"] = len(d["sample_tests"])
     if "source_check" in d:
         d["source_check"] = _source_check_view(d.get("source_check"), d.get("electrical_facts"))
     return d
@@ -1055,6 +1060,31 @@ def list_parts(
         with get_connection(db_path) as conn:
             rows = conn.execute(sql, params).fetchall()
             return [_row_to_dict(r) for r in rows]
+
+
+def record_sample_test(db_path: Path, test: SampleTest) -> dict[str, Any]:
+    with db_lock, get_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM parts WHERE id = ?", (test.part_id,)).fetchone()
+        if not row:
+            raise ValueError("Part not found.")
+        part = _row_to_dict(row)
+        pins = [pin["label"] for pin in part["electrical_facts"].get("pins", [])]
+        if any(c.pin and pins.count(c.pin) != 1 for c in test.contacts):
+            raise ValueError("Use an exact, unique pin label from the part. Omit unknown links.")
+        entry = test.model_dump(exclude_none=True, exclude={"part_id"})
+        if test.photo:
+            entry["photo_id"] = photo_id(part, test.photo)
+            if not entry["photo_id"]:
+                raise ValueError("This part does not have the selected photo.")
+        records = json.loads(row["sample_tests"])
+        now = utc_now_iso()
+        entry.update(id=uuid.uuid4().hex, recorded_at=now)
+        records.append(entry)
+        conn.execute("UPDATE parts SET sample_tests=?, updated_at=? WHERE id=?",
+                     (json.dumps(records), now, test.part_id))
+        return {"part_id": test.part_id, "sample_test": sample_history(part, records)[-1],
+                "scope": "This copy only. This test does not verify the part specifications or approve power."}
 
 
 def get_part(db_path: Path, part_id: str) -> dict[str, Any] | None:
