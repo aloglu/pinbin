@@ -448,6 +448,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         "screens.css",
         "projects.css",
         "project-build.css",
+        "jumper.css",
         "project-code.css",
         "shopping.css",
         "glossary.css",

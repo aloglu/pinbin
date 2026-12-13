@@ -24,3 +24,62 @@
   box-shadow:0 0 0 1px var(--edge);
 }
 .jumper-choice small { color:var(--soft); font-size:12px; }
+
+build-jumper {
+  display:grid;
+  min-width:0;
+  gap:10px;
+  margin-top:6px;
+  --sheet:var(--surface);
+  --rule:var(--line);
+  --soft:var(--ink-2);
+  font-size:14px;
+  line-height:1.45;
+  container-type:inline-size;
+}
+build-jumper figure { margin:0; background:var(--sheet); padding:12px; border-radius:7px; }
+build-jumper .tools, build-jumper .pair {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  justify-content:space-between;
+}
+build-jumper .tools { flex-wrap:wrap; }
+build-jumper .tools button {
+  font:500 13px var(--mono);
+  background:none;
+  color:inherit;
+  border:0;
+  border-radius:4px;
+  min-height:40px;
+  min-width:42px;
+  padding:0 10px;
+  cursor:pointer;
+}
+build-jumper button[aria-pressed=true] { background:var(--ink); color:var(--surface); }
+build-jumper small { font-size:12px; color:var(--ink-2); }
+build-jumper .jumper-stage {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  position:relative;
+  margin:8px 0;
+  background:radial-gradient(circle,var(--dot) 1px,transparent 1.1px) center/16px 16px;
+}
+build-jumper canvas { width:100%; min-width:0; height:clamp(165px,54cqw,310px); display:block; }
+build-jumper .drag canvas { touch-action:none; cursor:grab; }
+build-jumper .jumper-trace { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+build-jumper .pair { align-items:flex-start; text-align:center; }
+build-jumper .pair div { flex:1; min-width:0; overflow-wrap:anywhere; }
+build-jumper .pair b { font:600 19px var(--mono); }
+build-jumper .pair small { display:block; }
+build-jumper details { border-top:1px solid var(--hair); }
+build-jumper summary { cursor:pointer; padding:10px 0; font-weight:600; }
+build-jumper p { margin:0; }
+build-jumper details p { margin:6px 0 12px; }
+build-jumper details svg { display:block; width:100%; max-height:220px; }
+build-jumper ol { padding-left:22px; }
+build-jumper li { margin:7px 0; }
+@container (max-width:430px) {
+  build-jumper .tools { justify-content:center; flex-direction:column; }
+  build-jumper figure { padding:8px; }
+}

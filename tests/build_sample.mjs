@@ -13,7 +13,7 @@ export async function withBuildSample(cdp, check) {
     writeFileSync(file,prototype);
     await saveCoverage(cdp);
     await cdp.send('Page.navigate',{url:pathToFileURL(file).href});
-    await cdp.waitFor("document.querySelector('#trace path[d]')", 'wire across both parts');
+    await cdp.waitFor("document.querySelector('.jumper-trace path[d]')", 'wire across both parts');
     await check();
   } finally {
     rmSync(dir,{recursive:true,force:true});

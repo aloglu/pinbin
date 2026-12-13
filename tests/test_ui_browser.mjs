@@ -6,7 +6,7 @@
 //   PINBIN_TEST_URL=http://127.0.0.1:8080 node tests/test_ui_browser.mjs
 
 import { withBuildSample } from './build_sample.mjs';
-import { selectModelWire } from './wire_models.mjs';
+import { selectBuildWire, selectModelWire } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import assert from 'node:assert/strict';
 
@@ -84,23 +84,23 @@ async function runProfileSuite(cdp, profile, errors) {
     const click = selector => cdp.evaluate(`document.querySelector('${selector}').click(); return true;`);
     const status = () => cdp.evaluate("return document.querySelector('#progress').textContent;");
     const ends = () => cdp.evaluate(`
-      const width = document.querySelector('.stage').clientWidth;
-      return [...document.querySelectorAll('#trace circle')].map(c=>Number(c.getAttribute('cx'))/width);`);
+      const width = document.querySelector('.jumper-stage').clientWidth;
+      return [...document.querySelectorAll('.jumper-trace circle')].map(c=>Number(c.getAttribute('cx'))/width);`);
     const colour = () => cdp.evaluate("return document.querySelector('.jumper-choice select').value;");
     assert.equal(await colour(), 'Purple');
     assert.equal(await cdp.evaluate(`
       const choice = document.querySelector('.jumper-choice select');
       choice.value = 'Brown';
       choice.dispatchEvent(new Event('change'));
-      return getComputedStyle(document.querySelector('#trace circle')).fill;
+      return getComputedStyle(document.querySelector('.jumper-trace circle')).fill;
     `), 'rgb(131, 71, 40)');
     const [board,screen] = await ends();
     assert.ok(board < .25 && screen > .5 && screen < .75);
-    await click('[data-view="1"]');
-    await cdp.waitFor("Number(document.querySelector('#trace circle').getAttribute('cx')) > .33*document.querySelector('.stage').clientWidth", 'back view');
+    await click('[data-jumper-view="1"]');
+    await cdp.waitFor("Number(document.querySelector('.jumper-trace circle').getAttribute('cx')) > .33*document.querySelector('.jumper-stage').clientWidth", 'back view');
     assert.ok((await ends())[1] > .75);
-    await click('[data-view="2"]');
-    assert.ok(await cdp.evaluate("return document.querySelector('.stage').classList.contains('drag')"));
+    await click('[data-jumper-view="2"]');
+    assert.ok(await cdp.evaluate("return document.querySelector('.jumper-stage').classList.contains('drag')"));
     await click('#alternate');
     assert.ok(await cdp.evaluate("return !document.querySelector('#meter').hidden && document.querySelector('#parts').hidden"));
     assert.equal(await cdp.evaluate("return getComputedStyle(document.querySelector('#meter path[stroke*=wire]')).stroke;"), 'rgb(131, 71, 40)');
@@ -110,7 +110,7 @@ async function runProfileSuite(cdp, profile, errors) {
     await click('#next');
     await cdp.evaluate("document.body.dataset.old='yes'; return true;");
     await cdp.send('Page.reload');
-    await cdp.waitFor("document.querySelector('body:not([data-old]) #trace path[d]')", 'saved sample');
+    await cdp.waitFor("document.querySelector('body:not([data-old]) .jumper-trace path[d]')", 'saved sample');
     assert.equal(await status(),'Wire complete');
     assert.equal(await colour(), 'Brown');
     await click('#next');
@@ -627,6 +627,29 @@ async function runProfileSuite(cdp, profile, errors) {
 
   // 4c. Dedicated 6-phase Build tab (sticky Map on desktop, toggleable Map on mobile, one phase at a time, exports)
   const buildPath = `${projectHref.replace(/\/+$/, '')}/build`;
+  await openRoute(cdp, buildPath, '#build-workbench');
+  await cdp.evaluate(selectBuildWire + 'return true;');
+  await cdp.waitFor("document.querySelector('build-jumper .jumper-trace path[d]')", 'linked build models');
+  assert.ok(await cdp.evaluate(`
+    const root = document.querySelector('build-jumper');
+    const select = root.querySelector('select');
+    select.value = 'White';
+    select.dispatchEvent(new Event('change'));
+    root.querySelector('summary').click();
+    root.querySelector('[data-jumper-view="1"]').click();
+    return root.querySelector('details').open && root.querySelector('.pair').innerText.includes('Left · Row 6') &&
+      root.querySelector('.pair').innerText.includes('SCL') &&
+      getComputedStyle(root.querySelector('.jumper-trace circle')).fill === 'rgb(255, 255, 255)';
+  `), 'white jumper and back pin labels');
+  assert.ok(await cdp.evaluate(`
+    const phase = key=>document.querySelector('[data-build-phase$="|'+key+'"]').click();
+    const choice = ()=>document.querySelector('build-jumper select');
+    phase('ground');
+    const separate = choice().value !== 'White';
+    phase('signals');
+    return separate && choice().value === 'White';
+  `), 'remember each wire colour independently');
+  await assertNoHorizontalOverflow(cdp, `${profile.name}/jumper`);
   await openRoute(cdp, buildPath, '#build-workbench, .map-empty');
   await assertNoHorizontalOverflow(cdp, `${profile.name}/build`);
 

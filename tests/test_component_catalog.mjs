@@ -1,3 +1,4 @@
+import { pairedEnds } from '../app/static/js/components/jumper.js';
 import assert from 'node:assert/strict';
 import { wireStop } from '../app/static/js/components/part-model.js';
 import { modelContact, modelFor, models, boardContacts, position, stripLabel } from '../app/static/js/components/catalog.js';
@@ -66,8 +67,13 @@ for (const name of ['D8', ' gpio7 ', 'SCK']) {
 for (const name of ['D8/D9', 'D8, D9', '7', 'VUSB', 'PAD', null, '']) {
   assert.equal(modelContact(sampleBoard, name), null);
 }
+const stopsForPair = [{item:{electrical_facts:screen},pin:'SCL'}, {item:sampleBoard,pin:'SCK'}];
+assert.deepEqual(pairedEnds(stopsForPair).map(e=>e.contact.index),[12,4]);
+assert.equal(pairedEnds([...stopsForPair,stopsForPair[0]]),null);
+assert.equal(pairedEnds([stopsForPair[0],stopsForPair[0]]),null);
 facts.pins.at(-1).also = ['sck'];
 assert.equal(modelContact(sampleBoard, 'SCK'), null);
+assert.equal(pairedEnds(stopsForPair),null);
 facts.pins[3].side = '';
 assert.equal(modelContact(sampleBoard, 'D8'), null);
 assert.equal(modelContact({electrical_facts:screen}, 'SCL').index, 4);

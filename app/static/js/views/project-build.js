@@ -407,16 +407,20 @@ function renderWirePhaseBody(proj, phaseNets, cur, phaseKey, b) {
       </div>`
     : '';
 
-  const stopsHtml = curDesc.wires.map((wire) => wire
-    .map((s) => {
-      const bin = s.bin ? `<span class="faint mono">bin ${esc(s.bin)}</span>` : '';
-      const missBadge = s.missing ? '<span class="tag bstop-miss">missing part</span>' : '';
-      return `<div class="bstop${s.missing ? ' miss' : ''}">
-        <div class="bstop-name"><b>${esc(s.name)}</b>${bin}${missBadge}</div>
-        ${s.pin ? `<span class="bstop-pin mono">${esc(s.pin)}</span>` : '<span class="faint mono">—</span>'}
-      </div>`;
-    })
-    .join('')).join('<b>New wire</b>');
+  const stopsHtml = curDesc.wires.map((wire, index) => {
+    const rows = wire
+      .map((s) => {
+        const bin = s.bin ? `<span class="faint mono">bin ${esc(s.bin)}</span>` : '';
+        const missBadge = s.missing ? '<span class="tag bstop-miss">missing part</span>' : '';
+        return `<div class="bstop${s.missing ? ' miss' : ''}">
+          <div class="bstop-name"><b>${esc(s.name)}</b>${bin}${missBadge}</div>
+          ${s.pin ? `<span class="bstop-pin mono">${esc(s.pin)}</span>` : '<span class="faint mono">—</span>'}
+        </div>`;
+      })
+      .join('');
+    if (cur.suggested || phaseKey === 'power' || wire.length < 2) return rows;
+    return rows + `<build-jumper data-project="${esc(proj.id)}" data-net="${esc(cur.id)}" data-group="${index}"></build-jumper>`;
+  }).join('<b>New wire</b>');
 
   const warnsHtml =
     ws.length || curDesc.tips.length

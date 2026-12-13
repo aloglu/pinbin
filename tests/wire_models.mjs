@@ -1,7 +1,7 @@
 // Change only the current page. Board front per Seeed's pin map:
 // https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
 // Display order from the supplied seven-pin module photo, pins at the bottom.
-export const selectModelWire = `
+const sampleParts = `
   const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
   const { state } = await import(new URL('state.js', script.src));
   const project = state.projects.find(p => p.name === 'Fixture project');
@@ -17,5 +17,12 @@ export const selectModelWire = `
   const net = project.nets.find(n=>n.name==='LED');
   net.name = 'Clock';
   net.conns = [['U1','D8'],['D1','SCL']];
+`;
+
+export const selectBuildWire = sampleParts + `
+  document.querySelector('[data-build-phase$="|signals"]').click();
+`;
+
+export const selectModelWire = sampleParts + `
   document.querySelector('#map [data-sel="net:'+net.id+'"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
 `;

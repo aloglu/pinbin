@@ -1,4 +1,5 @@
 import './components/library.js';
+import { connectJumper } from './components/build-jumper.js';
 import { openPartModel, paintWirePreview } from './components/part-model.js';
 // Main Pinbin application shell, routing, theme/font syncing, and event handling.
 import { api } from './api.js';
@@ -84,6 +85,11 @@ import { handleEditClicks } from './events/edit-clicks.js';
 import { handleProjectClicks } from './events/project-clicks.js';
 import { handleBenchClicks } from './events/bench-clicks.js';
 import { handleSettingsClicks } from './events/settings-clicks.js';
+
+customElements.define('build-jumper', class extends HTMLElement {
+  connectedCallback() { this.viewer = connectJumper(this); }
+  disconnectedCallback() { this.viewer?.destroy(); }
+});
 
 // A preview has fixed dimensions. Release the scene textures after one draw.
 customElements.define('wire-preview', class extends HTMLElement {

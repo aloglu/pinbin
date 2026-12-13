@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { colours, colourPicker, bindColour } from '../app/static/js/components/jumper.js';
+import { jumperKey, colours, colourPicker, bindColour } from '../app/static/js/components/jumper.js';
 
 const saved = new Map();
 globalThis.localStorage = {getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
@@ -24,3 +24,10 @@ temporary.select.value='White';
 temporary.select.onchange();
 assert.equal(temporary.note.textContent,'This view only');
 assert.equal(temporary.style['--wire'],'#ffffff');
+
+const pins = [['U1','D8'],['DISP','SCL']];
+const key = jumperKey('project','wire',pins);
+assert.equal(jumperKey('project','wire',[...pins].reverse()),key);
+assert.notEqual(jumperKey('other','wire',pins),key);
+assert.notEqual(jumperKey('project','other',pins),key);
+assert.notEqual(jumperKey('project','wire',[pins[0],['DISP','DC']]),key);
