@@ -750,3 +750,17 @@
   text-underline-offset: 3px;
   font-weight: 600;
 }
+
+.project-history { margin-top: 24px; overflow-wrap: anywhere; }
+.project-history h2 { margin: 0; font-size: 18px; }
+.project-history > p { margin: 4px 0 16px; color: var(--ink-2); }
+.project-history details { border-top: 1px solid var(--line); }
+.project-history summary { cursor: pointer; font-size: 15px; font-weight: 600; padding: 12px 0; }
+.project-history small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.project-history dl { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 10px 16px; margin: 0 0 20px; }
+.project-history dt { font-weight: 600; }
+.project-history dd { margin: 0; white-space: pre-wrap; }
+@media (max-width: 640px) {
+  .project-history dl { display: block; }
+  .project-history dd { margin: 2px 0 12px; }
+}

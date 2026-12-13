@@ -15,7 +15,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tests.sample_fixture import button_test  # noqa: E402
+from tests.sample_fixture import button_test, jumper_event  # noqa: E402
 from tests.board_fixtures import xiao_esp32c3_facts  # noqa: E402
 
 XIAO_SOURCE = "https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/"
@@ -130,6 +130,10 @@ def build(base: str) -> dict[str, str]:
     call(base, "add_project_item", {
         "project_id": models["id"], "part_id": sample["id"], "ref": "BTN1", "role": "periph",
     })
+    call(base, "record_project_event", {
+        "project_id": models["id"], "title": "First test", "observation": "The light flashed.", "source": "Owner",
+    })
+    call(base, "record_project_event", jumper_event(models["id"]))
     return {"project_id": pid, "relay_id": relay["id"], "shopping_id": item["id"], "board_id": board["id"]}
 
 

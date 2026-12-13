@@ -69,6 +69,7 @@ async function main() {
     ['project build: power', `${P}/build`, `document.querySelector('.bpill[data-build-phase$="|power"]')?.click()`],
     ['project parts', `${P}/list`],
     ['project code', `${P}/code`],
+    ['project history', `/projects/${modelProject.slug}/notes`, `document.querySelector('.project-history').scrollIntoView();`],
     ['project notes', `${P}/notes`],
     ['edit project', `${P}/edit`],
     ['shopping', '/shopping'],

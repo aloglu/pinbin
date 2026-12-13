@@ -258,6 +258,15 @@ async function runProfileSuite(cdp, profile, errors) {
   `);
   assert.equal(await cdp.evaluate("return !!document.querySelector('.insp [data-part-model]')"), false,
     'The fixture board is a different XIAO model');
+  await openRoute(cdp, `/projects/${samples[1]}/notes`, '.project-history details');
+  assert.ok(await cdp.evaluate(`
+    const [latest, first] = document.querySelectorAll('.project-history details');
+    if (!latest.open || first.open || !latest.innerText.includes('purple jumper') ||
+        !latest.innerText.includes('Possible cause') || !latest.innerText.includes('solid red')) return false;
+    first.querySelector('summary').click();
+    return first.open && first.innerText.includes('The light flashed.') &&
+      !first.innerText.includes('Possible cause') && document.documentElement.scrollWidth <= innerWidth + 1;
+  `), profile.name + ' project history preserves observations and distinguishes possible causes');
   for (const [path, selector, name] of [
     ['/inventory', `main [data-sel="part:${samples[0]}"]`, 'Fixture tactile button'],
     [`/projects/${samples[1]}/list`, '.lrow[data-sel="node:BTN1"]', 'BTN1 · Fixture tactile button'],

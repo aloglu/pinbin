@@ -1,3 +1,4 @@
+import { projectHistory } from '../components/project-history.js';
 import { sampleTests } from '../components/sample-tests.js';
 // Projects list, Project detail (Map / Build / Parts / Code / Notes), and Project Inspector.
 import { modelButton, wireStop } from '../components/part-model.js';
@@ -1723,7 +1724,7 @@ export function renderProjectDetailView(pid) {
     ['build', 'Build', hasNets && wiredDone > 0 ? `${wiredDone}/${wiredTotal}` : ''],
     ['list', 'Parts', ''],
     ['code', 'Code', ''],
-    ['notes', 'Notes', ''],
+    ['notes', 'Notes', proj.history?.length || ''],
   ];
 
   let body = '';
@@ -1810,7 +1811,7 @@ export function renderProjectDetailView(pid) {
   } else if (v === 'notes') {
     body = `<div class="notes">${mdLite(
       proj.notes
-    )}<p class="faint" style="margin-top:16px">Safety notes live on the map, attached to the wire or part they are about.</p></div>`;
+    )}<p class="faint" style="margin-top:16px">Safety notes live on the map, attached to the wire or part they are about.</p>${projectHistory(proj.history)}</div>`;
   }
 
   const mats = items.filter((x) => x.role === 'material');
