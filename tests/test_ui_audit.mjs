@@ -6,7 +6,7 @@
 //
 // A finding that is accepted on purpose goes into tests/ui_audit_known.json with a reason.
 import { withBuildSample } from './build_sample.mjs';
-import { selectBuildWire, selectModelWire } from './wire_models.mjs';
+import { selectBuildWire, selectModelWire, sharedBuild, sharedButton } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,6 +54,8 @@ async function main() {
     ['wire pin detail', `${P}/map`, selectModelWire + `document.querySelector('[data-wire-pin="D8"]').click();`],
     ['project map', `${P}/map`],
     ['project breadboard', `${P}/breadboard`],
+    ['shared ground holes', `${P}/build`, sharedBuild],
+    ['shared ground button', `${P}/build`, sharedButton],
     ['build jumper', `${P}/build`, selectBuildWire],
     ['build jumper meter', `${P}/build`, selectBuildWire + `document.querySelector('build-jumper details').open=true;`],
     ['project build', `${P}/build`],

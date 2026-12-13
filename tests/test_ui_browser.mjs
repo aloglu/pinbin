@@ -6,7 +6,7 @@
 //   PINBIN_TEST_URL=http://127.0.0.1:8080 node tests/test_ui_browser.mjs
 
 import { withBuildSample } from './build_sample.mjs';
-import { selectBuildWire, selectModelWire } from './wire_models.mjs';
+import { selectBuildWire, selectModelWire, sharedBuild, sharedButton } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import assert from 'node:assert/strict';
 
@@ -627,6 +627,36 @@ async function runProfileSuite(cdp, profile, errors) {
 
   // 4c. Dedicated 6-phase Build tab (sticky Map on desktop, toggleable Map on mobile, one phase at a time, exports)
   const buildPath = `${projectHref.replace(/\/+$/, '')}/build`;
+  await openRoute(cdp, buildPath, '#build-workbench');
+  assert.ok(await cdp.evaluate(sharedBuild + `
+    const root = document.querySelector('build-jumper');
+    const choices = root.querySelectorAll('.path-list button');
+    const active = () => root.querySelector('.path-detail:not([hidden])');
+    const setColour = name => {
+      const field=active().querySelector('select');
+      field.value=name;
+      field.dispatchEvent(new Event('change'));
+    };
+    if (choices.length!==3 || !active().querySelector('[data-hole="1b"]')) return false;
+    if ([...active().querySelectorAll('.bus-hole')].map(el=>el.textContent).join('')!=='abcde') return false;
+    setColour('Yellow');
+    choices[1].click();
+    setColour('Brown');
+    if (!active().querySelector('[data-hole="2b"]') || !active().querySelector('[data-hole="4b"]')) return false;
+    choices[0].click();
+    return active().querySelector('select').value==='Yellow' && choices[1].ariaLabel.includes('Brown');
+  `), 'each jumper shows its own holes and colour');
+  await assertNoHorizontalOverflow(cdp, profile.name+'/shared');
+  await openRoute(cdp, buildPath, '#build-workbench');
+  assert.ok(await cdp.evaluate(sharedButton + `
+    const root=document.querySelector('build-jumper');
+    const note=root.querySelector('.leg-note');
+    if (!note || !note.innerText.includes('<sample>') || root.querySelector('[data-hole]')) return false;
+    note.querySelector('button').click();
+    return root.querySelectorAll('.path-list button').length===3 &&
+      document.querySelector('dialog.part-model .part-model-hint').innerText.includes('four legs');
+  `), 'show the sample and project note without guessing the button placement');
+  await cdp.evaluate("document.querySelector('dialog.part-model').close();return true;");
   await openRoute(cdp, buildPath, '#build-workbench');
   await cdp.evaluate(selectBuildWire + 'return true;');
   await cdp.waitFor("document.querySelector('build-jumper .jumper-trace path[d]')", 'linked build models');

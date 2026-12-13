@@ -26,3 +26,22 @@ export const selectBuildWire = sampleParts + `
 export const selectModelWire = sampleParts + `
   document.querySelector('#map [data-sel="net:'+net.id+'"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
 `;
+
+// A three-pin test header in the first three rows of a 17-row board.
+// The next free strip is 4a–4e. No server records change.
+export const sharedBuild = sampleParts + `
+  source('K1').electrical_facts={kind:'breadboard',bb_rows:17,bb_rails:0};
+  source('U1').electrical_facts={kind:'module',pins:['A','B','C'].map(label=>({label,kind:'gnd'}))};
+  const ground = project.nets.find(n=>n.kind==='gnd');
+  ground.conns = [['U1','A'],['U1','B'],['U1','C']];
+  project.nets = [ground];
+  document.querySelector('[data-build-phase$="|ground"]').click();
+`;
+
+export const sharedButton = sampleParts + `
+  const button = state.parts.find(p=>p.name==='Fixture tactile button');
+  project.items.push({ref:'BTN1',part_id:button.id,project_notes:'Check the test pair. <sample>'});
+  source('K1').electrical_facts={kind:'breadboard',bb_rows:30,bb_rails:4};
+  project.nets.find(n=>n.kind==='gnd').conns=[['U1','GND'],['D1','GND'],['BTN1','2']];
+  document.querySelector('[data-build-phase$="|ground"]').click();
+`;

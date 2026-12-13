@@ -14,6 +14,7 @@ JS_FILES = [
     "docs/design/build-step.mjs",
     "app/static/js/components/jumper.js",
     "app/static/js/components/build-jumper.js",
+    "app/static/js/components/jumper-routes.js",
     "app/static/js/components/part-model.js",
     "app/static/js/components/library.js",
     "app/static/js/components/catalog.js",
