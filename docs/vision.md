@@ -2,6 +2,7 @@
 
 This document guides product decisions. It describes a direction. The roadmap is a proposal.
 The [README](../README.md) describes the app you can use today.
+Read the [initial audit](vision-audit.md) for gaps in the current app.
 
 ## The promise
 
