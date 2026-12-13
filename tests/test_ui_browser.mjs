@@ -5,6 +5,7 @@
 // Usage:
 //   PINBIN_TEST_URL=http://127.0.0.1:8080 node tests/test_ui_browser.mjs
 
+import { withBuildSample } from './build_sample.mjs';
 import { selectModelWire } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import assert from 'node:assert/strict';
@@ -78,6 +79,33 @@ async function assertNoSqueezedText(cdp, contextLabel, rootSelector = 'body') {
 
 async function runProfileSuite(cdp, profile, errors) {
   await applyProfile(cdp, profile);
+
+  await withBuildSample(cdp, async () => {
+    const click = selector => cdp.evaluate(`document.querySelector('${selector}').click(); return true;`);
+    const status = () => cdp.evaluate("return document.querySelector('#progress').textContent;");
+    const ends = () => cdp.evaluate(`
+      const width = document.querySelector('.stage').clientWidth;
+      return [...document.querySelectorAll('#trace circle')].map(c=>Number(c.getAttribute('cx'))/width);`);
+    const [board,screen] = await ends();
+    assert.ok(board < .25 && screen > .5 && screen < .75);
+    await click('[data-view="1"]');
+    await cdp.waitFor("Number(document.querySelector('#trace circle').getAttribute('cx')) > .33*document.querySelector('.stage').clientWidth", 'back view');
+    assert.ok((await ends())[1] > .75);
+    await click('[data-view="2"]');
+    assert.ok(await cdp.evaluate("return document.querySelector('.stage').classList.contains('drag')"));
+    await click('#alternate');
+    assert.ok(await cdp.evaluate("return !document.querySelector('#meter').hidden && document.querySelector('#parts').hidden"));
+    await click('#alternate');
+    await click('#next');
+    assert.equal(await status(),'Check the fit');
+    await click('#next');
+    await cdp.evaluate("document.body.dataset.old='yes'; return true;");
+    await cdp.send('Page.reload');
+    await cdp.waitFor("document.querySelector('body:not([data-old]) #trace path[d]')", 'saved sample');
+    assert.equal(await status(),'Wire complete');
+    await click('#next');
+    assert.equal(await status(),'Check the fit');
+  });
 
   // 1. Check viewport meta allows manual pinch-to-zoom
   await openRoute(cdp, '/inventory', '#invq');

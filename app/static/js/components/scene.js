@@ -456,6 +456,7 @@ export function createScene(canvas, model, labels) {
     ctx.strokeStyle = '#d32613';
     ctx.lineWidth = options.compact ? 2 : 3;
     ctx.stroke();
+    return [x, y]; // Let an overlay follow the selected pin as the model turns.
   }
   function pick(x, y) {
     let dist = family === 'button' ? scale * 152 : Math.max(10, scale * 32),

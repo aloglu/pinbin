@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 JS_FILES = [
+    "docs/design/build-step.mjs",
     "app/static/js/components/part-model.js",
     "app/static/js/components/library.js",
     "app/static/js/components/catalog.js",

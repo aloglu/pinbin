@@ -5,6 +5,7 @@
 // Usage: PINBIN_TEST_URL=http://127.0.0.1:8091 node tests/test_ui_audit.mjs [--report=<file.json>]
 //
 // A finding that is accepted on purpose goes into tests/ui_audit_known.json with a reason.
+import { withBuildSample } from './build_sample.mjs';
 import { selectModelWire } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import fs from 'node:fs';
@@ -120,6 +121,19 @@ async function main() {
           }
           record(profile, theme, screen, pageErrors.map((e) => ({ check: 'error', where: route, detail: e })));
         }
+        pageErrors.length = 0;
+        await withBuildSample(cdp, async () => {
+          await setTheme(theme);
+          for (const [view, selector] of [
+            ['pins', null], ['wire test', '#alternate'], ['meter help', '#meter summary'],
+            ['wire help', '#alternate'], ['fit', '#next'], ['complete', '#next'],
+          ]) {
+            if (selector) await cdp.evaluate(`document.querySelector('${selector}').click(); return true;`);
+            if (view === 'wire help') await cdp.evaluate("document.querySelectorAll('#wire details').forEach(d=>d.open=true); return true;");
+            record(profile, theme, 'Build sample: '+view, await auditPage(cdp));
+          }
+          record(profile, theme, 'Build sample', pageErrors.map(detail=>({check:'error',where:'sample',detail})));
+        });
         // Each Bench tool, opened by its own button.
         await load('/bench');
         await setTheme(theme);
@@ -151,7 +165,7 @@ async function main() {
 
   const byCheck = {};
   for (const g of open) byCheck[g.check] = (byCheck[g.check] || 0) + 1;
-  console.log(`UI audit: ${screens.length} screens + bench tools x ${PROFILES.length} sizes x ${THEMES.length} themes`);
+  console.log(`UI audit: ${screens.length} screens + build sample + bench tools x ${PROFILES.length} sizes x ${THEMES.length} themes`);
   console.log(`Findings: ${open.length} open, ${all.length - open.length} accepted in ui_audit_known.json`);
   for (const [c, n] of Object.entries(byCheck).sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(4)}  ${c}`);
   const openKnown = known.filter((k) => k.status === 'open');
