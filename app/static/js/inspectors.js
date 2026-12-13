@@ -1,3 +1,4 @@
+import { sampleTests } from './components/sample-tests.js';
 // Floating Part Inspector & Shopping Item Inspector (desktop right panel / phone bottom sheet).
 import {
   state,
@@ -311,6 +312,7 @@ export function renderPartInspector(id) {
     </div>
 
     ${modelButton(p)}
+      ${sampleTests(p)}
     <div class="sec">
       <h3>What it is for</h3>
       ${

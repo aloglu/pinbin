@@ -265,6 +265,15 @@ async function runProfileSuite(cdp, profile, errors) {
     await openRoute(cdp, path, selector);
     await cdp.evaluate(`document.querySelector(${JSON.stringify(selector)}).click(); return true;`);
     await cdp.waitFor("document.querySelector('.insp [data-part-model]')", 'model button');
+    assert.ok(await cdp.evaluate(`
+      const test = document.querySelector('.insp .sample-tests details');
+      test.querySelector('summary').click();
+      const tables = test.querySelectorAll('tbody');
+      return test.open && tables[0].rows[3].cells[2].textContent==='2' &&
+        tables[0].rows[1].cells[1].textContent==='Unknown' && tables[1].rows.length===6 &&
+        tables[1].rows[2].innerText.includes('Released · No beep') &&
+        tables[1].rows[2].innerText.includes('Pressed · Beep');
+    `), profile.name + ' owner test and map pin in ' + path);
     const opened = await cdp.evaluate(`
       const trigger = document.querySelector('.insp [data-part-model]');
       trigger.focus();

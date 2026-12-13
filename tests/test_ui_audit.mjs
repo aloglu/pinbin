@@ -34,12 +34,18 @@ async function main() {
 
   const sample = boot.parts.find(p => p.name === 'Fixture tactile button');
   const modelProject = boot.projects.find(p => p.name === 'Model samples');
+  const showTest = selector => `document.querySelector('${selector}').click();
+    const test=document.querySelector('.insp .sample-tests details');
+    test.open=true;
+    test.scrollIntoView({block:'start'});`;
   const showModel = selector => `document.querySelector('${selector}').click();
     document.querySelector('.insp [data-part-model]').click();`;
 
   // [screen name, path, optional action after load]
   const screens = [
     ['inventory', '/inventory'],
+    ['inventory test history', '/inventory', showTest(`main [data-sel="part:${sample.id}"]`)],
+    ['project test history', `/projects/${modelProject.slug}/list`, showTest('.lrow[data-sel="node:BTN1"]')],
     ['inventory model', '/inventory', showModel(`main [data-sel="part:${sample.id}"]`)],
     ['project model', `/projects/${modelProject.slug}/list`, showModel('.lrow[data-sel="node:BTN1"]')],
     ['part panel', '/inventory', `document.querySelector('main [data-sel="part:${relay.id}"]')?.click()`],

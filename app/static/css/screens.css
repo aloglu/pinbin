@@ -384,3 +384,16 @@
 .specg .src-match { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-3); }
 .src-check { margin-top: 8px; display: grid; gap: 6px; justify-items: start; }
 .src-check p { overflow-wrap: anywhere; min-width: 0; margin: 0; font-size: 12.5px; }
+
+.insp .sample-tests { overflow-wrap:anywhere; }
+.sample-tests details { margin-top:10px; border-top:1px solid var(--line); }
+.sample-tests summary { cursor:pointer; padding:10px 0; font-weight:600; }
+.sample-tests small { display:block; font-size:12px; color:var(--ink-2); font-weight:400; }
+.sample-tests .sample-alert { padding:8px; background:var(--check-bg); color:var(--check-ink); }
+.sample-tests img { width:100%; max-height:220px; object-fit:contain; }
+.sample-tests table { border-collapse:collapse; width:100%; table-layout:fixed; font-size:13px; }
+.sample-tests caption { font-weight:600; text-align:left; margin:14px 0 6px; }
+.sample-tests th,.sample-tests td { text-align:left; padding:6px 3px; border-bottom:1px solid var(--hair); }
+.sample-tests thead { color:var(--ink-2); background:var(--surface); }
+.sample-tests th:first-child { width:27%; }
+.sample-tests tbody th { font-family:var(--mono); }
