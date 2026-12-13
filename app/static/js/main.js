@@ -1,4 +1,5 @@
 import './components/library.js';
+import { openPartModel } from './components/part-model.js';
 // Main Pinbin application shell, routing, theme/font syncing, and event handling.
 import { api } from './api.js';
 import {
@@ -844,6 +845,13 @@ function nearbyMapTarget(tgt, e) {
 document.addEventListener('click', (e) => {
   const tgt = e.target;
   const pop = document.getElementById('popRoot');
+
+  if (tgt.closest('dialog.part-model')) return;
+  const modelTrigger = tgt.closest('[data-part-model]');
+  if (modelTrigger) {
+    openPartModel(modelTrigger);
+    return;
+  }
 
   // Mobile sticky section picker (.secbar)
   const sbTog = tgt.closest('[data-sbtoggle]');
@@ -1732,6 +1740,8 @@ document.addEventListener('paste', (e) => {
 
 // Keyboard shortcuts
 document.addEventListener('keydown', (e) => {
+  // Native Escape closes only the model and restores focus to its opener.
+  if (document.querySelector('dialog.part-model[open]')) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && document.querySelector('.edit')) {
     if (state.partDraft) {
       e.preventDefault();
@@ -1811,6 +1821,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function onRouteChange() {
+  document.querySelector('dialog.part-model[open]')?.close();
   const r = route();
   if (r !== 'inventory') {
     state.inv.binMode = false;

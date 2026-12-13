@@ -54,7 +54,8 @@ class ComponentLibrary extends HTMLElement {
       this.rotate(this.pose[0] + 0.2*((e.key === 'ArrowRight')-(e.key === 'ArrowLeft')),
         this.pose[1] + 0.2*((e.key === 'ArrowDown')-(e.key === 'ArrowUp')));
     };
-    this.select(models.find(m => m.id === state.bench.model) || models[0]);
+    if (this.context) this.querySelector('nav').remove();
+    this.select(this.context?.model || models.find(m => m.id === state.bench.model) || models[0]);
     this.resize = new ResizeObserver(() => this.draw());
     this.resize.observe(this.canvas);
     this.timer = setInterval(() => {
@@ -70,8 +71,9 @@ class ComponentLibrary extends HTMLElement {
 
   select(model) {
     this.model = model;
-    state.bench.model = model.id;
-    this.labels = model.family === 'board' ? boardContacts(model, state.parts) : null;
+    if (!this.context) state.bench.model = model.id;
+    const records = this.context ? [this.context.item] : state.parts;
+    this.labels = model.family === 'board' ? boardContacts(model, records) : null;
     this.scene = createScene(this.canvas, model, this.labels);
     this.index = 0;
     this.clock = this.strips = true;
@@ -150,8 +152,9 @@ class ComponentLibrary extends HTMLElement {
       const names = this.labels || Array.from({length: 2*m.rows}, (_, n) => position(m,n,back));
       title = names[i];
       const face = back ? 'Back' : 'Front';
-      text = this.labels ? face + ' · ' + position(m,i,back) + ' · Pin name from inventory.' :
-        'Positions only. The inventory has no clear pin map for this board.';
+      text = this.labels ? face + ' · ' + position(m,i,back) + ' · ' +
+        (this.context ? 'Pin name from this part.' : 'Pin name from inventory.') :
+        'Positions only. There is no clear pin map for this board.';
       if (this.view === 'orbit' && !this.labels) text += ' Positions refer to the front.';
       const marking = m.markings?.[i];
       if (marking && marking !== title) text += ' The sample photo shows ' + marking + ' here.';

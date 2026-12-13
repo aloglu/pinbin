@@ -30,9 +30,16 @@ async function main() {
   if (!proj || !board || !relay || !shop) throw new Error('Fixture data missing: run tests/ui_fixture.py first');
   const P = `/projects/${proj.slug || proj.id}`;
 
+  const sample = boot.parts.find(p => p.name === 'Fixture tactile button');
+  const modelProject = boot.projects.find(p => p.name === 'Model samples');
+  const showModel = selector => `document.querySelector('${selector}').click();
+    document.querySelector('.insp [data-part-model]').click();`;
+
   // [screen name, path, optional action after load]
   const screens = [
     ['inventory', '/inventory'],
+    ['inventory model', '/inventory', showModel(`main [data-sel="part:${sample.id}"]`)],
+    ['project model', `/projects/${modelProject.slug}/list`, showModel('.lrow[data-sel="node:BTN1"]')],
     ['part panel', '/inventory', `document.querySelector('main [data-sel="part:${relay.id}"]')?.click()`],
     ['board panel', '/inventory', `document.querySelector('main [data-sel="part:${board.id}"]')?.click()`],
     ['new part', '/parts/new'],

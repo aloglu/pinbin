@@ -23,6 +23,7 @@ import {
   safeExternalUrl,
 } from './state.js';
 import { reviewNames, computeRelations, relHtml, careHtml, glossaryForPart, warningsOfProject, reservedStockOfPart } from './rules.js';
+import { modelButton } from './components/part-model.js';
 import { benchToolForBoard } from './views/bench.js';
 
 let closeTimer = null;
@@ -309,6 +310,7 @@ export function renderPartInspector(id) {
       </div>
     </div>
 
+    ${modelButton(p)}
     <div class="sec">
       <h3>What it is for</h3>
       ${

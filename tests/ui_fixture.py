@@ -118,6 +118,16 @@ def build(base: str) -> dict[str, str]:
         },
     )
     call(base, "add_project_item", {"project_id": pid, "shopping_item_id": item["id"], "ref": "R1", "role": "periph"})
+    sample = call(base, "create_part", {
+        "name": "Fixture tactile button", "subtitle": "Normally open", "category": "Passives", "quantity": 1,
+        "electrical_facts": {"kind": "button", "hazards": [], "pins": [
+            {"label": "1", "kind": "io"}, {"label": "2", "kind": "io"},
+        ]},
+    })
+    models = call(base, "create_project", {"name": "Model samples"})
+    call(base, "add_project_item", {
+        "project_id": models["id"], "part_id": sample["id"], "ref": "BTN1", "role": "periph",
+    })
     return {"project_id": pid, "relay_id": relay["id"], "shopping_id": item["id"], "board_id": board["id"]}
 
 

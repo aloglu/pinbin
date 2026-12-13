@@ -1,4 +1,5 @@
 // Projects list, Project detail (Map / Build / Parts / Code / Notes), and Project Inspector.
+import { modelButton } from '../components/part-model.js';
 import { api } from '../api.js';
 import {
   state,
@@ -1560,6 +1561,7 @@ export function renderProjectInspector(proj) {
     return `${inspHead(esc(x.fullName), esc(sub))}
     <div class="insp-body"><div class="insp-in">
       <div class="sec">${x.src ? phPart(x.src, 'photo', Boolean(x.src.image_path), true) : ph(glyphOfItem(x), 'photo')}</div>
+      ${modelButton(x.src, !x.owned, x.ref)}
       ${x.project_notes ? `<div class="sec"><span class="k">in this project</span><p>${esc(x.project_notes)}</p></div>` : ''}
       ${!x.owned && (x.why_needed || (x.src && x.src.why_needed)) ? `<div class="sec"><span class="k">why buy it</span><p>${esc(x.why_needed || x.src.why_needed)}</p></div>` : ''}
       ${

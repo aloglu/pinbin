@@ -327,3 +327,35 @@ component-library button:hover { text-decoration: underline; }
   .cl-keys[data-family=board] { grid-template-columns: repeat(2, minmax(0,1fr)); grid-template-rows: repeat(7,auto); grid-auto-flow: column; }
   .cl-keys[data-family=breadboard] { display: grid; grid-template-columns: 1fr 1fr; }
 }
+
+/* The native dialog keeps the selected part, project and scroll position underneath. */
+.insp .part-model-open { width: 100%; margin-top: 10px; min-height: 40px; }
+.insp .part-model-open svg { width: 17px; height: 17px; }
+html:has(dialog.part-model[open]) { overflow: hidden; }
+dialog.part-model {
+  width: min(810px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 clamp(14px, 3vw, 28px) 18px;
+}
+dialog.part-model::backdrop { background: rgb(10 12 14 / 58%); }
+.part-model-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.part-model-head h2 { font-size: 15px; overflow-wrap: anywhere; margin: 0; }
+.part-model-head button { min-height: 40px; flex: none; }
+.part-model-hint { color: var(--ink-2); margin: 12px 0 0; }

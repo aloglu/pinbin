@@ -119,6 +119,8 @@ export const AUDIT_SOURCE = String.raw`
     return false;
   }
   // While a modal sheet or dialog is open (its backdrop is shown), the page behind it is covered on purpose.
+  // A native modal makes everything outside it inert, including an open side panel.
+  const nativeModal = document.querySelector('dialog:modal');
   const modalOpen = shown.some((e) => e.matches('[id$="Backdrop"],[class*="backdrop"]'));
   // controls
   const controls = shown.filter((el) => el.matches('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=tab],[role=link],[tabindex]:not([tabindex="-1"])'));
@@ -128,7 +130,7 @@ export const AUDIT_SOURCE = String.raw`
     // covered: only for controls inside the screen
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
-    const behindModal = modalOpen && !el.closest('aside,[role=dialog],[class*="sheet"]');
+    const behindModal = nativeModal ? !nativeModal.contains(el) : modalOpen && !el.closest('aside,[role=dialog],[class*="sheet"]');
     if (cx > 0 && cx < W && cy > 0 && cy < H && !behindModal) {
       const hit = document.elementFromPoint(cx, cy);
       if (hit && hit !== el && !el.contains(hit) && !hit.contains(el) && !(el.labels && [...el.labels].some((l) => l.contains(hit)))) {

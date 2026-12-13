@@ -211,11 +211,47 @@ async function runProfileSuite(cdp, profile, errors) {
   `), `[${profile.name}] show source text separately from the claim in inventory and shopping`);
   await assertNoSqueezedText(cdp, `${profile.name}/part panel`, '.insp');
 
+  // Use the real inventory and project inspectors. The dialog must leave the panel in place.
+  const samples = await cdp.evaluate(`
+    const boot = await (await fetch('/api/bootstrap')).json();
+    return [boot.parts.find(p => p.name === 'Fixture tactile button').id,
+      boot.projects.find(p => p.name === 'Model samples').slug];
+  `);
+  assert.equal(await cdp.evaluate("return !!document.querySelector('.insp [data-part-model]')"), false,
+    'The fixture board is a different XIAO model');
+  for (const [path, selector, name] of [
+    ['/inventory', `main [data-sel="part:${samples[0]}"]`, 'Fixture tactile button'],
+    [`/projects/${samples[1]}/list`, '.lrow[data-sel="node:BTN1"]', 'BTN1 · Fixture tactile button'],
+  ]) {
+    await openRoute(cdp, path, selector);
+    await cdp.evaluate(`document.querySelector(${JSON.stringify(selector)}).click(); return true;`);
+    await cdp.waitFor("document.querySelector('.insp [data-part-model]')", 'model button');
+    const opened = await cdp.evaluate(`
+      const trigger = document.querySelector('.insp [data-part-model]');
+      trigger.focus();
+      trigger.click();
+      const dlg = document.querySelector('dialog.part-model[open]');
+      dlg.querySelector('[data-cmd="press"]').click();
+      return [dlg.querySelector('h2').textContent, dlg.querySelector('h3').textContent,
+        dlg.querySelector('.cl-summary b').textContent, !!dlg.querySelector('nav')];
+    `);
+    assert.deepEqual(opened, [name, 'Push button', 'Contacts touch', false], profile.name);
+    await assertNoHorizontalOverflow(cdp, profile.name + ' model dialog');
+    if (path === '/inventory') {
+      await cdp.send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+      await cdp.send('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+    } else {
+      await cdp.evaluate("document.querySelector('.part-model-head button').click(); return true;");
+    }
+    await cdp.waitFor("!document.querySelector('dialog.part-model')", 'model closed');
+    assert.ok(await cdp.evaluate("return document.activeElement.matches('.insp [data-part-model]')"), 'focus returns to the part');
+  }
+
   // 3. Projects card grid
   await openRoute(cdp, '/projects', '.plist, .empty');
   await assertNoHorizontalOverflow(cdp, `${profile.name}/projects`);
   const projectHref = await cdp.evaluate(`
-    const a = document.querySelector('.pcard a[href]');
+    const a = [...document.querySelectorAll('.pcard')].find(card => card.innerText.includes('Fixture project'))?.querySelector('a[href]');
     return a ? a.getAttribute('href') : null;
   `);
   assert.ok(projectHref, `[${profile.name}] Expected at least one seeded project card on /projects`);
