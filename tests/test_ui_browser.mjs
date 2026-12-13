@@ -126,6 +126,15 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.ok(!/user-scalable\s*=\s*no/i.test(viewport), `[${profile.name}] viewport disables pinch-zoom`);
   assert.ok(!/maximum-scale\s*=\s*1(\.0)?\b/i.test(viewport), `[${profile.name}] viewport caps maximum-scale=1`);
 
+  assert.ok(await cdp.evaluate(`
+    const links = [...document.querySelectorAll('#nav a')];
+    const logo = document.querySelector('.mark .brand-full');
+    return logo.clientWidth >= 100 && links.length === 5 &&
+      links.every(a => a.querySelector('svg') && a.getBoundingClientRect().right <= innerWidth) &&
+      document.querySelector('#nav [aria-current]').dataset.nav === 'inventory' &&
+      document.querySelector('.mark').getAttribute('href') === '/inventory';
+  `), profile.name + ' header and navigation');
+
   // 2. Inventory + part details photo centering
   await assertNoHorizontalOverflow(cdp, `${profile.name}/inventory`);
   if (profile.touch) await assertTouchInputFontSizes(cdp, `${profile.name}/inventory`);

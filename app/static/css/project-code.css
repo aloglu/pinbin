@@ -157,7 +157,7 @@
   background: var(--surface);
   overflow: hidden;
   height: var(--code-ed-h);
-  scroll-margin-top: calc(56px + env(safe-area-inset-top, 0px));
+  scroll-margin-top: calc(var(--bar-h) + 13px + env(safe-area-inset-top, 0px));
 }
 .code-gutter {
   display: flex;

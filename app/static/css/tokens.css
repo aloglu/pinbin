@@ -1,14 +1,18 @@
 /* Design tokens: light + graphite dark, IBM Plex default + Instrument Sans option.
    Wire colours represent electrical nets; severity colours are reserved for warnings. */
 :root {
-  --bg: #ECEDEA;
-  --surface: #F7F7F5;
+  --bar-h: clamp(60px, 6vw, 82px);
+  --gutter: clamp(16px, 3.55vw, 52px);
+  --display: 'Instrument Sans', var(--sans);
+  --accent: #CD210E;
+  --bg: #F3F3F1;
+  --surface: #FAFAF8;
   --raised: #FFFFFF;
-  --line: #D3D4CF;
-  --hair: #E2E3DF;
-  --ink: #141517;
+  --line: #C3C4C3;
+  --hair: #DEDFDD;
+  --ink: #131415;
   --ink-2: #44464A;
-  --ink-3: #686A6E;
+  --ink-3: #585B5C;
   --dot: rgba(0, 0, 0, .10);
 
   --bat: #7C4DDB;
@@ -27,7 +31,7 @@
      The base colours stay for wires, fills and borders. */
   --ok-ink: #227148;
   --danger-ink: #B8312E;
-  --check-ink: #815E00;
+  --check-ink: #785600;
   --v33-ink: #9E4D13;
   --sev-glyph: #fff;
 
@@ -55,14 +59,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #1E1D1B;
-    --surface: #262522;
-    --raised: #2F2E2A;
-    --line: #403E39;
-    --hair: #33322E;
-    --ink: #EDEAE4;
-    --ink-2: #BDB8AE;
-    --ink-3: #9A968E;
+    --accent: #FF6550;
+    --bg: #18191B;
+    --surface: #202124;
+    --raised: #292A2E;
+    --line: #47484C;
+    --hair: #36373B;
+    --ink: #F4F3EF;
+    --ink-2: #C7C8CB;
+    --ink-3: #B3B4B6;
     --dot: rgba(255, 240, 220, .06);
 
     --bat: #A98BF0;
@@ -80,21 +85,22 @@
     --danger-ink: #F2766B;
     --check-ink: #E8B94A;
     --v33-ink: #F09653;
-    --sev-glyph: #1E1D1B;
-    --sel: #EDEAE4;
+    --sev-glyph: #18191B;
+    --sel: #F4F3EF;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #1E1D1B;
-  --surface: #262522;
-  --raised: #2F2E2A;
-  --line: #403E39;
-  --hair: #33322E;
-  --ink: #EDEAE4;
-  --ink-2: #BDB8AE;
-  --ink-3: #9A968E;
+  --accent: #FF6550;
+  --bg: #18191B;
+  --surface: #202124;
+  --raised: #292A2E;
+  --line: #47484C;
+  --hair: #36373B;
+  --ink: #F4F3EF;
+  --ink-2: #C7C8CB;
+  --ink-3: #B3B4B6;
   --dot: rgba(255, 240, 220, .06);
 
   --bat: #A98BF0;
@@ -112,7 +118,7 @@
   --danger-ink: #F2766B;
   --check-ink: #E8B94A;
   --v33-ink: #F09653;
-  --sev-glyph: #1E1D1B;
-  --sel: #EDEAE4;
+  --sev-glyph: #18191B;
+  --sel: #F4F3EF;
   color-scheme: dark;
 }

@@ -168,7 +168,7 @@
 }
 .bwork-map {
   position: sticky;
-  top: calc(43px + env(safe-area-inset-top, 0px) + 12px);
+  top: calc(var(--bar-h) + env(safe-area-inset-top, 0px) + 12px);
   display: grid;
   gap: 8px;
   min-width: 0;

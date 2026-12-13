@@ -207,8 +207,16 @@ function applyAppearance() {
     th === 'dark' ||
     (th === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', dark ? '#1E1D1B' : '#ECEDEA');
+  if (metaTheme) metaTheme.setAttribute('content', dark ? '#18191B' : '#F3F3F1');
 }
+
+const sectionIcons = {
+  inventory: '<path d="M3 4h18v16H3zM3 12h18M10 8h4m-4 8h4"/>',
+  projects: '<path d="M3 5h7l2 3h9v12H3zM7 15h4l2-3h4"/><circle cx="7" cy="15" r="1"/><circle cx="17" cy="12" r="1"/>',
+  shopping: '<path d="M2 4h3l3 11h11l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/>',
+  glossary: '<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
+  bench: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M5 12h3l2-4 4 8 2-4h3"/>',
+};
 
 function renderNav() {
   const r = route();
@@ -237,7 +245,7 @@ function renderNav() {
       navEl.innerHTML = links
         .map(
           ([k, t, c]) =>
-            `<a href="${appHref(`/${k}`)}" data-nav="${k}">${t}${c !== '' ? `<span class="c">${c}</span>` : ''}</a>`
+            `<a href="${appHref(`/${k}`)}" data-nav="${k}">${sv(sectionIcons[k])}${t}${c !== '' ? `<span class="c">${c}</span>` : ''}</a>`
         )
         .join('');
     }
@@ -1889,172 +1897,6 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
     renderNav();
   }
 });
-
-// Initialize Pinbin header logo: trace-following power current on hover + soft independent RGB idle LEDs on the i-dots
-function initBrandPulse() {
-  const mark = document.querySelector('.mark');
-  if (!mark) return;
-
-  // Ordered pad-by-pad stroke paths so current flows along each letter's actual traces
-  const fullLetters = [
-    [[6, 22], [6, 18], [6, 14], [6, 10], [10, 10], [14, 10], [14, 14], [14, 18], [10, 18]],          // p
-    [[22, 18], [22, 14], [22, 10], [22, 2]],                                                           // i
-    [[30, 18], [30, 14], [30, 10], [34, 10], [38, 10], [38, 14], [38, 18]],                            // n
-    [[46, 2], [46, 6], [46, 10], [46, 14], [46, 18], [50, 18], [54, 18], [54, 14], [54, 10], [50, 10]], // b
-    [[62, 18], [62, 14], [62, 10], [62, 2]],                                                           // i
-    [[70, 18], [70, 14], [70, 10], [74, 10], [78, 10], [78, 14], [78, 18]],                            // n
-  ];
-  const miniLetters = [
-    [[2.8, 27], [2.8, 22.6], [2.8, 18.2], [2.8, 13.8], [7.2, 13.8], [11.6, 13.8], [11.6, 18.2], [11.6, 22.6], [7.2, 22.6]],
-    [[20.4, 5], [20.4, 9.4], [20.4, 13.8], [20.4, 18.2], [20.4, 22.6], [24.8, 22.6], [29.2, 22.6], [29.2, 18.2], [29.2, 13.8], [24.8, 13.8]],
-  ];
-
-  const assignTraceDelays = (svg, letters, stepMs, gapMs) => {
-    const segs = [];
-    let t = 0;
-    letters.forEach((pts) => {
-      pts.forEach(([px, py], i) => {
-        segs.push({ x: px, y: py, d: t });
-        if (i + 1 < pts.length) {
-          const [nx, ny] = pts[i + 1];
-          segs.push({ x: (px + nx) / 2, y: (py + ny) / 2, d: t + stepMs * 0.5 });
-        }
-        t += stepMs;
-      });
-      t += gapMs;
-    });
-
-    svg.querySelectorAll('circle, rect').forEach((el) => {
-      const isHole = el.getAttribute('fill') === 'none';
-      el.classList.add(isHole ? 'pb-hole' : 'pb-lit');
-      if (isHole) return;
-      const cx =
-        el.tagName.toLowerCase() === 'circle'
-          ? Number(el.getAttribute('cx') || 0)
-          : Number(el.getAttribute('x') || 0) + Number(el.getAttribute('width') || 0) / 2;
-      const cy =
-        el.tagName.toLowerCase() === 'circle'
-          ? Number(el.getAttribute('cy') || 0)
-          : Number(el.getAttribute('y') || 0) + Number(el.getAttribute('height') || 0) / 2;
-      let best = segs[0];
-      let bestDist = Infinity;
-      for (const s of segs) {
-        const dist = Math.hypot(cx - s.x, cy - s.y);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = s;
-        }
-      }
-      el.style.setProperty('--d', `${Math.round(best.d)}ms`);
-    });
-    return Math.round(t);
-  };
-
-  const fullSvg = mark.querySelector('.brand-full');
-  const miniSvg = mark.querySelector('.brand-mini');
-  const fullDur = fullSvg ? assignTraceDelays(fullSvg, fullLetters, 18, 22) : 600;
-  if (miniSvg) assignTraceDelays(miniSvg, miniLetters, 24, 30);
-
-  // Locate the two i-dots in the wordmark: (22, 2) and (62, 2)
-  const iDots = fullSvg
-    ? [...fullSvg.querySelectorAll('circle.pb-lit')].filter((c) => {
-        const cx = Number(c.getAttribute('cx'));
-        const cy = Number(c.getAttribute('cy'));
-        return cy === 2 && (cx === 22 || cx === 62);
-      })
-    : [];
-  iDots.forEach((d) => d.classList.add('pb-idot'));
-
-  const isReducedMotion = () =>
-    document.documentElement.classList.contains('reduce') ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const rand = () => {
-    if (window.crypto && crypto.getRandomValues) {
-      const a = new Uint32Array(1);
-      crypto.getRandomValues(a);
-      return a[0] / 4294967296;
-    }
-    return Math.random();
-  };
-
-  const RGB_LEDS = ['#ff0000', '#00cc00', '#0000ff'];
-
-  const pickRgb = () => RGB_LEDS[Math.floor(rand() * RGB_LEDS.length)];
-
-  let hovering = false;
-  let pulseTimer = null;
-  const resetDotLoops = [];
-
-  const triggerPower = () => {
-    if (isReducedMotion() || mark.classList.contains('pulse')) return;
-    // Lock one random pure RGB LED color for the entire power-current pass
-    mark.style.setProperty('--pb-cur', pickRgb());
-    resetDotLoops.forEach((fn) => fn());
-    mark.classList.add('pulse');
-    clearTimeout(pulseTimer);
-    pulseTimer = setTimeout(() => {
-      mark.classList.remove('pulse');
-    }, fullDur + 480);
-  };
-
-  mark.addEventListener('mouseenter', () => {
-    hovering = true;
-    triggerPower();
-  });
-  mark.addEventListener('mouseleave', () => {
-    hovering = false;
-  });
-  mark.addEventListener('click', triggerPower);
-
-  // Pick a random initial order for the two i-dots so they never start in sync on refresh
-  const firstIdx = iDots.length > 1 && rand() < 0.5 ? 1 : 0;
-
-  // Independent random RGB LED loop per i-dot (strict fade-in → hold → full fade-out → wait)
-  iDots.forEach((dot, idx) => {
-    let t1 = null;
-    let t2 = null;
-    let t3 = null;
-    const clearAll = () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-      dot.style.fill = '';
-    };
-    const scheduleNext = (minWait, maxWait) => {
-      const waitMs = Math.round(minWait + rand() * (maxWait - minWait));
-      t1 = setTimeout(() => {
-        if (hovering || mark.classList.contains('pulse') || isReducedMotion()) {
-          scheduleNext(900, 2600);
-          return;
-        }
-        dot.style.fill = pickRgb();
-        // 550ms fade-in + calm hold before fading back out
-        const holdTotal = Math.round(550 + 300 + rand() * 350);
-        t2 = setTimeout(() => {
-          dot.style.fill = '';
-          // Wait for full 550ms fade-out to finish before picking any next color
-          t3 = setTimeout(() => {
-            scheduleNext(1400, 4800);
-          }, 620);
-        }, holdTotal);
-      }, waitMs);
-    };
-    resetDotLoops.push(() => {
-      clearAll();
-      const firstAfterHover = rand() < 0.5;
-      scheduleNext(firstAfterHover ? 900 : 2400, firstAfterHover ? 2000 : 4800);
-    });
-    // Randomly chosen first dot fires right away; the other starts clearly offset
-    if (idx === firstIdx) {
-      scheduleNext(300, 850);
-    } else {
-      scheduleNext(1800, 3600);
-    }
-  });
-}
-
-initBrandPulse();
 
 loadAllData().catch((err) => {
   const app = document.getElementById('app');

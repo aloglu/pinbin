@@ -9,7 +9,7 @@
 
 .setnav {
   position: sticky;
-  top: calc(58px + env(safe-area-inset-top, 0px));
+  top: calc(var(--bar-h) + 15px + env(safe-area-inset-top, 0px));
 }
 
 .sgroup { display: block; }

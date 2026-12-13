@@ -10,7 +10,7 @@
 .tools2 {
   display: grid;
   position: sticky;
-  top: calc(58px + env(safe-area-inset-top, 0px));
+  top: calc(var(--bar-h) + 15px + env(safe-area-inset-top, 0px));
 }
 .tools2 .sh { margin: 18px 0 8px; }
 .tools2 .sh:first-child { margin-top: 0; }

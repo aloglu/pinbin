@@ -73,7 +73,6 @@ code {
   padding-top: env(safe-area-inset-top, 0px);
   z-index: 30;
   background: var(--bg);
-  border-bottom: 1px solid var(--line);
 }
 @media (display-mode: standalone) {
   .bar {
@@ -83,103 +82,49 @@ code {
     right: 0;
   }
   #app {
-    padding-top: calc(43px + env(safe-area-inset-top, 0px));
+    padding-top: calc(var(--bar-h) + env(safe-area-inset-top, 0px));
   }
 }
 .bar-in {
-  height: 42px;
+  height: var(--bar-h);
+  margin-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  gap: clamp(18px, 4vw, 64px);
+  border-bottom: 2px solid var(--ink);
 }
-.mark {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 600;
-  text-decoration: none;
-  padding: 4px 8px;
-  margin-left: -8px;
-  border-radius: 6px;
-  transition: background .15s var(--ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .mark:hover { background: var(--hover); }
-}
-.mark .brand-full { width: 74px; height: 28px; display: block; }
-.mark .brand-mini { width: 20px; height: 20px; display: none; }
-.mark .pb-hole { opacity: .45; }
-.mark .pb-idot { transition: fill .55s ease-in-out; }
-.mark.pulse .pb-lit {
-  animation: pbPower .46s ease-in-out var(--d, 0ms) 1 both;
-}
-.mark.pulse .pb-idot {
-  transition: none;
-}
-@keyframes pbPower {
-  0%, 100% { fill: currentColor; }
-  40% { fill: var(--pb-cur, #ff0000); }
-}
-
-.nav {
-  display: flex;
-  height: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.nav::-webkit-scrollbar { display: none; }
+.mark { display: flex; align-items: center; color: var(--accent); min-height: 44px; }
+.mark .brand-full { width: clamp(104px, 11vw, 148px); }
+.nav { display: flex; align-self: stretch; gap: clamp(14px, 2.3vw, 36px); }
 .nav a {
-  font-weight: var(--w-mid);
   display: flex;
+  position: relative;
   align-items: center;
   gap: 6px;
-  padding: 0 12px;
-  text-decoration: none;
   color: var(--ink-2);
-  white-space: nowrap;
-  position: relative;
-  z-index: 0;
-  isolation: isolate;
+  font: 600 15px var(--display);
+  text-decoration: none;
 }
-.nav a::before {
-  content: "";
-  position: absolute;
-  inset: 7px 2px;
-  border-radius: 6px;
-  background: transparent;
-  transition: background .15s var(--ease);
-  z-index: -1;
-}
-@media (hover: hover) and (pointer: fine) {
-  .nav a:hover { color: var(--ink); }
-  .nav a:hover::before { background: var(--hover); }
-}
-.nav a[aria-current] { color: var(--ink); }
+.nav svg { display: none; }
+.nav a:hover, .nav a[aria-current] { color: var(--accent); }
 .nav a[aria-current]::after {
   content: "";
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: -1px;
-  height: 2px;
-  background: var(--ink);
+  inset: auto 0 -2px;
+  height: 4px;
+  background: currentColor;
 }
 .nav .c { font: 500 11.5px var(--mono); color: var(--ink-3); }
 .bar .right { margin-left: auto; display: flex; gap: 4px; align-items: center; }
-#gearBtn { width: 32px; height: 32px; padding: 0; justify-content: center; }
+#gearBtn { width: 44px; height: 44px; padding: 0; justify-content: center; }
+#gearBtn svg { width: 21px; height: 21px; }
 .guest-pill { white-space: nowrap; user-select: none; }
-
-@media (max-width: 720px) {
-  .bar-in { gap: 8px; }
-  .mark .brand-full { display: none; }
-  .mark .brand-mini { display: block; }
-  .nav a { padding: 0 10px; }
-  .nav a[aria-current]::after { left: 10px; right: 10px; }
+@media (max-width: 920px) {
+  .nav .c { display: none; }
+  .bar-in { gap: 16px; }
 }
 
-/* Shared 36px controls */
+/* Shared controls */
 .btn {
   font-weight: var(--w-mid);
   display: inline-flex;
@@ -188,8 +133,8 @@ code {
   height: var(--ctl-h);
   padding: 0 12px;
   border: 1px solid var(--line);
-  background: var(--raised);
-  border-radius: 4px;
+  background: var(--surface);
+  border-radius: 2px;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -525,9 +470,9 @@ code {
 .search.big input { width: 100%; }
 
 /* Page frame & headings */
-.screen { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: calc(100vh - 43px); }
+.screen { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: calc(100vh - var(--bar-h)); }
 .screen.full { grid-template-columns: minmax(0, 1fr); }
-.work { min-width: 0; padding: 14px max(16px, env(safe-area-inset-left, 0px)) 48px; }
+.work { min-width: 0; padding: 24px max(var(--gutter), env(safe-area-inset-left)) 48px max(var(--gutter), env(safe-area-inset-right)); }
 .pagehead {
   display: flex;
   align-items: center;
@@ -545,6 +490,7 @@ code {
   min-width: 0;
 }
 .ph-title > .tag.f { align-self: center; }
+.pagehead h1 { font: 700 clamp(32px, 4vw, 60px)/1 var(--display); letter-spacing: -.035em; overflow-wrap: anywhere; }
 .pagehead .sub { color: var(--ink-2); }
 .sh { display: flex; align-items: baseline; gap: 8px; margin: 22px 0 10px; }
 .sh:first-child { margin-top: 0; }
@@ -628,8 +574,8 @@ code {
   border-left: 1px solid var(--line);
   background: var(--surface);
   position: sticky;
-  top: calc(43px + env(safe-area-inset-top, 0px));
-  height: calc(100vh - 43px - env(safe-area-inset-top, 0px));
+  top: calc(var(--bar-h) + env(safe-area-inset-top, 0px));
+  height: calc(100vh - var(--bar-h) - env(safe-area-inset-top, 0px));
   padding-right: env(safe-area-inset-right, 0px);
 }
 .insp-h {
@@ -691,7 +637,7 @@ code {
   .sheet-backdrop { display: none !important; }
   .insp.float {
     position: fixed;
-    top: calc(43px + env(safe-area-inset-top, 0px));
+    top: calc(var(--bar-h) + env(safe-area-inset-top, 0px));
     right: 0;
     bottom: 0;
     height: auto;
@@ -886,6 +832,7 @@ code {
     height: var(--tabbar-h);
     padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     display: grid;
+    gap: 0;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     overflow: visible;
     background: var(--bg);
@@ -896,9 +843,9 @@ code {
     justify-content: flex-start;
     gap: 1px;
     padding: 10px 2px 0;
-    font-size: 12.5px;
+    font-size: clamp(11px, 3.1vw, 13px);
   }
-  .bar .nav a::before { inset: 5px 3px; }
+  .nav svg { display: block; width: 21px; height: 21px; }
   .bar .nav a[aria-current]::after { top: -1px; bottom: auto; left: 22%; right: 22%; }
   #app { padding-bottom: var(--tabbar-h); }
   .savebar { bottom: var(--tabbar-h); padding-bottom: 0; }

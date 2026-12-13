@@ -11,8 +11,8 @@
   display: grid;
   align-content: start;
   position: sticky;
-  top: calc(58px + env(safe-area-inset-top, 0px));
-  max-height: calc(100vh - 76px);
+  top: calc(var(--bar-h) + 15px + env(safe-area-inset-top, 0px));
+  max-height: calc(100vh - var(--bar-h) - 33px);
   padding-right: 14px;
   overflow-y: auto;
   overflow-x: hidden;
