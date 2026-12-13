@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { modelContact } from '../../app/static/js/components/catalog.js';
 import { createScene } from '../../app/static/js/components/scene.js';
 
+import { colours, colourPicker, bindColour } from '../../app/static/js/components/jumper.js';
 const asset = path => readFileSync(new URL('../../app/static/' + path, import.meta.url));
 // Sample only. Pin order from the desk project, Seeed pin map and owner's module photo.
 // https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
@@ -28,7 +29,8 @@ body{margin:0}
 main{max-width:950px;margin:auto;color:var(--ink);font:500 16px/1.45 Instrument,sans-serif}
 header,footer,.tools,.pair,.action{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header{border-bottom:1px solid var(--rule);padding:10px 0 14px}
-header svg{width:75px}
+header svg{width:96px;color:#cd210e}
+:root[data-theme=dark] header svg{color:#ff6550}
 small,.mono,header,summary,button{font:500 13px/1.4 Plex,monospace}
 header span{flex:1}
 h1{font-size:clamp(32px,6vw,54px);letter-spacing:-.032em;word-spacing:.055em;line-height:1.04;margin:17px 0 9px}
@@ -59,23 +61,25 @@ footer{color:var(--soft);font-size:13px}
 #progress{color:var(--soft)}
 ol{padding-left:24px}li{margin:7px 0}
 @media(max-width:520px){
-header{gap:8px}header svg{width:57px}header,small,.mono,summary{font-size:12px}
+header{gap:8px}header svg{width:73px}header,small,.mono,summary{font-size:12px}
 figure{padding:12px 8px}.tools{justify-content:center;gap:4px}
 button{padding:8px 11px}.pair small{font-size:12px}.action{flex-wrap:wrap}
 }
+${asset('css/jumper.css')}
 </style>
 <main>
-<header>${asset('brand/pinbin-wordmark.svg')}<span>Kadran / Build</span>Signal wire</header>
+<header>${readFileSync(new URL('./wordmark.svg',import.meta.url))}<span>Kadran / Build</span>Signal wire</header>
 <h1>Connect D1 to DC</h1>
 <p>This wire tells the screen when to expect a command and when to expect picture data.</p>
 <p class="caution"><strong>Keep power off.</strong> Unplug the USB cable. Disconnect any battery. Set any switch to OFF. Check the ground (GND) wires first.</p>
+${colourPicker('Purple')}
 <figure id="parts">
 <div class="tools"><div role="group" aria-label="View"><button aria-pressed="true" data-view="0">Front</button><button aria-pressed="false" data-view="1">Back</button><button aria-pressed="false" data-view="2">3D</button></div>
 <small id="orientation">USB socket up · Screen pins down</small></div>
 <div class="stage">
 <canvas aria-label="XIAO board, D1"></canvas><canvas aria-label="Round display, DC"></canvas>
-<svg id="trace" aria-hidden="true"><g fill="none" stroke-linecap="round"><path stroke="var(--sheet)" stroke-width="8"/><path stroke="var(--wire)" stroke-width="4"/></g>
-<g fill="var(--wire)" stroke="white" stroke-width="2"><circle r="6"/><circle r="6"/></g></svg>
+<svg id="trace" aria-hidden="true"><g fill="none" stroke-linecap="round"><path stroke="var(--edge)" stroke-width="6"/><path stroke="var(--wire)" stroke-width="4" stroke-dasharray="var(--pattern)"/></g>
+<g fill="var(--wire)" stroke="var(--edge)" stroke-width="2"><circle r="6"/><circle r="6"/></g></svg>
 </div>
 <figcaption class="pair"><div><b>D1</b><small>XIAO ESP32S3</small><span id="boardSide">Left · 2nd from top</span></div><div><b>DC</b><small>Round display</small><span id="screenSide">3rd from left</span></div></figcaption>
 </figure>
@@ -107,6 +111,9 @@ button{padding:8px 11px}.pair small{font-size:12px}.action{flex-wrap:wrap}
 <footer><span id="progress" role="status"></span><small>Prototype · Local only</small></footer>
 </main>
 <script>
+const colours = ${JSON.stringify(colours)};
+${bindColour.toString()}
+bindColour(document.querySelector('main'),'pinbin:sample:colour:'+location.pathname);
 ${createScene.toString()}
 (${interact.toString()})(${JSON.stringify(contacts)});
 </script></html>`;

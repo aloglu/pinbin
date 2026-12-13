@@ -86,6 +86,14 @@ async function runProfileSuite(cdp, profile, errors) {
     const ends = () => cdp.evaluate(`
       const width = document.querySelector('.stage').clientWidth;
       return [...document.querySelectorAll('#trace circle')].map(c=>Number(c.getAttribute('cx'))/width);`);
+    const colour = () => cdp.evaluate("return document.querySelector('.jumper-choice select').value;");
+    assert.equal(await colour(), 'Purple');
+    assert.equal(await cdp.evaluate(`
+      const choice = document.querySelector('.jumper-choice select');
+      choice.value = 'Brown';
+      choice.dispatchEvent(new Event('change'));
+      return getComputedStyle(document.querySelector('#trace circle')).fill;
+    `), 'rgb(131, 71, 40)');
     const [board,screen] = await ends();
     assert.ok(board < .25 && screen > .5 && screen < .75);
     await click('[data-view="1"]');
@@ -95,6 +103,7 @@ async function runProfileSuite(cdp, profile, errors) {
     assert.ok(await cdp.evaluate("return document.querySelector('.stage').classList.contains('drag')"));
     await click('#alternate');
     assert.ok(await cdp.evaluate("return !document.querySelector('#meter').hidden && document.querySelector('#parts').hidden"));
+    assert.equal(await cdp.evaluate("return getComputedStyle(document.querySelector('#meter path[stroke*=wire]')).stroke;"), 'rgb(131, 71, 40)');
     await click('#alternate');
     await click('#next');
     assert.equal(await status(),'Check the fit');
@@ -103,6 +112,7 @@ async function runProfileSuite(cdp, profile, errors) {
     await cdp.send('Page.reload');
     await cdp.waitFor("document.querySelector('body:not([data-old]) #trace path[d]')", 'saved sample');
     assert.equal(await status(),'Wire complete');
+    assert.equal(await colour(), 'Brown');
     await click('#next');
     assert.equal(await status(),'Check the fit');
   });

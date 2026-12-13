@@ -1,0 +1,26 @@
+.jumper-choice {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  font-size:14px;
+}
+.jumper-choice select {
+  color:inherit;
+  font:inherit;
+  background:var(--sheet);
+  border:1px solid var(--rule);
+  border-radius:5px;
+  padding:6px 8px;
+  width:auto;
+  min-height:40px;
+  cursor:pointer;
+}
+.jumper-choice i {
+  width:24px;
+  height:8px;
+  border-radius:5px;
+  background:var(--wire);
+  box-shadow:0 0 0 1px var(--edge);
+}
+.jumper-choice small { color:var(--soft); font-size:12px; }
