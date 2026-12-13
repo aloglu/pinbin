@@ -1,5 +1,5 @@
 import './components/library.js';
-import { openPartModel } from './components/part-model.js';
+import { openPartModel, paintWirePreview } from './components/part-model.js';
 // Main Pinbin application shell, routing, theme/font syncing, and event handling.
 import { api } from './api.js';
 import {
@@ -84,6 +84,13 @@ import { handleEditClicks } from './events/edit-clicks.js';
 import { handleProjectClicks } from './events/project-clicks.js';
 import { handleBenchClicks } from './events/bench-clicks.js';
 import { handleSettingsClicks } from './events/settings-clicks.js';
+
+// A preview has fixed dimensions. Release the scene textures after one draw.
+customElements.define('wire-preview', class extends HTMLElement {
+  connectedCallback() {
+    requestAnimationFrame(() => { if (this.isConnected) paintWirePreview(this); });
+  }
+});
 
 const PROJ_TAB_FROM_URL = {
   map: 'map',

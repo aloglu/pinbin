@@ -46,7 +46,7 @@ class ComponentLibrary extends HTMLElement {
       if (!this.start || !e.isPrimary || Math.hypot(e.clientX-this.start[0], e.clientY-this.start[1]) > 6) return;
       const box = this.canvas.getBoundingClientRect();
       const i = this.scene.pick(e.clientX-box.left, e.clientY-box.top);
-      if (i !== null) this.action(this.model.family === 'button' ? 'press' : String(i));
+      if (!this.context?.contact && i !== null) this.action(this.model.family === 'button' ? 'press' : String(i));
     };
     this.canvas.onkeydown = e => {
       if (this.view !== 'orbit' || !e.key.startsWith('Arrow')) return;
@@ -75,15 +75,17 @@ class ComponentLibrary extends HTMLElement {
     const records = this.context ? [this.context.item] : state.parts;
     this.labels = model.family === 'board' ? boardContacts(model, records) : null;
     this.scene = createScene(this.canvas, model, this.labels);
-    this.index = 0;
-    this.clock = this.strips = true;
+    this.index = this.context?.contact?.index ?? 0;
+    this.clock = !this.context?.contact;
+    this.strips = true;
     this.down = false;
     this.querySelector('h3').textContent = model.title;
-    this.querySelector('.cl-note').textContent = model.note.replaceAll('`', '');
+    const clockNote = model.clockNote && !this.context?.contact ? ' ' + model.clockNote : '';
+    this.querySelector('.cl-note').textContent = (model.note + clockNote).replaceAll('`', '');
     this.querySelector('.cl-source').innerHTML = model.url ?
       `<a href="${esc(model.url)}" target="_blank" rel="noopener">${esc(model.source)}</a>` : esc(model.source);
     this.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cmd === model.id));
-    this.setView(model.family === 'breadboard' ? 'front' : 'orbit', false);
+    this.setView(this.context?.contact || model.family === 'breadboard' ? 'front' : 'orbit', false);
   }
 
   draw(tick = false) { this.scene.paint(this, this.pose, tick); }
@@ -187,7 +189,9 @@ class ComponentLibrary extends HTMLElement {
     const keys = this.querySelector('.cl-keys');
     const focused = keys.contains(document.activeElement) && document.activeElement.dataset.cmd;
     keys.dataset.family = m.family;
-    keys.innerHTML = buttons;
+    // A wire view always follows the selected endpoint, even during rotation.
+    keys.hidden = Boolean(this.context?.contact);
+    keys.innerHTML = keys.hidden ? '' : buttons;
     if (focused) keys.querySelector(`[data-cmd="${focused}"]`)?.focus({preventScroll:true});
   }
 }

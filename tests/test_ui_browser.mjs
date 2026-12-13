@@ -5,6 +5,7 @@
 // Usage:
 //   PINBIN_TEST_URL=http://127.0.0.1:8080 node tests/test_ui_browser.mjs
 
+import { selectModelWire } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import assert from 'node:assert/strict';
 
@@ -255,6 +256,29 @@ async function runProfileSuite(cdp, profile, errors) {
     return a ? a.getAttribute('href') : null;
   `);
   assert.ok(projectHref, `[${profile.name}] Expected at least one seeded project card on /projects`);
+
+  await openRoute(cdp, projectHref.replace(/\/+$/, '') + '/map', '#map');
+  await cdp.evaluate(selectModelWire + 'return true;');
+  await cdp.waitFor("document.querySelectorAll('.wire-stop canvas').length === 2", 'wire previews');
+  // Front view. D8 is sixth on the right. SCL is fifth from the left.
+  for (const [label, x, y] of [['D8', 86, 79], ['SCL', 60, 93]]) {
+    assert.ok(await cdp.evaluate(`
+      const button = document.querySelector('[data-wire-pin="${label}"]');
+      const canvas = button.querySelector('canvas');
+      const scale = canvas.width / canvas.clientWidth;
+      const pixels = canvas.getContext('2d').getImageData((${x}-5)*scale,(${y}-5)*scale,10*scale,10*scale).data;
+      button.click();
+      return pixels.some((v,i)=>i%4===0 && v>180 && pixels[i+1]<65 && pixels[i+2]<50);
+    `), `${profile.name} ring at ${label}`);
+    assert.ok(await cdp.evaluate(`
+      const dialog = document.querySelector('dialog.part-model');
+      dialog.querySelector('[data-cmd="back"]').click();
+      return dialog.querySelector('.cl-keys').hidden &&
+        dialog.querySelector('.cl-summary b').innerText.split(' ')[0] === '${label}';
+    `), 'keep the selected pin when the part turns over');
+    await cdp.evaluate("document.querySelector('.part-model-head button').click(); return true;");
+    await cdp.waitFor("!document.querySelector('dialog.part-model')", 'wire detail closed');
+  }
 
   // 4. Project Code Lab (floating bars, zero jumps, alignment, mobile touch safety)
   const codePath = `${projectHref.replace(/\/+$/, '')}/code`;

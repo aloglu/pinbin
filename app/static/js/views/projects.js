@@ -1,5 +1,5 @@
 // Projects list, Project detail (Map / Build / Parts / Code / Notes), and Project Inspector.
-import { modelButton } from '../components/part-model.js';
+import { modelButton, wireStop } from '../components/part-model.js';
 import { api } from '../api.js';
 import {
   state,
@@ -1633,12 +1633,7 @@ export function renderProjectInspector(proj) {
       <div class="sec">
         <span class="k">stops</span>
         ${(n.conns || [])
-          .map(([r, pin]) => {
-            const other = resolveProjectItem(proj, r);
-            return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>${esc(
-              other ? other.displayName : r
-            )}</span><span class="mono dim">${esc(pin || '')}</span></div>`;
-          })
+          .map(([r, pin]) => wireStop(resolveProjectItem(proj, r), r, pin, isSugg))
           .join('')}
       </div>
       ${

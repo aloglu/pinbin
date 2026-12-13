@@ -449,12 +449,12 @@ export function createScene(canvas, model, labels) {
     if (family === 'button' || !hits[selected]) return;
     const [x, y] = hits[selected];
     ctx.beginPath();
-    ctx.arc(x, y, 7, 0, tau);
+    ctx.arc(x, y, options.compact ? 4 : 7, 0, tau);
     ctx.strokeStyle = 'white';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = options.compact ? 4 : 5;
     ctx.stroke();
     ctx.strokeStyle = '#d32613';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = options.compact ? 2 : 3;
     ctx.stroke();
   }
   function pick(x, y) {

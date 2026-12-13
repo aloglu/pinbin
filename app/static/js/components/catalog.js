@@ -15,7 +15,8 @@ export const models = [
     id: 'gc9a01', family: 'screen', title: 'GC9A01', tab: 'Display',
     header: 'Adafruit_GC9A01A.h',
     source: 'Seven-pin module photo · front view',
-    note: 'This example has the pins at the bottom. Other screens can use a different order. The clock uses the time on this device.',
+    note: 'This example has the pins at the bottom. Other screens can use a different order.',
+    clockNote: 'The clock uses the time on this device.',
     contacts: [
       ['RST', 'Reset', 'Restarts the screen controller.'],
       ['CS', 'Chip select', 'Tells the screen to listen to the board.'],

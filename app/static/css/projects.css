@@ -712,3 +712,41 @@
 .power-budget summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
 .power-budget p { margin: 0 0 6px; }
 .power-budget p:last-child { color: var(--ink-2); }
+
+/* Saved wire endpoints. Keep the text present when no physical pin can be drawn. */
+.insp .wire-stop {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 10px 0;
+  align-items: center;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.insp button.wire-stop {
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  border: 0;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 12px;
+  cursor: pointer;
+}
+.insp .wire-stop + .wire-stop { border-top: 1px solid var(--hair); }
+.insp button.wire-stop:hover { background: var(--bg); }
+.wire-stop wire-preview, .wire-stop canvas {
+  display: block;
+  width: 108px;
+  height: 110px;
+}
+.wire-stop wire-preview { background: var(--bg); border-radius: 5px; }
+.wire-stop .stop-pin { display: block; font: 600 14px var(--mono); }
+.wire-stop .stop-name { display: block; color: var(--ink-2); }
+.wire-stop .stop-link {
+  display: block;
+  margin-top: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}

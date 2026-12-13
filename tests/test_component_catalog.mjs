@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { wireStop } from '../app/static/js/components/part-model.js';
 import { modelContact, modelFor, models, boardContacts, position, stripLabel } from '../app/static/js/components/catalog.js';
 
 assert.equal(new Set(models.map(m => m.id)).size, models.length);
@@ -74,3 +75,16 @@ assert.equal(modelContact({electrical_facts:screen}, 'SCK'), null);
 assert.equal(modelContact({electrical_facts:button, name:'Tactile switch', subtitle:'Normally open'}, '1'), null);
 assert.equal(modelContact({electrical_facts:{kind:'breadboard', bb_rows:30}}, '1'), null);
 assert.equal(modelContact(null, 'D8'), null);
+
+const display = {src:{id:'screen', electrical_facts:screen}, displayName:'Screen', owned:false};
+assert.match(wireStop(display, 'DISP1', 'SCL', false), /data-source="shop"/);
+assert.doesNotMatch(wireStop(display, 'DISP1', 'SCL', true), /wire-preview|Inspect/);
+const stops = [
+  wireStop(display, 'DISP1', 'GND', false),
+  wireStop({src:{electrical_facts:button}}, 'BTN1', '2', false),
+  wireStop(null, 'Unknown <part>', '', false),
+].join('');
+assert.equal(stops.match(/<wire-preview/g).length, 1);
+assert.match(stops, /BTN1 · 2/);
+assert.match(stops, /does not identify a button leg/);
+assert.match(stops, /Unknown &lt;part&gt; · No pin label/);

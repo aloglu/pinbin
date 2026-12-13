@@ -5,6 +5,7 @@
 // Usage: PINBIN_TEST_URL=http://127.0.0.1:8091 node tests/test_ui_audit.mjs [--report=<file.json>]
 //
 // A finding that is accepted on purpose goes into tests/ui_audit_known.json with a reason.
+import { selectModelWire } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,6 +49,8 @@ async function main() {
     ['new project', '/projects/new'],
     ['project', P],
     ['project power estimates', `${P}/map`, openPowerPanel],
+    ['wire pin locations', `${P}/map`, selectModelWire],
+    ['wire pin detail', `${P}/map`, selectModelWire + `document.querySelector('[data-wire-pin="D8"]').click();`],
     ['project map', `${P}/map`],
     ['project breadboard', `${P}/breadboard`],
     ['project build', `${P}/build`],
