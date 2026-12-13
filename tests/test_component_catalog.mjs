@@ -11,6 +11,7 @@ const labels = fixture.electrical_facts.pins.map(p => p.label);
 assert.deepEqual(boardContacts(board, [fixture, fixture]), labels);
 assert.equal(boardContacts(board, [{name: fixture.name}]), null);
 for (const change of [
+  f => delete f.pins,
   f => f.usb = 'bottom', f => f.pins.pop(), f => f.pins.push(null),
   f => f.pins[0].label = ' ', f => f.pins[0].label = 'L1', f => f.pins.reverse(),
 ]) {
@@ -19,6 +20,9 @@ for (const change of [
   assert.equal(boardContacts(board, [fixture, other]), null);
 }
 assert.equal(position(board, 7), 'Right 1');
+assert.equal(position(board, 7, true), 'Left 1');
+assert.equal(board.markings[7], 'VUSB');
+assert.equal(boardContacts(board, [fixture])[7], 'R0');
 assert.equal(position(board, 6), 'Left 7');
 const breadboard = models.find(m => m.family === 'breadboard');
 assert.equal(stripLabel(breadboard, 29), 'A–E 30');

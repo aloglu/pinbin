@@ -58,6 +58,9 @@ async function main() {
     ['glossary term', '/glossary', `document.querySelector('.gl-idx button, .gl-idx a')?.click()`],
     ['settings', '/settings'],
     ['bench', '/bench'],
+    ...['xiao', 'gc9a01', 'sx27', 'half'].map(id => [
+      'component ' + id, '/bench', `document.querySelector('[data-tool="models"]').click(); document.querySelector('component-library [data-cmd="${id}"]').click()`,
+    ]),
   ];
 
   const cdp = await launchBrowser();

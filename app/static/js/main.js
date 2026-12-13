@@ -1,3 +1,4 @@
+import './components/library.js';
 // Main Pinbin application shell, routing, theme/font syncing, and event handling.
 import { api } from './api.js';
 import {

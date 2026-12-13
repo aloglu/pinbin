@@ -233,3 +233,97 @@
   background: color-mix(in srgb, var(--check) 10%, transparent);
   border-radius: 6px;
 }
+
+/* Interactive sample parts share the Bench shell and its theme. */
+component-library {
+  display: block;
+  container-type: inline-size;
+  --cl-accent: light-dark(#c32915, #ff705c);
+}
+component-library nav, .cl-views, .cl-zoom, .cl-keys {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+component-library nav {
+  gap: clamp(8px, 3cqw, 28px);
+  border-block: 1px solid var(--line);
+}
+component-library button {
+  background: var(--hair);
+  color: var(--ink);
+  padding: 0 12px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: 0 2px var(--line);
+  font: 600 14px var(--sans);
+  cursor: pointer;
+}
+component-library button[aria-pressed=true] {
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: none;
+}
+component-library nav button, component-library nav button[aria-pressed=true] {
+  background: none;
+  color: var(--ink);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+component-library nav button[aria-pressed=true] { border-color: var(--cl-accent); }
+component-library :is(canvas, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+component-library button:hover { text-decoration: underline; }
+.cl-hero { display: grid; grid-template-columns: 41% 59%; align-items: center; padding: 14px 0; }
+.cl-hero h3 {
+  font: 700 clamp(24px, 6cqw, 52px)/1 'Instrument Sans', var(--sans);
+  letter-spacing: -.04em;
+  margin: 0 0 16px;
+}
+.cl-summary b { font: 600 15px var(--mono); overflow-wrap: anywhere; }
+.cl-summary p, .cl-note { margin: 6px 0; color: var(--ink-2); }
+.cl-hero canvas {
+  width: 100%;
+  height: clamp(255px, 49cqw, 390px);
+  cursor: grab;
+  background: radial-gradient(var(--dot) 1px, transparent 1px) center / 18px 18px;
+  filter: drop-shadow(4px 8px 7px #0002);
+}
+.cl-zoom { margin-left: auto; }
+.cl-zoom button { display: grid; place-items: center; width: 40px; padding: 0; }
+.cl-zoom svg, .cl-keys svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+.cl-keys { margin: 16px 0; padding: 14px 0 16px; border-block: 1px solid var(--line); }
+.cl-keys button { flex: 1; }
+.cl-keys[data-family=board], .cl-keys[data-family=screen] {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+}
+.cl-keys:is([data-family=board],[data-family=screen]) button {
+  font: 600 13px var(--mono);
+  padding: 3px 1px;
+  overflow-wrap: anywhere;
+}
+.cl-keys [data-cmd=clock] { grid-column: 1 / -1; }
+.cl-keys button[aria-pressed=true] { background: #fa432e; color: #100e0d; }
+.cl-keys svg { width: min(52%, 260px); }
+.cl-keys text { fill: currentColor; stroke: none; font: 600 16px var(--mono); }
+.cl-contact { stroke: var(--cl-accent); stroke-width: 4; }
+.cl-source { color: var(--ink-2); font: 500 13px var(--mono); }
+.cl-source a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container (max-width: 535px) {
+  .cl-hero { grid-template-columns: 100%; }
+  .cl-hero h3 { margin-bottom: 8px; }
+  component-library nav { justify-content: space-between; }
+  component-library button { font-size: 13px; padding: 0 8px; }
+  .cl-keys[data-family=board] { grid-template-columns: repeat(2, minmax(0,1fr)); grid-template-rows: repeat(7,auto); grid-auto-flow: column; }
+  .cl-keys[data-family=breadboard] { display: grid; grid-template-columns: 1fr 1fr; }
+}

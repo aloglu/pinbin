@@ -6,8 +6,10 @@ export const models = [
   {
     id: 'xiao', family: 'board', title: 'XIAO ESP32S3', tab: 'XIAO',
     board: 'XIAO_ESP32S3', rows: 7,
+    // Text visible on the photographed sample. Never use a marking as a pin alias.
+    markings: { 7: 'VUSB' },
     source: 'Seeed Studio pin map', url: 'https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/',
-    note: 'Keep the USB socket at the top. Left and right refer to the front of the board.',
+    note: 'Keep the USB socket at the top. The sides swap when you turn the board over. Check the marks on your board.',
   },
   {
     id: 'gc9a01', family: 'screen', title: 'GC9A01', tab: 'Display',
@@ -43,8 +45,8 @@ export function boardContacts(model, parts) {
   const layouts = [];
   for (const part of parts) {
     const facts = part.electrical_facts;
-    if (facts?.arduino_board !== model.board || !Array.isArray(facts.pins)) continue;
-    if (facts.usb !== 'top' || facts.pins.some(pin => !pin)) return null;
+    if (facts?.arduino_board !== model.board) continue;
+    if (!Array.isArray(facts.pins) || facts.usb !== 'top' || facts.pins.some(pin => !pin)) return null;
     const { L, R } = pinsBySide(facts);
     if (L.length !== model.rows || R.length !== model.rows) return null;
     const labels = [...L, ...R].map(pin => typeof pin.label === 'string' && pin.label.trim());
@@ -55,8 +57,9 @@ export function boardContacts(model, parts) {
   return first && layouts.every(list => list.every((label, i) => label === first[i])) ? first : null;
 }
 
-export function position(model, i) {
-  return (i < model.rows ? 'Left ' : 'Right ') + (i % model.rows + 1);
+export function position(model, i, back = false) {
+  const left = (i < model.rows) !== back;
+  return (left ? 'Left ' : 'Right ') + (i % model.rows + 1);
 }
 
 export function stripLabel(model, index) {

@@ -1009,6 +1009,9 @@ async function runProfileSuite(cdp, profile, errors) {
     }
     if (routePath === '/bench') {
       const pinFit = await cdp.evaluate(`
+        // Inventory order can put the LED first. Only the fixture board has pin sides.
+        const board = [...document.querySelectorAll('[data-tool]')].find(b => b.querySelector('b')?.textContent === 'Fixture board');
+        board.click();
         const svgs = [...document.querySelectorAll('.pinout-art svg.board2')].filter((s) => getComputedStyle(s).display !== 'none');
         if (!svgs.length) return { checked: false, clipped: [] };
         const clipped = [];
@@ -1025,6 +1028,33 @@ async function runProfileSuite(cdp, profile, errors) {
       `);
       assert.equal(pinFit.checked, true, `[${profile.name}] /bench must render a visible board pinout SVG`);
       assert.deepEqual(pinFit.clipped, [], `[${profile.name}] Bench board pin/usage labels must stay inside the SVG bounds`);
+      const models = await cdp.evaluate(`
+        document.querySelector('[data-tool="models"]').click();
+        const el = document.querySelector('component-library');
+        const cmd = name => el.querySelector('[data-cmd="'+name+'"]').click();
+        const title = () => el.querySelector('.cl-summary b').textContent;
+        const wait = () => new Promise(resolve => setTimeout(resolve, 450));
+        const canvas = el.querySelector('canvas');
+        const painted = () => canvas.getContext('2d').getImageData(canvas.width>>1,canvas.height>>1,1,1).data[3] > 0;
+        const results = [painted(), el.textContent.includes('Positions only')];
+        cmd('7'); results.push(title(), el.querySelector('.cl-summary').textContent.includes('VUSB'));
+        cmd('back'); await wait(); results.push(title());
+        cmd('gc9a01'); cmd('4'); results.push(title(),painted());
+        cmd('back'); await wait();
+        results.push(el.querySelector('.cl-keys button').textContent);
+        cmd('clock'); await wait(); cmd('clock'); cmd('clock');
+        cmd('sx27'); cmd('press'); results.push(title(),painted());
+        cmd('press'); results.push(title());
+        cmd('front'); await wait(); cmd('orbit'); await wait();
+        canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+        cmd('in'); cmd('out'); cmd('reset'); await wait();
+        cmd('half'); cmd('next'); cmd('side'); cmd('strips'); results.push(title(),painted());
+        cmd('prev'); results.push(title());
+        cmd('xiao');
+        return results;
+      `);
+      assert.deepEqual(models, [true, true, 'Right 1', true, 'Left 1', 'SCL · Clock signal', true, 'VCC',
+        'Contacts touch', true, 'Contacts apart', 'F–J 2', true, 'F–J 1'], profile.name);
     }
     if (routePath === '/shopping') {
       const shopCheck = await cdp.evaluate(`

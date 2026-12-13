@@ -212,6 +212,13 @@ function buildToolCatalog() {
     };
   }
 
+  // Keep the first inventory board as the default tool.
+  catalog.models = {
+    g: 'Library',
+    t: 'Component models',
+    d: 'Explore a sample part. Check your own part before you use it.',
+  };
+
   // Guides
   catalog.bb = {
     t: 'Breadboard',
@@ -934,7 +941,7 @@ export function renderBenchView() {
   state.bench.tool = id;
   const tl = catalog[id];
 
-  const groups = ['Boards', 'Guides', 'Calculators', 'Labels'];
+  const groups = ['Library', 'Boards', 'Guides', 'Calculators', 'Labels'];
   const nav = `<nav class="tools2" aria-label="Tools">${groups
     .map((g) => {
       const entries = Object.entries(catalog).filter(([, t]) => t.g === g);
@@ -954,7 +961,8 @@ export function renderBenchView() {
     .join('')}</nav>`;
 
   let body = '';
-  if (tl.g === 'Boards') body = renderBoardTool(id, tl);
+  if (id === 'models') body = '<component-library></component-library>';
+  else if (tl.g === 'Boards') body = renderBoardTool(id, tl);
   else if (id === 'bb') body = renderBreadboardTool();
   else if (id === 'res') body = renderResistorTool();
   else if (id === 'dmm') body = renderDmmTool();
