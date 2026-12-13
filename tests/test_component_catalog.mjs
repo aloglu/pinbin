@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { modelFor, models, boardContacts, position, stripLabel } from '../app/static/js/components/catalog.js';
+import { modelContact, modelFor, models, boardContacts, position, stripLabel } from '../app/static/js/components/catalog.js';
 
 assert.equal(new Set(models.map(m => m.id)).size, models.length);
 const board = models.find(m => m.id === 'xiao');
@@ -51,3 +51,26 @@ const button = {kind: 'button', pins: [{label:'1'}, {label:'2'}]};
 assert.equal(match(button), undefined);
 assert.equal(match(button, {name:'Tactile switch', subtitle:'Normally open'}), 'sx27');
 assert.equal(match(button, {name:'Tactile switch', subtitle:'Normally closed'}), undefined);
+
+const sampleBoard = structuredClone(fixture);
+const facts = sampleBoard.electrical_facts;
+facts.kind = 'mcu';
+facts.pins[12] = { side: 'R', label: 'D8', gpio: 'GPIO7', also: ['SCK'] };
+facts.pins.push({ label: 'PAD' });
+for (const name of ['D8', ' gpio7 ', 'SCK']) {
+  const contact = modelContact(sampleBoard, name);
+  assert.equal(contact.index, 12);
+  assert.equal(contact.labels[contact.index], 'D8');
+}
+for (const name of ['D8/D9', 'D8, D9', '7', 'VUSB', 'PAD', null, '']) {
+  assert.equal(modelContact(sampleBoard, name), null);
+}
+facts.pins.at(-1).also = ['sck'];
+assert.equal(modelContact(sampleBoard, 'SCK'), null);
+facts.pins[3].side = '';
+assert.equal(modelContact(sampleBoard, 'D8'), null);
+assert.equal(modelContact({electrical_facts:screen}, 'SCL').index, 4);
+assert.equal(modelContact({electrical_facts:screen}, 'SCK'), null);
+assert.equal(modelContact({electrical_facts:button, name:'Tactile switch', subtitle:'Normally open'}, '1'), null);
+assert.equal(modelContact({electrical_facts:{kind:'breadboard', bb_rows:30}}, '1'), null);
+assert.equal(modelContact(null, 'D8'), null);

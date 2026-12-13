@@ -91,3 +91,28 @@ export function modelFor(item) {
   });
   return matches.length === 1 ? matches[0] : null;
 }
+
+// Resolve one saved wire end to one visible contact. A logical button contact,
+// a breadboard group and an unplaced board pad do not identify a model pin.
+export function modelContact(item, raw) {
+  const model = modelFor(item);
+  if (!model || !['screen', 'board'].includes(model.family)) return null;
+  const token = value => typeof value === 'string' ? value.trim().toUpperCase() : '';
+  const wanted = token(raw);
+  if (!wanted || /[,/\s]/.test(wanted)) return null;
+
+  const facts = item.electrical_facts;
+  const board = model.family === 'board';
+  const labels = board ? boardContacts(model, [item]) : model.contacts.map(c => c[0]);
+  if (!labels) return null;
+  // Include hidden pins when checking for ambiguous names. Do not treat
+  // a number as a chip pin or a printed photo mark as an alias.
+  const matches = facts.pins.filter(pin => {
+    const aliases = Array.isArray(pin.also) ? pin.also : [];
+    return [pin.label, pin.gpio, ...aliases].some(name => token(name) === wanted);
+  });
+  if (matches.length !== 1) return null;
+  const { L, R } = pinsBySide(facts);
+  const index = (board ? [...L, ...R] : facts.pins).indexOf(matches[0]);
+  return index < 0 ? null : { model, labels, index };
+}
