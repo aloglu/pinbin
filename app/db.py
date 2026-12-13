@@ -1504,7 +1504,9 @@ def _sync_project_in_use_flags(conn: sqlite3.Connection, project_id: str) -> Non
         )
 
 
-def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[str, Any]:
+def _hydrate_project(
+    conn: sqlite3.Connection, proj_row: sqlite3.Row, *, include_tests: bool = False
+) -> dict[str, Any]:
     proj = _row_to_dict(proj_row)
     proj["history"] = json.loads(proj["history"])
     pid = proj["id"]
@@ -1546,6 +1548,8 @@ def _hydrate_project(conn: sqlite3.Connection, proj_row: sqlite3.Row) -> dict[st
             if not p_row:
                 continue
             p = _row_to_dict(p_row)
+            if include_tests:
+                item["sample_tests"] = p["sample_tests"]
             item["item_type"] = "part"
             item["name"] = p["name"]
             item["subtitle"] = p.get("subtitle") or ""
@@ -1706,13 +1710,17 @@ def list_projects(db_path: Path) -> list[dict[str, Any]]:
             return [_hydrate_project(conn, r) for r in rows]
 
 
-def get_project(db_path: Path, project_id: str) -> dict[str, Any] | None:
+def get_project(
+    db_path: Path, project_id: str, *, include_tests: bool = False
+) -> dict[str, Any] | None:
     with db_lock:
         with get_connection(db_path) as conn:
+            # Keep the project and its evidence in the same SQLite read snapshot.
+            conn.execute("BEGIN")
             row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             if not row:
                 return None
-            return _hydrate_project(conn, row)
+            return _hydrate_project(conn, row, include_tests=include_tests)
 
 
 def record_project_event(db_path: Path, event: ProjectEvent) -> dict[str, Any]:
