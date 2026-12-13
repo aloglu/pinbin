@@ -1,4 +1,5 @@
 import './components/library.js';
+import { mountTrace } from './components/project-desk.js';
 import { connectJumper } from './components/build-jumper.js';
 import { openPartModel, paintModelPreview, paintWirePreview } from './components/part-model.js';
 // Main Pinbin application shell, routing, theme/font syncing, and event handling.
@@ -111,6 +112,15 @@ customElements.define('wire-preview', class extends HTMLElement {
   }
 });
 
+customElements.define('project-trace', class extends HTMLElement {
+  connectedCallback() {
+    // Children may still be moving from the render template into the live page.
+    queueMicrotask(() => {
+      if (this.isConnected) mountTrace(this, projectById(this.dataset.project));
+    });
+  }
+});
+
 const PROJ_TAB_FROM_URL = {
   map: 'map',
   'by-part': 'map',
@@ -136,7 +146,7 @@ const PROJ_TAB_TO_URL = {
 };
 
 function syncProjectTabUrl(pid, viewKey, replace = false) {
-  const slug = PROJ_TAB_TO_URL[viewKey] || 'map';
+  const slug = viewKey === 'desk' ? '' : PROJ_TAB_TO_URL[viewKey] || 'map';
   const target = projectHref(pid, slug);
   if (location.pathname !== target) {
     if (replace) history.replaceState(null, '', target);
@@ -177,7 +187,7 @@ function route() {
             state.mapMode[pid] = 'diagram';
           }
         } else if (!segs[2]) {
-          state.projView[pid] = 'map';
+          state.projView[pid] = 'desk';
         }
       }
     }
@@ -382,7 +392,7 @@ function updateProjectSelection(pid, swapAnim = false) {
   if (document.getElementById('code-editor')) {
     updateCodeLivePanels(proj);
   }
-  document.querySelectorAll('.lrow[data-sel]').forEach((el) => {
+  document.querySelectorAll('.lrow[data-sel], .project-desk [data-sel]').forEach((el) => {
     el.classList.toggle('sel', Boolean(state.sel) && el.dataset.sel === state.sel);
   });
 

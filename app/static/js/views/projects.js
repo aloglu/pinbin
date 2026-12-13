@@ -1,3 +1,4 @@
+import { projectDesk, projectParts } from '../components/project-desk.js';
 import { projectProfile, matchesProject } from '../components/project-profile.js';
 import { projectHistory } from '../components/project-history.js';
 import { sampleTests } from '../components/sample-tests.js';
@@ -42,6 +43,7 @@ import { mapNetsForProject, isGndNet, orderedBuildNets } from '../build-guide.js
 const STATUS_META = {
   danger: ['var(--danger)', 'Wiring problem'],
   buy: ['var(--spi)', 'Parts missing'],
+  plan: ['var(--ink-3)', 'No wiring yet'],
   check: ['var(--check)', 'Checks open'],
   ok: ['var(--ok)', 'Review guide'],
   arch: ['var(--ink-3)', 'Archived'],
@@ -106,7 +108,8 @@ function projectState(proj) {
   if (proj.readiness?.to_buy_count || proj.readiness?.shortages?.length) {
     return 'buy';
   }
-  if (!proj.nets?.length || openChecksOfProject(proj).length) return 'check';
+  if (!proj.nets?.length) return 'plan';
+  if (openChecksOfProject(proj).length) return 'check';
   return 'ok';
 }
 
@@ -150,11 +153,11 @@ export function renderProjectsListView() {
   const nActive = all.filter((p) => !p.archived).length;
   const nArchived = all.length - nActive;
 
-  return `<div class="screen full"><div class="work">
+  return `<div class="screen full project-index"><div class="work">
     <div class="pagehead">
       <div class="ph-title">
+        <span class="stock-count">${nActive} active · ${nArchived} archived</span>
         <h1>Projects</h1>
-        <span class="sub">${nActive} active · ${nArchived} archived</span>
       </div>
       <div class="ph-actions">
         ${guest ? '' : `<a class="btn${nActive ? ' quiet' : ' ink'}" href="${appHref('/start')}">Start here</a>`}
@@ -202,6 +205,7 @@ export function renderProjectsListView() {
                 const mcuItem = mcuRef ? resolveProjectItem(p, mcuRef) : null;
                 const checkCls = st === 'danger' ? 'err' : open.length ? 'warn' : 'ok';
                 return `<article class="pcard st-${st} ${p.archived ? 'arch' : ''}">
+                  ${projectParts(p, true)}
                   <div class="pcard-top">
                     ${statusBadge(st)}
                     <div class="pcard-badges">
@@ -212,7 +216,7 @@ export function renderProjectsListView() {
                   <div class="pcard-head">
                     <h2><a href="${projUrl}">${esc(p.name)}</a></h2>
                     ${p.aliases?.length ? `<p class="project-aliases">${esc(p.aliases.join(' · '))}</p>` : ''}
-                    ${p.description ? `<p class="pcard-desc">${esc(p.description)}</p>` : ''}
+                    ${p.purpose || p.description ? `<p class="pcard-desc">${esc(p.purpose || p.description)}</p>` : ''}
                   </div>
                   ${(p.tags || []).length ? `<div class="chips">${tagsReadonlyHtml(p)}</div>` : ''}
                   <div class="pcard-stats">
@@ -227,7 +231,7 @@ export function renderProjectsListView() {
                     </span>
                     <span class="pcard-stat ${checkCls}">
                       <span>Checks</span>
-                      <b>${open.length ? `${open.length} open` : 'Clear'}</b>
+                      <b>${open.length} open</b>
                     </span>
                   </div>
                   <div class="pcard-foot">
@@ -289,7 +293,9 @@ function layoutProject(proj, { showGnd = true } = {}) {
   const nets = {};
   const HEAD_H = 42;
   const PIN_STEP = 19;
-  const GAP = 18;
+  // Allow for roughly 3:1 shrinkage on a phone. Cap total whitespace so
+  // large projects do not shrink their labels to make room for the gaps.
+  const GAP = Math.max(18, Math.min(60, 180 / Math.max(1, periph.length - 1)));
   const TOP = 70;
   const PWR_X = 48;
   const PWR_W = 196;
@@ -1570,10 +1576,13 @@ export function renderProjectInspector(proj) {
           x.retailer || (x.src && x.src.retailer) || 'store'
         )}`;
 
+    const model = modelButton(x.src, !x.owned, x.ref, true);
     return `${inspHead(esc(x.fullName), esc(sub))}
     <div class="insp-body"><div class="insp-in">
-      <div class="sec">${x.src ? phPart(x.src, 'photo', Boolean(x.src.image_path), true) : ph(glyphOfItem(x), 'photo')}</div>
-      ${modelButton(x.src, !x.owned, x.ref)}
+      <div class="part-hero">
+        ${x.src?.image_path || !model ? (x.src ? phPart(x.src, 'photo', Boolean(x.src.image_path), true) : ph(glyphOfItem(x), 'photo')) : ''}
+        ${model}
+      </div>
       ${sampleTests(x.src)}
       ${x.project_notes ? `<div class="sec"><span class="k">in this project</span><p>${esc(x.project_notes)}</p></div>` : ''}
       ${!x.owned && (x.why_needed || (x.src && x.src.why_needed)) ? `<div class="sec"><span class="k">why buy it</span><p>${esc(x.why_needed || x.src.why_needed)}</p></div>` : ''}
@@ -1711,7 +1720,7 @@ export function renderProjectDetailView(pid) {
   }
 
   const hasNets = (proj.nets || []).length > 0;
-  const def = hasNets ? 'map' : 'list';
+  const def = 'desk';
   let v = state.projView[pid] || def;
   if (v === 'focus') {
     v = 'map';
@@ -1724,13 +1733,14 @@ export function renderProjectDetailView(pid) {
   const mapMode = state.mapMode[pid] || (isPhone() ? 'one-part' : 'diagram');
   const ws = warningsOfProject(proj);
   const checks = ws.filter((w) => w.sev !== 'ok');
-  const doneN = checks.filter((w) => w.src === 'assistant' && w.is_done).length;
+  const open = checks.filter(w => !(w.src === 'assistant' && w.is_done));
   const items = proj.items || [];
   const ownedCount = proj.readiness?.owned_count ?? 0;
   const { done: wiredDone, total: wiredTotal } = wiredProgressOfProject(proj);
 
   const tabs = [
-    ['map', 'Map', ''],
+    ['desk', 'Overview', ''],
+    ['map', 'Wiring', ''],
     ['build', 'Build', hasNets && wiredDone > 0 ? `${wiredDone}/${wiredTotal}` : ''],
     ['list', 'Parts', ''],
     ['code', 'Code', ''],
@@ -1738,7 +1748,9 @@ export function renderProjectDetailView(pid) {
   ];
 
   let body = '';
-  if (v === 'map') {
+  if (v === 'desk') {
+    body = projectDesk(proj, nextStepOfProject(proj), open);
+  } else if (v === 'map') {
     if (hasNets) {
       const modeSwitch = `<div class="map-bar">
         <div class="tabs" role="group" aria-label="Map view">
@@ -1845,7 +1857,7 @@ export function renderProjectDetailView(pid) {
   );
   const fullWidthTab = v === 'build';
 
-  return `<div class="screen${fullWidthTab ? ' full' : ''}">
+  return `<div class="screen workspace${v === 'desk' ? ' overview' : ''}${fullWidthTab ? ' full' : ''}">
     <div class="work">
       <div class="projhead">
         <a class="eback pback" href="${appHref('/projects')}">← Projects</a>
@@ -1868,15 +1880,13 @@ export function renderProjectDetailView(pid) {
                 </div>`
           }
         </div>
-        ${proj.description ? `<p class="desc">${esc(proj.description)}</p>` : ''}
+        ${proj.purpose && v === 'desk' ? `<p class="purpose">${esc(proj.purpose)}</p>` : ''}
+        ${v === 'desk' && proj.description && proj.description !== proj.purpose ? `<p class="desc">${esc(proj.description)}</p>` : ''}
         <div class="row2">
-          <div class="chips">${tagsReadonlyHtml(proj)}</div>
-          <span style="flex:1"></span>
+          ${proj.tags?.length ? `<div class="chips">${tagsReadonlyHtml(proj)}</div>` : ''}
           <div class="stat">
             <div><span class="k">owned</span><b class="num">${ownedCount}/${proj.readiness?.total_count ?? items.length}</b></div>
-            <div><span class="k">checks</span><b class="num">${doneN}/${checks.length}</b><span class="meter"><i style="width:${
-    checks.length ? (doneN / checks.length) * 100 : 100
-  }%"></i></span></div>
+            <div><span class="k">Open checks</span><b class="num">${open.length}</b></div>
           </div>
         </div>
         ${proj.power_budgets?.length ? `<details class="power-budget">
@@ -1904,6 +1914,8 @@ export function renderProjectDetailView(pid) {
           .join('')}
       </div>
 
+      ${v !== 'desk' && v !== 'build' && open.length > 0 ? `<button class="project-alert" type="button" ${v === 'code' ? 'data-view="desk"' : `data-sel="warn:${esc(open[0].id)}"`}>
+        <b>Keep power off</b><span>${open.length} open check${open.length === 1 ? '' : 's'} · Review first →</span></button>` : ''}
       ${body}
     </div>
     ${

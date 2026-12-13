@@ -136,7 +136,8 @@ export const state = {
   menu: null,         // open dropdown menu id
   ptab: 'active',     // 'active' | 'archived'
   tagf: null,         // active tag filter on Projects list
-  projView: {},       // { [projectId]: 'map' | 'build' | 'list' | 'code' | 'notes' }
+  traceSelection: new Map(), // Project ID to the last wire and section viewed here.
+  projView: {},       // { [projectId]: 'desk' | 'map' | 'build' | 'list' | 'code' | 'notes' }
   mapMode: {},        // { [projectId]: 'diagram' | 'one-part' }
   showGnd: true,      // toggle Ground (GND) lines on the Wiring Map
   buildMode: {},      // { [projectId]: { phase, netId, mapOpen, pinoutOpen, autoWired, prepDone, checksDone, powerDone } }

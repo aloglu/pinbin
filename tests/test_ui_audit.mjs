@@ -6,7 +6,7 @@
 //
 // A finding that is accepted on purpose goes into tests/ui_audit_known.json with a reason.
 import { withBuildSample } from './build_sample.mjs';
-import { selectBuildWire, selectModelWire, sharedBuild, sharedButton } from './wire_models.mjs';
+import { traceModelWire, selectBuildWire, selectModelWire, sharedBuild, sharedButton } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,6 +63,10 @@ async function main() {
     ['projects', '/projects'],
     ['new project', '/projects/new'],
     ['project', P],
+    ['project sample', `/projects/${modelProject.slug}`],
+    ['project trace', P, traceModelWire],
+    ['project part', P, `document.querySelector('.desk-parts button').click()`],
+    ['project wire', P, `document.querySelector('.trace-output [data-sel]').click()`],
     ['project power estimates', `${P}/map`, openPowerPanel],
     ['wire pin locations', `${P}/map`, selectModelWire],
     ['wire pin detail', `${P}/map`, selectModelWire + `document.querySelector('[data-wire-pin="D8"]').click();`],

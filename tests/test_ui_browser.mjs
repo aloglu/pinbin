@@ -6,7 +6,7 @@
 //   PINBIN_TEST_URL=http://127.0.0.1:8080 node tests/test_ui_browser.mjs
 
 import { withBuildSample } from './build_sample.mjs';
-import { selectBuildWire, selectModelWire, sharedBuild, sharedButton } from './wire_models.mjs';
+import { traceModelWire, selectBuildWire, selectModelWire, sharedBuild, sharedButton } from './wire_models.mjs';
 import { openPowerPanel } from './power_panel.mjs';
 import assert from 'node:assert/strict';
 
@@ -401,6 +401,42 @@ async function runProfileSuite(cdp, profile, errors) {
   `);
   assert.ok(projectHref, `[${profile.name}] Expected at least one seeded project card on /projects`);
 
+  await openRoute(cdp, projectHref, 'project-trace select');
+  assert.ok(await cdp.evaluate(`
+    const picker = document.querySelector('.trace-toolbar select');
+    const before = picker.value;
+    document.querySelector('[data-cycle="1"]').click();
+    const changed = before !== picker.value;
+    document.querySelector('[data-cycle="-1"]').click();
+    return changed && picker.value === before && document.querySelectorAll('.trace-end').length === 2 &&
+      document.querySelectorAll('.desk-parts button').length === 4 && document.querySelector('.desk-parts').textContent.includes('To buy') && !!document.querySelector('.desk-start h2');
+  `), profile.name + ' explore saved wires and parts');
+  await assertNoHorizontalOverflow(cdp, profile.name + '/overview');
+  assert.ok(await cdp.evaluate(`
+    const script = document.querySelector('script[type="module"][src*="/js/main.js"]');
+    const {render} = await import(script.src);
+    document.querySelector('[data-cycle="1"]').click();
+    const picked = document.querySelector('.trace-toolbar select').value;
+    render();
+    await Promise.resolve();
+    return document.querySelector('.trace-toolbar select').value === picked &&
+      !!document.querySelector('.desk-checks button') &&
+      !document.querySelector('.trace-output input[data-wire-check]');
+  `), profile.name + ' keep the selected wire after a refresh without changing progress');
+  await cdp.evaluate(traceModelWire + 'return true;');
+  await cdp.waitFor("document.querySelector('.trace-output .jumper-stage canvas')", 'saved pair illustration');
+  assert.ok(await cdp.evaluate(`
+    const trace = document.querySelector('.trace-output');
+    trace.querySelector('[data-jumper-view="2"]').click();
+    return trace.querySelector('[data-jumper-view="2"]').getAttribute('aria-pressed') === 'true' &&
+      trace.innerText.includes('D8') && trace.innerText.includes('SCL') && !!trace.querySelector('.jumper-choice');
+  `), profile.name + ' overview shares the jumper view');
+  await cdp.evaluate("document.querySelector('.desk-parts [data-sel=\"node:U1\"]').click();return true;");
+  await cdp.waitFor("document.querySelector('.overview .insp.open [data-part-model]')", 'inspect part from overview');
+  await cdp.evaluate("document.querySelector('.overview .insp .close').click();document.querySelector('.cattabs [data-view=map]').click();return true;");
+  await cdp.waitFor("document.querySelector('.project-alert')", 'open checks by wiring');
+  await cdp.evaluate("document.querySelector('.cattabs [data-view=desk]').click();return true;");
+  await cdp.waitFor("document.querySelector('project-trace')", 'return to overview');
   await openRoute(cdp, projectHref.replace(/\/+$/, '') + '/map', '#map');
   await cdp.evaluate(selectModelWire + 'return true;');
   await cdp.waitFor("document.querySelectorAll('.wire-stop canvas').length === 2", 'wire previews');
@@ -588,7 +624,7 @@ async function runProfileSuite(cdp, profile, errors) {
   assert.ok(afterStep.simCur, `[${profile.name}] Simulator Step should highlight current line in gutter`);
   assert.equal(afterStep.afterResetExplain, '', `[${profile.name}] Simulator Reset should clear learning bar`);
 
-  // 4b. Project tabs (5 tabs), Map Full map / One part switch, and Map Export menu
+  // 4b. Project tabs (6 tabs), Map Full map / One part switch, and Map Export menu
   const mapPath = `${projectHref.replace(/\/+$/, '')}/map`;
   await openRoute(cdp, mapPath, '#mapwrap');
   assert.ok(await cdp.evaluate(`
@@ -598,6 +634,8 @@ async function runProfileSuite(cdp, profile, errors) {
   if (profile.touch) {
     // A tap 8 px below a small map part still selects it (data-hit-slop in views/projects.js, main.js).
     const tap = await cdp.evaluate(`
+      // On a short screen the project title and checks can push the map below the fold.
+      document.querySelector('#mapwrap').scrollIntoView({block:'center'});
       let node = null, x = 0, y = 0, hit = null;
       for (const n of document.querySelectorAll('#mapwrap svg g.node[data-hit-slop]')) {
         const r = n.getBoundingClientRect();
@@ -655,8 +693,8 @@ async function runProfileSuite(cdp, profile, errors) {
   `);
   assert.deepEqual(
     tabAndSwitchCheck.tabs,
-    ['map', 'build', 'list', 'code', 'notes'],
-    `[${profile.name}] Project tabs should be Map, Build, Parts, Code, Notes`
+    ['desk', 'map', 'build', 'list', 'code', 'notes'],
+    `[${profile.name}] Project tabs should be Overview, Wiring, Build, Parts, Code, Notes`
   );
   if (tabAndSwitchCheck.hasSwitch) {
     assert.equal(tabAndSwitchCheck.byPartLabel, 'By part', `[${profile.name}] Map switch should be labeled "By part"`);

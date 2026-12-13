@@ -4,14 +4,14 @@ import { createScene } from './scene.js';
 import { boardContacts, modelContact, modelFor } from './catalog.js';
 
 // Only draw matched samples. A preview has no selected pin or electrical meaning.
-export function modelPreview(item) {
+export function modelPreview(item, shopping = false) {
   return modelFor(item)
-    ? `<part-preview data-id="${esc(item.id)}" aria-hidden="true"></part-preview>`
+    ? `<part-preview data-id="${esc(item.id)}"${shopping ? ' data-shop' : ''} aria-hidden="true"></part-preview>`
     : '';
 }
 
 export function paintModelPreview(element) {
-  const item = partById(element.dataset.id);
+  const item = (element.hasAttribute('data-shop') ? shoppingById : partById)(element.dataset.id);
   const model = modelFor(item);
   if (!model) return;
   const labels = model.family === 'board' ? boardContacts(model, [item]) : null;
@@ -26,7 +26,7 @@ export function modelButton(item, shopping = false, ref = '', preview = false) {
   const label = model.family === 'button' ? 'View sample button' : 'View 3D model';
   return `<button class="btn part-model-open" type="button" aria-haspopup="dialog"
     data-part-model="${esc(item.id)}" data-source="${shopping ? 'shop' : 'part'}" data-ref="${esc(ref)}">
-    ${preview ? modelPreview(item) : ''}
+    ${preview ? modelPreview(item, shopping) : ''}
     ${sv('<path d="M12 2 21 7V17L12 22 3 17V7Z M3 7 12 12 21 7 M12 12V22"/>')}${label}</button>`;
 }
 

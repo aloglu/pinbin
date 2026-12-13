@@ -45,3 +45,12 @@ export const sharedButton = sampleParts + `
   project.nets.find(n=>n.kind==='gnd').conns=[['U1','GND'],['D1','GND'],['BTN1','2']];
   document.querySelector('[data-build-phase$="|ground"]').click();
 `;
+
+export const traceModelWire = sampleParts + `
+  const {render} = await import(script.src);
+  render();
+  await Promise.resolve();
+  const select = document.querySelector('.trace-toolbar select');
+  select.value = 'Clock';
+  select.dispatchEvent(new Event('change'));
+`;
