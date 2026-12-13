@@ -336,6 +336,20 @@ async function runProfileSuite(cdp, profile, errors) {
 
   // 3. Projects card grid
   await openRoute(cdp, '/projects', '.plist, .empty');
+  // This is a return visit. Check both the tab change and its coverage after navigation.
+  assert.ok(await cdp.evaluate(`
+    document.querySelector('[data-ptab="archived"]').click();
+    const archived = document.querySelector('[data-ptab="archived"]').ariaPressed;
+    document.querySelector('[data-ptab="active"]').click();
+    return archived === 'true' && document.querySelector('[data-ptab="active"]').ariaPressed === 'true';
+  `), `${profile.name} switch project lists`);
+  const snapshot = await saveCoverage(cdp);
+  if (snapshot) {
+    const handler = snapshot.find(s => s.url.endsWith('/events/project-clicks.js'))
+      ?.functions.find(f => f.functionName === 'handleProjectClicks');
+    assert.ok(handler?.isBlockCoverage && handler.ranges.length > 1 && handler.ranges[0].count > 0,
+      'Expected block coverage for project clicks after navigation');
+  }
   await assertNoHorizontalOverflow(cdp, `${profile.name}/projects`);
   const projectHref = await cdp.evaluate(`
     const a = [...document.querySelectorAll('.pcard')].find(card => card.innerText.includes('Fixture project'))?.querySelector('a[href]');

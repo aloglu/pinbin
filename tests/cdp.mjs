@@ -13,6 +13,7 @@ export async function saveCoverage(cdp) {
   const mine = (result || []).filter((r) => r.url.startsWith(BASE_URL));
   fs.mkdirSync(COVERAGE_DIR, { recursive: true });
   fs.writeFileSync(path.join(COVERAGE_DIR, `browser-${process.pid}-${coverageSeq++}.json`), JSON.stringify({ base: BASE_URL, result: mine }));
+  return mine;
 }
 
 export const BASE_URL = (process.env.PINBIN_TEST_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
@@ -65,6 +66,8 @@ export async function launchBrowser() {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pinbin-cdp-'));
   const args = [
     '--headless=new',
+    // Chrome 158 can reuse compiled scripts without block counters after navigation.
+    ...(COVERAGE_DIR ? ['--js-flags=--no-compilation-cache'] : []),
     '--no-sandbox',
     '--disable-gpu',
     '--disable-dev-shm-usage',
