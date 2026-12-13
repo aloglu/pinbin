@@ -182,3 +182,26 @@ Use `list_projects` first if you need the ID. This tool works with read-only acc
   A project with no wiring can have no open questions. This tool does not
   approve power or change any checks.
 - Use `get_project_code` if you need the full program.
+
+### Find a project and resume work
+
+Call `list_projects` with `query` to match part of a name or alias.
+The search ignores case and includes archived projects. If several projects
+match, check the project ID with the owner before you write.
+Call `get_project_context` with the ID to see the plan and the history.
+
+Use these optional fields with `create_project` or `update_project`.
+
+- `aliases` lists other names for the project. Send the full list or clear it with `[]`.
+- `purpose` describes what the owner wants to achieve.
+- `current_state` describes what the owner has built and tested.
+- `next_steps` lists work that remains. Use an empty string to clear a text field.
+- `firmware_ref` points to a copy of the program on GitHub. Give the
+  `repository` as owner/repository, the `folder` inside it and the full
+  40-character commit ID in `revision`. Omit the folder for the root.
+  Replace the whole reference or send `null` to remove it.
+
+Omitted fields stay unchanged on update. Keep the original plan in the notes.
+Use the history for individual test reports. Pinbin builds `firmware_url`
+from the reference. It does not fetch files, check access or change the saved sketch.
+Ask which version is on the board if it matters.

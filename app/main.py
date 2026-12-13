@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from app.auth import CloudflareAccessMiddleware, is_allowed_guest_resource, render_guest_locked_html
 from app.backup import BackupError, create_backup_zip_bytes, restore_backup_zip_bytes
 from app.config import CATEGORIES, Settings, load_settings
+from app.project_profile import ProjectProfile
 from app.db import (
     set_source_check,
     GUEST_COOKIE_NAME,
@@ -225,7 +226,7 @@ class ProjectTeardownRequest(BaseModel):
     project: str = Field(..., min_length=1, max_length=200)
 
 
-class ProjectCreate(BaseModel):
+class ProjectCreate(ProjectProfile):
     name: str = Field(..., min_length=1, max_length=160)
     description: str = ""
     option: str = ""
@@ -234,7 +235,7 @@ class ProjectCreate(BaseModel):
     notes: str = ""
 
 
-class ProjectPatch(BaseModel):
+class ProjectPatch(ProjectProfile):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     description: str | None = None
     option: str | None = None

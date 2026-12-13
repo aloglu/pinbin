@@ -17,6 +17,7 @@ from typing import Any, Iterator
 from urllib.parse import urlparse
 
 from app.circuit import circuit_findings
+from app.project_profile import ProjectProfile
 from app.project_history import ProjectEvent
 from app.sample_tests import SampleTest, photo_id, sample_history
 from app.boards import normalize_board_facts
@@ -346,6 +347,7 @@ def init_db(settings: Settings) -> None:
                 "projects",
                 [
                     ("slug", "TEXT DEFAULT ''"),
+                    ("profile", "TEXT NOT NULL DEFAULT '{}'"),
                     ("history", "TEXT NOT NULL DEFAULT '[]'"),
                     ("option_label", "TEXT DEFAULT ''"),
                     ("tags", "TEXT DEFAULT '[]'"),
@@ -1509,6 +1511,7 @@ def _hydrate_project(
 ) -> dict[str, Any]:
     proj = _row_to_dict(proj_row)
     proj["history"] = json.loads(proj["history"])
+    proj.update(ProjectProfile.model_validate_json(proj.pop("profile")).view())
     pid = proj["id"]
     proj["slug"] = str(proj.get("slug") or "").strip() or pid
     proj["option"] = str(proj.get("option_label") or "").strip()
@@ -1792,8 +1795,8 @@ def create_project(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
             slug = _make_unique_project_slug(conn, name, exclude_id=proj_id)
             conn.execute(
                 """
-                INSERT INTO projects (id, slug, name, description, option_label, tags, status, notes, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO projects (id, slug, name, description, option_label, tags, status, notes, profile, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     proj_id,
@@ -1804,6 +1807,7 @@ def create_project(db_path: Path, data: dict[str, Any]) -> dict[str, Any]:
                     tags_json,
                     status,
                     str(data.get("notes") or "").strip(),
+                    ProjectProfile.model_validate(data).model_dump_json(),
                     now,
                     now,
                 ),
@@ -1835,9 +1839,13 @@ def update_project(db_path: Path, project_id: str, updates: dict[str, Any]) -> d
 
     with db_lock:
         with get_connection(db_path) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             existing = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             if not existing:
                 return None
+            if ProjectProfile.model_fields.keys() & updates.keys():
+                profile = {**json.loads(existing["profile"]), **updates}
+                filtered["profile"] = ProjectProfile.model_validate(profile).model_dump_json()
             old_name = str(existing["name"]).strip()
             if filtered:
                 if "name" in filtered and filtered["name"].lower() != old_name.lower():
