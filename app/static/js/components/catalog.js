@@ -13,6 +13,7 @@ export const models = [
   },
   {
     id: 'gc9a01', family: 'screen', title: 'GC9A01', tab: 'Display',
+    header: 'Adafruit_GC9A01A.h',
     source: 'Seven-pin module photo · front view',
     note: 'This example has the pins at the bottom. Other screens can use a different order. The clock uses the time on this device.',
     contacts: [
@@ -64,4 +65,29 @@ export function position(model, i, back = false) {
 
 export function stripLabel(model, index) {
   return model.banks[Math.floor(index / model.columns)] + ' ' + (index % model.columns + 1);
+}
+
+// A match offers a visual reference only. It never supplies facts to a project.
+export function modelFor(item) {
+  const f = item?.electrical_facts;
+  if (!f) return null;
+  const pins = Array.isArray(f.pins) ? f.pins.map(p => p?.label) : [];
+  const matches = models.filter(m => {
+    switch (m.family) {
+      case 'board':
+        return f.kind === 'mcu' && f.arduino_board === m.board;
+      case 'screen':
+        return f.kind === 'display' && f.arduino_header === m.header &&
+          pins.length === m.contacts.length && m.contacts.every(([label], i) => pins[i] === label);
+      case 'breadboard':
+        return f.kind === 'breadboard' && f.bb_rows === m.columns;
+      case 'button':
+        // Two logical contacts do not establish the four physical leg positions.
+        return f.kind === 'button' && pins.length === 2 && pins[0] === '1' && pins[1] === '2' &&
+          /\btactile\b/i.test(item.name) && /\bnormally open\b/i.test(item.subtitle);
+      default:
+        return false;
+    }
+  });
+  return matches.length === 1 ? matches[0] : null;
 }

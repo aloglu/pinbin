@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { models, boardContacts, position, stripLabel } from '../app/static/js/components/catalog.js';
+import { modelFor, models, boardContacts, position, stripLabel } from '../app/static/js/components/catalog.js';
 
 assert.equal(new Set(models.map(m => m.id)).size, models.length);
 const board = models.find(m => m.id === 'xiao');
@@ -30,3 +30,24 @@ assert.equal(stripLabel(breadboard, 30), 'F–J 1');
 // Header order from the front photo with the pins below the display.
 assert.deepEqual(models.find(m => m.id === 'gc9a01').contacts.map(c => c[0]),
   ['RST', 'CS', 'DC', 'SDA', 'SCL', 'GND', 'VCC']);
+
+// Changing a display's header order or using a related board must not select the same drawing.
+const match = (facts, extra = {}) => modelFor({ ...extra, electrical_facts: facts })?.id;
+assert.equal(modelFor(null), null);
+assert.equal(match({}, {name: 'XIAO ESP32S3'}), undefined);
+assert.equal(match({kind: 'mcu', arduino_board: 'XIAO_ESP32S3'}), 'xiao');
+assert.equal(match({kind: 'mcu', arduino_board: 'XIAO_ESP32C3'}), undefined);
+const screen = {
+  kind: 'display', arduino_header: 'Adafruit_GC9A01A.h',
+  pins: ['RST', 'CS', 'DC', 'SDA', 'SCL', 'GND', 'VCC'].map(label => ({label})),
+};
+assert.equal(match(screen), 'gc9a01');
+assert.equal(match({...screen, arduino_header: ''}), undefined);
+assert.equal(match({...screen, pins: [...screen.pins].reverse()}), undefined);
+assert.equal(match({...screen, pins: [...screen.pins, null]}), undefined);
+assert.equal(match({kind: 'breadboard', bb_rows: 30}), 'half');
+assert.equal(match({kind: 'breadboard', bb_rows: 17}), undefined);
+const button = {kind: 'button', pins: [{label:'1'}, {label:'2'}]};
+assert.equal(match(button), undefined);
+assert.equal(match(button, {name:'Tactile switch', subtitle:'Normally open'}), 'sx27');
+assert.equal(match(button, {name:'Tactile switch', subtitle:'Normally closed'}), undefined);
