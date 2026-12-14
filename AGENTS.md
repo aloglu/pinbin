@@ -2,6 +2,22 @@
 
 These rules apply specifically to the Pinbin project.
 
+## Project handoff
+
+Start with [Where to resume](PROGRESS.md#where-to-resume) and the [redesign brief](docs/design/README.md). Check the current approval status before acting. Answer questions as questions. Only take actions the owner explicitly requests. Verify claims and explain the main trade-offs. Wait for explicit design approval and separate permission to implement, commit, push, or deploy.
+
+Update the brief when a lasting design decision changes. For part photos, models, or AI integration, also read the [modeling plan](docs/modeling.md). Keep the progress file current at each milestone. Record demos, approvals, and production changes separately.
+
+## Design principles for every Pinbin screen
+
+- **Be consistent.** The same control, state, or action should look and behave the same throughout Pinbin. Exceptions should be extremely rare. Explain the specific user need and why the established pattern cannot meet it before proposing an exception.
+- **Make consequences clear at a glance.** Before a tap or click, the user should be able to tell what is interactive and what will happen. This applies to opening a detail, changing a setting, saving data, and destructive actions. Check without hover.
+- **Design the whole hierarchy.** Give the most important content and actions the most emphasis. Compare navigation, buttons, switches, fields, links, headings, supporting text, and results together. A secondary control must not overpower the main choice it supports.
+- **Keep essentials visible and details easy to find.** Make good use of space at each screen size. Show current choices and provide clear access to details. Avoid nested controls for simple choices. Use a divider only where it clarifies a boundary that spacing and alignment leave unclear.
+- **Make the workshop enjoyable to use.** Use Folio's physical details, models, and interaction feedback to make the task easier to understand and satisfying to perform. Keep the task central.
+
+Review complete desktop and phone layouts against these principles. Compare the same interactions across screens, including active, expanded, and selected states.
+
 ## Target User
 
 - **Design for a complete electronics novice:** The user (including the owner of Pinbin) has no prior background in electronics, wiring, soldering, or hardware safety.

@@ -47,7 +47,7 @@ Inventory, shopping, projects, and a learning library are useful areas of work. 
 - Let a learner explore a concept and return to the same step. An experienced owner can skip the explanation.
 - Keep the guide usable on a phone beside the build. Support touch and keyboard use. Pair color with text or shape.
 
-**The design is open.** The [earlier prototype](design/NOTES.md) documents one solution. Reconsider its layout, navigation, visual language, and interaction patterns.
+**Folio is the approved visual identity.** Follow the [redesign brief](design/README.md) and [current decisions](../PROGRESS.md). Layout, navigation, and workflows remain open for design review. The [earlier prototype notes](design/NOTES.md) are historical.
 Keep what helps in a real task. Compare alternatives with the same beginner tasks on phone and desktop before choosing a direction.
 Avoid a full rewrite just to change the presentation. Preserve owner data, accessible workflows, and safety protections across a redesign.
 

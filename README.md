@@ -2,6 +2,8 @@
 
 Pinbin is a self-hosted web app for tracking your electronics parts, projects, and shopping lists. It runs on your own computer or server, stores everything in one local folder, and works well on both desktop and mobile.
 
+For redesign work, start with the [current progress and decisions](PROGRESS.md) and [design brief](docs/design/README.md). The demos are proposals. The features below describe the existing app.
+
 ## What You Can Do
 
 - **Inventory:** Track parts with photos, quantities, bin labels, voltage tags, care notes, and pinouts.
