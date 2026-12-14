@@ -1,6 +1,6 @@
 # Pinbin against the product vision
 
-Review date 2026-12-13. Code baseline `abf90f2`. See the [product vision](vision.md).
+Review date 2026-12-13. Code baseline `abf90f2`. This is a historical review. See the [current project direction](../AGENTS.md).
 
 **Start with the handover between the agent and the workbench.** A new agent can find the parts and the saved plan. It cannot reliably tell which version ran on the bench or which checks still apply. More screens would make that gap harder to see.
 

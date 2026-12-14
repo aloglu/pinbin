@@ -1,8 +1,8 @@
 # Pinbin
 
-Pinbin is a self-hosted web app for tracking your electronics parts, projects, and shopping lists. It runs on your own computer or server, stores everything in one local folder, and works well on both desktop and mobile.
+**Pinbin is being rebuilt.** Start with [AGENTS.md](AGENTS.md) for the product vision, current decisions, demos, and next step. The rest of this page describes the existing app.
 
-For redesign work, start with the [current progress and decisions](PROGRESS.md) and [design brief](docs/design/README.md). The demos are proposals. The features below describe the existing app.
+Pinbin is a self-hosted web app for tracking your electronics parts, projects, and shopping lists. It runs on your own computer or server, stores everything in one local folder, and works well on both desktop and mobile.
 
 ## What You Can Do
 
@@ -76,7 +76,6 @@ mutmut results         # list the errors that no test found
 
 ## Guides
 
-- [Product vision and architecture](docs/vision.md) — How Pinbin, the owner, and AI agents can work together.
 - [Deploy with Docker and Cloudflare](docs/deploy.md) — Host Pinbin safely behind Cloudflare Tunnel and Cloudflare Access.
 - [Share Read-Only Access (Guest Pass)](docs/guest-pass.md) — Let someone browse your workbench without giving edit access.
 - [Connect an AI Assistant (MCP)](docs/mcp.md) — Let an AI tool search your parts, plan projects, and update lists.

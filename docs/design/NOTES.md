@@ -1,6 +1,6 @@
 # Pinbin redesign: notes for implementation
 
-These notes describe the earlier design. `prototype.html` is a self-contained example with sample data. The [product vision](../vision.md) leaves future layouts, navigation, styling, and interactions open. Use the preferences below as historical context when comparing designs.
+These notes describe the earlier design. `prototype.html` is a self-contained example with sample data. See the [current project direction](../../AGENTS.md) for the approved Folio identity. Use the preferences below as historical context when comparing designs.
 
 ## What the app is for
 - Inventory of electronics the owner has (the home screen).
