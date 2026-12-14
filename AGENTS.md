@@ -2,11 +2,13 @@
 
 ## Where to resume
 
-**2026-12-14 · Folio UI Kit + Inventory, Part Page & Settings approved.** We are building Pinbin from the ground up on `main`. Ignore the old/live Pinbin app's structure, backend, and frontend as design references; work strictly from the product vision, [docs/DESIGN.md](docs/DESIGN.md), and Folio identity while keeping MCP and verification/safety checks.
+**2026-12-14 · MCP-first workflow and read-only Inventory, Part Page and Settings approved. Projects list and project page approved. Wiring and Build Guide are next.** We are building Pinbin from the ground up on `main`. Ignore the old/live Pinbin app's structure, backend, and frontend as design references; work strictly from the product vision, [docs/DESIGN.md](docs/DESIGN.md), and Folio identity while keeping MCP and verification/safety checks.
 
-- **Approved:** Folio identity & plain `Pinbin` logo, [Folio UI Kit](docs/design/demos/folio-kit/Pinbin.html) ([phone](docs/design/demos/folio-kit/Mobile.html)), and [Inventory + Part Page + Settings](docs/design/demos/inventory-folio/Pinbin.html) ([phone](docs/design/demos/inventory-folio/Mobile.html)). Verified in Chromium at 320–1280px (Paper & Graphite) + `Mobile.html` frame-containment checks; not yet tested on a physical phone.
-- **Unapproved (rework under Folio UI Kit):** Projects (including Wiring & Build Guide), Shopping, and Library & Tools.
-- **Next step:** Rework **Projects (including Wiring & Build Guide)** using the approved Folio UI Kit grammar in [docs/DESIGN.md](docs/DESIGN.md). Do not treat demo approval as authorization to implement, commit, push, or deploy.
+- **Previously approved references:** Folio identity & plain `Pinbin` logo, [Folio UI Kit](docs/design/demos/folio-kit/Pinbin.html) ([phone](docs/design/demos/folio-kit/Mobile.html)), and [Inventory + Part Page + Settings](docs/design/demos/inventory-folio/Pinbin.html) ([phone](docs/design/demos/inventory-folio/Mobile.html)). Verified in Chromium at 320–1280px (Paper & Graphite) + `Mobile.html` frame-containment checks; not yet tested on a physical phone.
+- **Unapproved (rework under Folio UI Kit):** Wiring and Build Guide within Projects, Shopping, and Library & Tools.
+- **Approved for the rebuild:** [Read-only Inventory, Part Page and Settings](docs/design/demos/inventory-mcp/Pinbin.html) ([phone](docs/design/demos/inventory-mcp/Mobile.html)). Keep the approved originals for comparison. Their workshop editing controls are superseded. The approval covers the design only.
+- **Approved for the rebuild:** [Projects list and project page](docs/design/demos/projects-folio/Pinbin.html) ([phone](docs/design/demos/projects-folio/Mobile.html)). Includes Overview, Parts, Checks, Notes, the optional Model tab and the trip to a part and back. The list shows two key parts or a finished-product model. Next step stays in Overview. The 2D and 3D models are samples.
+- **Next review:** Rework Wiring and Build Guide together under the approved Projects design. Both remain unapproved. Keep the approved demos intact. Design approval does not authorize implementation, commits, pushes or deployment.
 
 **Before any UI or design work, read [docs/DESIGN.md](docs/DESIGN.md)** for the approved Folio UI Kit rules, design principles (including *No unnecessary descriptions*), required design review process, workspace decisions, photo/model workflow, and consequence/recovery rules.
 
@@ -25,12 +27,15 @@
 
 Pinbin is a personal electronics workshop for someone starting with no electronics experience. It connects the parts they own, the projects they build, and the knowledge they gain. Help the owner complete real tasks and understand what they are doing. Explain unfamiliar terms, physical actions, and risks in short, plain sentences. No quizzes, flashcards, or artificial assessments.
 
-The owner's chosen agent handles conversation, reasoning, research, troubleshooting, and creative suggestions. Pinbin keeps records, sources, history, interactive views, and repeatable checks. The Model Context Protocol (MCP) connects agents to those capabilities. Keep ordinary actions available without an agent. Avoid duplicating an agent's chat or research workflow in the app.
+The owner decides. Their chosen AI agent makes all workshop changes through the Model Context Protocol (MCP). Pinbin stores, checks and displays records. The app stays useful without an agent for inspection, navigation, learning and local display preferences. Workshop changes wait for an agent. Do not add a second editing workflow or a chat interface.
+
+Design MCP operations before implementing each workspace. Require a message and a stable reference for each change. Preserve earlier records when reverting. Protect against accidental deletion, duplicate submissions and conflicting edits. Test with different agents. See [the approved workflow](docs/DESIGN.md#mcp-first-workflow-approved) for review, evidence, authorization and recovery requirements. These are rebuild decisions. They do not establish that the current server implements them.
 
 Design the application around these goals. The old app sets no requirements for the rebuild. Reuse engineering where helpful, especially verification, MCP tools, safety checks, and drawing code. Protect the owner's workshop records. Kadran is one test case. Check the design with other projects, parts, and agents.
 
 ## Trust, Target User & Hardware Safety
 
+- **Verification:** Pinbin identifies affected records, marks prior checks stale and requires an agent review with evidence. The agent performs engineering analysis. Keep independent safeguards for critical, easily detected errors. Missing evidence, conflicts and failed safeguards must stay visible and block readiness. Owner authorization cannot clear a safety check.
 - **Trust and safety:** Separate documented facts, agent assumptions, owner observations, and physical test results. Keep the source, part version, sample, and test conditions with a claim. Preserve conflicting results. Make uncertainty visible. Apply general checks wherever possible. An unchecked condition cannot establish build readiness.
 - **Design for a complete electronics novice:** Never assume prior background in electronics, wiring, soldering, or hardware safety. Explain every physical action, pin label, electrical concept, and safety risk in clear Simplified Technical English (STE) inside the UI, exported guides, and MCP instructions.
 - **Always follow a safe physical build order:** Never tell a user to connect a battery or USB power first. Physical build guides must always follow this order:

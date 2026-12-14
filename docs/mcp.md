@@ -1,5 +1,7 @@
 # Connect an AI Assistant (MCP)
 
+This guide describes the existing server. The [approved rebuild workflow](DESIGN.md#mcp-first-workflow-approved) requires MCP for all workshop changes. Its review and recovery requirements are design decisions. Check current tool support before use.
+
 Pinbin includes an optional **MCP (Model Context Protocol)** endpoint at `/mcp`. MCP is a standard way for AI assistants (such as Claude, ChatGPT, or coding agents) to read and update your workbench tools directly.
 
 With MCP enabled, you can ask your assistant to:
