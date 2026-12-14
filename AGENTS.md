@@ -22,7 +22,8 @@ The 34 [archived demos](docs/design/demos/) opened in Chromium. They use snapsho
 - This file is the single source of project context. At each milestone, update the resume point, decisions, checks, limits, and next step here. Separate proposals, approvals, implementation, and deployment. Replace stale instructions. Git keeps the history. Do not start a parallel handoff file or branch.
 - Answer questions as questions. Only take actions the owner explicitly requests. Verify claims, explain the main trade-offs, and ask about gaps that would change the result. Do not ask the owner to repeat decisions recorded here.
 - Show a small, realistic, interactive demo before implementation. Inspect it on desktop and phone, in both themes. Check touch, keyboard, navigation, and return to the previous task. Explain any simulated behavior. Wait for explicit approval. Iterate as requested until the owner changes this process.
-- Approval of a design alone does not authorize implementation. Get explicit permission for implementation, commits, pushes, and deployment. A push to `main` normally [publishes a Docker image](.github/workflows/docker.yml). Once authorized, work in manageable batches and commit at meaningful checkpoints.
+- Approval of a design alone does not authorize implementation. Get explicit permission for implementation, commits, pushes, and deployment. Once authorized, work in manageable batches and commit at meaningful checkpoints.
+- Automatic Docker builds are paused. Pushes to `main`, version tags, and pull requests to `main` run tests only. A manual run of the [Docker workflow](.github/workflows/docker.yml) builds and publishes an image after tests pass. Get explicit permission before starting one.
 
 ## Product vision
 

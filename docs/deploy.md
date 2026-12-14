@@ -55,7 +55,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Every push to `main` builds a new image for both Intel/AMD (`linux/amd64`) and ARM/Raspberry Pi (`linux/arm64`).
+Automatic Docker builds are paused. Pushes to `main` and version tags run tests only. To publish a new image for Intel/AMD (`linux/amd64`) and ARM/Raspberry Pi (`linux/arm64`), manually run **Build and Push Docker Image** in GitHub Actions. The tests must pass first.
 
 ---
 

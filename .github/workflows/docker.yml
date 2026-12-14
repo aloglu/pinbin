@@ -42,8 +42,8 @@ jobs:
 
   build-and-push:
     needs: verify
-    # A pull request only runs the tests; the image is built and published after the merge.
-    if: github.event_name != 'pull_request'
+    # Keep automatic tests running. Only a manual run can publish an image.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
