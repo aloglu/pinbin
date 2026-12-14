@@ -4,7 +4,11 @@
 
 **2026-12-14 · Design review.** We are building Pinbin from the ground up on `main`. Folio is approved. The owner liked the inventory, full-page part view, projects, wiring, build guide, and shopping proposals. The Library is still in review. These are interactive demos. No production implementation or deployment of the redesign is approved.
 
-**When asked to continue**, revise the Library list, concept page, and tool page together. Start with the latest [desktop](docs/design/demos/library-hierarchy/Pinbin.html) and [phone](docs/design/demos/library-hierarchy/Mobile.html) demos. The owner preferred this hierarchy and navigation. These issues remain open.
+**Design feedback applies across Pinbin.** The Library demo prompted the feedback. The owner questioned how we judge design quality throughout the app. Review every proposal for consistent controls, clear hierarchy, intuitive actions, efficient use of space, and unnecessary visual noise. This includes earlier proposals the owner liked.
+
+**Library review.** The owner said the navigation felt better and described the revised hierarchy as “much, much better” compared with the previous proposal. The hierarchy remains unapproved.
+
+**When asked to continue**, revise the Library list, concept page, and tool page together. Start with the latest [desktop](docs/design/demos/library-hierarchy/Pinbin.html) and [phone](docs/design/demos/library-hierarchy/Mobile.html) demos. Reassess the hierarchy across all three screens, including these open issues.
 
 - Keep search open on desktop. On phones, put a search icon on the title row. Tap to expand and focus the field for typing.
 - Use the same red active indicator for main navigation and section tabs. Keep Filter secondary to Concepts and Tools. Make sorting directly accessible without opening Filter.
@@ -14,6 +18,7 @@ The 34 [archived demos](docs/design/demos/) opened in Chromium. They use snapsho
 
 ## How to work with the owner
 
+- Record what improved, what concerns remain, and what the owner explicitly approved. A favorable comparison with an earlier proposal does not establish approval.
 - This file is the single source of project context. At each milestone, update the resume point, decisions, checks, limits, and next step here. Separate proposals, approvals, implementation, and deployment. Replace stale instructions. Git keeps the history. Do not start a parallel handoff file or branch.
 - Answer questions as questions. Only take actions the owner explicitly requests. Verify claims, explain the main trade-offs, and ask about gaps that would change the result. Do not ask the owner to repeat decisions recorded here.
 - Show a small, realistic, interactive demo before implementation. Inspect it on desktop and phone, in both themes. Check touch, keyboard, navigation, and return to the previous task. Explain any simulated behavior. Wait for explicit approval. Iterate as requested until the owner changes this process.
@@ -43,7 +48,7 @@ The owner is open to changes in structure, workflows, and layout. The production
 - **Keep essentials visible and details easy to find.** Make good use of space at each screen size. Show current choices and provide clear access to details. Avoid nested controls for simple choices. Use a divider only where it clarifies a boundary that spacing and alignment leave unclear.
 - **Make the workshop enjoyable to use.** Use Folio's physical details, models, and interaction feedback to make the task easier to understand and satisfying to perform. Keep the task central.
 
-Review complete desktop and phone layouts against these principles. Compare the same interactions across screens, including active, expanded, and selected states.
+Apply these principles from the first proposal through implementation. Before implementing any screen, reassess the complete desktop and phone layouts, even if the owner liked an earlier demo. Compare the same interactions across workspaces, including active, expanded, and selected states.
 
 - **Navigation.** The current direction has Inventory, Projects, Shopping, and Library. Inside Library, Concepts and Tools share a searchable list pattern. Open each destination on its own page. Provide a clear way back and preserve the list state. Use the same red active indicator on primary and secondary tabs.
 - **Controls.** Use a right arrow for a destination, a chevron for expansion, and a plus for adding something. Distinguish external links and underline inline links. Give actions and inputs visible boundaries. Reserve graphite for primary buttons, grey for secondary buttons, and red for destructive buttons. Pair color with a label or shape.
