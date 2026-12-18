@@ -82,13 +82,13 @@ export async function launchBrowser() {
   const wsUrl = await new Promise((resolve, reject) => {
     let stderr = '';
     const timer = setTimeout(() => {
+      try { proc.kill('SIGKILL'); } catch {}
       reject(new Error(`Timed out waiting for Chromium DevTools URL. stderr:\n${stderr}`));
-    }, 15000);
+    }, 45000);
 
     const onData = (chunk) => {
-      const s = chunk.toString();
-      stderr += s;
-      const m = s.match(/DevTools listening on (ws:\/\/\S+)/);
+      stderr += chunk.toString();
+      const m = stderr.match(/DevTools listening on (ws:\/\/\S+)/);
       if (m) {
         clearTimeout(timer);
         resolve(m[1]);
