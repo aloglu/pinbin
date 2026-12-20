@@ -20,6 +20,112 @@ The owner decides. The chosen agent uses the Model Context Protocol (MCP) to cha
 
 This reduces manual entry and avoids duplicating complex engineering analysis. It requires dependable MCP tools and ongoing tests. A capable agent can still be wrong. Pinbin cannot inspect the physical build or guarantee safety.
 
+#### Automatic current checks
+
+**Approved scope · 2026-12-20.** Pinbin must automatically check every source that can supply current. Apply the same rule to every plan and reported build, including direct connections with no controller. A correct voltage alone cannot establish that the supply is sufficient. Keep the separate voltage and short circuit checks.
+
+1. Trace each load back to every possible source using the recorded connections. Check each output, shared upstream limit and intermediate device with a current limit. Include adapters, USB ports, power banks, batteries, solar supplies, controller outputs, regulators and converters. Use the same rule for new source types. An unknown source or path requires a visible check.
+2. Use the exact part version, output contact, power mode and operating conditions. Compare current in the same units. Keep continuous limits separate from peaks and their allowed durations. Use the applicable USB power agreement, battery discharge limit and available solar output under the stated conditions. Never substitute a generic USB limit, stored battery capacity or typical consumption for a required rating.
+3. Add loads that can run together, including the board itself where applicable. Count each physical load once per shared path, even if several wires reach it. Check separate supplies and alternative modes separately. Check common limits across ports. Never add parallel source ratings without verified sharing and protection. Check startup, charging, fallback and firmware settings that can change demand.
+4. Check both sides of each converter. Use supported input demand or derive it from the documented conversion behavior and losses. For a switching converter with efficiency covering all losses, input current equals output power divided by input voltage and efficiency. Use the relevant worst operating point. Check converter output limits independently. Leave unsupported conversions pending.
+5. **Failed** means a supported demand exceeds an applicable limit. Keep a known overload visible even if other loads are unknown. **Pending** means the evidence cannot establish adequacy or a violation. Identify missing ratings, conflicting data, unverified assumptions and untraced paths. Never count unknown demand as zero. **Passed** requires evidence covering that path and mode. Retain existing near-limit warnings. Any missing, failed, pending or stale mandatory check blocks readiness and affected instructions.
+
+Use the existing typed properties, evidence links and check inputs. Pinbin calculates the result independently of the agent. Show the source, path, mode, contributors, demand, limit and missing evidence in Checks and the MCP verification result. Keep calculated and measured values distinct. Recheck affected paths when a part, quantity, connection, source, operating condition, firmware limit or supporting record changes. Preserve prior results. No new MCP operation.
+
+**Acceptance.** Run the [offline cases](design/mcp-v1/current.test.cjs) against the service when implemented. Also test real connection tracing, shared returns, duplicate wires, partial reports, conflicting evidence, peak duration, changes to firmware and recovery after a source replacement. The offline arithmetic and message checks cannot establish live enforcement. Engineering references include [TI on converter input and output limits](https://www.ti.com/lit/an/slva372d/slva372d.pdf) and [Analog Devices on load sharing](https://www.analog.com/en/resources/technical-articles/hot-swap-controller-enables-standard-power-supplies-to-share-load.html).
+
+#### Workshop safety audit
+
+**20 December 2026 · Findings for review.** Scope is the whole workshop. The findings below describe the existing code at `d62f207`. The rebuild has no running service. These are audit results and recommendations, not new approvals.
+
+**Main finding.** The wiring audit, program checker and build guide can disagree about the same circuit. The [approved readiness rule](#current-readiness) already requires a fresh decision for the exact revision. That rule cannot catch a hazard if Pinbin never determines that the check applies. The [current checks](#automatic-current-checks) address supply capacity. They do not establish protection, correct polarity, safe temperatures or safe program behavior.
+
+**Method.** Compared server rules, the agent interface, part data, program analysis, browser rules, guide, export and rebuild requirements. Ran 19 fictional circuit cases through the Python wiring audit and JavaScript guide and Markdown export functions. Used controlled source records to separate wiring failures from unrelated missing evidence. Repeated six cases through the existing MCP interface in a temporary workshop and read them back. No live records, devices or electrical measurements. A missing stop below means the guide generated the next steps. It does not imply anyone followed them.
+
+##### Highest priority findings
+
+| Reproduced condition | Result | Proposed acceptance test |
+|---|---|---|
+| An unprotected lithium battery powered a load. An unused charger marked protected was then added to the parts list. No wire changed. | The protection error disappeared in both the [agent audit](../../app/mcp.py#L2026) and [browser checks](../../app/static/js/rules.js#L628). The guide and export lost their stop. After MCP save and readback the status changed from issues found to unverified. Other warnings remained. | The disconnected charger must have no effect. Trace the actual charge and discharge paths through each protection device, including returns. Test missing, bypassed and correctly wired protection separately. |
+| A program changed a button pin from input to output. | The [program checker](../../app/project_code.py#L534) reported danger. The wiring result stayed OK. The [build progress check](../../app/static/js/views/project-build.js#L177) retained both confirmations after this program change. Changing a pin cleared both. The [guide](../../app/static/js/build-guide.js#L692) and [export](../../app/static/js/build-export.js#L146) still provided upload steps. | The same unresolved danger must block dependent power and upload instructions in every view, agent response and new export. Changing the program must invalidate earlier clearance. |
+| A relay was tagged as connected to wall power. The safety topic was missing, then supplied as an OK label with no evidence. | The agent audit changed from unverified to OK. A [wall power warning](../../app/static/js/build-guide.js#L432) remained in the guide, but neither version stopped the power step. A separate relay test produced an agent warning about a coil driven directly by a pin, with no guide stop. | A topic label proves no safety condition. Separate sealed adapter use from exposed wall wiring. Withhold hazardous instructions. Require evidence for each affected device and output stage. |
+| A switch linked the board supply to ground when closed. A direct short was the control case. | The [circuit checker](../../app/circuit.py#L25) caught the direct short. It did not report the switched short. The guide stopped for other missing data in this case. | Evaluate reachable switch, button and relay states for every supply. An unknown contact map stays pending. A confirmed short in any reachable state fails that state. |
+| Parts carried both heat and high-current warnings. | The [guide](../../app/static/js/build-guide.js#L440) advises against touching a hot part but also suggests testing heat by touch. Its [battery warning](../../app/static/js/build-guide.js#L415) suggests moving a damaged battery without distinguishing smoke or fire. This wording was found by inspection. | Remove touch tests. Separate routine inspection from emergencies. Exclude handling instructions where evacuation is necessary. Review warning text as well as the rule that selects it. See [Fire and Rescue NSW](https://www.fire.nsw.gov.au/fire-safety/home-fire-safety/battery-and-charging-safety/what-should-i-do-if-my-battery-is-smoking-or-on-fire). |
+
+##### Other reproduced gaps
+
+- **Signals and multiple controllers.** A fictional 5 V output exceeded a 3.6 V input limit. The [browser](../../app/static/js/rules.js#L252) identified it on the first controller only. Both versions stopped for the two-board setup. The agent wiring audit missed both voltage violations. A single controller sending 3.3 V into a 1.8 V peripheral input produced no stop. Check all receivers on each path, in both directions. The [code checker](../../app/project_code.py#L24) also chooses one controller.
+- **Pin current and polarity.** The wiring audit returned OK for a bare LED directly on a signal pin, for a fictional 700 mA load on that pin, and for reversed LED connections. The guide did not stop. Distinguish bare components from modules with integrated protection. Check the actual current limiter, pin and group limits, and the orientation of polarized components. See [Arduino’s external LED example](https://docs.arduino.cc/built-in-examples/basics/Blink).
+- **Evidence and settings.** A matched number requiring review left the agent audit unverified. The guide listed the review but allowed upload steps. Turning off the boot-pin display preference removed that warning from the [guide’s input](../../app/static/js/rules.js#L709). Neither setting blocked the test case. A display preference must never change mandatory checks.
+- **Lost hazard data.** Saving a misspelled hazard through MCP returned a warning, but [normalization](../../app/part_facts.py#L54) stored an empty list. That has the same meaning as a confirmed absence of special hazards. Reject the invalid entry or preserve the uncertainty through future reads.
+
+##### Further coverage needed
+
+These are gaps in the documented automatic coverage found by inspection. They are not claims of a reproduced false pass.
+
+| Area | What Pinbin can check from records | What still needs review or a physical test |
+|---|---|---|
+| Charging | Match battery chemistry, cell count, charge voltage, current, permitted temperature and protection to each actual charger. Block charging of non-rechargeable cells. The old code asks for review of multiple pairs. | Actual charger settings, cell condition and temperature. See [TI charger specifications](https://www.ti.com/product/BQ25170). |
+| Signals and startup | Check conflicting active outputs, required input bias, shared pull-up voltages, boot states and signals reaching unpowered devices. | Program timing, resets, loss of a sensor or connection and unexpected movement. See [TI bus guidance](https://www.ti.com/lit/an/sbaa565/sbaa565.pdf). |
+| Heat and switching | Compare calculated component losses with ratings under the stated conditions. Check wire, connector, fuse and switch limits. Require a suitable path for energy released by coils. | Actual cooling, contact heating, motor stall and switching spikes. See [TI thermal data](https://www.ti.com/lit/ds/slvsaw6j/slvsaw6j.pdf) and [Analog Devices on coil voltage spikes](https://www.analog.com/en/resources/glossary/inductive_kickback.html). |
+| Construction and use | Keep the approved independent checks for connection groups, fit, power order and stale evidence. Identify when a proposed physical test itself requires power. | Inspect the actual assembly, insulation, solder joints, battery clearance, moving parts, liquids and heat exposure. A successful drawing or simulation cannot clear these checks. |
+
+**What worked.** The direct short and missing supply controls blocked the guide. The browser correctly stopped the first controller’s signal overvoltage case. The code checker detected the button fault. Existing tests also cover battery voltage through switches, separate charger returns, source freshness and incomplete current data. Preserve these protections.
+
+**Recommended order.** First, unify the safety decision for instructions, uploads and exports. Fix unsafe wording and require protection to be in the actual circuit. Next, check every reachable switch state, signal direction and controller. Then expand the checks below the component level, including thermal limits and startup behavior.
+
+The [mandatory safety checks](#mandatory-safety-checks) translate these findings into approved requirements.
+
+#### Mandatory safety checks
+
+**Workshop-wide definition · 2026-12-20 · Approved.** Applies to all parts, plans, reported builds and changes, even without a guide, model or controller. The [audit](#workshop-safety-audit) explains the risks. The [current rules](#automatic-current-checks) remain approved. No application changes.
+
+##### How Pinbin decides
+
+Pinbin determines which checks apply. Start with the exact revision, intended action, operating modes, connected components, energy sources and environment. Include the state before and after the action, such as a reset during upload. Trace each affected path, including its return. Evaluate each physical instance and all reachable combinations of controls and supplies. A documented constraint may exclude an impossible state. An unexamined state stays pending.
+
+Use stable rule codes below. Create a separate mandatory check for each applicable subject, path or device, mode and action. Include prerequisites. Do not lose one device’s failure when another passes. Record why a rule does not apply and what facts support that decision. Unknown applicability creates a pending coverage check. Detect missing inputs independently of the agent’s list. Never interpret an unknown hazard, omitted connection or cut-off list as evidence of safety.
+
+**Responsibility.** Pinbin compares structured facts, traces connections and enforces prerequisites. The agent supplies maker evidence, analyzes cases that cannot be decided mechanically and explains the result. Physical evidence identifies the actual sample, conditions, method and result. Require each relevant type of evidence. A simulated result can support a design calculation only. A matching number, topic label, completed step, owner approval or agent assertion cannot clear a hazard.
+
+##### Rule catalogue
+
+Each row defines when to check, what Pinbin must check automatically and what evidence can still be required. Apply every relevant row. Examples do not limit scope.
+
+| Code and trigger | Automatic check | Review or physical evidence |
+| --- | --- | --- |
+| S01 · Every assessment | Resolve part versions, copies, pin identities, roles, units, ratings, hazard classifications and source revisions. Reject invalid safety data or preserve it as unresolved. Detect omitted items, unsupported types and contradictory claims. | Match the exact model and configuration to the maker’s document. Confirm uncertain markings on the actual part. |
+| S02 · Any electrical path | Trace conductors, permanent internal links and proved contact states. Find shorts, missing returns, open ends, unintended joins, bypasses, isolated grounds joined together and unintended paths through switches, buttons or relays. | Confirm contact maps, breadboard strips, cable orientation and the actual unpowered connections. |
+| S03 · Any supply or polarized part | Compare the full applied voltage range with each input’s allowed operating range. Check polarity, regulator input requirements, source isolation, reverse current paths and power through signal pins when a device is off. | Verify actual settings, protection and sequencing. Check polarity on batteries, LEDs, diodes, capacitors and connectors as applicable. |
+| S04 · Any current path | Apply [automatic current checks](#automatic-current-checks). Include each pin, pin group and device total, current into and out of pins, branches, cables, contacts, switches and protective devices. Check required current limiting and its actual path. | Verify load peaks, duration, simultaneous operation, protection ratings and any claimed firmware limit. Distinguish bare components from modules with built-in protection. |
+| S05 · Any signal or bus | Check every driver against every receiver, including peripherals and additional controllers. Check allowed voltage, valid high and low levels, direction, conflicting outputs, pull resistors and their supply, address conflicts, reserved pins and startup requirements. | Confirm operating modes, signal conversion, timing and floating inputs. A floating input has no defined level. |
+| S06 · Any cell, pack, charger or charging path | Match each battery to its actual charge and discharge paths. Check chemistry, cell count, polarity, voltage, charge and discharge limits, temperature range, isolation and protection on both paths. Detect bypasses including joined protected and unprotected returns. Fail a charging path to a non-rechargeable cell. | Confirm actual charger settings, protection coverage, cell condition, insulation and mechanical protection. An unrelated charger cannot clear a check. |
+| S07 · Energy conversion, heating or high current | Compare worst supported losses and component, connector and conductor loads with ratings under the stated conditions. Apply documented reductions for temperature and cooling. Check required overcurrent and thermal protection. | Verify mounting, ventilation, enclosure, nearby materials and measured temperatures where necessary. Never prescribe touch as a heat test. |
+| S08 · Motors, coils, relays or moving loads | Check driver and contact ratings, startup and stall demand, protection against switching spikes and the default state during startup, reset and loss of control. | Verify the actual suppression circuit, safe stopping behavior, mechanical restraints and exposed moving parts. |
+| S09 · Any controller, program or configuration | Match each program to its target and wiring. Check pin modes, reserved and input-only pins, button outputs, buses, startup, reset, upload power and the program that can run immediately after upload. Unknown behavior stays pending. | Review behavior beyond the code checker, including failure of sensors, communications or software limits. Verify the loaded version and relevant behavior on the actual build. |
+| S10 · Physical assembly, repair or change of use | Apply [connectivity and fit checks](#wiring-and-models-architecture-review) independently. Check known conflicts, exposed conductors, mounting, clearances and any new hazards from wear, moisture, bedding, liquids or handling. | Inspect wire ends, solder joints, insulation, strain relief, stability and protection against puncture, burns and accidental contact. Missing optional artwork alone is harmless. |
+| S11 · Hazardous energy or damage | Distinguish a closed certified adapter from exposed mains work. Withhold novice instructions for exposed mains, unsafe stored energy or damaged equipment. Stop affected use and charging on reported damage. | Require competent review where necessary. Separate routine inspection from emergencies. For smoke or fire, prioritize evacuation and local emergency help. Do not direct handling of a failing battery. |
+| S12 · Any physical instruction or safety claim | Check the complete [procedure order](#procedures), all prerequisites, action scope, applicable results and freshness. Block missing dependencies, unsafe order and attempts to relabel an energized step as inspection. | Review the actual text, diagrams and omitted hazards. Verify real pre-power checks on the assembled sample. |
+
+Use the [audit references](#workshop-safety-audit) and exact maker evidence for each device. For the limits of novice work see [HSE electrical safety guidance](https://www.hse.gov.uk/electricity/faq.htm). Never reuse an example rating as a universal threshold.
+
+##### Which actions are blocked
+
+| Action | Required decision |
+| --- | --- |
+| Record, inspect or research | Accept incomplete reports and display history with warnings. Keep safe investigation available. Never infer that a recorded action was safe or that the owner should repeat it. |
+| Give assembly or repair instructions | Require the applicable design and handling checks for that step. Confirm the power-off condition before physical work. Follow ground, signals, unpowered distribution, pre-power checks, then power last. Hold dependent steps until prerequisites pass. |
+| Upload a program | Check the target, attached circuit, existing and proposed program behavior, reset state and all power paths including USB. Apply the power checks whenever upload can energize anything. An isolated programming setup needs its own verified configuration. |
+| First powered test | Require a distinct reviewed test scope with the exact sample, isolated loads, limits, duration, monitoring, stop conditions and safe shutdown. Verify all hazards possible during that test first. Only results produced by the test and unnecessary for its safety may remain pending. If safe limits cannot be established independently, withhold the test. |
+| Operate, charge or leave unattended | Require the relevant physical results and every applicable check for the intended mode and environment. Trial clearance never transfers to normal use, charging, a second copy or a soldered rebuild. |
+| Present, export or share | Apply the same decision to the agent, app, guides, upload instructions and each new export. Withhold blocked instructions, preserve reasons and warnings, and label historical records. A downloaded copy cannot give fresh clearance. |
+
+**One decision across Pinbin.** Use the [existing check records](#knowledge-claims-and-checks) and [fresh readiness read](#current-readiness). Keep overall readiness false while any mandatory check remains open. A narrower action needs its own fully evaluated prerequisites. Never treat a generic blocker list as permission. If the service cannot establish a narrower scope, withhold that action. No new meaning for `ready`. No new MCP operation proposed.
+
+A proven violation **fails** even with other evidence missing. Missing, inaccessible, conflicting or inadequate evidence blocks a pass. Keep every failure visible. A stale result needs rechecking. A pass names the exact scope and evidence. Show what failed, where, which action is blocked and what would resolve it. Respect access limits. Changes to devices, wiring, firmware, environment, operating limits, evidence or rules invalidate dependent results and confirmations before further guidance. Recalculate after edits, restores and partial reports. Settings cannot hide a mandatory warning or change the decision.
+
+**Acceptance before release.** Repeat the [audit cases](#workshop-safety-audit) and the [mandatory safety scenarios](design/mcp-v1/mandatory-safety.json) through the service. Compare the same revision across agent reads, app, procedures and new exports. Test missing and conflicting evidence, reordered parts, a second controller, stale confirmations, restricted inputs and restored revisions. Check each failure alone so another warning cannot mask a missed rule. Preserve safe work outside the affected scope. The cost is more evidence collection and testing. Reuse verified facts only while their exact dependencies still match.
+
 ## Agent-led workshop
 
 ### Agreed direction · 2026-12-19
@@ -461,7 +567,7 @@ An approval contains `preview_id` and `decision:"approve"`. The agent reports an
 
 #### Current readiness
 
-Only a fresh `get` with `include:["checks"]` can report current readiness. Return `readiness` with every successful checks item and every checks page. Give the exact subject revision, UTC evaluation time, `ready` and plain-language `blockers`. Match the subject to the returned record or page target. Recompute against the full applicable set on each read, even when returning one page. Never use a partial list as proof of coverage.
+For the approved checks by action, see [mandatory safety checks](#mandatory-safety-checks). Only a fresh `get` with `include:["checks"]` can report current readiness. Return `readiness` with every successful checks item and every checks page. Give the exact subject revision, UTC evaluation time, `ready` and plain-language `blockers`. Match the subject to the returned record or page target. Recompute against the full applicable set on each read, even when returning one page. Never use a partial list as proof of coverage.
 
 A superseded subject, unknown coverage, missing evidence, conflicts, failed safeguards and any missing, stale, pending or failed mandatory check block readiness. Return false with at least one permitted explanation. Use a generic blocker when details are restricted. Only return true for the current subject with complete evidence and no blockers. If evaluation fails, withhold clearance. Recheck after changes and before relying on an earlier decision.
 
@@ -705,12 +811,12 @@ The [offline tests](design/mcp-v1/final-review.test.cjs) checked the existing sc
 
 ### 4. Plan and document a project
 
-- Add project lists, Overview, requirements, build intent, parts, Checks and Notes. Keep the plan, physical build, program versions, evidence and work reports distinct. Add shared document components, optional procedures and dependency checks. Keep new wiring and tool capabilities unavailable until tested.
+- Add project lists, Overview, requirements, build intent, parts, Checks and Notes. Keep the plan, physical build, program versions, evidence and work reports distinct. Add shared document components, optional procedures and dependency checks. Keep new wiring and tool capabilities unavailable until tested. Apply the approved [mandatory safety checks](#mandatory-safety-checks) before offering affected actions. Unavailable checks cannot clear a step.
 - **Pass when** an agent can save a short report without a plan or guide. A second agent distinguishes planned, reported and unknown work. Reading steps changes nothing. Complete the [stock and build scenarios](#design-checks-before-implementation), including five owned, one fitted, then a receipt correction to four owned and three free. Missing safety evidence blocks affected instructions.
 
 ### 5. Connect Wiring and Models
 
-- Implement [contact and route checks](#wiring-and-models-architecture-review), model discovery and the approved 2D and 3D viewers. Keep logical connectivity, physical fit and electrical verification separate.
+- Implement [automatic current checks](#automatic-current-checks) for all power paths, [contact and route checks](#wiring-and-models-architecture-review), model discovery and the approved 2D and 3D viewers. Keep logical connectivity, physical fit and electrical verification separate.
 - **Pass when** a fresh agent finds the exact models and evidence from a project reference. Repeat Driftgate and the Kadran geometry tests. Missing models, wrong contacts, hole conflicts and stale checks remain visible. Switching views keeps the selected wire. Verify touch, pan, zoom, labels and part details. Geometry alone cannot clear a safety check.
 
 ### 6. Complete Shopping, Library and Tools
