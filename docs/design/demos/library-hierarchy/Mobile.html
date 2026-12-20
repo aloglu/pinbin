@@ -774,7 +774,6 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .lnotes button:first-of-type{border-top:1px solid var(--l)}
 .lnotes .ic{margin-left:auto}
 .lnotes canvas{width:70px;height:60px;object-fit:contain}
-.llab{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:14px 0 22px}
 #lpress{display:grid;justify-items:center;gap:4px}
 #lpress canvas{width:100%;height:clamp(136px,15cqw,210px);object-fit:contain}
 #lpress b{border-radius:3px;background:var(--key);box-shadow:0 2px var(--rim);font:600 14px plex;padding:11px 18px}
@@ -783,7 +782,6 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .lread{display:flex;align-items:center;gap:10px;font:700 clamp(26px,3.2cqw,46px)/1.1 display;letter-spacing:-.02em;margin:10px 0}
 .lread .ic{height:30px;width:30px}
 .lmeter span{color:var(--d)}
-.lchoose{border-block:1px solid var(--l);padding:12px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}
 #libPage .ptabs{padding:0;border:0;gap:4px;flex:1;max-width:425px}
 #libPage .ptabs button{flex:1;padding:0 3px;font:500 14px mono;min-height:40px}
 #lexplain{padding:16px 0;line-height:1.5}
@@ -796,7 +794,6 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #libPage .lrow{grid-template-columns:90px 1fr 22px}
 #libPage .ltag{display:none}
 .lesson{grid-template-columns:1.3fr 1fr}
-.lchoose{display:block}
 #libPage .ptabs{margin-top:10px;max-width:none}
 .lmeter{padding-left:2cqw}
 }
@@ -903,7 +900,7 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #libPage .toolMenu small{font-size:10px;margin-top:3px}
 #toolSelect{display:none}
 #instrument .summary button{font:500 13px plex}
-.rtTop,.rtRange,.rtStock,.rtEnd,.rtEnd a,#rtForm form,.rtOutput,.rtBands span,.rtColors button{display:flex;align-items:center;gap:12px}
+.rtTop,.rtRange,.rtStock,.rtEnd,.rtEnd a,#rtForm form,.rtOutput{display:flex;align-items:center;gap:12px}
 .rtTop,.rtRange,.rtEnd{justify-content:space-between}
 .rtTop{margin-top:22px}
 #libPage .rtTop h2,#libPage .tPreview h2{font-size:clamp(26px,2.7cqw,38px)}
@@ -912,17 +909,6 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .rtOutput b{font:700 clamp(38px,4.4cqw,60px) display;letter-spacing:-.04em}
 .rtOutput span{font:500 17px mono;color:var(--d)}
 .resArt{display:block;width:100%;max-width:740px;margin:6px auto;filter:drop-shadow(0 6px 4px #0002)}
-.rtBands{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.rtBands button{display:block;background:var(--key);border-radius:3px;box-shadow:0 2px var(--rim);padding:13px 15px;text-align:left}
-.rtBands button[aria-expanded=true]{outline:2px solid var(--i);box-shadow:none}
-.rtBands span{gap:8px;font-size:17px;margin:8px 0 6px}
-.rtBands svg{margin-left:auto}
-.rtBands em{font:500 14px mono;overflow-wrap:anywhere}
-.rtBands i,.rtColors i{width:18px;height:18px;border-radius:2px;box-shadow:inset 0 0 0 1px #0002;flex:none}
-.rtColors{display:grid;grid-template-columns:repeat(3,1fr);gap:0 20px;padding:14px 0 8px}
-.rtColors button{padding:0 6px;min-height:44px;border-bottom:1px solid var(--l);font-size:14px;gap:8px}
-.rtColors button span{margin-left:auto;font:500 12px mono}
-.rtColors [aria-pressed=true]{background:var(--key)}
 .rtRange,.rtStock{padding:19px 0}
 .rtRange b{font:500 17px mono}
 .rtRange span,.rtStock span{display:block;color:var(--d);font-size:14px;margin-top:4px}
@@ -937,9 +923,6 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .tPreview canvas{width:220px;height:130px}
 .tPreview small{margin:25px 0}
 @container(max-width:1040px){
-.rtBands button{padding:10px}
-.rtBands span{font-size:15px;gap:6px}
-.rtColors{grid-template-columns:repeat(2,1fr)}
 .rtOutput{display:block;text-align:right}
 .rtOutput b{display:block;line-height:1.05}
 }
@@ -959,21 +942,12 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .rtOutput{display:flex}
 .rtOutput b{font-size:40px}
 .resArt{width:116%;margin:4px -8% 12px;clip-path:inset(-20% 7%)}
-.rtBands{grid-template-columns:1fr 1fr;gap:7px}
-.rtBands button{display:grid;grid-template-columns:1fr auto;align-items:center;padding:10px 12px}
-.rtBands span{grid-row:2;grid-column:1/-1;margin:6px 0 0}
-.rtBands em{font-size:12px}
-#libPage .rtBands small{font-size:10px}
 .rtRange{display:block;padding:18px 0 8px}
 .rtRange button{margin-top:6px;font-size:14px}
 .rtStock{gap:8px;align-items:start;flex-wrap:wrap;padding:14px 0 6px}
-.rtStock .ic:first-child{display:none}
 .rtStock button{margin:0}
 .rtEnd,.rtEnd button{font-size:13px;gap:4px}
 .rtEnd svg{width:15px}
-.rtColors{gap:0 6px}
-.rtColors button{font-size:13px;gap:5px}
-.rtColors button span{font-size:11px}
 #rtNumber{width:110px}
 #rtForm form button{font-size:14px;padding:0 8px}
 }
@@ -981,8 +955,6 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #libPage .tTabs button{padding:0 8px;font-size:12px}
 #libPage .title:has(.tTabs) h1{font-size:38px}
 .rtEnd{display:block}
-.rtColors button{padding:0;font-size:12px}
-.rtBands button{padding:9px}
 }
 @container(max-width:920px){
 .tLayout{border-top:1px solid}
@@ -990,16 +962,8 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 }
 @container(max-width:680px){
 .resArt{margin:4px auto 12px;width:100%;clip-path:none}
-.rtBands em{font-size:11px}
-.rtBands small{white-space:nowrap}
-.rtBands button{grid-template-columns:1fr auto}
-.rtBands button:nth-child(3) em{max-width:60px;text-align:right}
 }
-@container(max-width:365px){
-.rtBands em{font-size:10px}
-.rtBands button:nth-child(3) em{max-width:45px}
-.rtColors button{flex-wrap:wrap}
-}
+
 @container(max-width:920px){
 .tLayout{position:relative}
 #toolSelect{float:none;position:absolute;left:0;top:0}
@@ -1015,22 +979,7 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .rtOutput b{display:inline}
 .rtOutput span{font-size:16px;margin-left:10px}
 #libPage .rtOutput small{font-size:14px;margin-top:4px;text-transform:none;letter-spacing:0}
-.rtBands.n6{grid-template-columns:repeat(6,1fr)}
-.rtBands.n5{grid-template-columns:repeat(5,1fr)}
-.rtBands button{padding:12px 10px}
-#libPage .rtBands small{font-size:11px;letter-spacing:.01em}
-.rtBands span{font-size:15px;gap:6px}
-.rtBands span svg{width:15px}
-.bandHelp{line-height:1.45;margin:18px 0 0;font-size:15px;max-width:72ch}
-.rtColors{padding-top:6px}
-@container(max-width:1110px){
-.rtBands.n6{grid-template-columns:repeat(3,minmax(0,1fr))}
-.rtBands.n5{grid-template-columns:repeat(3,minmax(0,1fr))}
-.rtBands.n5 button,.rtBands.n6 button{display:grid;grid-template-columns:1fr auto;align-items:center}
-.rtBands.n5 span,.rtBands.n6 span{grid-row:2;grid-column:1/-1;margin:6px 0 0}
-.rtBands em{font-size:12px}
-#libPage .rtBands small{font-size:10px}
-}
+
 @container(max-width:680px){
 #libPage .rtTop{flex-direction:column;align-items:stretch;margin-top:12px}
 .bandMode{margin:0;justify-content:space-between}
@@ -1038,32 +987,20 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .rtOutput{display:flex;text-align:left;gap:6px;align-items:baseline;flex-wrap:wrap;margin:15px 0 0}
 #libPage .rtOutput small{margin-left:auto;font-size:13px}
 .rtOutput span{margin-left:2px;font-size:14px}
-.rtBands.n6,.rtBands.n5{grid-template-columns:1fr 1fr}
-.rtBands button{padding:10px}
-.rtBands.n5 button:last-child{grid-column:span 2}
-.rtBands em{font-size:11px}
 .resArt{margin:3px auto 10px}
 }
 @container(max-width:365px){
 .rtOutput b{font-size:32px}
 #libPage .rtOutput small{font-size:12px}
-.rtBands button{padding:9px 7px}
-.rtBands em{font-size:10px}
-#libPage .rtBands small{font-size:9px}
 }
 #libPage .nTitle{padding-bottom:12px}
-.nTabs,.nsteps,#nfilters:not([hidden]),#nfilters #lindex{display:flex;align-items:center}
+.nTabs,.nsteps{display:flex;align-items:center}
 .nTabs{border-bottom:1px solid;gap:28px}
 .nTabs button{font:500 17px plex;color:var(--d);position:relative;min-height:48px}
 .nTabs [aria-current=page]{color:var(--i);font-weight:600}
 .nTabs [aria-current=page]:after{content:'';position:absolute;bottom:-1px;height:3px;left:0;right:0;background:var(--i)}
 #nfilter{margin-left:auto;font-size:14px}
 #nfilter .ic{width:17px}
-#nfilters:not([hidden]){justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--l);padding:4px 0}
-#nfilters #lindex{gap:20px;padding:0}
-#nfilters #lindex button{font-size:14px;min-height:40px;white-space:nowrap;box-shadow:none;background:none;border:0;gap:6px;padding:0}
-#nfilters .summary,#nfilters .ic{display:none}
-#nfilters #lindex button[aria-pressed=true]{color:var(--r)}
 #libPage #lrows{max-width:none}
 #libPage .ntrow .resArt{width:100%;margin:0;transform:rotate(-19deg)}
 #libPage .ntrow .lart svg:not(.resArt){width:95%}
@@ -1086,18 +1023,8 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #instrument .rtOutput span{margin:0}
 #instrument .rtOutput small{margin:0}
 #instrument .resArt{margin:2px auto 10px;max-width:790px}
-#instrument .rtBands{gap:0;border-block:1px solid var(--l)}
-#instrument .rtBands button{border-radius:0;box-shadow:none;background:none;position:relative;padding:14px 16px;border-right:1px solid var(--l);outline-offset:-2px}
-#instrument .rtBands button:last-child{border-right:none}
-#instrument .rtBands button:hover,#instrument .rtBands [aria-expanded=true]{background:var(--key)}
-#instrument .rtBands [aria-expanded=true]{outline:none;box-shadow:inset 0 -2px var(--i)}
-#instrument .rtBands button:focus-visible{outline:2px solid var(--i);color:var(--i)}
-#instrument .rtBands em{color:var(--d)}
 .tPreview svg{width:180px;height:128px}
-@container(max-width:1110px){
-#instrument .rtBands.n6 button:nth-child(3),#instrument .rtBands.n5 button:nth-child(3){border:0}
-#instrument .rtBands:is(.n6,.n5) button:nth-child(n+4){border-top:1px solid var(--l)}
-}
+
 @container(max-width:900px){
 #libPage .ntrow{grid-template-columns:90px minmax(0,1fr) auto 22px}
 }
@@ -1109,8 +1036,6 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 .nTabs button{font-size:15px;min-height:46px}
 .nTabs{gap:21px}
 #nfilter{font-size:13px}
-#nfilters #lindex{gap:12px}
-#nfilters #lindex button{font-size:12px}
 #libPage .ntrow{grid-template-columns:22% minmax(0,1fr) 18px;gap:0 10px;padding-block:16px}
 .ntrow .lart{grid-row:1/3}
 .ntrow>.ic{grid-column:3;grid-row:1/3}
@@ -1121,15 +1046,10 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #instrument .bandMode{width:100%;justify-content:space-between}
 #instrument .rtOutput{width:100%;gap:8px}
 #libPage #instrument .rtOutput small{margin-left:auto;font-size:12px}
-#instrument .rtBands button{padding:10px 12px}
-#instrument .rtBands button:nth-child(n+3){border-top:1px solid var(--l)!important}
-#instrument .rtBands button:nth-child(even){border-right:0}
-#instrument .rtBands:is(.n6,.n5) button:nth-child(3){border-right:1px solid var(--l)}
 }
 @container(max-width:365px){
 #libPage .nTitle h1{font-size:34px}
 #libPage .nTitle label{width:50%}
-#instrument .rtBands button{padding:10px 7px}
 #nfilter span{max-width:80px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 }
 #instrument{max-width:none}
@@ -1161,9 +1081,9 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #libPage :is(#lback,#ntback){color:var(--r);font-size:15px}
 #libPage .bchapter{padding-top:12px;padding-bottom:32px}
 #libPage .bbody h2{margin-top:22px}
-#libPage button.ldef,#libPage #rtFind{color:var(--r);font-weight:600;border:0;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+#libPage button.ldef{color:var(--r);font-weight:600;border:0;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .ldef .ic{height:16px;width:16px;vertical-align:middle}
-#libPage [aria-expanded=true]:is(.ldef,#nfilter,#rtFind) .ic,#libPage [aria-expanded=true][data-band] .ic{transform:rotate(180deg)}
+#libPage [aria-expanded=true]:is(.ldef,#nfilter) .ic,#libPage [aria-expanded=true][data-band] .ic{transform:rotate(180deg)}
 #libPage :is(.lwork,.lpart,.lmore){border-top:1.5px solid var(--i);padding-top:24px}
 #libPage .lmore{margin-top:24px}
 #libPage .lwork .lnotes{padding-top:0}
@@ -1175,9 +1095,8 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #libPage :is(.lnotes,.rtEnd) a{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--edge)}
 #libPage .lnotes a .ic,#libPage .rtEnd a .ic{color:var(--d)}
 #libPage #lpress b{background:var(--i);color:var(--p);padding:12px 20px}
-#libPage .lchoose{border:0}
-#libPage .lchoose .ptabs button,.nsteps button{box-shadow:none;background:var(--face);border:1px solid var(--edge);color:var(--i);border-radius:3px;min-height:42px}
-#libPage .lchoose .ptabs button[aria-pressed=true],.nsteps button[aria-pressed=true]{background:var(--i);color:var(--p);border-color:var(--i);transform:none}
+.nsteps button{box-shadow:none;background:var(--face);border:1px solid var(--edge);color:var(--i);border-radius:3px;min-height:42px}
+.nsteps button[aria-pressed=true]{background:var(--i);color:var(--p);border-color:var(--i);transform:none}
 .readerTitle,.readStage,.ohms{display:flex;justify-content:space-between;align-items:center;gap:20px}
 #libPage .readerTitle{margin:12px 0 0}
 #libPage .readerTitle .ntname{margin:0}
@@ -1192,19 +1111,10 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #instrument .rtRange{padding:0;display:flex;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
 #instrument .rtRange span{font:400 15px plex;margin:0}
 #instrument .rtRange b{font:500 14px mono;letter-spacing:0}
-#instrument .rtBands{gap:10px;border:none}
-#libPage #instrument .rtBands button{border:none!important;display:grid;grid-template-columns:1fr auto;align-items:baseline;background:none;box-shadow:none;padding:0;gap:8px 4px;outline-offset:3px}
-#libPage #instrument .rtBands button small{font:600 14px plex;text-transform:none;color:var(--i);letter-spacing:0;white-space:normal}
-#libPage #instrument .rtBands button em{font-size:12px;max-width:none;white-space:nowrap}
-#libPage #instrument .rtBands button span{margin:0;grid-column:1/-1;grid-row:2;min-height:46px;display:flex;padding:0 10px;border:1px solid var(--edge);background:var(--face);border-radius:3px;gap:8px}
-#libPage #instrument .rtBands button:is([aria-expanded=true],:hover) span{border-color:var(--i);box-shadow:inset 0 0 0 1px var(--i)}
-#rtFind{margin:12px 0 18px}
 #libPage .rtStock{border-top:1.5px solid var(--i);padding:20px 0 24px}
 #libPage .rtStock p{margin:8px 0 0;font-size:16px}
 #libPage .rtEnd{padding-top:12px}
 #rtForm form input{border:1px solid var(--edge);border-radius:3px;background:var(--face);padding:10px}
-#libPage .rtColors button{border:1px solid var(--l);border-radius:3px;padding:0 10px}
-#libPage .rtColors{gap:5px}
 @container(max-width:955px){
 #libPage .readStage{gap:20px}
 #instrument .readStage .resArt{width:52%}
@@ -1232,50 +1142,238 @@ article:focus{outline:none}.frame{grid-template-rows:minmax(0,1fr);grid-template
 #libPage .readStage{display:block;margin:6px 0 25px}
 #instrument .readStage .resArt{width:100%;margin:8px auto 10px}
 #instrument .rtRange{margin-top:4px}
-#libPage #instrument .rtBands{gap:13px 10px}
-#libPage #instrument .rtBands button{gap:5px}
-#libPage #instrument .rtBands button small{font-size:13px}
-#libPage #instrument .rtBands button em{font-size:11px}
 #libPage .rtStock{padding:15px 0}
-#libPage .rtColors button{padding:0 5px}
 }
 @container(max-width:355px){
 #libPage .nTabs{gap:13px}
-#libPage #instrument .rtBands button small{font-size:12px}
-#libPage #instrument .rtBands button em{font-size:10px}
-#libPage #instrument .rtBands button span{padding:0 7px}
 }
-#libPage #instrument .rtBands button{grid-template-columns:1fr}
-#libPage #instrument .rtBands button span{gap:6px;min-width:0;padding:0 9px}
-#libPage #instrument .rtBands button span em{margin-left:auto;font-size:12px}
-#libPage #instrument .rtBands button span svg{margin-left:0}
-#libPage .rtColors button{background:var(--face);border:1px solid var(--edge)}
-#libPage .rtColors [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--i)}
-#libPage #nfilters #lindex button{border:1px solid var(--edge);background:var(--face);border-radius:3px;padding:0 10px}
-#libPage #nfilters #lindex{gap:5px}
-#libPage #nfilters #lindex button[aria-pressed=true]{background:var(--i);color:var(--p)}
-#libPage #nfilters #lindex button[aria-pressed=true] .count{color:inherit}
-#libPage #nfilters:not([hidden]){padding:10px 0}
 #libPage #lsort{border:1px solid var(--edge);padding:0 6px;border-radius:3px}
-#libPage #nfilters:not([hidden]){row-gap:8px}
-@container(max-width:680px){
-#libPage #nfilters #lindex button{padding:0 6px}
-#libPage #instrument .rtBands button span{padding:0 7px;font-size:14px;gap:5px}
-#libPage #instrument .rtBands button span em{font-size:11px}
-}
-@container(max-width:365px){
-#libPage #nfilters #lindex button{padding:0 4px;font-size:11px}
-#libPage #instrument .rtBands button span{font-size:13px;padding:0 5px;gap:3px}
-#libPage #instrument .rtBands button span em{font-size:10px}
-#libPage #instrument .rtBands button i{width:13px;height:15px}
-}
+
+
 #libPage .lrow>.ic{grid-column:-2/-1}
 @container(max-width:680px){
 #libPage .readerTitle .ntname{font-size:clamp(34px,9cqw,42px);max-width:18ch;text-wrap:balance}
 #libPage #lrows .lrow>.ic{grid-column:3}
 #libPage .lwork h3{margin:5px 0}
 }
-#work{width:100%;max-width:390px;margin:auto}article:focus{outline:none}</style>
+#work{width:100%;max-width:390px;margin:auto}article:focus{outline:none}
+#libPage .nTabs{border:0;gap:24px;flex-wrap:wrap;row-gap:6px;margin-bottom:10px}
+#libPage .nTabs [aria-current=page]:after{background:var(--r);height:4px;bottom:0}
+#libPage .nTitle{align-items:center}
+#libPage #searchToggle{display:none}
+#libPage .listActions{margin-left:auto;display:flex;align-items:center;gap:8px}
+#libPage :is(#nfilter,#lsort,#searchToggle,#rtReset){
+ background:transparent;color:var(--d);border:1px solid var(--edge);border-radius:4px;
+ box-shadow:none;font:500 14px plex;height:40px;margin:0;padding:0 10px;gap:5px
+}
+#libPage #lsort{cursor:pointer;background:var(--p)}
+#libPage #nfilter:is([aria-expanded=true],[data-active=true]){background:var(--key);color:var(--i)}
+#libPage #clearTopic:not([hidden]){display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:1px solid var(--edge);border-radius:4px;background:var(--face);font-size:14px}
+#libPage #clearTopic .ic{width:16px}
+#libPage #clearTopic[hidden]{display:none}
+#libPage :is(.lrecord,.lnotes button,.lnotes a,.lmore,.rtEnd,.lpart){border:0}
+#libPage :is(.lwork,.rtStock){border-top:1px solid var(--l)}
+#libPage .lmore{margin-top:32px;padding:0}
+#libPage .lpart{padding-top:0}
+#libPage .rtStock{padding-bottom:4px}
+#libPage .rtEnd{font-size:16px}
+#libPage .rtEnd :is(button,a){min-height:44px}
+#libPage #instrument .rtRange{max-width:350px;align-items:baseline;gap:4px 10px}
+@container(max-width:380px){
+ #libPage .nTabs{column-gap:10px}
+}
+#libPage :focus-visible{outline:2px solid var(--i);outline-offset:3px}
+#libPage #lquery:focus{outline:none}
+@container(max-width:680px){
+ #libPage .nTitle{grid-template-columns:1fr auto;gap:12px;padding-bottom:10px}
+ #libPage #searchToggle{display:flex;width:44px;height:44px;justify-content:center;color:var(--i)}
+ #libPage .nTitle label{grid-column:1/-1}
+ #libPage #searchToggle[aria-expanded=false]+label{display:none}
+ #libPage .nTabs{gap:0 12px;margin-bottom:4px}
+ #libPage .listActions{gap:6px}
+ #libPage :is(#nfilter,#lsort){padding:0 6px;font-size:13px;height:44px}
+ #libPage #nfilter span{max-width:none}
+ #libPage .rtEnd{font-size:14px}
+ #libPage .rtStock{padding-bottom:0}
+ #libPage #lrows .lrow{min-height:98px}
+}
+
+#libPage{max-width:1000px;margin-inline:auto;--h1:clamp(34px,4cqw,46px);--h2:clamp(23px,2.4cqw,28px)}
+#libPage .nTitle{padding:24px 0 12px}
+#libPage .nTabs button[data-scope]{font-size:20px;min-height:50px}
+#libPage .nTabs [aria-current=page]{font-weight:700}
+#libPage .listActions :is(#nfilter,#lsort){border-color:var(--l);color:var(--i);height:40px}
+#libPage #lrows .lrow{min-height:100px;padding-block:6px;column-gap:17px}
+#libPage .ltext b{font-size:23px}
+#libPage .bchapter{column-gap:4cqw}
+#libPage button.ldef{color:inherit}
+#libPage .bcaution{padding:10px 12px;background:var(--face)}
+#libPage .lwork .lesson{display:grid;grid-template-columns:1.15fr 1fr;gap:4cqw}
+#libPage .lwork .lnotes{display:block;margin:0}
+#libPage .lwork .lnotes h3{margin:4px 0 8px;font-size:21px}
+#libPage .lwork .lnotes p{font-size:16px;margin:6px 0 14px}
+#libPage .lwork .llab{padding:0 0 12px}
+#libPage .lwork #lpress canvas{height:110px}
+#libPage .lwork .lchoose{display:block;padding:0 0 10px}
+#libPage .lwork .ptabs{display:grid;grid-template-columns:repeat(6,1fr);margin:8px 0 0;gap:5px}
+#libPage .lwork .ptabs button{min-width:0;width:100%;padding:0;min-height:44px}
+#libPage .legGuide{display:flex;align-items:center;gap:14px;margin:12px 0 18px;font-size:14px}
+#libPage .legGuide svg{width:136px;flex:none}
+#libPage .legGuide span{display:block;color:var(--d);margin-top:5px}
+#libPage .lmore{margin-top:26px;padding-top:22px;border-top:1px solid var(--l)}
+#libPage .readerTitle{display:block}
+#libPage .readerActions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 0;flex-wrap:wrap}
+#libPage .readerActions .bandMode{margin:0}
+#libPage #rtReset{border:1px solid var(--edge);background:var(--face);border-radius:4px;min-height:44px;padding:0 12px;color:var(--i);text-decoration:none;font:500 15px plex;margin:0}
+#libPage .readStage{margin:18px 0 24px;gap:24px}
+#instrument .readStage .resArt{width:51%}
+#libPage #instrument .rtRange{max-width:390px}
+#libPage .valueHint{white-space:normal;margin:6px 0 0;font-size:14px;color:var(--d);max-width:48ch}
+#libPage [aria-expanded=true] .bandIndex{background:var(--i);color:var(--p)}
+#libPage #rtForm form{margin-top:14px}
+#libPage #rtForm input{min-width:0}
+#libPage .rtStock{margin-top:10px}
+#libPage .rtStock button,#libPage .rtEnd button,#libPage .bar button{min-height:44px}
+@container(max-width:850px){
+ #libPage .lwork .lesson{grid-template-columns:1fr 1fr;gap:20px}
+}
+@container(max-width:680px){
+ #libPage .nTitle{padding:14px 0 6px}
+ #libPage .nTabs button[data-scope]{font-size:17px}
+ #libPage .listActions :is(#nfilter,#lsort){height:44px}
+ #libPage #lrows .lrow{min-height:94px;column-gap:10px}
+ #libPage .ltext b{font-size:20px}
+ #libPage .lwork .lesson{display:flex;gap:0}
+ #libPage .lwork .lnotes{display:contents}
+ #libPage .lwork .legGuide{order:-1}
+ #libPage .lwork .lnotes p{font-size:15px;margin-bottom:0}
+ #libPage .legGuide svg{width:116px}
+ #libPage .readerTitle .ntname{font-size:32px;max-width:none}
+ #libPage .readerActions{margin-top:14px}
+ #libPage .readerActions .bandMode{gap:6px;width:auto;flex:none}
+ #libPage .nsteps button{width:38px;min-height:44px}
+ #libPage #rtReset{font-size:14px;padding:0 8px;gap:4px}
+ #libPage .readStage{margin:12px 0 20px}
+ #instrument .readStage .resArt{width:100%;margin:0 auto 10px}
+}
+@container(max-width:355px){
+ #libPage .nTabs{gap:0 8px}
+ #libPage .nTabs button[data-scope]{font-size:16px}
+ #libPage .listActions{gap:4px}
+ #libPage .listActions :is(#nfilter,#lsort){padding-inline:4px}
+ #libPage .legGuide{gap:8px}
+ #libPage .legGuide svg{width:100px}
+}
+
+#libPage :is(#lreset,#nclear){margin-top:12px;min-height:44px;background:var(--face);border:1px solid var(--edge);box-shadow:none}
+#libPage .lempty{display:grid;justify-items:start}
+#libPage .rtOutput .ohms{flex-wrap:wrap}
+#libPage .rtRange b{white-space:normal}
+#libPage .positionNote{display:block;margin-top:8px;font-size:14px}
+#libPage #rtForm:has([aria-invalid=true]) #rtError{font-weight:600;color:var(--i)}
+#libPage #rtNumber[aria-invalid=true]{border:2px solid var(--r)}
+#libPage #lrows .ntrow{padding-block:14px}
+#libPage .ntrow .ntstate{align-self:start}
+@container(min-width:681px){#libPage .ntrow .ntstate{align-self:center}}
+/* Library list, menus and form controls */
+#libPage .lrecord+.lrecord{border-top:1px solid var(--l)}
+#libPage .nTabs .listActions button{border:1px solid var(--edge);background:transparent;color:var(--i);height:40px;padding:0 12px;gap:8px;font:500 14px plex;border-radius:4px;box-shadow:none;margin:0}
+#libPage .listActions button .ic,.bandField button .ic{width:16px;height:16px}
+#libPage button[aria-expanded=true]>.ic{transform:rotate(180deg)}
+#libPage .listActions button[aria-expanded=true],#libPage .bandField button[aria-expanded=true]{background:var(--face);box-shadow:inset 0 0 0 1px var(--i)}
+#libPage .choices{position:fixed;z-index:1000;width:max-content;max-width:calc(100vw - 24px);padding:4px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--edge);border-radius:6px;background:var(--p);box-shadow:0 6px 20px #0002}
+#libPage .choices button{display:flex;width:100%;margin:0;gap:10px;padding:0 10px;justify-content:start;min-height:44px;background:transparent;color:var(--i);font:500 15px plex;border:none;border-radius:3px}
+#libPage .choices button:is(:hover,:focus-visible){background:var(--key);outline-offset:-2px}
+#libPage .choices button[aria-selected=true]{font-weight:600;background:var(--face)}
+#libPage .choices .tick{width:16px;margin-left:auto;visibility:hidden}
+#libPage .choices [aria-selected=true] .tick{visibility:visible}
+#libPage .choices em{margin-left:auto}
+#libPage .choices em+.tick{margin-left:0}
+#libPage #clearTopic:not([hidden]){margin:8px 0}
+#libPage .bcaution{display:flex;align-items:center;gap:12px;border:1px solid color-mix(in srgb,var(--r) 55%,var(--p));background:color-mix(in srgb,var(--r) 6%,var(--p));border-radius:4px;padding:14px 16px;font:500 16px/1.4 plex}
+#libPage .bcaution .ic{width:26px;height:26px;color:var(--r);flex:none;stroke-width:2}
+#libPage .bcaution b{display:block;color:var(--r);margin-bottom:2px}
+#libPage .lwork>h2{margin:0 0 16px}
+.sampleLine,.sampleLinks,.trial{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sampleLine{flex-wrap:wrap;gap:4px 14px}
+.sampleLine strong{font:600 18px plex}
+.sampleLine span{color:var(--d);font:400 14px plex}
+.replay{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding:12px 0 18px}
+#libPage .lwork .ptabs{padding:0;border:none;max-width:none;margin:0;gap:5px}
+#libPage .lwork .ptabs button{background:var(--face);border:1px solid var(--edge);border-radius:4px;box-shadow:none;font:500 14px mono;transform:none}
+#libPage .lwork .ptabs [aria-pressed=true]{background:var(--i);color:var(--p)}
+#libPage .legGuide{margin:0 0 14px}
+.trial{justify-content:start;gap:24px}
+#libPage #lpress{width:40%;background:transparent;color:var(--i);gap:4px;flex:none}
+#libPage #lpress b{padding:12px 14px;min-height:44px;box-shadow:none}
+#libPage .lwork #lpress canvas{height:104px}
+#libPage .lmeter{border:0;padding:0}
+#libPage .lmeter small{font-size:15px;display:block;color:var(--d)}
+#libPage .lread{font-size:24px;margin:6px 0 0}
+#libPage #lexplain{font:400 15px/1.4 plex;margin:6px 0 0;padding:0;max-width:28ch}
+.sampleLinks{justify-content:start;gap:28px}
+.sampleLinks button{min-height:44px;gap:7px;font:600 15px plex}
+.sampleLinks .ic{color:var(--r)}
+#libPage .readerActions{align-items:baseline;gap:10px 24px}
+#libPage #rtForm form{margin:0;gap:10px;flex-wrap:wrap}
+#libPage #rtForm label{width:auto;margin:0;height:auto;border:0;padding:0;font:600 15px plex}
+#libPage .amount{display:flex;align-items:center;gap:8px;background:var(--face);border:1px solid var(--edge);padding-right:10px;border-radius:4px}
+#libPage #rtForm input{border:none;background:none;width:130px;font:500 16px mono;padding:10px;height:42px}
+#libPage #rtForm form button{min-height:44px;font:600 15px plex;padding:0 14px}
+#libPage #rtError{font:400 14px/1.4 plex;margin:6px 0 0;max-width:50ch}
+#libPage #rtError:empty{display:none}
+#libPage .readStage{margin:22px 0}
+#libPage .readStage .resArt{clip-path:none}
+[data-stripe]:is(:hover,.chosen){stroke:var(--i);stroke-width:2.5;stroke-dasharray:6 3}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:28px}
+.fields.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bandField>span{display:block;font:600 14px plex;margin-bottom:6px}
+.bandField>[data-band]{display:flex;align-items:center;gap:8px;border:1px solid var(--edge);background:var(--face);border-radius:4px;min-height:46px;padding:0 10px;width:100%;font:500 16px plex}
+.bandField i{width:18px;height:18px;display:inline-block;border:1px solid #80808070;border-radius:2px;flex:none}
+.bandField em{margin-left:auto;font:500 13px mono;color:var(--d)}
+#libPage .bandField .choices{min-width:190px}
+#libPage .sectionLine{align-items:center;margin-bottom:12px}
+#libPage .valueHint{font-size:15px}
+@container(max-width:900px){
+ .fields.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .replay{gap:20px}
+ .trial{gap:12px}
+ #libPage #lpress b{padding-inline:7px}
+}
+@container(max-width:740px){
+ .replay{grid-template-columns:1fr;gap:12px;padding:8px 0}
+ .trial{gap:20px}
+ #libPage .lwork #lpress canvas{height:94px}
+ #libPage .sampleLine strong{font-size:16px}
+ #libPage .sampleLine span{font-size:13px}
+ #libPage .lwork>h2{margin-bottom:10px}
+ #libPage .sampleLinks{margin-top:8px;gap:20px}
+ #libPage .nTabs .listActions button{min-height:44px;padding:0 8px;gap:4px}
+ #libPage .readerActions{align-items:center;gap:14px}
+ #libPage #rtForm{width:100%}
+ #libPage #rtForm form{display:grid;grid-template-columns:1fr auto;gap:6px 10px}
+ #libPage #rtForm label{grid-column:1/-1}
+ #libPage #rtForm input{width:100%;flex:1}
+ #libPage .readStage{margin:12px 0 16px}
+ .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 9px}
+ .bandField>[data-band]{gap:5px;padding:0 7px;font-size:14px}
+ .bandField em{font-size:11px}
+ .bandField i{width:14px;height:16px}
+}
+@container(max-width:420px){
+ .bandField>[data-band]{display:grid;grid-template-columns:auto 1fr auto;gap:2px 6px;padding:7px 9px;text-align:left}
+ .bandField>[data-band] em{grid-column:2;grid-row:2;margin:0;font-size:12px}
+ .bandField>[data-band] svg{grid-column:3;grid-row:1/3}
+ #libPage .sampleLine{display:grid}
+ #libPage .sampleLinks button{font-size:14px}
+}
+@container(max-width:355px){
+ #libPage .nTabs .listActions button{padding:0 5px;gap:2px;font-size:13px}
+ #libPage .lwork .ptabs{gap:3px}
+ #libPage .lwork .ptabs button{font-size:12px}
+ #libPage #lpress b{font-size:13px}
+}
+</style>
 <div id="work"><main><header><svg xmlns="http://www.w3.org/2000/svg" class="logo" role="img" aria-label="pinbin" viewBox="0 0 165 49">
 <g stroke="currentColor" fill="none" stroke-width="8.6">
 <path d="M5 48V24a11 11 0 1 1 11 11H6M38 10v29m11 0V24a10.5 10.5 0 0 1 21 0v15M82 0v24a11 11 0 1 0 11-11h-9m32-3v29m11 0V24a10.5 10.5 0 0 1 21 0v15"/>
@@ -1719,6 +1817,7 @@ function switchScreen(p){
  document.title='Pinbin · '+(p?p.n:'Inventory')
 }
 function route(){
+ hideChoices()
  leaveGuide();
  if($('#sreview').open)$('#sreview').close();
  library.hidden=!!location.hash&&!location.hash.startsWith('#library')
@@ -2840,7 +2939,7 @@ function libArt(m){return m===-1?probes():'<canvas data-libmodel="'+m+'"></canva
 function libDraw(){library.querySelectorAll('[data-libmodel]').forEach(c=>illustrate(c,+c.dataset.libmodel))}
 function libReset(){libQuery='';libType=libSort=libScroll=0;libOpen=-1}
 $('#libNav').onclick=()=>{moveTo(navLastTools?'#library/tools':'#library')}
-document.addEventListener('keydown',e=>{if(!library.hidden&&e.key==='/'&&$('#lquery')&&document.activeElement!==$('#lquery')){e.preventDefault();$('#lquery').focus()}})
+document.addEventListener('keydown',e=>{if(!library.hidden&&e.key==='/'&&$('#lquery')&&document.activeElement!==$('#lquery')){e.preventDefault();hideChoices();if(!$('#lquery').offsetWidth)$('#searchToggle').click();else $('#lquery').focus()}})
 function showLibrary(){
  const path=location.hash
  const ti=navSlugs.findIndex(slug=>path==='#library/tools/'+slug)
@@ -2852,17 +2951,22 @@ function showLibrary(){
 function libRows(){
  const found=libEntries.map((r,i)=>i).filter(i=>[...libEntries[i],libTypes[1+libEntries[i][2]]].join(' ').toLowerCase().includes(libQuery.trim().toLowerCase()))
  const rows=found.filter(i=>!libType||libEntries[i][2]===libType-1)
- if(libSort)rows.sort((a,b)=>libEntries[a][0].localeCompare(libEntries[b][0]))
- $('#lindex').innerHTML='<div class="summary"><span><i></i>Topics</span></div>'+libTypes.map((name,i)=>'<button data-li="'+i+'" aria-pressed="'+(i===libType)+'">'+icon(libIcons[i])+name+'<span class="count">'+found.filter(j=>!i||libEntries[j][2]===i-1).length+'</span></button>').join('')
- $('#lindex').querySelectorAll('button').forEach(b=>b.onclick=()=>{libType=+b.dataset.li;libOpen=-1;libRows()})
- $('#nfilter span').textContent=libType?libTypes[libType]:'Filter'
+ if(libSort)rows.sort((a,b)=>(libSort===2?-1:1)*libEntries[a][0].localeCompare(libEntries[b][0]))
+ const filter=$('#nfilter')
+ bindChoices(filter,'Filter by topic',libTypes,libType,i=>{libType=i;libRows()})
+ $('#nfilter').dataset.active=!!libType
+ const clearTopic=$('#clearTopic')
+ clearTopic.hidden=!libType
+ clearTopic.innerHTML=libTypes[libType]+icon('M5 5l14 14M19 5L5 19')
+ clearTopic.setAttribute('aria-label','Remove filter '+libTypes[libType])
+ clearTopic.onclick=()=>{libType=0;libRows();$('#nfilter').focus()}
  $('#lrows').innerHTML=rows.map(i=>{
  const [title,sub,kind,m,tag]=libEntries[i]
  return '<div class="lrecord"><button class="lrow" data-entry="'+i+'"><span class="lart">'+libArt(m)+'</span><span class="ltext"><b>'+title+'</b><span>'+sub+'</span></span><small class="ltag">'+libTypes[kind+1]+'</small>'+arrow+'</button></div>'
- }).join('')||'<div class="lempty">No concepts match this search.<button id="lreset">Clear filters</button></div>'
- if($('#lreset'))$('#lreset').onclick=()=>{libReset();showLibrary()}
+ }).join('')||'<div class="lempty">No concepts match.<button id="lreset">'+(libType?'Clear search and filter':'Clear search')+'</button></div>'
+ if($('#lreset'))$('#lreset').onclick=()=>{libType=0;$('#lquery').value='';$('#lquery').oninput();$('#lquery').focus()}
  library.querySelectorAll('[data-entry]').forEach(b=>b.onclick=()=>{
- libScroll=scrollY;libDown=false;libPair=2;libGo(+b.dataset.entry)
+ library.dataset.lastConcept=b.dataset.entry;libScroll=scrollY;libDown=false;libPair=2;libGo(+b.dataset.entry)
  })
  libBind();libDraw()
 }
@@ -2883,9 +2987,38 @@ function libReading(sample,pair,state){
  return hits[0].beep
 }
 function lRule(s,extra=''){return '<div class="sectionLine"><h2>'+s+'</h2>'+(extra?'<small>'+extra+'</small>':'')+'</div>'}
+function legGuide(pair){
+ const locations={'Top left':[18,21],'Bottom right':[146,89]}
+ const markers=libSample.contacts.filter(c=>locations[c.position]).map(c=>{
+   const [x,y]=locations[c.position]
+   const selected=pair.includes(c.leg)
+   return `<g transform="translate(${x} ${y})"><circle r="15" fill="${selected?'var(--i)':'var(--p)'}" stroke="var(--i)"/>
+     <text y="6" fill="${selected?'var(--p)':'var(--i)'}">${c.leg}</text></g>`
+ }).join('')
+ return `<svg viewBox="0 0 164 110" aria-hidden="true" font-family="mono" font-size="17" text-anchor="middle">
+   <path d="M25 21H45M119 21H138M25 89H45M119 89H138" stroke="var(--edge)" stroke-width="9"/>
+   <rect x="41" y="12" width="82" height="86" rx="8" fill="#303134" stroke="#777"/>
+   <rect x="47" y="18" width="70" height="74" rx="4" fill="none" stroke="#65666a"/>
+   <text x="82" y="50" fill="#eee">SX</text><text x="82" y="73" fill="#eee">27</text>${markers}</svg>
+   <div><b>Choose a pair of legs</b><span>Underside · Only the positions of legs 1 and 4 are known.</span></div>`
+}
 function lExample(){
  const date=new Date(libSample.recorded_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
- return '<div class="lwork">'+lRule('In your workshop','Owner test · '+date)+'<div class="lesson lgrid"><div id="ltest"><div class="llab"><button id="lpress" aria-label="Toggle the button in the example"><canvas></canvas><b></b></button><div class="lmeter" aria-live="polite"></div></div><div class="lchoose"><b>Compare legs</b><div class="ptabs">'+libPairs.map((pair,i)=>'<button data-pair="'+i+'">'+pair.join('–')+'</button>').join('')+'</div></div><div id="lexplain"></div></div><div class="lnotes"><small>'+libSample.sample+'</small><h3>Which legs detect a press?</h3><p>Press the model to replay the readings you took on one button.</p><p class="lscope">Tested button · '+libSample.orientation+'.</p><button data-lpart="2">'+libArt(2)+'Push button'+arrow+'</button><button id="lkadran">'+libArt(1)+'Kadran · Project notes'+arrow+'</button></div></div></div>'
+ return `<div class="lwork">
+   <h2>In your workshop</h2>
+   <div class="sampleLine"><strong>${libSample.sample}</strong><span>Saved meter test · ${date}</span></div>
+   <div class="replay">
+     <div class="pairPicker">
+       <div class="legGuide"></div>
+       <div class="ptabs" role="group" aria-label="Pair of legs">${libPairs.map((pair,i)=>'<button data-pair="'+i+'">'+pair.join('–')+'</button>').join('')}</div>
+     </div>
+     <div class="trial">
+       <button id="lpress"><canvas></canvas><b></b></button>
+       <div class="reading" aria-live="polite"><div class="lmeter"></div><div id="lexplain"></div></div>
+     </div>
+   </div>
+   <div class="sampleLinks"><button data-lpart="2">View part ${arrow}</button><button id="lkadran">Kadran notes ${arrow}</button></div>
+ </div>`
 }
 function libDetail(i){
  const [title,sub,kind,m,,,more]=libEntries[i]
@@ -2903,6 +3036,7 @@ function libDetail(i){
  const links='<div class="lnotes">'+lRule('Sources')+sources.map(([name,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+name+libExt+'</a>').join('')+'<p class="lscope">Pinbin glossary · '+title+'</p></div>'
  document.title=title+' · Pinbin Library'
  library.innerHTML=lead+context+(i===1?toolLink():'')+'<div class="lgrid lesson lmore">'+related+links+'</div>'
+ $('#lback').focus({preventScroll:true})
  $('#lback').onclick=()=>moveTo('#library')
  library.querySelectorAll('[data-related]').forEach(b=>b.onclick=()=>libGo(+b.dataset.related))
  libBind();libDraw()
@@ -2917,14 +3051,17 @@ function libDetail(i){
 }
 function libUpdate(){
  const pair=libPairs[libPair],up=libReading(libSample,pair,'Released'),down=libReading(libSample,pair,'Pressed'),beep=libDown?down:up
+ $('.legGuide').innerHTML=legGuide(pair)
  const c=$('#lpress canvas')
  const old=pressed,still=cache.get(2);pressed=libDown;cache.delete(2);illustrate(c,2);if(still)cache.set(2,still);pressed=old
  $('#lpress').setAttribute('aria-pressed',libDown)
  $('#lpress b').textContent=libDown?'Release button':'Press button'
  const sound=beep===null?'Unknown':beep?'Beep':'No beep'
- $('.lmeter').innerHTML='<small>Legs '+pair.join('–')+' · '+(libDown?'Pressed':'Released')+'</small><div class="lread">'+(beep===null?'':icon(beep?'M3 9h4l5-4v14l-5-4H3zM15 8q4 4 0 8m3-11q7 7 0 14':'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6'))+sound+'</div><span>'+(beep===null?'Check the record':beep?'Path detected':'No path detected')+'</span>'
+ $('.lmeter').innerHTML='<small>'+(libDown?'Pressed':'Released')+'</small><div class="lread">'+(beep===null?'':icon(beep?'M3 9h4l5-4v14l-5-4H3zM15 8q4 4 0 8m3-11q7 7 0 14':'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6'))+sound+'</div>'
+ const unknown=pair.filter(leg=>!libSample.contacts.find(c=>c.leg===leg)?.position)
+ if(unknown.length)$('.legGuide span').textContent=unknown.length===1?'Underside · The position of leg '+unknown[0]+' is unknown.':'Underside · The positions of both selected legs are unknown.'
  library.querySelectorAll('[data-pair]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.pair===libPair))
- $('#lexplain').innerHTML=up===null||down===null?'The record does not show a clear result for both states.':up===down?'<b>Same result both times.</b> This pair cannot tell you when the button is down.':'<b>These legs detect a press.</b> The meter beeped only when the button was '+(down?'pressed.':'released.')
+ $('#lexplain').textContent=up===null||down===null?'A reading is missing or unclear.':up===down?'The reading stays the same when you press the button.':'The meter beeped only when '+(down?'pressed.':'released.')
 }
 function wireStudy(){
  const paint=(name,colors)=>'<linearGradient id="bk'+name+'" x2="0%" y2="100%">'+colors.map((v,i)=>'<stop offset="'+(100*i/(colors.length-1))+'%" stop-color="'+v+'"/>').join('')+'</linearGradient>'
@@ -2937,11 +3074,11 @@ function wireStudy(){
  return '<figure class="bstudy"><svg viewBox="0 0 420 288" role="img" aria-label="The two meter tips touch opposite ends of a loose wire. The intact wire gives a beep. A gap in the metal stops it."><defs>'+paints+'</defs>'+sketch(false)+'<path d="M4 139H416" stroke="var(--l)" stroke-dasharray="3 5"/>'+sketch(true)+'</svg><figcaption><span>Fig. 01</span> One wire, two possible readings</figcaption></figure>'
 }
 function handbook(){
- return '<div class="bchapter"><div class="bintro"><h1>Continuity</h1><p><strong>Continuity</strong> means electric current has a path between two points.</p><p>A wire can look fine even if the metal inside its plastic cover has snapped. A meter can help you find out whether the wire still carries current.</p></div><div class="bbody"><h2>What does the beep mean?</h2><p>A multimeter is a tool that checks electrical connections. In continuity mode, it sends a small test current between its two tips. It beeps if the <button class="ldef" aria-controls="lmeaning" aria-expanded="false">resistance'+icon('M6 9l6 6 6-6')+'</button> is low enough.</p><p id="lmeaning" hidden>Resistance tells you how much a material opposes electric current. It is measured in ohms (Ω).</p><p>In a circuit, current can take more than one route. A beep tells you a path exists. It cannot tell you which path the current took.</p><div class="bcaution">Always disconnect power before a continuity test.</div></div>'+wireStudy()+'</div>'
+ return '<div class="bchapter"><div class="bintro"><h1>Continuity</h1><p><strong>Continuity</strong> means electric current has a path between two points.</p><p>A wire can look fine even if the metal inside its plastic cover has snapped. A meter can help you find out whether the wire still carries current.</p></div><div class="bbody"><h2>What does the beep mean?</h2><p>A multimeter is a tool that checks electrical connections. In continuity mode, it sends a small test current between its two tips. It beeps if the <button class="ldef" aria-controls="lmeaning" aria-expanded="false">resistance'+icon('M6 9l6 6 6-6')+'</button> is low enough.</p><p id="lmeaning" hidden>Resistance tells you how much a material opposes electric current. It is measured in ohms (Ω).</p><p>In a circuit, current can take more than one route. A beep tells you a path exists. It cannot tell you which path the current took.</p><div class="bcaution">'+icon('M12 3 1.8 21h20.4L12 3ZM12 9v5m0 3v.4')+'<div><b>Warning</b>Disconnect all power before you test continuity.</div></div></div>'+wireStudy()+'</div>'
 }
 const defaultsRT={4:[2,2,1,10],5:[2,2,0,0,1],6:[2,2,0,0,1,1]}
 const rtSaved={},rtTemp={1:100,2:50,3:15,4:25,6:10,7:5}
-let toolChoice=0,rtBands=defaultsRT[6].slice(),rtActive=-1,rtReverse=false
+let toolChoice=0,rtBands=defaultsRT[6].slice()
 const rtNames=['Black','Brown','Red','Orange','Yellow','Green','Blue','Violet','Grey','White','Gold','Silver']
 const rtPaint=['#1b1b1b','#804023','#cf2417','#ff781b','#ffd32a','#16874c','#195eb2','#8146a8','#8e8d8a','#fff','#c19234','#bfbfbe']
 const rtTol={1:1,2:2,5:0.5,6:0.25,7:0.1,8:0.05,10:5,11:10}
@@ -2959,77 +3096,245 @@ function rtArt(tiny=false){
  const grad=(k,colors)=>'<linearGradient id="'+id+k+'" x2="0" y2="1">'+colors.map((c,i)=>'<stop offset="'+i/(colors.length-1)+'" stop-color="'+c+'"/>').join('')+'</linearGradient>'
  const line='M194 40Q175 40 170 63Q166 86 170 115Q174 139 194 139H232C249 139 247 128 270 128H410C430 128 431 139 448 139H486Q505 139 510 115Q514 89 510 63Q505 40 486 40H448C431 40 430 51 410 51H270C247 51 249 40 232 40Z'
  const xs=rtBands.length===4?[210,285,354,470]:rtBands.length===5?[208,267,326,385,470]:[200,248,296,344,422,477]
- return '<svg class="resArt" viewBox="'+(tiny?'76 0 530 180':'0 0 680 178')+'" aria-hidden="true"><defs>'+grad('wire',['#707273','#c0c3c0','#fdfdfb','#8b8e8e','#454649'])+grad('shell',['#906736','#efd39d','#f7deb0','#e4c28e','#c09159','#85562a'])+grad('gloss',['#0006','#fff0','#fffa','#fff1','#0000','#0003','#0009'])+grad('shine',['#664819','#f5d774','#aa7934','#ffe390','#966827'])+'<clipPath id="'+id+'mask"><path d="'+line+'"/></clipPath></defs><rect x="15" y="82" width="650" height="14" rx="4" fill="url(#'+id+'wire)"/><path d="'+line+'" fill="url(#'+id+'shell)"/><g clip-path="url(#'+id+'mask)">'+xs.map((x,j)=>'<rect x="'+(x-12)+'" y="40" width="24" height="100" fill="'+(rtBands[j]===10?'url(#'+id+'shine)':rtPaint[rtBands[j]])+'"/>').join('')+'<path d="'+line+'" fill="url(#'+id+'gloss)"/></g>'+(tiny?'':xs.map((x,j)=>'<rect data-stripe="'+j+'" x="'+(x-23)+'" y="20" width="46" height="132" fill="transparent" cursor="pointer"/>'+(rtActive===j?'<path d="M'+(x-8)+' 16h16l-8 12Z" fill="var(--r)"/>':'')).join(''))+'</svg>'
+ return '<svg class="resArt" viewBox="'+(tiny?'76 0 530 180':'104 0 470 175')+'" aria-hidden="true"><defs>'+grad('wire',['#707273','#c0c3c0','#fdfdfb','#8b8e8e','#454649'])+grad('shell',['#906736','#efd39d','#f7deb0','#e4c28e','#c09159','#85562a'])+grad('gloss',['#0006','#fff0','#fffa','#fff1','#0000','#0003','#0009'])+grad('shine',['#664819','#f5d774','#aa7934','#ffe390','#966827'])+'<clipPath id="'+id+'mask"><path d="'+line+'"/></clipPath></defs><rect x="15" y="82" width="650" height="14" rx="4" fill="url(#'+id+'wire)"/><path d="'+line+'" fill="url(#'+id+'shell)"/><g clip-path="url(#'+id+'mask)">'+xs.map((x,j)=>'<rect x="'+(x-12)+'" y="40" width="24" height="100" fill="'+(rtBands[j]===10?'url(#'+id+'shine)':rtPaint[rtBands[j]])+'"/>').join('')+'<path d="'+line+'" fill="url(#'+id+'gloss)"/></g>'+(tiny?'':xs.map((x,j)=>'<rect data-stripe="'+j+'" x="'+(x-23)+'" y="28" width="46" height="123" rx="6" fill="transparent" cursor="pointer"/>').join(''))+'</svg>'
 }
 let navToolQuery='',navToolScroll=0,navLastTools=false
 const navSlugs=['resistor-reader','led-resistor','combinations','breadboard']
 function lampArt(){return '<svg viewBox="0 0 130 90" aria-hidden="true"><defs><linearGradient id="lglass"><stop stop-color="#900e04"/><stop offset=".18" stop-color="#f5280b"/><stop offset=".32" stop-color="#ff9682"/><stop offset=".60" stop-color="#f02c0c"/><stop offset="1" stop-color="#8c0c01"/></linearGradient><linearGradient id="lleg"><stop stop-color="#767779"/><stop offset=".5" stop-color="#e1dfde"/><stop offset="1" stop-color="#77797b"/></linearGradient></defs><g transform="rotate(34 65 45)"><path d="M56 35h4v52h-4zM70 35h4v45h-4z" fill="url(#lleg)"/><path d="M46 48V24a19 19 0 0 1 38 0v24z" fill="url(#lglass)"/><path d="M56 47V32h5l4 4h-5v11m10 0V34l-7-7h11v20" fill="#681309" opacity=".54"/><ellipse cx="65" cy="48" rx="22" ry="5" fill="#881708"/><rect x="43" y="42" width="44" height="7" rx="2" fill="url(#lglass)"/><path d="M51 25q0-12 11-15" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/></g></svg>'}
 function toolVisual(i){return [()=>rtArt(true),lampArt,()=>libArt(11),()=>libArt(3)][i]()}
-function navIndex(tools){
- navLastTools=tools
- document.title='Library · '+(tools?'Tools':'Concepts')
- library.innerHTML='<div class="title nTitle"><h1>Library</h1><label>'+icon('M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0')+'<input id="lquery" type="search" aria-label="Search '+(tools?'tools':'concepts')+'" placeholder="Search '+(tools?'tools':'concepts')+'"><kbd>/</kbd></label></div><div class="nTabs"><button data-scope="0" aria-current="'+(!tools?'page':'false')+'">Concepts</button><button data-scope="1" aria-current="'+(tools?'page':'false')+'">Tools</button>'+(tools?'':'<button id="nfilter" aria-expanded="false"><span>Filter</span>'+icon('M6 9l6 6 6-6')+'</button>')+'</div>'+(tools?'':'<div id="nfilters" hidden><div id="lindex"></div><select id="lsort" aria-label="Sort concepts"><option>Featured</option><option>A to Z</option></select></div>')+'<div id="lrows"></div>'
- library.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{if(b.getAttribute('aria-current')!=='page')moveTo(+b.dataset.scope?'#library/tools':'#library')})
- const q=$('#lquery')
- if(tools){
- q.value=navToolQuery;q.oninput=()=>{navToolQuery=q.value;navToolRows()}
- navToolRows();scrollTo(0,navToolScroll)
- }else{
- q.value=libQuery;q.oninput=()=>{libQuery=q.value;libRows()}
- $('#nfilter').onclick=e=>{const el=$('#nfilters');el.hidden=!el.hidden;e.currentTarget.setAttribute('aria-expanded',!el.hidden)}
- $('#lsort').selectedIndex=libSort;$('#lsort').onchange=e=>{libSort=e.target.selectedIndex;libRows()}
- libRows();scrollTo(0,libScroll)
+// One anchored picker for topics, sort orders and band colours.
+let hideChoices=()=>{}
+function bindChoices(trigger,name,items,selected,choose,mark=()=>{}){
+ trigger.setAttribute('aria-haspopup','listbox')
+ trigger.setAttribute('aria-expanded','false')
+ trigger.onkeydown=e=>{
+   if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();trigger.click()}
  }
+ trigger.onclick=()=>{
+   const wasOpen=trigger.getAttribute('aria-expanded')==='true'
+   hideChoices()
+   if(wasOpen){trigger.focus();return}
+   const menu=document.createElement('div')
+   menu.className='choices'
+   menu.id='libChoices'
+   menu.setAttribute('role','listbox')
+   menu.setAttribute('aria-label',name)
+   menu.innerHTML=items.map((item,i)=>'<button type="button" tabindex="-1" role="option" aria-selected="'+(i===selected)+'">'+item+'<span class="tick" aria-hidden="true">✓</span></button>').join('')
+   trigger.after(menu)
+   trigger.setAttribute('aria-controls',menu.id)
+   trigger.setAttribute('aria-expanded','true')
+   mark(true)
+   const buttons=[...menu.children]
+   const events=new AbortController(),opts={signal:events.signal}
+   hideChoices=()=>{
+     events.abort()
+     menu.remove()
+     trigger.setAttribute('aria-expanded','false')
+     trigger.removeAttribute('aria-controls')
+     mark(false)
+     hideChoices=()=>{}
+   }
+   function place(){
+     const box=trigger.getBoundingClientRect()
+     if(innerHeight&&(box.bottom<0||box.top>innerHeight)){hideChoices();return}
+     const below=innerHeight-box.bottom-12,above=box.top-12
+     const up=below<Math.min(menu.scrollHeight+2,132)&&above>below
+     menu.style.minWidth=Math.min(Math.max(180,box.width),innerWidth-24)+'px'
+     menu.style.maxHeight=Math.max(48,up?Math.min(above,230):below)+'px'
+     menu.style.left=Math.max(10,Math.min(box.left,innerWidth-menu.offsetWidth-10))+'px'
+     menu.style.top=(up?box.top-menu.offsetHeight-4:box.bottom+4)+'px'
+   }
+   function focus(i){
+     const b=buttons[i]
+     b.focus({preventScroll:true})
+     if(b.offsetTop<menu.scrollTop)menu.scrollTop=b.offsetTop
+     if(b.offsetTop+b.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=b.offsetTop+b.offsetHeight-menu.clientHeight
+   }
+   buttons.forEach((b,i)=>b.onclick=()=>{
+     hideChoices()
+     choose(i)
+     if(trigger.isConnected)trigger.focus({preventScroll:true})
+   })
+   menu.onkeydown=e=>{
+     const i=buttons.indexOf(document.activeElement)
+     const keys={ArrowUp:Math.max(0,i-1),ArrowDown:Math.min(items.length-1,i+1),Home:0,End:items.length-1}
+     if(e.key==='Escape'||e.key==='Tab'){
+       if(e.key==='Escape')e.preventDefault()
+       hideChoices();trigger.focus({preventScroll:true});return
+     }
+     if(Object.hasOwn(keys,e.key)){e.preventDefault();focus(keys[e.key])}
+     else if(/^[a-z]$/i.test(e.key)){
+       const hit=buttons.findIndex(b=>b.textContent.toLowerCase().startsWith(e.key.toLowerCase()))
+       if(hit>=0)focus(hit)
+     }
+   }
+   document.addEventListener('pointerdown',e=>{
+     if(!menu.contains(e.target)&&!trigger.contains(e.target)&&!e.target.closest('[data-stripe]'))hideChoices()
+   },opts)
+   window.addEventListener('resize',place,opts)
+   window.addEventListener('scroll',place,opts)
+   place();focus(selected)
+ }
+}
+const downIcon=icon('M6 9l6 6 6-6')
+let toolSort=0
+const searchOpen=[false,false]
+function navIndex(tools){
+ const returning=!!library.querySelector(tools?"#ntback":"#lback")
+ const switching=!!library.querySelector("[data-scope]")
+ navLastTools=tools
+ const scope=tools?'tools':'concepts',tab=Number(tools)
+ document.title='Library · '+(tools?'Tools':'Concepts')
+ const glass=icon('M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0')
+ library.innerHTML=`
+ <div class="title nTitle">
+   <h1>Library</h1>
+   <button id="searchToggle" aria-controls="searchBox" aria-label="Search ${scope}" aria-expanded="${searchOpen[tab]}">${glass}</button>
+   <label id="searchBox">${glass}<input id="lquery" type="search" aria-label="Search ${scope}" placeholder="Search ${scope}"><kbd>/</kbd></label>
+ </div>
+ <div class="nTabs">
+   <button data-scope="0" aria-current="${tools?'false':'page'}">Concepts</button>
+   <button data-scope="1" aria-current="${tools?'page':'false'}">Tools</button>
+   <div class="listActions">
+     ${tools?'':'<button id="nfilter">Filter'+downIcon+'</button>'}
+     <button id="lsort"></button>
+   </div>
+ </div>
+ ${tools?'':'<button id="clearTopic" hidden></button>'}
+ <div id="lrows"></div>`
+ library.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{
+   if(+b.dataset.scope===tab)return
+   if(tools)navToolScroll=scrollY
+   else libScroll=scrollY
+   moveTo(tools?'#library':'#library/tools')
+ })
+ const q=$('#lquery'),toggle=$('#searchToggle'),sort=$('#lsort')
+ const rows=tools?navToolRows:libRows
+ q.value=tools?navToolQuery:libQuery
+ function search(open){
+   searchOpen[tab]=open
+   toggle.setAttribute('aria-expanded',open)
+   toggle.setAttribute('aria-label',open?'Close and clear search':'Search '+scope)
+   toggle.innerHTML=open?icon('M5 5l14 14M19 5L5 19'):glass
+ }
+ search(searchOpen[tab]||!!q.value)
+ toggle.onclick=()=>{
+   search(!searchOpen[tab])
+   if(searchOpen[tab])q.focus()
+   else{q.value='';q.oninput();toggle.focus()}
+ }
+ q.onkeydown=e=>{
+   if(e.key==='Escape'&&!q.value&&toggle.offsetWidth)toggle.click()
+ }
+ q.oninput=()=>{
+   if(tools)navToolQuery=q.value
+   else libQuery=q.value
+   if(q.value&&!searchOpen[tab])search(true)
+   rows()
+ }
+ function setSort(i){
+   if(tools)toolSort=i
+   else libSort=i
+   sort.innerHTML=['Sort','A to Z','Z to A'][i]+downIcon
+   sort.setAttribute('aria-label','Sort '+scope+' · '+['Default order','A to Z','Z to A'][i])
+   bindChoices(sort,'Sort '+scope,['Default order','A to Z','Z to A'],i,next=>{setSort(next);rows()})
+ }
+ setSort(tools?toolSort:libSort)
+ rows()
+ scrollTo(0,tools?navToolScroll:libScroll)
+ const last=tools?library.dataset.lastTool:library.dataset.lastConcept
+ const row=library.querySelector('[data-'+(tools?'tool':'entry')+'="'+last+'"]')
+ const active=library.querySelector('[data-scope][aria-current=page]')
+ if(returning||switching)(returning&&row?row:active).focus({preventScroll:true})
 }
 function navToolRows(){
  const lines=['Read the bands or find the colours for a resistance.','Choose a resistor to limit the current through an LED.','Combine resistors you own to get close to a target value.','See which holes are connected inside a breadboard.']
- $('#lrows').innerHTML=toolNames.map((name,i)=>[name,lines[i]].join(' ').toLowerCase().includes(navToolQuery.trim().toLowerCase())?'<div class="lrecord"><button class="lrow ntrow" data-tool="'+i+'"><span class="lart">'+toolVisual(i)+'</span><span class="ltext"><b>'+name+'</b><span>'+lines[i]+'</span></span><small class="ntstate">'+(i?'Preview':'')+'</small>'+arrow+'</button></div>':'').join('')||'<div class="lempty">No tools match.<button id="nclear">Clear search</button></div>'
- if($('#nclear'))$('#nclear').onclick=()=>{navToolQuery='';navIndex(true)}
- library.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{navToolScroll=scrollY;moveTo('#library/tools/'+navSlugs[+b.dataset.tool])})
+ $('#lrows').innerHTML=toolNames.map((_,i)=>i).sort((a,b)=>toolSort?(toolSort===2?-1:1)*toolNames[a].localeCompare(toolNames[b]):a-b).map(i=>[toolNames[i],lines[i]].join(' ').toLowerCase().includes(navToolQuery.trim().toLowerCase())?'<div class="lrecord"><button class="lrow ntrow" data-tool="'+i+'"><span class="lart">'+toolVisual(i)+'</span><span class="ltext"><b>'+toolNames[i]+'</b><span>'+lines[i]+'</span></span><small class="ntstate">'+(i?'Preview':'')+'</small>'+arrow+'</button></div>':'').join('')||'<div class="lempty">No tools match.<button id="nclear">Clear search</button></div>'
+ if($('#nclear'))$('#nclear').onclick=()=>{$('#lquery').value='';$('#lquery').oninput();$('#lquery').focus()}
+ library.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{library.dataset.lastTool=b.dataset.tool;navToolScroll=scrollY;moveTo('#library/tools/'+navSlugs[+b.dataset.tool])})
  libDraw()
 }
 function toolPage(){
  document.title=toolNames[toolChoice]+' · Library'
- library.innerHTML='<div class="bar"><button id="ntback">'+backArrow+'Tools</button>'+(toolChoice?'<small>Preview</small>':'<button id="rtReset">'+icon('M4 10A8 8 0 1 1 6 18M4 4v6h6')+'Reset</button>')+'</div><div id="instrument"></div>'
+ library.innerHTML='<div class="bar"><button id="ntback">'+backArrow+'Tools</button>'+(toolChoice?'<small>Preview</small>':'')+'</div><div id="instrument"></div>'
+ $('#ntback').focus({preventScroll:true})
  $('#ntback').onclick=()=>moveTo('#library/tools')
  if(toolChoice){
  $('#instrument').innerHTML='<div class="tPreview">'+toolVisual(toolChoice)+'<h2>'+toolNames[toolChoice]+'</h2><p>'+toolNotes[toolChoice]+'</p><small>Preview only · This tool is not available yet</small></div>'
  libDraw()
  }else{
- rtActive=-1;rtReverse=false;rtReader()
- $('#rtReset').onclick=()=>{rtBands=defaultsRT[rtBands.length].slice();rtActive=-1;rtReverse=false;rtReader()}
+ rtReader()
+
  }
  scrollTo(0,0)
 }
-function rtReader(){
+function rtReader(draft){
  const count=rtBands.length,d=count===4?2:3
  const v=rtVal(),t=rtTol[rtBands[d+1]],temp=rtTemp[rtBands[5]],match=[220,1000,10000].includes(v)
- const labels=['First digit','Second digit','Third digit'].slice(0,d).concat(['Multiply by','Tolerance','Temp. coeff.'])
- const tips=['This is the first digit of the resistance value.','This is the second digit of the resistance value.','This is the third digit of the resistance value.'].slice(0,d).concat(['Multiply the first '+(d===2?'two':'three')+' digits by this number to get the resistance in ohms (Ω).','Tolerance tells you how far the actual resistance can be above or below the marked value.','The temperature coefficient describes how much the resistance can change for each degree Celsius. The unit is parts per million per degree (ppm/°C).'])
+ const labels=['First digit','Second digit','Third digit'].slice(0,d).concat(['Multiply by','Tolerance','Temperature'])
  const valid=j=>j===5?Object.keys(rtTemp).map(Number):j===d+1?Object.keys(rtTol).map(Number):rtNames.map((_,k)=>k).filter(k=>j===d||k<10&&(j!==0||k!==0))
- const decoded=(j,k)=>j===5?rtTemp[k]+' ppm':j===d?'× '+(k===10?'0.1':k===11?'0.01':(k<3?10**k:['1k','10k','100k','1M','10M','100M','1G'][k-3])):j===d+1?'±'+rtTol[k]+'%':k
+ const decoded=(j,k)=>j===5?rtTemp[k]+' ppm/°C':j===d?'× '+(k===10?'0.1':k===11?'0.01':(k<3?10**k:['1k','10k','100k','1M','10M','100M','1G'][k-3])):j===d+1?'±'+rtTol[k]+'%':k
  const modes='<div class="bandMode"><b>Bands</b><div class="nsteps" role="group" aria-label="Number of bands">'+[4,5,6].map(n=>'<button data-mode="'+n+'" aria-pressed="'+(count===n)+'">'+n+'</button>').join('')+'</div></div>'
  const swatch=k=>'<i style="background:'+rtPaint[k]+'"></i>'
- const palette=j=>'<div class="bandHelp">'+tips[j]+'</div><div class="rtColors">'+valid(j).map(k=>'<button data-paint="'+k+'" aria-pressed="'+(rtBands[j]===k)+'">'+swatch(k)+rtNames[k]+'<span>'+decoded(j,k)+'</span></button>').join('')+'</div>'
- const kValue='<div class="rtOutput" aria-live="polite"><div class="ohms"><b>'+rtFormat(v)+'</b><span>±'+t+'%</span></div><div class="rtRange"><span>Range</span><b>'+rtFormat(v*(1-t/100))+' – '+rtFormat(v*(1+t/100))+'</b></div>'+(count===6?'<div class="rtRange"><span>Temperature coefficient</span><b>'+temp+' ppm/°C</b></div>':'')+'</div>'
- const fields=rtBands.map((k,j)=>'<button data-band="'+j+'" aria-expanded="'+(j===rtActive)+'"><small>'+labels[j]+'</small><span>'+swatch(k)+rtNames[k]+'<em>'+decoded(j,k)+'</em>'+icon('M6 9l6 6 6-6')+'</span></button>').join('')
- $('#instrument').innerHTML='<div class="readerTitle"><h1 class="ntname">Resistor colour reader</h1>'+modes+'</div><div class="readStage">'+rtArt()+kValue+'</div><div class="sectionLine"><h2>Band colours</h2></div><div class="rtBands n'+count+'">'+fields+'</div>'+(rtActive<0?'':palette(rtActive))+'<button id="rtFind" aria-expanded="'+rtReverse+'">Find colours by value '+icon('M6 9l6 6 6-6')+'</button><div id="rtForm"></div><div class="rtStock"><div><h2>In your inventory</h2><p>'+(match?'This value appears in a group of three. Only the total count is recorded.':'No confirmed match. Check the labels on your resistor kit.')+'</p></div><button data-lpart="11">Resistors '+arrow+'</button></div><div class="rtEnd"><button id="rtLearn">About resistance '+arrow+'</button><a target="_blank" rel="noopener" href="https://www.digikey.com/en/resources/conversion-calculators/conversion-calculator-resistor-color-code">DigiKey reference '+libExt+'</a></div>'
+ const kValue='<div class="rtOutput" aria-live="polite"><div class="ohms"><b>'+rtFormat(v)+'</b><span>±'+t+'%</span></div><p class="valueHint">'+(v>=1000?'This is '+v.toLocaleString('en-GB',{maximumFractionDigits:2})+' ohms (Ω).':'Resistance in ohms (Ω).')+' The actual value can be up to '+t+'% higher or lower.</p><div class="rtRange"><span>Expected range</span><b>'+rtFormat(v*(1-t/100))+' – '+rtFormat(v*(1+t/100))+'</b></div>'+(count===6?'<div class="rtRange"><span>Temperature coefficient</span><b>'+temp+' ppm/°C</b></div><p class="valueHint">This shows how much the resistance can change per degree Celsius, in parts per million.</p>':'')+'</div>'
+ const fields=rtBands.map((k,j)=>`<div class="bandField">
+   <span id="role${j}">${labels[j]}</span>
+   <button id="field${j}" aria-labelledby="role${j} field${j}" data-band="${j}">${swatch(k)}${rtNames[k]}<em>${decoded(j,k)}</em>${downIcon}</button>
+ </div>`).join('')
+ $('#instrument').innerHTML=`<div class="readerTitle"><h1 class="ntname">Resistor colour reader</h1></div>
+ <div class="readerActions">${modes}<div id="rtForm"></div></div>
+ <div class="readStage">${rtArt()}${kValue}</div>
+ <div class="sectionLine"><h2>Select a band</h2><button id="rtReset">Reset colours</button></div>
+ <div class="fields n${count}">${fields}</div>
+ <div class="rtStock"><div><h2>In your inventory</h2><p>${match?'This value appears in a group of three. Only the total count is recorded.':'No confirmed match. Check the labels on your resistor kit.'}</p></div><button data-lpart="11">Resistors ${arrow}</button></div>
+ <div class="rtEnd"><button id="rtLearn">About resistance ${arrow}</button><a target="_blank" rel="noopener" href="https://www.digikey.com/en/resources/conversion-calculators/conversion-calculator-resistor-color-code">DigiKey reference ${libExt}</a></div>`
  library.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
- const next=+b.dataset.mode
- if(next===count)return
- rtSaved[count]=rtBands.slice()
- rtBands=(rtSaved[next]||defaultsRT[next]).slice()
- rtActive=-1;rtReverse=false;rtReader()
- library.querySelector('[data-mode="'+next+'"]').focus({preventScroll:true})
+   const next=+b.dataset.mode
+   if(next===count)return
+   const pending=$('#rtNumber').value
+   rtSaved[count]=rtBands.slice()
+   rtBands=(rtSaved[next]||defaultsRT[next]).slice()
+   rtReader(pending)
+   library.querySelector('[data-mode="'+next+'"]').focus({preventScroll:true})
  })
- const open=j=>{rtActive=rtActive===j?-1:j;rtReverse=false;rtReader();library.querySelector('[data-band="'+j+'"]').focus({preventScroll:true})}
- library.querySelectorAll('[data-band],[data-stripe]').forEach(b=>b.onclick=()=>open(+(b.dataset.band??b.dataset.stripe)))
- library.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{const j=rtActive;rtBands[j]=+b.dataset.paint;open(j)})
- $('#rtReset').onclick=()=>{rtBands=defaultsRT[count].slice();rtActive=-1;rtReverse=false;rtReader()}
+ // Keep the drawing and value in view when the user reaches a field near the bottom.
+ function frameBand(field){
+   const stage=$('.readStage').getBoundingClientRect()
+   const r=field.getBoundingClientRect()
+   if(stage.top<0||r.bottom>innerHeight-172){
+     const space=innerHeight-(r.bottom-stage.top)-10
+     if(space>=0)window.scrollBy(0,stage.top-8)
+     else field.scrollIntoView({block:'center'})
+   }
+ }
+ library.querySelectorAll('[data-band]').forEach((field,j)=>{
+   const stripe=library.querySelector('[data-stripe="'+j+'"]')
+   const keys=valid(j)
+   const choices=keys.map(k=>swatch(k)+rtNames[k]+'<em>'+decoded(j,k)+'</em>')
+   bindChoices(field,labels[j],choices,keys.indexOf(rtBands[j]),i=>{
+     rtBands[j]=keys[i]
+     rtReader()
+     const stage=$('.readStage')
+     if(stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start'})
+     $('#field'+j).focus({preventScroll:true})
+   },show=>{
+     stripe.classList.toggle('chosen',show)
+     if(show)frameBand(field)
+   })
+   stripe.onclick=()=>field.click()
+ })
+ $('#rtReset').onclick=()=>{rtBands=defaultsRT[count].slice();rtReader();$('#rtReset').focus({preventScroll:true})}
  $('#rtLearn').onclick=()=>libGo(1)
- $('#rtFind').onclick=()=>{rtReverse=!rtReverse;rtActive=-1;rtReader();$('#rtNumber')?.focus()}
- if(rtReverse){
- $('#rtForm').innerHTML='<form><input id="rtNumber" type="number" step="any" min="'+(d===2?0.1:1)+'" max="'+(d===2?99000000000:999000000000)+'"  required aria-label="Resistance in ohms" value="'+Number(v.toPrecision(9))+'"><b>Ω</b><button>Show bands</button></form><p id="rtError" role="status">Enter ohms. The tolerance'+(count===6?' and temperature coefficient stay':' stays')+' the same.</p>'
+ $('#rtForm').innerHTML=`<form><label for="rtNumber">Find colours by value</label><div class="amount"><input id="rtNumber" type="number" step="any" min="${d===2?0.1:1}" max="${d===2?99000000000:999000000000}" required aria-label="Resistance in ohms" placeholder="Ohms"><b>Ω</b></div><button>Show bands</button></form><p id="rtError" role="status"></p>`
+ const number=$('#rtNumber'),status=$('#rtError')
+ number.value=draft??''
+ function showPending(){
+   status.textContent=number.value&&number.valueAsNumber!==v?'The colours still show '+rtFormat(v)+'. Select Show bands to update them.':''
+   number.removeAttribute('aria-invalid')
+ }
+ number.oninput=showPending
+ number.setAttribute('aria-describedby','rtError')
+ showPending()
  $('#rtForm form').onsubmit=e=>{
  e.preventDefault();const n=$('#rtNumber').valueAsNumber
  for(const m of valid(d)){
@@ -3037,10 +3342,11 @@ function rtReader(){
  const digits=String(Math.round(n/factor))
  if(digits.length!==d)continue
  const next=[...Array.from(digits,Number),m,...rtBands.slice(d+1)]
- if(rtVal(next)===n){rtBands=next;rtReverse=false;rtReader();return}
+ if(rtVal(next)===n){rtBands=next;rtReader(number.value);$('#rtNumber').focus({preventScroll:true});return}
  }
- $('#rtError').textContent='No exact '+count+'-band code for this value. '+(d===2?'Try five bands for three digits.':'Use three digits and a multiplier.')
- }
+ number.setAttribute('aria-invalid','true')
+ status.textContent='No exact '+count+'-band code. '+(d===2?'Try five bands for three digits.':'Use three digits and a multiplier.')+' The colours still show '+rtFormat(v)+'.'
+ number.focus()
  }
  libBind()
 }

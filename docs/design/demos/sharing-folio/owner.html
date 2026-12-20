@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kadran · Share preview</title>
+<style>
+/*fonts*/
+html{height:100%}*{box-sizing:border-box}
+body{--paper:#f6f5f1;--ink:#18191a;--line:#cccac5;--dim:#575955;--accent:#c32614;margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 plex,sans-serif;height:100%;display:flex;flex-direction:column}
+body.dark{--paper:#18191b;--ink:#f5f4ee;--line:#444648;--dim:#bdbeba;--accent:#ff705b;color-scheme:dark}
+header,footer,label{display:flex;align-items:center;gap:12px}
+header{padding:9px 3%;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--paper))}
+b{font-weight:600}
+header small,footer span{margin-right:auto}
+button,a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font:600 15px plex;border:1px solid var(--line);padding:0 14px;border-radius:8px;color:inherit;background:transparent;cursor:pointer;text-decoration:none}
+button:hover{border-color:currentColor}
+a,#apply{background:var(--ink);color:var(--paper);border-color:transparent;gap:9px}
+a:hover,#apply:hover{opacity:.86}
+iframe{width:100%;flex:1;min-height:0;border:none}
+dialog{background:var(--paper);color:inherit;border:1px solid var(--line);border-radius:16px;width:min(460px,94%);padding:20px;max-height:92%}
+dialog::backdrop{background:#10111277}
+h2{font-size:24px;letter-spacing:-.04em;margin:0}
+p,small{color:var(--dim);font-size:14px}
+label{min-height:62px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+label:hover b{color:var(--accent)}
+input{width:21px;height:21px;accent-color:var(--accent);margin:0;flex:none}
+label img{width:44px;height:48px;object-fit:cover;border-radius:5px;margin-left:auto}
+small{display:block}
+footer{justify-content:flex-end;margin-top:18px}
+@media(max-width:550px){header{flex-wrap:wrap;gap:4px 6px;padding:6px 10px}header b{margin-right:auto}header small{order:3;width:100%;font-size:13px}header b{font-size:14px}button,a{font-size:14px;padding:0 10px}header span{display:none}dialog{padding:15px}}
+@media(max-width:385px){header b{max-width:60px;line-height:1.12}header button,header a{padding:0 5px;font-size:13px}}
+</style>
+<body>
+<header><b>Share preview</b><small>Pinbin cannot update or recall this copy.</small><button id="options" aria-haspopup="dialog">Personal items (0)</button>
+<a id="download" download="Kadran-plan-01.html"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 14v4h16v-4"/></svg>Download<span>HTML</span></a></header>
+<iframe title="Recipient preview" id="preview"></iframe>
+<dialog aria-labelledby="heading"><h2 id="heading">Include in this copy</h2>
+<p>Only the items you select will appear in Notes.</p>
+<div id="items"></div>
+<footer><button id="cancel">Cancel</button><button id="apply">Update preview</button></footer></dialog>
+<script>
+const [template,photos]=/*data*/
+const get=id=>document.getElementById(id)
+const frame=get('preview'),dialog=document.querySelector('dialog'),download=get('download')
+const extras=['XIAO front','XIAO back','Battery'].map((name,i)=>[name,'Personal photo','<img alt="'+name+'" src="'+photos[i]+'">'])
+extras.push(['Personal note','I might add a second board under the watch.'],['bench.txt','Spare dial knobs are in drawer B4.'])
+get('items').innerHTML=extras.map(([name,desc,img])=>'<label><input type="checkbox"><div><b>'+name+'</b><small>'+desc+'</small></div>'+(img||'')+'</label>').join('')
+const boxes=[...document.querySelectorAll('input')]
+let included=[],url
+const date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+function render(){
+ const content=extras.map(([name,desc,img],i)=>included[i]?'<div class="extra"><h2>'+name+'</h2>'+(img||'<p>'+desc+'</p>')+'</div>':'').join('')
+ const html=template.replace('@@extras@@',()=>content).replace('@@date@@',date).replace('@@dark@@',document.body.classList.contains('dark')).replace('@@tab@@',0)
+ if(url)URL.revokeObjectURL(url)
+ url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
+ download.href=url
+ frame.srcdoc=html
+ get('options').textContent='Personal items ('+included.filter(Boolean).length+')'
+}
+frame.onload=()=>{
+ const root=frame.contentDocument?.getElementById('work')
+ if(!root)return
+ const sync=()=>document.body.classList.toggle('dark',root.classList.contains('dark'))
+ sync()
+ new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['class']})
+}
+get('options').onclick=()=>{boxes.forEach((box,i)=>box.checked=!!included[i]);dialog.showModal()}
+get('cancel').onclick=()=>dialog.close()
+dialog.onclick=e=>{if(e.target===dialog&&(e.clientX<dialog.offsetLeft||e.clientX>dialog.offsetLeft+dialog.offsetWidth||e.clientY<dialog.offsetTop||e.clientY>dialog.offsetTop+dialog.offsetHeight))dialog.close()}
+get('apply').onclick=()=>{included=boxes.map(box=>box.checked);dialog.close();render()}
+render()
+</script></body></html>

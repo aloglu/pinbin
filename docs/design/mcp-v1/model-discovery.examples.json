@@ -1,0 +1,780 @@
+[
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "driftgate",
+          "revision": "driftgate-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "goal": "Compare planned paths in a fictional unpowered continuity test fixture.",
+                "name": "Driftgate",
+                "stage": "draft"
+              },
+              "kind": "projects",
+              "target": {
+                "id": "driftgate",
+                "revision": "driftgate-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "search",
+    "arguments": {
+      "kinds": [
+        "models"
+      ],
+      "filters": {
+        "subject_id": "driftgate",
+        "subject_revision": "driftgate-1"
+      }
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "kind": "models",
+            "label": "Assembly",
+            "id": "layout-model",
+            "revision": "layout-model-1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "layout-model",
+          "revision": "layout-model-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "asset": {
+                  "id": "layout-file",
+                  "revision": "layout-file-1"
+                },
+                "assumptions": "Fictional geometry. All dimensions are assumptions.",
+                "dimension": "3D",
+                "status": "draft",
+                "subject": {
+                  "id": "driftgate",
+                  "revision": "driftgate-1"
+                }
+              },
+              "kind": "models",
+              "target": {
+                "id": "layout-model",
+                "revision": "layout-model-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "layout-model",
+          "revision": "layout-model-1"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 1
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "page": {
+          "section": "links",
+          "target": {
+            "id": "layout-model",
+            "revision": "layout-model-1"
+          },
+          "values": [
+            {
+              "fields": {
+                "row": "depiction",
+                "target": {
+                  "id": "plan",
+                  "revision": "plan-1"
+                },
+                "type": "depicts_plan"
+              },
+              "kind": "relationships"
+            }
+          ],
+          "next_cursor": "1"
+        }
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "layout-model",
+          "revision": "layout-model-1"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 1,
+      "cursor": "1"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "page": {
+          "section": "links",
+          "target": {
+            "id": "layout-model",
+            "revision": "layout-model-1"
+          },
+          "values": [
+            {
+              "kind": "relationships",
+              "fields": {
+                "row": "dep0",
+                "type": "uses_part_model",
+                "target": {
+                  "id": "block-model",
+                  "revision": "block-model-1"
+                }
+              }
+            }
+          ],
+          "next_cursor": "2"
+        }
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "layout-model",
+          "revision": "layout-model-1"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 1,
+      "cursor": "2"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "page": {
+          "section": "links",
+          "target": {
+            "id": "layout-model",
+            "revision": "layout-model-1"
+          },
+          "values": [
+            {
+              "kind": "relationships",
+              "fields": {
+                "row": "dep1",
+                "type": "uses_part_model",
+                "target": {
+                  "id": "module-model",
+                  "revision": "module-model-1"
+                }
+              }
+            }
+          ],
+          "next_cursor": null
+        }
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "layout-file",
+          "revision": "layout-file-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "metadata": {
+                  "bytes": 3280,
+                  "media_type": "application/json",
+                  "sha256": "e245e40bed88af18ec7d33b9a5eb59265dea600cc0179358c32f33bd4a007b14"
+                },
+                "private": true
+              },
+              "kind": "assets",
+              "target": {
+                "id": "layout-file",
+                "revision": "layout-file-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "plan",
+          "revision": "plan-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "connections": [
+                  {
+                    "connection_key": "left",
+                    "ends": [
+                      {
+                        "contact": {
+                          "parent": {
+                            "id": "block-v",
+                            "revision": "block-v-1"
+                          },
+                          "row": "blockA"
+                        },
+                        "instance": 1,
+                        "ordinal": 1,
+                        "requirement": {
+                          "parent": {
+                            "id": "plan",
+                            "revision": "plan-1"
+                          },
+                          "row": "block"
+                        },
+                        "row": "left1"
+                      },
+                      {
+                        "contact": {
+                          "parent": {
+                            "id": "module-v",
+                            "revision": "module-v-1"
+                          },
+                          "row": "moduleS"
+                        },
+                        "instance": 1,
+                        "ordinal": 2,
+                        "requirement": {
+                          "parent": {
+                            "id": "plan",
+                            "revision": "plan-1"
+                          },
+                          "row": "module"
+                        },
+                        "row": "left2"
+                      }
+                    ],
+                    "purpose": "left signal",
+                    "row": "left"
+                  },
+                  {
+                    "connection_key": "right",
+                    "ends": [
+                      {
+                        "contact": {
+                          "parent": {
+                            "id": "block-v",
+                            "revision": "block-v-1"
+                          },
+                          "row": "blockB"
+                        },
+                        "instance": 1,
+                        "ordinal": 1,
+                        "requirement": {
+                          "parent": {
+                            "id": "plan",
+                            "revision": "plan-1"
+                          },
+                          "row": "block"
+                        },
+                        "row": "right1"
+                      },
+                      {
+                        "contact": {
+                          "parent": {
+                            "id": "module-v",
+                            "revision": "module-v-1"
+                          },
+                          "row": "moduleS"
+                        },
+                        "instance": 2,
+                        "ordinal": 2,
+                        "requirement": {
+                          "parent": {
+                            "id": "plan",
+                            "revision": "plan-1"
+                          },
+                          "row": "module"
+                        },
+                        "row": "right2"
+                      }
+                    ],
+                    "purpose": "right signal",
+                    "row": "right"
+                  },
+                  {
+                    "connection_key": "return",
+                    "ends": [
+                      {
+                        "contact": {
+                          "parent": {
+                            "id": "block-v",
+                            "revision": "block-v-1"
+                          },
+                          "row": "blockR"
+                        },
+                        "instance": 1,
+                        "ordinal": 1,
+                        "requirement": {
+                          "parent": {
+                            "id": "plan",
+                            "revision": "plan-1"
+                          },
+                          "row": "block"
+                        },
+                        "row": "return1"
+                      },
+                      {
+                        "contact": {
+                          "parent": {
+                            "id": "module-v",
+                            "revision": "module-v-1"
+                          },
+                          "row": "moduleR"
+                        },
+                        "instance": 1,
+                        "ordinal": 2,
+                        "requirement": {
+                          "parent": {
+                            "id": "plan",
+                            "revision": "plan-1"
+                          },
+                          "row": "module"
+                        },
+                        "row": "return2"
+                      },
+                      {
+                        "contact": {
+                          "parent": {
+                            "id": "module-v",
+                            "revision": "module-v-1"
+                          },
+                          "row": "moduleR"
+                        },
+                        "instance": 2,
+                        "ordinal": 3,
+                        "requirement": {
+                          "parent": {
+                            "id": "plan",
+                            "revision": "plan-1"
+                          },
+                          "row": "module"
+                        },
+                        "row": "return3"
+                      }
+                    ],
+                    "purpose": "Shared return",
+                    "row": "return"
+                  }
+                ],
+                "project": {
+                  "id": "driftgate",
+                  "revision": "driftgate-1"
+                },
+                "requirements": [
+                  {
+                    "amount": 1,
+                    "line_key": "block",
+                    "purpose": "Terminal block",
+                    "row": "block",
+                    "unit": "piece",
+                    "version": {
+                      "id": "block-v",
+                      "revision": "block-v-1"
+                    }
+                  },
+                  {
+                    "amount": 2,
+                    "line_key": "module",
+                    "purpose": "Test module",
+                    "row": "module",
+                    "unit": "piece",
+                    "version": {
+                      "id": "module-v",
+                      "revision": "module-v-1"
+                    }
+                  }
+                ],
+                "title": "Continuity paths"
+              },
+              "kind": "plans",
+              "target": {
+                "id": "plan",
+                "revision": "plan-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "block-model",
+          "revision": "block-model-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "asset": {
+                  "id": "block-file",
+                  "revision": "block-file-1"
+                },
+                "assumptions": "Fictional geometry. All dimensions are assumptions.",
+                "dimension": "3D",
+                "status": "draft",
+                "subject": {
+                  "id": "block-v",
+                  "revision": "block-v-1"
+                }
+              },
+              "kind": "models",
+              "target": {
+                "id": "block-model",
+                "revision": "block-model-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "block-file",
+          "revision": "block-file-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "metadata": {
+                  "bytes": 1515,
+                  "media_type": "application/json",
+                  "sha256": "3051cb405ef6dc43bd93c1c12e06a549b33e410e99cab8c28503d6c248d46259"
+                },
+                "private": true
+              },
+              "kind": "assets",
+              "target": {
+                "id": "block-file",
+                "revision": "block-file-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "block-v",
+          "revision": "block-v-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "contacts": [
+                  {
+                    "label": "A",
+                    "local_key": "A",
+                    "row": "blockA"
+                  },
+                  {
+                    "label": "R",
+                    "local_key": "R",
+                    "row": "blockR"
+                  },
+                  {
+                    "label": "B",
+                    "local_key": "B",
+                    "row": "blockB"
+                  },
+                  {
+                    "label": "X",
+                    "local_key": "X",
+                    "row": "blockX"
+                  }
+                ],
+                "identification": "proposed",
+                "part": {
+                  "id": "block",
+                  "revision": "block-1"
+                },
+                "variant": "Fictional"
+              },
+              "kind": "part_versions",
+              "target": {
+                "id": "block-v",
+                "revision": "block-v-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "module-model",
+          "revision": "module-model-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "asset": {
+                  "id": "module-file",
+                  "revision": "module-file-1"
+                },
+                "assumptions": "Fictional geometry. All dimensions are assumptions.",
+                "dimension": "3D",
+                "status": "draft",
+                "subject": {
+                  "id": "module-v",
+                  "revision": "module-v-1"
+                }
+              },
+              "kind": "models",
+              "target": {
+                "id": "module-model",
+                "revision": "module-model-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "module-file",
+          "revision": "module-file-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "metadata": {
+                  "bytes": 985,
+                  "media_type": "application/json",
+                  "sha256": "66a3176cc244ff258a293c82ba3c4b812494d668d9e9e900bd3adf8783a9f865"
+                },
+                "private": true
+              },
+              "kind": "assets",
+              "target": {
+                "id": "module-file",
+                "revision": "module-file-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "module-v",
+          "revision": "module-v-1"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "archived": false,
+              "fields": {
+                "contacts": [
+                  {
+                    "label": "S",
+                    "local_key": "S",
+                    "row": "moduleS"
+                  },
+                  {
+                    "label": "R",
+                    "local_key": "R",
+                    "row": "moduleR"
+                  }
+                ],
+                "identification": "proposed",
+                "part": {
+                  "id": "module",
+                  "revision": "module-1"
+                },
+                "variant": "Fictional"
+              },
+              "kind": "part_versions",
+              "target": {
+                "id": "module-v",
+                "revision": "module-v-1"
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  }
+]

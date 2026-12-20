@@ -20,11 +20,1070 @@ The owner decides. The chosen agent uses the Model Context Protocol (MCP) to cha
 
 This reduces manual entry and avoids duplicating complex engineering analysis. It requires dependable MCP tools and ongoing tests. A capable agent can still be wrong. Pinbin cannot inspect the physical build or guarantee safety.
 
+## Agent-led workshop
+
+### Agreed direction · 2026-12-19
+
+- The owner sets goals, makes decisions, authorizes changes and reports physical work. During assembly the owner can use voice or text with their chosen agent without opening Pinbin, following a screen or marking steps complete.
+- The agent plans and explains the work. It chooses the relevant content and connects records through MCP. It can record a summary after the build. Pinbin only knows what was submitted. Do not assume it can read a voice session or recover missing details.
+- Pinbin provides a common set of records, visual components, interaction rules and safeguards. Agents can compose different content without inventing new controls or workflows for each project. Keep the same conventions across projects and agents.
+- Pinbin is the lasting reference. The owner should be able to inspect, reuse or share the saved work later without the original agent or conversation. Sharing remains an owner decision.
+- A build guide is optional. A later account of what happened is useful even if no guide was created. Historical work alone does not establish a safe procedure for repeating it. The verification rules above apply throughout.
+
+### Inventory is a shared workspace
+
+The owner can inspect part details, stock, photos and generated 2D and 3D models without opening a project or using an agent. Agents use MCP to retrieve the same records, create and edit part data, and save or revise models they generate. Projects reference the relevant part version and model. Removing a project link leaves the inventory record intact.
+
+### Common data model
+
+Core records cover parts, inventory, projects, builds, knowledge and purchases. Supporting records include models, code, configuration, observations, procedures and evidence. Use shared relationship names such as “is a copy of”, “uses” and “built from”. A link can carry quantity, purpose, date and source.
+
+Agents should look up existing properties before defining a new one. Record its meaning, data type, unit when relevant and source. Adding a property does not add a safety check. Pinbin controls relationship types and software behavior.
+
+Use a project as a place to link records as they become available. Start with a name and a goal. There is no required sequence of screens or guide steps.
+
+| Record | What it preserves |
+| --- | --- |
+| Plan revision | Proposed parts, connections, decisions, drawings and models. A candidate part does not reserve stock. |
+| Build | One physical example of a project. Link the plan revision it used, the actual copies or quantities used, known connections and later repairs. A second build can differ from the first. |
+| Work report | What the owner says happened, what changed and why. Keep the date of the work when known, the date recorded, the reporter and the agent that entered it. Accept a single summary or several updates. |
+| Evidence and checks | Link sources, observations and tests to the specific claim, part, build and revision they cover. A report of completion does not pass a check. |
+| Optional reference material | Link diagrams, photos, explanations or a guide to the plan or build they describe. Mark inferred details. Keep safety warnings and unresolved questions with any reusable instructions. |
+
+Reuse shared part definitions, inventory, purchase and knowledge records. Preserve the plan when the build differs. Do not copy unconfirmed plans into the physical record. Keep unknowns visible. A new agent should be able to recover the goal, current design, reported work, evidence and open questions without a transcript.
+
+**Agreed design order.** Define the common structure across the workshop first. Then test it by creating new projects from scratch. Earlier demo projects do not define the structure or the test cases.
+
+### Project Documentation
+
+**Approved.** The project itself is the documentation. Use Parts, Wiring, Models, Checks and Notes. No separate workspace, required checklist or interaction during assembly.
+
+1. The agent records what the owner reports, including changes, successes and failures.
+2. Keep the original plan available for comparison with the reported build.
+3. Accept short or incomplete reports. Show gaps. Never assume that unreported work followed the plan.
+4. On request, an agent can create a guide for rebuilding or sharing. Save it with the project so people can read it without an agent. Keep it separate from the work report.
+
+**Missing information · approved.**
+
+1. When recording work, accept incomplete reports without unnecessary questions.
+2. When rebuilding, ask only about missing details that could change the result.
+3. If missing information affects safety, block the affected instructions until the uncertainty is resolved. Keep the report available. Recording completion does not clear a safety check.
+
+### Project Sharing
+
+**Four principles approved.**
+
+1. Projects stay private by default. The owner decides when to share.
+2. Share a self-contained copy that the recipient can use without Pinbin or an AI agent.
+3. Exclude personal notes, purchase history and private inventory details by default. Keep the project parts list separate from the owner's stock records.
+4. Preserve safety warnings, missing information and verification status in the copy.
+
+**Download format approved.** Use one self-contained HTML file. It opens offline in a browser without installation. Keep Pinbin’s navigation, interactive 3D models and wiring diagrams. Include a print layout. Embedded files can make the download large. Some mobile file viewers may limit interaction. Defer public links and dedicated PDF export.
+
+**Sharing workflow approved.**
+
+1. One click opens a preview of the exact copy the recipient will see.
+2. Include personal photos, notes and sensitive files only when the owner explicitly selects them. Leave excluded content out of the file itself.
+3. Each download is a fixed copy with its date and project revision. Later changes require a new download. Pinbin cannot revoke a downloaded copy.
+
+#### Single-download permission
+
+Sharing is a local owner action. Keep it separate from MCP workshop changes. The existing `release_file` audience remains workshop only. Neither an agent read grant nor a workshop release grants export permission.
+
+Build the recipient file from explicitly permitted fields. Omit unselected private data from the bytes, metadata, thumbnails, print view and linked content. Bind the preview to the authenticated owner session, a unique download ID, date, exact project and dependency revisions, selected item revisions, access state, checks, warnings and exact output bytes. Resolve references by revision. Never substitute newer files. Keep the preview private and temporary.
+
+Download confirms only this copy. Recheck access, revisions and safety state immediately before release. On any change, missing dependency, expired session or cancellation, invalidate the preview and clear private selections. Require a fresh preview and explicit selection. Never silently refresh or downgrade warnings. Failed checks can appear in a historical report but block affected instructions. Atomically consume the single-use permission before sending bytes. A concurrent request, interrupted delivery or replay requires a new preview. Discard temporary data after use. This does not change file visibility, grant other access or prevent copying a downloaded file.
+
+**[Kadran sharing demo](design/demos/sharing-folio/Public.html) · interface approved.** Start in the owner preview. The public copy uses placeholders. The local Pinbin.html contains private source photos. Personal items lets the owner include individual photos, a sample note and a sample text file in Notes. Download saves the exact HTML used for the preview. The [default example](design/demos/sharing-folio/Kadran-plan-01.html) excludes those items. Review led to clearer privacy wording and a visible warning about fixed copies.
+
+Offline Chromium checks covered Paper and Graphite at 320, 390 and 1200 pixels, touch, keyboard dismissal, downloads, exclusions, 3D and wiring. The default A4 printout has four pages including all 37 planned wires and warnings. No physical phone or printer test. This standalone design starts at preview. Project entry, return and live exports are outside the demo.
+
+### Component library and composition rules
+
+**Six categories approved · 2026-12-19.** Group components by the question they answer. These categories help agents choose content. They add no tabs, modes or required steps for the owner. A project can start with a goal alone.
+
+| Category | Owner's question | Boundary |
+| --- | --- | --- |
+| Explanations | What does this mean? | Plain text, definitions and design reasoning. Cite the linked record for a fact. A note cannot set a quantity or a check result. |
+| Records and comparisons | What do I have, need or know? | Show linked parts, quantities, specifications, test results or differences between versions. Pinbin reads values and units from records. Missing values stay unknown. |
+| Photos and models | What does it look like? | Inspect photos, physical positions and 2D or 3D models. A visible pin or wire alone cannot establish a connection. |
+| Connections | What connects where? | Draw a diagram or list endpoints from the same plan or reported build. Label the version and preserve unknown endpoints. A plan cannot establish actual wiring. |
+| Procedures | How could I do this? | Optional ordered actions with prerequisites and safety checks. Pinbin enforces safe ordering. A report of past work stays a record. No progress tracking or required guide. |
+| Tools | What happens if I change a value? | Pinbin supplies the calculation and controls. Agents may select a supported tool and provide inputs. Trial results stay local and cannot become measurements or change stock. |
+
+#### Shared component rules
+
+**Approved · 2026-12-19.** All six rules apply across all six component categories. They guide component design within the existing Folio screens, database and MCP v1 formats.
+
+1. **Give each component one job.** Define the question it answers, its name and version, required and optional inputs, allowed settings, supported interactions and what to show when information is missing. Reuse an existing component when only the records or wording change. A new combination of parts does not require a new component.
+2. **Use supported inputs.** Agents use `discover` with topic `components` to find available versions, fields, inputs and actions. Pinbin defines each named input, the record types it accepts and any units or limits. In a saved document, each block has a position, component name, version, simple content values and named links to exact record versions. Plain explanations can stand alone. Read shared facts from the linked records. Reject unsupported versions, unknown options, duplicate slots and missing required links before saving. Identify the problem and how to correct it.
+3. **Let agents choose content.** Agents choose relevant components, records, wording and reading order within existing sections. Use the smallest set that answers the question. Pinbin owns layout, controls, navigation, accessibility and behavior on every screen size. No agent code, styles or custom navigation. No component is required just because another project used it.
+4. **Connect through shared records.** Each component must work alone. Pinbin can carry a temporary selection between compatible views when both identify the same item, version and instance. A label alone is insufficient. Opening a linked record and returning preserves the original context. Inspecting, comparing or trying values never changes workshop records. Saved changes follow normal MCP authorization.
+5. **Keep the evidence visible.** Distinguish plans, owner reports, documented facts, assumptions and physical tests. Show relevant sources, uncertainty and conflicts with the affected content. Pinbin supplies current warnings independently of agent choices. A saved view preserves its original inputs. Only a fresh checks read can establish current readiness. An incomplete procedure cannot authorize a physical step. Apply the required safe order to every procedure.
+6. **Keep useful content available.** Omit unused optional inputs. Show unknown values as unknown. If a required input later becomes unavailable, preserve permitted content and mark the gap without revealing restricted details. Disable only actions that depend on the missing information. Use another supported view only when it preserves meaning, evidence and warnings. Never substitute a newer record silently or overwrite a document from a partial read.
+
+**Trade-off.** New interactions require Pinbin development. Agents can compose different projects while the owner learns each interaction once.
+
+**Design checks on paper.** Two identical displays share pin labels. Selecting a pin can highlight a wire only when Pinbin knows which display and connection it belongs to. An old build report keeps its original model when a newer one exists. If its photo becomes private, the text and current warnings remain available. A calculator can show a trial result without creating a measurement or changing stock.
+
+#### Parts list
+
+**Approved · 2026-12-19 · Records and comparisons.** What does this project need, what is already assigned and what is still missing? Reuse the approved project Parts section. This component adds no editing controls, tabs or required steps.
+
+**Inputs.** For `parts_list` version 1, use one named `plan` input, one `build` input or both. Each points to an exact revision. When both are present the build must reference that plan revision in the same project. Reject mismatches. Agents select the inputs. Use empty `content`. Pinbin derives all rows, quantities, units, links, warnings and availability. No manual totals, hidden requirements or automatic reservations.
+
+- A plan supplies the purpose, quantity and unit for each requirement. Preserve separate purposes even when they use identical parts.
+- A build supplies reported parts. Without a plan, show the reported items and confirmed use without inferring shortages. With both inputs, compare only explicitly linked lines. Keep extra parts, substitutions and unresolved differences visible. Never assume a substitute meets a requirement.
+- If neither input exists, the project can still exist without a list. An empty plan means no requirements recorded. It cannot establish that everything is available.
+
+**Counting rules.** Show the saved plan or build separately from current inventory. For a current plan and one intended build, count each confirmed fitted unit linked to that build and each distinct active reservation for those requirements once. Keep fitted and reserved amounts distinguishable within the assigned total. A report alone does not confirm stock use. If attribution between builds is unclear, flag it. Never silently combine builds. For older versions, preserve the original rows and label any stock comparison as current. Do not infer past stock from today's balances.
+
+1. Match confirmed variants and units using inventory records. For interchangeable requirements, total the remaining demand after assignments by variant and unit. Keep requirements for specific copies separate. Never count the same unit twice or assign shared free stock to a particular row by guessing.
+2. Compare that demand with confirmed free stock once per group. Use Pinbin's availability calculation. Do not subtract reservations again. Exclude unreceived orders. If free stock covers the demand, distinguish availability from assignment. A stock match says nothing about electrical safety.
+3. Flag a definite shortage only to the extent supported by the evidence. If uncertain stock could cover a gap, show what needs checking before suggesting a purchase. If the count is unknown, keep it unknown. For an unlinked requirement, show its purpose, quantity and outline drawing without a stock count. Preserve permitted details if access changes.
+
+**Interaction.** Open a linked part in the approved Part Page. Back restores the project, tab and original position. A missing model must not prevent access to a permitted part. Viewing a list cannot change stock.
+
+**Example.** A timer needs one start button and one reset button of the same version. With one free button and none assigned, show both purposes and one shared shortage of one. If a second button may be in the drawer, show one confirmed and one to check. When one button is reserved for this plan and one is free, both needs can be covered. Fitting the reserved button replaces the reservation and leaves the total unchanged.
+
+**Trade-off and review.** Grouping adds a calculation but avoids counting one free part twice. Five fictional input examples passed the existing MCP block and row formats. Five arithmetic examples covered shared demand, reservations and fitted quantities. These offline checks did not test a component renderer, service validation or live inventory.
+
+#### Connections
+
+**Approved · 2026-12-19 · Connections.** What connects to this point, and why? A connection describes all the points linked for one purpose. It can have branches. It does not specify the physical path of a wire, the assembly order or whether the circuit is safe.
+
+**Inputs.** Use `connections` version 1 with empty `content`. The agent selects an exact `plan`, an exact `build`, or both. For comparison, the build must reference that plan revision in the same project. Pinbin derives the diagram and plain-language list from the same saved connection rows. Agents cannot supply a second set of endpoints for the drawing. No guide or model is required.
+
+**Reading a connection**
+
+- Give the purpose, then identify each end by the part's role, the specific unit when repeated, and the contact marking with a plain explanation. Keep all ends of a shared connection together. A line crossing alone never identifies a join. Use wire colour only as supporting information.
+- Selecting a connection identifies all its known ends. Selecting a known contact identifies its recorded connections. Carry selection to a model only when the exact part version, unit and contact map to a known position. A model can be missing or incomplete without losing the list. Use the existing Part Page and preserve the original selection on return.
+- Keep a visible gap where an end is unknown. Show the recorded reason where permitted. Never draw a guessed route or copy a missing end from the plan. No recorded connections means the wiring is unknown.
+
+**Plan and report.** Label each source. Compare explicit part links, unit identities and contacts. Use stable connection keys within a plan or build across revisions. Equal labels or keys across independent records cannot establish a match. Distinguish a confirmed difference from missing information. A planned wire absent from a partial report is unreported. Only evidence of removal supports a removal claim.
+
+**Checks.** Preserve historical wiring and show current warnings separately. Changed or missing links invalidate affected checks. When uncertain, recheck the full affected scope. Neither a drawing nor an owner report establishes readiness. Only a fresh checks read can do that.
+
+**Example.** A plan has two identical displays. The owner remembers connecting one but cannot say which. Keep the known controller end and mark the display unresolved. Neither display gets highlighted. Identifying the display later still leaves its contact unknown until recorded.
+
+**Trade-off and review.** Exact matching leaves gaps visible and avoids pointing at the wrong physical part. Offline checks covered three input combinations, a branched connection, incomplete ends and an empty endpoint list. A separate probe found that the MCP v1 format accepts instance zero. The [database rules](#plans-physical-builds-and-work-reports) require 1 through the line quantity. Enforce that range in the service before saving. Keep a negative test for zero. No schema, renderer or service was changed.
+
+#### Photos and Models
+
+**Approved · 2026-12-19.** One viewer answers “What does this look like, and which details can I trust?” Reuse the approved Part Page and project model behavior. Photos and models can each stand alone. Together they support comparison without requiring a new workflow.
+
+**Inputs.** For `photos_models` version 1, use empty `content`, one exact `subject` revision and at least one visual. Use one optional `model` input and individually named photo inputs such as `photo_1` and `photo_2`. Each photo points to an original asset revision linked to the subject. The model input points to a model record revision, which supplies the file, dimension, status and assumptions. Validate all links. Keep the specific physical copy identifiable. Compare a copy to a shared part model only when its link to that exact variant is confirmed. Never silently substitute another copy or newer version.
+
+**Project models.** Apply [the model link rules](#what-a-project-model-depicts) in every view, including previews. Keep appearance approval separate from what the model represents.
+
+**Physical detail and connections.** Model the component body, leads, connectors and mating surfaces. Use SVG for drawn artwork. Preserve photos for comparison. Reconstruct details from available references and distinguish inferred features from verified measurements. The board and parts share coordinates. A wire references two named contacts. Check hole occupancy, leg reach and pin seating. Flag unresolved fits. Do not move a wire independently to make it look connected.
+
+**Inspection and comparison**
+
+- Preserve original photos, angle, orientation and any known scale source. Allow a single photo. Never invent a missing view or infer a measurement from apparent size.
+- Keep a 2D drawing flat. Derive supported front, back, side and rotating views from the same 3D model. Keep the approved controls for each context. Use the same model revision in project previews and details.
+- Pair a photo with the corresponding model view when the angle and orientation are known. Otherwise allow independent inspection without implying alignment. Retain the selected view when switching between matching sources. Label originals, drafts, accepted appearance and uncertain details distinctly.
+- Carry a contact selection into Connections only when its position, part version and specific unit are known. A visual match cannot establish wiring or electrical safety.
+
+**Access and history.** Follow the [photo workflow](#photos-and-models-workflow). Recheck access separately for each file and preview. Never disclose a restricted original through a thumbnail or fallback. If one input becomes unavailable, preserve the other permitted views and identify the gap. A model edit returns it to draft. Appearance acceptance and file sharing require separate owner decisions through the agent.
+
+**Example and trade-off.** A front photo can be compared with the front of a draft model. Without evidence for the back, keep those details unknown. Matching views takes more care when recording orientation but makes differences easier to spot.
+
+**Review boundary.** Eight offline MCP format checks covered photo-only, model-only and combined inputs, model dimensions, photo orientation and a restricted input. They did not validate component behavior, rendering or live access controls.
+
+#### Explanations
+
+**Approved · 2026-12-19.** Answer one question where it arises. A shared definition explains what a term means. A linked project or part record explains why it matters here. Keep the two independent so a choice made for one project never becomes general advice.
+
+**Reading.** Lead with one short answer in plain language. Keep information needed to understand a risk, decision or physical action visible. Use the existing Folio underlined definition for optional detail. Explain the term in place and preserve the selected part, contact or model view. Avoid repeated definitions, nested explanations and separate lessons. When the explanation itself is the main content, show it directly.
+
+**Inputs.** Use `explanation` version 1. Supply at least one of the following. Omit unused inputs.
+
+- `content.text` for short original prose. It can stand alone for a comment or question. It cannot supply an authoritative value, safety decision or undocumented reason.
+- `concept` for an exact knowledge revision. Reuse its title and explanation wherever the meaning is the same. Agents choose the correct sense explicitly. Never match on spelling alone.
+- `subject` with one or more numbered claims such as `claim_1` for a specific part, plan or build. Each claim must refer to that exact subject revision. Use the claim's statement, basis and linked evidence. Reject mismatches. Pinbin controls source labels, warnings and presentation.
+
+**Trust and recovery.** Keep facts, assumptions, owner reports and test results distinct. Show uncertainty or conflicting evidence beside the affected statement. Do not invent a reason from a drawing. If a link becomes unavailable, preserve independent permitted content and mark the gap. A shared definition must never reveal private workshop details. Preserve saved versions and show current warnings separately. Use Procedures for ordered actions.
+
+**Example.** A fictional timer has one button. A linked owner report says, “I wanted to leave more room for the display.” Show that reason only for this timer. A second timer with the same button can reuse its definition without inheriting that reason.
+
+**Trade-off and review.** Linking the right records takes extra agent work. It avoids repeated explanations and keeps project decisions in context. Seven offline MCP format probes covered standalone text, shared and contextual inputs, a restricted claim, a missing revision and invalid nested content. They checked the block format only. Component validation and interaction remain untested.
+
+#### Procedures
+
+**Approved · 2026-12-19.** How could I repeat this task, and when should I stop? Save a procedure only when an ordered set of actions helps. It can cover one inspection or a complete build. The owner can work by voice or text without opening Pinbin, checking off steps or saving a guide.
+
+**One action per step.** Use a document for the task and one `procedure_step` version 1 block per action. The document gives the purpose and the block order. Each step names the same exact `subject` revision as the document. Use plain text for `action`, `expected` and `stop_if`. Identify prerequisites in `requires` when needed. Use named revision inputs such as `check_1`, `part_1` or `source_1` for dependencies. Pinbin supplies the current warnings and checks. Reuse an existing diagram or explanation when it helps.
+
+**Example.** Compare the display marking with the saved front photo. The full marking should match. If it differs or is unreadable, stop and ask the agent to identify the part. A match alone cannot verify electrical compatibility.
+
+**Order and safety.** The agent supplies a `phase` for each step. Pinbin must validate the whole sequence and its dependencies before offering it for use, including after edits and restores. Use `inspection` for a standalone visual comparison. Never use that label to bypass physical build checks. For assembly follow the [required physical order](../AGENTS.md#trust-target-user--hardware-safety). Start with power disconnected (`power_off`). Follow with ground (`ground`), signals (`signals`) and unpowered distribution (`distribution`), then checks before power (`pre_power`). Power connection comes last (`power_last`). Show hazards before the affected action, including hazards omitted from diagrams. Reject reversed order or missing prerequisites. Never silently reorder instructions. Labels alone cannot establish that the written actions are safe. Require engineering review with evidence.
+
+**When information changes.** Keep original steps readable as history. Flag missing inputs, stale checks and conflicts before the affected action. Stop there and withhold dependent guidance. A fresh checks read is required for current readiness. An offline agent must pause when it needs new safety information. Apply the same restrictions to exported guidance. An export cannot certify current readiness.
+
+**History and cost.** Reading a step records no work. Preserve what the owner reports separately, including deviations. Never turn a report into a repeatable procedure automatically. Structured steps take more agent effort, so a short work report remains sufficient when the owner only wants a record.
+
+**Review boundary.** Six offline MCP format probes included a reversed sequence that the generic block format accepted. The service must reject it during component validation. No runtime safety, hardware or interface tests were performed.
+
+#### Tools
+
+**Approved · 2026-12-19.** What happens if I change a value? Use the same tool on its own or beside a relevant part, concept or project. The tool works without an agent once available in Pinbin. See the [approved starter tools](#starter-tools).
+
+**Inputs.** For `tool` version 1, require a supported `content.tool` name and positive `content.tool_version`. Pinbin publishes each tool's accepted values, units, limits and named record inputs through component discovery. An agent may select a tool, supply labelled examples or link exact revisions. Read recorded values from those links. Reject conflicting starting values for the same field. Agents cannot supply formulas, scripts, controls or authoritative results.
+
+**Discovery.** See the [starter tool catalogue](#starter-tool-catalogue).
+
+**Trying a value.** Pinbin supplies the calculation or lookup, controls and explanation of its limits. Distinguish recorded values, examples and temporary changes. Keep the original value available for comparison. Recalculate affected results on a valid change. Reset restores the starting inputs. Leaving the tool discards trials. No confirmation, workshop write or agent call is needed.
+
+**Trust and recovery.** Show result units and assumptions. Clear affected results on invalid or missing input and explain what is needed. Never substitute zero for unknown data. Recheck access before using linked values. If an input becomes restricted, remove it and any result that could reveal it. Allow a new independent trial when supported. If the saved tool version is unavailable, preserve permitted inputs without silently using a different calculation. Trial results cannot establish measurements, compatibility, stock movements or safety clearance.
+
+**Example.** A fictional wire length tool starts with three pieces of 120 mm each, totalling 360 mm. Trying four pieces gives 480 mm. Reset returns to three pieces. Neither calculation changes the plan or deducts wire.
+
+**Trade-off and review.** Each new calculation needs development and tests in Pinbin. This keeps its behavior consistent across agents. Seven offline MCP format probes included an unknown tool with a negative count that the generic format accepted. Pinbin must validate the name, version and values against its supported tools. No tool was implemented or tested live.
+
+#### Turnleaf project walkthrough
+
+**2026-12-19 · Offline design exercise.** Turnleaf is a fictional queue counter with Next and Back buttons. Two agent roles were simulated without sharing conversation history. No real workshop data, design files, provider calls, hardware or voice sessions were used.
+
+| Stage | What the exercise established |
+| --- | --- |
+| Feasibility | The sample inventory had one controller, two round buttons and one square button. The Parts List could cover both planned round buttons. No reservations were made. Stock alone cannot establish electrical compatibility. |
+| Design | The plan distinguished Next and Back and included two illustrative connections. It referenced draft 2D and 3D layouts through project documents, a shared explanation and a trial wire length tool. Changing two 100 mm pieces to three changed the example total from 200 to 300 mm without editing the saved inputs. Upload IDs and the tool were fictional. The connection records were incomplete examples, never build instructions. |
+| Voice and follow-up | No Procedures block or screen interaction was needed. Without current checks the agent could not clear a safety decision. In a separate simulated report the owner said the build was complete, used a square Back button and could not recall its contacts. The report retained “last weekend” without inventing a date. |
+| Reconciliation | The build referenced its original plan. The square button differed from the planned round one. The omitted Next wiring remained unreported. The Back contacts stayed unknown. The sample report marked one unit in each lot uncertain. With no other claims, one round button remained confirmed free. No stock movement or passed check was inferred. |
+| Handoff | The second role could follow the project to the build and its exact plan. A sample checks response showed a blocker despite reported completion. Matching the exact build reference distinguished its report from another build's report. Finding those candidate reports and interpreting project models required extra care. |
+
+**Both fixes approved and incorporated · 2026-12-19.** Use [related record searches](#related-record-searches) to find alternatives and follow-up reports. Use [model links](#what-a-project-model-depicts) to distinguish the plan from a reported build. Both use the existing database and MCP operations. Search support requires permission checks. Agents must maintain the extra model link when the depicted revision is known.
+
+**Offline recheck.** The original 18 requests and sample response still passed. Five simulated searches distinguished alternative plans, related models and documents, exact reports and reports across build revisions. Seven model cases covered plan, build, illustration, conflict, unrelated project, wrong target kind and an unresolved revision. These exercises used fictional rows. No live search, permission enforcement, rendering or provider handoff was tested.
+
+#### Wiring interface principles
+
+**Four principles approved · 2026-12-20.**
+
+1. Open with the whole circuit in view. Let the owner isolate one connection. Show gaps when routes are missing.
+2. Give the board priority. Keep controls compact and the diagram in place when the selection changes.
+3. Keep the plan separate from the reported build. The agent can record what the owner built.
+4. Keep uncertainty visible. Flag missing measurements, unresolved connections and safety concerns in the relevant view.
+
+**Five interaction rules approved · 2026-12-20.**
+
+1. Keep the connection list and diagram together in one workspace.
+2. Keep the selection when switching between the 2D board and 3D assembly.
+3. Selecting a wire in the diagram highlights its list entry. Selecting the entry highlights the wire.
+4. Dim unrelated connections on selection. A separate action isolates the selected connection.
+5. Identify the exact component, pin and board hole at each end where applicable. Keep the contacts visible and flag unknown locations.
+
+Build guides remain separate and optional. The [Kadran Wiring demo](design/demos/wiring-folio-review/Public.html) is the approved design reference for Wiring and Models. It shows 37 planned wires with no reported build. The underside map and assembly use the same draft routes. Circle and diamond markers identify the two ends. Off-grid contacts have no hole address. Each view retains its own zoom and position when switching. The selected path is drawn over parts in 3D to show hidden segments.
+
+Review improved marker visibility, drawing order and warning contrast. Chromium checks covered both themes at 320, 390, 728 and 1100 pixels, touch simulation, mouse and keyboard interaction. The [16 offline tests](design/demos/wiring-folio-review/geometry.test.mjs) cover geometry and interaction. Physical phone, electrical connectivity, safety and real fit remain unverified. No application changes.
+
+**Model and viewport revision · approved.** The owner requested full use of the viewport, part details and names during separation. Model and Wiring now size to the current frame. The Model slider reveals short clickable names and roles. The same detail view opens from the component and the name. Restore the pose, zoom and layer spacing on close. Wiring still selects wires. The owner rejected the separate name lists and red hover line. Inside the model, clickable callouts fade in from 61% to 75% and follow projected part positions. Limit labels to visible parts that fit. Hover tints matching parts together. Keep the rendered assembly behind the detail panel while the shared renderer draws the isolated part. Show details at the side on desktop and at the bottom on phones. Both component details and photo comparison close on a background click or tap. Tested in Chromium from 320 to 1800 pixels wide. The host sets the outer frame size.
+
+**Viewer controls · approved.** Model, Wiring and photo comparison keep their controls inside each viewer. A Layers slider with a live percentage replaces Together and Apart. The viewer reserves space for the controls so they do not cover part names. Review found a faint slider track and a Wiring caption that covered column letters on phones. The demo increases track contrast and reserves space for the caption. Free rotation selects 3D. Panning and zooming keep the selected view. The mobile part popup gives the model more height.
+
+#### Wiring and Models architecture review
+
+**2026-12-20 · All three additions approved.** The Kadran drawing passed its geometry tests even when an in-memory copy routed the display clock to D9 instead of D8. Its geometry audit also missed a deleted wire. The separate wire count catches a deletion but cannot establish connectivity. Keep logical connections independent of optional physical layouts.
+
+Use the [physical model v1 schema](design/mcp-v1/physical-model.schema.json) and [two fictional examples](design/mcp-v1/physical-model.examples.json). Each example is one JSON model asset. The array is a test collection. The second example uses two copies of the part represented by the first, via the example model revision `module-model-1`. The examples describe file structure only.
+
+##### 1. Part geometry
+
+- One part file references the same exact part version as its model subject. Each contact references a unique child row of that version. Resolve identifiers by revision and row, never by label. The file maps existing contacts into space. It cannot change their electrical meaning. If a recorded position disagrees, preserve the conflict and block the affected check.
+- Use millimetres and finite numbers. Use a right-handed coordinate system. In front view, X points right, Y up, Z toward the viewer. Name the physical origin. Use the same coordinates on the back. Rotate the camera to see the back. Never mirror the records. The screen scale, exploded view and pan have no effect on measurements.
+- Body and clearance boxes have strictly ordered minimum and maximum corners. Use multiple boxes for separate features. A contact runs from its base through any bends to its tip. For a socket or hole, base is the opening and tip is the end of the available insertion space. For a flat pad, these points can coincide. Diameter describes the outer or usable inner width as appropriate. Tolerance is the absolute plus or minus allowance in millimetres. If a circular approximation cannot establish fit, leave the fit check pending.
+- Record evidence for each feature. Resolve source revisions and retain conditions, part variant and sample where applicable. Only assumptions can have no sources. Separate measurements from estimates. Missing geometry needs an explicit reason. Record omitted features in `unresolved`. Independently compare coverage with the part record. Do not treat omitted features as empty space. Internal links describe evidenced, permanent conductive paths only. Never infer one across a component, switch, or connector from its appearance.
+
+##### 2. Assembly and routing
+
+- Use one exact project model with the matching `depicts_plan` or `depicts_build` link. The file target and link must agree. Keep plan and reported build files separate. A missing model must never prevent an agent from saving a logical connection or partial build report.
+- Each placement names a unique local key, the exact requirement or build part row, its positive instance number and the exact part model revision. Reject duplicate instances, amounts out of range, wrong variants and unrelated targets. Resolve any physical copy from that same build. A pose rotates the part around its origin using a unit quaternion in X, Y, Z, W order, then translates it to the assembly origin specified by the placement. Identity is [0, 0, 0, 1]. Reject invalid rotations. Unknown poses cannot supply contact coordinates.
+- Each route has a unique key and one connection row from the target revision. Resolve ends to placed contacts or declared junctions. Derive wire ends from the transformed contact tips or the physical join at a mating surface. Store only intermediate path points in order. A wire follows those segments with its stated outer diameter. A direct mating pair needs no wire. Name each branch junction once. Crossings and nearby points never establish a join. Use the same references for drawings, labels and checks.
+- Coverage applies to the whole target. A partial layout can omit routes with recorded gaps. An unknown path supplies no physical proof. A complete claim requires every required end and branch, including returns. Preserve contradictions and partial reports. A missing planned wire in a partial build report is unreported, never automatically removed.
+
+##### 3. Independent checks and handoff
+
+Pinbin validates structure, references and access before using a file. Reject malformed data and mismatched references. Preserve valid drafts with unresolved or failed checks. Never promote a draft based on an agent's coverage claim.
+
+1. Read the expected groups of connected contacts from the exact stored connections. Separately construct the actual groups from wire segments, junctions, confirmed mates and evidenced internal links. Merge shared contacts by exact identity. Account for allowed intermediate conductors. Compare group membership and each route's declared connection. Detect missing branches, split groups, unexpected contacts, extra routes and joins between separate groups. Never use a route label as evidence of its destination. If the stored circuit itself is wrong, matching it cannot establish electrical safety.
+2. Check placement, hole occupancy, lead reach, socket alignment, insertion depth, contact size, permitted bends, body collisions, wire clearance and protected areas. Evaluate tolerances. An overlap of approximate boxes requires review unless a violation is established. Never snap to a nearby hole. A physical pass cannot clear a wiring failure or an electrical check.
+3. Return findings against specific revisions, instances, contacts and routes. A proven mismatch fails even with partial coverage. Missing, inaccessible or uncertain evidence stays pending. A missing required path in a claimed complete layout fails coverage. Do not mark the entire project incomplete solely because optional artwork is absent. Apply existing readiness and recheck rules to the affected scope. Preserve prior reports and mark dependent results stale after relevant changes.
+4. Before claiming agent compatibility, have one agent save a fresh project and another reconstruct it using only permitted MCP reads. Compare identities, placement, branch membership and findings independently of drawing style or route order. Repeat with a changed revision, missing evidence and deliberately wrong connections.
+
+**Acceptance cases.** A correct branched circuit passes the connectivity comparison. A route to D9 instead of D8 fails even if the drawing says D8. A missing branch fails complete coverage and stays pending for a partial report. A crossing without a junction must leave two groups separate. A shared junction joining unrelated groups fails. A correctly connected pin that misses its socket fails fit independently.
+
+**Status.** These are requirements for the rebuild. The schema checks file structure only. The offline format check accepted both examples and rejected five invalid inputs. The general service checks, live agent handoff and hardware tests remain open. See the [Driftgate handoff](#driftgate-handoff) for the offline exercise.
+
+#### Driftgate handoff
+
+**2026-12-20 · Offline exercise complete.** Two separate Codex agents had no shared chat history. The first created a fictional unpowered test fixture and a separate answer key. The second received only the specification and nine simulated MCP read snapshots with model files. It did not receive the key, original brief or fault list. Each snapshot contained 12 records and three model files. All response and model formats, file sizes and digests checked out, including the deliberately faulty cases.
+
+The reader matched the author on eight contact positions and one junction in millimetres. It distinguished two copies of one module, including a 180° rotation, two separate signals, a branched return and an unused terminal. The parent independently checked all nine positions.
+
+| Snapshot | Result |
+| --- | --- |
+| I and C | Original and reversed route order, endpoints and paths gave equivalent connections. |
+| A and E | Wrong module instance and an extra join each merged separate signals or returns. Both failed. |
+| B and G | Missing return branch was pending in a partial layout and failed claimed complete coverage. |
+| D | Wrong plan revision conflicted with the model link. Reject the layout. |
+| F | Overlapping modules preserved logical identities. Geometry conflicted. No electrical join was inferred. |
+| H | Unknown block pose left physical checks pending. Contact identities were still available. |
+
+**Discovery follow-up · 2026-12-20.** The original handoff supplied every file together. The [model discovery rules](#model-dependency-discovery) now cover the missing step. A separate offline reader started with just the Driftgate project revision. Its [14 example exchanges](design/mcp-v1/model-discovery.examples.json) include one link per page, the exact plan, two distinct part models for three placements, their part versions and three asset records. The test matched the simulated file digests and placement references. Adding a newer module model did not change the results. A missing or restricted dependency on the last page stopped the reader with an incomplete result. These were scripted checks, not a second live agent run.
+
+These results test independent interpretation of saved data. They do not establish that a service catches faults, that different providers agree or that a user can build the fixture. No live MCP calls, hardware tests, workshop changes or implementation.
+
+#### Kadran reference project
+
+The owner chose an occasional-use watch and desk display. The EC11 dial navigates circular menus. Its press action is open. No separate button. The slide switch controls battery power. No enclosure. Wrist mounting and a possible second board are outside this demo. The existing software predates this hardware. Leave it unchanged.
+
+**Owner-supplied list, pending verification.** One each of XIAO ESP32S3 with 2.4 GHz IPEX1 antenna, 1.28-inch round 240 × 240 seven-pin GC9A01 screen, 3.7 V LiPo pouch (37 × 25 × 6 mm), purple AHT20 + BMP280 board, Alps EC11 with push switch, 6 mm shaft knob and SK-12D07 right-angle switch. Two 220 kΩ resistors, three 100 nF ceramic capacitors (63 V, 2.5 mm pitch) and one 47 µF electrolytic (25 V, 5 × 7 mm). One 5 × 7 cm perfboard (18 × 24 holes, 2.54 mm pitch), three seven-pin female headers, one JST-PH 2.0 mm two-pin PCB socket with mating cable, a two-pin header and jumper for the battery leads and a four-pin sensor header or socket.
+
+**[V2 demo](design/demos/kadran-v2/Pinbin.html) rejected.** It reused the owner's guide and geometry. This invalidated the independent test. Fixed views hid the underside, parts lacked individual models, and wire selection moved the page. Overview was crowded. Do not use prior layouts, firmware or guides as inputs to a fresh design unless the owner explicitly requests them.
+
+**[Independent watch demo](design/demos/kadran-independent/Public.html) · Revision awaiting review.** A fresh agent received the parts and requirements without project history or repository access. It proposed the placement and signal assignments. The prototype uses new illustrative geometry and routes. The controller sits on the lower left, the dial on the lower right and the battery on the rear. The antenna adds width. The full planned wiring and individual traces are in Wiring. Parts and Model share a free 3D view. Layer separation is continuous. Overview keeps the next check.
+
+**Space and wire detail.** The owner preferred this direction and requested two improvements. The prototype now fits the model to its frame and gives the list the remaining height. Selected wires stop at thin rings. The previous layout put the display pins between columns. The revised footprint moves the module and its socket together.
+
+**Photo drafts · awaiting review.** In Parts, open Model & photos for the XIAO or battery. The public copy uses placeholders. Keep the local Pinbin.html with three original owner photos private. IMG_3765 and IMG_3766 show the XIAO front and rear. The [Seeed board outline](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/) is 21 × 17.8 mm. Component heights are estimates. IMG_3771 shows a Power-Xtra PX612537 label marked 3.7 V, 500 mAh and PCM. This does not verify protection or charge limits. The pouch uses the owner's dimensions. The back is unknown. Loose wire bends are approximate. The project reuses the meshes with separate proposed wiring. No inventory or MCP storage changes. Independent review led to closer photo framing, a clearer dark background and a visible warning for the missing battery view. Tested comparison, touch, keyboard and return at 320, 414 and 1100 pixels in Chromium.
+
+**Shared 3D controls.** In the Kadran demo, right-button drag or two fingers move the view. Left drag or one finger rotates. Pinch or use the wheel to zoom around the gesture. Shift with arrow keys moves the view. Reset centres the model. Closing Model & photos restores the previous view. Verified in Chromium with desktop and simulated phone input. No physical phone test.
+
+**Revised geometry · awaiting review.** The previous drawing missed 34 of 64 board endpoints. The prototype now uses named contacts for all 37 wires. All 64 board ends lie on the grid, with 49 distinct mounted legs and 21 mating display and controller pins. The remaining 10 wire ends are direct contacts. The board has open holes. The layer slider hides wiring while parts are apart. Proposed placements and lead bends are illustrative. Twelve leads show offsets, including the 2 mm socket and 2.5 mm switch. Actual fit and pin assignments still need verification.
+
+**Review and tests.** The XIAO and battery now use drawn SVG faces with separate geometry for the USB shell, tongue, contacts and antenna socket. Original photos are comparison inputs only. The review led to a sensor clearance adjustment and removal of solder from loose parts. [Eight geometry checks](design/demos/kadran-independent/geometry.test.mjs) cover the assembly and seven deliberate errors. Chromium checks covered both themes, front and rear traces, component views, touch, keyboard and photo comparison. The checks cannot establish electrical correctness or detect every collision.
+
+**Limits.** No physical build, verified routing, firmware change, inventory write or application implementation. Verify pin order, startup signals, hole conflicts, clearances, battery protection, charge limits and USB behavior before considering a build. A rigid shield for the pouch is missing. This is a visual test only.
+
+**Review.** Independent screen review led to a larger phone wiring view, marked wire ends, a visible part count and an explicit Underside control. Chromium checks covered both themes at 320, 390, 728 and 1100 pixels, all wire selections, individual parts, keyboard input, simulated touch and pinch, wheel zoom, layer separation and return from Settings. The revised layout was also inspected at 414 × 896 and 1920 × 990. No physical phone test. Next question is whether the owner can inspect the complete design and follow one connection without losing their place.
+
+#### Lapwing framework demo
+
+**Prototype awaiting owner review.** [Lapwing](design/demos/lapwing/Pinbin.html) uses fictional local data for a lap counter. Compare the plan with a reported button substitution across the drawing, inventory, signal diagram and checks. The definition, visual inspection procedure and trial wire calculator cover the other component categories. The signals are incomplete and provide no wiring guidance. The demo uses a 2D front drawing, reduced part details and appearance settings. No live MCP calls, real files, persistence or safety verification.
+
+Chromium checks covered both themes at 320, 390, 728 and 1100 pixels, simulated touch, keyboard tabs, part and settings return, signal selection and trial calculations. Independent review identified warning placement, selection cues and lost expansion state. The warning now precedes the next step. Signal selection works from the diagram and rows, has a visible marker and keeps the explanation open. Physical devices remain untested.
+
+### MCP interface and validation
+
+**Final specification · 2026-12-19.** The owner approved all eight MCP v1 operations. Pinbin determines the consequences of a change and enforces the [agreed safeguards](#mcp-safeguards-for-shared-records). Agents compose content by referencing supported components in ordinary record changes.
+
+| Operation | Agent supplies | Pinbin returns | If blocked |
+| --- | --- | --- | --- |
+| `discover` | Optional topic or version | Supported operations, record definitions, components, rules and limits | List supported topics or versions |
+| `search` | Query, filters and optional page token | Matches with IDs, applicable revisions and a token for more results | Identify invalid filters or an expired token. No matches is a successful empty result |
+| `get` | Record IDs, optional revisions and related information requested | Records, versions, sources, relevant links and open issues | Identify missing records or revisions |
+| `propose` | Intended changes or restoration, expected revisions and reason | Preview reference, affected records, checks to repeat, authorization and recovery requirements. No workshop change | Identify unresolved references, conflicts or invalid changes |
+| `apply` | Routine changes with expected revisions, or a preview reference and required authorization | Saved revisions, permanent IDs, affected checks and status of each group | Reject missing authorization or stale revisions. Return updated facts for review |
+| `verify` | Subject and revision, checks, findings, sources, applicable samples and test conditions | Recorded evidence, remaining gaps, conflicts and safeguard results | Identify missing coverage or stale evidence. Keep unresolved checks visible |
+| `history` | Record ID, change reference or recent workshop activity. Optional list limit or page token | Actor, time, reason, affected records, revisions and outcome for each group | Distinguish unavailable history from a rejected request |
+| `restore` | Target revision, expected current revision and any required preview and authorization | New revision, preserved history and checks to repeat | Report changed dependencies or unavailable revisions |
+
+**Write rules.** Require a stable change reference and short message for `apply`, `verify` and `restore`. Return the recorded time and result on success. A preview is valid only for the exact changes and affected revisions reviewed. If these change, request a new preview and renewed authorization for consequential changes. A direct routine write must stop if Pinbin finds a consequence that requires approval. Owner authorization cannot clear safety checks.
+
+**Error rules.** Return a stable error code, the affected field or record, a plain explanation, what was saved and the next valid action. If a reply is lost, check `history`. Wait for pending work. If the result remains unknown, retry only with the original request and reference. If the request must change, use a new reference. Never repeat successful groups as new changes.
+
+#### Pinbin MCP contract v1
+
+**Final specification · 2026-12-19.** The owner finalized the eight operations, compact tool definitions, full validation schemas, optional transfer channel and all review fixes. Implementation and live testing remain pending. This version identifies Pinbin's application contract, independent of the MCP protocol version. Publish the eight [compact tool definitions](design/mcp-v1/tools.json). Validate every request and response against the full Pinbin schema. Return the result as structured content with a matching text representation for clients that need it. Follow the [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). Use the same access checks for both representations.
+
+**Shared types**
+
+- Each request is an object. In the signatures below, `?` means optional and `[]` means a list. Reject unrecognized fields. IDs, local names and references are nonempty strings. Treat IDs as opaque. The connection identifies the agent and workshop. Never accept these identities from the request body.
+- A record selector contains `id` and optional `revision`. Omit the revision to read the current one. Receipts (`receipt_lines`) and stock movements are immutable. Use only their IDs. After resolving the ID, reject a revision supplied for either kind. A fixed reference contains both. Validate that the revision belongs to that record. For a child row, include its parent revision and row ID. For new records in one group, use `{"local":"name"}` in place of a reference. Pinbin resolves the permanent ID or exact revision required by that field.
+- Results contain `status` (ok, pending, partial, rejected or unknown), `data`, `warnings[]`, `issues[]` and `errors[]`. An error has `code`, `message`, `next_action` and, when permitted, `field`, `record`, `group` and `current_revision`. A successful call can still report unresolved issues. Never interpret call success as build readiness.
+- Page requests accept a positive integer `limit` up to the advertised maximum and an opaque `cursor`. Pinbin returns `next_cursor` or null. Bind the cursor to the original query, sort order and caller. Recheck access on each page. Restart the query on an expired cursor.
+- Only return authorized data. Apply this to counts, file references, relationship previews, history and cached results. Do not reveal whether an inaccessible record exists. Missing values remain unknown. Server timestamps use UTC. Dates of physical work use the [field dictionary](#fields-and-constraints).
+
+**Read operations**
+
+| Signature | Required behavior and result data |
+| --- | --- |
+| `discover(topic?, version?, kind?, action?, limit?, cursor?)` | Default to a compact v1 overview. Topics are overview, operations, records, components, rules and limits. Return supported versions, allowed actions, field definitions, units, relationship types, component inputs and limits relevant to the topic. Use topic records with kind and action for one exact change format. Include file access and next_cursor. Report unsupported versions without guessing a substitute. |
+| `search(kinds[]?, query?, filters?, sort?, include[]?, limit?, cursor?)` | Use only advertised fields and sort keys. Break ties by permanent ID. Return `items[]` with ID, kind and label. Require a revision except for receipts and stock movements, which must omit it. Include stock counts only when requested and allowed. An empty match is a successful empty list. |
+| `get(records[], include[]?, limit?, cursor?)` | Require one or more selectors. Return per-item records or errors. Optional sections are links, evidence, checks, availability, assets and context. Context includes the goal, current plan, reported builds, unresolved questions and source references where available. Keep historical values distinct from current warnings. Include [current readiness](#current-readiness) with checks. Return permitted file details for assets. Only issue handles when download access is available. Supply a limit to read [one section in pages](#reading-large-sections). |
+| `history(record_id?, change_ref?, recent?, limit?, cursor?)` | Require exactly one selector. Page only record and recent lists. Use `recent:true` when IDs were lost. Return actor, time, reason, revisions and group outcomes. For an unknown reference return unknown. A hidden or unknown request is never proof that no write occurred. |
+
+Availability contains `unit`, `owned`, `confirmed_free`, `reserved` and `uncertainties[]` with affected quantities or copies and reasons where permitted. Use null for unknown quantities. Calculate these figures once from the same stock rules used by the app. A search result never reserves a unit.
+
+#### Related record searches
+
+Use `discover` with topic `records` and the desired kind. The corresponding definition lists permitted `filters` and, for models, `relationship_types`. Use `search` with explicit `kinds` and the advertised filters. Require every requested kind to support every supplied filter. Combine filters by intersection. Reject unsupported combinations with `invalid_input` rather than broadening the search.
+
+| Filter | Supported kinds | Meaning |
+| --- | --- | --- |
+| `project_id` | `plans`, `builds`, `work_reports`, `documents`, `models` | Match permanent project identity. Follow a report through its build. For documents and models follow the direct project, plan or build subject. Do not follow arbitrary links, shared parts or matching names. |
+| `subject_id`, optional `subject_revision` | `documents`, `models` | Match the direct subject. A revision requires its ID. A model's depiction link does not replace its subject. |
+| `build_id`, optional `build_revision` | `work_reports` | Match reports for the build across revisions or restrict them to the selected revision. |
+| `plan_id` | `shopping_intents`, `offers` | Match permanent plan identity directly or through the quoted requirement. Inspect the returned revision before use. |
+| `order_id` | `order_events`, `receipt_lines` | Match the permanent order across revisions, directly or through the receipt line. |
+
+A project search finds alternative plans even when context lists only one. Plans and builds store the permanent project ID, so `project_revision` is unsupported. Exact revision filters select the linked input revision. They do not reconstruct an old search result. Read the returned record revision with `get`. Use history for older versions.
+
+Check access to results and the links used for matching before counting or paging. Never disclose a hidden match. Follow all pages and recheck permissions. An empty result cannot establish that no work occurred. For example, `{"kinds":["work_reports"],"filters":{"build_id":"first","build_revision":"r1"}}` excludes reports about other versions.
+
+#### Model dependency discovery
+
+An agent can start with one project reference. Use the existing operations and [file transfer rules](#optional-file-transfer). The [Driftgate example](design/mcp-v1/model-discovery.examples.json) shows the record reads. File contents need separate permission.
+
+1. Read the project with `get`. If given only an ID, keep the exact revision returned. Use `discover(topic="records",kind="models")` to check supported filters and relationship types. If the service does not advertise derived links, report that dependency discovery is unavailable. Do not treat an empty list as proof of completeness.
+2. Search `models` with `subject_id` and `subject_revision` for that project. Follow all pages. For earlier model revisions use history and check their exact subjects. Read each candidate at its returned revision. Select by [depicted plan or build](#what-a-project-model-depicts). Without a unique match, return the permitted alternatives or report an unresolved selection. Never choose by name, recency or appearance approval.
+3. Read the selected model's full `links` or follow every links page. Resolve the depiction target. Follow each `uses_part_model` to the exact part model and its exact part version. Read that model's links too. Follow `uses_evidence` to the exact supporting record. Deduplicate reads by record ID and revision. Keep each placement and instance separate. Do not traverse unrelated links. Stop on a cycle or an invalid target.
+4. Read each model's exact `asset` and request its permitted download through `get` with `assets`. Metadata access alone permits listing the dependency, not claiming to have inspected the geometry. Validate the downloaded file and digest. Compare the complete derived link sets with the file references before using the layout. Resolve each placement against its plan or build row and part version. Keep missing inputs visible as gaps. Never substitute the latest model, another physical copy or a similar file.
+
+**Pinbin maintains two read-only relationship types.** Advertise both in the model definition. Return them as ordinary `relationships` attachments in `links` with a stable row, type and exact target. Neither specifies a depiction. Reject direct agent writes, removal or replacement of derived rows.
+
+- `uses_part_model` goes from an assembly model revision to each distinct part model revision in its placements. Two placements of the same model use one link. Part models cannot include assemblies.
+- `uses_evidence` goes from either model revision to each distinct source revision listed in its feature evidence. The model's subject and primary asset remain direct fields. Original photos are not required downloads just because a model exists.
+
+**Consistency and access.** Derive the sets from the validated asset at save or restore. Check permissions, target kinds and exact revisions. Save rows with the model atomically. Preserve historical links. Reject new inconsistent references. If older files lack an index, derive it from their exact validated bytes or mark discovery incomplete. Never infer completeness from a missing index. A confirmed mismatch blocks use of the affected layout.
+
+Recheck access on each search, page, record and file request. Withhold unavailable targets and any file that would reveal them. For missing and restricted dependencies use the same generic issue, `Model dependencies unavailable.`, with no hidden IDs, names, counts or reason. Return permitted results with partial status. Repeat the issue on every affected links page, including empty pages. Invalidate cursors when visibility changes. Stop completeness claims and keep affected checks pending. A private file grant does not grant access to related records. If access changes after discovery, discard the affected result and resolve it again before use.
+
+Use reverse links to find affected current checks when a model, part version or evidence changes. Mark those checks for rechecking under the existing verification rules. Retain the original references and findings. Replacing a dependency requires a new model revision. Never rewrite saved layouts.
+
+**Shopping operations.** Use `discover` for the [Shopping records](#shopping-records) and actions before writing. Use `search` for active choices, offers, receipts and events. Use `get` with `shopping` for shared shortages and `history` for past prices. Use `propose` and `apply` for changes. Intent and offer edits use the complete new fields and an exact target. Deactivate an intent by setting active to false. Event records have one revision. Use the existing receive and return actions for stock changes. Recording a purchase never sends a supplier order.
+
+**Write operations**
+
+- A change group has a unique `key` and nonempty `changes[]`. Each change specifies an advertised `action` and `kind`. A create uses `local` and `fields`. An edit uses a fixed `target` and changed `fields`. Omitted fields stay unchanged. Null clears only an optional value. Archive uses a fixed target. Dedicated actions such as receive, fit, remove, correct and release_file require their own validated inputs. Generic edits cannot set balances, outcomes, grants or server history. Agents cannot send raw database commands.
+- Use one group for all dependent changes. Independent groups cannot refer to one another’s new records. Reject duplicate local names across a request. Validate the entire group before saving. Pinbin determines affected records and required checks independently.
+- All writes except a preview require a stable `change_ref` and a short `message`. Each result includes the reference and `groups[]`. Each group reports `key`, `state` (pending, saved or rejected), `finished_at`, `created_ids`, `revisions[]`, `invalidated_checks[]` and any error. Pending groups have no final result. Return partial for mixed outcomes. Always inspect each group.
+
+| Signature | Required behavior and result data |
+| --- | --- |
+| `propose(operation, reason, groups? or restore?)` | Accept apply with groups or restore with a restore target. Store a preview without applying workshop changes. Return `preview_id`, exact scope, dependencies, consequences, checks affected, recovery options and `approval_required`. If approval is unnecessary, submit the routine request directly with its expected revisions. |
+| `apply(change_ref, message, groups? or approval?)` | Require exactly one form. Routine writes send groups. Consequential writes send approval for a frozen apply preview, with no replacement payload. Stop an unexpected consequential change before writing. Return group outcomes and any existing receipt matched across references. |
+| `verify(change_ref, message, subject, findings[])` | Use a fixed subject and one group named verify. Each finding supplies an exact check revision, input revisions, evidence references, proposed outcome and explanation. Include connection rows, physical samples and conditions when relevant. Save supporting observations first through apply. Reject stale references. Preserve incomplete findings as pending and return missing coverage, conflicting evidence, independent safeguard results and whether review coverage is complete. The saved result describes that review only. Use a fresh checks read for readiness. |
+| `restore(change_ref, message, target? or approval?)` | A routine target contains `id`, `revision` to restore and `expected_current`. Use the same target under `restore` in a preview. Consequential restores send only approval in place of the target. Return group restore with the new revision and checks to repeat. Route stock reversals to a proposed correction. Never restore an old balance, approval or safety pass. |
+
+An approval contains `preview_id` and `decision:"approve"`. The agent reports an explicit owner decision. Pinbin binds the preview to its agent, operation, authorized changes and one request. Recheck affected revisions and consequences before committing. A refusal means do not submit the write. A saved result is replayed only to a caller with current access. A successor retrieves permitted results through history. Only Pinbin may resume the original pending group. If the original authority is gone, close that group as rejected before issuing a replacement.
+
+#### Current readiness
+
+Only a fresh `get` with `include:["checks"]` can report current readiness. Return `readiness` with every successful checks item and every checks page. Give the exact subject revision, UTC evaluation time, `ready` and plain-language `blockers`. Match the subject to the returned record or page target. Recompute against the full applicable set on each read, even when returning one page. Never use a partial list as proof of coverage.
+
+A superseded subject, unknown coverage, missing evidence, conflicts, failed safeguards and any missing, stale, pending or failed mandatory check block readiness. Return false with at least one permitted explanation. Use a generic blocker when details are restricted. Only return true for the current subject with complete evidence and no blockers. If evaluation fails, withhold clearance. Recheck after changes and before relying on an earlier decision.
+
+`verify` reports the saved findings, safeguards and coverage at submission. It never returns `ready`, even on retry. Coverage alone cannot establish a pass. The [readiness cases](design/mcp-v1/readiness-cases.json) describe service checks using fictional facts. The schema checks the response shape. Pinbin must verify the facts independently.
+
+#### Errors and recovery
+
+For writes and history lookups by change reference, `ok` means all groups saved, `pending` means all pending, `rejected` means all rejected or the call itself failed, and `partial` requires different group states. An `unknown` outcome requires null data with no group result. It never authorizes a duplicate write.
+
+A known `history(change_ref)` returns `mode:"request"`, one matching request and a null next cursor. Check the reference against the query. A successful record or recent search returns `mode:"list"` and `ok` even if individual requests are pending or rejected. Inspect each group separately. Empty lists are valid. A failed lookup returns a rejection with null data and an error. Never present a hidden result as proof of failure.
+
+
+| Code | Agent response |
+| --- | --- |
+| `invalid_input`, `unsupported_version`, `unsupported_component` | Use the returned field and discovery information to correct the request. Preserve the original material if no suitable viewer exists. |
+| `unavailable`, `access_denied` | Stop the affected operation. Do not infer hidden data or try an alternative file reference. |
+| `approval_required`, `preview_stale`, `revision_conflict` | Refresh the affected records. Preview any consequential change and obtain approval for its current scope. Do not overwrite another agent’s work. |
+| `reference_conflict`, `preview_used` | Look up the original result. Never submit the same approved action under a fresh reference. |
+| `stock_uncertain`, `receipt_ambiguous` | Return the unresolved quantity or delivery details that need clarification. Keep the affected stock unchanged. |
+| `evidence_incomplete`, `evidence_conflict` | Keep the issue visible even when the evidence itself was saved. Obtain missing evidence before claiming a pass. |
+| `cursor_expired`, `limit_exceeded` | Restart the query or reduce the page size. Never split a dependent change group to bypass a limit. |
+
+**Example requests.** Each entry is an independent example of tool arguments. IDs are fictional. The receipt preview assumes the named lot and location revisions already exist. The approval assumes a separate explicit decision.
+
+```json
+{
+  "discover": {"topic":"records","version":"1","kind":"projects"},
+  "search": {"kinds":["stock_lots"],"query":"dial","limit":10},
+  "get": {"records":[{"id":"lot7"}],"include":["availability","evidence"]},
+  "propose": {"operation":"apply","reason":"Record a delivery","groups":[{"key":"delivery","changes":[{"action":"receive","kind":"receipt_lines","fields":{"source":"supplier1","delivery_ref":"D4","line_ref":"2","lot":{"id":"lot7","revision":"l3"},"location":{"id":"bin2","revision":"b1"},"amount":3}}]}]},
+  "apply": {"change_ref":"delivery-4-line-2","message":"Record three units received","approval":{"preview_id":"preview8","decision":"approve"}},
+  "verify": {"change_ref":"review-21","message":"Record missing test evidence","subject":{"id":"build5","revision":"r4"},"findings":[{"check":{"id":"check1","revision":"c3"},"inputs":[{"id":"build5","revision":"r4"}],"evidence":[],"outcome":"pending","explanation":"No test result was reported."}]},
+  "history": {"change_ref":"delivery-4-line-2"},
+  "restore": {"change_ref":"note-restore-2","message":"Restore the earlier wording","target":{"id":"note2","revision":"n1","expected_current":"n3"}}
+}
+```
+
+**Contract tests for implementation.** Exercise all eight calls against new fictional records. Include a lost reply after a receipt, a second delivery on the same order, a revoked agent, a changed connection during verification and an inaccessible photo in a restored document. Verify both visible outcomes and what remained unchanged.
+
+#### Machine-readable MCP formats
+
+**Final v1 formats · 2026-12-19.** The [JSON Schema dictionary](design/mcp-v1/contract.schema.json) uses Draft 2020-12. Use `$defs/<name>Input` and `$defs/<name>Output` inside Pinbin. The root validates one example exchange. See [27 request and response pairs](design/mcp-v1/examples.json).
+
+- Publish only the compact schemas in `tools/list`. They describe the same arguments and results. The full schemas enforce combinations that the compact descriptions omit. Keep the two formats in sync. Every valid exchange must pass both. Reject invalid combinations before making any change, even if a client accepts them.
+- Use `discover` with `{"topic":"records","kind":"projects","action":"create"}` to request one permitted action. Advertise searchable records in `kinds` and permitted change targets in `change_kinds`. Include `asset_links`, `property_values`, `relationships` and `evidence_links` for authorized attachment actions. They are never independent search results. Return a complete, self-contained `change_schema` in the matching definition. For multiple permitted forms, return all alternatives under `oneOf`. For example, identify a stock copy at a location or on a build. Resolve internal references before sending it. A summary or `schema_ref` alone cannot describe the required fields. Only return authorized definitions.
+- Keep status, warnings, unresolved issues and errors ahead of supporting detail in text. Include all relevant warnings on the first page. Use short pages for discovery, search and history. For large reads, request fewer records and only the needed sections. If essential information cannot fit, return `limit_exceeded` and a safe next action. Never approve from an incomplete preview or infer readiness from a partial response.
+- `Change` lists permitted action, kind and field combinations. `Record` describes return values. Resolve nested `local_row` names only under their named parent in one group. Treat a supplied child collection as a complete replacement for that collection. Omission retains it. Validate the merged revision against the field dictionary. Attaching evidence or other links to existing content creates a revision. The reporter field describes the source of a report. Pinbin derives the submitting agent independently.
+- For a delivery, the server creates one parent line and one receipt and movement per split. See the [Shopping scenario fixes](#shopping-scenario-review). For a correction, resolve the original movement and its endpoints before preview. For a fitted part or wire, use the parent revision and row reference. For a new model, default to draft. Editing its content returns it to draft. Acceptance and file release require separate approved actions. No generic action can assign itself permissions.
+- Advertise the limits through `discover`. The v1 schema ceilings are 50 items per page, 20 records per get, 10 groups with 50 changes each, 50 findings, and 500 characters per change message. Bound UTF-8 argument JSON to 1 MiB and structured result JSON to 2 MiB. Check the possible write receipt size before committing. Do not discard warnings or silently truncate results. Ask for narrower reads if necessary.
+- File metadata, dates, types and request structure are checked before use. Enforce actual permissions, stock balances, field meaning, referential integrity, evidence coverage, unique names, version conflicts and byte limits in Pinbin. Schema validation alone cannot establish those facts. Pinbin can reject a reported pass without evidence. The agent can still submit a pending finding.
+- A rejected call includes an error. For a saved group, return its recorded IDs and time. For a pending group, return only the group key and state. Mixed outcomes require checking each group. A lost response must be reconciled via history before replacing unfinished work.
+
+#### Reading large sections
+
+Use ordinary `get` for full records. To page through a list, supply exactly one record, one list name in `include` and a `limit` from 1 to 50. For example, `{"records":[{"id":"atlas"}],"include":["links"],"limit":50}`. The [tool definitions](design/mcp-v1/tools.json) list the names. The plain list names are `shopping`, `links`, `assets`, `evidence` and `checks`. Dotted names such as `fields.blocks` and `context.questions` require page mode. Reject a section that does not apply to the record.
+
+- Return only `data.page` with the exact `target` revision, `section`, ordered `values` and `next_cursor`. Return at most the requested number of values. A null cursor ends the list. An empty list must end the sequence. Never treat a page as a complete replacement collection.
+- Continue with that exact target in `records`, the same section and limit, and the returned cursor. Bind the cursor to the workshop, caller, revision, section, order and limit. Keep a stable order across pages. Recheck permissions and repeat current warnings on every page. If the visible list changes, invalidate the cursor and restart. Deny revoked access without returning more data. Never mix revisions.
+- Reduce the page length to fit the reply ceiling. If one item or the required warnings cannot fit, stop with `limit_exceeded` and a safe next action. Do not silently omit a warning or split one item.
+
+#### Unavailable document inputs
+
+For full document reads and pages of blocks, keep permitted text and replace each inaccessible input with only its public slot name, input row ID and `unavailable:true`. For example, `{"row":"slot1","slot":"image","unavailable":true}`. Omit the target, reason and all private details from every representation, including fallback text. Return an issue. Use the same response for missing and restricted targets. A viewer must show the gap and must not infer the missing content.
+
+Keep the exact stored reference through a restore. Check access again on each read. The placeholder is valid only in responses. Reject it on writes. Never submit an incomplete collection as a replacement. Leave the stored blocks intact when changing unrelated fields.
+
+#### Optional file transfer
+
+**Physical model files.** Use the [versioned physical model format](#wiring-and-models-architecture-review) for machine-readable geometry and routing. Transfer one inert JSON asset through the existing file flow. Store it as the asset of a 3D model revision. Resolve embedded exact references after transfer and before attaching the model. Check access to every dependency and the whole file before disclosure. Do not return a file that would expose restricted references. Unsupported versions cannot establish geometry or connectivity. Other drawings remain usable as illustrations. No new MCP operation is required.
+
+Every successful `discover` returns `file_access` for the connection. Default to `metadata` when support is unknown. Use `upload`, `download` or `both` only for tested directions allowed by the service and caller. Only these three modes include `transfer_base`. File size limits alone grant no access. Check permission for the specific file again at use.
+
+With metadata alone, `get` can still return the file reference, type, size and digest. Omit both `download_id` and `expires_at` unless an authorized download is available. Always return them together. An agent can reference an accessible existing asset without downloading it. It must state when it could not inspect the original. Leave new files unsaved until a capable client can transfer them. Do not send file bytes in tool arguments.
+
+Use a separate authenticated binary channel on the same service for originals. This optional extension keeps large files out of the conversation and supports resuming a transfer. It costs extra client integration and adds no ninth MCP operation.
+
+[Transfer examples](design/mcp-v1/transfers.json) use the corresponding definitions in the schema dictionary. The example text file contains exactly the three bytes `abc`. Use opaque server-issued handles, never client-supplied paths. Bind each handle to the workshop, authorized identity and direction. Check current permissions for every request. Handles alone grant no access.
+
+| Step | Format and behavior |
+| --- | --- |
+| Start | POST `/pinbin/v1/transfers/uploads` with `UploadStart`. Declare media type, exact bytes and SHA-256 digest. Return `UploadStatus` with an upload ID, next byte offset and expiry. Repeating the same transfer reference and metadata returns existing status. Reject changed metadata under that reference. |
+| Upload | PUT `/pinbin/v1/transfers/uploads/{upload_id}?offset=N` with binary bytes. The path, zero-based offset, Content-Length and X-Pinbin-SHA256 header form `UploadChunk`. Validate the chunk before advancing. Return `UploadStatus`. No gaps or overwrites. After a lost reply GET the same upload path without a query and resume at the returned offset. |
+| Finish | When the byte count matches, check the whole digest, detected format and content limits. Reject invalid or incomplete files. Text and code remain inert. Only supported, validated model formats can reach a viewer. Require self-contained models without remote dependencies. Mark validated uploads complete. |
+| Attach | Use `apply` with create, kind assets and the completed upload ID. All new uploads start private. Use an asset reference to link to a model or document. Save the link and upload consumption together. Replay a saved request before testing handle expiry. A new reference cannot consume the upload again. Explicitly approve any wider release for the exact revision and audience. |
+| Retrieve | Request assets in `get`. For permitted downloads return a handle tied to an exact asset revision and expiry. GET `/pinbin/v1/transfers/downloads/{download_id}?offset=N&length=L` as specified by `DownloadRange`. Return exactly the requested bytes with Content-Length and X-Pinbin-SHA256. Validate range and permissions, including fallback viewers, then verify the assembled file against its metadata. |
+
+The v1 transfer limits are 100 MiB per file, 1 MiB per chunk and 30 minutes idle before expiry. MiB means 1,048,576 bytes. Check that offset plus length fits the declared file. Expired downloads require a new authorized handle. Discard abandoned uploads only after checking active work and saved links. Keep temporary transfer state outside the permanent record history. Never include a live handle in a durable result. Regenerate permitted download handles on read.
+
+Use HTTP 201 for a new upload and 200 for successful status, chunk and download responses. Return `TransferError` on failure. Use 400 for invalid input, 403 for denied access, 404 for unavailable resources, 409 for conflicting references or offsets, 410 for expiry, 413 for size limits, 415 for unsupported media and 422 for integrity failure. Only an authorized `offset_conflict` error may include a resume offset. Check access before reporting a conflict. After denial or revocation omit progress, identifiers, file details and any hint about stored bytes from the entire response.
+
+**Upload state checks.** Before returning status or attaching a file, check the offset against the number of bytes actually stored. For `open`, both must be below the declared size. For `complete` or `attached`, both must equal that size and the exact content must have passed digest, format and content checks. Bind verification to immutable bytes. Never accept a client assertion of verification. Reject inconsistent state without creating an asset or consuming an upload. Only transition from complete to attached in the successful save. The [upload state cases](design/mcp-v1/upload-state-cases.json) model stored byte counts and verification results as service facts outside the wire format. JSON Schema alone cannot compare the counts or inspect the file.
+
+**Validation boundary.** [Additional cases](design/mcp-v1/validation-cases.json) identify the target definition, expected validity and sample value. Validate each exchange at the root and both halves separately against the full and compact formats. Validate each transfer example against its named definition. These are offline contract checks. The encoded ceilings remain provisional for operation until tested with real clients. Live transfer, recovery and multi-provider behavior remain untested.
+
+#### Agent compatibility review
+
+**2026-12-19 · Documentation and offline review only.** The owner approved voice guidance without live access, optional file transfer and compact tools with full server validation. All three are in v1. Live client and file tests remain pending. Account access and settings are unknown.
+
+| Client | Documented support and remaining check |
+| --- | --- |
+| [Codex](https://developers.openai.com/codex/mcp/) and [Claude Code](https://code.claude.com/docs/en/mcp) | Both support local MCP processes and remote HTTP. Test the same remote service with both. Check that each can load all eight tools, make changes and recover a lost reply. |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Remote connectors need a service reachable from Claude. [Mobile voice](https://support.claude.com/en/articles/11101966-use-voice-mode) supports connected tools. Test Pinbin project retrieval and approval prompts on a phone first. |
+| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | OpenAI lists custom MCP connections as web-only and documents full support for Business and Enterprise/Edu. [Voice](https://help.openai.com/en/articles/11487775-connected-apps-in-chatgpt) can use available plugins and may require on-screen approval. Do not rely on mobile access to a custom Pinbin server. |
+
+**Voice guidance without live access**
+
+1. Before assembly, use `get` with `context` and `checks`. Follow the plan and check references. Bring the needed instructions, exact revisions, warnings and open questions into the conversation. Confirm the voice session has them. No screen interaction or saved guide is required during assembly.
+2. Without a connection, explain that the information is a snapshot and reports are unsaved. Continue only where the available information supports the work. Stop before any step that needs missing evidence, current safety information or a new decision. Never assume automatic sync or shared chat history.
+3. When connected, use the owner's available report. Ask only for missing details that matter. Read current records and compare revisions. Resolve conflicts and check `history` for uncertain submissions. Preserve the plan used during assembly. Record reported work separately from verified results through normal approval and write rules. Confirm saved groups only after receiving their outcomes. A report of completion cannot clear a check.
+
+**Tool size.** In compact UTF-8 JSON the published input schemas for `propose` and `apply` measure 1,338 and 1,261 bytes. The full versions with their referenced definitions measure 40,628 and 40,459 bytes. Fetching details may take extra calls. [Claude Code](https://code.claude.com/docs/en/mcp) can move long replies to a file. The 2 MiB service ceiling allows smaller replies to suit each client.
+
+#### MCP scenario review
+
+**2026-12-19 · Initial offline review before fixes.** Rechecked 11 exchanges, 43 validation cases and five transfer examples. Exercised all eight operations with fictional data against the compact and full formats. These checks show what messages can express. They cannot establish that a server enforces permissions, revises records correctly or recovers from a crash.
+
+| Scenario | Offline result | Required outcome in a future live test |
+| --- | --- | --- |
+| Tide desk clock. The owner used plan v2 and told another agent about the work after v3 appeared. | A build can reference v2 and a linked owner report can preserve “last weekend” with unknown dates in one group. The compact format accepted a contradictory exact start date. Full validation rejected it. | Compare with v3 before saving. Keep v3 unchanged. No stock deduction or passed check from the report alone. |
+| Tide. A wire changed during review. | The formats carry the old wire revision and a conflict response. The full format rejected a pass with no evidence. | Reject a stale finding even with evidence. Preserve the current warning and require a new review. |
+| Two parcels against one order line. The first reply was lost. | The preview identifies each delivery separately. History can return receipt and movement IDs. A separate interrupted batch can show saved and pending groups together. | Recover the first receipt without adding stock twice. Accept the distinct parcel. Never replay a saved group while resolving a pending one. |
+| Atlas project notes. An old photo became private. | File details without a download handle passed. A restored document input requires a target. A placeholder with the target removed failed validation. | Keep the private reference in storage. Show permitted text without disclosing the restricted reference or implying the photo was checked. |
+| Interrupted sample upload. Access was then revoked. | Resuming the three-byte sample at offset one reproduced its digest. The format also accepted completion at one byte and a denied response containing the offset. Both contradict the written rules. | Reject early completion and any attachment of incomplete data. After revocation return no progress or file details. |
+| Large project archive with a critical warning. | A stress case with one record and 18,000 file links produced 2,156,424 bytes of compact JSON, above 2 MiB. A smaller page request for that section failed validation. A size error with the warning passed. | Preserve the warning and let the agent retrieve the authorized section in smaller pages without changing revisions. |
+
+**Approved and incorporated into v1 · 2026-12-19.** The owner adopted [unavailable document inputs](#unavailable-document-inputs), [transfer error and upload state checks](#optional-file-transfer) and [section paging](#reading-large-sections). These add viewer handling, service checks and extra calls for long lists.
+
+**Offline recheck.** All 14 exchanges, 67 schema cases, five transfer examples and nine simulated upload state cases passed. The response format accepted an unavailable input and rejected a leaked target or reason. Writes rejected the placeholder. The error format rejected progress on denied requests. The simulated service checks rejected incomplete and unverified uploads. A generated sequence of 360 pages of 50 links preserved all 18,000 rows in order and repeated the warning on every page. The largest structured result was 6,241 bytes. These checks used synthetic data. Live access checks, cursor enforcement, file verification, recovery and client behavior remain untested.
+
+#### Final MCP specification review
+
+**2026-12-19 · Initial findings before fixes.** Rechecked all eight operations offline. The 14 example exchanges, 67 schema cases, five transfer examples and nine simulated upload cases still pass. New probes found four gaps. The owner approved all four fixes. They are incorporated in the final specification and machine-readable formats.
+
+| Area | Original finding | Adopted change and cost |
+| --- | --- | --- |
+| Current safety status | A `verify` exchange with only a pending finding and no evidence passed format validation with `ready:true`. A saved verification can also outlive a change to its inputs. `get` returns check references without a current readiness decision. | Separate the original verification result from current readiness. Return a current decision with the subject revision and blockers on a checks read. Never use a replay as current clearance. Test mandatory pending, stale and failed checks against service rules. This requires a fresh evaluation before relying on an earlier result. |
+| Recovery after a lost reply | The full format accepted `unknown` with a saved group for `apply`, `verify` and `restore`. A history lookup by change reference also accepted `unknown` or `pending` with only a saved group. | Require unknown outcomes to carry no group result. Align single-request status with the saved, pending, rejected or mixed groups. Define history list success separately from individual outcomes. This adds validation cases and prevents ambiguous retries. |
+| Discovering changes | The 77 change variants use 76 different kind and action pairs. Both discovery inputs excluded four supported attachment kinds, covering files, properties, relationships and evidence. Stock identification has two forms, at a location or on a build. | Give discovery its own list of change kinds. Return all permitted alternatives for a pair in a self-contained schema. Test every variant against discovery. Keep attachments out of independent record searches. This adds a small amount of discovery data. |
+| Record versions | Search accepted a project without a revision and a receipt with an invented revision. The database and full record format distinguish versioned records from immutable receipts and movements. | Require revisions for versioned search hits and forbid them for receipts and movements. Use ID alone for those two kinds on reads. Align the written search and history summaries with the available filters. Clients must distinguish the two identity formats. |
+
+**Limits.** The advertised page, record, group, finding, message, chunk and file ceilings matched the checked schema bounds. Keep them provisional. The earlier paging exercise tested synthetic replies only. Actual client limits, authorization, retries and readiness calculations still need live tests. The limits remain unchanged.
+
+**Offline recheck after fixes.** Validated 19 exchanges, 95 schema cases, five transfer examples and nine simulated upload cases. Checked all 77 change variants across 76 discovery requests and 195 combinations of group states and history outcomes. The original invalid responses now fail. Ten fictional readiness cases cover service decisions separately from response validation. No live agent, server or database was involved.
+
+### Authorization through the agent
+
+**MCP v1 procedure for consequential changes.** The agent summarizes the exact preview, affected records, checks to repeat and recovery options. Ask for explicit approval by voice or text. If the reply is unclear, clarify before submitting. No separate action in Pinbin is required.
+
+The agent submits the preview reference and its report of the owner's decision. Pinbin records the agent identity, decision, preview reference and submission time. Pinbin can check that the preview still matches the requested change and affected revisions. It relies on the agent to report the owner's words accurately. The record must identify that source.
+
+If the scope, consequences or affected revisions change before the write, stop and obtain fresh approval for an updated preview. If a write already succeeded, an identical retry returns the saved result without another change or approval. No approval clears a safety check.
+
+### MCP safeguards for shared records
+
+**Agreed design requirements · 2026-12-19.** These rules apply across agents. Implementation and live tests are pending.
+
+1. **Permanent identifiers.** Pinbin assigns each new record a unique permanent ID and never reuses it. Agents can use temporary names within one submission. Pinbin returns the mapping to permanent IDs. Link to existing records by permanent ID. Reject duplicate temporary names or unresolved links within a submission before saving the affected group. Save dependent records and links together. Return the original IDs on an identical retry with the same change reference. Report a conflict if the agent reuses that reference for different content.
+2. **Uncertain inventory.** When a report casts doubt on availability, keep the recorded quantity and identify the affected copies or quantity, reason and source. Return confirmed availability separately. If it cannot be determined, say so. Exclude uncertain units from stock promised or newly allocated. Keep unaffected units available. A proposal alone never reserves stock. Unconfirmed use never deducts stock. The agent can resolve the uncertainty with evidence and an authorized update. Preserve the earlier report.
+3. **Separate dates.** Pinbin timestamps each accepted change automatically. Store when the work happened separately, with the original wording, source and any known precision. Allow approximate or unknown work dates. Keep the time of the original report when known. Never infer the work date from a later entry. An identical retry preserves the original timestamp.
+4. **Save each change and its result together.** For each group of dependent changes, check the change reference and affected revisions, apply the changes and save the outcome in one indivisible operation. An identical retry returns the saved result before checking whether revisions have since changed. Reject different content under the same reference. Independent groups can have different outcomes.
+5. **Recover submitted requests across agents.** An authorized agent can use `history` to find a request by change reference or recent workshop activity without knowing the record ID. Return the original actor, time, affected records and each group’s status and available result. Distinguish pending, saved, rejected and unknown. An unknown outcome does not establish failure. Never assume that unsubmitted work was saved.
+6. **Prevent duplicate receipts across agents.** Check the actual delivery and line when updating stock, even for different change references. Save the delivery identity and stock change together. Return the existing receipt for a matching duplicate. Flag conflicting details or a plausible duplicate with missing identity for clarification before changing stock. Separate deliveries against one order line remain valid.
+
+**Acceptance cases for implementation**
+
+- Two agents each submit a new project called P1 locally. The projects get different IDs. Each link resolves within its own submission. Both projects can reference the same inventory copy. Retrying one submission creates nothing new.
+- Two copies are recorded free. A report casts doubt on one. Return one confirmed free and one uncertain, with the recorded quantity unchanged. An evidence-backed correction restores availability or records actual use once.
+- An agent imports “last weekend” without the original report date. Preserve the phrase, timestamp the import and leave the work date unknown.
+- Interrupt a write before and after saving. Retry the identical request after a lost reply. Each group has at most one saved effect and its original result. Two concurrent edits to the same revision cannot both succeed.
+- A new agent without the created record ID finds a partially completed submission through recent activity. It recovers the saved group’s IDs and waits for the pending group without repeating the saved work.
+- Two agents submit the same delivery line with different references, including simultaneous submissions. Stock increases once. A second delivery against the same order line increases stock separately. An ambiguous duplicate leaves stock unchanged pending clarification.
+
+### Architecture review
+
+**2026-12-19 · Design review only.** The agent-led workflow, shared records and reusable components fit together. The owner adopted the three rules below and later finalized the [eight operation contracts](#pinbin-mcp-contract-v1).
+
+**Coverage of the six agreed safeguards**
+
+| Safeguard | Operations and remaining work |
+| --- | --- |
+| 1. Permanent IDs | `apply` returns the mapping. Define the same result for new evidence in `verify` and any new records in `restore`. |
+| 2. Uncertain inventory | `search`, `get`, `propose` and `apply` must use the same availability calculation as the displayed stock count. Recheck availability when saving. |
+| 3. Separate dates | Return the work date and recording time separately in `get` and `history`. Preserve unknown dates through a restore. |
+| 4. Save changes and outcomes together | Apply one write policy to `apply`, `verify` and `restore`. Include affected checks and stock changes in the same indivisible group. |
+| 5. Request recovery | `history` supports lookup without record IDs. Define how Pinbin resolves a request left pending after a crash. |
+| 6. Duplicate receipts | `apply` checks the delivery and line. Correction and restoration must retain that identity. |
+
+**Three agreed architecture rules · 2026-12-19**
+
+1. **Stock and history.** Keep receipts, usage, returns and corrections as dated changes. Calculate current quantities from them. Keep proposed parts, reservations and actual use separate. Restore descriptive content as a new revision. For stock, preview a linked correction that preserves later activity. Example from zero stock: receive five, use two, correct the receipt to four. Two remain. If the correction conflicts with later use or reservations, surface the conflict before applying it. This costs more storage and avoids losing later work.
+2. **Evidence and revisions.** Record which versions of parts, connections, programs and rules each check used. Pinbin determines required checks and readiness. Save partial findings without declaring the review complete. Recheck the relevant versions when saving a result, even if the project itself has not changed. When a relevant input changes, mark affected results **Needs rechecking** in the same change. Preserve the earlier evidence. A restore must not revive an old pass automatically. Tracking these links takes work but limits repeated checks to affected records.
+3. **Access and approval.** Identify the connected agent separately from its report of the owner's consent. Apply the same access limits to search, linked records, files, previews, history and retries. A replacement agent can recover authorized outcomes. It does not automatically inherit access to private files or permission to act on an earlier approval. Bind an approved preview to one submission and its groups. Reuse under a different change reference must not repeat the action. This adds permission checks while preserving voice approval. Pinbin still relies on the agent to report the owner's words accurately.
+
+**Details for the operation and component specifications**
+
+- `discover` should return supported record and component versions, accepted properties and allowed relationships. Define how agents look up, reuse and submit property definitions. Keep executable behavior under Pinbin's control.
+- Use the [optional file transfer](#optional-file-transfer) rules for selected photos, models and other files. Reject incomplete transfers before publishing dependent records. Preserve original versions for old references.
+- Use the same records for the interface and agent responses. Distinguish a historical snapshot from current warnings. Test an unavailable viewer, a missing photo and a newer model version. Keep warnings and source information visible even if the visual cannot be shown.
+- For a pending request, require a server-side recovery path that checks the saved outcome before resuming work. A timeout alone cannot justify a second write. Test a crash after one independent group commits and a retry after permissions change.
+
+**Review boundary.** Walked through the written contracts and prior exercises. No server, provider, rendering or hardware behavior was tested in this review. The database design and MCP v1 formats were finalized after this review. Implementation remains a separate decision.
+
+### Final rebuild design review
+
+The workspace references and all five tool interfaces are approved. The demos are separate. No live integration, migration or application implementation is approved. The offline review checked 27 contract examples, 14 discovery examples, two physical models, 106 validation cases and 46 Shopping cases against the saved schemas. All matched expected outcomes with date format checks disabled. These checks cover structure only.
+
+**Both fixes approved.** See [single-download permission](#single-download-permission) and the [starter tool catalogue](#starter-tool-catalogue). Design and offline tests only.
+
+#### Raincomb handoff
+
+**Passed offline.** One independent agent created [fictional Raincomb records](design/mcp-v1/raincomb.records.json). A second agent used those records, the specification and tool discovery without the author's conversation. The records summarize saved state. They are not MCP responses.
+
+- Six resistors required, two available, four missing today, three in transit and one left to buy. No stock was used.
+- Only one planned joint was drawn. The owner reported marking a card and making two holes. No parts fitted. Unknown work date and spacing remain unknown.
+- The second agent found the correct converter version and returned 2,200 Ω for 2.2 kΩ. It flagged an omitted conversion factor. The catalogue now states the factor and direction.
+- The failed edge check superseded a pending result. The second agent blocked affected guidance, rejected the old preview and required fresh selection. The later private photo revision did not inherit permission.
+
+The [offline tests](design/mcp-v1/final-review.test.cjs) checked the existing schema cases, the five discovery examples against the demos, Raincomb results and a simulated one-use download. Replays, changed access, session, selections, revisions and stale checks failed in the simulation. No live authorization, concurrent delivery, database, cross-provider, hardware or real export test. See the [proposed implementation roadmap](#implementation-roadmap). No implementation authorized.
+
+## Implementation roadmap
+
+**Proposed for owner review. No implementation authorized.** The rebuild starts on `main` with fictional records in a separate local workshop. Keep the existing app and workshop available. No live data, migration, commit, push or deployment is authorized by this plan.
+
+**Build order.** Make one task work from the agent through storage to the screen first. This takes longer to show a full interface, but exposes failures in permissions, retries and handoff before every workspace depends on them. Add each workspace through the same service. Use the approved [workspace references](#decisions-by-workspace) and [Folio kit](#shared-folio-ui-kit-approved). Preserve existing safety checks. Keep incomplete capabilities out of discovery and never report readiness when required checks are unavailable.
+
+### 1. Add and recover one part
+
+- Start with a clean test baseline. Check the [MCP contract](#pinbin-mcp-contract-v1) examples, including date formats. Create a versioned [SQLite workshop](#database-design) and separate file root. Refuse to open the existing workshop for rebuild writes.
+- Connect an authenticated agent to the local test service. Implement discovery, search, reading, routine changes and history for a part and its version. Start with permanent IDs, permissions, revisions, change references and atomic writes. Show the saved part in the approved Inventory list and Part Page.
+- **Pass when** agent A adds a fictional part, loses the reply and retries. After restart there is one part with one creation event. An authorized agent B finds it without the original chat. A stale edit and an unauthorized read fail. The owner can browse it with both agents disconnected. Show the working task and report which clients were tested.
+
+### 2. Protect changes, evidence and files
+
+- Complete the shared behavior of all eight MCP operations, including previews, approvals, verification, restoration and interrupted requests. Add private file transfer, grants, revision links, backup and restore. Use the [six safeguards](#mcp-safeguards-for-shared-records) and [recovery scenarios](#mcp-recovery-stress-test).
+- **Pass when** a crash after one group commits cannot repeat it. A changed input blocks a stale approval or verification. Restoring an old value creates a revision and leaves affected checks open. A revoked file stays inaccessible through history, aliases and previews. An isolated backup restore reproduces the database and all referenced files.
+
+### 3. Complete Inventory and the shared interface
+
+- Add variants, individual copies, lots, locations, receipts, reservations, availability, photos and part models. Complete workspace navigation, search, filters, Settings, themes and history inspection. Use one viewer for part and project models.
+- **Pass when** the same delivery reported twice adds stock once. A repeat purchase of the same version reuses the part definition without merging physical test results. An uncertain match stays separate. Back restores filters, position and focus. Local display choices do not change workshop records.
+
+### 4. Plan and document a project
+
+- Add project lists, Overview, requirements, build intent, parts, Checks and Notes. Keep the plan, physical build, program versions, evidence and work reports distinct. Add shared document components, optional procedures and dependency checks. Keep new wiring and tool capabilities unavailable until tested.
+- **Pass when** an agent can save a short report without a plan or guide. A second agent distinguishes planned, reported and unknown work. Reading steps changes nothing. Complete the [stock and build scenarios](#design-checks-before-implementation), including five owned, one fitted, then a receipt correction to four owned and three free. Missing safety evidence blocks affected instructions.
+
+### 5. Connect Wiring and Models
+
+- Implement [contact and route checks](#wiring-and-models-architecture-review), model discovery and the approved 2D and 3D viewers. Keep logical connectivity, physical fit and electrical verification separate.
+- **Pass when** a fresh agent finds the exact models and evidence from a project reference. Repeat Driftgate and the Kadran geometry tests. Missing models, wrong contacts, hole conflicts and stale checks remain visible. Switching views keeps the selected wire. Verify touch, pan, zoom, labels and part details. Geometry alone cannot clear a safety check.
+
+### 6. Complete Shopping, Library and Tools
+
+These batches can proceed independently after milestone 4. Keep separate test results for each.
+
+- **Shopping.** Connect build intent, shared demand, offers, pack sizes, shipping and order history to Inventory. Pass the [Shopping scenarios](#shopping-scenario-review). Count each available unit once. In-transit units reduce the amount left to buy only. Test split deliveries, returns, refunds and retries.
+- **Library and Tools.** Connect the five starter knowledge groups and [five versioned tools](#starter-tool-catalogue) to shared search, parts and projects. Pass when agents discover the same inputs the interface accepts, examples match independent expected results, invalid or restricted inputs clear results and trials leave records unchanged. Verify return to the original project.
+
+### 7. Share and repeat the full handoff
+
+- Generate the [approved offline HTML copy](#project-sharing) from real service records in the test workshop. Enforce [single-download permission](#single-download-permission). Check the file contents, print layout and offline interaction. Excluded information must be absent even from embedded files.
+- **Pass when** stale or replayed previews fail, simultaneous download attempts succeed at most once and no permission spreads to another file or revision. Repeat [Raincomb](#raincomb-handoff) and a new project with two independent agents against the running service. Check the shortage, reported work, safety status and private export without passing chat history. Test different providers, interrupted transfers and disconnected voice guidance. Report unavailable clients or devices as untested.
+
+### 8. Rehearse recovery and decide on release
+
+- Demonstrate a clean install and recovery with fictional data. Report remaining defects, unsupported clients, untested hardware and safeguards. Decide with the owner whether to start empty or bring existing records forward.
+- If authorized, rehearse conversion on an isolated copy using the [backup and upgrade rules](#files-backups-and-upgrades). Compare quantities, revisions, links, private files and open checks. Preserve the original. Test switching back and account for any writes made after the switch.
+- **Pass when** the chosen start and recovery paths are repeatable and any differences are explained. Stop on data loss, changed access, missing warnings or failed recovery. Live migration and deployment each require explicit authorization. Keep automatic Docker publishing paused.
+
+### How to track progress
+
+For each batch, record the last passing task, tests run, unresolved risks and next task here and in [the resume notes](../AGENTS.md). Distinguish specification checks, simulated results, running service tests and physical tests. Do not mark a milestone complete from a demo alone.
+
+Follow the repository testing rules for every implementation batch. Add automatic tests, run `tests/run_all.sh` and preserve coverage. Include mutation tests for safety changes. Inspect desktop and phone layouts in both themes, keyboard and touch, and verify navigation back to the original task. Resolve design changes through the [review process](#required-design-review-before-presenting-work). Stop for owner approval before changing approved behavior or taking actions outside the authorized batch.
+
+## Database design
+
+**Final design · 2026-12-19.** The owner finalized the database design, including the four scenario fixes. The six MCP safeguards and three architecture rules remain requirements. No database was created or changed.
+
+### Storage choice
+
+Use SQLite for one Pinbin service with a local, persistent disk. Only the service opens the database. Agents and browsers use Pinbin. Multiple agents can work at once, but SQLite writes take turns. Prepare files and perform agent analysis outside the write transaction. Never hold a transaction open for owner approval. Reconsider PostgreSQL if several servers need direct write access or measured write delays become a problem. The trade-off is an extra service to operate. Confirm the storage location before deployment. See [SQLite deployment guidance](https://www.sqlite.org/whentouse.html).
+
+### Record structure
+
+Use separate tables for different types of information. Give records that need links or history a common identity. A record ID identifies the same thing over time. A revision ID identifies exactly what was known at one point. The table below summarizes the [fields and constraints](#fields-and-constraints).
+
+| Area | Tables and important links |
+| --- | --- |
+| Identity and history | `records` holds permanent ID, kind, current revision and archive state. `revisions` holds record ID, revision number, previous revision and originating change. Each revision belongs to one record. Its content stays unchanged. Restore creates a new revision. |
+| Parts and stock | `parts` and `part_versions` describe the product and its variants. `stock_lots` groups interchangeable units by variant and stock unit. Movements track their locations. `copies` identifies individual units when their history matters. A copy belongs to a lot and never adds another unit to its count. A specification correction creates a revision of the same version. A different hardware variant gets a distinct version. |
+| Buying and inventory | `orders` contain `order_lines`. A line can have multiple `delivery_lines`. Each holds one or more `receipt_lines`. Each receipt links to the stock it added. `stock_movements` records dated changes between locations or states. `reservations` and `stock_uncertainties` refer to affected copies or quantities. |
+| Projects and builds | `projects` can have many `plans` and `builds`, or none. `requirements` describe needed parts even before a match exists. A build may reference an exact plan revision. `build_parts` records actual use, including unidentified parts. `work_reports` keeps the reporter, entering agent, original wording and work date separate from the recorded time. |
+| Wiring and programs | `contacts` belong to a part version. `connections` and `connection_ends` describe one or more endpoints on specific part instances within one plan or build. Keep unknown endpoints explicit. `programs` and `configurations` have revisions. A report of what was installed is separate from the saved program. |
+| Knowledge and evidence | `knowledge`, `claims`, `observations`, `sources` and `evidence_links` preserve who reported what and under which conditions. `checks` define what needs review. `check_results` and `check_inputs` tie each finding to exact subject, evidence and rule revisions. Conflicting results can coexist. |
+| Content and files | `assets` records file type and privacy. `file_objects` stores size, integrity check and storage reference. `asset_links` connects photos, models and documents to specific revisions. Optional `documents` contain ordered `blocks` that reference supported component versions and records. They do not execute agent code or determine readiness. |
+| Extensions | `property_definitions` records a shared name, meaning, value type, unit and source. `property_values` attaches typed values to revisions. Pinbin controls allowed `relationship_types`. Use dedicated tables for stock, permissions and verification so an agent-defined property cannot bypass their rules. |
+| Access and changes | `actors` and `grants` identify agents and permitted resources. `previews`, `preview_inputs` and `decisions` tie an agent-reported approval to exact changes. `requests` stores a unique workshop change reference and the original request identity. `change_groups` stores each independent outcome, affected IDs, message, actor and recording time. |
+
+### Fields and constraints
+
+**Design only.** One database holds one workshop. The lists below specify the first storage format. They are a field dictionary, not migration scripts. A table groups records of one kind. The first field is its primary key, which identifies one row. A link such as `part@parts` is a foreign key to the first field of `parts`. Thus it selects one exact revision when that table starts with `rev@revisions`. A link to `records` identifies an item across revisions. Tables starting with `rev@revisions` contain the payload for one record kind. Other rows with their own ID are either operational records or children of a specific revision.
+
+- Fields are required unless marked `?`. Plain fields are nonblank text. `id` means a permanent, server-issued text identifier. `:int` means a whole number, `:qty` a positive whole number of the stated smallest stock units, and `:flag` either 0 or 1. `:time` is a UTC timestamp. `:day` is a calendar date without an invented time. `:json` is validated structured text. `:a/b` restricts the field to those named choices.
+- Each `U(...)` requires a unique combination. For optional unique references, enforce uniqueness when present. Reject dangling references and implicit deletion of linked rows. Check key ownership at commit where a parent and its first revision refer to each other.
+- Enforce keys, required fields, types, allowed values, positive quantities and uniqueness in the database. Pinbin checks permissions, compatible record kinds, calculations, cross-row rules and expected revisions in the same transaction as the write. Keep authoritative links in fields with keys. JSON holds bounded content or a frozen request or result, never executable behavior.
+
+#### Identity, authority and recovery
+
+```text
+schema_versions version:int applied_at:time
+actors id kind:owner/agent/service label
+grants id actor@actors action:read/write/verify/restore/admin target@records? file_revision@assets? issued_at:time issued_by@actors revoked_at:time? revoked_by@actors?
+previews id agent@actors operation:apply/restore payload:json consequences:json created_at:time
+preview_inputs id preview@previews input@revisions U(preview,input)
+decisions id preview@previews reported_by@actors decision:approve/decline withdrawn_at:time? recorded_at:time
+requests id change_ref agent@actors operation:apply/verify/restore message payload:json preview@previews? decision@decisions? received_at:time U(change_ref) U(preview) U(decision)
+change_groups id request@requests group_key state:pending/saved/rejected result:json? finished_at:time? U(request,group_key)
+records id kind head@revisions
+revisions id record@records number:int previous@revisions? restored_from@revisions? change@change_groups archived:flag U(record,number) U(record,id)
+created_ids id change@change_groups local_name record@records U(change,local_name) U(record)
+```
+
+- Require a positive format version. Use the payload table name as the record kind. Require exactly one payload matching the kind for every revision. Save all child rows with their parent revision and never edit them in place. Start at 1. Only the initial revision has no predecessor. Later revisions increment the previous head number by one. The previous revision must be the same record's prior head. Advance the head only once per revision. Enforce the pair `records(id,head) → revisions(record,id)`. Restores reference an older revision of that record. Archiving adds a revision. Historical contents stay unchanged. Read recording time and original actor through the saved group and request.
+- A grant with no target covers workshop operations. A file grant must reference the asset record and its exact file revision. Require an explicit file grant for private reads. Deny delegated access unless covered by a current grant. Check current access on every path. Require both revocation fields together. Establish the initial owner separately from agent-supplied content. Preserve grant and decision history. A decision is the named agent's report. Only an unwithdrawn approval matching the submitting agent, preview, operation and exact content can authorize consequential work. Recompute affected inputs and consequences at commit, including newly added dependencies.
+- For a consequential request, require both preview and decision. For routine writes omit both. Compare the full normalized request, including operation, groups and expected versions, on reuse of a change reference. Check for an existing result before trying to consume approval again. Replacement agents may retrieve authorized outcomes. They cannot impersonate the original writer.
+- Register the request and all planned group keys together. Reserve temporary names across the whole request. References between new records must stay in the same group. Pending groups have no result or finish time. A final group has both. Commit saved groups and their effects together. A rejection saves the reason and no workshop effects. Only Pinbin can resume an interrupted group under its original request. Claim a still-pending group and recheck the original agent’s access, approval, preview and dependencies inside the write transaction. A missing request is unknown. A stored result must still pass access checks before disclosure.
+- If authority has lapsed or the preview is stale, mark the pending group rejected with a reason and finish time. Preserve saved groups. A timeout alone does not establish rejection. Before replacing unfinished work, confirm rejection and use a new change reference. Consequential replacements require a fresh preview and approval. A successor can inspect permitted outcomes but cannot inherit the original agent’s approval.
+
+#### Shopping database and MCP review
+
+**2026-12-20 · All four extensions approved and specified.** The [full MCP schema](design/mcp-v1/contract.schema.json) and [compact tools](design/mcp-v1/tools.json) retain the eight v1 operations. These are rebuild specifications only. No live service or migration.
+
+##### Build intent and shared shortages
+
+- An agent records the owner's explicit decision in `shopping_intents` for one exact plan. At most one active choice per project. Switching plans deactivates the old choice atomically. Do not select a new revision silently. Flag changed plans for review. Inactive projects and alternative plans create no demand. Orders outside projects remain valid.
+- Request `get` with `shopping` on an active plan. Return the groups touching that plan across all active choices. Each row gives the contributing exact requirement rows and a common group key. Show a group only once across results. Bind pages to a consistent set of inputs. Restart if inputs change. Never reveal restricted contributions through totals. Return an issue and withhold affected totals or groups when incomplete.
+- Combine only confirmed interchangeable versions in the same unit. Keep specific copies separate. Subtract confirmed assignments and fitted units once from their requirements, without counting a fulfilled reservation again. Sum remaining demand as `needed`. Subtract `free` (confirmed free stock) and `incoming` (matching open units) once per group. Clamp `to_buy` at zero. Never reserve or add stock through this read. Only count available incoming units once, including purchases made outside projects. Never use an incoming item as build stock.
+- Reuse the Parts List uncertainty rules. If a matching unit, quantity, or assignment is unresolved, set `uncertain` and return null for unknown amounts. Recommend only a proven shortage. Do not count unverified alternatives. Derive results from current records on each read. A plan alone cannot order anything.
+
+##### Offers and actual prices
+
+- Store a dated quote per requirement and supplier listing. Require a stable supplier listing reference on new quotes. Historical offers without one need confirmation before merging. Preserve each price change as a revision. Keep distinct offers separate. An exact match needs the confirmed required variant. A verified substitute needs evidence for the specific requirement. Recheck on changes. A candidate or incompatible item cannot satisfy demand. Substitution still needs a recorded plan decision.
+- For comparable offers, combine selected quantities for the same listing before rounding. Use the larger of the minimum pack count and the whole packs needed to cover that listing’s allocated units. For zero shortage buy zero. Show excess units. Multiply packs by price per pack. Group selected lines by supplier, currency and basket reference under the same quoted terms. Add basket shipping and fees once. Reject conflicting basket charges. Missing charges mean unknown, never free. Mark incomplete or expired comparisons and keep currencies separate. Never rank an incomplete total as cheapest.
+- Keep exact offer revisions through the order line allocations. A single offer reference can record provenance without allocating demand. A quote, order line total and actual payment have different meanings. History keeps the source, quoted terms, purchase and later adjustments. A quote never places an order.
+
+##### Deliveries, problems and money
+
+- Reconcile across order revisions by permanent order ID and stable line key. Keep original row references. Do not repurpose a key or erase earlier deliveries. Once ordered, preserve quantities and prices. Record later reductions with events. Known ordered units equal packs times units per pack. Unknown pack size or unit cannot cover a shortage. Draft, closed and cancelled orders supply no incoming units.
+- For an open line, outstanding units equal ordered units plus confirmed replacement units, less cancelled units and actual deliveries against that line. Use corrected receipt quantities. Each delivered unit closes one incoming unit even if it is wrong or damaged. Record a replacement only on supplier confirmation against the original problem receipt. Limit it to unresolved units. A return or refund alone never creates an incoming unit. Reject excess cancellations and duplicate replacements. Retain unexpected deliveries separately for review, never make outstanding quantities negative.
+- Split mixed deliveries into identifiable receipt lines by actual variant and condition. Use an isolated lot for each wrong or damaged line. Record the actual variant or a distinct unidentified version. Never credit the ordered variant by assumption. Keep the affected balance owned but unavailable for assignment, fitting or consumption. Transfers cannot clear the restriction. Use linked returns to remove it. Correct an erroneous receipt with linked corrections and a separately identified correct receipt, preserving both. Reconcile reservations and flag affected checks.
+- A supplier return uses the existing stock movement with `return_of` set to the original receipt ID. Validate the same lot, remaining received amount, source balance and copy. Require this link and a stable return reference for new supplier returns. Preserve historical unlinked returns as unresolved. Never debit stock twice.
+- Payments and refunds are positive amounts in minor currency units. Refunds reference an exact payment on the same order and currency. Allow multiple partial refunds up to the net payment. A refund need not involve a return. A return need not involve a refund. Net cost is recorded payments less recorded refunds. Do not report unknown payments as zero or allocate shared costs to individual parts without evidence.
+- Order events use create only. Require a stable event reference unique within the permanent order across agents. A retry cannot post the event twice. Reject conflicting reuse. Reverse an event once with a new linked event and reason. Never reverse a reversal. Reject a change that would invalidate dependent receipts, refunds or balances unless reconciled in the same group. No edit, archive or restore can rewrite an event or replay a delivery. Recompute affected demand and stock in the same transaction. Use existing consequential preview and authorization rules for purchases, receipts, financial changes, cancellations, replacements, returns and corrections.
+
+##### Shopping records
+
+```text
+shopping_intents rev@revisions plan@plans active:flag
+offers rev@revisions requirement@requirements supplier listing_ref? source@revisions observed_on:day description version@part_versions? match:exact/candidate/verified/incompatible evidence@revisions? unit units_per_pack:qty min_packs:qty currency pack_minor:int basket shipping_minor:int? fees_minor:int? terms?
+order_events rev@revisions order@orders event_ref event:cancel/replacement/payment/refund/reverse occurred_on:day? line@order_lines? amount:qty? receipt@receipt_lines? currency? amount_minor:int? payment@order_events? original@order_events? reason?
+```
+
+Use the event-specific fields in the MCP schema. Require the event line to belong to the same permanent order. Index by order and event reference, active plan and quoted requirement. Derived shortage groups are read-only. Use existing history and change groups. [Shopping format cases](design/mcp-v1/shopping-cases.json) cover the message shapes. Quantity, dependency, access and balance checks remain service responsibilities.
+
+**Offline check.** All 32 Shopping cases, 106 prior schema cases, 41 example exchanges and five transfer examples passed format checks. A separate arithmetic exercise started with demand for 12, two free and ten ordered. Receiving three usable and one damaged left six incoming and one to buy. A confirmed replacement restored coverage. Cancelling two reopened demand for two. Returning the damaged unit and receiving a partial refund changed neither that demand nor available stock. This tested the rules on paper. Service enforcement and a cross-agent workflow remain untested.
+
+#### Shopping scenario review
+
+**2026-12-20 · All three fixes approved and incorporated. Initial findings follow.** All 32 Shopping format cases matched expectations. A second Codex agent independently reconstructed a fictional snapshot from the supplied figures. No live MCP calls, real order changes or service enforcement tests.
+
+Two active projects need nine and six clips. Two fitted and one reserved leave twelve needed. Three initially free plus three usable arrivals give six free. Eight ordered minus two cancelled and four delivered plus one confirmed replacement give three incoming. Three remain to buy. The damaged unit never counted as free. Returning it does not change demand. A payment of 1,400 less refunds of 200 and 300 leaves 900 in minor currency units. Both agents agreed.
+
+For the initial shortage of nine, two packs of five at 500 plus 450 shipping cost 1,450. Three packs of three at 450 with free shipping cost 1,350. A three-pack minimum at 600 costs 1,800. Unknown shipping leaves the total unresolved.
+
+1. **Mixed delivery.** A temporary SQLite check of the specified unique key rejected a second condition row for the same supplier delivery line. Keep one stable parent delivery line with separately identified quantities by actual variant and condition. Validate the total and save the split together. Retrying the delivery must not credit it twice.
+2. **Partial returns.** Two one-unit returns from three identical units could be a retry or two real events. The format accepts a new return without its receipt and has no separate return reference. Require both the source receipt and a stable return event identity on new returns. Retain historical reads. Resolve unclear retries before changing stock.
+3. **Shared offers.** Demand is grouped, but quotes are per requirement. Pricing the full nine-unit shortage for each of two quotes on the same listing gives 2,450 even with shipping charged once. Specify which quantities each selected offer covers. Combine the same listing before pack rounding, prevent double coverage and retain project links. The correct single-listing total is 1,450.
+
+**Approved rules for the service and MCP v1**
+
+- **One supplier line, one atomic receipt.** Keep the existing flat `receive` form for a uniform line. For a mixed line, send the same source, delivery and line identifiers, total `amount`, and a complete `splits` list. Each split has a distinct stable `split_ref`, actual lot, destination, positive quantity and optional issue. Require compatible units and a sum equal to the parent amount. Unknown identity or quantity needs clarification. Save the parent, children and stock movements together or reject all. The parent never adds stock. Sum corrected children once for fulfilment. Use the child receipt ID for replacements and returns.
+- In flat reads, repeat parent metadata on each child. For mixed lines also expose `split_ref` and `line_amount`. Never sum repeated parent totals. Give uniform lines one internal child. Compare retries by the parent identity and all normalized split details independent of list order. Return the original child IDs on an exact match, even across agents. Reject changed splits, new identifiers on the same line or an attempt to switch forms. Use linked corrections rather than reposting.
+- **Return identity.** Require `return_of` and `return_ref` on new return movements. The latter identifies a stable supplier return line or confirmed workshop return event, independent of the agent and request. Give each separately returned quantity its own event identity. Use the same identity on retry. Enforce uniqueness per receipt and return reference. After checking access, reconcile saved outcomes before testing remaining balances. Matching retries return the saved result. Reject conflicting reuse. If the event cannot be distinguished from an earlier return, check history and obtain clarification before debiting stock. Preserve old records without inventing references.
+- **Shared offer quantities.** For a selected basket use draft order lines with `allocations` containing exact offer references and positive amounts in units. Each offer resolves to its exact requirement. Reject repeated offers, incompatible variants, inactive or stale inputs and mixed units. A line cannot include both allocations and a single `offer`. The latter alone never covers a selected shopping need. Recheck each requirement’s remaining demand and the shared shortage across all selected lines before confirmation. Reject excess coverage. Leave partial coverage visible. Compare alternative baskets independently. Draft choices never change stock or incoming totals.
+- Consolidate the same supplier, listing reference, basket, variant, currency and compatible terms into one purchase line before calculating packs. Check the same pack size, minimum, price and charges. Flag conflicts for review. Keep all contributing offers. Extra pack units do not represent extra project demand. Use the full actual ordered quantity for incoming stock, then recalculate the remaining shortage. Bind confirmation to the current demand and offer revisions. A duplicate purchase preview must be refreshed if another order has changed coverage.
+
+**Offline recheck.** All 46 Shopping cases, 106 prior schema cases, 41 example exchanges and five transfer examples passed. A temporary SQLite exercise split four units into three usable and one damaged. Replaying in reverse order added nothing. A repeated return reference counted once. A distinct second return counted separately. A conflicting retry and an excessive return were rejected. Allocating five plus four or six plus three units cost 1,450 in both cases. Allocating nine twice was rejected. These checks simulated the rules without a live service.
+
+#### Shopping interface
+
+The [interactive demo](design/demos/shopping-folio/Pinbin.html) uses a desk clock and a plant monitor. Needs combines quantities across both projects. Open a part to see the calculation, compare offers or inspect an incoming order. Offers compares exact matches with known shipping costs and separates alternatives. Orders shows partial receipts, damage, replacements and refunds. Back restores the previous selection and scroll position.
+
+Review clarified stock labels, delivered prices and replacement counts. Offers now shows the seller and pack size beside the lowest known total with shipping. Unknown shipping excludes an offer from this price. The owner requested no column headers in Needs and Offers. Each row shows the quantity to buy, stock status or price with shipping. Shopping tabs have a minimum touch area of 44 × 44 pixels. Chromium checks covered Paper and Graphite at 320, 390, 728 and 1100 pixels with simulated touch and keyboard navigation. Fictional data only. No live agent, purchasing, physical phone test or application changes. The owner approved Needs, Offers and Orders on 2026-12-20. Implementation remains unauthorized.
+
+#### Parts, orders and stock
+
+```text
+parts rev@revisions name category manufacturer? model?
+part_versions rev@revisions part@parts variant? markings? identification:unknown/proposed/confirmed
+contacts id version@part_versions local_key label? side? position:json? U(version,local_key)
+locations rev@revisions name parent@records?
+stock_lots rev@revisions version@part_versions unit label?
+copies rev@revisions lot@stock_lots tag? condition?
+orders rev@revisions supplier order_ref? ordered_on:day? currency? status:draft/ordered/closed/cancelled
+order_lines id order_rev@orders line_key version@part_versions? description packs:qty units_per_pack:qty? unit? offer@offers? total_minor:int? U(order_rev,line_key)
+order_allocations id line@order_lines offer@offers amount:qty U(line,offer)
+delivery_lines id source delivery_ref line_ref order_line@order_lines? amount:qty received_on:day? change@change_groups U(source,delivery_ref,line_ref)
+receipt_lines id delivery@delivery_lines split_ref lot@stock_lots amount:qty issue:wrong/damaged? U(delivery,split_ref)
+stock_movements id change@change_groups lot@stock_lots copy@copies? amount:qty from_location@locations? from_build_part@build_parts? to_location@locations? to_build_part@build_parts? kind:opening/receipt/identify/transfer/fit/remove/consume/return/correction receipt@receipt_lines? return_of@receipt_lines? return_ref? corrects@stock_movements? occurred_on:day? reason U(return_of,return_ref)
+reservations rev@revisions requirement@requirements lot@stock_lots location@locations copy@copies? amount:qty state:active/released/fulfilled
+stock_uncertainties rev@revisions lot@stock_lots location@locations? copy@copies? amount:qty? reason source@revisions resolution@revisions?
+```
+
+- A lot fixes the stock unit and physical variant. Use movements for location. Group balances by permanent identity across revisions. Preserve the revision used at the time. Location parents must be locations without cycles. A copy belongs to one lot for life. Keep the same permanent lot identity when its description changes. Distinct hardware variants cannot share a balance. Use the smallest practical unit for divisible supplies, such as a millimeter. Line totals use nonnegative minor currency units and require the order currency.
+- Each side of a movement references at most one location or build part line. At least one side is required. Opening stock and receipts have only a destination. Consumption and supplier returns have only a source. Transfers move between locations. Fitting and removal move between a location and a build. A correction references a prior movement in the same lot and adjusts the affected balance without erasing history. Keep receipts and movements immutable and tied to saved groups. Require a receipt reference only for receipt movements and a correction reference only for corrections. A corrected receipt retains its original identity.
+- Fitting requires a source location and destination build part line. Removal requires the reverse. Derive the build revision from the line. Match the lot, unit and any named copy. Split movements across lines and save them together. Track fitted balances by permanent build ID and stable line key across revisions. Reject quantities above the line requirement or removals above the fitted balance. Keep the original line reference for history. A changed role needs a new key. Reconcile any remaining balance before retiring a line.
+- An identification movement assigns one previously anonymous unit to a copy at the same location or build. Debit the anonymous balance and credit that copy together. All copy movements have amount 1. Disallow duplicate identification, negative balances or one copy in two places. Changing the description of a copy cannot add stock.
+- Record actual units received. The sum of initial receipt movements must equal the receipt line amount in the same lot. Match source and delivery identifiers across agents. Missing or ambiguous identifiers require clarification before posting a receipt. A purchase alone adds nothing.
+- Count only current active reservations and unresolved uncertainties. A named copy must match its lot and location. A missing uncertainty amount means the affected quantity is unknown. Validate available units inside the write transaction. Update reservations with the matching movement. A reservation is never a second stock deduction.
+
+#### Plans, physical builds and work reports
+
+```text
+projects rev@revisions name goal stage? constraints_text? next_step?
+plans rev@revisions project@records title description?
+requirements id plan@plans line_key purpose version@part_versions? amount:qty unit U(plan,line_key)
+builds rev@revisions project@records plan@plans? label reported_state:unknown/started/complete/dismantled
+build_parts id build@builds line_key requirement@requirements? version@part_versions? lot@stock_lots? copy@copies? description amount:qty unit U(build,line_key)
+work_reports rev@revisions build@builds reporter@actors wording reported_at:time? original_date? precision:unknown/day/range work_start:day? work_end:day?
+connections id plan@plans? build@builds? connection_key purpose color? U(plan,connection_key) U(build,connection_key)
+connection_ends id connection@connections ordinal:int requirement@requirements? build_part@build_parts? instance:int? contact@contacts? unknown_detail? U(connection,ordinal)
+programs rev@revisions name language? file@assets
+configurations rev@revisions name program@programs? settings:json
+installations rev@revisions build_part@build_parts program@programs? configuration@configurations? report@work_reports
+```
+
+- Each project reference must identify a project. No plan, physical build, program or guide is required to create one. A plan or build revision owns its line rows. Keep line keys stable when carrying the same line forward. A linked plan must belong to the same project. A build part may differ from its proposed requirement. Never assume a planned version was installed. An identified copy implies a matching lot, variant and amount 1. Confirmed stock use requires a matching movement. Repeating a build description must not move stock again.
+- A connection belongs to exactly one plan or build revision. Preserve its connection key across revisions of that plan or build. Never reuse a retired key for a different link. Require at least one endpoint. Endpoints use only lines from that revision. For repeated components specify an instance from 1 through the line quantity. Check the contact against that line's exact part version. Require an explanation for missing line, instance or contact data. Incomplete links cannot establish physical placement or readiness. Never treat a label alone as proof of contact identity.
+- Work reports retain original dates. Unknown dates leave both calendar fields empty. A day has only a start. A range has ordered inclusive dates. Never assign the entry date as the work date. Installation reports must refer to the same build and preserve unknown software versions. Completion and verification are independent.
+
+#### Knowledge, claims and checks
+
+```text
+knowledge rev@revisions title body
+sources rev@revisions title locator? file@assets? accessed_at:time? edition?
+observations rev@revisions subject@revisions reporter@actors description observed_at:time? conditions? sample@copies?
+claims rev@revisions subject@revisions statement basis:documented/assumed/reported/tested
+evidence_links id subject@revisions evidence@revisions stance:supports/conflicts context? U(subject,evidence,stance)
+rules rev@revisions code description
+checks rev@revisions subject@revisions rule@rules method mandatory:flag
+check_results rev@revisions check_rev@checks outcome:pending/passed/failed finding conditions? sample@copies?
+check_inputs id result@check_results input@revisions connection@connections? role U(result,input,role,connection)
+invalidations id result@check_results cause@revisions reason change@change_groups U(result,cause)
+```
+
+- Pinbin controls rule definitions and mandatory checks. Every source has a locator or file. A rule revision identifies the exact rule version used. Each finding cites the exact subject, check, rule, relevant part, configuration and evidence revisions through its inputs. Require applicable evidence for a pass and known sample and conditions for a physical test to support it. Store unsupported findings as unresolved. Keep opposing evidence and prior results.
+- For a wire-specific input, require the connection to belong to the exact plan or build revision in `input`. When the connection is absent, the check depends on the entire input revision. Enforce unique `(result,input,role)` for these whole-revision rows separately.
+- Compare connections by stable key across revisions. Compare actual endpoint identities, contacts, instances and other relevant inputs, not revision-local row IDs. Invalidate affected checks when a link changes or disappears. Keep unrelated results applicable only when all their dependencies are demonstrably unchanged. If matching is uncertain, recheck the full affected scope. Preserve the original evidence links.
+- Index inputs in reverse so a changed record locates affected findings. A relevant change, including new conflicting evidence, invalidates affected results in the same transaction. Derive “Needs rechecking” from invalidations. Keep the original outcome for history. A new review produces a new result. Recompute the required inputs from current records when accepting a finding. Do not rely solely on dependencies supplied by the agent. Missing mandatory coverage, conflicts, failures and stale results block readiness. No editable ready flag.
+
+#### Files, presentation and extensions
+
+Follow the [model dependency rules](#model-dependency-discovery) for derived relationships. For [physical models](#wiring-and-models-architecture-review), keep the immutable JSON in the existing model asset. Use existing revision relationships to track referenced part models and evidence for access checks and invalidation. Derive dependencies from the validated file and reject conflicting links. Preserve embedded references on restore. Do not create a second editable set of connection rows. No new tables are required.
+
+```text
+file_objects id storage_key bytes:int digest_algorithm digest restricted:flag U(storage_key)
+assets rev@revisions file_object@file_objects media_type private:flag release@decisions?
+asset_links id subject@revisions asset@assets role view? orientation? origin@revisions? U(subject,asset,role)
+models rev@revisions subject@revisions dimension:2D/3D asset@assets status:draft/accepted assumptions?
+documents rev@revisions subject@revisions title purpose
+blocks id document@documents ordinal:int component component_version:int content:json U(document,ordinal)
+block_inputs id block@blocks slot target@revisions U(block,slot)
+property_definitions rev@revisions name meaning value_type:text/integer/decimal/boolean unit? source@sources
+property_values id subject@revisions definition@property_definitions value:json source@revisions basis:documented/assumed/reported/tested
+relationship_types id name from_kind to_kind U(name,from_kind,to_kind)
+relationships id type@relationship_types subject@revisions target@revisions purpose? amount:qty? unit? source@revisions?
+```
+
+- Store nonnegative byte counts and verify file integrity before linking. Never reuse a storage key for different bytes. Restoring an asset can point to the original immutable file object. Only assets can expose file contents. A private asset needs a grant for that exact revision. Photos are private by default. Mark their file objects restricted. Keep original photo angles and scale evidence with their sources. Appearance approval is separate from electrical checks.
+- A restricted file keeps its access limit across aliases, downloads, restores and fallback viewers. A private asset cannot point to an unrestricted object. Reject broader access to restricted bytes unless the owner explicitly approves release for that exact file, destination asset revision and audience. Link that decision through `release` to the approved preview for the creating change. Check scope and current access on every read. A release never unlocks other references. Reuse the same bytes under unchanged restrictions without copying them. A restore cannot copy approval to a new revision.
+- Require positive component versions and ordinals, including connection endpoint ordinals. Check block names, input slots, content and allowed actions against Pinbin's component definitions. Read historical inputs at their saved revisions and display current warnings separately. File and block references never expand agent permissions.
+- Validate one scalar per property value against its definition. Represent exact decimal values as normalized decimal strings. Reuse matching definitions. Preserve conflicting values with their sources. Pinbin controls relationship direction and allowed kinds. Require both quantity and unit or neither. Relationships cannot change stock quantities, grants or verification state.
+
+### Rules for reading and writing
+
+- Use [foreign keys](https://www.sqlite.org/foreignkeys.html) to prevent broken references. Enable and check enforcement on every connection. Require unique record and revision pairs. A current revision must belong to its own record. Archive records that have history instead of deleting evidence or shared parts.
+- Keep fixed revision links for evidence, approvals and past builds. Resolve current links for browsing. Never silently replace a historical version with a newer one. A plan with no confirmed link to a physical build stays a plan.
+- Derive owned and free stock from movements. Moving a reusable unit from storage to a build keeps it owned but removes it from free stock. Consuming a unit reduces ownership. Release the matching reservation when recording use. Exclude overlapping reservations and uncertainty only once. If overlap is unknown, return a conservative confirmed quantity or mark availability unknown. Do not infer use from a plan.
+- Require a unique delivery identity and delivery line within its source. Keep order lines separate from delivery lines. Flag ambiguous matches before adding stock. Correct mistakes with linked movements. Never replace a stock total from an older revision.
+- Check current permissions before returning any result, including a retry. Match the request reference and original content before checking for stale revisions. Return saved groups unchanged. For each new group, validate permissions, preview scope, affected revisions, available stock and dependencies again inside one transaction. Save the changes, affected check states and group result together. Bind a consequential preview to one request. A pending group with an interrupted worker requires recovery from the saved outcome before another attempt.
+- Index common lookups by part version, stock location, project, revision, affected check input, delivery line, request reference and recording time. Use the same calculations for MCP and the app. Add further indexes only after measuring representative queries. Every extra index adds storage and write cost.
+
+### Files, backups and upgrades
+
+Store large files in a private folder beside the database. Validate and finish each immutable file before committing its database link. A failed write may leave an unlinked file. Remove it only after checking active uploads, retained revisions and backups. Access checks apply to file downloads too.
+
+Create a [consistent database snapshot](https://www.sqlite.org/backup.html) and copy every file referenced by that snapshot. Protect those files from cleanup until the backup finishes. Verify the file list and integrity checks through a separate restore before replacing live data. A backup restore is different from correcting a workshop record.
+
+Track the database format version. Before moving existing workshop records, test the conversion on an isolated copy. Compare quantities, links, history, file integrity and unresolved records. Preserve the original and a recovery path. No migration is authorized by this design.
+
+### Design checks before implementation
+
+1. Receive five interchangeable units. Identify one copy, reserve it and fit it into a build. Expect five owned and four free. Correct the receipt to four. Expect four owned and three free. A second report of the same delivery adds nothing.
+2. Save an owner report with no plan, unknown parts and no guide. It must remain readable without inventing inventory changes, wiring or passed checks.
+3. Change a specification during a review. Reject an outdated result for current use. Preserve its evidence and mark only affected checks for review. Restoring the old specification cannot restore a previous pass.
+4. Interrupt a submission after one independent group commits. A different authorized agent can retrieve the saved result and recover the unfinished work without duplicating stock, reusing approval for new work or receiving private photos.
+5. Restore a backup in isolation and open a historical document with an unavailable viewer. Keep the original file, revision references, current warnings and evidence gaps accessible within the viewer's permissions.
+
+### Schema scenario review
+
+**2026-12-19 · Design exercise.** Compared the field dictionary and written rules with five fictional cases. Used in-memory arithmetic, key comparisons and example references. No database, live agent transfer, backup restore or viewer was run. The findings describe the draft before correction. The five expectations above remain implementation tests.
+
+| Case | Finding in the original draft | Agreed handling |
+| --- | --- | --- |
+| 1. Stock correction | The counts worked on paper. Five received, one tagged and fitted, then a correction down to four gives four owned and three free. The delivery key distinguishes a duplicate from a second shipment. But two identical units fitted to the same build in different roles admit two equally plausible assignments. A movement identifies the build, not the part line. | Link fitting and removal to the exact build part line. Check build, lot, copy and quantity together. Split a movement across lines when necessary. Reuse the existing line key across build revisions. This adds entries but removes guesswork during repair. |
+| 2. Incomplete history | A project, build and report can store “finished last weekend with spare parts” without a plan, part list, exact date or guide. Required content fields were sufficient. | Keep these fields optional. The completion report alone changes neither stock nor verification. No extra table needed. |
+| 3. Changed specification | Revision references distinguish an old specification from its restored copy. Two wire checks on the same plan revision cannot identify distinct connection rows through the current input keys. Depending on the whole plan forces wider rechecking. | Add a stable connection key within each plan or build and allow a check input to name the exact connection alongside its parent revision. Compare endpoints across revisions. Recheck the whole affected scope if any dependency is uncertain. This costs more tracking but avoids repeating unrelated reviews. |
+| 4. Interrupted handoff | The saved group is discoverable. The request names agent A and its approval. Agent B cannot act as A. The draft does not settle who finishes a pending group if A loses access. | Let Pinbin resume the original group only while the original authority and preview remain valid. Otherwise close that group as rejected with a reason before accepting a replacement for unfinished work. Require fresh approval for consequential replacements. This can require another owner confirmation. |
+| 5. Historical files | A sample document still resolved to its original file after a newer version appeared. The keys also allow two asset revisions with different privacy settings to reference the same bytes. Access checks on just one asset could miss this conflict. | Prevent a new reference from widening access to private bytes without explicit release. Apply this rule to restores and alternative viewers. Keep file reuse for unchanged permissions. Test denied access and missing viewers separately in an isolated restore. |
+
+**Scope and complexity.** Keep the separation between files and asset revisions, and between requests and their groups. Those distinctions support history and partial recovery. Prefer precise links and service rules over new subsystems. The owner adopted all four fixes. The field dictionary incorporates them. The revised schema is the design baseline. Implementation tests remain pending.
+
+**Additional acceptance cases for implementation**
+
+- Fit two identical units from the same lot to different lines. Revise the build description and remove one. Only the selected line loses its fitted unit.
+- Change one of two independent links. Only the affected check needs rechecking. Reject an input naming a connection from another revision. If endpoint identity is unresolved, require the wider review.
+- Revoke agent A’s access after the first group commits. On recovery, keep the first result and reject the pending group without effects. Agent B must obtain fresh approval for a consequential replacement.
+- Restore a historical document with a missing viewer. Deny a broader alias to private bytes without release. An approved release for one destination must not grant access through another.
+
+### MCP recovery stress test
+
+**2026-12-19 · Design exercise only.** Used fictional stock and a small in-memory model. These results describe possible implementations of the draft, not the current server. No live MCP calls, real writes, agent transfers or cross-provider tests were performed.
+
+**Simulated cases**
+
+- **Interruption.** Start at zero. Add one unit, save the request result, then reply. Interrupt before or after each stage and retry the same reference once. A crash between saving stock and saving the result produced two units when the retry relied on the result alone. Saving both together left one unit at all three interruption points, including a lost reply.
+- **Concurrent requests.** Two agents each check the reference, check the same starting revision and then write. Enumerate all 20 ways to order these six actions while keeping each agent’s steps in order. With separate checks, 12 orders allowed both writes for the same reference. The same 12 allowed two different edits based on the same revision. Rechecking both conditions as part of the write prevented double success in all 20 orders for each case. These counts describe the model, not failure probabilities.
+- **New reference after a refresh.** Report the same one-unit shipment line twice under different references, each with a fresh stock revision. Request references alone allowed two units. Matching the shipment and line recorded one. Legitimate separate deliveries against the same order line must remain possible.
+
+**Handoff cases reviewed on paper**
+
+| Interruption | What the next agent can establish | Gap or required behavior |
+| --- | --- | --- |
+| Reply lost after creating a record | The new record ID may be unknown. The original draft required it. | Safeguard 5 now requires lookup without the record ID. Never repeat a creation on a guess. |
+| Two independent groups, first saved before interruption | A lost response hides the group results. | Return the saved result for the first group. Resolve the second group’s status before continuing. Never split dependent records. |
+| Owner approved by voice but the first agent never submitted the decision | A preview alone cannot establish approval. | If the decision cannot be recovered, ask again before a consequential write. A saved success needs no new approval. |
+| A dependency changes after preview or while switching agents | The original preview no longer covers the current consequences. | Stop the new write, refresh the preview and obtain approval again. A retry of an already saved change returns the original result. |
+
+**Decision.** The owner adopted safeguards 4–6 in [MCP safeguards for shared records](#mcp-safeguards-for-shared-records). These requirements add storage and coordination. They reduce duplicate updates and repeated owner questions. The behavior of a live server under crashes, concurrent writes and changes of agent still needs testing.
+
+### Paper exercise · 2026-12-19
+
+Two independent agents designed new fictional projects. Two fresh agents received the framework rules and compact copies of the saved records, without the authors’ conversations. A fifth agent checked both batches together. All used the same model. This tested reasoning about records on paper. It did not test a live MCP server, different model providers, rendering or hardware.
+
+Both projects started from snapshot S1. It listed one free controller with display (C1), button (B1) and sounder (Z1). No reservations were authorized.
+
+| Project | What the next agent recovered | Proposed continuation |
+| --- | --- | --- |
+| Desk Flag | Silent visitor sign, one press to change status. The BUSY and AVAILABLE sketch used distinct shapes and words. Only the sketch passed the color check. No build. Omitting the sounder does not establish silence. | Ask which state to show at startup. Keep the decision open and leave inventory unchanged. |
+| Box Count | Count boxes once per press and reset per order. A bench sample labeled C1+B1 with program p1 passed ten presses. The owner later reported completing a unit with a different button and intermittent double counts. The actual program and controller are unknown. The bench result does not verify the finished unit. | Ask what happened on the last reset. Preserve the reported fault, unknown cause and missing evidence. No guide or new physical test required. |
+
+**Outcome.** Both authors used P1 for different projects and D1 for different record types. S1 could not establish current availability. The phrase “last weekend” lacked a report date. These findings led to the [three agreed safeguards](#mcp-safeguards-for-shared-records). The sketch, bench test and reported failure also illustrate why checks need separate subjects, revisions and evidence. The paper descriptions required no new controls.
+
 ## Folio identity (approved)
 
 - **Temporary logo:** Plain `Pinbin` set in bold `Instrument Sans` (the header font) in Folio red (`var(--r)`), replacing the older [wordmark](design/wordmark.svg) until the owner designs a new logo.
 - **Themes & typography:** Off-white **Paper** and dark **Graphite** themes, high-contrast type, restrained red accents, precise rules, purpose-built icons, and crafted orthographic 3D / Front / Back / true flat Side part models. Use `Instrument Sans` for display headings, `IBM Plex Sans` for reading, and `IBM Plex Mono` for technical values and identifiers. Keep motion purposeful and respect `prefers-reduced-motion`.
 - **Avoid bloat:** No decorative dashboards, arbitrary statistics, excessive cards, or unused space. A large illustration is valuable when it supports inspection, learning, or assembly.
+
+## Library and Tools scope
+
+**Approved · 2026-12-20.** Start with a small set of essential electronics concepts and terms. Grow the Library with reusable techniques, practical explanations, interactive tools and examples linked to the owner's parts and projects. Keep project decisions with the project. The owner can explore saved material and use tools without an agent.
+
+The agent researches, writes, verifies and links knowledge through MCP within the owner's authorization. Reuse existing entries. Save explanations with lasting value selectively. Automatically saving every conversation would make useful answers harder to find. Pinbin stores, organizes and displays the records and supplies tested tools.
+
+**Four knowledge management rules approved · 2026-12-20.**
+
+1. Reuse an existing entry when the meaning is the same.
+2. Revise an entry when new evidence improves or corrects it. Preserve earlier versions.
+3. Create an entry only when the knowledge has lasting value.
+4. Keep project-specific decisions with the project and link them to the relevant Library entries.
+
+### Starter knowledge
+
+**Five groups approved · 2026-12-20.** These groups define the starting content.
+
+1. **How does electricity work?** Voltage, current, resistance, power and Ohm’s law.
+2. **What does this part do?** Resistors, capacitors, diodes, LEDs, transistors, switches and microcontrollers.
+3. **How do I connect things?** Pins, ground, polarity, series and parallel connections, breadboards and perfboards.
+4. **How do I build and test?** Soldering, multimeters, continuity, reading diagrams and datasheets.
+5. **What can go wrong?** Short circuits, overheating, incorrect voltage, battery safety and static electricity.
+
+### Starter tools
+
+**Five tools approved · 2026-12-20.** Each tool is visual, interactive and usable without an agent. Apply the [shared tool rules](#tools). The initial set limits development, verification and maintenance work.
+
+1. **Resistor colour reader.** Read the value from the bands or show the bands for a value.
+2. **Ohm’s law calculator.** Explore voltage, current, resistance and power.
+3. **LED resistor calculator.** Calculate a resistor value for an LED under stated conditions.
+4. **Voltage divider calculator.** Explore how two resistors affect the output voltage.
+5. **Unit converter.** Convert between compatible electronics units.
+
+**[Three-tool demo](design/demos/tools-folio/Pinbin.html) · interfaces approved.** Try any two known values for one ideal resistor, find the calculated resistance and power for one LED, or convert units within six quantities. Reset restores the example for the selected inputs. Review clarified conversion direction, LED limits and the two separate leads. The demo uses local examples and a direct theme switch. Library navigation and linked workshop records are outside this prototype. Calculations are illustrative and cannot establish safety.
+
+### Starter tool catalogue
+
+The [components discovery example](design/mcp-v1/tool-discovery.example.json) is the normative v1 catalogue. Return each definition through `discover(topic="components", version="1")` using ordinary paging. The definition name is the exact `content.tool`. Version "1" maps to integer `content.tool_version` 1. Component and component version stay `tool` and 1. The optional definition field `tool_schema` is required for every calculator and reader. It contains the complete resolved input schema, units, bounds and an example. Apply the description's additional constraints, including representable resistor values and supply above LED forward voltage. Reject unknown names, versions, fields and unsupported inputs. No agent formulas.
+
+Send flat scalar content. An independent example has `example:true`. A linked field uses its exact field name as an input slot from `inputs` and an exact revision. Omit the corresponding literal. Resolve one accessible scalar of that quantity from the linked record with the specified unit (converter uses `from`). Reject duplicate, ambiguous, missing or mismatched sources. A linked block omits the example flag. Validate a temporary resolved copy with the example flag set, retaining recorded provenance separately. Never silently replace a restricted value. Clear affected results on invalidation. Limits describe accepted inputs only. They are not component ratings.
+
+### Library navigation
+
+**Three principles approved · 2026-12-20.**
+
+1. One search covers concepts, techniques and tools.
+2. Open any tool directly without first reading an explanation.
+3. Open relevant explanations and tools from parts and projects. Back restores the previous view, scroll position and focus.
+
+**Library & Tools interface approved · 2026-12-20.** The [Library demo](design/demos/library-folio/Pinbin.html) searches tools and topics together. The voltage divider example links Kadran and its planned resistors. It assumes no output load. It does not establish hardware suitability. The four-band reader supports a subset of colours and reverse lookup. The other three tools, complete starter content and full workspace navigation are outside this demo.
+
+Review clarified the resistance units and selected band and reduced scrolling on phones. Chromium checks covered keyboard return, simulated touch, search, calculations, invalid inputs and reset at 320, 390, 728 and 1100 pixels in both themes. No physical phone or live workshop tests. The approval covers the demonstrated layout, four-band reader and voltage divider calculator. The separate three-tool demo is also approved. No implementation is authorized.
 
 ## Shared Folio UI Kit (approved)
 
@@ -39,12 +1098,16 @@ Reference demos: [desktop](design/demos/folio-kit/Pinbin.html) and [phone](desig
 
 ## Design principles for every Pinbin screen
 
+- **Design from the task.** Pinbin's existing workflows are optional references. A proposal can replace the entire sequence, including where a task starts and ends. Judge it by how well a beginner can complete the task, understand risks and recover from problems. Explain what to keep or change and why. Preserve approved decisions until the owner approves a replacement.
 - **Be consistent.** Compare appearance, behaviour, timing, position, and feedback across Pinbin. Controls that make the same promise must respond predictably. Different content can require a different appearance, such as colour samples in a menu. Keep the interaction the same. Allow a behavioural exception only as a last resort, and explain why.
+- **Keep model controls inside their viewer.** Leave room for part names and board markings.
 - **Keep related actions together.** Place controls near what they change and keep the result easy to see. A menu opens next to its trigger; an inline expansion opens predictably underneath. Do not scatter related actions or hide them in another menu just to group them.
 - **Preserve useful structure.** Judge each boundary in context. A subtle divider helps the eye follow a row. A critical warning must stand out from ordinary text and links without relying on colour alone.
 - **Make consequences clear at a glance.** Before a tap or click, the user should be able to tell what is interactive and what will happen—for destinations, settings, saving data, and destructive actions. Check without hover.
 - **Design the whole hierarchy.** Give the most important content and actions the most emphasis. A secondary control must not overpower the main choice it supports.
 - **Keep essentials visible and details easy to find.** Make good use of space at each screen size. Avoid nested controls for simple choices. Use a divider only where it clarifies a boundary that spacing and alignment leave unclear.
+- **Use available space for the task.** Let models, diagrams and lists use the available width and height. Fit the subject to its frame. Keep text lines short enough to read comfortably.
+- **Keep the view stable across Pinbin.** Assume hands may be busy. Keep the model, controls and selection in place as content changes. Fit the key result in view. Let longer lists scroll separately when necessary. Avoid extra actions and show only essential text. Keep safety warnings visible.
 - **No unnecessary descriptions.** Do not add explanatory helper text, UI narration ("Drag to turn", "Tap again to clear", "Routine edits save directly"), redundant captions under self-explanatory badges, or demo-only disclaimers. Demos should represent the real end UI; state any omitted prototype pieces in chat, not inside the screen. Keep text only when it is genuinely necessary for a novice to understand the electronics, physical action, or safety risk.
 - **Make the workshop enjoyable to use.** Use Folio's physical details, models, and interaction feedback to make the task easier to understand and satisfying to perform. Keep the task central.
 
@@ -73,18 +1136,20 @@ Apply this process in every thread, including revisions to earlier designs. Auto
 
 ## Decisions by workspace
 
-The owner approved [read-only Inventory, Part Page and Settings](design/demos/inventory-mcp/Pinbin.html) ([phone](design/demos/inventory-mcp/Mobile.html)). Keep the [earlier demo](design/demos/inventory-folio/Pinbin.html) for comparison. The approved design keeps model inspection, shows project use without quantity controls and separates display choices from server status. It uses a sample photo illustration and sample server status. The currency and unit menus preview choices only. No live MCP connection or physical phone test yet. The MCP decision supersedes their workshop editing controls, including those copied into earlier demos. Keep the originals for comparison.
+**Inventory review.** The owner requested five changes to the existing design. The [updated demo](design/demos/inventory-review/Pinbin.html) uses available and owned counts, moves Needs model to Filter, keeps bins visible with drafts, separates resistor values and aligns controls with Shopping and Library. The counts of 4, 3 and 3 are fictional. No real stock was split. Review also corrected stray lines on the leads and made room for more filter options. The owner approved the revised Inventory interface. No application changes.
+
+The original demo remains available for comparison. See the [combined demo](design/demos/inventory-mcp/Pinbin.html) ([phone](design/demos/inventory-mcp/Mobile.html)). Keep the [earlier demo](design/demos/inventory-folio/Pinbin.html) for comparison. The demo keeps model inspection, shows project use without quantity controls and separates display choices from server status. It uses a sample photo illustration and sample server status. The currency and unit menus preview choices only. No live MCP connection or physical phone test yet. The MCP decision supersedes their workshop editing controls, including those copied into earlier demos. Keep the originals for comparison.
 
 | Area | Status & intended experience |
 | --- | --- |
-| [Inventory](design/demos/inventory-mcp/Pinbin.html) | **Approved.** ([phone](design/demos/inventory-mcp/Mobile.html)). Browse, search, sort, and filter parts, tools, equipment, and consumables. Keep main list/grid cards clean (no provenance badges—only model, name, subtitle/bin, `free · owned`, `→`, and `Model draft ready` when applicable); no Add part button; live scoped Filter counts; Grid/List switch. A project link alone does not establish an allocation. |
+| [Inventory](design/demos/inventory-review/Pinbin.html) | **Workspace and revised design approved.** ([phone](design/demos/inventory-review/Mobile.html)). Search, sort and filter in grid or list view. A project link alone does not establish an allocation. |
 | [Part details](design/demos/inventory-mcp/Pinbin.html) | **Approved.** ([phone](design/demos/inventory-mcp/Mobile.html)). Full page shared by phone and desktop, restoring filters, scroll, and focus on return. Crafted 3D, Front, Back, and true flat Side models (zoom preserved across views). Start with no selected pin; selecting again clears it; mirror physical pin edges (e.g., XIAO Left/Right) with graphite selection + red model callout. Always-visible `Warning · Before use` banner; provenance inside Details; read-only stock and project use. Compare saved photos and model drafts here. Send changes and approval through the agent. |
 | Settings | **Approved.** (in [folio-kit](design/demos/folio-kit/Pinbin.html) & [read-only demo](design/demos/inventory-mcp/Pinbin.html)). Header `Settings` button opens a dedicated Settings page with `← Back`, Paper/Graphite theme switch, display currency and units. Show MCP server status separately. Only the agent changes shared workshop settings. |
 | [Projects](design/demos/projects-folio/Pinbin.html) ([phone](design/demos/projects-folio/Mobile.html)) | **Approved for the list, project page and return from a part.** Show the project name, description and stage. Keep the next step in Overview only. Show two key parts from the project by default. When a finished-product model exists, show it in place of the pair and add a Model tab in project details. Keep Overview, Parts, Checks and Notes in both cases. Back restores the original row, tab, scroll position and list filters. The Parts tab separates assigned quantities from free stock and flags shortages. Unlinked requirements use outline drawings and show no stock count. Expand a check to see its method and evidence. Notes retain observations. Chromium checks covered both themes and simulated touch. Physical phone testing remains open. Projects now opens the approved read-only part view. Stock shows which projects use a part and which only link to it. Return from Settings to the same part tab. The combined demo uses sample records. It has no live MCP connection. Wiring and Build Guide require separate review. Agents create and update projects. Support goal, progress, constraints, next steps and program through MCP. Distinguish saved code from the version reported on the board. Keep intent, requirements, constraints, parts and availability, wiring, assembly, firmware, configuration, checks, build progress, problems, and lessons together. Preserve context when moving to a part or explanation and back. |
-| [Wiring and Build Guide](design/demos/build-guide/Pinbin.html) | **Unapproved — next review.** See [wire map](design/demos/wiring/Pinbin.html) and [build step](design/build-step.mjs). Support accurate 2D and 3D views, individual pin and connection inspection, wire colors, and step-by-step guidance. Use one connection record for the diagram and instructions. Explain why each action matters. Distinguish rehearsal, planned connections, and actual work. Use physical labels, viewing side, orientation, next action, purpose, expected result, and a way to pause. Report differences through the agent. Never show exact placement for an unknown contact map. |
-| [Shopping](design/demos/shopping-toast/Pinbin.html) | **Unapproved — rework.** Track needs by project, offers, alternatives, sources, pack sizes, shipping, total cost, compatibility uncertainty, and purchase history. Show quantities. The agent records changes. An agent can research offers. Recording an order does not buy anything. Receiving a pack adds the actual number received once. |
-| [Library](design/demos/library-hierarchy/Pinbin.html) | **Unapproved — rework.** List concepts only. Lead with the explanation. Put observations and project examples under "In your workshop". Keep related concepts and sources inside the concept. Optional examples reuse supported controls driven by validated MCP records; show unknown readings explicitly; never invent measurements or run agent-supplied scripts. |
-| Tools | **Unapproved — rework with Library.** Keep tools inside Library and reuse them from relevant concepts and parts. Resistor colour reader supports 4/5/6 bands and reverse lookup; LED calculator, resistor combinations, and breadboard explorer are previews. |
+| Wiring and project documentation | **[Four interface principles and five interaction rules](#wiring-interface-principles) and architecture approved.** The Wiring and Models layout is approved. All four [Project Documentation](#project-documentation) rules are approved. The owner rejected [Workbench](design/demos/workbench/Pinbin.html) and [Kadran assembly](design/demos/kadran-assembly/Pinbin.html). Project-specific modes and simulations added learning overhead. The [earlier guide](design/demos/wiring-folio/Pinbin.html) is unapproved. Keep diagrams and evidence useful independently of any guide. See [Agent-led workshop](#agent-led-workshop). |
+| [Shopping](design/demos/shopping-folio/Pinbin.html) | **Scope and interface approved.** Shopping covers project needs, offers and alternatives. The agent can record purchases unrelated to a project directly through Inventory. Both workspaces share purchase history. Recording an order does not buy anything or increase available stock. Count only units actually received, once. Only projects the owner explicitly intends to build contribute to Shopping. Creating or exploring a plan alone does not count. All three shortage rules are approved. Pinbin automatically combines demand for interchangeable parts across those projects and counts each available unit once. Matching units still on order reduce the quantity left to buy, but cannot be used for a build until received. All four offer rules are approved. The agent researches and saves offers. Pinbin compares the total payable amount, including pack sizes and shipping. Distinguish exact matches from substitutes that need verification. Keep past offers and actual purchase prices for comparison. All four delivery rules are approved. Record only what arrived and keep the outstanding quantity on order. Recalculate unmet needs after cancellations. Track wrong or damaged items separately and exclude them from available stock. Update stock for returns and costs for refunds while preserving the original transactions. All four [database and MCP extensions](#shopping-database-and-mcp-review) are approved. The approved design covers Needs, Offers and Orders. |
+| [Library](design/demos/library-folio/Pinbin.html) | **[Scope](#library-and-tools-scope) and [navigation](#library-navigation) and interface approved.** The [earlier proposal](design/demos/library-hierarchy/Pinbin.html) listed concepts only. The new demo includes tools in search. Lead with the explanation. Put observations and project examples under "In your workshop". Keep related concepts and sources inside the concept. Optional examples reuse supported controls driven by validated MCP records; show unknown readings explicitly; never invent measurements or run agent-supplied scripts. |
+| Tools | **[Five starter tools](#starter-tools) and [shared behavior](#tools) approved.** The reader and divider interfaces are approved. The [Ohm’s law calculator, LED resistor calculator and unit converter](design/demos/tools-folio/Pinbin.html) are also approved. |
 
 Historical visual references for Folio models and icons: [original Folio](design/demos/folio/Pinbin.html), [revised icons](design/demos/folio-icons/Pinbin.html), [Kadran study](design/demos/kadran/Pinbin.html), [inspectors](design/demos/inspectors/Pinbin.html). Earlier [prototype](design/prototype.html) and [notes](design/NOTES.md) are historical.
 
@@ -95,6 +1160,14 @@ The owner can ask their agent to create a 2D or 3D model of the finished product
 Use the same model in the list and details. A tap opens the project. A drag rotates a 3D preview without opening the project. Keep the list free of model controls. Offer rotation, flat views, zoom and reset for 3D in the Model tab. A 2D drawing stays flat. Without a model, omit the Model tab.
 
 The demo uses a sample 3D clock for Kadran, a sample 2D drawing for Pocket dice and the sensor and display for Room monitor. These examples do not establish the appearance of the owner's hardware. Photo processing and MCP storage remain planned.
+
+#### What a project model depicts
+
+Keep the exact project revision as the model subject. Pinbin defines two depiction types from `models`. The [derived dependency links](#model-dependency-discovery) are separate. Use `depicts_plan` for one exact plan revision or `depicts_build` for one exact reported build revision. At most one of these links may exist per model revision. Other relationships do not establish what is depicted.
+
+- Use the existing `attach` change for `relationships` with the model as subject. Save dependent changes together. Validate access, target kind, revision ownership and the same permanent project identity. Reject mismatches and competing links. A link change creates a new revision. Preserve prior references. Never silently move a link to a newer plan or build.
+- Read `get` with `links` for the exact model revision. Use the linked version to identify a plan or reported build. A project-only model is an illustration. If the link cannot be resolved or disclosed, show only permitted content and make no claim about the depicted version. Flag conflicting records for review. Never infer identity from timestamps, filenames, similarity or model acceptance.
+- A model of a reported build is still a representation. It cannot verify the physical build, wiring or safety. A change to the build leaves the earlier model tied to the version it depicts.
 
 ## Photos and models workflow
 

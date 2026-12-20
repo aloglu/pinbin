@@ -1,0 +1,2957 @@
+[
+  {
+    "schema": "discoverInput",
+    "valid": false,
+    "value": {
+      "topic": "records",
+      "version": "1",
+      "kind": "projects",
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "discoverOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "version": "1",
+        "operations": [
+          "discover",
+          "search",
+          "get",
+          "propose",
+          "apply",
+          "verify",
+          "history",
+          "restore"
+        ],
+        "limits": {
+          "page": 50,
+          "records": 20,
+          "groups": 10,
+          "changes_per_group": 50,
+          "findings": 50,
+          "message_chars": 500,
+          "upload_bytes": 104857600,
+          "chunk_bytes": 1048576,
+          "idle_seconds": 1800,
+          "request_bytes": 1048576,
+          "result_bytes": 2097152
+        },
+        "definitions": [
+          {
+            "name": "projects",
+            "version": "1",
+            "description": "Goal and context",
+            "actions": [
+              "create",
+              "edit",
+              "archive"
+            ],
+            "fields": [
+              "name",
+              "goal",
+              "stage",
+              "constraints_text",
+              "next_step"
+            ],
+            "schema_ref": "#/$defs/Change"
+          }
+        ],
+        "file_access": "metadata",
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "searchInput",
+    "valid": false,
+    "value": {
+      "kinds": [
+        "stock_lots"
+      ],
+      "query": "dial",
+      "limit": 10,
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "searchOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "items": [
+          {
+            "id": "lot7",
+            "revision": "l3",
+            "kind": "stock_lots",
+            "label": "Dial"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "lot7"
+        }
+      ],
+      "include": [
+        "availability",
+        "evidence"
+      ],
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "getOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "stock_lots",
+              "target": {
+                "id": "lot7",
+                "revision": "l3"
+              },
+              "archived": false,
+              "fields": {
+                "version": {
+                  "id": "dial",
+                  "revision": "v2"
+                },
+                "unit": "piece"
+              }
+            },
+            "availability": {
+              "unit": "piece",
+              "owned": 2,
+              "reserved": 0,
+              "confirmed_free": 1,
+              "uncertainties": [
+                {
+                  "amount": 1,
+                  "reason": "Possible unrecorded use"
+                }
+              ]
+            },
+            "evidence": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "proposeInput",
+    "valid": false,
+    "value": {
+      "operation": "apply",
+      "reason": "Record a delivery",
+      "groups": [
+        {
+          "key": "delivery",
+          "changes": [
+            {
+              "action": "receive",
+              "kind": "receipt_lines",
+              "fields": {
+                "source": "supplier1",
+                "delivery_ref": "D4",
+                "line_ref": "2",
+                "lot": {
+                  "id": "lot7",
+                  "revision": "l3"
+                },
+                "location": {
+                  "id": "bin2",
+                  "revision": "b1"
+                },
+                "amount": 3
+              }
+            }
+          ]
+        }
+      ],
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "proposeOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "preview_id": "preview8",
+        "scope": {
+          "operation": "apply",
+          "reason": "Record a delivery",
+          "groups": [
+            {
+              "key": "delivery",
+              "changes": [
+                {
+                  "action": "receive",
+                  "kind": "receipt_lines",
+                  "fields": {
+                    "source": "supplier1",
+                    "delivery_ref": "D4",
+                    "line_ref": "2",
+                    "lot": {
+                      "id": "lot7",
+                      "revision": "l3"
+                    },
+                    "location": {
+                      "id": "bin2",
+                      "revision": "b1"
+                    },
+                    "amount": 3
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "dependencies": [
+          {
+            "id": "lot7",
+            "revision": "l3"
+          },
+          {
+            "id": "bin2",
+            "revision": "b1"
+          }
+        ],
+        "consequences": [
+          "Increase owned stock by three."
+        ],
+        "affected_checks": [],
+        "recovery": [
+          "Record a linked correction."
+        ],
+        "approval_required": true
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "applyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "delivery-4-line-2",
+      "message": "Record three units received",
+      "approval": {
+        "preview_id": "preview8",
+        "decision": "approve"
+      },
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "applyOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "change_ref": "delivery-4-line-2",
+        "groups": [
+          {
+            "key": "delivery",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [],
+            "invalidated_checks": [],
+            "receipt_ids": [
+              "receipt1"
+            ],
+            "movement_ids": [
+              "movement1"
+            ]
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "verifyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "review-21",
+      "message": "Record missing test evidence",
+      "subject": {
+        "id": "build5",
+        "revision": "r4"
+      },
+      "findings": [
+        {
+          "check": {
+            "id": "check1",
+            "revision": "c3"
+          },
+          "inputs": [
+            {
+              "id": "build5",
+              "revision": "r4"
+            }
+          ],
+          "evidence": [],
+          "outcome": "pending",
+          "explanation": "No test result was reported."
+        }
+      ],
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "verifyOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "change_ref": "review-21",
+        "groups": [
+          {
+            "key": "verify",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "finding1",
+                "revision": "r1"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ],
+        "missing": [
+          {
+            "id": "check1",
+            "revision": "c3"
+          }
+        ],
+        "conflicts": [],
+        "safeguards": [],
+        "coverage_complete": false
+      },
+      "warnings": [],
+      "issues": [
+        "Missing test evidence"
+      ],
+      "errors": []
+    }
+  },
+  {
+    "schema": "historyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "delivery-4-line-2",
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "historyOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "items": [
+          {
+            "change_ref": "delivery-4-line-2",
+            "groups": [
+              {
+                "key": "delivery",
+                "state": "saved",
+                "finished_at": "2026-12-19T10:00:00Z",
+                "created_ids": {},
+                "revisions": [],
+                "invalidated_checks": [],
+                "receipt_ids": [
+                  "receipt1"
+                ],
+                "movement_ids": [
+                  "movement1"
+                ]
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Record three units received",
+            "operation": "apply"
+          }
+        ],
+        "next_cursor": null,
+        "mode": "request"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "restoreInput",
+    "valid": false,
+    "value": {
+      "change_ref": "note-restore-2",
+      "message": "Restore the earlier wording",
+      "target": {
+        "id": "note2",
+        "revision": "n1",
+        "expected_current": "n3"
+      },
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "restoreOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "change_ref": "note-restore-2",
+        "groups": [
+          {
+            "key": "restore",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "note2",
+                "revision": "n4"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "applyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "file7",
+      "message": "Save private text sample",
+      "groups": [
+        {
+          "key": "files",
+          "changes": [
+            {
+              "action": "create",
+              "kind": "assets",
+              "local": "sample",
+              "fields": {
+                "upload_id": "upload7"
+              }
+            }
+          ]
+        }
+      ],
+      "actor": "fake"
+    }
+  },
+  {
+    "schema": "applyOutput",
+    "valid": false,
+    "value": {
+      "status": "rejected",
+      "data": {
+        "change_ref": "file7",
+        "groups": [
+          {
+            "key": "files",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {
+              "sample": "asset7"
+            },
+            "revisions": [
+              {
+                "id": "asset7",
+                "revision": "v1"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [],
+      "include": [
+        "availability",
+        "evidence"
+      ]
+    }
+  },
+  {
+    "schema": "searchInput",
+    "valid": false,
+    "value": {
+      "kinds": [
+        "stock_lots"
+      ],
+      "query": "dial",
+      "limit": 51
+    }
+  },
+  {
+    "schema": "historyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "delivery-4-line-2",
+      "recent": true
+    }
+  },
+  {
+    "schema": "restoreInput",
+    "valid": false,
+    "value": {
+      "change_ref": "note-restore-2",
+      "message": "Restore the earlier wording",
+      "target": {
+        "id": "note2",
+        "revision": "n1"
+      }
+    }
+  },
+  {
+    "schema": "proposeInput",
+    "valid": false,
+    "value": {
+      "operation": "apply",
+      "reason": "Record a delivery",
+      "groups": [
+        {
+          "key": "delivery",
+          "changes": [
+            {
+              "action": "receive",
+              "kind": "receipt_lines",
+              "fields": {
+                "source": "supplier1",
+                "delivery_ref": "D4",
+                "line_ref": "2",
+                "lot": {
+                  "id": "lot7",
+                  "revision": "l3"
+                },
+                "location": {
+                  "id": "bin2",
+                  "revision": "b1"
+                },
+                "amount": -1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "schema": "applyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "delivery-4-line-2",
+      "message": "Record three units received",
+      "approval": {
+        "preview_id": "preview8",
+        "decision": "approve"
+      },
+      "groups": [
+        {
+          "key": "delivery",
+          "changes": [
+            {
+              "action": "receive",
+              "kind": "receipt_lines",
+              "fields": {
+                "source": "supplier1",
+                "delivery_ref": "D4",
+                "line_ref": "2",
+                "lot": {
+                  "id": "lot7",
+                  "revision": "l3"
+                },
+                "location": {
+                  "id": "bin2",
+                  "revision": "b1"
+                },
+                "amount": 3
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "schema": "applyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "delivery-4-line-2",
+      "message": "Record three units received",
+      "approval": {
+        "preview_id": "preview8",
+        "decision": "maybe"
+      }
+    }
+  },
+  {
+    "schema": "verifyInput",
+    "valid": false,
+    "value": {
+      "change_ref": "review-21",
+      "message": "Record missing test evidence",
+      "subject": {
+        "id": "build5",
+        "revision": "r4"
+      },
+      "findings": [
+        {
+          "check": {
+            "id": "check1",
+            "revision": "c3"
+          },
+          "inputs": [
+            {
+              "id": "build5",
+              "revision": "r4"
+            }
+          ],
+          "evidence": [],
+          "outcome": "passed",
+          "explanation": "No test result was reported."
+        }
+      ]
+    }
+  },
+  {
+    "schema": "verifyOutput",
+    "valid": false,
+    "value": {
+      "status": "ok",
+      "data": {
+        "change_ref": "review-21",
+        "groups": [
+          {
+            "key": "verify",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "finding1",
+                "revision": "r1"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ],
+        "missing": [
+          {
+            "id": "check1",
+            "revision": "c3"
+          }
+        ],
+        "conflicts": [],
+        "safeguards": [],
+        "coverage_complete": false,
+        "ready": true
+      },
+      "warnings": [],
+      "issues": [
+        "Missing test evidence"
+      ],
+      "errors": []
+    }
+  },
+  {
+    "schema": "applyOutput",
+    "valid": false,
+    "value": {
+      "status": "ok",
+      "data": {
+        "change_ref": "delivery-4-line-2",
+        "groups": [
+          {
+            "key": "delivery",
+            "state": "pending",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [],
+            "invalidated_checks": [],
+            "receipt_ids": [
+              "receipt1"
+            ],
+            "movement_ids": [
+              "movement1"
+            ]
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "getOutput",
+    "valid": false,
+    "value": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "stock_lots",
+              "target": {
+                "id": "lot7",
+                "revision": "l3"
+              },
+              "archived": false,
+              "fields": {
+                "version": {
+                  "id": "dial",
+                  "revision": "v2"
+                },
+                "unit": "piece",
+                "owned": 4
+              }
+            },
+            "availability": {
+              "unit": "piece",
+              "owned": 2,
+              "reserved": 0,
+              "confirmed_free": 1,
+              "uncertainties": [
+                {
+                  "amount": 1,
+                  "reason": "Possible unrecorded use"
+                }
+              ]
+            },
+            "evidence": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "schema": "UploadChunk",
+    "valid": false,
+    "value": {
+      "upload_id": "upload7",
+      "offset": 0,
+      "length": 1048577,
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+  },
+  {
+    "schema": "UploadStart",
+    "valid": false,
+    "value": {
+      "transfer_ref": "test7",
+      "metadata": {
+        "media_type": "text/plain",
+        "bytes": 104857601,
+        "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+      }
+    }
+  },
+  {
+    "schema": "UploadStart",
+    "valid": false,
+    "value": {
+      "transfer_ref": "test7",
+      "metadata": {
+        "media_type": "text/plain",
+        "bytes": 3,
+        "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+      },
+      "path": "/file"
+    }
+  },
+  {
+    "schema": "DownloadRange",
+    "valid": false,
+    "value": {
+      "download_id": "download1",
+      "offset": -1,
+      "length": 3
+    }
+  },
+  {
+    "schema": "UploadStatus",
+    "valid": false,
+    "value": {
+      "upload_id": "upload7",
+      "metadata": {
+        "media_type": "text/plain",
+        "bytes": 3,
+        "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+      },
+      "offset": 3,
+      "state": "partial",
+      "expires_at": "2026-12-19T10:30:00Z"
+    }
+  },
+  {
+    "schema": "Change",
+    "valid": true,
+    "value": {
+      "action": "create",
+      "kind": "projects",
+      "local": "p",
+      "fields": {
+        "name": "Example",
+        "goal": "Count items"
+      }
+    }
+  },
+  {
+    "schema": "Change",
+    "valid": false,
+    "value": {
+      "action": "create",
+      "kind": "assets",
+      "local": "a",
+      "fields": {
+        "private": false,
+        "upload_id": "u"
+      }
+    }
+  },
+  {
+    "schema": "Change",
+    "valid": false,
+    "value": {
+      "action": "edit",
+      "kind": "stock_lots",
+      "target": {
+        "id": "s",
+        "revision": "r"
+      },
+      "fields": {
+        "balance": 2
+      }
+    }
+  },
+  {
+    "schema": "Change",
+    "valid": false,
+    "value": {
+      "action": "create",
+      "kind": "check_results",
+      "local": "c",
+      "fields": {
+        "outcome": "passed"
+      }
+    }
+  },
+  {
+    "schema": "discoverInput",
+    "valid": false,
+    "value": {
+      "action": "create"
+    }
+  },
+  {
+    "schema": "discoverData",
+    "valid": false,
+    "value": {
+      "version": "1",
+      "operations": [
+        "discover",
+        "search",
+        "get",
+        "propose",
+        "apply",
+        "verify",
+        "history",
+        "restore"
+      ],
+      "limits": {
+        "page": 50,
+        "records": 20,
+        "groups": 10,
+        "changes_per_group": 50,
+        "findings": 50,
+        "message_chars": 500,
+        "upload_bytes": 104857600,
+        "chunk_bytes": 1048576,
+        "idle_seconds": 1800,
+        "request_bytes": 1048576,
+        "result_bytes": 2097152
+      },
+      "definitions": [
+        {
+          "name": "projects",
+          "version": "1",
+          "description": "Goal and context",
+          "actions": [
+            "create"
+          ],
+          "fields": [
+            "name",
+            "goal",
+            "stage",
+            "constraints_text",
+            "next_step"
+          ],
+          "change_schema": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "const": "create"
+              },
+              "kind": {
+                "const": "projects"
+              },
+              "local": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 160
+              },
+              "fields": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "goal": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "stage": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "constraints_text": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "next_step": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  }
+                },
+                "required": [
+                  "name",
+                  "goal"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "action",
+              "kind",
+              "local",
+              "fields"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "file_access": "metadata",
+      "next_cursor": null,
+      "transfer_base": "/pinbin/v1/transfers"
+    }
+  },
+  {
+    "schema": "discoverData",
+    "valid": false,
+    "value": {
+      "version": "1",
+      "operations": [
+        "discover",
+        "search",
+        "get",
+        "propose",
+        "apply",
+        "verify",
+        "history",
+        "restore"
+      ],
+      "limits": {
+        "page": 50,
+        "records": 20,
+        "groups": 10,
+        "changes_per_group": 50,
+        "findings": 50,
+        "message_chars": 500,
+        "upload_bytes": 104857600,
+        "chunk_bytes": 1048576,
+        "idle_seconds": 1800,
+        "request_bytes": 1048576,
+        "result_bytes": 2097152
+      },
+      "definitions": [
+        {
+          "name": "projects",
+          "version": "1",
+          "description": "Goal and context",
+          "actions": [
+            "create",
+            "edit",
+            "archive"
+          ],
+          "fields": [
+            "name",
+            "goal",
+            "stage",
+            "constraints_text",
+            "next_step"
+          ],
+          "schema_ref": "#/$defs/Change"
+        }
+      ],
+      "file_access": "both",
+      "next_cursor": null
+    }
+  },
+  {
+    "schema": "discoverData",
+    "valid": false,
+    "value": {
+      "version": "1",
+      "operations": [
+        "discover",
+        "search",
+        "get",
+        "propose",
+        "apply",
+        "verify",
+        "history",
+        "restore"
+      ],
+      "limits": {
+        "page": 50,
+        "records": 20,
+        "groups": 10,
+        "changes_per_group": 50,
+        "findings": 50,
+        "message_chars": 500,
+        "upload_bytes": 104857600,
+        "chunk_bytes": 1048576,
+        "idle_seconds": 1800,
+        "request_bytes": 1048576,
+        "result_bytes": 2097152
+      },
+      "definitions": [
+        {
+          "name": "projects",
+          "version": "1",
+          "description": "Goal and context",
+          "actions": [
+            "create"
+          ],
+          "fields": [
+            "name",
+            "goal",
+            "stage",
+            "constraints_text",
+            "next_step"
+          ],
+          "change_schema": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "const": "create"
+              },
+              "kind": {
+                "const": "projects"
+              },
+              "local": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 160
+              },
+              "fields": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "goal": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "stage": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "constraints_text": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  },
+                  "next_step": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 16384
+                  }
+                },
+                "required": [
+                  "name",
+                  "goal"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "action",
+              "kind",
+              "local",
+              "fields"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "file_access": "unknown",
+      "next_cursor": null,
+      "transfer_base": "/pinbin/v1/transfers"
+    }
+  },
+  {
+    "schema": "getData",
+    "valid": false,
+    "value": {
+      "items": [
+        {
+          "record": {
+            "kind": "projects",
+            "target": {
+              "id": "clock",
+              "revision": "r2"
+            },
+            "fields": {
+              "name": "Desk clock",
+              "goal": "Show the time"
+            },
+            "archived": false
+          },
+          "checks": [
+            {
+              "id": "check1",
+              "revision": "c3"
+            }
+          ],
+          "context": {
+            "goal": "Show the time",
+            "plan": {
+              "id": "plan1",
+              "revision": "r3"
+            },
+            "builds": [],
+            "questions": [
+              "Which display was fitted?"
+            ],
+            "sources": []
+          },
+          "assets": [
+            {
+              "asset": {
+                "id": "note",
+                "revision": "a1"
+              },
+              "metadata": {
+                "media_type": "text/plain",
+                "bytes": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+              },
+              "download_id": "d1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "schema": "Record",
+    "valid": false,
+    "value": {
+      "kind": "documents",
+      "target": {
+        "id": "notes",
+        "revision": "r4"
+      },
+      "archived": false,
+      "fields": {
+        "subject": {
+          "id": "atlas",
+          "revision": "r4"
+        },
+        "title": "Atlas notes",
+        "purpose": "Build record",
+        "blocks": [
+          {
+            "row": "b0",
+            "ordinal": 1,
+            "component": "text",
+            "component_version": 1,
+            "content": {
+              "text": "The enclosure is fitted."
+            },
+            "inputs": []
+          },
+          {
+            "row": "b1",
+            "ordinal": 2,
+            "component": "image",
+            "component_version": 1,
+            "content": {},
+            "inputs": [
+              {
+                "row": "slot1",
+                "slot": "image",
+                "unavailable": true,
+                "target": {
+                  "id": "secret",
+                  "revision": "r4"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schema": "Record",
+    "valid": false,
+    "value": {
+      "kind": "documents",
+      "target": {
+        "id": "notes",
+        "revision": "r4"
+      },
+      "archived": false,
+      "fields": {
+        "subject": {
+          "id": "atlas",
+          "revision": "r4"
+        },
+        "title": "Atlas notes",
+        "purpose": "Build record",
+        "blocks": [
+          {
+            "row": "b0",
+            "ordinal": 1,
+            "component": "text",
+            "component_version": 1,
+            "content": {
+              "text": "The enclosure is fitted."
+            },
+            "inputs": []
+          },
+          {
+            "row": "b1",
+            "ordinal": 2,
+            "component": "image",
+            "component_version": 1,
+            "content": {},
+            "inputs": [
+              {
+                "row": "slot1",
+                "slot": "image",
+                "unavailable": true,
+                "reason": "private"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schema": "Record",
+    "valid": false,
+    "value": {
+      "kind": "documents",
+      "target": {
+        "id": "notes",
+        "revision": "r4"
+      },
+      "archived": false,
+      "fields": {
+        "subject": {
+          "id": "atlas",
+          "revision": "r4"
+        },
+        "title": "Atlas notes",
+        "purpose": "Build record",
+        "blocks": [
+          {
+            "row": "b0",
+            "ordinal": 1,
+            "component": "text",
+            "component_version": 1,
+            "content": {
+              "text": "The enclosure is fitted."
+            },
+            "inputs": []
+          },
+          {
+            "row": "b1",
+            "ordinal": 2,
+            "component": "image",
+            "component_version": 1,
+            "content": {},
+            "inputs": [
+              {
+                "row": "slot1",
+                "slot": "image",
+                "unavailable": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schema": "Change",
+    "valid": false,
+    "value": {
+      "action": "create",
+      "kind": "documents",
+      "local": "notes",
+      "fields": {
+        "subject": {
+          "id": "atlas",
+          "revision": "r4"
+        },
+        "title": "Atlas",
+        "purpose": "Record",
+        "blocks": [
+          {
+            "ordinal": 1,
+            "component": "image",
+            "component_version": 1,
+            "content": {},
+            "inputs": [
+              {
+                "slot": "image",
+                "unavailable": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "atlas",
+          "revision": "r4"
+        },
+        {
+          "id": "notes",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 1,
+      "cursor": "next1"
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "atlas"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 1,
+      "cursor": "next1"
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "atlas",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "links",
+        "checks"
+      ],
+      "limit": 1,
+      "cursor": "next1"
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "atlas",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 51,
+      "cursor": "next1"
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "atlas",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "context"
+      ],
+      "limit": 1,
+      "cursor": "next1"
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "atlas",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 0,
+      "cursor": "next1"
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "atlas",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "cursor": "next1"
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": false,
+    "value": {
+      "records": [
+        {
+          "id": "notes",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "fields.blocks"
+      ]
+    }
+  },
+  {
+    "schema": "getInput",
+    "valid": true,
+    "value": {
+      "records": [
+        {
+          "id": "notes",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "fields.blocks"
+      ],
+      "limit": 5
+    }
+  },
+  {
+    "schema": "SectionPage",
+    "valid": true,
+    "value": {
+      "target": {
+        "id": "notes",
+        "revision": "r4"
+      },
+      "section": "fields.blocks",
+      "values": [
+        {
+          "row": "b1",
+          "ordinal": 1,
+          "component": "image",
+          "component_version": 1,
+          "content": {},
+          "inputs": [
+            {
+              "row": "slot1",
+              "slot": "image",
+              "unavailable": true
+            }
+          ]
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "schema": "SectionPage",
+    "valid": false,
+    "value": {
+      "target": {
+        "id": "atlas",
+        "revision": "r4"
+      },
+      "section": "checks",
+      "values": [
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "schema": "SectionPage",
+    "valid": false,
+    "value": {
+      "target": {
+        "id": "atlas",
+        "revision": "r4"
+      },
+      "section": "links",
+      "values": [
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        },
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "schema": "SectionPage",
+    "valid": false,
+    "value": {
+      "target": {
+        "id": "atlas",
+        "revision": "r4"
+      },
+      "section": "links",
+      "values": [],
+      "next_cursor": "next2"
+    }
+  },
+  {
+    "schema": "SectionPage",
+    "valid": false,
+    "value": {
+      "target": {
+        "id": "atlas",
+        "revision": "r4"
+      },
+      "section": "unknown",
+      "values": [
+        {
+          "kind": "asset_links",
+          "fields": {
+            "row": "row2",
+            "asset": {
+              "id": "file2",
+              "revision": "r4"
+            },
+            "role": "photo"
+          }
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "schema": "TransferError",
+    "valid": false,
+    "value": {
+      "error": {
+        "code": "access_denied",
+        "message": "Request failed.",
+        "next_action": "Stop."
+      },
+      "offset": 1
+    }
+  },
+  {
+    "schema": "TransferError",
+    "valid": false,
+    "value": {
+      "error": {
+        "code": "unavailable",
+        "message": "Request failed.",
+        "next_action": "Stop."
+      },
+      "offset": 1
+    }
+  },
+  {
+    "schema": "TransferError",
+    "valid": false,
+    "value": {
+      "error": {
+        "code": "transfer_expired",
+        "message": "Request failed.",
+        "next_action": "Stop."
+      },
+      "offset": 1
+    }
+  },
+  {
+    "schema": "TransferError",
+    "valid": false,
+    "value": {
+      "error": {
+        "code": "integrity_failed",
+        "message": "Request failed.",
+        "next_action": "Stop."
+      },
+      "offset": 1
+    }
+  },
+  {
+    "schema": "TransferError",
+    "valid": false,
+    "value": {
+      "error": {
+        "code": "reference_conflict",
+        "message": "Request failed.",
+        "next_action": "Stop."
+      },
+      "offset": 1
+    }
+  },
+  {
+    "schema": "TransferError",
+    "valid": true,
+    "value": {
+      "error": {
+        "code": "access_denied",
+        "message": "Access denied.",
+        "next_action": "Stop."
+      }
+    }
+  },
+  {
+    "schema": "Readiness",
+    "value": {
+      "subject": {
+        "id": "clock",
+        "revision": "r2"
+      },
+      "evaluated_at": "2026-12-19T10:00:00Z",
+      "ready": true,
+      "blockers": [
+        "A required test is pending."
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "Readiness",
+    "value": {
+      "subject": {
+        "id": "clock",
+        "revision": "r2"
+      },
+      "evaluated_at": "2026-12-19T10:00:00Z",
+      "ready": false,
+      "blockers": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "Readiness",
+    "value": {
+      "subject": {
+        "id": "clock",
+        "revision": "r2"
+      },
+      "evaluated_at": "2026-12-19T10:00:00Z",
+      "ready": true,
+      "blockers": []
+    },
+    "valid": true
+  },
+  {
+    "schema": "getOutput",
+    "value": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "projects",
+              "target": {
+                "id": "clock",
+                "revision": "r2"
+              },
+              "fields": {
+                "name": "Desk clock",
+                "goal": "Show the time"
+              },
+              "archived": false
+            },
+            "checks": [
+              {
+                "id": "check1",
+                "revision": "c3"
+              }
+            ],
+            "context": {
+              "goal": "Show the time",
+              "plan": {
+                "id": "plan1",
+                "revision": "r3"
+              },
+              "builds": [],
+              "questions": [
+                "Which display was fitted?"
+              ],
+              "sources": []
+            },
+            "assets": [
+              {
+                "asset": {
+                  "id": "note",
+                  "revision": "a1"
+                },
+                "metadata": {
+                  "media_type": "text/plain",
+                  "bytes": 3,
+                  "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "warnings": [
+        "The plan changed. Review the open check before continuing."
+      ],
+      "issues": [
+        "No physical test was reported."
+      ],
+      "errors": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "SectionPage",
+    "value": {
+      "target": {
+        "id": "clock",
+        "revision": "r2"
+      },
+      "section": "checks",
+      "values": [
+        {
+          "id": "check1",
+          "revision": "c3"
+        }
+      ],
+      "next_cursor": null
+    },
+    "valid": false
+  },
+  {
+    "schema": "SectionPage",
+    "value": {
+      "target": {
+        "id": "clock",
+        "revision": "r2"
+      },
+      "section": "checks",
+      "values": [
+        {
+          "id": "check1",
+          "revision": "c3"
+        }
+      ],
+      "next_cursor": null,
+      "readiness": {
+        "subject": {
+          "id": "clock",
+          "revision": "r2"
+        },
+        "evaluated_at": "2026-12-19T10:00:00Z",
+        "ready": false,
+        "blockers": [
+          "A required test is pending."
+        ]
+      }
+    },
+    "valid": true
+  },
+  {
+    "schema": "applyOutput",
+    "value": {
+      "status": "unknown",
+      "data": {
+        "change_ref": "delivery-4-line-2",
+        "groups": [
+          {
+            "key": "delivery",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [],
+            "invalidated_checks": [],
+            "receipt_ids": [
+              "receipt1"
+            ],
+            "movement_ids": [
+              "movement1"
+            ]
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "applyOutput",
+    "value": {
+      "status": "unknown",
+      "data": null,
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": true
+  },
+  {
+    "schema": "verifyOutput",
+    "value": {
+      "status": "unknown",
+      "data": {
+        "change_ref": "review-21",
+        "groups": [
+          {
+            "key": "verify",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "finding1",
+                "revision": "r1"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ],
+        "missing": [
+          {
+            "id": "check1",
+            "revision": "c3"
+          }
+        ],
+        "conflicts": [],
+        "safeguards": [],
+        "coverage_complete": false
+      },
+      "warnings": [],
+      "issues": [
+        "Missing test evidence"
+      ],
+      "errors": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "verifyOutput",
+    "value": {
+      "status": "unknown",
+      "data": null,
+      "warnings": [],
+      "issues": [
+        "Missing test evidence"
+      ],
+      "errors": []
+    },
+    "valid": true
+  },
+  {
+    "schema": "historyOutput",
+    "value": {
+      "status": "unknown",
+      "data": {
+        "items": [
+          {
+            "change_ref": "delivery-4-line-2",
+            "groups": [
+              {
+                "key": "delivery",
+                "state": "saved",
+                "finished_at": "2026-12-19T10:00:00Z",
+                "created_ids": {},
+                "revisions": [],
+                "invalidated_checks": [],
+                "receipt_ids": [
+                  "receipt1"
+                ],
+                "movement_ids": [
+                  "movement1"
+                ]
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Record three units received",
+            "operation": "apply"
+          }
+        ],
+        "next_cursor": null,
+        "mode": "request"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "historyOutput",
+    "value": {
+      "status": "unknown",
+      "data": null,
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": true
+  },
+  {
+    "schema": "restoreOutput",
+    "value": {
+      "status": "unknown",
+      "data": {
+        "change_ref": "note-restore-2",
+        "groups": [
+          {
+            "key": "restore",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "note2",
+                "revision": "n4"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "restoreOutput",
+    "value": {
+      "status": "unknown",
+      "data": null,
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": true
+  },
+  {
+    "schema": "historyOutput",
+    "value": {
+      "status": "pending",
+      "data": {
+        "items": [
+          {
+            "change_ref": "delivery-4-line-2",
+            "groups": [
+              {
+                "key": "delivery",
+                "state": "saved",
+                "finished_at": "2026-12-19T10:00:00Z",
+                "created_ids": {},
+                "revisions": [],
+                "invalidated_checks": [],
+                "receipt_ids": [
+                  "receipt1"
+                ],
+                "movement_ids": [
+                  "movement1"
+                ]
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Record three units received",
+            "operation": "apply"
+          }
+        ],
+        "next_cursor": null,
+        "mode": "request"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "historyOutput",
+    "value": {
+      "status": "partial",
+      "data": {
+        "items": [
+          {
+            "change_ref": "delivery-4-line-2",
+            "groups": [
+              {
+                "key": "delivery",
+                "state": "saved",
+                "finished_at": "2026-12-19T10:00:00Z",
+                "created_ids": {},
+                "revisions": [],
+                "invalidated_checks": [],
+                "receipt_ids": [
+                  "receipt1"
+                ],
+                "movement_ids": [
+                  "movement1"
+                ]
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Record three units received",
+            "operation": "apply"
+          }
+        ],
+        "next_cursor": null,
+        "mode": "request"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    },
+    "valid": false
+  },
+  {
+    "schema": "historyInput",
+    "value": {
+      "change_ref": "lost1",
+      "limit": 1
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchData",
+    "value": {
+      "items": [
+        {
+          "id": "clock",
+          "kind": "projects",
+          "label": "Clock"
+        }
+      ],
+      "next_cursor": null
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchData",
+    "value": {
+      "items": [
+        {
+          "id": "receipt1",
+          "kind": "receipt_lines",
+          "label": "Display delivery",
+          "revision": "fake"
+        }
+      ],
+      "next_cursor": null
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchData",
+    "value": {
+      "items": [
+        {
+          "id": "move1",
+          "kind": "stock_movements",
+          "label": "Display received",
+          "revision": "fake"
+        }
+      ],
+      "next_cursor": null
+    },
+    "valid": false
+  },
+  {
+    "schema": "discoverInput",
+    "value": {
+      "topic": "records",
+      "kind": "asset_links",
+      "action": "attach"
+    },
+    "valid": true
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "kinds": [
+        "asset_links"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "discoverInput",
+    "value": {
+      "topic": "records",
+      "kind": "evidence_links",
+      "action": "attach"
+    },
+    "valid": true
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "kinds": [
+        "evidence_links"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "discoverInput",
+    "value": {
+      "topic": "records",
+      "kind": "property_values",
+      "action": "attach"
+    },
+    "valid": true
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "kinds": [
+        "property_values"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "discoverInput",
+    "value": {
+      "topic": "records",
+      "kind": "relationships",
+      "action": "attach"
+    },
+    "valid": true
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "kinds": [
+        "relationships"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "project_id": "p"
+      }
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "subject_revision": "r1"
+      },
+      "kinds": [
+        "models"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "build_revision": "r1"
+      },
+      "kinds": [
+        "work_reports"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "build_id": "b"
+      },
+      "kinds": [
+        "models"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "project_id": "p"
+      },
+      "kinds": [
+        "plans",
+        "parts"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "project_id": "p",
+        "project_revision": "r1"
+      },
+      "kinds": [
+        "plans"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "subject_id": ""
+      },
+      "kinds": [
+        "documents"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "build_id": 4
+      },
+      "kinds": [
+        "work_reports"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "project_id": "p",
+        "subject_id": "b",
+        "subject_revision": "r2"
+      },
+      "kinds": [
+        "documents",
+        "models"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "project_id": "p",
+        "build_id": "b",
+        "build_revision": "r1"
+      },
+      "kinds": [
+        "work_reports"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "schema": "searchInput",
+    "value": {
+      "filters": {
+        "project_id": "p"
+      },
+      "kinds": [
+        "plans",
+        "builds",
+        "documents",
+        "models",
+        "work_reports"
+      ]
+    },
+    "valid": true
+  }
+]

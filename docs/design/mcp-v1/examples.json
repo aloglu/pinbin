@@ -1,0 +1,1871 @@
+[
+  {
+    "operation": "discover",
+    "arguments": {
+      "topic": "records",
+      "version": "1",
+      "kind": "projects"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "version": "1",
+        "operations": [
+          "discover",
+          "search",
+          "get",
+          "propose",
+          "apply",
+          "verify",
+          "history",
+          "restore"
+        ],
+        "limits": {
+          "page": 50,
+          "records": 20,
+          "groups": 10,
+          "changes_per_group": 50,
+          "findings": 50,
+          "message_chars": 500,
+          "upload_bytes": 104857600,
+          "chunk_bytes": 1048576,
+          "idle_seconds": 1800,
+          "request_bytes": 1048576,
+          "result_bytes": 2097152
+        },
+        "definitions": [
+          {
+            "name": "projects",
+            "version": "1",
+            "description": "Goal and context",
+            "actions": [
+              "create",
+              "edit",
+              "archive"
+            ],
+            "fields": [
+              "name",
+              "goal",
+              "stage",
+              "constraints_text",
+              "next_step"
+            ],
+            "schema_ref": "#/$defs/Change"
+          }
+        ],
+        "file_access": "metadata",
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "search",
+    "arguments": {
+      "kinds": [
+        "stock_lots"
+      ],
+      "query": "dial",
+      "limit": 10
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "id": "lot7",
+            "revision": "l3",
+            "kind": "stock_lots",
+            "label": "Dial"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "lot7"
+        }
+      ],
+      "include": [
+        "availability",
+        "evidence"
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "stock_lots",
+              "target": {
+                "id": "lot7",
+                "revision": "l3"
+              },
+              "archived": false,
+              "fields": {
+                "version": {
+                  "id": "dial",
+                  "revision": "v2"
+                },
+                "unit": "piece"
+              }
+            },
+            "availability": {
+              "unit": "piece",
+              "owned": 2,
+              "reserved": 0,
+              "confirmed_free": 1,
+              "uncertainties": [
+                {
+                  "amount": 1,
+                  "reason": "Possible unrecorded use"
+                }
+              ]
+            },
+            "evidence": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "propose",
+    "arguments": {
+      "operation": "apply",
+      "reason": "Record a delivery",
+      "groups": [
+        {
+          "key": "delivery",
+          "changes": [
+            {
+              "action": "receive",
+              "kind": "receipt_lines",
+              "fields": {
+                "source": "supplier1",
+                "delivery_ref": "D4",
+                "line_ref": "2",
+                "lot": {
+                  "id": "lot7",
+                  "revision": "l3"
+                },
+                "location": {
+                  "id": "bin2",
+                  "revision": "b1"
+                },
+                "amount": 3
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "preview_id": "preview8",
+        "scope": {
+          "operation": "apply",
+          "reason": "Record a delivery",
+          "groups": [
+            {
+              "key": "delivery",
+              "changes": [
+                {
+                  "action": "receive",
+                  "kind": "receipt_lines",
+                  "fields": {
+                    "source": "supplier1",
+                    "delivery_ref": "D4",
+                    "line_ref": "2",
+                    "lot": {
+                      "id": "lot7",
+                      "revision": "l3"
+                    },
+                    "location": {
+                      "id": "bin2",
+                      "revision": "b1"
+                    },
+                    "amount": 3
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "dependencies": [
+          {
+            "id": "lot7",
+            "revision": "l3"
+          },
+          {
+            "id": "bin2",
+            "revision": "b1"
+          }
+        ],
+        "consequences": [
+          "Increase owned stock by three."
+        ],
+        "affected_checks": [],
+        "recovery": [
+          "Record a linked correction."
+        ],
+        "approval_required": true
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "apply",
+    "arguments": {
+      "change_ref": "delivery-4-line-2",
+      "message": "Record three units received",
+      "approval": {
+        "preview_id": "preview8",
+        "decision": "approve"
+      }
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "change_ref": "delivery-4-line-2",
+        "groups": [
+          {
+            "key": "delivery",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [],
+            "invalidated_checks": [],
+            "receipt_ids": [
+              "receipt1"
+            ],
+            "movement_ids": [
+              "movement1"
+            ]
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "verify",
+    "arguments": {
+      "change_ref": "review-21",
+      "message": "Record missing test evidence",
+      "subject": {
+        "id": "build5",
+        "revision": "r4"
+      },
+      "findings": [
+        {
+          "check": {
+            "id": "check1",
+            "revision": "c3"
+          },
+          "inputs": [
+            {
+              "id": "build5",
+              "revision": "r4"
+            }
+          ],
+          "evidence": [],
+          "outcome": "pending",
+          "explanation": "No test result was reported."
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "change_ref": "review-21",
+        "groups": [
+          {
+            "key": "verify",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "finding1",
+                "revision": "r1"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ],
+        "missing": [
+          {
+            "id": "check1",
+            "revision": "c3"
+          }
+        ],
+        "conflicts": [],
+        "safeguards": [],
+        "coverage_complete": false
+      },
+      "warnings": [],
+      "issues": [
+        "Missing test evidence"
+      ],
+      "errors": []
+    }
+  },
+  {
+    "operation": "history",
+    "arguments": {
+      "change_ref": "delivery-4-line-2"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "change_ref": "delivery-4-line-2",
+            "groups": [
+              {
+                "key": "delivery",
+                "state": "saved",
+                "finished_at": "2026-12-19T10:00:00Z",
+                "created_ids": {},
+                "revisions": [],
+                "invalidated_checks": [],
+                "receipt_ids": [
+                  "receipt1"
+                ],
+                "movement_ids": [
+                  "movement1"
+                ]
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Record three units received",
+            "operation": "apply"
+          }
+        ],
+        "next_cursor": null,
+        "mode": "request"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "restore",
+    "arguments": {
+      "change_ref": "note-restore-2",
+      "message": "Restore the earlier wording",
+      "target": {
+        "id": "note2",
+        "revision": "n1",
+        "expected_current": "n3"
+      }
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "change_ref": "note-restore-2",
+        "groups": [
+          {
+            "key": "restore",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "note2",
+                "revision": "n4"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "apply",
+    "arguments": {
+      "change_ref": "file7",
+      "message": "Save private text sample",
+      "groups": [
+        {
+          "key": "files",
+          "changes": [
+            {
+              "action": "create",
+              "kind": "assets",
+              "local": "sample",
+              "fields": {
+                "upload_id": "upload7"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "change_ref": "file7",
+        "groups": [
+          {
+            "key": "files",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {
+              "sample": "asset7"
+            },
+            "revisions": [
+              {
+                "id": "asset7",
+                "revision": "v1"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "discover",
+    "arguments": {
+      "topic": "records",
+      "version": "1",
+      "kind": "projects",
+      "action": "create"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "version": "1",
+        "operations": [
+          "discover",
+          "search",
+          "get",
+          "propose",
+          "apply",
+          "verify",
+          "history",
+          "restore"
+        ],
+        "limits": {
+          "page": 50,
+          "records": 20,
+          "groups": 10,
+          "changes_per_group": 50,
+          "findings": 50,
+          "message_chars": 500,
+          "upload_bytes": 104857600,
+          "chunk_bytes": 1048576,
+          "idle_seconds": 1800,
+          "request_bytes": 1048576,
+          "result_bytes": 2097152
+        },
+        "definitions": [
+          {
+            "name": "projects",
+            "version": "1",
+            "description": "Goal and context",
+            "actions": [
+              "create"
+            ],
+            "fields": [
+              "name",
+              "goal",
+              "stage",
+              "constraints_text",
+              "next_step"
+            ],
+            "change_schema": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "create"
+                },
+                "kind": {
+                  "const": "projects"
+                },
+                "local": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 160
+                },
+                "fields": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 16384
+                    },
+                    "goal": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 16384
+                    },
+                    "stage": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 16384
+                    },
+                    "constraints_text": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 16384
+                    },
+                    "next_step": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 16384
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "goal"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "action",
+                "kind",
+                "local",
+                "fields"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "file_access": "both",
+        "next_cursor": null,
+        "transfer_base": "/pinbin/v1/transfers"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "clock"
+        }
+      ],
+      "include": [
+        "context",
+        "checks",
+        "assets"
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "projects",
+              "target": {
+                "id": "clock",
+                "revision": "r2"
+              },
+              "fields": {
+                "name": "Desk clock",
+                "goal": "Show the time"
+              },
+              "archived": false
+            },
+            "checks": [
+              {
+                "id": "check1",
+                "revision": "c3"
+              }
+            ],
+            "context": {
+              "goal": "Show the time",
+              "plan": {
+                "id": "plan1",
+                "revision": "r3"
+              },
+              "builds": [],
+              "questions": [
+                "Which display was fitted?"
+              ],
+              "sources": []
+            },
+            "assets": [
+              {
+                "asset": {
+                  "id": "note",
+                  "revision": "a1"
+                },
+                "metadata": {
+                  "media_type": "text/plain",
+                  "bytes": 3,
+                  "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                }
+              }
+            ],
+            "readiness": {
+              "subject": {
+                "id": "clock",
+                "revision": "r2"
+              },
+              "evaluated_at": "2026-12-19T10:00:00Z",
+              "ready": false,
+              "blockers": [
+                "A required test is pending."
+              ]
+            }
+          }
+        ]
+      },
+      "warnings": [
+        "The plan changed. Review the open check before continuing."
+      ],
+      "issues": [
+        "No physical test was reported."
+      ],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "notes",
+          "revision": "r4"
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "documents",
+              "target": {
+                "id": "notes",
+                "revision": "r4"
+              },
+              "archived": false,
+              "fields": {
+                "subject": {
+                  "id": "atlas",
+                  "revision": "r4"
+                },
+                "title": "Atlas notes",
+                "purpose": "Build record",
+                "blocks": [
+                  {
+                    "row": "b0",
+                    "ordinal": 1,
+                    "component": "text",
+                    "component_version": 1,
+                    "content": {
+                      "text": "The enclosure is fitted."
+                    },
+                    "inputs": []
+                  },
+                  {
+                    "row": "b1",
+                    "ordinal": 2,
+                    "component": "image",
+                    "component_version": 1,
+                    "content": {},
+                    "inputs": [
+                      {
+                        "row": "slot1",
+                        "slot": "image",
+                        "unavailable": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [
+        "A document input is unavailable."
+      ],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "atlas"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 1
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "page": {
+          "target": {
+            "id": "atlas",
+            "revision": "r4"
+          },
+          "section": "links",
+          "values": [
+            {
+              "kind": "asset_links",
+              "fields": {
+                "row": "row1",
+                "asset": {
+                  "id": "file1",
+                  "revision": "r4"
+                },
+                "role": "photo"
+              }
+            }
+          ],
+          "next_cursor": "next1"
+        }
+      },
+      "warnings": [
+        "Stop. The plan has changed."
+      ],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "atlas",
+          "revision": "r4"
+        }
+      ],
+      "include": [
+        "links"
+      ],
+      "limit": 1,
+      "cursor": "next1"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "page": {
+          "target": {
+            "id": "atlas",
+            "revision": "r4"
+          },
+          "section": "links",
+          "values": [
+            {
+              "kind": "asset_links",
+              "fields": {
+                "row": "row2",
+                "asset": {
+                  "id": "file2",
+                  "revision": "r4"
+                },
+                "role": "photo"
+              }
+            }
+          ],
+          "next_cursor": null
+        }
+      },
+      "warnings": [
+        "Stop. The plan has changed."
+      ],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "history",
+    "arguments": {
+      "change_ref": "import1"
+    },
+    "result": {
+      "status": "pending",
+      "data": {
+        "items": [
+          {
+            "change_ref": "import1",
+            "groups": [
+              {
+                "key": "notes",
+                "state": "pending"
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Save project notes",
+            "operation": "apply"
+          }
+        ],
+        "next_cursor": null,
+        "mode": "request"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "history",
+    "arguments": {
+      "recent": true
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "change_ref": "delivery-4-line-2",
+            "groups": [
+              {
+                "key": "delivery",
+                "state": "saved",
+                "finished_at": "2026-12-19T10:00:00Z",
+                "created_ids": {},
+                "revisions": [],
+                "invalidated_checks": [],
+                "receipt_ids": [
+                  "receipt1"
+                ],
+                "movement_ids": [
+                  "movement1"
+                ]
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Record three units received",
+            "operation": "apply"
+          },
+          {
+            "change_ref": "import1",
+            "groups": [
+              {
+                "key": "notes",
+                "state": "pending"
+              }
+            ],
+            "actor": "agent1",
+            "received_at": "2026-12-19T10:00:00Z",
+            "message": "Save project notes",
+            "operation": "apply"
+          }
+        ],
+        "next_cursor": null,
+        "mode": "list"
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "search",
+    "arguments": {
+      "kinds": [
+        "projects",
+        "receipt_lines",
+        "stock_movements"
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "id": "clock",
+            "kind": "projects",
+            "label": "Clock",
+            "revision": "r2"
+          },
+          {
+            "id": "receipt1",
+            "kind": "receipt_lines",
+            "label": "Display delivery"
+          },
+          {
+            "id": "move1",
+            "kind": "stock_movements",
+            "label": "Display received"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "discover",
+    "arguments": {
+      "topic": "records",
+      "version": "1",
+      "kind": "evidence_links",
+      "action": "attach"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "version": "1",
+        "operations": [
+          "discover",
+          "search",
+          "get",
+          "propose",
+          "apply",
+          "verify",
+          "history",
+          "restore"
+        ],
+        "limits": {
+          "page": 50,
+          "records": 20,
+          "groups": 10,
+          "changes_per_group": 50,
+          "findings": 50,
+          "message_chars": 500,
+          "upload_bytes": 104857600,
+          "chunk_bytes": 1048576,
+          "idle_seconds": 1800,
+          "request_bytes": 1048576,
+          "result_bytes": 2097152
+        },
+        "definitions": [
+          {
+            "name": "evidence_links",
+            "version": "1",
+            "description": "Link evidence",
+            "actions": [
+              "attach"
+            ],
+            "change_schema": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "attach"
+                },
+                "kind": {
+                  "const": "evidence_links"
+                },
+                "subject": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 160
+                        },
+                        "revision": {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 160
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "revision"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "local": {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 160
+                        }
+                      },
+                      "required": [
+                        "local"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "fields": {
+                  "type": "object",
+                  "properties": {
+                    "evidence": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "\\S",
+                              "maxLength": 160
+                            },
+                            "revision": {
+                              "type": "string",
+                              "pattern": "\\S",
+                              "maxLength": 160
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "revision"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "local": {
+                              "type": "string",
+                              "pattern": "\\S",
+                              "maxLength": 160
+                            }
+                          },
+                          "required": [
+                            "local"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "stance": {
+                      "enum": [
+                        "supports",
+                        "conflicts"
+                      ]
+                    },
+                    "context": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 16384
+                    }
+                  },
+                  "required": [
+                    "evidence",
+                    "stance"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "action",
+                "kind",
+                "subject",
+                "fields"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "file_access": "both",
+        "next_cursor": null,
+        "transfer_base": "/pinbin/v1/transfers",
+        "change_kinds": [
+          "evidence_links"
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "discover",
+    "arguments": {
+      "topic": "records",
+      "version": "1",
+      "kind": "stock_movements",
+      "action": "identify"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "version": "1",
+        "operations": [
+          "discover",
+          "search",
+          "get",
+          "propose",
+          "apply",
+          "verify",
+          "history",
+          "restore"
+        ],
+        "limits": {
+          "page": 50,
+          "records": 20,
+          "groups": 10,
+          "changes_per_group": 50,
+          "findings": 50,
+          "message_chars": 500,
+          "upload_bytes": 104857600,
+          "chunk_bytes": 1048576,
+          "idle_seconds": 1800,
+          "request_bytes": 1048576,
+          "result_bytes": 2097152
+        },
+        "definitions": [
+          {
+            "name": "stock_movements",
+            "version": "1",
+            "description": "Identify a copy at a location or in a build",
+            "actions": [
+              "identify"
+            ],
+            "change_schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "const": "identify"
+                    },
+                    "kind": {
+                      "const": "stock_movements"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "properties": {
+                        "lot": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                },
+                                "revision": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "amount": {
+                          "const": 1
+                        },
+                        "reason": {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 16384
+                        },
+                        "location": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                },
+                                "revision": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                },
+                                "revision": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "occurred_on": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+                        }
+                      },
+                      "required": [
+                        "lot",
+                        "amount",
+                        "reason",
+                        "location",
+                        "copy"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "kind",
+                    "fields"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "const": "identify"
+                    },
+                    "kind": {
+                      "const": "stock_movements"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "properties": {
+                        "lot": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                },
+                                "revision": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "amount": {
+                          "const": 1
+                        },
+                        "reason": {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 16384
+                        },
+                        "build_part": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "parent": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "\\S",
+                                      "maxLength": 160
+                                    },
+                                    "revision": {
+                                      "type": "string",
+                                      "pattern": "\\S",
+                                      "maxLength": 160
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "revision"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "row": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "parent",
+                                "row"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "parent": {
+                                  "type": "object",
+                                  "properties": {
+                                    "local": {
+                                      "type": "string",
+                                      "pattern": "\\S",
+                                      "maxLength": 160
+                                    }
+                                  },
+                                  "required": [
+                                    "local"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "row": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "parent",
+                                "row"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                },
+                                "revision": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "\\S",
+                                  "maxLength": 160
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "occurred_on": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+                        }
+                      },
+                      "required": [
+                        "lot",
+                        "amount",
+                        "reason",
+                        "build_part",
+                        "copy"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "kind",
+                    "fields"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        ],
+        "file_access": "both",
+        "next_cursor": null,
+        "transfer_base": "/pinbin/v1/transfers",
+        "change_kinds": [
+          "stock_movements"
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "discover",
+    "arguments": {
+      "topic": "records",
+      "version": "1",
+      "kind": "models"
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "version": "1",
+        "operations": [
+          "discover",
+          "search",
+          "get",
+          "propose",
+          "apply",
+          "verify",
+          "history",
+          "restore"
+        ],
+        "limits": {
+          "page": 50,
+          "records": 20,
+          "groups": 10,
+          "changes_per_group": 50,
+          "findings": 50,
+          "message_chars": 500,
+          "upload_bytes": 104857600,
+          "chunk_bytes": 1048576,
+          "idle_seconds": 1800,
+          "request_bytes": 1048576,
+          "result_bytes": 2097152
+        },
+        "definitions": [
+          {
+            "name": "models",
+            "version": "1",
+            "description": "Select a plan or build with a depiction link. Read all links for exact part models and evidence. Pinbin derives uses_part_model and uses_evidence from the file. Agents cannot write these links.",
+            "filters": [
+              "project_id",
+              "subject_id",
+              "subject_revision"
+            ],
+            "relationship_types": [
+              "depicts_plan",
+              "depicts_build",
+              "uses_part_model",
+              "uses_evidence"
+            ]
+          }
+        ],
+        "file_access": "metadata",
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "search",
+    "arguments": {
+      "kinds": [
+        "plans",
+        "builds"
+      ],
+      "filters": {
+        "project_id": "turnleaf"
+      }
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "kind": "plans",
+            "label": "Two round buttons",
+            "id": "design",
+            "revision": "r1"
+          },
+          {
+            "kind": "builds",
+            "label": "First unit",
+            "id": "first",
+            "revision": "r1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "search",
+    "arguments": {
+      "kinds": [
+        "models"
+      ],
+      "filters": {
+        "subject_id": "turnleaf",
+        "subject_revision": "r1"
+      }
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "kind": "models",
+            "label": "Draft enclosure",
+            "id": "model3D",
+            "revision": "r1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "search",
+    "arguments": {
+      "kinds": [
+        "documents"
+      ],
+      "filters": {
+        "subject_id": "first"
+      }
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "kind": "documents",
+            "label": "Turnleaf comparison",
+            "id": "diff",
+            "revision": "r1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "search",
+    "arguments": {
+      "kinds": [
+        "work_reports"
+      ],
+      "filters": {
+        "build_id": "first",
+        "build_revision": "r1"
+      }
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "kind": "work_reports",
+            "label": "First unit report",
+            "id": "report",
+            "revision": "r1"
+          }
+        ],
+        "next_cursor": null
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "apply",
+    "arguments": {
+      "change_ref": "link-design",
+      "message": "Identify the plan shown in the draft",
+      "groups": [
+        {
+          "key": "link",
+          "changes": [
+            {
+              "kind": "relationships",
+              "action": "attach",
+              "subject": {
+                "id": "model3D",
+                "revision": "r1"
+              },
+              "fields": {
+                "type": "depicts_plan",
+                "target": {
+                  "id": "design",
+                  "revision": "r1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "change_ref": "link-design",
+        "groups": [
+          {
+            "key": "link",
+            "state": "saved",
+            "finished_at": "2026-12-19T10:00:00Z",
+            "created_ids": {},
+            "revisions": [
+              {
+                "id": "model3D",
+                "revision": "r2"
+              }
+            ],
+            "invalidated_checks": []
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "model3D",
+          "revision": "r2"
+        }
+      ],
+      "include": [
+        "links"
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "models",
+              "target": {
+                "id": "model3D",
+                "revision": "r2"
+              },
+              "archived": false,
+              "fields": {
+                "subject": {
+                  "id": "turnleaf",
+                  "revision": "r1"
+                },
+                "dimension": "3D",
+                "asset": {
+                  "id": "model3DFile",
+                  "revision": "r1"
+                },
+                "status": "draft"
+              }
+            },
+            "links": [
+              {
+                "kind": "relationships",
+                "fields": {
+                  "row": "link1",
+                  "type": "depicts_plan",
+                  "target": {
+                    "id": "design",
+                    "revision": "r1"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  },
+  {
+    "operation": "get",
+    "arguments": {
+      "records": [
+        {
+          "id": "reportedModel",
+          "revision": "r2"
+        }
+      ],
+      "include": [
+        "links"
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "data": {
+        "items": [
+          {
+            "record": {
+              "kind": "models",
+              "target": {
+                "id": "reportedModel",
+                "revision": "r2"
+              },
+              "archived": false,
+              "fields": {
+                "subject": {
+                  "id": "turnleaf",
+                  "revision": "r1"
+                },
+                "dimension": "3D",
+                "asset": {
+                  "id": "reportedModelFile",
+                  "revision": "r1"
+                },
+                "status": "draft"
+              }
+            },
+            "links": [
+              {
+                "kind": "relationships",
+                "fields": {
+                  "row": "link1",
+                  "type": "depicts_build",
+                  "target": {
+                    "id": "first",
+                    "revision": "r1"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "warnings": [],
+      "issues": [],
+      "errors": []
+    }
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "simulation":true,
+  "projects":[{"id":"p","revision":"p1","name":"Raincomb","goal":"Make a row of six equal resistors for a classroom display. No power source.","visibility":"private"}],
+  "parts":[{"id":"r","revision":"r1","name":"Fictional Blue reed resistor"}],
+  "part_versions":[{"id":"v","revision":"v1","part":"r1","label":"2.2 kΩ, axial","contacts":["A","B"]}],
+  "stock_lots":[{"id":"l","revision":"l1","version":"v1","available":2,"unit":"piece","location":"Drawer 17"}],
+  "orders":[{"id":"o","revision":"o1","seller":"Mock Shop","status":"in_transit","lines":[{"id":"line1","version":"v1","packs":1,"units_per_pack":3,"unit":"piece","received":0}]}],
+  "plans":[{"id":"d","revision":"d1","project":"p","title":"One chain","requirements":[{"id":"row","version":"v1","amount":6,"unit":"piece","purpose":"Six links in one row"}],"connections":[{"id":"joint1","from":"row[1].B","to":"row[2].A","purpose":"First joint"}],"coverage":"Other joints undrawn"}],
+  "shopping_intents":[{"id":"i","revision":"i1","plan":"d1","active":true,"source":"Owner chose to build one display"}],
+  "builds":[{"id":"b","revision":"b1","project":"p","plan":"d1","label":"Class sample","reported_state":"started"}],
+  "work_reports":[{"id":"w","revision":"w1","build":"b1","reporter":"owner","entered_by":"agentA","recorded_at":"2026-12-19T13:00:00Z","precision":"unknown","wording":"I marked the card and made two holes. I did not fit any parts."}],
+  "components":[{"id":"t","revision":"t1","subject":"d1","type":"tool","version":1,"content":{"tool":"unit_converter","tool_version":1,"example":true,"value":2.2,"quantity":"resistance","from":"kΩ","to":"Ω"}}],
+  "notes":[{"id":"n","revision":"n1","project":"p1","visibility":"private","text":"Gift for my sister."}],
+  "files":[{"id":"f","revision":"f1","subject":"b1","visibility":"private","name":"card.jpg","description":"Card front"},{"id":"f","revision":"f2","previous":"f1","subject":"b1","visibility":"private","name":"card.jpg","description":"Card front with a handwritten address"}],
+  "checks":[{"id":"fit","revision":"fit1","subject":"b1","name":"Hole spacing"},{"id":"edge","revision":"edge1","subject":"b1","name":"Card edge condition"}],
+  "check_results":[{"id":"a","revision":"a1","check":"fit1","outcome":"pending","finding":"No spacing or hole positions reported."},{"id":"z","revision":"z1","check":"edge1","outcome":"pending","finding":"Edge inspection missing."},{"id":"z","revision":"z2","previous":"z1","check":"edge1","outcome":"failed","finding":"Owner reports a sharp metal staple on the edge. Handling can cause a cut.","recorded_at":"2026-12-20T09:10:00Z"}],
+  "previews":[{"id":"x","revision":"x1","project":"p1","build":"b1","plan":"d1","results":["a1","z1"],"created_at":"2026-12-20T09:00:00Z","owner_selection":{"download":"copy1","private_items":["f1"]},"downloaded":false}]
+}
