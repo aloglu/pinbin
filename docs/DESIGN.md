@@ -34,6 +34,42 @@ Use the existing typed properties, evidence links and check inputs. Pinbin calcu
 
 **Acceptance.** Run the [offline cases](design/mcp-v1/current.test.cjs) against the service when implemented. Also test real connection tracing, shared returns, duplicate wires, partial reports, conflicting evidence, peak duration, changes to firmware and recovery after a source replacement. The offline arithmetic and message checks cannot establish live enforcement. Engineering references include [TI on converter input and output limits](https://www.ti.com/lit/an/slva372d/slva372d.pdf) and [Analog Devices on load sharing](https://www.analog.com/en/resources/technical-articles/hot-swap-controller-enables-standard-power-supplies-to-share-load.html).
 
+#### Safety data and action decisions
+
+**2026-12-21 · Rebuild specification only.** This extends the [MCP format](design/mcp-v1/contract.schema.json) and field dictionary. Keep the eight operations. Older clients must refresh discovery before interpreting the new response. A missing decision gives no permission.
+
+##### Electrical facts
+
+Use one `claims.fields.electrical` object per fact. Keep the exact subject revision, statement, basis and evidence links. Ordinary claims still work without this field. Text alone cannot satisfy an automatic check. Store original units, conditions and citations with the evidence. Validate conversions, contact keys, part version, range order, physical bounds and evidence before use. Reject malformed structured data. Save incomplete reports separately and open a pending check. Never discard contrary evidence.
+
+| Kind | Meaning |
+| --- | --- |
+| `rating` | On a part version or measured copy, name the contacts, role, mode and conditions. Give both range ends. Use mV for supply, input and logic levels, mA for demand, mA or mW for limits, mW for loss, percent for efficiency, degC for temperature and ohm for resistance. A peak needs a positive duration in ms. A continuous rating has no duration. A group identifies one combined limit across its listed contacts. |
+| `path` | Name both contacts on the same version. Both must appear in contacts. Give the function and state for the mode. Closed connects both ways. Forward allows only the stated direction. Open does not conduct. Unknown cannot prove isolation. A converter needs separate input and output checks. A protection label alone cannot prove protection. |
+| `connection` | On a plan or build revision, bind one line and instance to an exact physical source copy revision, its port and shared group. Contacts belong to the named line. Verify the match to the source contact map and wiring. Repeat for each applicable limit. A connection claim cannot replace a wire or a return. |
+
+Compare the full supported ranges for every applicable state. Use the largest supported demand and the guaranteed available limit under matching conditions. Check peak duration, repetition and recovery separately. Missing duration coverage, unsupported roles, unclear conditions and unknown paths stay pending. Do not extrapolate. Keep the automatic current rules for known failures even if other data is missing.
+
+##### Shared supplies across projects
+
+A physical source has one permanent copy ID, even when it stays outside all builds. Reference it without moving stock or fitting it twice. Index connection claims by that ID, port and group across the workshop. Resolve revisions against the current copy. A different revision is not another adapter. Two identical adapters with different copy IDs remain separate. Allow a hypothetical plan to use design ratings, but require a resolved physical setup before use.
+
+For each proposed action, include the target setup and every other load that could run with it, including external loads. Do not add unrelated draft alternatives. Trace supply and return separately. Check each port and all upstream limits. Count a physical load once per shared path. Exclude concurrent use only with verified evidence of mutual exclusion. A label, a booking or an owner's intention is insufficient. Missing identity, uncertain sharing, incomplete external load information or restricted dependencies block affected clearance. Preserve known overloads.
+
+Compute from one consistent workshop snapshot. Track membership changes as well as existing inputs. Adding, disconnecting, replacing or changing a load must invalidate affected decisions across projects, including decisions made before that load existed. Recheck before guidance. Serialize competing changes to the same supply and reject stale decisions. Hide private details without dropping their effect. Pinbin cannot detect an unreported physical change.
+
+##### Action decisions
+
+Every fresh checks response includes `readiness.actions`. Each entry names one action, exact scope revision, mode, allowed flag and blockers. The scope identifies a reviewed setup or step on the subject, including the sample, wiring, program, environment, applicable limits and prerequisites. Use a separate reviewed test document revision for a first test. Include the required monitoring and stop conditions. Link the scope and all dependencies to the relevant checks. An export also needs permission for each included action. Never accept a client-supplied decision.
+
+Return one result per action, scope and mode. Allowed entries have no blockers. Withheld entries have at least one reason. Omit inaccessible scopes. An absent, duplicate, contradictory, stale or mismatched entry cannot permit the action. An empty list grants nothing. Keep safe reporting available independently. Recompute the same full decision on every page. Never combine pages from different snapshots. If the result cannot be delivered safely, withhold clearance. Overall `ready` retains its existing meaning. See the [example](design/mcp-v1/examples.json) where a first test is allowed and normal use is blocked.
+
+##### Automated safety acceptance
+
+The [offline tests](design/mcp-v1/safety.test.cjs) run through the standard test suite. Each of the 36 rule cases has fictional inputs separate from its expected result. The four action cases compare permissions and overall readiness. Extra cases trace switched wiring and returns across two builds. Run `node --test docs/design/mcp-v1/*.test.cjs` for the additional current and contract checks with Ajv 8, Playwright and Chromium.
+
+These are simplified reference calculations. They cannot establish that the service enforces the rules. Before release, replay the same cases through real writes, reads, restore, instructions and exports. Also test concurrent writes, newly added external loads, restricted projects, verified exclusive use, missing modes, conflicting measurements and stale scope revisions. Require the exact rule, action, scope and reason. A generic refusal cannot substitute for detecting the intended fault.
+
 #### Workshop safety audit
 
 **20 December 2026 · Findings for review.** Scope is the whole workshop. The findings below describe the existing code at `d62f207`. The rebuild has no running service. These are audit results and recommendations, not new approvals.
@@ -567,7 +603,7 @@ An approval contains `preview_id` and `decision:"approve"`. The agent reports an
 
 #### Current readiness
 
-For the approved checks by action, see [mandatory safety checks](#mandatory-safety-checks). Only a fresh `get` with `include:["checks"]` can report current readiness. Return `readiness` with every successful checks item and every checks page. Give the exact subject revision, UTC evaluation time, `ready` and plain-language `blockers`. Match the subject to the returned record or page target. Recompute against the full applicable set on each read, even when returning one page. Never use a partial list as proof of coverage.
+For the approved checks by action, see [mandatory safety checks](#mandatory-safety-checks). Only a fresh `get` with `include:["checks"]` can report current readiness. Return `readiness` with every successful checks item and every checks page. Give the exact subject revision, UTC evaluation time, `ready`, plain-language `blockers` and [action decisions](#action-decisions) in `actions`. Match the subject to the returned record or page target. Recompute against the full applicable set on each read, even when returning one page. Never use a partial list as proof of coverage.
 
 A superseded subject, unknown coverage, missing evidence, conflicts, failed safeguards and any missing, stale, pending or failed mandatory check block readiness. Return false with at least one permitted explanation. Use a generic blocker when details are restricted. Only return true for the current subject with complete evidence and no blockers. If evaluation fails, withhold clearance. Recheck after changes and before relying on an earlier decision.
 
@@ -1015,10 +1051,10 @@ installations rev@revisions build_part@build_parts program@programs? configurati
 knowledge rev@revisions title body
 sources rev@revisions title locator? file@assets? accessed_at:time? edition?
 observations rev@revisions subject@revisions reporter@actors description observed_at:time? conditions? sample@copies?
-claims rev@revisions subject@revisions statement basis:documented/assumed/reported/tested
+claims rev@revisions subject@revisions statement basis:documented/assumed/reported/tested electrical:json?
 evidence_links id subject@revisions evidence@revisions stance:supports/conflicts context? U(subject,evidence,stance)
 rules rev@revisions code description
-checks rev@revisions subject@revisions rule@rules method mandatory:flag
+checks rev@revisions subject@revisions rule@rules method mandatory:flag action? scope@revisions? mode?
 check_results rev@revisions check_rev@checks outcome:pending/passed/failed finding conditions? sample@copies?
 check_inputs id result@check_results input@revisions connection@connections? role U(result,input,role,connection)
 invalidations id result@check_results cause@revisions reason change@change_groups U(result,cause)
@@ -1027,6 +1063,7 @@ invalidations id result@check_results cause@revisions reason change@change_group
 - Pinbin controls rule definitions and mandatory checks. Every source has a locator or file. A rule revision identifies the exact rule version used. Each finding cites the exact subject, check, rule, relevant part, configuration and evidence revisions through its inputs. Require applicable evidence for a pass and known sample and conditions for a physical test to support it. Store unsupported findings as unresolved. Keep opposing evidence and prior results.
 - For a wire-specific input, require the connection to belong to the exact plan or build revision in `input`. When the connection is absent, the check depends on the entire input revision. Enforce unique `(result,input,role)` for these whole-revision rows separately.
 - Compare connections by stable key across revisions. Compare actual endpoint identities, contacts, instances and other relevant inputs, not revision-local row IDs. Invalidate affected checks when a link changes or disappears. Keep unrelated results applicable only when all their dependencies are demonstrably unchanged. If matching is uncertain, recheck the full affected scope. Preserve the original evidence links.
+- Require action, scope and mode together on each action-specific service check. Use the [electrical facts](#electrical-facts) format for structured claims. Index source membership across projects as well as check inputs.
 - Index inputs in reverse so a changed record locates affected findings. A relevant change, including new conflicting evidence, invalidates affected results in the same transaction. Derive “Needs rechecking” from invalidations. Keep the original outcome for history. A new review produces a new result. Recompute the required inputs from current records when accepting a finding. Do not rely solely on dependencies supplied by the agent. Missing mandatory coverage, conflicts, failures and stale results block readiness. No editable ready flag.
 
 #### Files, presentation and extensions

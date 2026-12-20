@@ -132,3 +132,47 @@ test('a private selection belongs only to one unchanged preview',()=>{
  assert.equal(fresh.download(current),null)
  assert.deepEqual(JSON.parse(preview({...current,selected:[],download:'copy3'}).bytes).files,[])
 })
+
+test('electrical facts survive claim creation and reading with strict units and windows',()=>{
+ const subject={id:'board',revision:'r1'}
+ const common={contacts:['in','out'],mode:'startup',conditions:'fixture A'}
+ const rating={...common,kind:'rating',role:'limit',unit:'mA',min:900,max:900,
+   window:'peak',duration_ms:20,group:'both'}
+ const path={...common,kind:'path',from:'in',to:'out',state:'closed',function:'switch'}
+ const connection={...common,kind:'connection',source:{id:'adapter',revision:'v1'},
+   line:'input',instance:1,port:'A',group:'both',usage:'concurrent'}
+ for(const electrical of [rating,path,connection]){
+   const fields={subject,statement:'Fictional example',basis:'documented',electrical}
+   assert(ajv.validate('contract#/$defs/Change',{action:'create',kind:'claims',local:'fact',fields}))
+   assert(ajv.validate('contract#/$defs/Record',{kind:'claims',target:{id:'fact',revision:'r1'},fields,archived:false}))
+ }
+ for(const bad of [{...rating,unit:'mV'},{...rating,duration_ms:undefined},
+   {...rating,window:'continuous'},{...path,state:'probably'},{...connection,instance:0},
+   {...connection,source:'adapter'},{...connection,usage:'ignore'}])
+   assert(!ajv.validate('contract#/$defs/ElectricalFact',bad))
+})
+
+test('fresh decisions require an exact scope and reasons for withheld actions',()=>{
+ const example=require('./examples.json').find(e=>e.operation==='get' && JSON.stringify(e).includes('"readiness"'))
+ const find=o=>o && typeof o==='object' && (o.readiness || Object.values(o).map(find).find(Boolean))
+ const r=find(example)
+ const validRead=x=>ajv.validate('contract#/$defs/Readiness',x)
+ assert(validRead(r))
+ assert.equal(r.ready,false)
+ const [trial,normal]=r.actions
+ assert.deepEqual([trial.action,trial.allowed,normal.action,normal.allowed],['first_test',true,'operate',false])
+ assert(!validRead({...r,actions:undefined}))
+ for(const bad of [{...trial,scope:undefined},{...trial,mode:''},{...normal,blockers:[]},
+    {...normal,allowed:true},{...trial,action:'power'}])
+   assert(!validRead({...r,actions:[bad]}))
+})
+
+test('a scoped service check cannot lose the action, setup or mode on read',()=>{
+ const fields={subject:{id:'build',revision:'r1'},rule:{id:'S12',revision:'r1'},
+   method:'Review the isolated setup.',mandatory:true,action:'first_test',
+   scope:{id:'test-plan',revision:'r3'},mode:'isolated'}
+ const read=fields=>ajv.validate('contract#/$defs/Record',
+   {kind:'checks',target:{id:'check',revision:'r1'},fields,archived:false})
+ assert(read(fields))
+ for(const key of ['action','scope','mode']) assert(!read({...fields,[key]:undefined}))
+})

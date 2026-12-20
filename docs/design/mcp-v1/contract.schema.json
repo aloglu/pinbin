@@ -3185,6 +3185,9 @@
                     "reported",
                     "tested"
                   ]
+                },
+                "electrical": {
+                  "$ref": "#/$defs/ElectricalFact"
                 }
               },
               "required": [
@@ -6294,6 +6297,9 @@
                     "reported",
                     "tested"
                   ]
+                },
+                "electrical": {
+                  "$ref": "#/$defs/ElectricalFact"
                 }
               },
               "required": [
@@ -6375,6 +6381,27 @@
                 },
                 "mandatory": {
                   "type": "boolean"
+                },
+                "action": {
+                  "enum": [
+                    "record",
+                    "inspect",
+                    "research",
+                    "assembly",
+                    "repair",
+                    "upload",
+                    "first_test",
+                    "operate",
+                    "charge",
+                    "unattended",
+                    "export_instructions"
+                  ]
+                },
+                "scope": {
+                  "$ref": "#/$defs/Revision"
+                },
+                "mode": {
+                  "$ref": "#/$defs/ID"
                 }
               },
               "required": [
@@ -6383,7 +6410,21 @@
                 "method",
                 "mandatory"
               ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "dependentRequired": {
+                "action": [
+                  "scope",
+                  "mode"
+                ],
+                "scope": [
+                  "action",
+                  "mode"
+                ],
+                "mode": [
+                  "action",
+                  "scope"
+                ]
+              }
             },
             "archived": {
               "type": "boolean"
@@ -7577,12 +7618,28 @@
               },
               "tool_schema": {
                 "type": "object",
-                "required": ["type", "properties", "required", "additionalProperties"],
+                "required": [
+                  "type",
+                  "properties",
+                  "required",
+                  "additionalProperties"
+                ],
                 "properties": {
-                  "type": {"const": "object"},
-                  "properties": {"type": "object"},
-                  "required": {"type": "array", "items": {"$ref": "#/$defs/ID"}},
-                  "additionalProperties": {"const": false}
+                  "type": {
+                    "const": "object"
+                  },
+                  "properties": {
+                    "type": "object"
+                  },
+                  "required": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ID"
+                    }
+                  },
+                  "additionalProperties": {
+                    "const": false
+                  }
                 }
               },
               "change_schema": {
@@ -11238,13 +11295,22 @@
           "items": {
             "$ref": "#/$defs/Text"
           }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActionDecision"
+          },
+          "minItems": 0,
+          "uniqueItems": true
         }
       },
       "required": [
         "subject",
         "evaluated_at",
         "ready",
-        "blockers"
+        "blockers",
+        "actions"
       ],
       "additionalProperties": false,
       "if": {
@@ -11453,6 +11519,471 @@
           "uncertain"
         ],
         "additionalProperties": false
+      }
+    },
+    "ElectricalFact": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "contacts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ID"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "mode": {
+              "$ref": "#/$defs/ID"
+            },
+            "conditions": {
+              "$ref": "#/$defs/Text"
+            },
+            "kind": {
+              "const": "rating"
+            },
+            "role": {
+              "enum": [
+                "supply",
+                "input",
+                "demand",
+                "limit",
+                "signal_high",
+                "signal_low",
+                "loss",
+                "efficiency",
+                "temperature",
+                "resistance"
+              ]
+            },
+            "unit": {
+              "enum": [
+                "mV",
+                "mA",
+                "mW",
+                "percent",
+                "degC",
+                "ohm"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "window": {
+              "enum": [
+                "continuous",
+                "peak"
+              ]
+            },
+            "duration_ms": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "group": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "contacts",
+            "mode",
+            "conditions",
+            "kind",
+            "role",
+            "unit",
+            "min",
+            "max",
+            "window"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "window": {
+                    "const": "peak"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "duration_ms"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "duration_ms"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "supply"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "mV"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "input"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "mV"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "demand"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "mA"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "limit"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "mA",
+                      "mW"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "signal_high"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "mV"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "signal_low"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "mV"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "loss"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "mW"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "efficiency"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "percent"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "temperature"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "degC"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "role": {
+                    "const": "resistance"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "ohm"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "contacts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ID"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "mode": {
+              "$ref": "#/$defs/ID"
+            },
+            "conditions": {
+              "$ref": "#/$defs/Text"
+            },
+            "kind": {
+              "const": "path"
+            },
+            "from": {
+              "$ref": "#/$defs/ID"
+            },
+            "to": {
+              "$ref": "#/$defs/ID"
+            },
+            "state": {
+              "enum": [
+                "open",
+                "closed",
+                "forward",
+                "unknown"
+              ]
+            },
+            "function": {
+              "enum": [
+                "conductor",
+                "switch",
+                "protection",
+                "conversion",
+                "return"
+              ]
+            }
+          },
+          "required": [
+            "contacts",
+            "mode",
+            "conditions",
+            "kind",
+            "from",
+            "to",
+            "state",
+            "function"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "contacts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ID"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "mode": {
+              "$ref": "#/$defs/ID"
+            },
+            "conditions": {
+              "$ref": "#/$defs/Text"
+            },
+            "kind": {
+              "const": "connection"
+            },
+            "line": {
+              "$ref": "#/$defs/ID"
+            },
+            "instance": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source": {
+              "$ref": "#/$defs/Revision"
+            },
+            "port": {
+              "$ref": "#/$defs/ID"
+            },
+            "group": {
+              "$ref": "#/$defs/ID"
+            },
+            "usage": {
+              "enum": [
+                "concurrent",
+                "exclusive",
+                "unknown"
+              ]
+            }
+          },
+          "required": [
+            "contacts",
+            "mode",
+            "conditions",
+            "kind",
+            "line",
+            "instance",
+            "source",
+            "port",
+            "group",
+            "usage"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ActionDecision": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "record",
+            "inspect",
+            "research",
+            "assembly",
+            "repair",
+            "upload",
+            "first_test",
+            "operate",
+            "charge",
+            "unattended",
+            "export_instructions"
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Revision"
+        },
+        "mode": {
+          "$ref": "#/$defs/ID"
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Text"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "action",
+        "scope",
+        "mode",
+        "allowed",
+        "blockers"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "allowed": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blockers": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "blockers": {
+            "minItems": 1
+          }
+        }
       }
     }
   }

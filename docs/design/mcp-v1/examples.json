@@ -644,6 +644,30 @@
               "ready": false,
               "blockers": [
                 "A required test is pending."
+              ],
+              "actions": [
+                {
+                  "action": "first_test",
+                  "scope": {
+                    "id": "isolated-test",
+                    "revision": "t1"
+                  },
+                  "mode": "isolated",
+                  "allowed": true,
+                  "blockers": []
+                },
+                {
+                  "action": "operate",
+                  "scope": {
+                    "id": "clock",
+                    "revision": "r2"
+                  },
+                  "mode": "normal",
+                  "allowed": false,
+                  "blockers": [
+                    "A required test is pending."
+                  ]
+                }
               ]
             }
           }

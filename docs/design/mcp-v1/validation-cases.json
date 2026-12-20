@@ -2291,7 +2291,8 @@
       "ready": true,
       "blockers": [
         "A required test is pending."
-      ]
+      ],
+      "actions": []
     },
     "valid": false
   },
@@ -2304,7 +2305,8 @@
       },
       "evaluated_at": "2026-12-19T10:00:00Z",
       "ready": false,
-      "blockers": []
+      "blockers": [],
+      "actions": []
     },
     "valid": false
   },
@@ -2317,7 +2319,8 @@
       },
       "evaluated_at": "2026-12-19T10:00:00Z",
       "ready": true,
-      "blockers": []
+      "blockers": [],
+      "actions": []
     },
     "valid": true
   },
@@ -2426,7 +2429,8 @@
         "ready": false,
         "blockers": [
           "A required test is pending."
-        ]
+        ],
+        "actions": []
       }
     },
     "valid": true

@@ -323,7 +323,7 @@
     },
     {
       "name": "get",
-      "description": "Read records. For voice include context and checks. For one list use one record, one include and limit. Continue with the returned revision and cursor. Read warnings on every page. Only a fresh checks read gives current readiness for its subject. Request shopping on an active plan for shared shortage groups.",
+      "description": "Read records. For voice include context and checks. For one list use one record, one include and limit. Continue with the returned revision and cursor. Read warnings on every page. Only a fresh checks read gives current readiness. Require an explicit allowed action for the exact scope and mode. Never infer permission from ready or missing blockers. Request shopping on an active plan for shared shortage groups.",
       "inputSchema": {
         "type": "object",
         "properties": {
