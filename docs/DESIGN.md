@@ -24,9 +24,27 @@ This file holds the current direction and the reference material behind it. [Cur
 
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
 
-### Visual directions (proposed, 22 December 2026)
+### Plain (proposed, 22 December 2026)
 
-**Owner's reaction, 22 December 2026: all three are "spectacularly bad".** The reason is not known yet. Do not refine them or start another round without references from the owner. None is approved. Each shows the same fictional records: finding a part, the HC-SR04 and Raspberry Pi Pico in detail, and the Parking helper plan with a Stop.
+[Demo](https://claude.ai/artifact/EeFbvj3Wb4TvoiTqjHPVHe). Not approved. The owner asked for something more utilitarian, with a coherent and consistent design language, and has no examples to share.
+
+Rules of the language:
+
+1. One row shows every record: part, pin, wire, step and check. Name on the left, value on the right.
+2. One place explains the selected thing: under the drawing. It has a fixed height, so nothing moves.
+3. One selection style: black and white swap.
+4. The interface has no colour. Colour belongs to parts, wires, **Stop** and **Check this**.
+5. Drawings are flat, with true shape and colour. No shine, shadows or imitation materials.
+6. One typeface, Atkinson Hyperlegible Next, because it separates 0 and O, and 1, l and I.
+7. Desktop shows list, drawing and rows together. A phone shows the list, then the drawing above the rows.
+
+**Trade-off.** Calm and fast, but plain. The drawings carry all the character.
+
+**Open question.** Does this language feel right, and is anything too bare or too dense?
+
+### Rejected visual directions (22 December 2026)
+
+**Owner's reaction, 22 December 2026: all three are "spectacularly bad".** The owner's reason: too much skeuomorphism. Do not refine them. None is approved. Each shows the same fictional records: finding a part, the HC-SR04 and Raspberry Pi Pico in detail, and the Parking helper plan with a Stop.
 
 | Direction | Idea | Main trade-off |
 | --- | --- | --- |
@@ -35,8 +53,6 @@ This file holds the current direction and the reference material behind it. [Cur
 | [Index](https://claude.ai/artifact/WCGL1iwaF84CRfSJvP1Fbk) | One alphabetical book of parts, projects and words | It reads well and grows well, but feels least like a workshop |
 
 **Agent's review after the reaction.** The recommendation for Cabinet is withdrawn. Each direction puts a costume (steel cabinet, repair mat, phone book) on the same content. The metaphor takes space and attention from the task.
-
-**Open question.** Which apps, sites or objects does the owner like to look at and use?
 
 **Source.** [directions](design/demos/directions/). Edit `src/`, then run `node build.mjs` and `node --test geometry.test.mjs`. The test checks wire ends, pin positions and step order. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. Only the count can be edited in the demos.
 

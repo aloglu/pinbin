@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pinbin Plain</title>
+<meta name="claude:search" content="Interactive design demo of a plain, utilitarian electronics workshop app. A parts list, a flat drawing and one set of rows stay side by side. Tap a pin, wire, step or check to read about it under the drawing. Black and white, with colour only for wires, parts and warnings. Sample records only.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151515);--ink:light-dark(#161616,#f0f0ee);--sub:light-dark(#575757,#b0b0ad);--line:light-dark(#d6d6d4,#3a3a39);--view:light-dark(#efefed,#242423);--floor:var(--view);--focus:light-dark(#0050d8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer;touch-action:manipulation}h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+#app{display:grid;grid-template-columns:304px minmax(0,1fr) 372px;height:100vh;height:100dvh}
+#list,#rows{display:flex;flex-direction:column;min-height:0}#list{border-right:1px solid var(--line)}#rows{border-left:1px solid var(--line)}#main{display:flex;flex-direction:column;min-height:0}
+.sc{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+/* One row, used for everything */
+.r{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:5px 16px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;line-height:1.25}
+.r .n{flex:1}.r .v{color:var(--sub);text-align:right;flex:none;max-width:62%}.r .l{width:44px;height:32px;flex:none;display:grid;place-items:center}.r .l.num{width:24px;height:auto;font-weight:700;justify-items:start}.r .l i{width:24px;height:8px;border:1px solid light-dark(#0005,#fff8)}
+@media(hover:hover){a.r:not([aria-current=true]):hover,button.r:not([aria-pressed=true]):hover{background:var(--view)}}.r[aria-current=true],.r[aria-pressed=true]{background:var(--ink);color:var(--bg)}.r[aria-current=true] .v,.r[aria-pressed=true] .v{color:inherit}.r[aria-current=true] .l:not(.num){background:light-dark(#efefed,#242423)}
+.r[aria-current=true],.r[aria-pressed=true]{--focus:light-dark(#8ab4ff,#0050d8)}
+.g{display:flex;justify-content:space-between;padding:14px 16px 5px;font-weight:700;border-bottom:1px solid var(--ink);background:var(--bg);font-size:16px;line-height:1.25;position:sticky;top:0;z-index:1}.g span{font-weight:400}
+.p{padding:14px 16px;border-bottom:1px solid var(--line)}
+/* One label for results */
+.s{display:inline-block;padding:2px 8px;font-weight:700;line-height:1.3;white-space:nowrap;font-size:15px}.s.stop{background:#c8101c;color:#fff}.s.check{background:#ffcc1f;color:#161616}.s.none{box-shadow:inset 0 0 0 1px currentColor;font-weight:400}
+.hd{padding:6px 16px 6px 20px;display:flex;align-items:center;gap:12px;min-height:68px;border-bottom:1px solid var(--ink);flex:none}.hd h1{font-size:24px;line-height:1.15;font-weight:700}.hd p{color:var(--sub);line-height:1.25}#back{color:inherit}.hd div{flex:1}
+#back{display:none}
+.find{display:flex;align-items:center;gap:10px;height:68px;padding:0 6px 0 16px;border-bottom:1px solid var(--ink);flex:none}.find:focus-within{outline:3px solid var(--focus);outline-offset:-3px}.find b{font-size:18px}.find input{flex:1;height:48px;border:0;background:none;outline:0;padding:0}.find input::placeholder{color:var(--sub);opacity:1}.find input::-webkit-search-cancel-button{display:none}
+.sq{width:48px;height:48px;display:grid;place-items:center;flex:none}.sq:disabled{opacity:.25;cursor:default}.sq svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
+#view{position:relative;flex:1;min-height:0;background:var(--view);overflow:hidden}#view>svg{position:absolute;inset:0;width:100%;height:100%}#view .sq{position:absolute;right:0;top:0;background:var(--bg);border:1px solid var(--ink)}
+/* One place for the explanation */
+#read{flex:none;height:204px;overflow:auto;border-top:1px solid var(--ink);padding:14px 20px;display:flex;gap:8px}#read .tx{flex:1;max-width:64ch}#read h2{font-size:18px;line-height:1.25;font-weight:700;margin-bottom:4px}#read .s{margin-right:6px}#read h2{line-height:1.5!important}.wn{min-height:44px;flex:none;display:flex;align-items:center}.tabs.one{align-items:center;padding:0 16px;font-size:16px}#read p+p{margin-top:6px}#read small{font-size:15px;color:var(--sub)}#read nav{display:flex;margin:-8px -14px 0 0;flex:none}
+.b{min-height:44px;padding:0 16px;border:1px solid var(--ink);font-weight:600;margin:10px 8px 0 0}.b.k{background:var(--ink);color:var(--bg)}
+a.t,.src a{color:inherit;text-underline-offset:3px}.w{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.tabs{display:flex;flex:none;border-bottom:1px solid var(--ink)}.tabs{height:68px}.tabs button{flex:1;text-align:center}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600;--focus:light-dark(#8ab4ff,#0050d8)}
+.ct{display:flex;align-items:center;margin:-5px -16px -5px 0}.ct output{min-width:32px;text-align:center;font-weight:700;color:var(--ink)}
+select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radius:0}select{text-align:right;max-width:100%;cursor:pointer}.note{flex:1;width:100%}.note::placeholder{color:var(--sub);opacity:1}
+#toast{position:fixed;left:50%;bottom:16px;translate:-50% 0;background:var(--ink);color:var(--bg);display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;min-height:50px;width:max-content;max-width:calc(100vw - 32px);z-index:9;--focus:light-dark(#8ab4ff,#0050d8)}#toast button{min-height:44px;padding:0 12px;font-weight:700;text-decoration:underline}#toast span{padding-block:8px}
+/* Flat drawings: true shape and colour, no light or shadow */
+.art{display:block}.art text{font-family:inherit}.silk{pointer-events:none}.sh,.sh2,.gl,.art [stroke-opacity],.art [fill="#fff"][opacity],.art [stroke="#fff"][opacity]{display:none}.art .ol{stroke:light-dark(#000a,#fff6);stroke-width:1px;vector-effect:non-scaling-stroke}.dim{opacity:.13}.half{opacity:.7}.halo{display:none}
+.hit{fill:none;stroke:#000;opacity:0;stroke-width:5;pointer-events:stroke}.wire,.oct,.pin{cursor:pointer}.l .art{width:100%;height:100%}
+.pin path{fill:none;stroke:var(--ink);stroke-width:1}.pin circle{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}.pin text{fill:var(--ink);font-size:14px}.pin .bx{fill:var(--view)}.pin .hz{fill:#000;opacity:0}.pin.on .bx,.pin.on circle{fill:var(--ink)}.pin.on text{fill:var(--bg);font-weight:700}
+.wire path[stroke="#000"]:not(.hit){stroke:light-dark(#000,#a3a3a0)}
+.none0{padding:16px}
+@media(max-width:1180px) and (min-width:900px){.hd{height:68px;padding-block:2px}.hd h1{font-size:21px}.hd p{font-size:15px;line-height:1.15}#app{grid-template-columns:260px minmax(0,1fr) 312px}}
+@media(max-width:899px){#app{display:flex;flex-direction:column}#list{flex:1;border:0}#app.item #list,#app:not(.item) #main,#app:not(.item) #rows{display:none}#rows{flex:1;border:0;border-top:1px solid var(--ink)}#main{flex:none}#back{display:grid;margin:-4px 0 -4px -10px}
+.hd{min-height:56px;padding:8px 16px 8px;gap:4px;align-items:center}.hd h1{font-size:20px}.hd p{font-size:15px;line-height:1.25}#view{flex:none;height:clamp(200px,33dvh,420px)}#read{height:172px;padding:10px 16px}#read nav{margin-top:-6px}#read h2{font-size:17px}.b{margin-top:8px}.find{height:56px}.tabs{height:48px}}
+@media(max-width:899px) and (max-height:640px){#app.item{height:auto;display:block}#rows .sc{overflow:visible}#view{height:260px}}
+</style></head><body>
+<div id="app"><nav id="list" aria-label="Everything"><label class="find"><b>Pinbin</b><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-left:8px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="find" type="search" placeholder="Find" aria-label="Find a part or project" autocomplete="off"><button class="sq" id="clr" aria-label="Clear" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label><div class="sc" id="ls"></div></nav>
+<main id="main"><header class="hd" id="hd"></header><div id="view"></div><section id="read" aria-live="polite"></section></main><section id="rows" aria-label="Details"></section></div>
+<div id="toast" role="status" hidden></div>
+<script>
+/*SHARED*/
+const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };
+document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<linearGradient id="gloss"><stop stop-opacity="0"/></linearGradient><pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
+// kind and key of the thing that is selected. Its text shows under the drawing.
+const ST = { fix: false, near: false, sel: null, tab: {}, word: null }; let Q = '', at = '', view = [];
+const small = () => innerWidth < 900;
+const route = () => { const [k, ...r] = location.hash.slice(1).split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PROJECTS[id] ? [k, id] : null; };
+const I = { l: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>', r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>', p: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', m: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>' };
+const lab = k => `<span class="s ${k}">${{ stop: 'Stop', check: 'Check this', none: 'No problem found' }[k]}</span>`;
+const txt = t => words(t).replace(/class="word"/g, 'class="w"');
+const CROP = { cer: [0, 0, 7.4, 7.6], ely: [0, 0, 11, 13.2], npn: [0, 0, 5.4, 6], ldr: [0, 0, 6, 6.2], diode: [7, -.4, 10, 3.8], sonar: [0, 0, 45, 20.5], pir: [0, -.3, 32, 24.8], dht: [0, 0, 15.5, 24.5] }; for (const k in P) { if (/^r\d/.test(k)) CROP[k] = [5, -.3, 10, 3.4]; if (/^led/.test(k)) CROP[k] = [0, 0, 6.2, 6.4]; }
+const pic = id => CROP[id] ? `<span class="l"><svg class="art" viewBox="${CROP[id].join(' ')}" aria-hidden="true">${draw(id)}</svg></span>` : `<span class="l">${svgOf(id, .6)}</span>`, eq = (k, i) => ST.sel && ST.sel[0] == k && ST.sel[1] == i;
+const row = (k, i, lead, name, val = '') => `<li><button class="r" data-k="${k}" data-i="${i}" aria-pressed="${eq(k, i)}">${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</button></li>`;
+const link = (h, lead, name, val) => `<li><a class="r" href="#${h}" ${at == h ? 'aria-current="true"' : ''}>${lead}<span class="n">${name}</span><span class="v">${val}</span></a></li>`;
+const num = n => `<span class="l num">${n}</span>`;
+// What a part or project offers. Each entry: kind, key, lead, name, value, explanation
+const srcLine = p => sources(p).length ? sources(p).map(s => `<a class="t" href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>. ${s[2]}.`).join('<br>') : 'No source saved. Treat this as a general note.';
+function warns(kind, id) { // The results that stay in view
+  if (kind == 'part') { const p = P[id]; return p.check ? [['check', p.check[0], p.check[1], srcLine(p)]] : p.un ? [['check', 'Not checked yet', p.care, srcLine(p)]] : []; }
+  if (id != 'parking') return [];
+  return [ST.fix ? ['check', 'Fix is not saved yet', 'Two resistors lower the 5 V Echo signal to about 3.3 V. This is a calculation, not a measurement.', '', '<button class="b k" id="copy">Copy request</button><button class="b" data-fix="">Saved plan</button>'] : ['stop', STOP.title, STOP.body, '', '<button class="b k" data-fix="1">Show the fix</button>']];
+}
+function read(kind, id) {
+  if (ST.word) return [`<h2>${ST.word}</h2><p>${WORDS[ST.word]}</p>`];
+  const [k, i] = ST.sel || [], p = P[id], part = kind == 'part'; const step = (n, a) => [a, n];
+  if (k == 'top') { const t = warns(kind, id)[i]; return [`<h2>${lab(t[0])} ${t[1]}</h2><p>${txt(t[2])}</p>${t[3] ? `<p><small>${t[3]}</small></p>` : ''}${t[4] || ''}`]; }
+  if (k == 'care') return [`<h2>Take care</h2><p>${txt(p.care)}</p><p><small>${srcLine(p)}</small></p>`];
+  if (k == 'fact') { const f = p.facts[i]; return [`<h2>${f[0]}: ${f[1]}</h2><p><small>${srcLine(p)}</small></p>`, p.facts.length]; }
+  if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}, pin ${n.n}</h2><p>${n.role}. ${txt(n.say)}</p>`, PINS[id].length]; }
+  if (k == 'step') { const s = steps(ST.fix)[i]; return [`<h2>${s[3] ? lab('stop') + ' ' : ''}${+i + 1}. ${s[0]}</h2><p>${s[1]}</p>`, steps(ST.fix).length]; }
+  if (k == 'wire') { const w = wires(ST.fix)[i]; return [`<h2>${w.stop ? lab('stop') + ' ' : ''}${w.t}</h2><p>${w.A[0].toUpperCase() + w.A.slice(1)} to ${w.B}.</p><p>${w.why}</p>`, wires(ST.fix).length]; }
+  if (k == 'chk') { const c = checks(ST.fix)[i]; return [`<h2>${lab(c[0])} ${c[1]}</h2><p>${c[2]}</p>`, checks(ST.fix).length]; }
+  return part ? [`<p>${txt(p.what)}</p>`] : [`<p>${PROJECTS[id].saved}</p>`];
+}
+const tabsOf = (kind, id) => kind == 'part' ? ['Details', ...(PINS[id] ? [id.startsWith('led') ? 'Legs' : 'Pins'] : [])] : id == 'parking' ? ['Steps', 'Wires', 'Parts', 'Checks'] : ['Parts'];
+const needs = pr => { const m = new Map(pr.needs); if (pr.id == 'parking' && ST.fix) pr.fixNeeds.forEach(([k, n]) => m.set(k, n)); return [...m]; };
+function body(kind, id, tab) {
+  const p = P[id];
+  if (tab == 'Steps') return `<ul>${steps(ST.fix).map((s, i) => row('step', i, num(i + 1), s[0], s[3] ? lab('stop') : '')).join('')}</ul>`;
+  if (tab == 'Wires') return `<ul>${wires(ST.fix).map((w, i) => row('wire', i, `<span class="l num"><i style="background:${w.c}"></i></span>`, w.t, w.stop ? lab('stop') : w.b.startsWith('S.') ? '' : ends(w))).join('')}</ul>`;
+  if (tab == 'Checks') return `<ul>${checks(ST.fix).map((c, i) => row('chk', i, '', c[1], lab(c[0]))).join('')}</ul>`;
+  if (tab == 'Parts') return `<ul>${needs(PROJECTS[id]).map(([k, n]) => link('part-' + k, pic(k), P[k].name, `${n} from ${P[k].bin}`)).join('')}</ul>`;
+  if (tab != 'Details') return `<ul>${PINS[id].map((n, i) => row('pin', i, num(n.n), n.name, n.role)).join('')}</ul>`;
+  return `<p class="p">${txt(p.what)}</p><ul><li class="r"><span class="n">Owned</span><span class="v ct"><button class="sq" data-c="-1" aria-label="One less">${I.m}</button><output>${p.own}</output><button class="sq" data-c="1" aria-label="One more">${I.p}</button></span></li><li class="r"><span class="n">Free</span><span class="v">${free(p)}</span></li>${Object.entries(p.use).map(([k, n]) => link('project-' + k, '', `<u>${PROJECTS[k].name}</u>`, `uses ${n}`)).join('')}<li class="r"><label class="n" for="mv">Drawer</label><span class="v"><select id="mv">${DRAWERS.map(d => `<option value="${d[0]}" ${d[0] == p.bin ? 'selected' : ''}>${d[0]} ${d[1]}</option>`).join('')}</select></span></li>${(p.facts || []).map((f, i) => row('fact', i, '', f[0], f[1])).join('')}${p.un ? '' : row('care', 0, '', 'Take care', '')}<li class="r"><input class="note" id="note" aria-label="Note" placeholder="Add a note" value="${esc(p.note || '')}" autocomplete="off"></li></ul>`;
+}
+const ends = w => (w.a.startsWith('S.') ? w.a.slice(2) : show(w.a)) + ' to ' + show(w.b), show = h => /^[tb][np]/.test(h) ? (h[1] == 'n' ? '−' : '+') + ' line ' + h.slice(2) : h;
+function list() {
+  const w = Q.toLowerCase().trim(), hp = Object.values(PROJECTS).filter(p => p.name.toLowerCase().includes(w)), h = w ? hits(Q) : Object.values(P);
+  const out = (hp.length ? `<h2 class="g">Projects</h2><ul>${hp.map(p => link('project-' + p.id, '', p.name, p.id == 'parking' && !ST.fix ? lab('stop') : p.state)).join('')}</ul>` : '') + DRAWERS.map(d => { const ps = h.filter(p => p.bin == d[0]); return ps.length ? `<h2 class="g">${d[1]}<span>${d[0]}</span></h2><ul>${ps.map(p => link('part-' + p.id, pic(p.id), p.name, `${free(p)} free`)).join('')}</ul>` : ''; }).join('');
+  $('#ls').innerHTML = out || `<p class="none0">Nothing matches “${esc(Q)}”.</p>`;
+}
+// The part drawing with its pin names. Small views show only the chosen name.
+function figure(id) {
+  const el = $('#view'), W = el.clientWidth, H = el.clientHeight, [w, h] = ART[id], ps = PINS[id] || [], side = ps[0]?.side == 'l', bot = ps[0]?.side == 'b', sel = ST.sel?.[0] == 'pin' ? +ST.sel[1] : -1;
+  const mx = side ? 104 : 24, mb = bot ? 62 : 20, mt = 18, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, 15), x0 = (W - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !side || pitch >= 16;
+  const gap = Math.max(58, Math.min(96, pitch * 2)), mid = ps.reduce((a, p) => a + p.x, 0) / (ps.length || 1), by = y0 + Math.max(0, ...ps.map(p => p.y)) * s + 26;
+  const pins = ps.map((p, i) => { const x = x0 + p.x * s, y = y0 + p.y * s, on = i == sel, tw = p.name.length * 8.4 + 14; let line, bx, tx, hz;
+    if (bot) { const cx = x0 + mid * s + (i - (ps.length - 1) / 2) * Math.max(gap, tw + 6), ww = Math.max(gap - 8, tw); line = `M${x} ${y}V${by - 14}L${cx} ${by - 2}V${by}`; bx = [cx - ww / 2, by, ww, 30]; tx = [cx, by + 20, 'middle']; hz = [cx - gap / 2, y - 8, gap, by + 40 - y]; }
+    else { const l = p.side == 'l', e = l ? x0 - 14 : x0 + w * s + 14; line = `M${x} ${y}H${e}`; bx = [l ? e - tw : e, y - Math.min(13, pitch / 2 - 1), tw, Math.min(26, pitch - 2)]; if (!all) bx = [l ? e - tw : e, y - 13, tw, 26]; tx = [l ? e - 7 : e + 7, y + 5, l ? 'end' : 'start']; hz = [l ? 0 : W / 2, y - pitch / 2, W / 2, pitch]; }
+    return [on, `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}">${all || on ? `<path d="${line}"/><rect class="bx" x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}"/><text x="${tx[0]}" y="${tx[1]}" text-anchor="${tx[2]}">${p.name}</text>` : ''}${on || bot ? `<circle cx="${x}" cy="${y}" r="${Math.max(4, s * .7)}"/>` : ''}<rect class="hz" x="${hz[0]}" y="${hz[1]}" width="${hz[2]}" height="${hz[3]}"/></g>`]; }).sort((a, b) => a[0] - b[0]).map(p => p[1]).join('');
+  el.innerHTML = `<svg class="art" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P[id].name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(id)}</g>${pins}</svg>`;
+}
+function scene() {
+  const [k, i] = ST.sel || [], w = k == 'wire' ? wires(ST.fix)[i] : null, on = w ? [w.id] : k == 'step' ? steps(ST.fix)[i][2] : []; let box = BOX;
+  if (ST.near) { const pts = on.flatMap(id => { const x = wires(ST.fix).find(w => w.id == id); return x ? [contact(x.a), contact(x.b)] : seats(ST.fix).filter(s => s[0] == id).map(s => hole(s[1])); }); if (!pts.length) pts.push(contact('S.Vcc'), hole('j23')); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), S = Math.max(40, Math.max(...xs) - Math.min(...xs) + 14, Math.max(...ys) - Math.min(...ys) + 14); box = [(Math.max(...xs) + Math.min(...xs) - S) / 2, (Math.max(...ys) + Math.min(...ys) - S) / 2, S, S]; }
+  $('#view').innerHTML = `<svg class="art" viewBox="${box.map(n2).join(' ')}" role="img" aria-label="Wiring of the Parking helper">${sceneArt(ST.fix, on, w?.id).replace(/tabindex="0" role="button"/g, '')}</svg><button class="sq" id="near" aria-pressed="${ST.near}" aria-label="${ST.near ? 'Show all' : 'Look closer'}">${ST.near ? I.m : I.p}</button>`;
+}
+const group = id => { const ps = PROJECTS[id].needs.map(n => n[0]); let x = 0, m = Math.max(...ps.map(k => ART[k][1])); const s = ps.map(k => { const t = `<g transform="translate(${x} ${(m - ART[k][1]) / 2})">${draw(k)}</g>`; x += ART[k][0] + 8; return t; }).join(''); $('#view').innerHTML = `<svg class="art" viewBox="-8 -8 ${x + 8} ${m + 16}" role="img" aria-label="Parts of ${PROJECTS[id].name}">${s}</svg>`; };
+function paint() {
+  const r = route(), item = !!r, [kind, id] = r || ['project', 'parking'], now = kind + '-' + id, fresh = now != at; at = small() && !item ? '' : now; $('#app').classList.toggle('item', item);
+  if (fresh) { ST.word = null; ST.sel = warns(kind, id).length ? ['top', 0] : kind == 'part' ? ['care', 0] : null; }
+  const a = document.activeElement, key = a?.dataset?.k && a.closest('#rows,#hd') ? `${a.matches('.wn') ? '.wn' : '.r'}[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.c ? `[data-c="${a.dataset.c}"]` : a?.dataset?.fix !== undefined ? '[data-fix]' : a?.closest?.('#ls') && a.hash ? `#ls [href="${a.hash}"]` : '';
+  const y = $('#ls').scrollTop; list(); $('#ls').scrollTop = y;
+  if (small() && !item) return;
+  const it = kind == 'part' ? P[id] : PROJECTS[id], tabs = tabsOf(kind, id), tab = tabs.includes(ST.tab[now]) ? ST.tab[now] : tabs[0];
+  $('#hd').innerHTML = `<a class="sq" id="back" href="#list" aria-label="Back to the list">${I.l}</a><div><h1>${it.name}</h1><p>${kind == 'part' ? [it.model, 'Drawer ' + it.bin].filter(Boolean).join(', ') : it.goal}</p></div>${warns(kind, id).map((t, i) => `<button class="wn" data-k="top" data-i="${i}" aria-label="${lab(t[0]).replace(/<[^>]+>/g, '')}: ${t[1]}">${lab(t[0])}</button>`).join('')}`;
+  const [html, n] = read(kind, id), i = +ST.sel?.[1]; $('#read').innerHTML = `<div class="tx">${html.replace(/(pin|hole) (\d)/g, '$1\u00a0$2')}</div>${n && !ST.word ? `<nav><button class="sq" data-nav="-1" aria-label="Previous" ${i ? '' : 'disabled'}>${I.l}</button><button class="sq" data-nav="1" aria-label="Next" ${i < n - 1 ? '' : 'disabled'}>${I.r}</button></nav>` : ''}`; $('#read').scrollTop = 0;
+  const sy = fresh ? 0 : $('#rows .sc')?.dataset.t == tab ? $('#rows .sc').scrollTop : 0;
+  $('#rows').innerHTML = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(kind, id, tab)}</div>`;
+  const sc = $('#rows .sc'); sc.scrollTop = sy; const s = $('[aria-pressed=true].r', sc); if (s) { const b = s.getBoundingClientRect(), c = sc.getBoundingClientRect(); if (b.top < c.top) sc.scrollTop -= c.top - b.top; else if (b.bottom > c.bottom) sc.scrollTop += b.bottom - c.bottom; }
+  if (kind == 'part') figure(id); else if (id == 'parking') scene(); else group(id);
+  if (fresh) { const c = $('#ls [aria-current]'), l = $('#ls'); if (c) { const b = c.getBoundingClientRect(), d = l.getBoundingClientRect(); if (b.top < d.top + 36 || b.bottom > d.bottom) l.scrollTop += b.top - d.top - d.height / 3; } }
+  if (key && document.activeElement !== a) $(key)?.focus({ preventScroll: true });
+}
+const TAB = { pin: 1, step: 'Steps', wire: 'Wires', chk: 'Checks' };
+const pick = (k, i) => { const [kind, id] = route() || ['project', 'parking'], t = TAB[k]; ST.word = null; ST.sel = [k, +i]; if (t) ST.tab[kind + '-' + id] = t == 1 ? tabsOf(kind, id)[1] : t; paint(); };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-k],[data-w],[data-tab],[data-nav],[data-word],[data-fix],[data-c],#near,#copy,#clr'); if (!b) return; const d = b.dataset, [kind, id] = route() || ['project', 'parking'];
+  if (d.k) pick(d.k, d.i); else if (d.w) pick('wire', wires(ST.fix).findIndex(w => w.id == d.w));
+  else if (d.nav) pick(ST.sel[0], +ST.sel[1] + +d.nav);
+  else if (d.tab) { ST.tab[kind + '-' + id] = d.tab; paint(); } else if (d.word) { ST.word = d.word; paint(); }
+  else if (d.fix !== undefined) { ST.fix = !!d.fix; ST.sel = ['top', 0]; paint(); } else if (d.c) changeCount(P[id], +d.c, paint);
+  else if (b.id == 'near') { ST.near = !ST.near; paint(); } else if (b.id == 'clr') { $('#find').value = Q = ''; b.hidden = true; list(); $('#find').focus(); }
+  else if (b.id == 'copy') { try { await navigator.clipboard.writeText(STOP.ask); toast('Copied. Paste it to your agent.'); } catch { toast(STOP.ask); } }
+});
+document.addEventListener('change', e => { const p = P[route()?.[1]]; if (!p) return; const f = e.target.id == 'mv' ? 'bin' : e.target.id == 'note' ? 'note' : ''; if (!f) return; const o = p[f]; p[f] = e.target.value.trim(); paint(); toast(f == 'bin' ? `Moved to drawer ${p.bin}.` : 'Note saved.', () => { p[f] = o; paint(); }); });
+$('#find').oninput = e => { Q = e.target.value; $('#clr').hidden = !Q; list(); $('#ls').scrollTop = 0; };
+addEventListener('keydown', e => { const t = e.target; if (t.id == 'find') { if (e.key == 'Enter' && Q) $('#ls a')?.click(); if (e.key == 'Escape') $('#clr').click(); if (e.key == 'ArrowDown') { e.preventDefault(); $('#ls a')?.focus(); } return; } if (/INPUT|SELECT/.test(t.tagName)) return; if (e.key == '/') { e.preventDefault(); if (small()) location.hash = '#list'; $('#find').focus(); }
+  if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) { e.preventDefault(); const a = $$('a.r,button.r', t.closest('#ls,#rows')), n = a[a.indexOf(t) + (e.key == 'ArrowDown' ? 1 : -1)]; if (n) { n.focus(); if (n.dataset.k) n.click(); } } });
+let back = 0; addEventListener('hashchange', () => { $('#toast').hidden = true; if (small() && route()) back = $('#ls').scrollTop || back; const from = at; paint(); if (small()) { if (!route()) { $('#ls').scrollTop = back; $(`#ls [href="#${from}"]`)?.focus({ preventScroll: true }); } scrollTo(0, 0); } });
+let z; addEventListener('resize', () => { clearTimeout(z); z = setTimeout(paint, 80); }); document.fonts?.ready.then(paint); paint();
+</script></body></html>
