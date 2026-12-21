@@ -26,7 +26,7 @@ This file holds the current direction and the reference material behind it. [Cur
 
 ### Visual directions (proposed, 22 December 2026)
 
-Three demos wait for the owner's choice. None is approved. Each shows the same fictional records: finding a part, the HC-SR04 and Raspberry Pi Pico in detail, and the Parking helper plan with a Stop.
+**Owner's reaction, 22 December 2026: all three are "spectacularly bad".** The reason is not known yet. Do not refine them or start another round without references from the owner. None is approved. Each shows the same fictional records: finding a part, the HC-SR04 and Raspberry Pi Pico in detail, and the Parking helper plan with a Stop.
 
 | Direction | Idea | Main trade-off |
 | --- | --- | --- |
@@ -34,9 +34,9 @@ Three demos wait for the owner's choice. None is approved. Each shows the same f
 | [Mat](https://claude.ai/artifact/JVAUmSg9GsCrNNobEqVz4F) | Everything lies on one mat at one scale. Navigation is zoom | Weak for long lists and text. A canvas costs the most to build and to make accessible |
 | [Index](https://claude.ai/artifact/WCGL1iwaF84CRfSJvP1Fbk) | One alphabetical book of parts, projects and words | It reads well and grows well, but feels least like a workshop |
 
-**Recommendation.** Cabinet, with the split phone view from Mat (wiring above, steps below).
+**Agent's review after the reaction.** The recommendation for Cabinet is withdrawn. Each direction puts a costume (steel cabinet, repair mat, phone book) on the same content. The metaphor takes space and attention from the task.
 
-**Open question.** When the owner needs a part, do they first think of where it is, what it looks like, or what it is called?
+**Open question.** Which apps, sites or objects does the owner like to look at and use?
 
 **Source.** [directions](design/demos/directions/). Edit `src/`, then run `node build.mjs` and `node --test geometry.test.mjs`. The test checks wire ends, pin positions and step order. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. Only the count can be edited in the demos.
 
