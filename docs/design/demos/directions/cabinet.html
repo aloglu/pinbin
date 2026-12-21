@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pinbin Cabinet</title>
+<meta name="claude:search" content="Interactive design demo of an electronics workshop app shown as a green steel drawer cabinet. Open a drawer to see the parts inside, look at one part with its pins, or take a project tray from the worktop to see its wiring, steps and a warning. Sample records only.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}body{margin:0;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}ol,ul{list-style:none}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}g:focus{outline:none}
+.ic{width:22px;height:22px;flex:none;display:block}
+.art{display:block;overflow:visible}.art text{font-family:inherit}.silk{pointer-events:none;user-select:none}
+.sh{fill:#000;opacity:.2}.sh2{fill:none;stroke:#000;stroke-width:1.5;opacity:.18;stroke-linecap:round}
+.dim{opacity:.16}.half{opacity:.75}
+.halo{fill:none;stroke:none;stroke-width:4;stroke-linecap:round}.hit{fill:none;stroke:#000;stroke-opacity:0;stroke-width:5;pointer-events:stroke}
+.wire,.pin,.oct{cursor:pointer}.wire.sel .halo,.wire:focus-visible .halo{stroke:var(--focus);opacity:.9}
+.pin text{font-size:14px;font-weight:600;pointer-events:none}.pin .pr{font-size:13px;font-weight:400}.pin .pd{font-size:12px;font-weight:400;opacity:.8}
+.pin .pl{fill:none;stroke:var(--lead);stroke-width:1.6}.pin .pc{fill:none;stroke:var(--lead);stroke-width:2}
+.pin rect{fill:var(--c);stroke:var(--cs,transparent);stroke-width:1.5}.pin text{fill:var(--t)}
+.gnd{--c:#1d2022;--t:#fff;--cs:#fff5}.pow{--c:#c3271f;--t:#fff}.sig{--c:#fff;--t:#16191b;--cs:#1d2022}.oth{--c:#d9dcdc;--t:#16191b}.hot{--c:#ffc61a;--t:#16191b;--cs:#1d2022}
+.pin.on rect,.pin:focus-visible rect{stroke:var(--focus);stroke-width:4}
+.word{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-style:dotted}
+.count{display:inline-flex;align-items:center}.count button{width:48px;height:48px;display:grid;place-items:center}.count output{min-width:84px;text-align:center}
+#toast{position:fixed;z-index:50;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;background:#15181a;color:#fff;padding:4px 8px 4px 18px;border-radius:8px;display:flex;align-items:center;gap:14px;min-height:52px;max-width:calc(100vw - 32px);width:max-content;box-shadow:0 6px 24px #0006}
+#toast button{min-height:44px;padding:0 14px;font-weight:700;text-decoration:underline}
+#def{position:fixed;z-index:40;border:0;margin:0;padding:18px 20px;width:min(340px,calc(100vw - 32px));border-radius:8px;background:#fff;color:#15181a;box-shadow:0 10px 40px #0007;font-size:16px;line-height:1.45}#def h3{font-size:19px;margin-bottom:4px;padding-right:44px}#def button{position:absolute;right:4px;top:4px;width:44px;height:44px;display:grid;place-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.wbox{position:relative}.wscroll{overflow:auto;overscroll-behavior:contain}.wbox .scene{width:100%;height:auto}.wbox.big .scene{width:210%}.wbox.big .wscroll{max-height:min(74vh,760px)}
+.zoom{position:absolute;left:10px;top:10px;width:48px;height:48px;display:grid;place-items:center;border-radius:6px;background:#fff;color:#15181a;border:1.5px solid #15181a}
+.res{display:inline-flex;align-items:center;gap:7px;font-weight:700}
+.wline{display:flex;gap:12px;align-items:center;min-height:60px}.wline i{width:10px;align-self:stretch;min-height:36px;border-radius:5px;flex:none;box-shadow:inset 0 0 0 1px #0004}.wline p{flex:1}.wline button{width:44px;height:44px;display:grid;place-items:center;flex:none}
+.tag{display:inline-block;background:var(--c);color:var(--t);border:1.5px solid var(--cs,transparent);border-radius:4px;padding:3px 9px;flex:none}
+.pdet{display:flex;gap:12px;align-items:flex-start}
+.wline .num{font-size:22px;min-width:26px;text-align:center}.wline .nx svg{transform:scaleX(-1)}.wline button:disabled{opacity:.25}
+
+:root{color-scheme:light dark;--cab:light-dark(#7d9d8a,#22352b);--face:light-dark(#93b19f,#2f483b);--hi:light-dark(#b4cbbd,#44614f);--lo:light-dark(#5d7a69,#14211a);--ink:light-dark(#10201a,#eaf2ec);--card:#f7f5ec;--cink:#17201b;--floor:light-dark(#e4e6e1,#c9cec9);--top:light-dark(#d9b384,#4d3a25);--topd:light-dark(#b98f5d,#33261a);--focus:#0b3fe0;--lead:#17201b;--lab:'Barlow Semi Condensed','Arial Narrow',sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--focus:#8fb4ff}}:root[data-theme=dark]{--focus:#8fb4ff}
+body{background:var(--cab);color:var(--ink);font:500 17px/1.45 Barlow,Arial,sans-serif}
+.plate{font:700 26px/1 var(--lab);background:linear-gradient(#f2f4f4,#b9c0c0);color:#17201b;padding:11px 26px;border-radius:4px;position:relative;box-shadow:0 1px 0 #fff8 inset,0 2px 3px #0005;text-decoration:none;display:inline-flex;align-items:center;min-height:46px}
+.plate:before,.plate:after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(#6b7373,#8e9797);left:9px;top:calc(50% - 3px)}.plate:after{left:auto;right:9px}
+.seek{display:flex;align-items:center;gap:10px;background:var(--card);color:var(--cink);border-radius:4px;box-shadow:0 2px 4px #0005 inset;padding:0 6px 0 14px;flex:1;max-width:560px;height:50px}.seek:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.seek input{flex:1;border:0;background:none;outline:0;font-size:18px;height:48px}.seek input::placeholder{color:#5b655f}.seek input::-webkit-search-cancel-button{display:none}.seek button{width:44px;height:44px;display:grid;place-items:center}
+/* Home */
+.home{min-height:100%;display:flex;flex-direction:column}
+.shelf{background:linear-gradient(var(--top) 0 calc(100% - 16px),var(--topd) 0);box-shadow:0 8px 12px #0004;padding:14px max(20px,calc(50vw - 660px)) 34px;position:relative;z-index:1;color:light-dark(#241708,#f6ead9)}
+.bar{display:flex;align-items:center;gap:20px;margin-bottom:16px}
+.trays{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:18px}
+.tray{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:16px;text-decoration:none;color:var(--cink);background:var(--floor);border:7px solid;border-color:#c3cac8 #a3acaa #8c9694 #b2bab8;border-radius:10px;padding:8px 14px;height:124px;box-shadow:3px 6px 10px #0005;transition:transform .16s}
+.tray:hover{transform:translateY(-4px)}.tray h2{font:700 22px/1.1 var(--lab)}.tray p{font-size:15px;line-height:1.3}.tray .res{font-size:15px;margin-top:4px}.tray .peek{display:flex;align-items:center;gap:8px}
+.front{flex:1;display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(148px,1fr);gap:12px;padding:22px max(20px,calc(50vw - 660px)) 26px}
+.dr{grid-column:span var(--s);position:relative;display:flex;flex-direction:column;background:var(--face);border-radius:5px;padding:10px;box-shadow:0 0 0 2px var(--lo),0 2px 0 2px #0003,inset 0 2px 0 var(--hi),inset 0 -3px 0 #0002;transition:transform .18s,opacity .18s,box-shadow .18s;color:var(--ink);text-decoration:none}
+.dr:hover,.dr.hit{transform:translateY(5px) scale(1.012);box-shadow:0 0 0 2px var(--lo),0 14px 18px #0006,inset 0 2px 0 var(--hi);z-index:2}.dr.off{opacity:.36}
+.win{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;overflow:hidden;background:var(--floor);border-radius:3px;box-shadow:inset 0 5px 8px #0005,inset 0 0 0 1px #0003;padding:6px 8px;min-height:64px}
+.win .art{max-height:100%;flex:0 1 auto;min-width:0}.win .fade{opacity:.13}
+.win.rows{flex-direction:column;gap:3px}.win.rows .art{flex:none;max-width:100%}
+.lab{display:flex;align-items:center;gap:9px;margin-top:9px;background:var(--card);color:var(--cink);border-radius:2px;box-shadow:0 0 0 3px #a9b2b0,0 0 0 4px #0004;padding:0 9px;height:32px;margin-inline:4px;font:600 16px/1 var(--lab);white-space:nowrap;overflow:hidden}.lab b{font-size:19px;font-weight:700}.lab span{overflow:hidden;text-overflow:ellipsis}
+.lab em{margin-left:auto;font-style:normal;font-weight:700}
+.none{grid-column:1/-1;font-size:19px;padding:12px 0}
+/* Inside */
+.inside{display:grid;grid-template-columns:320px 1fr;min-height:100%}
+.side{padding:18px 16px;position:sticky;top:0;height:100vh;height:100dvh;overflow:auto;display:flex;flex-direction:column;gap:16px;border-right:2px solid var(--lo)}
+.mini{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}.mini a{grid-column:span var(--s);min-height:46px;background:var(--face);border-radius:3px;box-shadow:inset 0 1px 0 var(--hi),0 0 0 1px var(--lo);display:grid;place-items:center;font:600 17px/1 var(--lab);color:var(--ink);text-decoration:none}
+.mini a.on{background:var(--card);color:var(--cink);box-shadow:0 0 0 2px var(--cink),0 6px 8px #0005;transform:translateY(3px)}.mini a.want{background:#ffe27a;color:#17201b}
+.mtray{display:grid;gap:7px;background:linear-gradient(var(--top) 0 calc(100% - 7px),var(--topd) 0);padding:8px 8px 15px;border-radius:3px}.mtray a{background:var(--floor);color:var(--cink);border:3px solid #a3acaa;border-radius:6px;min-height:46px;padding:4px 10px;display:flex;align-items:center;justify-content:space-between;font:600 17px/1.1 var(--lab);text-decoration:none}.mtray a.on{background:#fff;border-color:var(--cink)}
+.main{padding:18px 24px 28px;display:flex;flex-direction:column;animation:pull .28s ease-out}@keyframes pull{from{transform:translateY(-26px)}}
+.box{flex:1;background:linear-gradient(90deg,#939d9a,#c9d0ce 9px,#a7b0ad 14px,#0000 14px calc(100% - 14px),#a7b0ad calc(100% - 14px),#c9d0ce calc(100% - 9px),#939d9a),var(--floor);border-top:14px solid #87918e;border-radius:6px 6px 0 0;padding:0 14px;color:var(--cink);box-shadow:inset 0 14px 14px -8px #0005;position:relative;display:flex;flex-direction:column}
+.lip{position:sticky;bottom:0;background:var(--face);margin-inline:-10px;border-radius:4px 4px 7px 7px;padding:12px 18px;box-shadow:0 10px 18px #0005,inset 0 2px 0 var(--hi),0 0 0 2px var(--lo);display:flex;align-items:center;gap:16px;min-height:74px;z-index:1}
+.lip .lab{height:46px;font-size:21px;margin:0;padding:0 16px}.lip .lab b{font-size:26px}.lip .cup{flex:1;max-width:190px;height:26px;margin-left:auto;border-radius:4px 4px 26px 26px;background:linear-gradient(#eef1f0,#8f9997);box-shadow:0 3px 5px #0006}
+.cells{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.cell{display:flex;flex-direction:column;text-decoration:none;color:inherit;padding:20px;border-right:9px solid;border-image:linear-gradient(90deg,#8f9a97,#d5dbd9,#98a29f) 1;min-height:250px}.cell:last-child{border-right:0}.cell:hover{background:#fff6}
+.cell .art{flex:1;width:100%;min-height:120px;max-height:min(46vh,420px);margin:auto}.cell h2{font:700 24px/1.12 var(--lab)}.cell p{font-size:16px;margin-top:2px}
+.duo{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 400px}
+.fl{padding:16px 14px;display:flex;flex-direction:column;gap:12px;justify-content:flex-start}.fl h1,.cd h1{font:700 40px/1.02 var(--lab)}.fl .sub{font-size:17px}
+.fig{margin-block:8px}@media(min-width:1001px){.stay{position:sticky;top:0;align-self:start;max-height:100dvh}.stay .wbox:not(.big) .scene{max-height:calc(100dvh - 210px)}}
+.cd{background:var(--card);color:var(--cink);padding:20px 22px;display:flex;flex-direction:column;gap:16px;box-shadow:-5px 0 12px #0003}
+.cd a{color:inherit;text-underline-offset:3px}.lead{font-size:19px;line-height:1.4}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}.facts dt{font-size:15px}.facts dd{font:700 21px/1.15 var(--lab)}
+.count{border:2px solid var(--cink);border-radius:4px;width:max-content}.stock{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.alert{padding:13px 15px 15px;border-radius:4px;color:#17201b;background:#fff0ba;border:2px solid #17201b}.alert.stop{background:#fff;border:4px solid #d1121f}.alert h2{font:700 22px/1.15 var(--lab);margin:5px 0 3px}.alert p+p{margin-top:6px}.alert.stop .res{color:#b10d18}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.btn{min-height:48px;padding:0 18px;border:2px solid #17201b;border-radius:4px;font-weight:600}.btn.pri{background:#17201b;color:#fff}.ask{margin-top:12px;font-size:16px;user-select:all}
+.src li{display:flex;flex-direction:column;padding:6px 0}.src a{padding-block:4px}small{font-size:15px}.src small,.nosrc{font-size:15px}.cd h3{font:700 18px/1.2 var(--lab)}
+.tabs{display:flex;border-bottom:2px solid var(--cink);margin-inline:-22px;padding-inline:22px}.tabs button{flex:1;min-height:48px;text-align:center;font:600 19px/1 var(--lab);border-radius:4px 4px 0 0}.tabs button[aria-pressed=true]{background:var(--cink);color:var(--card)}
+.steps button{display:flex;gap:12px;align-items:flex-start;width:100%;padding:9px 8px;min-height:52px;border-radius:4px}.steps i{font:700 18px/1 var(--lab);width:28px;height:28px;border:2px solid;border-radius:50%;display:grid;place-items:center;flex:none}.steps span{flex:1}.steps b,.steps small{display:block}.steps b{font-weight:600;line-height:1.3}.steps button[aria-pressed=true]{background:#ffe27a}
+.checks li{padding:10px 0;border-bottom:1px solid #17201b3a}.checks h3{margin-top:3px}
+.need a{display:flex;align-items:center;gap:12px;min-height:54px;text-decoration:none}.need a:hover span{text-decoration:underline}.need .code{font:700 19px/1 var(--lab);width:40px;height:32px;display:grid;place-items:center;background:#ffe27a;border:1.5px solid var(--cink);border-radius:2px;flex:none}.need .pic{width:58px;flex:none}.need .art{width:100%;max-height:44px}.need span{flex:1}
+.wbox.big .scene{max-height:none}.wline{background:#fff;border-radius:4px;padding:8px 6px 8px 12px;border:2px solid var(--cink)}
+.crumb{display:none}
+.pdet p{font-size:17px}
+@media(max-width:1080px){.inside{grid-template-columns:1fr}.side{display:none}.crumb{display:flex;align-items:center;gap:12px;padding:0 0 12px}.crumb a{color:inherit}.crumb .back{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 14px 0 10px;background:var(--card);color:var(--cink);border-radius:4px;text-decoration:none;font:600 18px/1 var(--lab)}
+.tiny{display:grid;grid-template-columns:repeat(12,8px);grid-auto-rows:11px;gap:2px;margin-left:auto;padding:4px 0}.tiny i{grid-column:span var(--s);background:var(--face);box-shadow:0 0 0 1px var(--lo)}.tiny i.on{background:#fff}.tiny i.want{background:#ffe27a}.main{padding:12px 10px 16px}}
+@media(max-width:1000px){.duo{grid-template-columns:1fr}.cd{margin-inline:0;box-shadow:0 -5px 12px #0003}.wbox .scene{max-height:none}}
+@media(max-width:1000px){.wbox:not(.big) .scene{max-height:52dvh}}
+@media(max-width:760px){.shelf{padding:10px 14px 28px}.bar{gap:12px;margin-bottom:12px}.plate{font-size:22px;padding:11px 22px}.trays{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-14px;padding:2px 14px 8px;scrollbar-width:none}.tray{flex:0 0 82%;scroll-snap-align:center;height:112px}
+.front{grid-template-columns:repeat(2,1fr);grid-auto-rows:132px;padding:18px 14px 24px}.dr,.dr[style*="s:3"],.dr[style*="s:2"]{grid-column:span 1}.dr:nth-child(11),.dr.solo{grid-column:span 2}.lab{font-size:15px;padding:0 7px;gap:7px}.lab em{display:none}
+.seeking .trays,.seeking .off .win{display:none}.seeking .front{grid-auto-rows:auto;gap:10px}.seeking .off .lab{margin-top:0}.seeking .hit{min-height:132px}
+.cells{grid-template-columns:1fr}.cell{border-right:0;border-bottom:9px solid;border-image:linear-gradient(#8f9a97,#d5dbd9,#98a29f) 1;min-height:190px;padding:16px 10px}.cell:last-child{border-bottom:0}.cell .art{max-height:230px}.fl h1,.cd h1{font-size:34px}.fl{padding:14px 2px}.lip{padding:10px 12px;min-height:64px}.lip .lab{font-size:17px;padding:0 10px}.lip .cup{max-width:90px}.cd{padding:18px 16px}.tabs{margin-inline:-16px;padding-inline:16px}}
+</style></head><body>
+<div id="app"></div><div id="toast" role="status" hidden></div><div id="def" role="dialog" aria-label="Meaning" hidden></div>
+<script>
+// Part drawings. Every drawing is a top view in millimetres, at one shared scale.
+// Sizes marked est are typical values for the part type, not measurements of a copy.
+const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="mt" x2="0" y2="1"><stop stop-color="#f4f5f6"/><stop offset=".45" stop-color="#c3c7cb"/><stop offset="1" stop-color="#8c9298"/></linearGradient>
+<linearGradient id="mh"><stop stop-color="#9aa0a6"/><stop offset=".35" stop-color="#eff1f2"/><stop offset="1" stop-color="#8f959b"/></linearGradient>
+<radialGradient id="can" cx=".38" cy=".3" r=".8"><stop stop-color="#fbfbfb"/><stop offset=".6" stop-color="#c2c6ca"/><stop offset="1" stop-color="#83898f"/></radialGradient>
+<radialGradient id="mesh" cx=".4" cy=".35" r=".75"><stop stop-color="#6c7176"/><stop offset="1" stop-color="#26292c"/></radialGradient>
+<radialGradient id="dome" cx=".38" cy=".32" r=".75"><stop stop-color="#fff"/><stop offset=".7" stop-color="#e6e8e6"/><stop offset="1" stop-color="#b8bcb9"/></radialGradient>
+<linearGradient id="blk" x2="0" y2="1"><stop stop-color="#4a4e52"/><stop offset=".25" stop-color="#2b2e31"/><stop offset="1" stop-color="#17191b"/></linearGradient>
+<linearGradient id="gloss" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
+<pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".25" fill="#0c0e10"/></pattern>
+</defs></svg>`;
+const n2 = v => +v.toFixed(3);
+const R = (x, y, w, h, f, r = 0, a = '') => `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${r}" fill="${f}" ${a}/>`;
+const C = (x, y, r, f, a = '') => `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${f}" ${a}/>`;
+const L = (d, s, w, a = '') => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${a}/>`;
+const T = (x, y, s, t, f = '#fff', a = '') => `<text class="silk" x="${n2(x)}" y="${n2(y)}" font-size="${s}" fill="${f}" text-anchor="middle" ${a}>${t}</text>`;
+const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const sh = (x, y, w, h, r = 0, d = .8) => `<rect class="sh" x="${n2(x + d * .7)}" y="${n2(y + d)}" width="${w}" height="${h}" rx="${r}"/>`;
+const shc = (x, y, r, d = .8) => `<circle class="sh" cx="${x + d * .7}" cy="${y + d}" r="${r}"/>`;
+const pcb = (w, h, f, r = 1, x = 0, y = 0) => sh(x, y, w, h, r) + R(x, y, w, h, f, r, 'class="ol"') + `<rect x="${x + .15}" y="${y + .15}" width="${w - .3}" height="${h - .3}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".2"/>`;
+const pad = (x, y) => C(x, y, .85, '#d9ae4a', 'class="ol"') + C(x, y, .48, '#22282a');
+const mount = (x, y, r = 1.4) => C(x, y, r + .5, '#e7d9a8', 'opacity=".75"') + C(x, y, r, 'var(--floor,#ccc)');
+const chip = (x, y, w, h, pins = 0) => (pins ? seq(pins, i => R(x - .7, y + (i + .5) * h / pins - .15, w + 1.4, .3, '#c9cdd1')) : '') + R(x, y, w, h, 'url(#blk)', .25) + C(x + .7, y + .7, .28, '#5c6165');
+const smd = (x, y, w = 1.6, h = .8, f = '#b89b72') => R(x, y, w, h, '#d7dadd', .1) + R(x + w * .22, y, w * .56, h, f);
+const pinDown = (x, y, l = 6) => R(x - .32, y, .64, l, '#a4aab0', .15, 'class="ol"') + R(x - .2, y, .18, l, '#eef0f1');
+const strip = (x, y, n, v) => v ? R(x - 1.27, y - 1.27, 2.54, n * 2.54, '#1d1f21', .3) : R(x - 1.27, y - 1.27, n * 2.54, 2.54, '#1d1f21', .3);
+const BAND = ['#16110f', '#7a4021', '#d42a22', '#f07f1b', '#f5cf23', '#2f9a44', '#2a5fc4', '#7d43a8', '#83878b', '#f3f3f0'];
+
+function resistor(ohm) {
+  let e = 0, v = ohm; while (v >= 100) { v /= 10; e++; } const d = String(Math.round(v)).padStart(2, '0');
+  const bands = [[8.9, BAND[+d[0]]], [10.7, BAND[+d[1]]], [12.3, BAND[e]], [14.9, '#c9a03c']];
+  const body = 'M7.6 .25C8.6 .25 9 .45 9.9 .45H14.1C15 .45 15.4 .25 16.4 .25Q17.2 .25 17.2 1.4 17.2 2.55 16.4 2.55C15.4 2.55 15 2.35 14.1 2.35H9.9C9 2.35 8.6 2.55 7.6 2.55Q6.8 2.55 6.8 1.4 6.8 .25 7.6 .25Z';
+  // The body is centred on 0,0 and is 6.8 mm long.
+  return `<g transform="scale(.65 .95) translate(-12 -1.4)"><path class="sh" d="${body}" transform="translate(.7 .7)"/><path d="${body}" fill="#e6cda0" class="ol"/>` +
+    bands.map(([x, c], i) => R(x, i == 0 ? .3 : .45, i == 3 ? .8 : .95, i == 0 ? 2.2 : 1.9, c)).join('') + `<path d="${body}" fill="url(#gloss)" class="gl"/></g>`;
+}
+const ledHead = (c, d) => shc(3, 3, 2.9) + `<path d="M.3 3A2.9 2.9 0 0 1 5.9 2.2V3.9A2.9 2.9 0 0 1 .3 3Z" fill="${d}" class="ol"/>` + C(3, 3, 2.45, c) + R(1.9, 2.2, .9, 1.7, '#fff', .2, 'opacity=".45"') + R(3.2, 2.5, .6, 1.1, '#fff', .2, 'opacity=".35"') +
+  `<path d="M1.2 2.4A2 2 0 0 1 3 1" fill="none" stroke="#fff" stroke-width=".5" stroke-linecap="round" opacity=".85"/>`;
+const led = (c, d) => L('M1.73 5V17.6M4.27 5V15', '#a9aeb3', .55) + ledHead(c, d);
+const ART = {
+  pico: [21, 52.3, () => {
+    const o = 1.3; let s = `<g transform="translate(0 ${o})">` + pcb(21, 51, '#1f7a45', .6);
+    s += L('M4 6V14L6 16M17 8V20L14.5 22M5 34V42L8 45M16 32V41M8 30V36M12.6 30V38', '#3f9a62', .22);
+    s += seq(20, i => { const y = 1.37 + i * 2.54; return [0, 21].map((e, k) => R(k ? 19.4 : 0, y - .8, 1.6, 1.6, '#d9ae4a', .1) + pad(k ? 19.39 : 1.61, y)).join(''); });
+    s += [[4.8, 2], [16.2, 2], [4.8, 49], [16.2, 49]].map(p => mount(p[0], p[1], 1.05)).join('');
+    s += R(6.6, -1.3, 7.8, 5.9, 'url(#mt)', .5, 'class="ol"') + R(7.1, -1.3, 6.8, .5, '#6f757a') + R(8.2, 1.2, .5, 1.9, '#7f858a') + R(12.3, 1.2, .5, 1.9, '#7f858a');
+    s += R(4.7, 9.6, 3.7, 4.6, '#d9dcde', .3) + R(5.2, 10.4, 2.7, 3, '#f7f7f5', .5) + T(6.55, 15.9, 1.1, 'BOOTSEL') + smd(4.6, 6.3, 1.5, .8, '#e8f3b4') + T(5.4, 8.6, 1, 'LED');
+    s += chip(7, 20.6, 7, 7, 12) + T(10.5, 24.6, 1.3, 'RP2040', '#9ca2a7') + chip(12.2, 11, 4, 3, 4) + R(8.6, 31.2, 3.2, 2.5, 'url(#mt)', .4);
+    s += [[4.4, 19], [15.4, 17], [15.4, 28.5], [4.4, 25], [4.4, 29], [13.4, 7.2], [13.4, 8.8]].map(p => smd(p[0], p[1])).join('');
+    s += T(10.5, 38.6, 1.55, 'Raspberry Pi') + T(10.5, 40.7, 1.55, 'Pico') + [7.96, 10.5, 13.04].map(x => pad(x, 49.1)).join('') + T(10.5, 47.3, 1, 'DEBUG');
+    return s + '</g>';
+  }],
+  esp32: [28, 55, () => pcb(28, 53.6, '#202325', 1) + seq(15, i => pad(1.6, 7 + i * 2.54) + pad(26.4, 7 + i * 2.54)) + [[2.4, 2.4], [25.6, 2.4], [2.4, 50], [25.6, 50]].map(p => mount(...p, 1.3)).join('') +
+    R(5, 1.2, 18, 6, '#33383b') + L('M6 5.9V2.2H8.4V5H10.8V2.2H13.2V5H15.6V2.2H22', '#caa347', .5) + R(5.6, 7.4, 16.8, 17.4, 'url(#mt)', .5, 'class="ol"') + T(14, 14.6, 2.1, 'ESP32', '#555b60') + T(14, 17.4, 1.3, 'WROOM-32', '#6b7176') +
+    chip(11, 32, 5, 5, 7) + R(8.6, 41, 0, 0, '#000') + smd(7, 30) + smd(19, 30) + smd(7, 34) + smd(19, 34) + [[5.6, 46.4], [18.4, 46.4]].map(([x, y]) => R(x, y, 4, 3, '#c9cdd1', .3) + C(x + 2, y + 1.5, .8, '#1c1e20')).join('') + R(10.2, 48.6, 7.6, 6, 'url(#mt)', .5, 'class="ol"') + T(7.6, 45.4, 1.1, 'EN') + T(20.4, 45.4, 1.1, 'BOOT')],
+  sonar: [45, 27, () => { // Pin centres: x = 18.69 + 2.54n
+    let s = seq(4, i => pinDown(18.69 + i * 2.54, 17, 9.4)) + pcb(45, 20, '#1a5fa8', 1);
+    s += [[2.2, 2.2], [42.8, 2.2], [2.2, 17.8], [42.8, 17.8]].map(p => mount(p[0], p[1], .95)).join('');
+    s += R(17.8, 3.4, 9.4, 4, 'url(#mt)', 2, 'class="ol"') + T(22.5, 6, 1.2, '4.000', '#666c71') + T(22.5, 10.6, 1.9, 'HC-SR04', '#fff', 'font-weight="600"');
+    s += seq(4, i => smd(18.6 + i * 2.1, 11.7, 1.4, .8, i % 2 ? '#26292c' : '#b89b72'));
+    s += ['Vcc', 'Trig', 'Echo', 'Gnd'].map((t, i) => T(18.69 + i * 2.54, 15.4, 1.02, t)).join('') + strip(18.69, 17.6, 4).replace('height="2.54"', 'height="2"');
+    s += [[9.7, 'T'], [35.3, 'R']].map(([x, t]) => shc(x, 10, 8, 1.1) + C(x, 10, 8, 'url(#can)', 'class="ol"') + C(x, 10, 6.7, '#7e8489') + C(x, 10, 6.3, 'url(#mesh)') + C(x, 10, 6.3, 'url(#grille)') + `<path d="M${x - 5} 7.2A5.8 5.8 0 0 1 ${x - .6} 4.4" stroke="#fff" stroke-opacity=".35" stroke-width=".5" fill="none" stroke-linecap="round"/>`).join('');
+    return s + T(18.9, 19.2, 0, '');
+  }],
+  pir: [32, 30, () => seq(3, i => pinDown(13.46 + i * 2.54, 23, 7)) + pcb(32, 24, '#2b7d4c', .8) + mount(2, 12, .9) + mount(30, 12, .9) + shc(16, 11.6, 11.4, 1.2) + R(4.6, .2, 22.8, 22.8, '#eceeec', 1.4, 'class="ol"') + C(16, 11.6, 10.8, 'url(#dome)') +
+    [4, 7.4].map(r => `<circle cx="16" cy="11.6" r="${r}" fill="none" stroke="#a9afac" stroke-width=".25"/>`).join('') + seq(12, i => `<path d="M16 11.6V1" stroke="#a9afac" stroke-width=".22" transform="rotate(${i * 30} 16 11.6)"/>`)],
+  dht: [15.5, 30, () => seq(3, i => pinDown(5.21 + i * 2.54, 23, 7)) + pcb(15.5, 24, '#22272a', .8) + sh(1.6, 2, 12.3, 15.6, .5) + R(1.6, 2, 12.3, 15.6, '#3b9bd6', .6, 'class="ol"') + R(1.6, 2, 12.3, 15.6, 'url(#gloss)', .6, 'opacity=".45"') + seq(4, r => seq(6, c => R(2.7 + c * 1.75, 4 + r * 3, 1.25, 2.2, '#1c5b86', .3))) + smd(3, 19) + smd(10, 19) + T(7.75, 22, 1.3, 'DHT11')],
+  oled: [27.3, 27.8, () => pcb(27.3, 27.8, '#1c4f9c', .8) + [[2, 2], [25.3, 2], [2, 25.8], [25.3, 25.8]].map(p => mount(...p, 1)).join('') + seq(4, i => pad(9.84 + i * 2.54, 1.7)) + ['GND', 'VCC', 'SCL', 'SDA'].map((t, i) => T(9.84 + i * 2.54, 4.1, .95, t)).join('') + R(.3, 5, 26.7, 17.6, '#0c0e10', .3, 'class="ol"') + R(2.4, 6.6, 22.5, 11.6, '#04070a') + `<g fill="#8fe3ff">${T(9.6, 13.7, 5.2, '21.5', '#8fe3ff', 'font-weight="600"')}${T(20, 13.7, 2.6, '°C', '#8fe3ff')}</g>` + `<path d="M.3 5H17L8 22.6H.3Z" fill="#fff" opacity=".07"/>`],
+  seg: [42, 24, () => pcb(42, 24, '#1f2224', .8) + [[2, 2], [40, 2], [2, 22], [40, 22]].map(p => mount(...p, 1)).join('') + sh(6, 4, 30.2, 14.2, .3) + R(6, 4, 30.2, 14.2, '#15171a', .4, 'class="ol"') + [8, 14.9, 22.6, 29.5].map((x, i) => { const on = [[1, 1, 1, 1, 1, 1, 0], [0, 1, 1, 0, 0, 0, 0], [1, 1, 0, 1, 1, 0, 1], [1, 1, 1, 1, 0, 0, 1]][i], p = [[1, 0, 3, .9], [4, .8, .9, 4], [4, 5.6, .9, 4], [1, 9.5, 3, .9], [0, 5.6, .9, 4], [0, .8, .9, 4], [1, 4.8, 3, .9]]; return p.map((q, k) => R(x + q[0], 5.9 + q[1], q[2], q[3], on[k] ? '#ff4434' : '#34383c', .3)).join(''); }).join('') + C(21.2, 9, .6, '#ff4434') + C(21.2, 13, .6, '#ff4434') + seq(4, i => pad(17.2 + i * 2.54, 21.6))],
+  ledr: [6.2, 18, () => led('#ef3b2f', '#c4201a')], ledg: [6.2, 18, () => led('#35b757', '#1c8f3d')], ledy: [6.2, 18, () => led('#f7c931', '#d49f10')],
+  cer: [7.4, 14, () => L('M2.4 6V13.6M5 6V13.6', '#a9aeb3', .5) + shc(3.7, 3.7, 3.4) + C(3.7, 3.7, 3.4, '#e29a3b', 'class="ol"') + C(3.7, 3.7, 3.4, 'url(#gloss)', 'opacity=".6"') + T(3.7, 4.5, 2.1, '104', '#4b2a08')],
+  ely: [11, 24, () => L('M4.2 12V23.6M6.8 12V21', '#a9aeb3', .55) + sh(2, .3, 7, 12.4, .8) + R(2, .3, 7, 12.4, '#263d6e', .9, 'class="ol"') + R(6.9, .3, 1.8, 12.4, '#c9d2e3') + seq(3, i => R(7.4, 2.4 + i * 3.4, .8, .35, '#263d6e')) + R(2, .3, 7, 12.4, 'url(#gloss)', .9, 'class="gl" opacity=".7" transform="rotate(-90 5.5 6.5) translate(-2.7 2.7) scale(1 1)" style="display:none"') + R(2.5, .5, 1, 12, '#fff', .5, 'opacity=".22"') + T(0, 0, 2, '100 µF', '#fff', 'transform="translate(5.4 6.5) rotate(-90)"')],
+  diode: [24, 3, () => sh(8.4, .2, 7, 2.6, .4) + L('M.4 1.5H8.6M15.2 1.5H23.6', '#a9aeb3', .7) + R(8.4, .2, 7, 2.6, 'url(#blk)', .5, 'class="ol"') + R(13.4, .2, 1, 2.6, '#cfd3d6') + T(10.9, 1.9, 1, '1N4007', '#c5c9cc')],
+  npn: [5.4, 18, () => L('M1.4 5V17.6M2.7 5V17.6M4 5V17.6', '#a9aeb3', .45) + sh(.3, .3, 4.8, 5, .5) + R(.3, .3, 4.8, 5, 'url(#blk)', .7, 'class="ol"') + T(2.7, 2.6, 1.15, '2N', '#c5c9cc') + T(2.7, 4, 1.15, '2222', '#c5c9cc')],
+  btn: [14, 12, () => seq(2, i => R(0, 2.9 + i * 5, 14, 1.2, 'url(#mt)')) + sh(1, 0, 12, 12, .8) + R(1, 0, 12, 12, '#1f2224', .8, 'class="ol"') + R(1.5, .5, 11, 11, 'url(#mt)', .6) + [[2.8, 1.8], [11.2, 1.8], [2.8, 10.2], [11.2, 10.2]].map(p => C(...p, .6, '#22262a')).join('') + shc(7, 6, 3.4, .5) + C(7, 6, 3.4, '#24282b') + `<path d="M4.6 5A2.7 2.7 0 0 1 7 3.2" stroke="#8a9095" stroke-width=".4" fill="none" stroke-linecap="round"/>`],
+  sw: [9, 9.6, () => seq(3, i => pinDown(1.96 + i * 2.54, 5, 4.4)) + sh(0, 1.6, 9, 3.8, .3) + R(0, 1.6, 9, 3.8, 'url(#mt)', .3, 'class="ol"') + R(2.2, 2.5, 4.6, 2, '#2a2e31') + R(2.3, .2, 2.2, 3.9, 'url(#blk)', .3, 'class="ol"') + [2.8, 3.4, 4].map(x => R(x - .1, .5, .2, 3.2, '#60666b')).join('')],
+  pot: [16, 22, () => seq(3, i => pinDown(3 + i * 5, 14, 7.6)) + shc(8, 8, 7.8, 1) + C(8, 8, 7.8, 'url(#can)', 'class="ol"') + C(8, 8, 3.6, '#777d82') + C(8, 8, 3, 'url(#mt)') + R(7.6, 5.1, .8, 5.8, '#565c61') + T(8, 14, 1.5, 'B10K', '#4d5358')],
+  ldr: [6, 17, () => L('M2 5V16.6M4 5V16.6', '#a9aeb3', .45) + shc(3, 2.9, 2.6) + `<path d="M.6 1.9A2.6 2.6 0 0 1 5.4 1.9V3.9A2.6 2.6 0 0 1 .6 3.9Z" fill="#e2b18c" class="ol"/>` + L('M1.4 1.7H4.4V2.5H1.6V3.3H4.4V4.1H1.6', '#b03a24', .35)],
+  buzz: [12.4, 18, () => L('M3.7 11V17.6M8.7 11V16', '#a9aeb3', .6) + shc(6.2, 6.2, 6, 1) + C(6.2, 6.2, 6, 'url(#blk)', 'class="ol"') + `<circle cx="6.2" cy="6.2" r="4.4" fill="none" stroke="#565b60" stroke-width=".25"/>` + C(6.2, 6.2, 1.1, '#050607') + T(3, 4.2, 2.4, '+', '#d9dcde')],
+  servo: [33, 24, () => L('M22 19C27 19 27 22 33 21.4', '#8a4a20', 1.1) + L('M22 18C27.6 18 27.6 20.8 33 20.2', '#d2342b', 1.1) + L('M22 17C28 17 28 19.6 33 19', '#ef8b22', 1.1) + sh(0, 5.6, 32, 12.2, .8, 1.1) + R(0, 5.6, 32, 12.2, '#2467b4', .9, 'class="ol"') + mount(2.2, 11.7, .9) + mount(29.8, 11.7, .9) + R(4.6, 5.6, 22.8, 12.2, '#2f7ccc', .6, 'class="ol"') + R(4.6, 5.6, 22.8, 1, '#fff', .3, 'opacity=".28"') + C(10.6, 11.7, 5.8, '#3c88d6') + C(16, 11.7, 2.8, '#3c88d6') + `<path d="M9.4 11.7L8.8 1.4Q8.8 .3 10.6 .3 12.4 .3 12.4 1.4L11.8 11.7Z" fill="#f2f3f1" class="ol"/>` + C(10.6, 11.7, 2.5, '#f2f3f1', 'class="ol"') + C(10.6, 11.7, .9, '#9aa0a5') + [1.6, 3.6, 5.6].map(y => C(10.6, y, .35, '#8d9398')).join('') + T(21.6, 13, 2.2, 'SG90')],
+  bread: [84, 54, () => breadboard()],
+  mm: [40, 16, () => jumper(['#d8322b', '#1d2022', '#2a6fd0', '#f0b81c', '#2f9a4c'], 0)],
+  mf: [40, 16, () => jumper(['#8b4a22', '#d8322b', '#ef8b22', '#7d43a8', '#e9ebea'], 1)],
+  usb: [44, 22, () => L('M11 6C22 6 16 16 27 16H35', '#1b1d1f', 3.4) + L('M11 5.4C22 5.4 16 15.4 27 15.4H34', '#5a5f64', .4) + R(.4, 2.6, 5, 6.8, 'url(#mt)', .4, 'class="ol"') + R(4.6, 1, 10, 10, 'url(#blk)', 1.4, 'class="ol"') + R(32, 12, 7, 8, 'url(#blk)', 1.4, 'class="ol"') + R(39, 13.3, 4.6, 5.4, 'url(#mt)', .5, 'class="ol"') + [1.6, 3.4].map((x, i) => R(1.3, 3.7 + i * 2.8, 1.6, 1.4, '#5f656a')).join('')],
+  aa: [58, 32, () => L('M57 6C61 2 50 0 46 1', '#d8322b', 0) + sh(0, 0, 57.5, 31.5, 1.6, 1.1) + R(0, 0, 57.5, 31.5, 'url(#blk)', 1.8, 'class="ol"') + [[2, 1], [16.5, 0]].map(([y, f]) => `<g ${f ? '' : 'transform="rotate(180 28.75 23.2)"'}>` + R(3.2, y, 50, 13.4, '#2a2d30', 1) + R(4, y + .4, 34, 12.6, '#ece9df', .8) + R(38, y + .4, 13.4, 12.6, '#d97a2b', .8) + R(51.4, y + 4, 1.7, 5.4, '#c3c7cb', .4) + R(4, y + .4, 47.4, 12.6, 'url(#gloss)', .8) + '</g>').join('') + T(34, 10.6, 4.4, '+', '#53575b') + T(9, 10.6, 4.4, '−', '#53575b') + T(49, 25, 4.4, '−', '#53575b') + T(23.4, 25, 4.4, '+', '#53575b')],
+  head: [51, 9, () => seq(20, i => pinDown(1.4 + i * 2.54, 0, 9)) + sh(.1, 2.6, 50.8, 2.5, .2) + seq(20, i => R(.13 + i * 2.54, 2.6, 2.54, 2.5, '#1d1f21', .5))],
+  perf: [50, 35, () => pcb(50, 35, '#2f8f55', .8) + seq(13, r => seq(18, c => C(3.4 + c * 2.54, 2.3 + r * 2.54, .75, '#d9ae4a') + C(3.4 + c * 2.54, 2.3 + r * 2.54, .42, '#173d27')))],
+};
+[220, 330, 1000, 2000, 10000, 100000].forEach(o => ART['r' + o] = [20, 2.8, () => L('M.4 1.4H7M13 1.4H19.6', '#a9aeb3', .55) + `<g transform="translate(10 1.4)">${resistor(o)}</g>`]);
+function jumper(cs, f) {
+  return cs.map((c, i) => { const y = 2 + i * 3; return L(`M7 ${y}C16 ${y + (i % 2 ? 1.4 : -1.2)} 24 ${y + (i % 2 ? -1.4 : 1.2)} 33 ${y}`, c, 1.25) + L(`M8 ${y - .3}C16 ${y + (i % 2 ? 1.1 : -1.5)} 24 ${y + (i % 2 ? -1.7 : .9)} 32 ${y - .3}`, '#fff', .25, 'opacity=".4"') + L(`M.4 ${y}H3`, '#b7bcc1', .6) + R(2.4, y - 1.1, 6, 2.2, '#1d2022', .3, 'class="ol"') + (f ? '' : L(`M37 ${y}H39.6`, '#b7bcc1', .6)) + R(31.6, y - 1.1, f ? 8 : 6, 2.2, '#1d2022', .3, 'class="ol"') + (f ? R(38.4, y - .5, 1.2, 1, '#7d8388') : ''); }).join('');
+}
+
+// Breadboard in holes: 30 columns, rows j to a, with one pair of rails on each side.
+const PITCH = 2.54, ROWY = { tn: 0, tp: 1, j: 3, i: 4, h: 5, g: 6, f: 7, e: 10, d: 11, c: 12, b: 13, a: 14, bp: 16, bn: 17 };
+const hole = k => { const m = /^(tn|tp|bn|bp|[a-j])(\d+)$/.exec(k); if (!m || +m[2] < 1 || +m[2] > 30) throw Error('No such hole ' + k); return [2.63 + m[2] * PITCH, 5.41 + ROWY[m[1]] * PITCH]; };
+function breadboard() {
+  let s = sh(0, 0, 84, 54, 1.4, 1.2) + R(0, 0, 84, 54, '#f3f1ea', 1.4, 'class="ol"') + R(.3, .3, 83.4, 53.4, 'none', 1.2, 'stroke="#fff" stroke-width=".5"');
+  s += [9.6, 44.4].map(y => R(0, y - .2, 84, .3, '#d5d2c8')).join('') + R(2, 25.9, 80, 2.6, '#dcd9cf', .4);
+  s += [['tn', -1.35, '#2a5fc4'], ['tp', 1.35, '#d42a22'], ['bp', -1.35, '#d42a22'], ['bn', 1.35, '#2a5fc4']].map(([r, d, c]) => R(4, 5.41 + ROWY[r] * PITCH + d - .15, 76, .3, c) + T(2, 5.41 + ROWY[r] * PITCH + .8, 2.6, r[1] == 'p' ? '+' : '−', c)).join('');
+  let h = ''; for (const r in ROWY) for (let c = 1; c <= 30; c++) { const [x, y] = hole(r + c); h += `M${n2(x - .5)} ${n2(y - .5)}h1v1h-1z`; }
+  s += `<path d="${h}" fill="#45484a"/><path d="${h}" fill="none" stroke="#c9c6bc" stroke-width=".18"/>`;
+  s += 'jihgfedcba'.split('').map(r => [2.6, 81.4].map(x => T(x, hole(r + 1)[1] + .5, 1.5, r, '#8f8c83')).join('')).join('');
+  s += [1, 5, 10, 15, 20, 25, 30].map(c => T(hole('j' + c)[0], 11.6, 1.4, c, '#8f8c83') + T(hole('j' + c)[0], 43.4, 1.4, c, '#8f8c83')).join('');
+  return s;
+}
+const draw = id => ART[id][2]();
+const svgOf = (id, p = 1.4, cls = '') => { const [w, h] = ART[id]; return `<svg class="art ${cls}" viewBox="${-p} ${-p} ${w + 2 * p} ${h + 2 * p}" aria-hidden="true">${draw(id)}</svg>`; };
+
+// Fictional sample records, the same in every direction. Sources were read on 22 December 2026.
+const DRAWERS = [
+  ['A1', 'LEDs', 2], ['A2', 'Resistors, small', 2], ['A3', 'Resistors, large', 2], ['A4', 'Capacitors', 2], ['A5', 'Diodes, transistors', 2], ['A6', 'Buttons, knobs', 2],
+  ['B1', 'Distance, motion', 3], ['B2', 'Weather, light', 3], ['B3', 'Displays', 3], ['B4', 'Sound, movement', 3],
+  ['C1', 'Controller boards', 4], ['C2', 'Breadboards', 4], ['C3', 'Wires, power', 4]];
+const SRC = {
+  pico: ['Raspberry Pi Pico datasheet', 'https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf', 'Maker’s document'],
+  rp: ['RP2040 datasheet, digital pin limits', 'https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf', 'Maker’s document'],
+  son: ['HC-SR04 sheet from Elecfreaks', 'https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf', 'One maker’s document. Your copy can differ'],
+};
+// id: name, kind, drawer, owned, used in projects, one-line meaning, care note
+const P = {}; const part = (id, name, kind, bin, own, use, what, care, more = {}) => P[id] = { id, name, kind, bin, own, use, what, care, ...more };
+part('ledr', 'Red LED, 5 mm', 'Light', 'A1', 14, { parking: 1 }, 'A small red light, or [[LED]]. [[Current]] can pass through it in one direction only.', 'Always use a [[resistor]] with it. Without one, it can burn out.');
+part('ledg', 'Green LED, 5 mm', 'Light', 'A1', 9, {}, 'A small green light, or [[LED]]. [[Current]] can pass through it in one direction only.', 'Always use a [[resistor]] with it.');
+part('ledy', 'Yellow LED, 5 mm', 'Light', 'A1', 11, { night: 1 }, 'A small yellow light, or [[LED]]. [[Current]] can pass through it in one direction only.', 'Always use a [[resistor]] with it.');
+part('r220', 'Resistor, 220 Ω', 'Resistor', 'A2', 18, {}, 'It limits [[current]]. Either leg can go first.', 'Read the colour bands before you use it.');
+part('r330', 'Resistor, 330 Ω', 'Resistor', 'A2', 22, { parking: 1 }, 'It limits [[current]]. Use it to protect an LED.', 'Bands: orange, orange, brown, gold.');
+part('r1000', 'Resistor, 1 kΩ', 'Resistor', 'A2', 16, {}, 'It limits [[current]]. 1 kΩ is 1,000 Ω.', 'Bands: brown, black, red, gold.');
+part('r2000', 'Resistor, 2 kΩ', 'Resistor', 'A3', 8, {}, 'It limits [[current]]. 2 kΩ is 2,000 Ω.', 'Bands: red, black, red, gold.');
+part('r10000', 'Resistor, 10 kΩ', 'Resistor', 'A3', 25, { night: 1 }, 'It lets only a little [[current]] pass. 10 kΩ is 10,000 Ω.', 'Bands: brown, black, orange, gold.');
+part('r100000', 'Resistor, 100 kΩ', 'Resistor', 'A3', 12, {}, 'It lets very little [[current]] pass. 100 kΩ is 100,000 Ω.', 'Bands: brown, black, yellow, gold.');
+part('cer', 'Ceramic capacitor, 100 nF', 'Capacitor', 'A4', 20, {}, 'It smooths small, fast changes in [[voltage]].', 'The number 104 on the body means 100 nF. Either leg can go first.');
+part('ely', 'Electrolytic capacitor, 100 µF', 'Capacitor', 'A4', 6, {}, 'It stores a little energy and smooths slow changes in [[voltage]].', 'Direction matters. The stripe marks the minus leg. If you reverse it, it can burst.');
+part('diode', 'Diode, 1N4007', 'Diode', 'A5', 10, {}, 'It lets [[current]] pass in one direction only.', 'The grey band marks the end where the current leaves.');
+part('npn', 'Transistor, 2N2222', 'Transistor', 'A5', 7, { night: 1 }, 'A small electronic switch. A weak signal turns a larger [[current]] on and off.', 'The leg order differs between makers. Check yours before you wire it.', { un: 1 });
+part('btn', 'Push button, 12 mm', 'Button', 'A6', 5, { chime: 1 }, 'It connects two sides while you press it.', 'The legs work in pairs. Find the pairs with a meter.');
+part('sw', 'Slide switch', 'Switch', 'A6', 4, {}, 'It connects the middle leg to one of the outer legs.', 'The largest safe [[current]] is not known. Do not use it for motors.', { un: 1 });
+part('pot', 'Knob, 10 kΩ', 'Potentiometer', 'A6', 3, {}, 'A [[resistor]] that you change when you turn it. It is also called a potentiometer.', 'Turn it gently at both ends.');
+part('sonar', 'Distance sensor', 'Sensor', 'B1', 2, { parking: 1 }, 'It measures how far away something is. It sends a sound that you cannot hear, then waits for it to come back.', 'It works from 2 cm to 4 m. Soft or angled surfaces can give wrong results.', {
+  model: 'HC-SR04', src: ['son'], facts: [['Needs', '5 V'], ['Uses', '15 mA'], ['Measures', '2 cm to 4 m'], ['Board', '45 × 20 mm']],
+  check: ['Compare the pin letters', 'This order comes from one maker’s sheet. Other makers can change it. Read the letters on your board before you wire it.']
+});
+part('pir', 'Motion sensor', 'Sensor', 'B1', 2, { chime: 1 }, 'It notices when a warm body moves.', 'Pin order is not checked. The dome can hide the letters. Lift it to read them.', { model: 'HC-SR501', un: 1 });
+part('dht', 'Temperature sensor', 'Sensor', 'B2', 1, {}, 'It measures temperature and how damp the air is.', 'Pin order is not checked. Read the letters on your board.', { model: 'DHT11', un: 1 });
+part('ldr', 'Light sensor', 'Sensor', 'B2', 6, { night: 1 }, 'A [[resistor]] that changes with light. More light lets more [[current]] pass.', 'Either leg can go first.');
+part('oled', 'Small screen, 0.96 inch', 'Display', 'B3', 2, {}, 'A small screen for text and simple pictures.', 'Pin order is not checked. Some versions swap GND and VCC. Read the letters on your board.', { un: 1 });
+part('seg', 'Number display, 4 digits', 'Display', 'B3', 1, {}, 'It shows four large numbers. It is good for a clock or a timer.', 'Pin order is not checked. Read the letters on your board.', { model: 'TM1637', un: 1 });
+part('buzz', 'Buzzer', 'Sound', 'B4', 3, { chime: 1 }, 'It makes a beep when it has power.', 'The plus sign marks the plus leg.');
+part('servo', 'Small servo motor', 'Motor', 'B4', 2, {}, 'It turns an arm to an angle and holds it there.', 'It can need more [[current]] than a controller pin can give. Do not power it from a pin.', { model: 'SG90', un: 1 });
+part('pico', 'Raspberry Pi Pico', 'Controller', 'C1', 2, { parking: 1 }, 'A small computer that runs one program. Its [[GPIO pin|pins]] read sensors and turn things on.', 'Its signal pins work at 3.3 V. Do not connect 5 V to them.', {
+  src: ['pico', 'rp'], facts: [['Power in', 'USB, 5 V'], ['Signal pins', '3.3 V'], ['Pins', '40'], ['Board', '21 × 51 mm']],
+  check: ['Keep signal pins at 3.3 V', 'The chip can be damaged above about 3.8 V. Some sensors send 5 V.']
+});
+part('esp32', 'ESP32 board', 'Controller', 'C1', 1, { chime: 1 }, 'A small computer with Wi-Fi and Bluetooth.', 'Boards that look the same can have different pins. Read the letters on yours.', { un: 1 });
+part('bread', 'Breadboard, half size', 'Breadboard', 'C2', 2, { parking: 1 }, 'A board with holes that hold and connect parts. You do not need to solder. See [[breadboard]].', 'Unplug all power before you move a part.');
+part('perf', 'Solder board, 5 × 3.5 cm', 'Board', 'C2', 4, {}, 'A board for parts that you want to solder in place.', 'The holes are not connected to each other.');
+part('head', 'Pin strip, 20 pins', 'Connector', 'C2', 6, {}, 'A row of pins. You can snap it to the length that you need.', 'Wear eye protection when you snap it.');
+part('mm', 'Jumper wire, pin to pin', 'Wire', 'C3', 31, { parking: 4, chime: 5 }, 'A wire that joins two [[breadboard]] holes.', 'The colour changes nothing. Use black for [[ground]] and red for power, so that you can check your work.');
+part('mf', 'Jumper wire, pin to socket', 'Wire', 'C3', 20, { parking: 4 }, 'A wire that joins a part with pins to a [[breadboard]] hole.', 'Push the socket fully onto the pin.');
+part('usb', 'USB cable, micro', 'Cable', 'C3', 3, { parking: 1 }, 'It carries power and programs from a computer to a board.', 'Some cables carry power only. They cannot send a program.');
+part('aa', 'Battery holder, 2 × AA', 'Power', 'C3', 1, {}, 'It holds two AA batteries. Together, new ones give about 3 V.', 'Do not let the two bare wire ends touch. Take the batteries out before you wire it.');
+
+// Pins: name, short role, group, plain meaning. Positions are in the drawing’s millimetres.
+const PINS = {
+  sonar: [['Vcc', 'Power in', 'pow', 'Connect it to 5 V. Connect it after the ground wire.'], ['Trig', 'Start signal', 'sig', 'The controller sends a short signal here to start a measurement.'], ['Echo', 'Answer', 'hot', 'The sensor answers here. The answer is a 5 V signal, and a Pico pin cannot take 5 V.'], ['Gnd', 'Ground', 'gnd', 'Connect this pin first. All parts share the same [[ground]].']].map((p, i) => ({ n: i + 1, name: p[0], role: p[1], g: p[2], say: p[3], x: 18.69 + i * 2.54, y: 24.6, side: 'b' })),
+  ledr: [['Long leg', 'Plus', 'pow', 'Current enters here. Connect a [[resistor]] on this side or on the other side.'], ['Short leg', 'Minus', 'gnd', 'Current leaves here. Connect it towards [[ground]].']].map((p, i) => ({ n: i + 1, name: p[0], role: p[1], g: p[2], say: p[3], x: 1.73 + i * 2.54, y: i ? 14.6 : 17, side: 'b' })),
+};
+PINS.ledg = PINS.ledy = PINS.ledr;
+{
+  const l = 'GP0 GP1 GND GP2 GP3 GP4 GP5 GND GP6 GP7 GP8 GP9 GND GP10 GP11 GP12 GP13 GND GP14 GP15 GP16 GP17 GND GP18 GP19 GP20 GP21 GND GP22 RUN GP26 GP27 AGND GP28 ADC_VREF 3V3 3V3_EN GND VSYS VBUS'.split(' ');
+  const o = { VBUS: ['5 V from USB', 'pow', 'This pin gives 5 V while USB is plugged in. Never join it to a signal pin.'], VSYS: ['Power in', 'pow', 'The main power input of the board. It accepts 1.8 V to 5.5 V.'], '3V3': ['3.3 V out', 'pow', 'This pin gives 3.3 V to small parts. Keep the total below 300 mA.'], '3V3_EN': ['Power switch', 'oth', 'If you join this pin to ground, the board turns off. Leave it empty.'], ADC_VREF: ['Measuring reference', 'oth', 'The board uses this pin to compare voltages. Leave it empty.'], RUN: ['Reset', 'oth', 'If you join this pin to ground, the board restarts. Leave it empty.'], AGND: ['Quiet ground', 'gnd', 'A [[ground]] for exact measurements. You can also use it as normal ground.'], GND: ['Ground', 'gnd', 'All [[ground]] pins on this board are connected to each other.'] };
+  const u = { GP15: 'The red LED uses it in Parking helper.', GP16: 'The Echo wire uses it in Parking helper.', GP17: 'The Trig wire uses it in Parking helper.' };
+  PINS.pico = l.map((name, i) => { const [role, g, say] = o[name] || ['Signal, 3.3 V', 'sig', `A signal [[GPIO pin|pin]]. It reads a signal or turns something on. ${u[name] || 'It is not in use.'}`]; const L = i < 20; return { n: i + 1, name, role, g, say, x: L ? 1.61 : 19.39, y: 2.67 + (L ? i : 39 - i) * 2.54, side: L ? 'l' : 'r' }; });
+}
+const WORDS = {
+  'LED': 'A part that makes light. LED means light-emitting diode. Current can pass through it in one direction only.',
+  'Ground': 'The shared return path for current. It is the 0 V side of a circuit, and all parts must connect to it. Its short name is GND.',
+  'Current': 'The amount of electricity that moves through a wire. The unit is the ampere (A). 1,000 mA is 1 A.',
+  'Voltage': 'The push that moves electricity through a circuit. The unit is the volt (V). Too much voltage can damage a part.',
+  'Resistor': 'A part that limits current. The unit is the ohm (Ω). More ohms let less current pass.',
+  'Breadboard': 'A board with holes for parts and wires. Each short column of five holes is connected inside. The long lines at the edges carry power and ground.',
+  'GPIO pin': 'A pin that a program controls. It can read a signal or turn something on. GPIO means general-purpose input/output.',
+  'Voltage divider': 'Two resistors that make a voltage smaller. You take the smaller voltage from the point between them.',
+  'Short circuit': 'A direct path between power and ground. It can make parts hot very quickly. Unplug the power immediately.',
+};
+const PROJECTS = {
+  parking: {
+    id: 'parking', name: 'Parking helper', state: 'Plan', goal: 'A red light turns on when the car is 30 cm from the garage wall.', saved: 'Your agent saved this plan on 21 December.',
+    needs: [['pico', 1], ['sonar', 1], ['ledr', 1], ['r330', 1], ['bread', 1], ['mm', 4], ['mf', 4], ['usb', 1]], fixNeeds: [['r1000', 1], ['r2000', 1], ['mm', 6]]
+  },
+  night: { id: 'night', name: 'Night light', state: 'Idea', goal: 'A yellow light turns on when the room gets dark.', saved: 'Your agent saved this idea on 12 December.', needs: [['ldr', 1], ['ledy', 1], ['npn', 1], ['r10000', 1]] },
+  chime: { id: 'chime', name: 'Door chime', state: 'Built', goal: 'A buzzer sounds when someone comes to the door.', saved: 'You finished this build on 30 November.', needs: [['esp32', 1], ['pir', 1], ['buzz', 1], ['btn', 1], ['mm', 5]] },
+};
+const STOP = {
+  title: 'Do not connect the Echo wire', body: 'The sensor sends 5 V through this wire. The Pico pin can be damaged above about 3.8 V.', src: ['son', 'rp'],
+  fix: 'Add two resistors to the Echo wire. Together they are a [[voltage divider]], and they lower 5 V to about 3.3 V.',
+  ask: 'In Pinbin, change the Parking helper plan. Add a 1 kΩ and a 2 kΩ resistor to the Echo wire, as a voltage divider. Then run the checks again.',
+  after: 'With this fix: 5 V × 2 ÷ 3 = 3.3 V. This is a calculation. Nobody has measured it.'
+};
+const checks = fix => [
+  fix ? ['check', 'Echo signal is about 3.3 V', STOP.after] : ['stop', STOP.title, STOP.body],
+  ['check', 'Compare the pin letters', 'Read Vcc, Trig, Echo and Gnd on your sensor. They must be in the same order as in this drawing.'],
+  ['none', 'Power and ground do not touch', 'No wire in this plan joins them. Look for loose wires on the real board too.'],
+  ['none', 'The LED has a resistor', 'The 330 Ω resistor keeps the current to about 4 mA for a typical red LED.'],
+];
+const RESULT = { stop: 'Stop', check: 'Check this', none: 'No problem found' };
+// Steps always follow the safe order. on = wires and parts that the step shows.
+const steps = fix => [
+  ['Unplug the USB cable', 'Keep it unplugged until the last step.', []],
+  ['Press the Pico into the breadboard', 'Put pin 1 in hole c1. The USB socket points to the left.', ['pico']],
+  [`Add the ${fix ? 'five' : 'four'} black ground wires`, 'These come before all other wires.', ['g1', 'g2', 'g3', 'g4', ...(fix ? ['g5'] : [])]],
+  ['Add the LED and its resistor', 'Put the long leg in b24 and the short leg in b25. The resistor goes from a20 to a24.', ['led', 'r330']],
+  fix ? ['Add the signal wires and two resistors', 'The 1 kΩ resistor goes from h23 to h27. The 2 kΩ resistor goes from f23 to f28.', ['s1', 's2', 's3', 'r1000', 'r2000']] : ['Add the signal wires', 'Stop at the Echo wire. It needs a fix first.', ['s1', 's2'], 'stop'],
+  ['Add the two red 5 V wires', 'Nothing has power yet.', ['p1', 'p2']],
+  ['Check before you add power', 'Look at each wire again. No bare metal can touch other metal. With a meter, check that 5 V and ground do not connect.', []],
+  fix ? ['Plug in the USB cable last', 'If a part gets hot or smells, unplug it immediately.', ['pico']] : ['Plug in the USB cable last', 'Not yet. This plan still has a Stop.', [], 'stop'],
+];
+
+// The Parking helper wiring. Every wire end is a named contact. All positions are in the breadboard’s millimetres.
+const SONAR_AT = [hole('a15')[0] + 1.27 - 18.69, -35], PICO_AT = [2.5, 37.5];
+const SPIN = { Vcc: 0, Trig: 1, Echo: 2, Gnd: 3 };
+const contact = k => k.startsWith('S.') ? [SONAR_AT[0] + 18.69 + SPIN[k.slice(2)] * 2.54, SONAR_AT[1] + 26.2] : hole(k);
+const picoHole = n => n <= 20 ? 'c' + n : 'h' + (41 - n);
+const BLACK = '#22262a', RED = '#d8322b', BLUE = '#2a6fd0', YEL = '#f0b81c';
+const wires = fix => [
+  { id: 'g1', a: 'S.Gnd', b: 'tn29', c: BLACK, t: 'Sensor ground', A: 'Gnd on the sensor', B: 'the − line, hole 29', why: 'It gives the sensor its return path.' },
+  { id: 'g2', a: 'j3', b: 'tn3', c: BLACK, t: 'Pico ground', A: 'Pico GND, pin 38', B: 'the − line, hole 3', why: 'It connects the − line to the Pico.' },
+  { id: 'g4', a: 'a18', b: 'bn18', c: BLACK, t: 'Lower ground line', A: 'Pico GND, pin 18', B: 'the lower − line, hole 18', why: 'It connects the lower − line to the Pico.' },
+  { id: 'g3', a: 'a25', b: 'bn25', c: BLACK, t: 'LED ground', A: 'the short LED leg, hole a25', B: 'the lower − line, hole 25', why: 'It gives the LED its return path.' },
+  ...(fix ? [{ id: 'g5', a: 'j28', b: 'tn28', c: BLACK, t: 'Resistor ground', A: 'the 2 kΩ resistor, hole j28', B: 'the − line, hole 28', why: 'It completes the voltage divider.' }] : []),
+  { id: 's1', a: 'S.Trig', b: 'j19', c: BLUE, t: 'Trig', A: 'Trig on the sensor', B: 'Pico GP17, pin 22', why: 'The Pico uses it to start a measurement.' },
+  fix ? { id: 's2', a: 'S.Echo', b: 'j27', c: YEL, t: 'Echo', A: 'Echo on the sensor', B: 'the 1 kΩ resistor, hole j27', why: 'The 5 V answer goes to the resistors, not to the Pico.' }
+    : { id: 's2', a: 'S.Echo', b: 'j20', c: YEL, t: 'Echo', A: 'Echo on the sensor', B: 'Pico GP16, pin 21', why: 'This wire carries 5 V. The Pico pin can be damaged above about 3.8 V.', stop: 1 },
+  ...(fix ? [{ id: 's3', a: 'i20', b: 'i23', c: YEL, t: 'Lowered Echo', A: 'the point between the resistors, hole i23', B: 'Pico GP16, pin 21', why: 'It carries the lowered signal, about 3.3 V.' }] : []),
+  { id: 'p1', a: 'j1', b: 'tp1', c: RED, t: '5 V supply', A: 'Pico VBUS, pin 40', B: 'the + line, hole 1', why: 'It puts 5 V from USB on the + line.' },
+  { id: 'p2', a: 'S.Vcc', b: 'tp13', c: RED, t: 'Sensor power', A: 'Vcc on the sensor', B: 'the + line, hole 13', why: 'It gives the sensor 5 V.' },
+];
+const seats = fix => [ // Legs of parts that sit in holes
+  ...PINS.pico.map(p => ['pico', picoHole(p.n)]), ['led', 'b24'], ['led', 'b25'], ['r330', 'a20'], ['r330', 'a24'],
+  ...(fix ? [['r1000', 'h23'], ['r1000', 'h27'], ['r2000', 'f23'], ['r2000', 'f28']] : [])];
+const BOX = [-3, -37, 90, 92.5];
+function wirePath(w) {
+  const [x1, y1] = contact(w.a), [x2, y2] = contact(w.b), S = w.a.startsWith('S.');
+  if (S) { const d = y2 - y1; return `M${n2(x1)} ${n2(y1)}C${n2(x1)} ${n2(y1 + d * .55)} ${n2(x2)} ${n2(y2 - d * .75)} ${n2(x2)} ${n2(y2)}`; }
+  const b = Math.abs(x2 - x1) > 1 ? [0, -1.2] : [1.1, 0];
+  return `M${n2(x1)} ${n2(y1)}Q${n2((x1 + x2) / 2 + b[0])} ${n2((y1 + y2) / 2 + b[1])} ${n2(x2)} ${n2(y2)}`;
+}
+const resAt = (o, a, b) => { const [x1, y] = hole(a), [x2] = hole(b); return L(`M${n2(x1)} ${n2(y)}H${n2(x2)}`, '#a9aeb3', .55) + `<g transform="translate(${n2((x1 + x2) / 2)} ${n2(y)})">${resistor(o)}</g>`; };
+// on: ids to show clearly. Everything else fades. sel: the chosen wire.
+function sceneArt(fix, on, sel) {
+  const lit = on && on.length ? new Set(on) : null, cl = id => lit && !lit.has(id) ? 'dim' : '';
+  const [lx, ly] = hole('b24');
+  let s = `<g class="${lit ? 'half' : ''}">${breadboard()}</g>`;
+  s += `<g class="${cl('pico')} thing" transform="translate(${PICO_AT}) rotate(-90)">${draw('pico')}</g>`;
+  s += `<g class="${lit && !on.some(i => ['s1', 's2', 'p2', 'g1', 'sonar'].includes(i)) ? 'dim' : ''} thing" transform="translate(${SONAR_AT.map(n2)})">${draw('sonar')}</g>`;
+  s += `<g class="${cl('r330')}">${resAt(330, 'a20', 'a24')}</g><g class="${cl('led')}">${L(`M${n2(lx)} ${n2(ly)}V${n2(ly - 4)}M${n2(lx + PITCH)} ${n2(ly)}V${n2(ly - 4)}`, '#a9aeb3', .55)}<g transform="translate(${n2(lx - 1.73)} ${n2(ly - 9)})">${ledHead('#ef3b2f', '#c4201a')}</g></g>`;
+  if (fix) s += `<g class="${cl('r1000')}">${resAt(1000, 'h23', 'h27')}</g><g class="${cl('r2000')}">${resAt(2000, 'f23', 'f28')}</g>`;
+  s += wires(fix).map(w => {
+    const d = wirePath(w), ends = [w.a, w.b].map((k, i) => { const [x, y] = contact(k); return k[1] == '.' ? R(x - 1.05, y - 3.4, 2.1, 6, '#1d2022', .3) : C(x, y, .95, '#1d2022') + C(x, y, .4, w.c == BLACK ? '#777' : w.c); }).join('');
+    return `<g class="wire ${cl(w.id)} ${sel == w.id ? 'sel' : ''}" data-w="${w.id}" tabindex="0" role="button" aria-label="${w.t} wire: ${w.A} to ${w.B}"><path d="${d}" class="halo"/><path class="sh2" d="${d}" transform="translate(.5 .8)"/>${L(d, w.c == BLACK ? '#000' : '#0005', 1.75)}${L(d, w.c, 1.35)}${L(d, '#fff', .3, 'opacity=".45" transform="translate(-.2 -.25)"')}${ends}<path d="${d}" class="hit"/></g>`;
+  }).join('');
+  if (!fix) { const o = 3, k = o * .414, x = 48.7, y = -.2; s += `<g class="oct ${lit && !lit.has('s2') ? 'dim' : ''}" data-w="s2" transform="translate(${x} ${y})"><path d="M${-k} ${-o}H${k}L${o} ${-k}V${k}L${k} ${o}H${-k}L${-o} ${k}V${-k}Z" fill="#d1121f" stroke="#fff" stroke-width=".6"/>${R(-.45, -1.8, .9, 2.2, '#fff', .3)}${C(0, 1.4, .5, '#fff')}</g>`; }
+  return s;
+}
+// Pin labels in screen pixels, around a drawing at x0,y0 with s pixels per millimetre.
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function pinLabels(id, x0, y0, s, sel, W) {
+  const ps = PINS[id] || [], nb = ps.filter(p => p.side == 'b').length, side = ps.some(p => p.side == 'l');
+  const gap = Math.min(116, (W - 12) / Math.max(nb, 1)), mid = ps.reduce((a, p) => a + p.x, 0) / (ps.length || 1), base = y0 + Math.max(...ps.map(p => p.y), 0) * s + 34;
+  const cx = side ? 0 : Math.min(Math.max(x0 + mid * s, gap * nb / 2 + 4), W - gap * nb / 2 - 4);
+  return ps.map((p, i) => {
+    const px = x0 + p.x * s, py = y0 + p.y * s, on = p.n === sel; let lx, ly, w, h, line, txt;
+    if (p.side == 'b') { w = gap - 8; h = 52; lx = cx + (i - (nb - 1) / 2) * gap - w / 2; ly = base; line = `M${px} ${py}V${ly - 18}L${lx + w / 2} ${ly - 4}V${ly}`; txt = `<text x="${lx + w / 2}" y="${ly + 22}" text-anchor="middle" class="pn">${esc(p.name)}</text><text x="${lx + w / 2}" y="${ly + 40}" text-anchor="middle" class="pr">${esc(p.role)}</text>`; }
+    else { const l = p.side == 'l'; h = Math.min(26, 2.54 * s - 3); const nar = W < 420; w = p.name.length * (nar ? 8.8 : 9.4) + (nar ? 14 : 34); lx = l ? px - 1.61 * s - 12 - w : px + 1.61 * s + 12; ly = py - h / 2; line = `M${px} ${py}H${l ? lx + w : lx}`; txt = `${nar ? '' : `<text x="${l ? lx + 7 : lx + w - 7}" y="${py + 4.5}" text-anchor="${l ? 'start' : 'end'}" class="pd">${p.n}</text>`}<text x="${l ? lx + w - 7 : lx + 7}" y="${py + 4.5}" text-anchor="${l ? 'end' : 'start'}" class="pn">${esc(p.name)}</text>`; }
+    return `<g class="pin ${p.g} ${on ? 'on' : ''}" data-pin="${p.n}" tabindex="0" role="button" aria-pressed="${on}" aria-label="Pin ${p.n}, ${esc(p.name)}: ${esc(p.role)}"><path class="pl" d="${line}"/><circle class="pc" cx="${px}" cy="${py}" r="${Math.max(4, .85 * s)}"/><rect x="${lx}" y="${ly}" width="${w}" height="${h}" rx="4"/>${txt}</g>`;
+  }).join('');
+}
+function pinFigure(el, id, sel, maxH) { // Draws the part and its labels into el
+  const W = el.clientWidth, [w, h] = ART[id], ps = PINS[id] || [], side = ps.some(p => p.side == 'l'), bot = ps.some(p => p.side == 'b');
+  const ml = side ? (W < 420 ? 66 : 84) : 10, mr = side ? (W < 420 ? 100 : 124) : 10, mb = bot ? 100 : 14, s = Math.max(side ? Math.min(9, (W - ml - mr) / w) : 0, Math.min((W - ml - mr) / w, (maxH - mb - 10) / h, 22)), H = Math.round((bot ? Math.max(...ps.map(p => p.y)) : h) * s + mb + 10), x0 = ml + (W - ml - mr - w * s) / 2;
+  el.innerHTML = `<svg class="art" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(P[id].name)}, top view"><g transform="translate(${x0} 8) scale(${s})">${draw(id)}</g>${pinLabels(id, x0, 8, s, sel, W)}</svg>`;
+}
+const wiringSvg = (fix, on, sel) => `<svg class="art scene" viewBox="${BOX.join(' ')}" role="group" aria-label="Wiring of the Parking helper">${sceneArt(fix, on, sel)}</svg>`;
+
+// Shared behaviour
+const $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)];
+const words = t => esc(t).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, l) => `<button class="word" data-word="${k[0].toUpperCase() + k.slice(1)}">${l || k}</button>`);
+const plain = t => t.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, l) => l || k);
+const used = p => Object.values(p.use).reduce((a, b) => a + b, 0), free = p => Math.max(0, p.own - used(p));
+const hits = q => { // Names first. Descriptions count only when no name matches.
+  const w = q.toLowerCase().trim().split(/\s+/).filter(Boolean), by = f => Object.values(P).filter(p => { const t = f(p).join(' ').replace(/\u00a0/g, ' ').toLowerCase(); return w.every(x => t.includes(x)); }), names = by(p => [p.name, p.kind, p.model, p.bin, DRAWERS.find(d => d[0] == p.bin)[1]]);
+  return names.length ? names : by(p => [p.name, plain(p.what)]);
+};
+const ICON = {
+  stop: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="#d1121f"/><path d="M12 6.5v7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.5" fill="#fff"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 22.5 21h-21z" fill="#ffc61a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#1b1b1b" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.8" r="1.2" fill="#1b1b1b"/></svg>',
+  none: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  find: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
+  x: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+  back: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5m6-7-7 7 7 7"/></svg>',
+  plus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+};
+let toastT; function toast(msg, undo) { let t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>Undo</button>' : ''}`; t.hidden = false; if (undo) $('button', t).onclick = () => { undo(); t.hidden = true; }; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 6000); }
+async function copyAsk(b) { try { await navigator.clipboard.writeText(STOP.ask); toast('Copied. Paste it to your agent.'); } catch { const r = document.createRange(), e = b.parentElement.querySelector('.ask'); if (e) { r.selectNodeContents(e); getSelection().removeAllRanges(); getSelection().addRange(r); } toast('Select the text and copy it.'); } }
+const counter = p => `<div class="count"><button data-count="-1" aria-label="One less">${ICON.minus}</button><output aria-live="polite"><b>${p.own}</b> owned</output><button data-count="1" aria-label="One more">${ICON.plus}</button></div>`;
+function changeCount(p, d, redraw) { const o = p.own; p.own = Math.max(used(p), o + d); if (p.own == o) return toast(`${used(p)} in use. The count cannot be lower.`); redraw(); toast(`${p.name}: ${p.own} owned.`, () => { p.own = o; redraw(); }); }
+document.addEventListener('keydown', e => { if ((e.key == 'Enter' || e.key == ' ') && e.target.matches?.('g[role=button]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
+const sources = p => (p.src || []).map(k => SRC[k]);
+
+// Shared content blocks and events. Each direction supplies paint() and its own layout.
+const b0 = e => !e.target.closest('#def,[data-word]');
+const ST = { fix: false, step: -1, wire: null, pin: {}, zoom: false, tab: 'steps' };
+const res = k => `<b class="res ${k}">${ICON[k]}${RESULT[k]}</b>`;
+const stopBlock = () => ST.fix
+  ? `<section class="alert check">${res('check')}<h2>Suggested fix, not saved yet</h2><p>${STOP.after}</p><div class="acts"><button class="btn pri" data-copy>Copy request for your agent</button><button class="btn" data-fix="0">Back to saved plan</button></div><p class="ask">${STOP.ask}</p></section>`
+  : `<section class="alert stop">${res('stop')}<h2>${STOP.title}</h2><p>${STOP.body}</p><p>${words(STOP.fix)}</p><div class="acts"><button class="btn pri" data-fix="1">Show the fix</button></div></section>`;
+const checkBlock = p => `<section class="alert check small">${res('check')}<h2>${p.check[0]}</h2><p>${p.check[1]}</p></section>`;
+const unBlock = p => p.un ? `<section class="alert check small">${res('check')}<h2>Not checked yet</h2><p>${words(p.care)}</p></section>` : '';
+const stepList = () => `<ol class="steps">${steps(ST.fix).map((s, i) => `<li><button data-step="${i}" aria-pressed="${ST.step == i}"><i>${i + 1}</i><span><b>${s[0]}</b><small>${s[1]}</small></span>${s[3] ? ICON.stop : ''}</button></li>`).join('')}</ol>`;
+const checkList = () => `<ul class="checks">${checks(ST.fix).map(c => `<li>${res(c[0])}<h3>${c[1]}</h3><p>${c[2]}</p></li>`).join('')}</ul>`;
+const needsOf = pr => { const m = new Map(pr.needs); if (pr.id == 'parking' && ST.fix) pr.fixNeeds.forEach(([k, n]) => m.set(k, n)); return [...m]; };
+const wireLine = () => { const w = wires(ST.fix).find(w => w.id == ST.wire); return w ? `<div class="wline" role="status"><i style="background:${w.c}"></i><p><b>${w.t}</b> ${w.A} to ${w.B}. ${w.why}</p><button data-unwire aria-label="Clear wire">${ICON.x}</button></div>` : ''; };
+const stepLine = () => { const a = steps(ST.fix), s = a[ST.step]; return s && !ST.wire ? `<div class="wline sline" role="status"><b class="num">${ST.step + 1}</b><p><b>${s[0]}</b> ${s[1]}</p><button data-go="${ST.step - 1}" aria-label="Previous step" ${ST.step ? '' : 'disabled'}>${ICON.back}</button><button data-go="${ST.step + 1}" aria-label="Next step" class="nx" ${ST.step < a.length - 1 ? '' : 'disabled'}>${ICON.back}</button></div>` : ''; };
+const wiringBox = () => { const on = ST.wire ? [ST.wire] : ST.step >= 0 ? steps(ST.fix)[ST.step][2] : []; return `<div class="wbox ${ST.zoom ? 'big' : ''}"><div class="wscroll" data-keep="w">${wiringSvg(ST.fix, on, ST.wire)}</div><button class="zoom" data-zoom aria-label="${ST.zoom ? 'Show all wiring' : 'Zoom in'}">${ST.zoom ? ICON.minus : ICON.plus}</button></div>`; };
+const pinDetail = id => { const p = (PINS[id] || []).find(p => p.n == ST.pin[id]); return p ? `<div class="pdet" role="status"><b class="tag ${p.g}">${p.name}</b><p><b>${p.role}, pin ${p.n}.</b> ${words(p.say)}</p></div>` : ''; };
+const srcList = p => sources(p).length ? `<ul class="src">${sources(p).map(s => `<li><a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a><small>${s[2]}</small></li>`).join('')}</ul>` : '<p class="nosrc">No source saved. Treat this as a general note.</p>';
+const usedBy = p => Object.entries(p.use).map(([k, n]) => `<a href="#project-${k}">${PROJECTS[k].name}</a> uses ${n}`).join('. ');
+const hash = () => { let [k, ...r] = location.hash.slice(1).split('-'); r = r.join('-'); return k == 'part' && P[r] ? ['part', r] : k == 'project' && PROJECTS[r] ? ['project', r] : k == 'drawer' && DRAWERS.some(d => d[0].toLowerCase() == r) ? ['drawer', r.toUpperCase()] : k == 'word' ? ['word', r] : ['home', '']; };
+function keep(fn) { // Keeps focus and scroll positions when content changes
+  const a = document.activeElement, at = a && [...a.attributes].filter(x => x.name.startsWith('data-') || x.name == 'id' || x.name == 'href').map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('');
+  const pg = $('#pg'), pt = pg?.scrollTop; const sc = $$('[data-keep]').map(e => [e.dataset.keep, e.scrollLeft, e.scrollTop]); fn();
+  sc.forEach(([k, x, y]) => { const e = $(`[data-keep="${k}"]`); if (e) { e.scrollLeft = x; e.scrollTop = y; } });
+  if (pg) pg.scrollTop = pt;
+  if (at && document.activeElement !== a) { const e = $(at); e?.focus({ preventScroll: true }); }
+}
+let onWord = (k, b) => { const d = $('#def'); d.innerHTML = `<h3>${k}</h3><p>${WORDS[k]}</p><button aria-label="Close">${ICON.x}</button>`; d.hidden = false; const r = b.getBoundingClientRect(), h = d.offsetHeight, w = d.offsetWidth; d.style.left = Math.max(16, Math.min(r.left, innerWidth - w - 16)) + 'px'; d.style.top = (r.bottom + h + 12 < innerHeight ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + 'px'; const c = $('button', d); c.onclick = () => { d.hidden = true; b.focus({ preventScroll: true }); }; c.focus({ preventScroll: true }); };
+document.addEventListener('click', e => {
+  if (b0(e)) $('#def').hidden = true;
+  const b = e.target.closest('[data-w],[data-pin],[data-step],[data-fix],[data-copy],[data-count],[data-word],[data-zoom],[data-unwire],[data-tab],[data-go]'); if (!b) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
+  if (d.word) return onWord(d.word, b);
+  if (d.copy !== undefined) return copyAsk(b);
+  if (d.count) return changeCount(P[id], +d.count, () => keep(paint));
+  if (d.w) { ST.wire = ST.wire == d.w ? null : d.w; }
+  else if (d.pin) ST.pin[id] = +d.pin;
+  else if (d.step) { ST.step = ST.step == d.step ? -1 : +d.step; ST.wire = null; }
+  else if (d.go) { ST.step = +d.go; ST.wire = null; }
+  else if (d.fix) { ST.fix = d.fix == '1'; ST.wire = null; ST.step = -1; }
+  else if (d.zoom !== undefined) { ST.zoom = !ST.zoom; keep(paint); const s = $('.wscroll'); if (ST.zoom && s) { s.scrollLeft = s.scrollWidth * .34; s.scrollTop = s.scrollHeight * .2; } return; }
+  else if (d.unwire !== undefined) ST.wire = null;
+  else if (d.tab) ST.tab = d.tab;
+  keep(paint);
+  if (d.step && ST.step >= 0) { const w = $('.wbox'); if (w && !w.closest('.fx') && w.getBoundingClientRect().top < 0) w.scrollIntoView({ block: 'start' }); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key == 'Escape' && !$('#def').hidden) { $('#def').hidden = true; e.stopImmediatePropagation(); return; }
+  if (e.key == '/' && !/INPUT/.test(e.target.tagName)) { const f = $('#find'); if (f) { e.preventDefault(); f.focus(); } }
+});
+let rz, rw = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (innerWidth != rw) { rw = innerWidth; keep(paint); } }, 120); });
+
+let Q = '', first = '';
+const inBin = b => Object.values(P).filter(p => p.bin == b);
+const url = b => '#drawer-' + b.toLowerCase();
+const PX = 3.1; // Pixels per millimetre behind the small windows
+const peek = (id, k = PX, c = '') => { const [w, h] = ART[id]; return svgOf(id, 1, c).replace('<svg', `<svg style="width:${Math.round((w + 2) * k)}px"`); };
+function front() {
+  const f = Q ? new Set(hits(Q).map(p => p.id)) : null;
+  return DRAWERS.map(([b, n, s]) => { const ps = inBin(b), hit = f && ps.filter(p => f.has(p.id)); const show = [...ps].sort((x, y) => (f ? f.has(y.id) - f.has(x.id) : 0)).slice(0, s == 4 ? 4 : 3), big = Math.max(...show.map(p => ART[p.id][1])), k = Math.min(PX, 74 / big, s * 92 / show.reduce((a, p) => a + ART[p.id][0] + 3, 0));
+    return `<a class="dr ${f ? hit.length ? 'hit' : 'off' : ''}" style="--s:${s}" href="${f && hit.length == 1 ? '#part-' + hit[0].id : url(b)}" aria-label="Drawer ${b}, ${n}${f ? hit.length ? ', ' + hit.length + ' found' : ', nothing found' : ''}"><div class="win ${/^r\d/.test(show[0].id) ? 'rows' : ''}">${show.map(p => peek(p.id, /^r\d/.test(p.id) ? 5.4 : k, f && !f.has(p.id) ? 'fade' : '')).join('')}</div><div class="lab"><b>${b}</b><span>${f && hit.length == 1 ? hit[0].name : n}</span>${f && hit.length > 1 ? `<em style="display:block">${hit.length}</em>` : ''}</div></a>`; }).join('') + (f && !f.size ? `<p class="none" role="status">No part matches “${esc(Q)}”.</p>` : '');
+}
+const TR = { parking: ['sonar', 'pico', 'ledr'], night: ['ldr', 'ledy'], chime: ['buzz', 'btn'] };
+const home = () => `<div class="home ${Q ? 'seeking' : ''}"><header class="shelf"><div class="bar"><a class="plate" href="#home">Pinbin</a><label class="seek">${ICON.find}<input id="find" type="search" placeholder="Find a part" aria-label="Find a part" value="${esc(Q)}" autocomplete="off"><button id="clr" aria-label="Clear" ${Q ? '' : 'hidden'}>${ICON.x}</button></label></div>
+<nav class="trays" aria-label="Projects">${Object.values(PROJECTS).map(p => `<a class="tray" href="#project-${p.id}"><div class="peek">${TR[p.id].map(i => peek(i, 1.75)).join('')}</div><div><h2>${p.name}</h2><p>${p.state}</p>${p.id == 'parking' ? res(ST.fix ? 'check' : 'stop') : ''}</div></a>`).join('')}</nav></header><main class="front" id="front">${front()}</main></div>`;
+function shell(on, want, body, back) {
+  const m = (tag, t) => DRAWERS.map(([b, n, s]) => { const c = on == b ? 'on' : want?.has(b) ? 'want' : ''; return t ? `<i class="${c}" style="--s:${s}"></i>` : `<a class="${c}" style="--s:${s}" href="${url(b)}" aria-label="Drawer ${b}, ${n}" title="${n}" ${on == b ? 'aria-current="true"' : ''}>${b}</a>`; }).join('');
+  return `<div class="inside"><nav class="side" aria-label="Cabinet"><a class="plate" href="#home" style="width:max-content">Pinbin</a><div class="mtray">${Object.values(PROJECTS).map(p => `<a class="${on == p.id ? 'on' : ''}" href="#project-${p.id}">${p.name}${p.id == 'parking' && !ST.fix ? ICON.stop : ''}</a>`).join('')}</div><div class="mini">${m('a')}</div></nav><main class="main"><div class="crumb"><a class="back" href="${back[0]}">${ICON.back}${back[1]}</a><a href="#home" class="tiny" aria-label="Cabinet">${m('i', 1)}</a></div>${body}</main></div>`;
+}
+const lip = (b, n) => `<div class="lip"><div class="lab"><b>${b}</b><span>${n}</span></div><div class="cup" aria-hidden="true"></div></div>`;
+const drawer = b => { const d = DRAWERS.find(d => d[0] == b), ps = inBin(b), k = Math.max(...ps.map(p => Math.max(ART[p.id][0], ART[p.id][1] * .9))); return shell(b, null, `<div class="box"><div class="cells">${ps.map(p => { const [w, h] = ART[p.id], r = Math.max(1, k / Math.max(w, h * .9) * .5); return `<a class="cell" href="#part-${p.id}">${svgOf(p.id, r > 1.4 ? Math.max(w, h) * .12 : 2)}<h2>${p.name}</h2><p>${free(p)} free${used(p) ? `, ${used(p)} in use` : ''}</p></a>`; }).join('')}</div></div>${lip(b, d[1])}`, ['#home', 'Cabinet']); };
+const partV = id => { const p = P[id], d = DRAWERS.find(d => d[0] == p.bin); return shell(p.bin, null, `<div class="box"><div class="duo" data-id="${id}"><div class="fl"><div><h1>${p.name}</h1>${p.model ? `<p class="sub">${p.model}</p>` : ''}</div><div class="fig" id="fig"></div>${pinDetail(id)}</div><aside class="cd"><p class="lead">${words(p.what)}</p>${p.check ? checkBlock(p) : unBlock(p)}<div class="stock">${counter(p)}<span><b>${free(p)}</b> free</span></div>${used(p) ? `<p>${usedBy(p)}.</p>` : ''}${p.facts ? `<dl class="facts">${p.facts.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('')}</dl>` : ''}${p.un ? '' : `<div><h3>Take care</h3><p>${words(p.care)}</p></div>`}<div><h3>Where this comes from</h3>${srcList(p)}</div></aside></div></div>${lip(p.bin, d[1])}`, [url(p.bin), 'Drawer ' + p.bin]); };
+const need = pr => `<ul class="need">${needsOf(pr).map(([k, n]) => [P[k], n]).sort((a, b) => a[0].bin < b[0].bin ? -1 : 1).map(([p, n]) => `<li><a href="#part-${p.id}"><b class="code">${p.bin}</b><div class="pic">${svgOf(p.id, .6)}</div><span>${p.name}</span><b>${n}</b></a></li>`).join('')}</ul>`;
+const projV = id => { const p = PROJECTS[id], full = id == 'parking', want = !full || ST.tab == 'parts' ? new Set(needsOf(p).map(n => P[n[0]].bin)) : null;
+  const t = [['steps', 'Steps'], ['parts', 'Parts'], ['checks', 'Checks']];
+  return shell(id, want, `<div class="box" style="border-radius:12px;border-bottom:14px solid #87918e"><div class="duo"><div class="fl stay"><div><h1>${p.name}</h1><p class="sub">${p.goal}</p></div>${full ? wiringBox() + (wireLine() || stepLine()) : `<div class="fig" style="display:flex;flex-wrap:wrap;gap:34px;justify-content:center;align-items:center">${p.needs.map(([k]) => peek(k, innerWidth < 700 ? 3.6 : 5)).join('')}</div>`}</div><aside class="cd">${full ? stopBlock() + `<div class="tabs">${t.map(x => `<button data-tab="${x[0]}" aria-pressed="${ST.tab == x[0]}">${x[1]}</button>`).join('')}</div>` + { steps: stepList, parts: () => need(p), checks: checkList }[ST.tab]() : `<h2>${p.state}</h2><p>${id == 'night' ? 'No wiring plan saved yet.' : 'The build is finished.'}</p>` + need(p)}<p><small>${p.saved}</small></p></aside></div></div>`, ['#home', 'Cabinet']); };
+function paint() {
+  const [k, id] = hash(), a = $('#app'), key = k + id;
+  a.innerHTML = k == 'drawer' ? drawer(id) : k == 'part' ? partV(id) : k == 'project' ? projV(id) : home();
+  if (key == first) $('.main')?.style.setProperty('animation', 'none'); first = key;
+  if (k == 'part') pinFigure($('#fig'), id, ST.pin[id], Math.max(330, innerHeight - (id == 'pico' ? 300 : 400)));
+  if (k == 'home') { const f = $('#find'), go = () => { Q = f.value; $('#front').innerHTML = front(); $('.home').classList.toggle('seeking', !!Q); $('#clr').hidden = !Q; }; f.oninput = go; $('#clr').onclick = () => { f.value = ''; go(); f.focus(); }; f.onkeydown = e => { if (e.key == 'Enter') $('.dr.hit')?.click(); if (e.key == 'Escape') { f.value = ''; go(); } }; }
+}
+document.body.insertAdjacentHTML('afterbegin', DEFS);
+ST.pin.sonar = 3; ST.pin.pico = 21;
+addEventListener('hashchange', () => { ST.wire = null; ST.step = -1; paint(); scrollTo(0, 0); });
+addEventListener('keydown', e => { if (e.key == 'Escape' && !/INPUT/.test(e.target.tagName)) { const [k, id] = hash(); location.hash = k == 'part' ? url(P[id].bin) : '#home'; } });
+paint();
+</script></body></html>
