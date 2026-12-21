@@ -1,6 +1,41 @@
 # Pinbin Design System & Workspace Decisions
 
-This is the single source of design truth for Pinbin's ground-up rebuild. Ignore the old/live app's structure, backend, and frontend as design references. Keep MCP and verification/safety checks.
+This file holds the current direction and the reference material behind it. [Current direction](#current-direction) overrides everything below it. Later sections are reference from the earlier plan. Words such as "approved", "final" and "no implementation authorized" in them describe their status before 22 December 2026.
+
+## Current direction
+
+**2026-12-22.** The owner handed over the rebuild and allowed any change, including a full restructuring.
+
+**What Pinbin is.** The workshop's lasting memory. The owner talks to an agent and builds. The agent researches, plans and records through MCP. Pinbin keeps the records, checks them independently and shows them well. A new agent can continue without the old conversation.
+
+**Keep.** Plans separate from builds. A source for each fact. Visible unknowns. No chat interface. No interaction required during assembly. Agents fill fixed components and never supply interface code. Safe retries, conflict detection, change history and backups from the start.
+
+**Build order**
+
+1. Choose a visual direction from interactive demos.
+2. Take one small real project from start to finish. Find parts, save a plan, build with an agent by voice or text, report what changed, then continue with a different agent. Change the design based on what fails.
+3. Add each further capability when a real project needs it.
+
+**First version**
+
+- Records for parts, stock, projects, plans, builds, connections, sources, notes and changes.
+- Direct edits for a count, a location and a quick note. Everything else goes through the agent.
+- Checks for shorts, voltage, polarity, battery and charging paths, and current. Each reports **Stop**, **Check this** or **No problem found**. Show critical facts beside their source. List physical checks to do before power.
+
+**Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
+
+### Decision log
+
+The complete earlier plan is in commit `30a8600`. To reverse a decision, use the linked section again and record the reversal here.
+
+| Date | Earlier decision | Now | Why | To reverse |
+| --- | --- | --- | --- | --- |
+| 2026-12-22 | The owner approves each design and batch | The agent leads. The owner chooses the visual direction. Pushes, deployment, spending and live records still need permission | Owner's request | Restore the working rules from `30a8600` |
+| 2026-12-22 | [Folio](#folio-identity-approved) is the approved identity | Open. New directions are being explored | It never fully clicked with the owner | Use the [Folio UI Kit](#shared-folio-ui-kit-approved) |
+| 2026-12-22 | [All changes go through the agent](#mcp-first-workflow-approved) | Three direct edits allowed | A small correction should not need a conversation | Remove the direct edits |
+| 2026-12-22 | [Twelve mandatory safety groups](#mandatory-safety-checks) block readiness | A few strong checks with three plain results | Constant blocks teach people to ignore them. Pinbin cannot stop an agent from giving spoken instructions | Use the rule catalogue as the scope |
+| 2026-12-22 | [The full v1 specification](#pinbin-mcp-contract-v1) and [database](#database-design) come first | Reference only. Start with a small core | The design is much larger than the workshop and has not been tested in use | Build from the saved schemas |
+| 2026-12-22 | [Eight milestones](#implementation-roadmap), starting with a fictional part | One small real project first | It tests the main idea, not only the plumbing | Follow the earlier roadmap |
 
 ## MCP-first workflow (approved)
 
