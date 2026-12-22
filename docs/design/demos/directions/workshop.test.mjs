@@ -7,7 +7,7 @@ const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.m
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
 const all = ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-route.js', 'w-kadran.js', 'w-models.js', 'w-kadran3.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
-const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
+const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { f(TIMER, 'timer'); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
@@ -166,4 +166,9 @@ test('texts name a wire by its job and its ends, not by a colour that the person
 test('the boards that take pins hide what is inside them', () => {
   const m = r(new URL('src/w-models.js', import.meta.url), 'utf8');
   for (const id of ['bread', 'uno']) assert.match(m, new RegExp(`put\\('obj', '${id}', [^;]*\\)\\.userData\\.holes = 1;`));
+});
+
+test('the arrow on a wire colour is easy to see', () => {
+  const lum = c => { const [x, y, z] = (c.length == 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1)).match(/../g).map(h => parseInt(h, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * x + .7152 * y + .0722 * z; };
+  for (const [n, c] of Object.entries(b.COLOURS)) { const [lo, hi] = [lum(c), lum(b.inkOn(c))].sort((p, q) => p - q); assert.ok((hi + .05) / (lo + .05) >= 4.5, n); }
 });

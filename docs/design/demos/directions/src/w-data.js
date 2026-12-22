@@ -2,6 +2,8 @@
 railHas = c => c % 6; // The owner's breadboard has 400 holes, so each long line has 25, in groups of five. Their exact place is an estimate.
 const BLACK = '#22262a', RED = '#d8322b', BLUE = '#2a6fd0', YEL = '#f0b81c', GREEN = '#2f9a4c', WHITE = '#e9ebea', ORANGE = '#ef8b22', PURPLE = '#7d43a8', BROWN = '#8b5a2b', GREY = '#8e949e';
 // The person can use a wire of any colour. A plan suggests one. The page, the pictures and the texts all take the colour from here, so they always say what is on the desk.
+// Black or white, whichever is easier to see on this colour.
+const inkOn = c => { const [r, g, b] = c.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b > .179 ? '#000' : '#fff'; };
 const COLOURS = { Black: BLACK, Red: RED, Blue: BLUE, Green: GREEN, Yellow: YEL, White: WHITE, Orange: ORANGE, Brown: BROWN, Purple: PURPLE, Grey: GREY }, colourOf = c => Object.keys(COLOURS).find(n => COLOURS[n] == c)?.toLowerCase() || '';
 const asBuilt = (plan, l) => { const own = typeof ST == 'object' && ST.wire?.[plan] || {}; return l.map(w => ({ ...w, plan: w.c, c: !w.bare && COLOURS[own[w.id]] || w.c })); };
 const KINDS = { mm: 'Pin to pin', mf: 'Pin to socket', link: 'Short bent wire' };
