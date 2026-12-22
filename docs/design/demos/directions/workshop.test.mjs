@@ -162,3 +162,8 @@ test('texts name a wire by its job and its ends, not by a colour that the person
   for (const [id, t] of texts()) if (!real.test(id) && !hue.test(id + t)) assert.ok(!C.test(t) || /The knob and the button both/.test(id) || /pull the \w+ wire out of A0/.test(t), `${id}: ${t}`);
   for (const [n, w] of Object.entries(b.WORD)) assert.ok(!C.test(w[1]), n);
 });
+
+test('the boards that take pins hide what is inside them', () => {
+  const m = r(new URL('src/w-models.js', import.meta.url), 'utf8');
+  for (const id of ['bread', 'uno']) assert.match(m, new RegExp(`put\\('obj', '${id}', [^;]*\\)\\.userData\\.holes = 1;`));
+});

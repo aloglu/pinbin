@@ -52,7 +52,7 @@ const TIMER = {
   ],
 };
 { const plan = TIMER.wires; TIMER.wires = () => asBuilt('timer', plan()); }
-const ofA = w => w.A + (w.A.includes(',') ? ',' : ''), act = (t, b, on = [], o = {}) => ({ t, b, on, ...o }), wireStep = (id, more = '') => { const w = TIMER.wires().find(w => w.id == id); return act(`${w.t}`, `Connect ${ofA(w)} to ${w.B}. ${more || w.why}`, [id], { wire: id, c: w.c }); };
+const ofA = w => w.A + (w.A.includes(',') ? ',' : ''), act = (t, b, on = [], o = {}) => ({ t, b, on, ...o }), wireStep = (id, more = '') => { const w = TIMER.wires().find(w => w.id == id); return act(`${w.t}`, `Connect ${ofA(w)} to ${w.B}. ${more || w.why}`, [id], { wire: id, c: w.c, why: more || w.why }); };
 // What a test can show, and what each result means. The order is always the same: silence, one short beep, a long beep, on and off.
 const OFF = 'Unplug immediately.', APART = short => [['No beep', 'ok', 'They do not touch.'], short ? ['One short beep', 'ok', 'The parts only fill up.'] : ['One short beep', '', 'Try again. It must stay silent.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']];
 const meterStep = () => act('Test the meter', 'Turn the dial of your meter to the sound symbol. Touch its two metal tips together.', [], { res: [['No beep', '', 'Black goes into COM, red into VΩ.'], ['Keeps beeping', 'ok', 'The meter works.'], ['On and off', '', 'Press harder, or change its battery.']] });

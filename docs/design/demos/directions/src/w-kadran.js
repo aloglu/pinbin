@@ -105,7 +105,7 @@ const KADRAN = {
   needs: [['xiao', 1], ['round', 1], ['enc2', 1], ['kcap', 1], ['aht', 1], ['slide', 1], ['pb', 1], ['r220000', 2], ['c104', 3], ['c47', 1], ['jst', 2], ['sock7', 3], ['thin', 1], ['lipo', 1], ['tape', 1], ['spacer', 1], ['post', 4]],
   key3: () => 'kadran-' + kv(), wires: () => kwires().map(w => ({ ...w, A: kend(w.a), B: kend(w.b) })), show: k => KSHORT[k] || k,
   steps() {
-    const W = this.wires(), have = [], ws = l => W.filter(w => w.id[0] == l).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, under: true })), beep = (t, a, b, x, res) => act(t, `${x}Beep test: put one tip on ${kend(a)}. Put the other on ${kend(b)}.`, [], { pts: [a, b], under: true, res });
+    const W = this.wires(), have = [], ws = l => W.filter(w => w.id[0] == l).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: true })), beep = (t, a, b, x, res) => act(t, `${x}Beep test: put one tip on ${kend(a)}. Put the other on ${kend(b)}.`, [], { pts: [a, b], under: true, res });
     return [
       ['Get ready', [
         act('Keep the battery and USB away', 'You solder everything without power. Put the battery somewhere safe. The steps say when it comes in.'),
@@ -116,7 +116,7 @@ const KADRAN = {
         act('Test the button of the knob', 'Do this before you solder it. Use a blue knob, because your black one probably has no button. Touch the two legs that stand alone with the meter, and press the knob.', [], { res: [['No beep', 'stop', 'Do not use this knob.'], ['When pressed', 'ok', 'The button works.'], ['Keeps beeping', 'stop', 'Do not use this knob.']] }),
       ]],
       ['Solder the parts, low ones first', KFIT.map(f => { let path = null; const at = k => { const q = kref(k, 0, have); path ||= q.from && q; return q.say; }, b = f.b.replace('$a', () => at(f.legs[0])).replace('$b', () => at(f.legs[1])).replace('$x', () => at('encG')); have.push(f.id); return act(f.t, b, f.on, { pts: f.legs, lift: f.on, path, under: false }); })],
-      ['Ground wires, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b })],
+      ['Ground wires, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b, why: 'First turn the board over like a page. ' + s.why })],
       ['Signal wires', ws('s')], ['Power wires', ws('p')],
       ['Check before you add power', [
         beep('3.3 V and ground', '3V3', 'GND', '', APART(1)),
