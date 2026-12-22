@@ -110,6 +110,7 @@ The plan says that Kadran's saved program does not know the knob or the air sens
 - **Variants** sit in the project header as two buttons. A change of variant shows what differs, on the picture and in the strip. If a step of the other variant is already done, the page says which wire to remove first.
 - **Turn over.** The board turns to the side of the chosen thing. A button turns it by hand. Text always counts holes from the side that shows.
 - **Where a part goes.** A part hangs above the board. A thin line goes from each leg to its hole, and a ring marks the hole. Rings also mark wire ends and measuring points, in 3D and flat. The owner suggested small highlights around the rings. The hanging part is an addition, because a part that is already in place hides its own holes.
+- **Find a resistor by its size.** The owner asked for it while picking resistors for the timer. Look up could only turn colours into a size. Now a size also gives its colours: 121 common sizes in a grid, the band names on the model, a switch for 4 or 5 bands, and a meter check. A step with a resistor and a resistor's page lead there. Search takes “220 ohm”, “4.7k” and “4k7”.
 - **Counting on a board without names.** Dots follow the count from the known hole to the first leg, with the numbers next to them.
 - **The view follows the step.** It goes to the chosen holes, wire or part, and keeps at least 50 mm in view. If the person moves it, it stays there, until the chosen thing would be outside the picture. **Reset** goes back to Pinbin's view. It is grey when there is nothing to reset. **Turn** and **Reset** are words, because the old icons looked alike. This replaces the corner button.
 - **If something is wrong** sits under Checks. Each problem lights the parts to look at.
@@ -118,6 +119,8 @@ The plan says that Kadran's saved program does not know the knob or the air sens
 **3D models from photos: works for these two boards.** The Arduino and the screen were built in code from the owner's photos and published sizes. They look close to the photos. Fine positions are estimates. It took much hand work, and it does not prove that any agent can do it. The photos are not in the demo or in Git.
 
 **Open questions.** Does the knob hold in the breadboard, and does it count one minute per click? Is a view that moves by itself helpful or annoying? Do both plans read well with busy hands? Should Done marks sync between devices?
+
+**Proposed, waiting for the owner: use another part instead.** The owner asked if Pinbin can offer something they own when a resistor is missing. The advice was yes, with limits. The agent works out what also works from the job of the part and from the makers' documents. Pinbin shows only owned parts, says what changes, and says when nothing owned will do. It never offers the closest size by itself. The picture, steps and checks follow the choice. A swap that needs other wires becomes a variant. Nothing is built.
 
 ### Rejected visual directions (22 December 2026)
 

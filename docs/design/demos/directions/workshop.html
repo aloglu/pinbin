@@ -65,6 +65,8 @@ select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radi
 @container pg (max-width:380px){.two .r{padding:4px 8px;gap:6px;font-size:15px}.two .l:has(i),.two .sw{width:22px!important}}
 @container pg (max-width:899px) and (max-height:640px){#app.item{height:auto;display:block}#rows .sc{overflow:visible}#view{height:260px}}
 /* This page */
+.four{display:grid;grid-template-columns:repeat(4,1fr)}.four .g{grid-column:1/-1}.four .r{padding:4px 2px;justify-content:center;border-right:1px solid var(--line)}.four .n{flex:none;white-space:nowrap}
+@container pg (max-width:1180px) and (min-width:900px){.four .r{font-size:15px}}@container pg (max-width:380px){.four .r{font-size:15px}}
 @container pg (min-width:900px){#read:not(:has(.h)){grid:"t d" 1fr/minmax(0,1fr) auto}#read:not(:has(.h)) .tx{padding:16px 24px 12px 20px;font-size:18px}}
 .r .v i{display:block;width:22px;height:8px;border:1px solid light-dark(#0005,#fff8)}.r[aria-pressed=true] .v i{border-color:var(--bg)}li.g{top:0}.r .ok{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6}
 .code{margin:0;padding:12px 16px;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre;overflow-x:auto;tab-size:2}.r.act{font-weight:600}
@@ -428,13 +430,33 @@ function answer(q) { // “brown black orange” and “104”
   return null;
 }
 
-// Look up pages for the real workshop: only the two that help with these projects.
+// Look up pages for the real workshop: only those that help with these projects.
 delete LOOK.code; delete LOOK.led;
 LOOK.bands.read = () => {
-  const v = LK.bands, ohm = bandOhm(v), ok = bandCommon(v), back = ok && bandBack(v), p = P['r' + ohm], job = { 220: 'Knob timer uses one for the red light.', 1000: 'Knob timer uses one for the sound.', 220000: 'Kadran uses two of these.' }[ohm];
+  const v = LK.bands, ohm = bandOhm(v), ok = bandCommon(v), back = ok && bandBack(v), p = P['r' + ohm], job = sizeUse[ohm];
   return `<h2>${ok ? `This is a ${val(ohm, 'Ω')} resistor` : `${val(ohm, 'Ω')} is an unusual size`}</h2><p>${ok ? `${ohm >= 1e3 && !back ? `${ohm >= 1e6 ? 'M means million' : 'k means thousand'}: ${ohm.toLocaleString('en')}${NB}Ω. ` : ''}${job || 'Neither project uses this size.'}` : `You are probably reading it from the wrong end, or one colour is different. Turn it around and try again. ${v.length == 4 ? 'The gold or silver band is on the right.' : 'The wider space is before the last band.'}`}</p>${back ? `<p>Careful: from the other end, the same colours mean ${val(back, 'Ω')}. The wider space goes on the right. To be sure, measure it with your meter.</p>` : ''}${ok && p ? `<a class="b" href="#part-${p.id}">Open part</a>` : ''}`;
 };
 LK.bands = [2, 2, 0, 0, 1];
+// The other way around: choose a size and see its colours. It shares the bands with the page above.
+const SIZES = [1, 10, 100, 1e3, 1e4].map(k => E24.map(v => v * k)); SIZES[4].push(1e6);
+const hues = v => v.map(c => HUE[c].toLowerCase()).join(', '), sizeUse = { 220: 'Knob timer uses one for the red light.', 1000: 'Knob timer uses one for the sound.', 220000: 'Kadran uses two of these.' };
+const READ = LOOK.bands; delete LOOK.bands;
+Object.assign(LOOK, {
+  size: {
+    name: 'Find a resistor', goal: 'Choose a size to see its colours.', ask: 'Find a resistor by its size', pic: 'r220', head: 'Which one do I need?', grid: 4,
+    tabs: () => ['Sizes'], chips: () => LK.bands.map(c => HUE[c]), now: () => bandOhm(LK.bands), set: (at, k) => { LK.bands = bandsFor(+k, LK.bands.length); },
+    opts: () => SIZES.flatMap(l => [[null, '', `${val(l[0], 'Ω')} to ${val(l.at(-1), 'Ω')}`, ''], ...l.map(o => [o, '', val(o, 'Ω'), ''])]),
+    take: a => { if (+a >= 1 && +a <= 1e7) LK.bands = bandsFor(+a, LK.bands.length); },
+    read() {
+      const v = LK.bands, ohm = bandOhm(v), n = 9 - v.length, p = P['r' + ohm];
+      return `<h2>${val(ohm, 'Ω')}: ${hues(v)}</h2><p>With ${n == 4 ? 'four' : 'five'} bands: ${hues(bandsFor(ohm, n))}. The last band can have another colour. It only says how exact the resistor is.</p><p>Before you use it, set your meter to Ω and touch both legs. It must show about ${val(ohm, 'Ω')}.${sizeUse[ohm] ? ' ' + sizeUse[ohm] : ''}</p>${p ? `<a class="b" href="#part-${p.id}">Open part</a>` : ''}`;
+    },
+  },
+  bands: READ, holes: (h => (delete LOOK.holes, h))(LOOK.holes),
+});
+// “220 ohm”, “4.7k” and “4k7” in the search
+const sizeOf = q => { const t = q.toLowerCase().replace(/\u00a0/g, ' ').replace(/ω|\b(ohms?|resistors?)\b|(?<=[\dkm])ohms?\b/g, '').replace(/\s+/g, '').replace(',', '.'), m = /^(\d+(?:\.\d+)?)([kmr]?)$/.exec(t) || /^(\d+)([kmr])(\d+)$/.exec(t); if (!m) return 0; const o = Math.round((m[3] ? +(m[1] + '.' + m[3]) : +m[1]) * { k: 1e3, m: 1e6 }[m[2]] || (m[3] ? +(m[1] + '.' + m[3]) : +m[1])); return o >= 10 && o <= 1e6 && SIZES.some(l => l.includes(o)) ? o : 0; };
+const inWords = answer; answer = q => { const o = sizeOf(q); return o ? { hash: 'look-size-' + o, pic: 'r220', name: 'Colours of ' + val(o, 'Ω'), val: '', part: P['r' + o] } : inWords(q); };
 for (const k in WORD) delete WORD[k]; for (const k in WSLUG) delete WSLUG[k];
 // Each word shows on Knob timer: what to keep clear, what it means there, and where to go next
 Object.assign(WORD, {
@@ -443,7 +465,7 @@ Object.assign(WORD, {
   'Ground': [['g1', 'g2', 'g3', 'g4', 'g5', 'g6'], 'Here, the black wires are the way back. Connect them first.', ['word-short-circuit', 'word-voltage']],
   'LED': [['led'], 'Here, it flashes when the time is up.', ['word-polarity', 'part-ledr']],
   'Polarity': [['led', 'buzz'], 'Here, the LED and the buzzer are such parts. Look for the long leg and the plus sign.', ['part-ledr', 'part-buzz']],
-  'Resistor': [['r220', 'r1000'], 'Here, one protects the red LED. The other sits in front of the transistor.', ['look-bands', 'part-r220']],
+  'Resistor': [['r220', 'r1000'], 'Here, one protects the red LED. The other sits in front of the transistor.', ['look-size', 'look-bands', 'part-r220']],
   'Short circuit': [['p1', 'p3', 'g1'], 'Here, it happens if the bare metal of a red wire touches the bare metal of a black wire.', ['word-ground', 'word-voltage']],
   'Signal': [['s1', 's2', 's3', 's4', 's5', 's6', 's7'], 'Here, the coloured wires carry signals. The knob and the button send them. The screen and the light get them.', ['part-uno', 'part-lcd']],
   'Voltage': [['p1', 'p3', 'p4'], 'Here, the red wires bring 5 V to the screen and the buzzer.', ['word-current', 'word-short-circuit']],
@@ -517,7 +539,7 @@ TIMER.steps = () => [
     place('Button', 'It sits across the middle gap. Its legs go into c10, c12, f10 and f12. It fits only one way. If it does not go in, turn it a quarter turn. Push it down until it sits flat.', 'btn', ['c10', 'c12', 'f10', 'f12']),
     act('Test the button', 'Push a wire into a10 and one into j12. Touch both with the meter, still set to the beep test. It must beep only while you press the button. If it does not, stop and tell your agent. Then pull the wires out.', ['btn'], { pts: ['a10', 'j12'] }),
     place('Red LED', 'The long leg goes into h18. The short leg goes into h19. The wrong way around it stays dark, but it does not break.', 'led', ['h18', 'h19']),
-    place('220 Ω resistor', 'Bend its legs down. Put one into f14 and the other into f18, either way around. Its bands are red, red, black, black, brown. With four bands: red, red, brown, gold.', 'r220', ['f14', 'f18'], { go: ['look-bands-red-red-black-black-brown', 'Read the bands'] }),
+    place('220 Ω resistor', 'Bend its legs down. Put one into f14 and the other into f18, either way around. Its bands are red, red, black, black, brown. With four bands: red, red, brown, gold.', 'r220', ['f14', 'f18'], { go: ['look-size-220', 'See its colours'] }),
   ]],
   ['Black wires: ground', ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => wireStep(i, i == 'g1' ? 'Any hole in this line works. All other black wires can then use the same line.' : ''))],
   ['Colour wires: signals', ['s1', 's2', 's3', 's4', 's7', 's5'].map(i => wireStep(i))],
@@ -537,7 +559,7 @@ TIMER.steps = () => [
     act('Unplug the USB cable again', 'Never add parts while the power is on.'),
     place('Buzzer', 'The leg next to the plus sign goes into a24. The other leg goes into a27. The buzzer covers a few holes. That is fine.', 'buzz', ['a24', 'a27']),
     place('Transistor', 'Its three legs go into d27, d28 and d29. Bend the outer legs a little apart. Turn the flat side away from you.', 'npn', ['d27', 'd28', 'd29']),
-    place('1 kΩ resistor', 'Put one leg into e28 and the other into g28, either way around. Its bands are brown, black, black, brown, brown. With four bands: brown, black, red, gold.', 'r1000', ['e28', 'g28'], { go: ['look-bands-brown-black-black-brown-brown', 'Read the bands'] }),
+    place('1 kΩ resistor', 'Put one leg into e28 and the other into g28, either way around. Its bands are brown, black, black, brown, brown. With four bands: brown, black, red, gold.', 'r1000', ['e28', 'g28'], { go: ['look-size-1000', 'See its colours'] }),
     wireStep('g6'), wireStep('s6'), wireStep('p4'),
     act('Beep test again', 'Do the same test from the + line to the − line. If it keeps beeping, do not add power. Look at the new parts first.', ['bread'], { pts: ['tp28', 'tn28'] }),
     act('Plug in the USB cable last', 'The program is still in the Arduino, so you do not send it again. Set 1 minute and press the button. At the end, the light flashes and the buzzer beeps. The sound stops by itself after one minute.', ['usb', 'buzz', 'led', 'lcd'], { lcd: 1 }),
@@ -1317,7 +1339,7 @@ const tabsOf = (kind, id) => kind == 'look' ? LOOK[id].tabs() : kind == 'word' ?
 const show = (k, pr = PLAN[cur[1]]) => pr?.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' : k.replace(/^[UL]\./, '')), ends = (w, pr) => show(w.a, pr) + ' to ' + show(w.b, pr);
 function body(kind, id, tab) {
   const p = P[id], pr = PLAN[id], li = h => `<li>${h}</li>`, hd = (t, n = '') => `<li class="g">${t}<span>${n}</span></li>`;
-  if (kind == 'look') { const at = atOf(), now = LOOK[id].now(at); return `<ul class="${/bands/.test(id) ? 'two' : ''}">${LOOK[id].opts(at).map(([k, lead, n, v]) => li(`<button class="r" data-o="${k}" aria-pressed="${k == now}">${lead}<span class="n">${n}</span>${v === '' ? '' : `<span class="v">${v}</span>`}</button>`)).join('')}</ul>`; }
+  if (kind == 'look') { const at = atOf(), now = LOOK[id].now(at); return `<ul class="${LOOK[id].grid ? 'four' : /bands/.test(id) ? 'two' : ''}">${LOOK[id].opts(at).map(([k, lead, n, v]) => k === null ? hd(n) : li(`<button class="r" data-o="${k}" aria-pressed="${k == now}">${lead}<span class="n">${n}</span>${v === '' ? '' : `<span class="v">${v}</span>`}</button>`)).join('')}</ul>`; }
   if (kind == 'word') return `<ul>${['project-timer', ...WORD[WSLUG[id]][2].filter(h => h != 'project-timer')].map(anyRow).join('')}</ul>`;
   if (tab == 'Steps') { let n = 0; return `<ul>${pr.steps().map(([g, l]) => hd(g, `${l.filter(s => isDone(id, s)).length} of ${l.length}`) + l.map(s => { const i = n++; return row('step', i, num(isDone(id, s) ? I.ok : i + 1), s.t, s.c ? `<i style="background:${s.c}"></i>` : ''); }).join('')).join('')}</ul>`; }
   if (tab == 'Wires') return `<ul>${pr.wires().map((w, i) => row('wire', i, swatch(w.c), w.t, ends(w, pr))).join('')}</ul>`;
@@ -1327,7 +1349,7 @@ function body(kind, id, tab) {
   if (tab != 'Details') return `<ul>${PINS[id].map((n, i) => row('pin', i, /^led/.test(id) ? num(i + 1) : '', n.name, n.role)).join('')}</ul>`;
   const lf = helpFor(p); return `<p class="p">${txt(p.what)}</p><ul>${lf ? row('go', lf[0], '', lf[1]) : ''}<li class="r"><span class="n">Owned</span><span class="v">${p.ord ? p.ord + ' ordered' : p.count || p.own}</span></li>${p.inUse ? `<li class="p">${p.inUse}</li>` : ''}${usesOf(id).map(([x, n]) => row('go', 'project-' + x.id, '', x.name, `uses ${n}`)).join('')}${(p.facts || []).map((f, i) => row('fact', i, '', f[0], f[1])).join('')}${cares(p).map((c, i) => row('care', i, '', c[0], c[2])).join('')}${row('m3d', 0, '', '3D model', p.m3d ? p.m3d[0] : 'Typical shape')}</ul>`;
 }
-const helpFor = p => p.m3?.[0] == 'res' ? ['look-bands-' + p.m3[1].map(c => HUE[c].toLowerCase()).join('-'), 'Read its colour bands'] : p.id == 'bread' ? ['look-holes', 'See which holes are connected'] : null;
+const helpFor = p => p.m3?.[0] == 'res' ? ['look-size-' + bandOhm(p.m3[1]), 'See its colours'] : p.id == 'bread' ? ['look-holes', 'See which holes are connected'] : null;
 // ---- The list. Only the rows in view are drawn.
 const RH = 48, KEEP = {}; let LS = [], drawn = '';
 const partRow = p => () => link('part-' + p.id, pic(p.id), p.name, owned(p)), projRow = p => () => link('project-' + p.id, '', p.name, p.state), head = t => () => `<h3>${t}</h3>`;
@@ -1338,7 +1360,7 @@ for (const p of Object.values(P)) BOOK.push({ kind: 'part', id: p.id, name: cut(
 for (const p of Object.values(PLAN)) BOOK.push({ kind: 'project', id: p.id, name: cut(p.name), more: ['project'], type: [], say: cut(p.goal) });
 const search = q => { const w = cut(q); return BOOK.map(e => { let s = 0; for (const x of w) { const k = [['name', 8], ['more', 6], ['type', 4], ['say', 1]].find(([f]) => e[f].some(t => t.startsWith(x))); if (!k) return null; s += k[1] + (e[k[0]].includes(x) ? 1 : 0); } return [s, e]; }).filter(Boolean).sort((a, b) => b[0] - a[0]).map(x => x[1]); };
 function rowsFor() {
-  if (Q.trim()) { const a = answer(Q), l = search(Q).filter(e => e.id != a?.part?.id).map(e => e.kind == 'part' ? partRow(P[e.id]) : e.kind == 'project' ? projRow(PLAN[e.id]) : e.kind == 'look' ? lookRow(e.id) : wordRow(e.id)); if (a && LOOK.bands && a.hash.startsWith('look-bands')) l.unshift(() => link(a.hash, pic(a.part?.id || a.pic), a.name, a.val), ...(a.part ? [partRow(a.part)] : [])); return l; }
+  if (Q.trim()) { const a = answer(Q), l = search(Q).filter(e => e.id != a?.part?.id).map(e => e.kind == 'part' ? partRow(P[e.id]) : e.kind == 'project' ? projRow(PLAN[e.id]) : e.kind == 'look' ? lookRow(e.id) : wordRow(e.id)); if (a && LOOK.bands && /^look-(bands|size)/.test(a.hash)) l.unshift(() => link(a.hash, pic(a.part?.id || a.pic), a.name, a.val), ...(a.part ? [partRow(a.part)] : [])); return l; }
   if (LH == 'lookup') { let was = ''; return [...Object.entries(LOOK).flatMap(([id, l]) => { const h = l.head != was ? [head(l.head)] : []; was = l.head; return [...h, lookRow(id)]; }), head('Words'), ...Object.keys(WSLUG).sort().map(wordRow)]; }
   if (LH == 'projects') return [head('Now'), ...Object.values(PLAN).map(projRow)];
   return TYPES.flatMap(([t]) => { const l = Object.values(P).filter(p => p.type == t); return l.length ? [head(t), ...l.map(partRow)] : []; });
@@ -1382,7 +1404,7 @@ function figure(id) { // The flat part drawing with its pin names. Small views s
 const spots = (id, sc, x0, y0) => BANDX[LK.bands.length].map(b => [(b[0] + b[1]) / 2, .75]).map(([x, y]) => [x0 + x * sc, y0 + y * sc]);
 function lookFig(id) {
   const W = view.clientWidth, H = view.clientHeight, x0 = (W - 60) / 2, wrap = (vb, s) => `<svg class="art" viewBox="${vb}" role="img" aria-label="${esc(LOOK[id].ask)}">${s}</svg>`; let s = '';
-  if (id == 'bands') { const k = Math.min((W - 110) / 8, (H - 90) / 2.6), y0 = H / 2 - 24, v = LK.bands; s = `<g transform="translate(${x0} ${y0}) scale(${k})">${L('M-9 0H9', '#a9aeb3', .5)}${R(-3.25, -1.12, 6.5, 2.24, v.length == 5 ? '#79aecb' : '#e6cda0', .8, 'class="ol"')}${BANDX[v.length].map((b, i) => R(b[0], -1.12, b[1] - b[0], 2.24, HUEC[v[i]])).join('')}</g>` + fan(spots(id, k, x0, y0), LOOK.bands.chips(), atOf(), 'spot'); }
+  if (id == 'bands' || id == 'size') { const k = Math.min((W - 110) / 8, (H - 90) / 2.6), y0 = H / 2 - 24, v = LK.bands; s = `<g transform="translate(${x0} ${y0}) scale(${k})">${L('M-9 0H9', '#a9aeb3', .5)}${R(-3.25, -1.12, 6.5, 2.24, v.length == 5 ? '#79aecb' : '#e6cda0', .8, 'class="ol"')}${BANDX[v.length].map((b, i) => R(b[0], -1.12, b[1] - b[0], 2.24, HUEC[v[i]])).join('')}</g>` + fan(spots(id, k, x0, y0), LOOK[id].chips(), ...id == 'size' ? [-1, 'none'] : [atOf(), 'spot']); }
   else if (id == 'code') { const k = Math.min((W - 110) / 7, (H - 90) / 8), y0 = H / 2 - 20; s = `<g transform="translate(${x0} ${y0}) scale(${k})">${L('M-1.27 2V9M1.27 2V9', '#a9aeb3', .5)}${C(0, 0, 3.4, '#e29a3b', 'class="ol"')}${LK.code.map((d, i) => d === null ? '' : T((i - (LK.code[2] === null ? .5 : 1)) * 1.12, .55, 2, d, '#3d2206')).join('')}</g>` + fan(spots(id, k, x0, y0), LOOK.code.chips(), atOf(), 'spot'); }
   else if (id == 'holes') return $('#flat').innerHTML = wrap('-2 -2 98 58', breadboard() + (([a, b, c, d]) => `<g class="strip"><path d="M${a} ${b}H${c}V${d}H${a}Z"/>${stripHoles(LK.strip).map(h => C(...hole(h), .45, '#fff')).join('')}</g>`)(stripBox(LK.strip)) + Array.from({ length: 65 }, (_, i) => { const [a, b, c, d] = stripBox(i); return `<rect class="tap" data-k="hole" data-i="${i}" x="${a - .2}" y="${b - .2}" width="${c - a + .4}" height="${d - b + .4}"/>`; }).join(''));
   else { const d = rigData(), [lx, ly] = hole(RIG.led[0]), at = (a, b, c) => { const w = { a, b, c }, p = wirePath(w); return L(p, '#0005', 1.75) + L(p, c, 1.35) + [a, b].map(k => C(...hole(k), .8, '#1d2022')).join(''); }, b = Math.min(1, Math.sqrt(d.ma / 20)), [pc] = Object.values(LEDX).filter(x => x[0] == d.c).map(x => x[1]);
@@ -1395,8 +1417,8 @@ let HOT = []; // Labels on the 3D view that a tap can hit
 const tag = (x, y, t, o = {}) => { const w = t.length * 8.6 + 16, W = view.clientWidth, dir = o.dir ?? 0, bx = Math.max(4, Math.min(W - w - 66, x - w / 2 + dir * (w / 2 + 14))), up = Math.max(4, y - 44), by = o.low ? Math.min(view.clientHeight - 32, y + 22) : up, ey = o.low ? by : by + 28; if (o.hit) HOT.push({ ...o.hit, x: bx, y: by, w, h: 28 }); return `<g class="tag ${o.c || ''}">${o.bare ? '' : `<circle cx="${n2(x)}" cy="${n2(y)}" r="5"/>`}<path class="hl" d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><path d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`; };
 // Names below a row of points, each with a line to its point
 function fan(q, names, sel, k, low = 0) {
-  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(62, (W - 66) / n), y = Math.min(H - 36, Math.max(low + 10, ...q.map(p => p[1] + 30))), o = q.map((p, i) => [p, i]).sort((a, b) => a[0][0] - b[0][0]), mid = q.reduce((a, p) => a + p[0], 0) / n, L0 = Math.max(g * n / 2 + 4, Math.min(W - 60 - g * n / 2, mid));
-  return o.map(([p, i], j) => { const w = Math.max(Math.min(54, g - 6), names[i].length * 8.4 + 14), cx = L0 + (j - (n - 1) / 2) * Math.max(g, k == 'pin' ? w + 6 : 0), on = i == sel; HOT.push({ k, i, x: cx - g / 2, y: y - 8, w: g, h: 46 }); return `<g class="pin ${on ? 'on' : ''}" data-k="${k}" data-i="${i}"><path d="M${n2(p[0])} ${n2(p[1])}L${n2(cx)} ${n2(y)}"/><circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="4.5"/><rect class="bx" x="${n2(cx - w / 2)}" y="${n2(y)}" width="${w}" height="30"/><text x="${n2(cx)}" y="${n2(y + 20)}" text-anchor="middle">${names[i]}</text><rect class="hz" x="${n2(cx - g / 2)}" y="${n2(y - 8)}" width="${n2(g)}" height="46"/></g>`; }).join('');
+  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(k == 'none' ? Math.max(...names.map(t => t.length)) * 8.4 + 20 : 62, (W - 66) / n), y = Math.min(H - 36, Math.max(low + 10, ...q.map(p => p[1] + 30))), o = q.map((p, i) => [p, i]).sort((a, b) => a[0][0] - b[0][0]), mid = q.reduce((a, p) => a + p[0], 0) / n, L0 = Math.max(g * n / 2 + 4, Math.min(W - 60 - g * n / 2, mid));
+  return o.map(([p, i], j) => { const w = Math.min(k == 'none' ? g - 3 : 1e9, Math.max(Math.min(54, g - 6), names[i].length * 8.4 + 14)), cx = L0 + (j - (n - 1) / 2) * Math.max(g, k == 'pin' ? w + 6 : 0), on = i == sel; HOT.push({ k, i, x: cx - g / 2, y: y - 8, w: g, h: 46 }); return `<g class="pin ${on ? 'on' : ''}" data-k="${k}" data-i="${i}"><path d="M${n2(p[0])} ${n2(p[1])}L${n2(cx)} ${n2(y)}"/><circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="4.5"/><rect class="bx" x="${n2(cx - w / 2)}" y="${n2(y)}" width="${w}" height="30"/><text x="${n2(cx)}" y="${n2(y + 20)}" text-anchor="middle">${names[i]}</text><rect class="hz" x="${n2(cx - g / 2)}" y="${n2(y - 8)}" width="${n2(g)}" height="46"/></g>`; }).join('');
 }
 // Names of holes. The front row has its names below. A row behind it has them at the side, or above in the flat drawing, so that no line crosses a hole.
 function names(q, n, flat, side) { // side: 1 or -1 puts the names of a column of holes on one side
@@ -1415,6 +1437,7 @@ function beside(q, names, sel) {
 }
 function lookOver(id, px) {
   const V = M3.V, dot = p => p.map(n2).slice(0, 2).join(' ');
+  if (id == 'size') return fan(M3.pins().map(px).slice(0, LK.bands.length), LOOK.size.chips(), -1, 'none', Math.max(...M3.cur.pts.map(p => px(p)[1])));
   if (id == 'bands' || id == 'code') return fan(M3.pins().map(px).slice(0, LOOK[id].chips().length), LOOK[id].chips(), atOf(), 'spot', id == 'bands' ? Math.max(...M3.cur.pts.map(p => px(p)[1])) : 0);
   if (id == 'holes') { const [a, b, c, d] = stripBox(LK.strip), t = M3.TOP + .05, q = [[a, b], [c, b], [c, d], [a, d]].map(([x, z]) => px(V(x, t, z))), r = Math.max(1.6, Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) / (LK.strip < 60 ? 6 : 200)); return `<g class="strip"><path d="M${q.map(dot).join('L')}Z"/>${stripHoles(LK.strip).map(h => { const p = px(V(hole(h)[0], t, hole(h)[1])); return `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="${n2(Math.min(r, 5))}"/>`; }).join('')}</g>` + tag((q[0][0] + q[1][0]) / 2, Math.min(q[0][1], q[1][1]), stripName(LK.strip), { dir: 1 }); }
 }
@@ -1452,7 +1475,7 @@ function paintView(fresh) {
   if (d3) {
     let [on, gone] = pr ? lit() : [null, []]; const n = kind == 'part' ? PINS[id]?.length || 0 : 0;
     if (pr?.id == 'timer') { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
-    const [key, data, lp] = kind == 'look' ? { bands: ['bands', LK.bands, [24, 20, 76, 76]], holes: ['holes', , small() ? [8, 12, 66, 12] : [24, 30, 76, 30]] }[id] : [pr ? pr.key3?.() || pr.id : id];
+    const [key, data, lp] = kind == 'look' ? { size: ['bands', LK.bands, [24, 20, 76, 76]], bands: ['bands', LK.bands, [24, 20, 76, 76]], holes: ['holes', , small() ? [8, 12, 66, 12] : [24, 30, 76, 30]] }[id] : [pr ? pr.key3?.() || pr.id : id];
     const lift = stepNow()?.lift; d3 = M3.show(view, key, { data, lit: on, gone, up: lift && { on: lift, by: LIFT }, over, pad: lp || (n > 8 ? [small() ? 50 : 70, 14, small() ? 110 : 120, 18] : id == 'lcd' && !pr ? [small() ? 66 : 90, 20, small() ? 66 : 90, 20] : n ? [16, 14, 74, 72] : kind == 'part' ? [40, 30, 90, 34] : small() ? [4, 6, 60, 6] : [16, 20, 70, 16]) }); if (!d3) M3 = null;
   }
   view.classList.toggle('d3', d3); $('#mode').hidden = !can || !d3 && !M3 && ST.mode == '3d'; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (d3 ? '3d' : 'flat'))); view.setAttribute('aria-label', `${itemOf(kind, id).name}. ${d3 ? '3D model. Arrow keys turn it.' : 'Flat drawing.'} Plus and minus change the size.`); $('#turn').hidden = !(kind == 'part' ? P[id].two : pr?.two);
@@ -1508,7 +1531,7 @@ function paint(side) {
   if (was != LH) { if (Q) { $('#find').value = Q = ''; $('#clr').hidden = true; } list(true); $('#ls').scrollTop = KEEP[LH] || 0; rowsIn(); if (was && inList) $('#ls a')?.focus({ preventScroll: true }); if (!was) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * RH; rowsIn(); } } } else { LS = rowsFor(); drawn = drawn == 'none' ? drawn : ''; rowsIn(); }
   if (small() && !item) return; view.dataset.at = now;
   const it = itemOf(kind, id), back = TRAIL.at(-1), tabs = tabsOf(kind, id), tab = tabs.includes(ST.tab[now]) ? ST.tab[now] : tabs[0], tl = kind == 'project' ? tally(it) : '';
-  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LH}" aria-label="Back to ${back ? nameOf(back) : 'the list'}">${I.l}${back ? `<span>${nameOf(back)}</span>` : ''}</a><div><h1>${it.name}</h1><p>${kind == 'part' ? [it.model, it.type].filter(Boolean).join(', ') : it.goal}</p></div>${kind == 'project' && it.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${it.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[id] == v.id}">${v.name}</button>`).join('')}</span>` : ''}${tl ? `<button class="wn" data-checks title="Show the checks">${tl}</button>` : ''}${now == 'look-bands' ? `<span class="sgs">${[4, 5].map(n => `<button class="b sg" data-n="${n}" aria-pressed="${LK.bands.length == n}">${n} bands</button>`).join('')}</span>` : ''}`;
+  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LH}" aria-label="Back to ${back ? nameOf(back) : 'the list'}">${I.l}${back ? `<span>${nameOf(back)}</span>` : ''}</a><div><h1>${it.name}</h1><p>${kind == 'part' ? [it.model, it.type].filter(Boolean).join(', ') : it.goal}</p></div>${kind == 'project' && it.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${it.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[id] == v.id}">${v.name}</button>`).join('')}</span>` : ''}${tl ? `<button class="wn" data-checks title="Show the checks">${tl}</button>` : ''}${/^look-(bands|size)$/.test(now) ? `<span class="sgs">${[4, 5].map(n => `<button class="b sg" data-n="${n}" aria-pressed="${LK.bands.length == n}">${n} bands</button>`).join('')}</span>` : ''}`;
   const [html, n] = read(kind, id), i = +ST.sel?.[1]; explain(html, ST.word ? 0 : n, i);
   const same = $('#rows .sc')?.dataset.t == tab, old = $('#rows .sc'), sy = was0 ? was0.top || 0 : fresh ? 0 : same ? old.scrollTop : 0, sx = $('#code')?.scrollLeft || 0;
   $('#rows').innerHTML = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(kind, id, tab)}</div>`; if (sx && $('#code')) $('#code').scrollLeft = sx;
@@ -1534,7 +1557,7 @@ document.addEventListener('click', e => {
 });
 $('#find').oninput = e => { Q = e.target.value; $('#clr').hidden = !Q; list(true); };
 addEventListener('keydown', e => { const t = e.target; if (t.id == 'find') { if (e.key == 'Enter' && Q) $('#ls a')?.click(); if (e.key == 'Escape') $('#clr').click(); if (e.key == 'ArrowDown') { e.preventDefault(); step(-1, 1); } return; } if (/INPUT|SELECT|PRE/.test(t.tagName)) return; if (e.key == '/') { e.preventDefault(); if (small() && route()) location.hash = '#' + LH; $('#find').focus(); }
-  if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) { e.preventDefault(); const d = e.key == 'ArrowDown' ? 1 : -1, l = t.closest('#ls li'); if (l) return step(+l.dataset.n, d); const a = $$('a.r,button.r', t.closest('#rows')), n = a[a.indexOf(t) + d]; if (n) { n.focus(); walking = true; if (n.dataset.k || n.dataset.o !== undefined) n.click(); walking = false; } } });
+  if ((t.closest?.('.four') ? /^Arrow/ : /^Arrow(Up|Down)$/).test(e.key) && t.matches?.('.r')) { e.preventDefault(); const d = (/Down|Right/.test(e.key) ? 1 : -1) * (t.closest('.four') && /Up|Down/.test(e.key) ? 4 : 1), l = t.closest('#ls li'); if (l) return step(+l.dataset.n, d); const a = $$('a.r,button.r', t.closest('#rows')), n = a[a.indexOf(t) + d]; if (n) { n.focus(); walking = true; if (n.dataset.k || n.dataset.o !== undefined) n.click(); walking = false; } } });
 addEventListener('hashchange', () => { if (!$('#toast button')) $('#toast').hidden = true; const from = at; enter(); paint(); if (small()) { if (!route()) $(`#ls [href="#${from}"]`)?.focus({ preventScroll: true }); $('#pg').scrollTo(0, 0); } });
 let z, seen = ''; new ResizeObserver(() => { const s = [$('#pg').clientWidth, $('#pg').clientHeight].join(); if (s == seen) return; const first = !seen; seen = s; if (first) return; clearTimeout(z); z = setTimeout(() => { drawn = drawn == 'none' ? drawn : ''; paint(); }, 80); }).observe($('#pg'));
 { const again = () => M3 && is3() && M3.draw(); new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', again); }
