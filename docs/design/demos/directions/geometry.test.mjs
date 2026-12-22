@@ -2,7 +2,7 @@
 import { readFileSync as r } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const src = ['art.js', 'data.js', 'scene.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
+const src = ['art.js', 'data.js', 'scene.js', 'util.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
 const m = new Function('document', src + ';return {P,PINS,ART,DRAWERS,PROJECTS,WORDS,wires,seats,hole,contact,picoHole,PICO_AT,steps,checks,STOP}')({ addEventListener() {} });
 // Holes with the same strip name are joined inside the breadboard.
 const strip = k => /^[tb]/.test(k) && k[1].match(/[np]/) ? k.slice(0, 2) : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1);
@@ -13,7 +13,7 @@ const nets = fix => { // joined strips, treating wires as joins and resistors as
 // The large workshop, its search, and the 3D models. The 3D parts run here without a screen.
 const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
-const all = ['art.js', 'data.js', 'scene.js', 'big.js', 'look.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
+const all = ['art.js', 'data.js', 'scene.js', 'util.js', 'big.js', 'look.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
 const b = new Function('document', 'window', 'THREE', all + ';boot3();return {P,PINS,ART,DRAWERS,PROJECTS,TYPES,used,search,LOOK,LK,WORD,WORDS,SRC,bandOhm,bandsFor,bandCommon,codePf,bandBack,farad,CERS,RESS,pfOf,numOf,ledMa,ledSays,ledBest,VF,FEED,OHMS,HUE,TOL,answer,mark,stripAt,stripHoles,steps,checks,STOP,NOTE,stripSays,lookFor,free,RIG,wires,hole,picoHole,has3,M3}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink }) }, { THREE: T3 }, T3);
 test('large workshop: records are complete', () => {
   assert.ok(Object.keys(b.P).length >= 390); assert.equal(Object.keys(b.PROJECTS).length, 40); const types = b.TYPES.map(t => t[0]);

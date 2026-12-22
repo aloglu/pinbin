@@ -44,12 +44,12 @@ function ledSays(feed, led, ohm) { // The result, a short title, what happens, a
 const ledGlow = i => i < 1 ? 'A weak light' : i < 3 ? 'A soft light' : 'A clear light';
 const ledBest = (feed, led) => { const l = OHMS.filter(o => o && free(P['r' + o]) && ledSays(feed, led, o)[0] == 'none'); return l.find(o => ledMa(feed, led, o) <= 6.5) || 0; };
 // ---- Breadboard strips: 0 to 29 upper columns, 30 to 59 lower columns, 60 to 63 long lines, 64 the gap
-const LINES = ['tn', 'tp', 'bp', 'bn'], stripHoles = i => i == 64 ? [] : i >= 60 ? Array.from({ length: 30 }, (_, c) => LINES[i - 60] + (c + 1)) : (i < 30 ? 'jihgf' : 'edcba').split('').map(r => r + (i % 30 + 1));
+const LINES = ['tn', 'tp', 'bp', 'bn'], stripHoles = i => i == 64 ? [] : i >= 60 ? Array.from({ length: 30 }, (_, c) => c + 1).filter(railHas).map(c => LINES[i - 60] + c) : (i < 30 ? 'jihgf' : 'edcba').split('').map(r => r + (i % 30 + 1));
 const stripBox = i => { if (i == 64) return [4, 25.9, 80, 28.5]; const h = stripHoles(i), a = hole(h[0]), b = hole(h.at(-1)); return [a[0] - 1.25, a[1] - 1.25, b[0] + 1.25, b[1] + 1.25]; };
 const stripName = i => i == 64 ? 'Not connected' : i >= 60 ? (LINES[i - 60][1] == 'n' ? '− line' : '+ line') : 'Column ' + (i % 30 + 1);
 const stripAt = (x, y) => { let n = -1, d = 3; for (let i = 0; i < 65; i++) { const [a, b, c, e] = stripBox(i), q = Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e)); if (q < d) { d = q; n = i; } } return n; };
 const stripSays = i => i == 64 ? ['The middle gap', 'The holes above the gap are not connected to the holes below it. Put a chip or a Pico across the gap. Its left and right pins then stay apart.']
-  : i >= 60 ? [`The ${i < 62 ? 'top' : 'bottom'} ${LINES[i - 60][1] == 'n' ? '− line' : '+ line'}`, LINES[i - 60][1] == 'n' ? 'All 30 holes in this line are connected. Use it for [[ground]], so that many parts can share it. First connect the line to a GND pin with a black wire.' : 'All 30 holes in this line are connected. Use it to bring power to many parts. It has no power of its own. A red wire must bring the power to it.']
+  : i >= 60 ? [`The ${i < 62 ? 'top' : 'bottom'} ${LINES[i - 60][1] == 'n' ? '− line' : '+ line'}`, LINES[i - 60][1] == 'n' ? `All ${stripHoles(i).length} holes in this line are connected. Use it for [[ground]], so that many parts can share it. First connect the line to a GND pin with a black wire.` : `All ${stripHoles(i).length} holes in this line are connected. Use it to bring power to many parts. It has no power of its own. A red wire must bring the power to it.`]
   : [`Holes ${stripHoles(i)[0]} to ${stripHoles(i)[4]}`, 'A metal strip under the board connects these five holes. To connect two parts, put one leg of each in the same five. Never put both legs of one part there. The electricity then goes around the part.'];
 // ---- What the pictures of these pages show
 const BANDX = { 4: [[-2.35, -1.75], [-1.2, -.7], [-.25, .25], [1.55, 2.05]], 5: [[-2.4, -1.85], [-1.3, -.88], [-.5, -.08], [.3, .72], [1.75, 2.25]] };
@@ -92,7 +92,7 @@ const LOOK = {
   },
   holes: {
     name: 'Holes in a breadboard', goal: 'Touch a hole to see which holes are connected to it.', ask: 'Holes in a breadboard', pic: 'bread', head: 'How does it connect?',
-    tabs: () => ['Connected holes'], opts: () => [[LK.strip < 30 ? LK.strip : 11, '', 'Short column', '5 connected'], [60, '', 'Long line, −', '30 connected'], [61, '', 'Long line, +', '30 connected'], [64, '', 'Middle gap', 'not connected']],
+    tabs: () => ['Connected holes'], opts: () => [[LK.strip < 30 ? LK.strip : 11, '', 'Short column', '5 connected'], [60, '', 'Long line, −', stripHoles(60).length + ' connected'], [61, '', 'Long line, +', stripHoles(61).length + ' connected'], [64, '', 'Middle gap', 'not connected']],
     now: () => LK.strip >= 60 && LK.strip < 64 ? 'np'.indexOf(LINES[LK.strip - 60][1]) + 60 : LK.strip < 60 ? LK.strip < 30 ? LK.strip : 11 : 64, set: (at, k) => { LK.strip = +k; }, take() {},
     read() { const [t, b] = stripSays(LK.strip); return `<h2>${t}</h2><p>${txt(b)}</p>`; },
   },

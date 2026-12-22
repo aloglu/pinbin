@@ -84,11 +84,35 @@ LED voltages are typical values. The limits come from an LED sheet (20 mA) and t
 
 A test refuses a list of technical words, long texts and long sentences. It cannot tell if a text is clear. The owner's reading is the real test. Agents write most texts in the finished app, so the MCP instructions must carry these rules with examples.
 
-**3D models from photos (planned, not proven for a new part).** The owner expects this. An agent builds the model in code from the photos, the maker's drawing and measured sizes, and the owner compares it with a photo. A photo shows the look. It does not give the size, the hidden side or the pin functions, so those need a source or stay marked as unknown. Test this with one of the owner's parts in the first real project.
+**3D models from photos (planned, not proven for a new part).** The owner expects this. An agent builds the model in code from the photos, the maker's drawing and measured sizes, and the owner compares it with a photo. A photo shows the look. It does not give the size, the hidden side or the pin functions, so those need a source or stay marked as unknown. First result: [First real projects](#first-real-projects).
 
 **Phone view.** The demo can switch to phone size, because the owner reviews both on one computer. Every later demo needs the same switch. Sizes come from the page frame, not the window. The switch is not part of Pinbin.
 
-**Open question.** Which small real project comes first?
+### First real projects
+
+**Status, 22 December 2026.** The owner approved the idea of the knob timer and asked for both Kadran V2 variants in the same demo. [Plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV), private. It uses the owner's real parts. The plans are not built or tested on hardware. The owner has not reviewed the page yet. The Plain demo stays unchanged as the reference.
+
+**Knob timer.** An Arduino Uno copy, a 16 × 2 screen, a knob, a button, an LED and a buzzer on a breadboard. No solder and no battery. The program compiles for the Uno and passes a simulated run on a computer. Sound comes last, after a first try without it.
+
+**Kadran.** Parts, holes and wires come from the owner's guide. The layout does not. Two changes:
+
+- **Wire order.** All black wires first, then signals, then red. The guide mixes them. A test proves that no wire covers a point that a later wire needs.
+- **Order of power.** First try with USB and no battery. The battery comes last.
+
+The plan says that Kadran's saved program does not know the knob or the air sensor yet, and that nobody has checked the plan again with the makers' pages.
+
+**New in the design, for the owner to judge**
+
+- **Steps in groups, one action each.** **Done** marks a step and goes to the next one. **Not done** takes it back. The browser keeps the marks. The finished app needs them in the build record.
+- **Variants** sit in the project header as two buttons. A change of variant shows what differs, on the picture and in the strip. If a step of the other variant is already done, the page says which wire to remove first.
+- **Turn over.** The board turns to the side of the chosen thing. A button turns it by hand. Text always counts holes from the side that shows.
+- **Corner button.** It goes from the whole picture to the chosen thing, and back.
+- **If something is wrong** sits under Checks. Each problem lights the parts to look at.
+- **Hole words.** A board without printed names gets directions from a corner or from a part that is already in place. A test follows the directions back to the hole.
+
+**3D models from photos: works for these two boards.** The Arduino and the screen were built in code from the owner's photos and published sizes. They look close to the photos. Fine positions are estimates. It took much hand work, and it does not prove that any agent can do it. The photos are not in the demo or in Git.
+
+**Open questions.** Does the knob fit the breadboard? Do both plans read well with busy hands? Should Done marks sync between devices?
 
 ### Rejected visual directions (22 December 2026)
 
@@ -102,7 +126,7 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 
 **Agent's review after the reaction.** The recommendation for Cabinet is withdrawn. Each direction puts a costume (steel cabinet, repair mat, phone book) on the same content. The metaphor takes space and attention from the task.
 
-**Source.** [directions](design/demos/directions/). The build makes only Plain. Cabinet, Mat and Index stay as they were when the owner rejected them. Edit `src/`, then run `node build.mjs` and `node --test geometry.test.mjs`. The test checks wire ends, pin positions, step order, search and the 3D models. Only Plain uses `big.js`, `models.js` and `three.min.js`. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. In the demos you can edit the count, and in Plain also the drawer and a note.
+**Source.** [directions](design/demos/directions/). The build makes Plain and the plan page (`workshop.html`). `workshop.test.mjs` checks the two real projects, and `run_timer.sh` runs the timer program on a computer. Cabinet, Mat and Index stay as they were when the owner rejected them. Edit `src/`, then run `node build.mjs` and `node --test`. The tests check wire ends, pin positions, step order, search and the 3D models. Only Plain and the plan page use the 3D files. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. In the demos you can edit the count, and in Plain also the drawer and a note.
 
 ### Decision log
 
@@ -117,6 +141,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | [The full v1 specification](#pinbin-mcp-contract-v1) and [database](#database-design) come first | Reference only. Start with a small core | The design is much larger than the workshop and has not been tested in use | Build from the saved schemas |
 | 2026-12-22 | [Eight milestones](#implementation-roadmap), starting with a fictional part | One small real project first | It tests the main idea, not only the plumbing | Follow the earlier roadmap |
 | 2026-12-22 | [Five separate starter tools](#starter-tools) in a Library | Help that starts from a part or a step ([Look up](#plain-approved-22-december-2026)) | A beginner does not know which tool or word to look for | Build the starter tool list |
+| 2026-12-22 | Kadran's guide mixes black, signal and red wires | Black, then signals, then red | It follows Pinbin's safety order, and every solder point stays free | Use the order in the Kadran guide |
 | 2026-12-22 | The middle result is called **Check this** | **Check first**, counted as “to check” | The owner found the wording weak. The new one says when to do it: before connecting or adding power | Change the label back |
 
 ## MCP-first workflow (approved)
