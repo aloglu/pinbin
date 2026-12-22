@@ -1160,6 +1160,9 @@ let M3 = null; const boot3 = () => M3 = (() => {
     place(); { const l = sun.target.position, y = Math.abs(sun.position.y - l.y) * (eye.p > pi / 2 ? -1 : 1); sun.position.y = l.y + y; } const bg = getComputedStyle(host).backgroundColor, dark = new T.Color(bg).getHSL({}).l < .3; gl.setClearColor(new T.Color(bg), 1); veil.material.color.set(bg); if (face) { inkLine().color.set(dark ? '#fff' : '#000'); inkLine().opacity = dark ? .35 : .5; } floor.material.opacity = dark ? .55 : .26; gl.clear(); cam.layers.set(0); gl.shadowMap.needsUpdate = true; gl.render(scene, cam);
     if (cur.lit) { gl.render(vs, vc); gl.clearDepth(); cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } over?.(px);
   }
+  const recolour = (plan, id, from, to) => { // A wire gets another colour. The shape stays, so nothing has to be built again.
+    for (const k in store) { const c = store[k], o = k.startsWith(plan) && c.it?.find(x => x.userData.id == id && x.userData.paint); if (!o) continue; const was = !!c.flat, a = o.userData.paint(from), b = o.userData.paint(to), l = []; dress(c, 0); o.traverse(m => m.isMesh && m.material == a && l.push(m)); for (const m of l) { m.material = b; m.userData.real = b; m.userData.caps?.forEach(q => m.remove(q)); m.userData.caps = undefined; } dress(c, was); } draw3();
+  };
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
   // key: a part id, or 'parking' with fix. lit: ids to keep clear. gone: ids that are not there yet.
   function show(el, key, { fix, lit, up, side = null, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
@@ -1181,7 +1184,7 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
   const save = () => cur?.moved && !face ? { ...eye, at: eye.at.clone() } : null, load = v => { anim = null; Object.assign(eye, v, { at: v.at.clone() }); cur.moved = 1; cam.updateProjectionMatrix(); draw3(); };
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
+  return { recolour, sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
 })();
 
 const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };

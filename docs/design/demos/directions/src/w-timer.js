@@ -33,7 +33,7 @@ const TIMER = {
   point(k) { if (k[1] != '.') return hole(k); const n = k.slice(2); return k[0] == 'U' ? [UNO.at[0] + UNO.pin[n][0], UNO.at[1] + UNO.pin[n][1]] : [LCD.at[0] + LCD.w - LCD.tip, LCD.at[1] + LCD.pinY(LCD.pins.indexOf(n))]; },
   seats: [...['g4', 'g5', 'g6', 'c4', 'c6'].map(h => ['ec11', h]), ...['c10', 'c12', 'f10', 'f12'].map(h => ['btn', h]), ['led', 'h18'], ['led', 'h19'], ['r220', 'f14'], ['r220', 'f18'], ['buzz', 'a24'], ['buzz', 'a27'], ['npn', 'd27'], ['npn', 'd28'], ['npn', 'd29'], ['r1000', 'e28'], ['r1000', 'g28']],
   wires: () => [
-    { id: 'g1', a: 'U.GND', b: 'tn1', c: BLACK, t: 'Arduino ground', A: 'GND on the Arduino, next to 13', B: 'the − line at the back', la: 'GND', why: 'It turns the whole − line into [[ground]]. All other black wires can then use this line.', k: 'mm' },
+    { id: 'g1', a: 'U.GND', b: 'tn1', c: BLACK, t: 'Arduino ground', A: 'GND on the Arduino, next to 13', B: 'the − line at the back', la: 'GND', why: 'It turns the whole − line into [[ground]]. All other ground wires can then use this line.', k: 'mm' },
     { id: 'g2', a: 'L.GND', b: 'tn4', c: BLACK, t: 'Screen ground', A: 'GND on the screen', B: 'the − line at the back', la: 'GND', why: 'It is the way back for the electricity that the screen uses.', k: 'mf' },
     { id: 'g3', a: 'j5', b: 'tn5', c: BLACK, t: 'Knob ground', A: 'hole j5, behind the middle leg of the knob', B: 'the − line at the back', why: 'When you turn the knob, it connects its two outer legs to this wire for a moment. The program counts that.', k: 'link' },
     { id: 'g4', a: 'j12', b: 'tn11', c: BLACK, t: 'Button ground', A: 'hole j12, behind the button', B: 'the − line at the back', why: 'When you press the button, it connects pin A0 to ground. The program notices that.', k: 'link' },
@@ -44,13 +44,14 @@ const TIMER = {
     { id: 's3', a: 'j4', b: 'U.2', c: GREEN, t: 'Knob signal 1', A: 'hole j4, behind the left leg of the knob', B: '2 on the Arduino', lb: '2', why: 'It tells the Arduino that you turn the knob.', k: 'mm' },
     { id: 's4', a: 'j6', b: 'U.3', c: WHITE, t: 'Knob signal 2', A: 'hole j6, behind the right leg of the knob', B: '3 on the Arduino', lb: '3', why: 'Together with the first one, it shows the direction in which you turn.', k: 'mm' },
     { id: 's7', a: 'a10', b: 'U.A0', c: BROWN, t: 'Button signal', A: 'hole a10, in front of the button', B: 'A0 on the Arduino', lb: 'A0', why: 'It tells the Arduino that you press the button.', k: 'mm' },
-    { id: 's5', a: 'j14', b: 'U.9', c: ORANGE, t: 'Red light', A: 'hole j14, behind the resistor', B: '9 on the Arduino', lb: '9', why: 'The Arduino turns the red light on through this wire.', k: 'mm' },
+    { id: 's5', a: 'j14', b: 'U.9', c: ORANGE, t: 'Light signal', A: 'hole j14, behind the resistor', B: '9 on the Arduino', lb: '9', why: 'The Arduino turns the red light on through this wire.', k: 'mm' },
     { id: 's6', a: 'j28', b: 'U.8', c: PURPLE, t: 'Sound', A: 'hole j28, behind the 1 kΩ resistor', B: '8 on the Arduino', lb: '8', why: 'The Arduino turns the sound on through this wire.', k: 'mm' },
     { id: 'p1', a: 'L.VCC', b: 'tp7', c: RED, t: 'Screen power', A: 'VCC on the screen', B: 'the + line at the back', la: 'VCC', why: 'It brings 5 V to the screen.', k: 'mf' },
     { id: 'p4', a: 'e24', b: 'tp23', c: RED, t: 'Sound power', A: 'hole e24, behind the + leg of the buzzer', B: 'the + line at the back', why: 'The buzzer gets its power from here. The transistor turns it on and off.', k: 'link' },
     { id: 'p3', a: 'U.5V', b: 'tp2', c: RED, t: 'Arduino power', A: '5V on the Arduino, next to 3.3V', B: 'the + line at the back', la: '5V', why: 'It brings 5 V to the whole + line. Use the socket with 5V, not the one with 5V and a dot.', k: 'mm' },
   ],
 };
+{ const plan = TIMER.wires; TIMER.wires = () => asBuilt('timer', plan()); }
 const ofA = w => w.A + (w.A.includes(',') ? ',' : ''), act = (t, b, on = [], o = {}) => ({ t, b, on, ...o }), wireStep = (id, more = '') => { const w = TIMER.wires().find(w => w.id == id); return act(`${w.t}`, `Connect ${ofA(w)} to ${w.B}. ${more || w.why}`, [id], { wire: id, c: w.c }); };
 // What a test can show, and what each result means. The order is always the same: silence, one short beep, a long beep, on and off.
 const OFF = 'Unplug immediately.', APART = short => [['No beep', 'ok', 'They do not touch.'], short ? ['One short beep', 'ok', 'The parts only fill up.'] : ['One short beep', '', 'Try again. It must stay silent.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']];
@@ -71,11 +72,11 @@ TIMER.steps = () => [
     place('Red LED', 'The long leg goes into h18. The short leg goes into h19. The wrong way around it stays dark, but it does not break.', 'led', ['h18', 'h19']),
     place('220 Ω resistor', 'Bend its legs down. Put one into f14 and the other into f18, either way around. Its bands are red, red, black, black, brown. With four bands: red, red, brown, gold.', 'r220', ['f14', 'f18'], { go: ['look-size-220', 'See its colours'] }),
   ]],
-  ['Black wires: ground', ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => wireStep(i, i == 'g1' ? 'Any hole in this line works. All other black wires can then use the same line.' : ''))],
-  ['Colour wires: signals', ['s1', 's2', 's3', 's4', 's7', 's5'].map(i => wireStep(i))],
-  ['Red wires: power', ['p1', 'p3'].map(i => wireStep(i, i == 'p1' ? 'Any + hole works if no other wire lies over it. Push the end all the way in. This wire brings 5 V to the screen.' : i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
+  ['Ground wires', ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => wireStep(i, i == 'g1' ? 'Any hole in this line works. All other ground wires can then use the same line.' : ''))],
+  ['Signal wires', ['s1', 's2', 's3', 's4', 's7', 's5'].map(i => wireStep(i))],
+  ['Power wires', ['p1', 'p3'].map(i => wireStep(i, i == 'p1' ? 'Any + hole works if no other wire lies over it. Push the end all the way in. This wire brings 5 V to the screen.' : i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
   ['Check before you add power', [
-    act('Compare every wire', 'Go through the black, colour and red wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g1', 'g2', 'g3', 'g4', 'g5', 's1', 's2', 's3', 's4', 's7', 's5', 'p1', 'p3']),
+    act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g1', 'g2', 'g3', 'g4', 'g5', 's1', 's2', 's3', 's4', 's7', 's5', 'p1', 'p3']),
     act('Beep test from + to −', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: APART(1) }),
   ]],
   ['First try, without sound', [
@@ -102,17 +103,18 @@ TIMER.checks = () => [
   ['check', 'Your computer can refuse the chip', 'Your photo shows the chip ATmega328PB. Most of these work as an Arduino Uno. If the app shows a message with the word “signature”, give it to your agent.', ['uno'], 'photo chip'],
   ['none', 'The screen has the same pin order', 'Your photo shows GND, VCC, SDA and SCL, in this order. The picture uses the same order.', ['g2', 'p1', 's1', 's2', 'lcd'], 'photo'],
   ['none', 'The red light has a resistor', 'With 220 Ω, about 14 mA goes through the LED. The LED can take 20 mA, and a pin of the Arduino can give 20 mA.', ['led', 'r220', 's5'], 'led uno'],
-  ['none', 'The buzzer does not load the pin', 'The pin sends only about 4 mA into the transistor. The buzzer gets its power from the red line. Nobody has measured your buzzer.', ['buzz', 'npn', 'r1000', 's6'], 'buz uno'],
-  ['none', 'The knob and the button get no red wire', 'They only connect a signal wire to ground when you turn or press them. No wire brings them power, so a wrong turn cannot break them.', ['ec11', 'btn', 'g3', 'g4', 's3', 's4', 's7'], 'ec11'],
+  ['none', 'The buzzer does not load the pin', 'The pin sends only about 4 mA into the transistor. The buzzer gets its power from the + line. Nobody has measured your buzzer.', ['buzz', 'npn', 'r1000', 's6'], 'buz uno'],
+  ['none', 'The knob and the button get no power wire', 'They only connect a signal wire to ground when you turn or press them. No wire brings them power, so a wrong turn cannot break them.', ['ec11', 'btn', 'g3', 'g4', 's3', 's4', 's7'], 'ec11'],
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', ['g1', 'p3']],
 ];
+const hueOf = id => colourOf(TIMER.wires().find(w => w.id == id).c);
 TIMER.help = () => [
-  ['The screen stays dark', 'Unplug the USB cable. The black wire from GND on the screen must end in the − line, and the red wire from VCC in the + line. The names are only on the back of the screen. Push all ends in. Plug in USB. If the small POWER light on the back is on, check the black cap next to LED. If it is off, tell your agent.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
-  ['The knob and the button both do nothing', 'The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the brown wire out of A0. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.', ['btn', 's7', 'g4']],
+  ['The screen stays dark', 'Unplug the USB cable. The wire from GND on the screen must end in the − line, and the wire from VCC in the + line. The names are only on the back of the screen. Push all ends in. Plug in USB. If the small POWER light on the back is on, check the black cap next to LED. If it is off, tell your agent.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
+  ['The knob and the button both do nothing', 'The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the ' + hueOf('s7') + ' wire out of A0. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.', ['btn', 's7', 'g4']],
   ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', ['lcd']],
   ['The red light blinks three times, again and again', 'The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.', ['s1', 's2']],
   ['The number jumps, or turning does nothing', 'Unplug the USB cable. Push the knob down firmly. Check the wires at j4, j5 and j6.', ['ec11', 'g3', 's3', 's4']],
-  ['The knob works backwards', 'Unplug the USB cable. Then swap the green wire and the white wire at the Arduino, in 2 and 3.', ['s3', 's4']],
+  ['The knob works backwards', 'Unplug the USB cable. Then swap the two wires in 2 and 3 on the Arduino.', ['s3', 's4']],
   ['The number changes by 2 at every click', 'Some knobs work this way. Find PER_CLICK = 2 in the program and change the 2 to 4. Then send the program again.', ['ec11']],
   ['Pressing the button does nothing', 'Unplug the USB cable. Push the button down until it sits flat. Check the wires at a10 and j12.', ['btn', 's7', 'g4']],
   ['The red light never comes on', 'Unplug the USB cable. The LED is probably the wrong way around, so turn it. The long leg goes into h18.', ['led', 'r220', 's5', 'g5']],

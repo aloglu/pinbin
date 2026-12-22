@@ -7,7 +7,7 @@ const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.m
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
 const all = ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-route.js', 'w-kadran.js', 'w-models.js', 'w-kadran3.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
-const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
+const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { f(TIMER, 'timer'); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
@@ -143,4 +143,22 @@ test('colours: every text has enough contrast in light and dark', () => { // WCA
 });
 test('flat sides: a part opens on a real side, and never on one that is not drawn', () => {
   const S = ['top', 'bottom', 'front', 'back', 'left', 'right']; for (const p of Object.values(P)) for (const k of ['face', 'undrawn']) if (p[k]) assert.ok(S.includes(p[k]) && (p.face || 'top') != p.undrawn, `${p.id} ${k}`);
+});
+const own = (plan, o, f) => { ST.wire = { [plan]: o }; try { return f(); } finally { delete ST.wire; } };
+test('a wire takes the colour that the person chose, in the list, the steps, the help and the model', () => {
+  own('timer', { s7: 'Green' }, () => { const w = TIMER.wires().find(w => w.id == 's7'); assert.equal(w.c, b.COLOURS.Green); assert.equal(w.plan, b.COLOURS.Brown); assert.equal(steps(TIMER).find(s => s.wire == 's7').c, b.COLOURS.Green); assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the green wire out of A0/); });
+  assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the brown wire out of A0/);
+  own('kadran', { g1: 'Orange', s3: 'Red' }, () => { const W = KADRAN.wires(); assert.equal(W.find(w => w.id == 'g1').c, b.COLOURS.Orange); assert.notEqual(W.find(w => w.id == 's3').c, b.COLOURS.Red, 'a bare leg has no colour'); });
+  own('timer', { s7: 'no such colour' }, () => assert.equal(TIMER.wires().find(w => w.id == 's7').c, b.COLOURS.Brown));
+});
+test('a red ground wire or a black power wire is a warning, never a Stop', () => {
+  for (const [pr, k] of [[TIMER, 'timer'], [KADRAN, 'kadran']]) { const W = pr.wires(), n = pr.checks().length, g = W.filter(w => w.id[0] == 'g'), p = W.filter(w => w.id[0] == 'p');
+    for (const [l, c, r] of [[g, 'Red', /ground wire/], [p, 'Black', /power wire/]]) for (const w of l) own(k, { [w.id]: c }, () => { const C = pr.checks(), x = C.find(c => c[3]?.join() == w.id && r.test(c[1])); assert.equal(C.length, n + 1); assert.equal(x[0], 'check'); assert.ok(x[2].includes(w.t)); });
+    own(k, Object.fromEntries(g.map(w => [w.id, 'Red'])), () => { const C = pr.checks(); assert.equal(C.length, n + 1); assert.match(C.find(c => /ground wires are red/.test(c[1]))[2], /and \d+ more/); });
+    own(k, Object.fromEntries([...g, ...p].map(w => [w.id, 'Yellow'])), () => assert.equal(pr.checks().length, n)); }
+});
+test('texts name a wire by its job and its ends, not by a colour that the person can change', () => {
+  const C = /\b(black|red|blue|green|yellow|white|orange|brown|purple|grey|coloured|colour) (wires?|cables?)\b/i, real = /Solder the plug to the XIAO|Measure the battery plug/, hue = /both do nothing/; // The battery plug really has a red and a black wire
+  for (const [id, t] of texts()) if (!real.test(id) && !hue.test(id + t)) assert.ok(!C.test(t) || /The knob and the button both/.test(id) || /pull the \w+ wire out of A0/.test(t), `${id}: ${t}`);
+  for (const [n, w] of Object.entries(b.WORD)) assert.ok(!C.test(w[1]), n);
 });

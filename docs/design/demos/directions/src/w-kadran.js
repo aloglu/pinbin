@@ -21,7 +21,7 @@ kpart('slide', 'Slide switch', 'Buttons and knobs', 1, 'It connects the battery 
 kpart('jst', 'Battery socket and plug', 'Wires and sockets', 2, 'A small white socket with a plug that fits one way only. One is for the battery and one is for the XIAO, so you can take both off without solder.', 'Sellers do not agree on which side is plus. Measure the plug with your meter before you use it.', { model: 'JST-PH, 2 pins', ord: 20 });
 kpart('sock7', 'Socket row, 7 holes', 'Wires and sockets', 3, 'A row of holes on legs. You solder the row, and the board above it stays removable.', 'Your list has long rows. Cut them to seven holes. You lose one hole at each cut.', { count: 'Cut from a row' });
 kpart('pb', 'Board for solder, 5 × 7 cm', 'Boards to build on', 1, 'A board with 18 by 24 holes. Nothing in it is connected. You solder the parts in, and you add every wire yourself.', 'Its holes have no names. The steps count from a corner or from a part that is already there.', { ord: 2, src: ['kad'] });
-kpart('thin', 'Thin wire with cover', 'Wires and sockets', 1, 'You cut it to length and solder it to the back of the board.', 'Remove only 1 or 2 mm of the cover at each end. A long bare end can touch the next pin. You ordered only yellow and orange. The colours in the picture help you to follow the plan. They change nothing.', { count: 'Ordered', m3d: SHAPE3 });
+kpart('thin', 'Thin wire with cover', 'Wires and sockets', 1, 'You cut it to length and solder it to the back of the board.', 'Remove only 1 or 2 mm of the cover at each end. A long bare end can touch the next pin. You ordered only yellow and orange. At each wire, tap the colour that you use, and the plan changes with you.', { count: 'Ordered', m3d: SHAPE3 });
 kpart('spacer', 'Hard support block', 'Screws and covers', 1, 'It holds up the far edge of the screen, so that nobody can press the screen into the battery.', 'It must be 10.8 mm high. Check that the screen sits on the block and not on the battery.', { count: 'Not on your list' });
 kpart('tape', 'Yellow heat tape', 'Screws and covers', 1, 'It covers the metal under the battery. It does not carry electricity, and heat does not hurt it.', 'Cut all legs short before you put it on. A sharp leg goes through the tape.', { model: 'Kapton, 20 mm' });
 kpart('post', 'Back cover on four posts', 'Screws and covers', 1, 'A dark plate that covers the solder on the back. Four metal posts of 8 mm hold it.', 'Without it, a coin or a wire on your desk can connect two points on the back.', { ord: 12, model: 'M2 posts, 8 mm' });
@@ -31,8 +31,8 @@ const KNAME = { GND: 'GND of the XIAO', '3V3': '3V3 of the XIAO', '5V': '5V of t
 const KSHORT = { sGND: 'GND', r1a: 'Resistor', r1b: 'Resistor', r2a: 'Resistor', r2b: 'Resistor', xP: 'XIAO +', xM: 'XIAO −', sw1: 'OFF', sw2: 'Middle', sw3: 'ON', cAdcA: '100 nF', cAdcB: '100 nF', cElP: '47 µF +', cElN: '47 µF −', cDecP: '100 nF', cDecN: '100 nF', jstP: 'Battery +', jstN: 'Battery −', eVIN: 'VIN', eGND: 'GND', eSCL: 'SCL', eSDA: 'SDA', cEnvP: '100 nF', cEnvN: '100 nF', encA: 'CLK', encG: 'Knob GND', encB: 'DT', encSW: 'Knob SW', encSG: 'Knob GND' };
 const kv = () => typeof ST == 'object' && ST.v?.kadran || 'v2', V2 = 'v2', D0 = 'd0', back = 1;
 const kwire = (id, a, b, c, t, why, o = {}) => ({ id, a, b, c, t, why, under: true, ...o });
-const kwires = (v = kv()) => [
-  kwire('g1', 'sGND', 'cAdcB', BLACK, 'Screen ground to capacitor', 'All black wires together make one [[ground]]. This is the first piece.'),
+const kwires = v => asBuilt('kadran', kplan(v)), kplan = (v = kv()) => [
+  kwire('g1', 'sGND', 'cAdcB', BLACK, 'Screen ground to capacitor', 'All ground wires together make one [[ground]]. This is the first piece.'),
   kwire('g2', 'cAdcB', 'r2b', BLACK, 'Capacitor to resistor', 'It continues the ground line.'),
   kwire('g3', 'r2b', 'cDecN', BLACK, 'Resistor to screen capacitor', 'It continues the ground line.'),
   kwire('g4', 'cDecN', 'cElN', BLACK, 'Ground of the two capacitors', 'It takes ground to the minus leg of the big capacitor.'),
@@ -99,7 +99,7 @@ const KADRAN = {
   get saved() { return `You turn the knob to change the clock face, and a sensor shows the air in the room. ${kv() == V2 ? 'This is V2.' : 'This is V2 with pin D0 free.'} You solder it on a board of 5 × 7 cm.`; },
   variants: [
     { id: V2, name: 'V2', title: 'V2: the program restarts the screen', say: 'A wire goes from pin D0 to RST on the screen. The program can then restart the screen by itself if the picture goes wrong. All 11 signal pins of the XIAO are in use.', on: ['s11', 'p4'] },
-    { id: D0, name: 'V2, D0 free', title: 'V2 with pin D0 free', say: 'RST on the screen gets 3.3 V all the time, so pin D0 is free for something new, such as a light. Two red wires change place, one white wire goes away, and one line in the program changes. The parts stay the same.', on: ['p4d', 'p9d'] },
+    { id: D0, name: 'V2, D0 free', title: 'V2 with pin D0 free', say: 'RST on the screen gets 3.3 V all the time, so pin D0 is free for something new, such as a light. Two power wires change place, one signal wire goes away, and one line in the program changes. The parts stay the same.', on: ['p4d', 'p9d'] },
   ],
   obj: { r220000: ['r1', 'r2'], c104: ['capAdc', 'capEnv', 'capDec'], jst: ['jstB', 'jstX'], sock7: ['sockU', 'sockL', 'sockS'], enc2: ['enc'], kcap: ['cap'], round: ['screen'], lipo: ['bat'], get thin() { return kwires().filter(w => !w.bare).map(w => w.id); } },
   needs: [['xiao', 1], ['round', 1], ['enc2', 1], ['kcap', 1], ['aht', 1], ['slide', 1], ['pb', 1], ['r220000', 2], ['c104', 3], ['c47', 1], ['jst', 2], ['sock7', 3], ['thin', 1], ['lipo', 1], ['tape', 1], ['spacer', 1], ['post', 4]],
@@ -116,8 +116,8 @@ const KADRAN = {
         act('Test the button of the knob', 'Do this before you solder it. Use a blue knob, because your black one probably has no button. Touch the two legs that stand alone with the meter, and press the knob.', [], { res: [['No beep', 'stop', 'Do not use this knob.'], ['When pressed', 'ok', 'The button works.'], ['Keeps beeping', 'stop', 'Do not use this knob.']] }),
       ]],
       ['Solder the parts, low ones first', KFIT.map(f => { let path = null; const at = k => { const q = kref(k, 0, have); path ||= q.from && q; return q.say; }, b = f.b.replace('$a', () => at(f.legs[0])).replace('$b', () => at(f.legs[1])).replace('$x', () => at('encG')); have.push(f.id); return act(f.t, b, f.on, { pts: f.legs, lift: f.on, path, under: false }); })],
-      ['Black wires: ground, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b })],
-      ['Colour wires: signals', ws('s')], ['Red wires: power', ws('p')],
+      ['Ground wires, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b })],
+      ['Signal wires', ws('s')], ['Power wires', ws('p')],
       ['Check before you add power', [
         beep('3.3 V and ground', '3V3', 'GND', '', APART(1)),
         beep('5 V and ground', '5V', 'GND', '', APART()),
@@ -147,7 +147,7 @@ const KADRAN = {
       ]],
     ];
   },
-  checks: () => [
+  checks: () => colourChecks(KADRAN, [
     ['check', 'The battery plug can be the wrong way around', 'Sellers do not agree on which side is plus. The wrong way around breaks the XIAO and can start a fire. Measure the plug before you push it in.', ['jstB', 'bat'], 'kad'],
     ['check', 'The sensor can have another pin order', 'This plan needs VIN, GND, SCL, SDA. Some makers use SCL, GND, SDA, VIN. Read the letters on yours before you solder it.', ['aht', 'p2', 'g5', 's8', 's12'], 'kad'],
     ['check', 'Only one of your two battery types fits', 'This plan is for the short one, PX612537. The longer one, PX502251, does not fit under the screen.', ['bat', 'screen'], 'kad'],
@@ -158,7 +158,7 @@ const KADRAN = {
     ['check', 'The knob legs moved one row', 'Your guide puts the two rows of the knob 5 holes apart. A maker’s drawing says 14.5 mm, and that is closer to 6 holes. So this plan uses 6. Hold your knob against the board before you solder it.', ['enc'], 'ec11'],
     ['none', 'No point gets more than two wires', 'More than two wires on one point are hard to solder well.', null],
     ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', ['p1', 'g10']],
-  ],
+  ]),
   help: () => [
     ['Something gets hot or smells', 'Unplug USB and put the switch to OFF. If the battery is hot or swollen, do not touch it. Move away from it and keep other people away.', ['bat', 'xiao']],
     ['The screen stays dark', 'Unplug USB and switch OFF. Check that RST is on the left and VCC is on the right. Then check the wires 3V3 to VCC and GND to GND.', ['screen', 'p1', 'g10']],

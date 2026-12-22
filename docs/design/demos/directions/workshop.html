@@ -67,6 +67,7 @@ select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radi
 .four{display:grid;grid-template-columns:repeat(4,1fr)}.four .g{grid-column:1/-1}.four .r{padding:4px 2px;justify-content:center;border-right:1px solid var(--line)}.four .n{flex:none;white-space:nowrap}
 @container pg (max-width:1180px) and (min-width:900px){.four .r{font-size:15px}}@container pg (max-width:380px){.four .r{font-size:15px}}
 @container pg (min-width:900px){#read:not(:has(.h)){grid:"t d" 1fr/minmax(0,1fr) auto}#read:not(:has(.h)) .tx{padding:16px 24px 12px 20px;font-size:18px}}
+.r .v:has(>i){display:flex;align-items:center;gap:10px}#read .wk{display:flex;align-items:center;gap:8px;font-size:16px;margin-top:8px;flex-wrap:wrap}#read .wk .l{width:44px;height:26px;display:grid;place-items:center;flex:none}#read .wk span:last-child{color:var(--sub);font-size:15px}#read .wk .s{margin-right:6px}#read .cs{display:flex;max-width:480px;margin:2px -4px 0}.cs button{flex:1;height:44px;padding:4px;display:grid}.cs i{display:block;border:1px solid light-dark(#0006,#fff9);border-radius:3px}.cs button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--act)}.cs button[aria-pressed=true] i{margin:3px}
 .r .v i{display:block;width:22px;height:8px;border:1px solid light-dark(#0005,#fff8)}li.g{top:0}.ok:is(svg){width:20px;height:20px;flex:none;fill:none;stroke:light-dark(#fff,#10241a);stroke-width:3.2;background:var(--ok);border-radius:50%;padding:3px}.r:not([aria-pressed=true]):has(.num .ok) .n{color:var(--sub)}
 .st{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:15px}.st.ok,.g span .st{color:var(--ok)}.st.wait{color:var(--sub);font-weight:400}.r .v .st i{width:10px;height:10px;border:0;border-radius:50%;background:var(--wait)}.st .ok:is(svg){width:17px;height:17px}.code i{font-style:normal;color:var(--ok)}
 /* The sides of a flat drawing, under the picture */
@@ -79,7 +80,9 @@ select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radi
 @container pg (min-width:900px){#main.pr #read{height:288px}}
 @container pg (max-width:380px){#main.pr #read{height:268px}}
 @container pg (min-width:1200px){#main.pr #read{height:240px}}
-@container pg (min-width:1400px){#main.pr #read{height:184px}#read .tx:has(.rs){max-width:none;padding-right:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-auto-rows:min-content;column-gap:24px}#read .tx:has(.rs)>p:first-child{grid-row:1/9}#read p:not(.rs)+p.rs{margin-top:0}#read p.rs{grid-column:2;grid-template-columns:118px minmax(0,1fr)}}
+@container pg (min-width:1400px){#main.pr #read{height:222px}#read .tx:has(.rs){max-width:none;padding-right:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-auto-rows:min-content;column-gap:24px}#read .tx:has(.rs)>p:first-child{grid-row:1/9}#read p:not(.rs)+p.rs{margin-top:0}#read p.rs{grid-column:2;grid-template-columns:118px minmax(0,1fr)}}
+@container pg (max-width:899px){#read .tx:has(.cs){font-size:14.5px;line-height:1.32}#read p:has(+.wk){margin-top:2px}#read .wk{margin-top:3px;font-size:15px}#read .wk .l{height:20px}#read .cs{margin-top:0}.cs button{height:38px;padding:3px}}
+@container pg (min-width:900px){#read .tx:has(.cs){font-size:16px;line-height:1.35;padding-top:4px}#read p:has(+.wk){margin-top:3px}#read .wk{margin-top:4px}.cs button{height:40px}}
 /* A ring around each hole, a line down from the part above it, and a dotted way for counting */
 .rg path{fill:none;stroke:var(--ink);stroke-width:2.5}.rg .hl{stroke:var(--bg);stroke-width:6}.rg circle{fill:var(--ink);stroke:var(--bg);stroke-width:1.5}.rg .th{stroke-width:1.5}.rg .th.hl{stroke-width:4}.rg .lt{stroke:#d4006a;stroke-width:3.5}.rg .lt.hl{stroke:#fff;stroke-width:0}.rg .dk{stroke:#3df2ff;stroke-width:3.5}.rg .dk.hl{stroke:#001a1fb0;stroke-width:7}.rg .dt{stroke-dasharray:0 9;stroke-linecap:round;stroke-width:5}.rg .dt.hl{stroke-width:8.5}.hd .sgs .sg{height:46px}.hd .sgs{margin-left:auto}
 @container pg (min-width:900px) and (max-width:1180px){.tabs button{font-size:15px}}
@@ -203,6 +206,13 @@ const svgOf = (id, p = 1.4, cls = '') => { const [w, h] = ART[id]; return `<svg 
 // Real parts for two real projects: a knob timer, and Kadran V2 in two variants. No photos, only drawings made from them.
 railHas = c => c % 6; // The owner's breadboard has 400 holes, so each long line has 25, in groups of five. Their exact place is an estimate.
 const BLACK = '#22262a', RED = '#d8322b', BLUE = '#2a6fd0', YEL = '#f0b81c', GREEN = '#2f9a4c', WHITE = '#e9ebea', ORANGE = '#ef8b22', PURPLE = '#7d43a8', BROWN = '#8b5a2b', GREY = '#8e949e';
+// The person can use a wire of any colour. A plan suggests one. The page, the pictures and the texts all take the colour from here, so they always say what is on the desk.
+const COLOURS = { Black: BLACK, Red: RED, Blue: BLUE, Green: GREEN, Yellow: YEL, White: WHITE, Orange: ORANGE, Brown: BROWN, Purple: PURPLE, Grey: GREY }, colourOf = c => Object.keys(COLOURS).find(n => COLOURS[n] == c)?.toLowerCase() || '';
+const asBuilt = (plan, l) => { const own = typeof ST == 'object' && ST.wire?.[plan] || {}; return l.map(w => ({ ...w, plan: w.c, c: !w.bare && COLOURS[own[w.id]] || w.c })); };
+const KINDS = { mm: 'Pin to pin', mf: 'Pin to socket', link: 'Short bent wire' };
+// Red stands for plus and black for ground. The other way around, a mistake is easy to miss.
+const misled = w => w.id[0] == 'g' && w.c == RED ? 'plus' : w.id[0] == 'p' && w.c == BLACK ? 'ground' : '';
+const colourChecks = (pr, l) => { const W = pr.wires(), add = [['plus', 'ground', 'red'], ['ground', 'power', 'black']].flatMap(([m, job, c]) => { const b = W.filter(w => misled(w) == m), n = b.slice(0, 3).map(w => w.t), more = b.length - n.length; return b.length ? [['check', b.length > 1 ? `${b.length} ${job} wires are ${c}` : `A ${job} wire is ${c}`, `${cap0(c)} usually means ${m}, so you or a helper can mix it up later. Use another colour if you can. If not, put tape on both ends. Look at: ${n.join(', ')}${more ? ` and ${more} more` : ''}.`, b.map(w => w.id)]] : []; }), i = l.findIndex(c => c[0] != 'stop'); return [...l.slice(0, i), ...add, ...l.slice(i)]; }, cap0 = t => t[0].toUpperCase() + t.slice(1);
 const SONAR_AT = [0, 0], PICO_AT = [0, 0], SPIN = {}; // Only the Parking helper in models.js uses these
 const SRC = {
   uno: ['Arduino Uno pins', 'https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf', 'Arduino’s own document. Your board is a copy of this one'],
@@ -248,8 +258,8 @@ part('npn', 'Transistor, 2N2222', 'Small parts', 10, 'A switch that a program ca
 part('r220', 'Resistor, 220 Ω', 'Small parts', 10, 'It holds electricity back, so that only a little gets through. This is a good size for one LED.', 'With five bands: red, red, black, black, brown. With four: red, red, brown, gold.', { m3: ['res', [2, 2, 0, 0, 1]], m3d: SHAPE3, count: 'Some', inUse: 'Your list has 10 loose ones: 220 Ω, 1 kΩ and 10 kΩ.' });
 part('r1000', 'Resistor, 1 kΩ', 'Small parts', 10, 'It lets only a little electricity through. Here it goes in front of the transistor. 1 kΩ is 1,000 Ω.', 'With five bands: brown, black, black, brown, brown. With four: brown, black, red, gold.', { m3: ['res', [1, 0, 0, 1, 1]], m3d: SHAPE3, count: 'Some', inUse: 'Your list has 10 loose ones: 220 Ω, 1 kΩ and 10 kΩ.' });
 part('bread', 'Breadboard, half size', 'Boards to build on', 2, 'A [[breadboard]] lets you build without solder. You push parts and wires into the holes, and you can pull them out again.', 'Unplug the power before you move a part or a wire. On some boards, the long lines are cut in the middle, so test them first.', { m3d: ['Typical shape', 'A typical board with 400 holes. The holes of the long lines can sit a little to the left or right on yours. All holes in one line are connected, so that changes nothing.'], inUse: '1 is in the Kadran desk test.' });
-part('mm', 'Jumper wire, pin to pin', 'Wires and sockets', 30, 'A wire with a pin at both ends. It fits the holes of the breadboard and the sockets of the Arduino.', 'All colours work the same. Use black for [[ground]] and red for power. You can then find a mistake faster.', { inUse: 'Some can be in the Kadran desk test.' });
-part('mf', 'Jumper wire, pin to socket', 'Wires and sockets', 10, 'A wire with a pin at one end and a socket at the other. The socket goes onto a pin of the screen.', 'Push the socket all the way onto the pin. A loose one stops working when you touch it.', { inUse: '7 are in the Kadran desk test. One socket-to-socket wire plus one pin-to-pin wire works too.' });
+part('mm', 'Jumper wire, pin to pin', 'Wires and sockets', 30, 'A wire with a pin at both ends. Some shops call it male to male. It fits the holes of the breadboard and the sockets of the Arduino.', 'All colours work the same. If you can, use black for [[ground]] and red for power. You can then find a mistake faster.', { inUse: 'Some can be in the Kadran desk test.' });
+part('mf', 'Jumper wire, pin to socket', 'Wires and sockets', 10, 'A wire with a pin at one end and a socket at the other. Some shops call it male to female. The socket goes onto a pin of the screen.', 'Push the socket all the way onto the pin. A loose one stops working when you touch it.', { inUse: '7 are in the Kadran desk test. One socket-to-socket wire plus one pin-to-pin wire works too.' });
 part('link', 'Short wire, bent', 'Wires and sockets', 2, 'A short stiff wire that lies flat on the breadboard. Your box has many lengths.', 'Pick one that reaches both holes easily. A jumper wire works too.', { count: '2 boxes' });
 part('usbb', 'USB cable, type B', 'Wires and sockets', 1, 'The cable with the almost square plug, like the one for a printer. It carries power and programs from a computer to the Arduino.', 'Some cables only charge. If your computer does not find the board, try another cable first.', { src: ['photo'], count: 'You have one', inUse: 'It is not in your parts list yet.' });
 
@@ -472,14 +482,14 @@ for (const k in WORD) delete WORD[k]; for (const k in WSLUG) delete WSLUG[k];
 // Each word shows on Knob timer: what to keep clear, what it means there, and where to go next
 Object.assign(WORD, {
   'Breadboard': [['bread'], 'In Knob timer, it holds the knob, the button, the light and the sound.', ['look-holes', 'part-bread']],
-  'Current': [['g1', 'p3', 'uno'], 'Here, electricity comes in through the red wires and goes back through the black wires.', ['word-voltage', 'word-ground']],
-  'Ground': [['g1', 'g2', 'g3', 'g4', 'g5', 'g6'], 'Here, the black wires are the way back. Connect them first.', ['word-short-circuit', 'word-voltage']],
+  'Current': [['g1', 'p3', 'uno'], 'Here, electricity comes in through the power wires and goes back through the ground wires.', ['word-voltage', 'word-ground']],
+  'Ground': [['g1', 'g2', 'g3', 'g4', 'g5', 'g6'], 'Here, the ground wires are the way back. Connect them first.', ['word-short-circuit', 'word-voltage']],
   'LED': [['led'], 'Here, it flashes when the time is up.', ['word-polarity', 'part-ledr']],
   'Polarity': [['led', 'buzz'], 'Here, the LED and the buzzer are such parts. Look for the long leg and the plus sign.', ['part-ledr', 'part-buzz']],
   'Resistor': [['r220', 'r1000'], 'Here, one protects the red LED. The other sits in front of the transistor.', ['look-size', 'look-bands', 'part-r220']],
-  'Short circuit': [['p1', 'p3', 'g1'], 'Here, it happens if the bare metal of a red wire touches the bare metal of a black wire.', ['word-ground', 'word-voltage']],
-  'Signal': [['s1', 's2', 's3', 's4', 's5', 's6', 's7'], 'Here, the coloured wires carry signals. The knob and the button send them. The screen and the light get them.', ['part-uno', 'part-lcd']],
-  'Voltage': [['p1', 'p3', 'p4'], 'Here, the red wires bring 5 V to the screen and the buzzer.', ['word-current', 'word-short-circuit']],
+  'Short circuit': [['p1', 'p3', 'g1'], 'Here, it happens if the bare metal of a power wire touches the bare metal of a ground wire.', ['word-ground', 'word-voltage']],
+  'Signal': [['s1', 's2', 's3', 's4', 's5', 's6', 's7'], 'Here, the signal wires do this job. The knob and the button send them. The screen and the light get them.', ['part-uno', 'part-lcd']],
+  'Voltage': [['p1', 'p3', 'p4'], 'Here, the power wires bring 5 V to the screen and the buzzer.', ['word-current', 'word-short-circuit']],
 });
 Object.keys(WORD).forEach(w => WSLUG[slug(w)] = w);
 
@@ -518,7 +528,7 @@ const TIMER = {
   point(k) { if (k[1] != '.') return hole(k); const n = k.slice(2); return k[0] == 'U' ? [UNO.at[0] + UNO.pin[n][0], UNO.at[1] + UNO.pin[n][1]] : [LCD.at[0] + LCD.w - LCD.tip, LCD.at[1] + LCD.pinY(LCD.pins.indexOf(n))]; },
   seats: [...['g4', 'g5', 'g6', 'c4', 'c6'].map(h => ['ec11', h]), ...['c10', 'c12', 'f10', 'f12'].map(h => ['btn', h]), ['led', 'h18'], ['led', 'h19'], ['r220', 'f14'], ['r220', 'f18'], ['buzz', 'a24'], ['buzz', 'a27'], ['npn', 'd27'], ['npn', 'd28'], ['npn', 'd29'], ['r1000', 'e28'], ['r1000', 'g28']],
   wires: () => [
-    { id: 'g1', a: 'U.GND', b: 'tn1', c: BLACK, t: 'Arduino ground', A: 'GND on the Arduino, next to 13', B: 'the − line at the back', la: 'GND', why: 'It turns the whole − line into [[ground]]. All other black wires can then use this line.', k: 'mm' },
+    { id: 'g1', a: 'U.GND', b: 'tn1', c: BLACK, t: 'Arduino ground', A: 'GND on the Arduino, next to 13', B: 'the − line at the back', la: 'GND', why: 'It turns the whole − line into [[ground]]. All other ground wires can then use this line.', k: 'mm' },
     { id: 'g2', a: 'L.GND', b: 'tn4', c: BLACK, t: 'Screen ground', A: 'GND on the screen', B: 'the − line at the back', la: 'GND', why: 'It is the way back for the electricity that the screen uses.', k: 'mf' },
     { id: 'g3', a: 'j5', b: 'tn5', c: BLACK, t: 'Knob ground', A: 'hole j5, behind the middle leg of the knob', B: 'the − line at the back', why: 'When you turn the knob, it connects its two outer legs to this wire for a moment. The program counts that.', k: 'link' },
     { id: 'g4', a: 'j12', b: 'tn11', c: BLACK, t: 'Button ground', A: 'hole j12, behind the button', B: 'the − line at the back', why: 'When you press the button, it connects pin A0 to ground. The program notices that.', k: 'link' },
@@ -529,13 +539,14 @@ const TIMER = {
     { id: 's3', a: 'j4', b: 'U.2', c: GREEN, t: 'Knob signal 1', A: 'hole j4, behind the left leg of the knob', B: '2 on the Arduino', lb: '2', why: 'It tells the Arduino that you turn the knob.', k: 'mm' },
     { id: 's4', a: 'j6', b: 'U.3', c: WHITE, t: 'Knob signal 2', A: 'hole j6, behind the right leg of the knob', B: '3 on the Arduino', lb: '3', why: 'Together with the first one, it shows the direction in which you turn.', k: 'mm' },
     { id: 's7', a: 'a10', b: 'U.A0', c: BROWN, t: 'Button signal', A: 'hole a10, in front of the button', B: 'A0 on the Arduino', lb: 'A0', why: 'It tells the Arduino that you press the button.', k: 'mm' },
-    { id: 's5', a: 'j14', b: 'U.9', c: ORANGE, t: 'Red light', A: 'hole j14, behind the resistor', B: '9 on the Arduino', lb: '9', why: 'The Arduino turns the red light on through this wire.', k: 'mm' },
+    { id: 's5', a: 'j14', b: 'U.9', c: ORANGE, t: 'Light signal', A: 'hole j14, behind the resistor', B: '9 on the Arduino', lb: '9', why: 'The Arduino turns the red light on through this wire.', k: 'mm' },
     { id: 's6', a: 'j28', b: 'U.8', c: PURPLE, t: 'Sound', A: 'hole j28, behind the 1 kΩ resistor', B: '8 on the Arduino', lb: '8', why: 'The Arduino turns the sound on through this wire.', k: 'mm' },
     { id: 'p1', a: 'L.VCC', b: 'tp7', c: RED, t: 'Screen power', A: 'VCC on the screen', B: 'the + line at the back', la: 'VCC', why: 'It brings 5 V to the screen.', k: 'mf' },
     { id: 'p4', a: 'e24', b: 'tp23', c: RED, t: 'Sound power', A: 'hole e24, behind the + leg of the buzzer', B: 'the + line at the back', why: 'The buzzer gets its power from here. The transistor turns it on and off.', k: 'link' },
     { id: 'p3', a: 'U.5V', b: 'tp2', c: RED, t: 'Arduino power', A: '5V on the Arduino, next to 3.3V', B: 'the + line at the back', la: '5V', why: 'It brings 5 V to the whole + line. Use the socket with 5V, not the one with 5V and a dot.', k: 'mm' },
   ],
 };
+{ const plan = TIMER.wires; TIMER.wires = () => asBuilt('timer', plan()); }
 const ofA = w => w.A + (w.A.includes(',') ? ',' : ''), act = (t, b, on = [], o = {}) => ({ t, b, on, ...o }), wireStep = (id, more = '') => { const w = TIMER.wires().find(w => w.id == id); return act(`${w.t}`, `Connect ${ofA(w)} to ${w.B}. ${more || w.why}`, [id], { wire: id, c: w.c }); };
 // What a test can show, and what each result means. The order is always the same: silence, one short beep, a long beep, on and off.
 const OFF = 'Unplug immediately.', APART = short => [['No beep', 'ok', 'They do not touch.'], short ? ['One short beep', 'ok', 'The parts only fill up.'] : ['One short beep', '', 'Try again. It must stay silent.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']];
@@ -556,11 +567,11 @@ TIMER.steps = () => [
     place('Red LED', 'The long leg goes into h18. The short leg goes into h19. The wrong way around it stays dark, but it does not break.', 'led', ['h18', 'h19']),
     place('220 Ω resistor', 'Bend its legs down. Put one into f14 and the other into f18, either way around. Its bands are red, red, black, black, brown. With four bands: red, red, brown, gold.', 'r220', ['f14', 'f18'], { go: ['look-size-220', 'See its colours'] }),
   ]],
-  ['Black wires: ground', ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => wireStep(i, i == 'g1' ? 'Any hole in this line works. All other black wires can then use the same line.' : ''))],
-  ['Colour wires: signals', ['s1', 's2', 's3', 's4', 's7', 's5'].map(i => wireStep(i))],
-  ['Red wires: power', ['p1', 'p3'].map(i => wireStep(i, i == 'p1' ? 'Any + hole works if no other wire lies over it. Push the end all the way in. This wire brings 5 V to the screen.' : i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
+  ['Ground wires', ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => wireStep(i, i == 'g1' ? 'Any hole in this line works. All other ground wires can then use the same line.' : ''))],
+  ['Signal wires', ['s1', 's2', 's3', 's4', 's7', 's5'].map(i => wireStep(i))],
+  ['Power wires', ['p1', 'p3'].map(i => wireStep(i, i == 'p1' ? 'Any + hole works if no other wire lies over it. Push the end all the way in. This wire brings 5 V to the screen.' : i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
   ['Check before you add power', [
-    act('Compare every wire', 'Go through the black, colour and red wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g1', 'g2', 'g3', 'g4', 'g5', 's1', 's2', 's3', 's4', 's7', 's5', 'p1', 'p3']),
+    act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g1', 'g2', 'g3', 'g4', 'g5', 's1', 's2', 's3', 's4', 's7', 's5', 'p1', 'p3']),
     act('Beep test from + to −', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: APART(1) }),
   ]],
   ['First try, without sound', [
@@ -587,17 +598,18 @@ TIMER.checks = () => [
   ['check', 'Your computer can refuse the chip', 'Your photo shows the chip ATmega328PB. Most of these work as an Arduino Uno. If the app shows a message with the word “signature”, give it to your agent.', ['uno'], 'photo chip'],
   ['none', 'The screen has the same pin order', 'Your photo shows GND, VCC, SDA and SCL, in this order. The picture uses the same order.', ['g2', 'p1', 's1', 's2', 'lcd'], 'photo'],
   ['none', 'The red light has a resistor', 'With 220 Ω, about 14 mA goes through the LED. The LED can take 20 mA, and a pin of the Arduino can give 20 mA.', ['led', 'r220', 's5'], 'led uno'],
-  ['none', 'The buzzer does not load the pin', 'The pin sends only about 4 mA into the transistor. The buzzer gets its power from the red line. Nobody has measured your buzzer.', ['buzz', 'npn', 'r1000', 's6'], 'buz uno'],
-  ['none', 'The knob and the button get no red wire', 'They only connect a signal wire to ground when you turn or press them. No wire brings them power, so a wrong turn cannot break them.', ['ec11', 'btn', 'g3', 'g4', 's3', 's4', 's7'], 'ec11'],
+  ['none', 'The buzzer does not load the pin', 'The pin sends only about 4 mA into the transistor. The buzzer gets its power from the + line. Nobody has measured your buzzer.', ['buzz', 'npn', 'r1000', 's6'], 'buz uno'],
+  ['none', 'The knob and the button get no power wire', 'They only connect a signal wire to ground when you turn or press them. No wire brings them power, so a wrong turn cannot break them.', ['ec11', 'btn', 'g3', 'g4', 's3', 's4', 's7'], 'ec11'],
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', ['g1', 'p3']],
 ];
+const hueOf = id => colourOf(TIMER.wires().find(w => w.id == id).c);
 TIMER.help = () => [
-  ['The screen stays dark', 'Unplug the USB cable. The black wire from GND on the screen must end in the − line, and the red wire from VCC in the + line. The names are only on the back of the screen. Push all ends in. Plug in USB. If the small POWER light on the back is on, check the black cap next to LED. If it is off, tell your agent.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
-  ['The knob and the button both do nothing', 'The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the brown wire out of A0. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.', ['btn', 's7', 'g4']],
+  ['The screen stays dark', 'Unplug the USB cable. The wire from GND on the screen must end in the − line, and the wire from VCC in the + line. The names are only on the back of the screen. Push all ends in. Plug in USB. If the small POWER light on the back is on, check the black cap next to LED. If it is off, tell your agent.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
+  ['The knob and the button both do nothing', 'The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the ' + hueOf('s7') + ' wire out of A0. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.', ['btn', 's7', 'g4']],
   ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', ['lcd']],
   ['The red light blinks three times, again and again', 'The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.', ['s1', 's2']],
   ['The number jumps, or turning does nothing', 'Unplug the USB cable. Push the knob down firmly. Check the wires at j4, j5 and j6.', ['ec11', 'g3', 's3', 's4']],
-  ['The knob works backwards', 'Unplug the USB cable. Then swap the green wire and the white wire at the Arduino, in 2 and 3.', ['s3', 's4']],
+  ['The knob works backwards', 'Unplug the USB cable. Then swap the two wires in 2 and 3 on the Arduino.', ['s3', 's4']],
   ['The number changes by 2 at every click', 'Some knobs work this way. Find PER_CLICK = 2 in the program and change the 2 to 4. Then send the program again.', ['ec11']],
   ['Pressing the button does nothing', 'Unplug the USB cable. Push the button down until it sits flat. Check the wires at a10 and j12.', ['btn', 's7', 'g4']],
   ['The red light never comes on', 'Unplug the USB cable. The LED is probably the wrong way around, so turn it. The long leg goes into h18.', ['led', 'r220', 's5', 'g5']],
@@ -664,7 +676,7 @@ function clashes(pr) { // [what lies on top, the hole, what needs it]
   B.filter(o => o.a && /^[gsp]\d/.test(o.id)).forEach((o, i, L) => L.slice(i + 1).forEach(q => { if (cuts(o, q)) l.push([o.id, 'crossing', q.id]); })); return l;
 }
 { // A plan with such a mistake shows Stop as its first check
-  const was = TIMER.checks; TIMER.checks = () => { const c = clashes(TIMER), name = id => TIMER.wires().find(w => w.id == id)?.t || P[TIMER.obj.ledr && id == 'led' ? 'ledr' : id].name; return [...c.map(([a, k, b]) => ['stop', `${name(a)} is in the way of ${name(b)}`, `Both need the place at ${k}. Do not build this part. Tell your agent.`, [a, b]]), ...was()]; };
+  const was = TIMER.checks; TIMER.checks = () => { const c = clashes(TIMER), name = id => TIMER.wires().find(w => w.id == id)?.t || P[TIMER.obj.ledr && id == 'led' ? 'ledr' : id].name; return [...c.map(([a, k, b]) => ['stop', `${name(a)} is in the way of ${name(b)}`, `Both need the place at ${k}. Do not build this part. Tell your agent.`, [a, b]]), ...colourChecks(TIMER, was())]; };
 }
 
 // Kadran V2 in two variants. Parts, holes, wires and steps come from the owner’s guide. The page around them is Pinbin’s own.
@@ -690,7 +702,7 @@ kpart('slide', 'Slide switch', 'Buttons and knobs', 1, 'It connects the battery 
 kpart('jst', 'Battery socket and plug', 'Wires and sockets', 2, 'A small white socket with a plug that fits one way only. One is for the battery and one is for the XIAO, so you can take both off without solder.', 'Sellers do not agree on which side is plus. Measure the plug with your meter before you use it.', { model: 'JST-PH, 2 pins', ord: 20 });
 kpart('sock7', 'Socket row, 7 holes', 'Wires and sockets', 3, 'A row of holes on legs. You solder the row, and the board above it stays removable.', 'Your list has long rows. Cut them to seven holes. You lose one hole at each cut.', { count: 'Cut from a row' });
 kpart('pb', 'Board for solder, 5 × 7 cm', 'Boards to build on', 1, 'A board with 18 by 24 holes. Nothing in it is connected. You solder the parts in, and you add every wire yourself.', 'Its holes have no names. The steps count from a corner or from a part that is already there.', { ord: 2, src: ['kad'] });
-kpart('thin', 'Thin wire with cover', 'Wires and sockets', 1, 'You cut it to length and solder it to the back of the board.', 'Remove only 1 or 2 mm of the cover at each end. A long bare end can touch the next pin. You ordered only yellow and orange. The colours in the picture help you to follow the plan. They change nothing.', { count: 'Ordered', m3d: SHAPE3 });
+kpart('thin', 'Thin wire with cover', 'Wires and sockets', 1, 'You cut it to length and solder it to the back of the board.', 'Remove only 1 or 2 mm of the cover at each end. A long bare end can touch the next pin. You ordered only yellow and orange. At each wire, tap the colour that you use, and the plan changes with you.', { count: 'Ordered', m3d: SHAPE3 });
 kpart('spacer', 'Hard support block', 'Screws and covers', 1, 'It holds up the far edge of the screen, so that nobody can press the screen into the battery.', 'It must be 10.8 mm high. Check that the screen sits on the block and not on the battery.', { count: 'Not on your list' });
 kpart('tape', 'Yellow heat tape', 'Screws and covers', 1, 'It covers the metal under the battery. It does not carry electricity, and heat does not hurt it.', 'Cut all legs short before you put it on. A sharp leg goes through the tape.', { model: 'Kapton, 20 mm' });
 kpart('post', 'Back cover on four posts', 'Screws and covers', 1, 'A dark plate that covers the solder on the back. Four metal posts of 8 mm hold it.', 'Without it, a coin or a wire on your desk can connect two points on the back.', { ord: 12, model: 'M2 posts, 8 mm' });
@@ -700,8 +712,8 @@ const KNAME = { GND: 'GND of the XIAO', '3V3': '3V3 of the XIAO', '5V': '5V of t
 const KSHORT = { sGND: 'GND', r1a: 'Resistor', r1b: 'Resistor', r2a: 'Resistor', r2b: 'Resistor', xP: 'XIAO +', xM: 'XIAO −', sw1: 'OFF', sw2: 'Middle', sw3: 'ON', cAdcA: '100 nF', cAdcB: '100 nF', cElP: '47 µF +', cElN: '47 µF −', cDecP: '100 nF', cDecN: '100 nF', jstP: 'Battery +', jstN: 'Battery −', eVIN: 'VIN', eGND: 'GND', eSCL: 'SCL', eSDA: 'SDA', cEnvP: '100 nF', cEnvN: '100 nF', encA: 'CLK', encG: 'Knob GND', encB: 'DT', encSW: 'Knob SW', encSG: 'Knob GND' };
 const kv = () => typeof ST == 'object' && ST.v?.kadran || 'v2', V2 = 'v2', D0 = 'd0', back = 1;
 const kwire = (id, a, b, c, t, why, o = {}) => ({ id, a, b, c, t, why, under: true, ...o });
-const kwires = (v = kv()) => [
-  kwire('g1', 'sGND', 'cAdcB', BLACK, 'Screen ground to capacitor', 'All black wires together make one [[ground]]. This is the first piece.'),
+const kwires = v => asBuilt('kadran', kplan(v)), kplan = (v = kv()) => [
+  kwire('g1', 'sGND', 'cAdcB', BLACK, 'Screen ground to capacitor', 'All ground wires together make one [[ground]]. This is the first piece.'),
   kwire('g2', 'cAdcB', 'r2b', BLACK, 'Capacitor to resistor', 'It continues the ground line.'),
   kwire('g3', 'r2b', 'cDecN', BLACK, 'Resistor to screen capacitor', 'It continues the ground line.'),
   kwire('g4', 'cDecN', 'cElN', BLACK, 'Ground of the two capacitors', 'It takes ground to the minus leg of the big capacitor.'),
@@ -768,7 +780,7 @@ const KADRAN = {
   get saved() { return `You turn the knob to change the clock face, and a sensor shows the air in the room. ${kv() == V2 ? 'This is V2.' : 'This is V2 with pin D0 free.'} You solder it on a board of 5 × 7 cm.`; },
   variants: [
     { id: V2, name: 'V2', title: 'V2: the program restarts the screen', say: 'A wire goes from pin D0 to RST on the screen. The program can then restart the screen by itself if the picture goes wrong. All 11 signal pins of the XIAO are in use.', on: ['s11', 'p4'] },
-    { id: D0, name: 'V2, D0 free', title: 'V2 with pin D0 free', say: 'RST on the screen gets 3.3 V all the time, so pin D0 is free for something new, such as a light. Two red wires change place, one white wire goes away, and one line in the program changes. The parts stay the same.', on: ['p4d', 'p9d'] },
+    { id: D0, name: 'V2, D0 free', title: 'V2 with pin D0 free', say: 'RST on the screen gets 3.3 V all the time, so pin D0 is free for something new, such as a light. Two power wires change place, one signal wire goes away, and one line in the program changes. The parts stay the same.', on: ['p4d', 'p9d'] },
   ],
   obj: { r220000: ['r1', 'r2'], c104: ['capAdc', 'capEnv', 'capDec'], jst: ['jstB', 'jstX'], sock7: ['sockU', 'sockL', 'sockS'], enc2: ['enc'], kcap: ['cap'], round: ['screen'], lipo: ['bat'], get thin() { return kwires().filter(w => !w.bare).map(w => w.id); } },
   needs: [['xiao', 1], ['round', 1], ['enc2', 1], ['kcap', 1], ['aht', 1], ['slide', 1], ['pb', 1], ['r220000', 2], ['c104', 3], ['c47', 1], ['jst', 2], ['sock7', 3], ['thin', 1], ['lipo', 1], ['tape', 1], ['spacer', 1], ['post', 4]],
@@ -785,8 +797,8 @@ const KADRAN = {
         act('Test the button of the knob', 'Do this before you solder it. Use a blue knob, because your black one probably has no button. Touch the two legs that stand alone with the meter, and press the knob.', [], { res: [['No beep', 'stop', 'Do not use this knob.'], ['When pressed', 'ok', 'The button works.'], ['Keeps beeping', 'stop', 'Do not use this knob.']] }),
       ]],
       ['Solder the parts, low ones first', KFIT.map(f => { let path = null; const at = k => { const q = kref(k, 0, have); path ||= q.from && q; return q.say; }, b = f.b.replace('$a', () => at(f.legs[0])).replace('$b', () => at(f.legs[1])).replace('$x', () => at('encG')); have.push(f.id); return act(f.t, b, f.on, { pts: f.legs, lift: f.on, path, under: false }); })],
-      ['Black wires: ground, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b })],
-      ['Colour wires: signals', ws('s')], ['Red wires: power', ws('p')],
+      ['Ground wires, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b })],
+      ['Signal wires', ws('s')], ['Power wires', ws('p')],
       ['Check before you add power', [
         beep('3.3 V and ground', '3V3', 'GND', '', APART(1)),
         beep('5 V and ground', '5V', 'GND', '', APART()),
@@ -816,7 +828,7 @@ const KADRAN = {
       ]],
     ];
   },
-  checks: () => [
+  checks: () => colourChecks(KADRAN, [
     ['check', 'The battery plug can be the wrong way around', 'Sellers do not agree on which side is plus. The wrong way around breaks the XIAO and can start a fire. Measure the plug before you push it in.', ['jstB', 'bat'], 'kad'],
     ['check', 'The sensor can have another pin order', 'This plan needs VIN, GND, SCL, SDA. Some makers use SCL, GND, SDA, VIN. Read the letters on yours before you solder it.', ['aht', 'p2', 'g5', 's8', 's12'], 'kad'],
     ['check', 'Only one of your two battery types fits', 'This plan is for the short one, PX612537. The longer one, PX502251, does not fit under the screen.', ['bat', 'screen'], 'kad'],
@@ -827,7 +839,7 @@ const KADRAN = {
     ['check', 'The knob legs moved one row', 'Your guide puts the two rows of the knob 5 holes apart. A maker’s drawing says 14.5 mm, and that is closer to 6 holes. So this plan uses 6. Hold your knob against the board before you solder it.', ['enc'], 'ec11'],
     ['none', 'No point gets more than two wires', 'More than two wires on one point are hard to solder well.', null],
     ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', ['p1', 'g10']],
-  ],
+  ]),
   help: () => [
     ['Something gets hot or smells', 'Unplug USB and put the switch to OFF. If the battery is hot or swollen, do not touch it. Move away from it and keep other people away.', ['bat', 'xiao']],
     ['The screen stays dark', 'Unplug USB and switch OFF. Check that RST is on the left and VCC is on the right. Then check the wires 3V3 to VCC and GND to GND.', ['screen', 'p1', 'g10']],
@@ -956,12 +968,13 @@ function MORE3(K) {
   const plug = () => { const g = group(); bx(g, 0, -5.25, -5.85, 12, 10.5, 11.7, steel(), .2, .2); bx(g, -17, -6.2, -6.8, 18, 12.4, 13.6, std('#1c1d1f', .5), 2, .9); lathe(g, [[2.4, 0], [3.4, 0], [2.9, 6], [2.4, 9], [0, 9]], black(), 0, 0, 0, 24).rotation.z = pi / 2; g.children.at(-1).position.set(-17, 0, 0); return g; };
   // ---- Wires. A jumper wire has a black sleeve at each end.
   const sleeve = (g, x, y, z) => { bx(g, x - 1.24, y + .1, z - 1.24, 2.48, 14, 2.48, black(), .15, .1); mesh(g, pinGeo(7), gold(), x, y - 3, z); };
+  const coat = c => pvc(c == BLACK ? '#17181a' : c);
   const jumper = (w, a, b, at) => { // a, b: the points where the ends meet the surface. at: how the first end sits
-    const g = group(), m = pvc(w.c == BLACK ? '#17181a' : w.c); sleeve(g, ...b); const t = [b[0], b[1] + 14, b[2]], d = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const g = group(), m = coat(w.c); g.userData.paint = coat; sleeve(g, ...b); const t = [b[0], b[1] + 14, b[2]], d = Math.hypot(b[0] - a[0], b[2] - a[2]);
     if (at == 'left') { bx(g, a[0] - 7.1, a[1] - 1.24, a[2] - 1.24, 14, 2.48, 2.48, black(), .15, .1); const s = a[0] - 7.1, L = 10 + d * .12; cable(g, [[s + .5, a[1], a[2]], [s - 4, a[1] + .5, a[2]], [s - 9 - (a[2] + 54) * .3, a[1] + 8, a[2] + 5], [s + (b[0] - s) * .45, t[1] + L * .8, a[2] + (b[2] - a[2]) * .55], [b[0], t[1] + L * .75, b[2] - 4], [b[0], t[1] + 4, b[2]], [b[0], t[1] - .6, b[2]]], .72, m); return g; }
     sleeve(g, ...a); const s = [a[0], a[1] + 14, a[2]], L = 8 + d * .16, u = (b[0] - a[0]) * .16, v = (b[2] - a[2]) * .16; cable(g, [[s[0], s[1] - .6, s[2]], [s[0], s[1] + 4, s[2]], [s[0] + u, s[1] + L * .75, s[2] + v], [(s[0] + t[0]) / 2, Math.max(s[1], t[1]) + L, (s[2] + t[2]) / 2], [t[0] - u, t[1] + L * .75, t[2] - v], [t[0], t[1] + 4, t[2]], [t[0], t[1] - .6, t[2]]], .72, m); return g;
   };
-  const link = (w, a, b) => { const g = group(), y = a[1] + 1.5; tube(g, [[a[0], a[1] - 3, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] - 3, b[2]]], .3, tin(), 1.1); tube(g, [[a[0], a[1] + .25, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] + .25, b[2]]], .62, pvc(w.c == BLACK ? '#17181a' : w.c), 1.1); return g; };
+  const link = (w, a, b) => { const g = group(); g.userData.paint = coat; const y = a[1] + 1.5; tube(g, [[a[0], a[1] - 3, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] - 3, b[2]]], .3, tin(), 1.1); tube(g, [[a[0], a[1] + .25, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] + .25, b[2]]], .62, coat(w.c), 1.1); return g; };
   // ---- The assembled knob timer
   const UY = 5.2, res = (v, a, b) => { const q = group(), [x1, z1] = hole(a), [x2, z2] = hole(b), l = Math.hypot(x2 - x1, z2 - z1), o = group(q, (x1 + x2) / 2, TOP + 1.5, (z1 + z2) / 2); o.rotation.y = -Math.atan2(z2 - z1, x2 - x1); resBody(o, v, 0, 0, 0); lead(o, [[-l / 2, -4.5, 0], [-l / 2, 0, 0], [l / 2, 0, 0], [l / 2, -4.5, 0]]); return q; };
   P3.timer = k => { const [x, z] = TIMER.point(k); return [x, k[1] != '.' ? TOP : k[0] == 'U' ? UY + 8.5 : LOW - 1.6 - 4.1 - 1.3, z]; };
@@ -1031,11 +1044,12 @@ function KAD3(K) {
   const tape = () => { const g = group(), [x, z] = KBAT; bx(g, x - 19.5, .06, z - 13.5, 39, .12, 27, amber(.8), .1, .03); return g; }, spacer = () => { const g = group(), x = SCR[0]; bx(g, x - 9, .1, -33.3, 18, 10.8, 3.8, std('#e6e4dc', .4), .4, .15); bx(g, x - 10, .1, -33.6, 20, 1.2, 4.4, std('#e6e4dc', .4), .3, .1); return g; };
   const post = () => { const g = group(), c = [[-23.2, -33.2], [23.2, -33.2], [-23.2, 33.2], [23.2, 33.2]], s = round(-25, -35, 50, 70, 2.5); c.forEach(p => { holeAt(s, ...p, 1.1); cyl(g, p[0], -9.6, p[1], 1.95, 8, std('#c8a248', .3, .9), 1.95, 6); cyl(g, p[0], -11.9, p[1], 1.75, .8, steel()); cyl(g, p[0], .05, p[1], 1.75, .8, steel()); }); const m = mesh(g, plate(s, 1.5), std('#1b1f26', .2, 0, { transparent: true, opacity: .5, depthWrite: false }), 0, -11.1, 0); m.castShadow = false; m.renderOrder = 4; return g; };
   // Each wire takes the first height that stays clear of the wires before it
+  const thinCoat = c => phy(c == BLACK ? '#17181a' : c, .42, { clearcoat: .3 });
   function kwire3(w, laid) {
     const g = group(), p = kpath(w), n = p.length - 1, len = p.reduce((a, q, i) => i ? a + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0), y0 = -2.4, e = Math.min(.45, 1.6 / len), at3 = d => p.map((q, i) => { const t = i / n, k = Math.min(1, Math.min(t, 1 - t) / e); return [q[0], y0 + (d - y0) * k * k * (3 - 2 * k), q[1]]; });
     let best = null; for (let i = 0; i < 25; i++) { const c = at3(-2.75 - i * .25); let m = 9; for (const o of laid) for (const a of c) { if (Math.min(Math.hypot(a[0] - c[0][0], a[2] - c[0][2]), Math.hypot(a[0] - c[n][0], a[2] - c[n][2])) < 1.3) continue; for (const b of o) m = Math.min(m, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); } if (!best || m > best[0]) best = [m, c]; if (m > 1.02) break; }
-    const c = best[1]; laid.push(c); const curve = new T.CatmullRomCurve3(c.map(q => V(...q))); mesh(g, new T.TubeGeometry(curve, 48, w.bare ? .3 : .24, 8), tin()); if (!w.bare) { const t = Math.min(.25, .9 / len), l = Array.from({ length: 21 }, (_, i) => curve.getPointAt(t + (1 - 2 * t) * i / 20)); mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(l), 48, .5, 10), phy(w.c == BLACK ? '#17181a' : w.c, .42, { clearcoat: .3 })); }
-    for (const k of [w.a, w.b]) { const [x, z] = at(k); mesh(g, new T.SphereGeometry(.95, 18, 12), solder(), x, -2.15, z).scale.set(1, .8, 1); } g.userData.gap = best[0]; return g;
+    const c = best[1]; laid.push(c); const curve = new T.CatmullRomCurve3(c.map(q => V(...q))); mesh(g, new T.TubeGeometry(curve, 48, w.bare ? .3 : .24, 8), tin()); if (!w.bare) { const t = Math.min(.25, .9 / len), l = Array.from({ length: 21 }, (_, i) => curve.getPointAt(t + (1 - 2 * t) * i / 20)); mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(l), 48, .5, 10), thinCoat(w.c)); }
+    for (const k of [w.a, w.b]) { const [x, z] = at(k); mesh(g, new T.SphereGeometry(.95, 18, 12), solder(), x, -2.15, z).scale.set(1, .8, 1); } g.userData.gap = best[0]; g.userData.paint = thinCoat; return g;
   }
   function kadran(v) {
     const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); };
@@ -1304,6 +1318,9 @@ let M3 = null; const boot3 = () => M3 = (() => {
     place(); { const l = sun.target.position, y = Math.abs(sun.position.y - l.y) * (eye.p > pi / 2 ? -1 : 1); sun.position.y = l.y + y; } const bg = getComputedStyle(host).backgroundColor, dark = new T.Color(bg).getHSL({}).l < .3; gl.setClearColor(new T.Color(bg), 1); veil.material.color.set(bg); if (face) { inkLine().color.set(dark ? '#fff' : '#000'); inkLine().opacity = dark ? .35 : .5; } floor.material.opacity = dark ? .55 : .26; gl.clear(); cam.layers.set(0); gl.shadowMap.needsUpdate = true; gl.render(scene, cam);
     if (cur.lit) { gl.render(vs, vc); gl.clearDepth(); cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } over?.(px);
   }
+  const recolour = (plan, id, from, to) => { // A wire gets another colour. The shape stays, so nothing has to be built again.
+    for (const k in store) { const c = store[k], o = k.startsWith(plan) && c.it?.find(x => x.userData.id == id && x.userData.paint); if (!o) continue; const was = !!c.flat, a = o.userData.paint(from), b = o.userData.paint(to), l = []; dress(c, 0); o.traverse(m => m.isMesh && m.material == a && l.push(m)); for (const m of l) { m.material = b; m.userData.real = b; m.userData.caps?.forEach(q => m.remove(q)); m.userData.caps = undefined; } dress(c, was); } draw3();
+  };
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
   // key: a part id, or 'parking' with fix. lit: ids to keep clear. gone: ids that are not there yet.
   function show(el, key, { fix, lit, up, side = null, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
@@ -1325,14 +1342,14 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
   const save = () => cur?.moved && !face ? { ...eye, at: eye.at.clone() } : null, load = v => { anim = null; Object.assign(eye, v, { at: v.at.clone() }); cur.moved = 1; cam.updateProjectionMatrix(); draw3(); };
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
+  return { recolour, sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
 })();
 
 const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };
 document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<linearGradient id="gloss"><stop stop-opacity="0"/></linearGradient><pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
 
-const ST = { v: { kadran: 'v2' }, sel: null, tab: {}, word: null, mode: '3d', side: 0, face: 'top', at: {}, done: {} }; let Q = '', at = '', cur = ['project', 'timer'], LH = '';
-try { ST.done = JSON.parse(localStorage.getItem('pinbin-steps') || '{}'); } catch { }
+const ST = { v: { kadran: 'v2' }, sel: null, tab: {}, word: null, mode: '3d', side: 0, face: 'top', at: {}, done: {}, wire: {} }; let Q = '', at = '', cur = ['project', 'timer'], LH = '';
+try { ST.done = JSON.parse(localStorage.getItem('pinbin-steps') || '{}'); ST.wire = JSON.parse(localStorage.getItem('pinbin-wires') || '{}'); } catch { }
 const small = () => $('#pg').clientWidth < 900, view = $('#view'), hash = () => location.hash.slice(1);
 const route = () => { const [k, ...r] = hash().split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PLAN[id] ? [k, id] : k == 'look' && LOOK[r[0]] ? [k, r[0], r.slice(1).join('-')] : k == 'word' && WSLUG[id] ? [k, id] : null; };
 const itemOf = (k, id) => k == 'part' ? P[id] : k == 'project' ? PLAN[id] : k == 'look' ? LOOK[id] : { name: WSLUG[id], goal: 'Shown on Knob timer' };
@@ -1373,6 +1390,9 @@ function peek(h) { // A short look at another page. The page stays.
   const [k, ...r] = h.split('-'), i = r.join('-'), [t, s, b] = k == 'part' ? [P[i].name, P[i].what, 'Open part'] : k == 'project' ? [PLAN[i].name, PLAN[i].goal, 'Open project'] : k == 'look' ? [LOOK[r[0]].ask, LOOK[r[0]].goal, 'Open'] : [WSLUG[i], WORDS[WSLUG[i]], 'Show it on a project'];
   return `<nav><button class="b" data-unword>Close</button></nav><h2>${t}</h2><p>${txt(s)}</p><a class="b k" href="#${h}">${b}</a>`;
 }
+// The type of wire comes first, because it decides if the wire fits. Then the person taps the colour that they picked up.
+const wireLine = w => w.bare ? '' : `<p class="wk">${w.k ? pic(w.k) : ''}<b>${w.k ? KINDS[w.k] : 'Thin wire'}, ${colourOf(w.c)}</b><span>${misled(w) ? `${lab('check')}${cap1(colourOf(w.c))} usually means ${misled(w)}.` : 'Tap your colour.'}</span></p><p class="cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" title="${n}" aria-label="${n}" aria-pressed="${c == w.c}"><i style="background:${c}"></i></button>`).join('')}</p>`;
+function recolour(n) { const pr = planOf(), w = wireNow(), own = ST.wire[pr.id] ||= {}; if (COLOURS[n] == w.plan) delete own[w.id]; else own[w.id] = n; try { localStorage.setItem('pinbin-wires', JSON.stringify(ST.wire)); } catch { } M3?.recolour(pr.id, w.id, w.c, COLOURS[n]); paint(); }
 const cap1 = t => t[0].toUpperCase() + t.slice(1);
 function read(kind, id) {
   if (ST.word) { const on = kind == 'project' && id == 'timer'; return [`<nav><button class="b" data-unword>Close</button></nav><h2>${ST.word}</h2><p>${WORDS[ST.word]}${on ? ' ' + WORD[ST.word][1] : ''}</p>${on ? '' : `<a class="b k" href="#word-${slug(ST.word)}">Show it on a project</a>`}`]; }
@@ -1385,8 +1405,8 @@ function read(kind, id) {
   if (k == 'fact') { const f = p.facts[i]; return [`<h2>${f[0]}: ${f[1]}</h2>${f[2] ? `<p>${f[2]}</p>` : ''}<p><small>${srcLine(f[3] ? { src: [f[3]] } : p)}</small></p>`, p.facts.length]; }
   if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}: ${n.role[0].toLowerCase() + n.role.slice(1)}</h2><p>${txt(mark(n.say))}</p>`, PINS[id].length]; }
   if (k == 'obj') { const o = P[partOf(pr, i)], n = needsOf(pr).find(x => x[0] == o.id)?.[1]; return [`<h2>${o.name}</h2><p>${txt(o.what)}</p>${n ? `<p>This project needs ${n}. ${haveOf(o)}${o.inUse ? ' ' + o.inUse : ''}</p>` : ''}<a class="b k" href="#part-${o.id}">Open part</a>`]; }
-  if (k == 'step') { const S = flatSteps(pr), s = S[i], d = isDone(id, s); return [`<h2>${+i + 1}. ${s.t.replace('+ to −', '+\u00a0to\u00a0−')}</h2><p>${txt(mark(s.b))}</p>${resOf(s)}${refLine(s.src)}${s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${s.url[0]}" target="_blank" rel="noopener">${s.url[1]}</a>` : s.go ? `<a class="b" href="#${s.go[0]}">${s.go[1]}</a>` : ''}<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, S.length]; }
-  if (k == 'wire') { const W = pr.wires(), w = W[i]; return [`<h2>${w.t}</h2><p>${cap1(ofA(w))} to ${w.B}.</p><p>${txt(mark(w.why))}</p>`, W.length]; }
+  if (k == 'step') { const S = flatSteps(pr), s = S[i], d = isDone(id, s); return [`<h2>${+i + 1}. ${s.t.replace('+ to −', '+\u00a0to\u00a0−')}</h2><p>${txt(mark(s.b))}</p>${resOf(s)}${s.wire ? wireLine(wireNow()) : ''}${refLine(s.src)}${s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${s.url[0]}" target="_blank" rel="noopener">${s.url[1]}</a>` : s.go ? `<a class="b" href="#${s.go[0]}">${s.go[1]}</a>` : ''}<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, S.length]; }
+  if (k == 'wire') { const W = pr.wires(), w = W[i]; return [`<h2>${w.t}</h2><p>${cap1(ofA(w))} to ${w.B}.</p><p>${txt(mark(w.why))}</p>${wireLine(w)}`, W.length]; }
   if (k == 'chk') { const C = pr.checks(), c = C[i]; return [`<h2>${lab(c[0])} ${c[1]}</h2><p>${txt(mark(c[2]))}</p>${refLine(c[4])}`, C.length]; }
   if (k == 'help') { const H = pr.help(), h = H[i]; return [`<h2>${h[0]}</h2><p>${txt(mark(h[1]))}</p>`, H.length]; }
   if (k == 'var') { const v = pr.variants.find(v => v.id == ST.v[id]), x = leftOver(pr); return [`<h2>${v.title}</h2><p>${txt(mark(v.say))}</p>${x.length ? `<p>You already soldered these wires of the other variant. Remove them first: ${x.join(', ')}.</p>` : ''}`]; }
@@ -1400,7 +1420,7 @@ function body(kind, id, tab) {
   const p = P[id], pr = PLAN[id], li = h => `<li>${h}</li>`, hd = (t, n = '') => `<li class="g">${t}<span>${n}</span></li>`;
   if (kind == 'look') { const at = atOf(), now = LOOK[id].now(at); return `<ul class="${LOOK[id].grid ? 'four' : /bands/.test(id) ? 'two' : ''}">${LOOK[id].opts(at).map(([k, lead, n, v]) => k === null ? hd(n) : li(`<button class="r" data-o="${k}" aria-pressed="${k == now}">${lead}<span class="n">${n}</span>${v === '' ? '' : `<span class="v">${v}</span>`}</button>`)).join('')}</ul>`; }
   if (kind == 'word') return `<ul>${['project-timer', ...WORD[WSLUG[id]][2].filter(h => h != 'project-timer')].map(anyRow).join('')}</ul>`;
-  if (tab == 'Steps') { let n = 0; return `<ul>${pr.steps().map(([g, l]) => { const k = l.filter(s => isDone(id, s)).length; return hd(g, k == l.length ? `<b class="st ok">${I.ok}Done</b>` : `${k} of ${l.length}`); }).map((h, j) => h + pr.steps()[j][1].map(s => { const i = n++; return row('step', i, num(isDone(id, s) ? I.ok : i + 1), s.t, s.c ? `<i style="background:${s.c}"></i>` : ''); }).join('')).join('')}</ul>`; }
+  if (tab == 'Steps') { let n = 0; return `<ul>${pr.steps().map(([g, l]) => { const k = l.filter(s => isDone(id, s)).length; return hd(g, k == l.length ? `<b class="st ok">${I.ok}Done</b>` : `${k} of ${l.length}`); }).map((h, j) => h + pr.steps()[j][1].map(s => { const i = n++; return row('step', i, num(isDone(id, s) ? I.ok : i + 1), s.t, s.c ? `${kindAt(pr, s)}<i style="background:${s.c}"></i>` : ''); }).join('')).join('')}</ul>`; }
   if (tab == 'Wires') return `<ul>${pr.wires().map((w, i) => row('wire', i, swatch(w.c), w.t, ends(w, pr))).join('')}</ul>`;
   if (tab == 'Checks') return `<ul>${pr.checks().map((c, i) => row('chk', i, '', c[1], lab(c[0]))).join('')}${hd('If something is wrong')}${pr.help().map((h, i) => row('help', i, '', h[0])).join('')}</ul>`;
   if (tab == 'Parts') return `<ul>${needsOf(pr).map(([k, n]) => row('obj', k, pic(k), P[k].name, P[k].count ? `${n}, ${P[k].count.toLowerCase()}` : `${n} of ${P[k].ord ? P[k].ord + ' ordered' : P[k].own}`)).join('')}</ul>`;
@@ -1408,6 +1428,7 @@ function body(kind, id, tab) {
   if (tab != 'Details') return `<ul>${PINS[id].map((n, i) => row('pin', i, /^led/.test(id) ? num(i + 1) : '', n.name, n.role)).join('')}</ul>`;
   const lf = helpFor(p); return `<p class="p">${txt(p.what)}</p><ul>${lf ? row('go', lf[0], '', lf[1]) : ''}<li class="r"><span class="n">Owned</span><span class="v">${p.ord ? p.ord + ' ordered' : p.count || p.own}</span></li>${p.inUse ? `<li class="p">${p.inUse}</li>` : ''}${usesOf(id).map(([x, n]) => row('go', 'project-' + x.id, '', x.name, `uses ${n}`)).join('')}${(p.facts || []).map((f, i) => row('fact', i, '', f[0], f[1])).join('')}${cares(p).map((c, i) => row('care', i, '', c[0], c[2])).join('')}${row('m3d', 0, '', '3D model', p.m3d ? p.m3d[0] : 'Typical shape')}</ul>`;
 }
+const kindAt = (pr, s) => { const k = pr.wires().find(w => w.id == s.wire)?.k; return k ? `<span>${KINDS[k]}</span>` : ''; };
 const helpFor = p => p.m3?.[0] == 'res' ? ['look-size-' + bandOhm(p.m3[1]), 'See its colours'] : p.id == 'bread' ? ['look-holes', 'See which holes are connected'] : null;
 // ---- The list. Only the rows in view are drawn.
 const RH = 48, KEEP = {}; let LS = [], drawn = '';
@@ -1598,7 +1619,7 @@ function paint(side) {
   const r = route(), h = hash(), was = LH, item = !!r; if (r) cur = r; if (isList(h)) LH = h; else if (!LH) LH = r?.[0] == 'part' ? 'parts' : /look|word/.test(r?.[0]) ? 'lookup' : 'projects';
   const [kind, id] = cur, it0 = itemOf(kind, id), now = kind + '-' + id, fresh = now != at || view.dataset.at != now; at = small() && !item ? '' : now; $('#app').classList.toggle('item', item); $('#main').classList.toggle('pr', kind == 'project');
   const was0 = fresh && BACK; BACK = null; if (was0) { ST.sel = was0.sel; ST.word = was0.word; ST.tab[now] = was0.tab; } else if (fresh) { ST.word = null; ST.sel = kind == 'part' ? ['care', 0] : null; } if (fresh) { ST.side = 0; ST.face = kind == 'part' && it0.face || 'top'; }
-  const a = document.activeElement, inList = !!a?.closest?.('#ls,#bar'), key = a?.matches?.('.wn') ? '.wn' : a?.dataset?.k && a.closest('#rows') ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.done !== undefined ? '[data-done]' : a?.dataset?.start !== undefined ? '[data-done]' : a?.dataset?.v ? `[data-v="${a.dataset.v}"]` : a?.dataset?.o !== undefined ? `[data-o="${a.dataset.o}"]` : a?.dataset?.n && a.matches('.sg') ? `[data-n="${a.dataset.n}"].sg` : '';
+  const a = document.activeElement, inList = !!a?.closest?.('#ls,#bar'), key = a?.matches?.('.wn') ? '.wn' : a?.dataset?.k && a.closest('#rows') ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.done !== undefined ? '[data-done]' : a?.dataset?.start !== undefined ? '[data-done]' : a?.dataset?.v ? `[data-v="${a.dataset.v}"]` : a?.dataset?.c ? `[data-c="${a.dataset.c}"]` : a?.dataset?.o !== undefined ? `[data-o="${a.dataset.o}"]` : a?.dataset?.n && a.matches('.sg') ? `[data-n="${a.dataset.n}"].sg` : '';
   if (was != LH) { if (Q) { $('#find').value = Q = ''; $('#clr').hidden = true; } list(true); $('#ls').scrollTop = KEEP[LH] || 0; rowsIn(); if (was && inList) $('#ls a')?.focus({ preventScroll: true }); if (!was) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * RH; rowsIn(); } } } else { LS = rowsFor(); drawn = drawn == 'none' ? drawn : ''; rowsIn(); }
   if (small() && !item) return; view.dataset.at = now;
   const it = itemOf(kind, id), back = TRAIL.at(-1), tabs = tabsOf(kind, id), tab = tabs.includes(ST.tab[now]) ? ST.tab[now] : tabs[0], tl = kind == 'project' ? tally(it) : '';
@@ -1616,9 +1637,9 @@ const copied = () => { toast('Copied. Now paste it into the Arduino app.'); $$('
 async function copyCode() { const pr = PLAN[cur[1]], t = pr.program; try { await navigator.clipboard.writeText(t); return copied(); } catch { } const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { } a.remove(); if (ok) return copied(); ST.tab['project-' + cur[1]] = 'Program'; paint(); const r = document.createRange(); r.selectNodeContents($('#code')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('The program is selected. Copy it now.'); }
 let walking = false; // The arrow keys choose a row and stay on the same band
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-k],[data-w],[data-tab],[data-nav],[data-word],[data-mode],[data-z],[data-o],[data-unword],[data-checks],[data-as],[data-done],[data-start],[data-copy],[data-v],[data-side],.sg,#clr,#turn,#reset,#refocus'); if (!b) return; const d = b.dataset, [kind, id] = cur;
+  const b = e.target.closest('[data-k],[data-w],[data-tab],[data-nav],[data-word],[data-mode],[data-z],[data-o],[data-unword],[data-checks],[data-as],[data-done],[data-start],[data-copy],[data-v],[data-side],[data-c],.sg,#clr,#turn,#reset,#refocus'); if (!b) return; const d = b.dataset, [kind, id] = cur;
   if (d.side) { ST.face = d.side; ST.side = +(d.side == 'bottom'); FL.moved = 0; paintView('turn'); $(`[data-side=${d.side}]`)?.focus({ preventScroll: true }); }
-  else if (d.o !== undefined) choose(d.o, walking); else if (d.unword !== undefined) { if (ST.word) ST.word = null; else ST.sel = kind == 'part' ? ['care', 0] : null; paint(); } else if (d.checks !== undefined) pick('chk', 0);
+  else if (d.c) recolour(d.c); else if (d.o !== undefined) choose(d.o, walking); else if (d.unword !== undefined) { if (ST.word) ST.word = null; else ST.sel = kind == 'part' ? ['care', 0] : null; paint(); } else if (d.checks !== undefined) pick('chk', 0);
   else if (d.done !== undefined) { const S = flatSteps(PLAN[id]), k = slug(S[d.done].t), l = doneOf(id), was = l.includes(k); ST.done[id] = was ? l.filter(x => x != k) : [...l, k]; saveDone(); if (!was && +d.done < S.length - 1) pick('step', +d.done + 1); else paint(); }
   else if (d.start !== undefined) pick('step', Math.max(0, nextOf(id))); else if (d.copy !== undefined) copyCode();
   else if (d.v) { if (ST.v[id] != d.v) { ST.v[id] = d.v; ST.sel = ['var', 0]; ST.word = null; paint(); } else pick('var', 0); }

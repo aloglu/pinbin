@@ -46,6 +46,12 @@ Rules of the language:
 9. After Open, the header names the page to go back to, and the list on the left keeps its place. Back restores the tab, the selected row, the scroll position, the previewed fix and the camera. The browser's Back does the same.
 10. A change that can be undone happens at once and offers Undo, also after moving to another page. A change that cannot be undone asks first and says what is lost. The demo has none.
 11. The header of a project counts its results, for example **1 Stop** and **1 to check**. Pressing the count opens the list of checks, worst first. A phone shows only the count of Stops when there is one.
+12. **The person chooses the colour of each wire.** The plan only suggests one. While building Knob timer, the owner took the nearest wire of the right type. The plan and the agent then named wires by colours that were not on the desk.
+    - A wire is named by its job and its two ends, for example “Button signal, A0 to a10”. No fixed text may name a wire by its colour. A test checks this. A text can add the colour from the record. The battery plug is the exception, because its red and black wires come with it.
+    - A wire step says the type first (**Pin to pin**, **Pin to socket**, **Short bent wire**). The type decides if the wire fits. Ten colours sit below it, and one tap changes the pictures, lists and texts. Without a tap, the suggestion stays.
+    - A red ground wire or a black power wire shows **Check first**, in the step and in Checks. It never stops the person. The owner chose a warning over a refusal.
+    - Pinbin does not ask how many wires of each colour the person owns.
+    - **For MCP:** the agent reads the chosen colour with each wire, and can set one or many (“I only have yellow and orange”). It names a wire by its ends first. The demo has no agent, so this part is not built.
 
 **Trade-off.** Calm and fast, but plain. The models carry all the character, so a part without a model looks weaker.
 
@@ -185,6 +191,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | Plain has no colour, and one black and white swap marks tabs, rows and buttons | Blue, green, yellow and red with one meaning each, and three different styles for tabs, rows and buttons ([rules 3 and 4](#plain-approved-22-december-2026)) | The owner found too little colour and hierarchy: “It’s bad design guidelines” | Commit `b6d21e4` |
 | 2026-12-22 | Reset returns to the close view of the chosen part | Reset shows everything again. A separate **Back to …** button does the old job | The owner expected a real reset, and wants to keep the old use too | Commit `b6d21e4` |
 | 2026-12-22 | Flat shows the top only | Flat shows six sides | The owner asked why the back and the sides were missing | Commit `b6d21e4` |
+| 2026-12-22 | The plan fixes the colour of each wire. Step groups are called Black, Colour and Red wires | The person sets the colour. The groups are Ground, Signal and Power wires ([rule 12](#plain-approved-22-december-2026)) | The owner used other colours, and talking about wires by colour caused a mixup | Commit `f629cb9` |
 
 ## MCP-first workflow (approved)
 

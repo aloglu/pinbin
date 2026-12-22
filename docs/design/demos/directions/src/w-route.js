@@ -14,5 +14,5 @@ function clashes(pr) { // [what lies on top, the hole, what needs it]
   B.filter(o => o.a && /^[gsp]\d/.test(o.id)).forEach((o, i, L) => L.slice(i + 1).forEach(q => { if (cuts(o, q)) l.push([o.id, 'crossing', q.id]); })); return l;
 }
 { // A plan with such a mistake shows Stop as its first check
-  const was = TIMER.checks; TIMER.checks = () => { const c = clashes(TIMER), name = id => TIMER.wires().find(w => w.id == id)?.t || P[TIMER.obj.ledr && id == 'led' ? 'ledr' : id].name; return [...c.map(([a, k, b]) => ['stop', `${name(a)} is in the way of ${name(b)}`, `Both need the place at ${k}. Do not build this part. Tell your agent.`, [a, b]]), ...was()]; };
+  const was = TIMER.checks; TIMER.checks = () => { const c = clashes(TIMER), name = id => TIMER.wires().find(w => w.id == id)?.t || P[TIMER.obj.ledr && id == 'led' ? 'ledr' : id].name; return [...c.map(([a, k, b]) => ['stop', `${name(a)} is in the way of ${name(b)}`, `Both need the place at ${k}. Do not build this part. Tell your agent.`, [a, b]]), ...colourChecks(TIMER, was())]; };
 }

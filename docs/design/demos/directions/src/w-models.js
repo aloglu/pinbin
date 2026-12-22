@@ -89,12 +89,13 @@ function MORE3(K) {
   const plug = () => { const g = group(); bx(g, 0, -5.25, -5.85, 12, 10.5, 11.7, steel(), .2, .2); bx(g, -17, -6.2, -6.8, 18, 12.4, 13.6, std('#1c1d1f', .5), 2, .9); lathe(g, [[2.4, 0], [3.4, 0], [2.9, 6], [2.4, 9], [0, 9]], black(), 0, 0, 0, 24).rotation.z = pi / 2; g.children.at(-1).position.set(-17, 0, 0); return g; };
   // ---- Wires. A jumper wire has a black sleeve at each end.
   const sleeve = (g, x, y, z) => { bx(g, x - 1.24, y + .1, z - 1.24, 2.48, 14, 2.48, black(), .15, .1); mesh(g, pinGeo(7), gold(), x, y - 3, z); };
+  const coat = c => pvc(c == BLACK ? '#17181a' : c);
   const jumper = (w, a, b, at) => { // a, b: the points where the ends meet the surface. at: how the first end sits
-    const g = group(), m = pvc(w.c == BLACK ? '#17181a' : w.c); sleeve(g, ...b); const t = [b[0], b[1] + 14, b[2]], d = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const g = group(), m = coat(w.c); g.userData.paint = coat; sleeve(g, ...b); const t = [b[0], b[1] + 14, b[2]], d = Math.hypot(b[0] - a[0], b[2] - a[2]);
     if (at == 'left') { bx(g, a[0] - 7.1, a[1] - 1.24, a[2] - 1.24, 14, 2.48, 2.48, black(), .15, .1); const s = a[0] - 7.1, L = 10 + d * .12; cable(g, [[s + .5, a[1], a[2]], [s - 4, a[1] + .5, a[2]], [s - 9 - (a[2] + 54) * .3, a[1] + 8, a[2] + 5], [s + (b[0] - s) * .45, t[1] + L * .8, a[2] + (b[2] - a[2]) * .55], [b[0], t[1] + L * .75, b[2] - 4], [b[0], t[1] + 4, b[2]], [b[0], t[1] - .6, b[2]]], .72, m); return g; }
     sleeve(g, ...a); const s = [a[0], a[1] + 14, a[2]], L = 8 + d * .16, u = (b[0] - a[0]) * .16, v = (b[2] - a[2]) * .16; cable(g, [[s[0], s[1] - .6, s[2]], [s[0], s[1] + 4, s[2]], [s[0] + u, s[1] + L * .75, s[2] + v], [(s[0] + t[0]) / 2, Math.max(s[1], t[1]) + L, (s[2] + t[2]) / 2], [t[0] - u, t[1] + L * .75, t[2] - v], [t[0], t[1] + 4, t[2]], [t[0], t[1] - .6, t[2]]], .72, m); return g;
   };
-  const link = (w, a, b) => { const g = group(), y = a[1] + 1.5; tube(g, [[a[0], a[1] - 3, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] - 3, b[2]]], .3, tin(), 1.1); tube(g, [[a[0], a[1] + .25, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] + .25, b[2]]], .62, pvc(w.c == BLACK ? '#17181a' : w.c), 1.1); return g; };
+  const link = (w, a, b) => { const g = group(); g.userData.paint = coat; const y = a[1] + 1.5; tube(g, [[a[0], a[1] - 3, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] - 3, b[2]]], .3, tin(), 1.1); tube(g, [[a[0], a[1] + .25, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] + .25, b[2]]], .62, coat(w.c), 1.1); return g; };
   // ---- The assembled knob timer
   const UY = 5.2, res = (v, a, b) => { const q = group(), [x1, z1] = hole(a), [x2, z2] = hole(b), l = Math.hypot(x2 - x1, z2 - z1), o = group(q, (x1 + x2) / 2, TOP + 1.5, (z1 + z2) / 2); o.rotation.y = -Math.atan2(z2 - z1, x2 - x1); resBody(o, v, 0, 0, 0); lead(o, [[-l / 2, -4.5, 0], [-l / 2, 0, 0], [l / 2, 0, 0], [l / 2, -4.5, 0]]); return q; };
   P3.timer = k => { const [x, z] = TIMER.point(k); return [x, k[1] != '.' ? TOP : k[0] == 'U' ? UY + 8.5 : LOW - 1.6 - 4.1 - 1.3, z]; };
