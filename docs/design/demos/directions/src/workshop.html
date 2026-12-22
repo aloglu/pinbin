@@ -270,7 +270,7 @@ function flatPx(pr, k, dx = 0, dy = 0) { const [a, b, w, h] = pr.box, W = view.c
 const shotName = (pr, k) => pr.id != 'timer' ? KSHORT[k] || k : show(k, pr);
 function stepShots(pr) {
   const w = wireNow(), s = stepNow(), keys = w ? [w.a, w.b] : s?.pts; if (!pr || !keys?.length || ST.word) return null;
-  const sm = small(), CAP = sm ? 50 : 62, W = view.clientWidth - 60, H = view.clientHeight - CAP, kad = pr.id != 'timer', pos = k => { const [x, , z] = P3[pr.id](k); return [x, z]; }, zone = k => kad ? 'K' : k[1] == '.' ? k[0] : 'B', und = !!(w ? w.under : s.under);
+  const sm = small(), CAP = sm ? 50 : 68, W = view.clientWidth - 60, H = view.clientHeight - CAP, kad = pr.id != 'timer', pos = k => { const [x, , z] = P3[pr.id](k); return [x, z]; }, zone = k => kad ? 'K' : k[1] == '.' ? k[0] : 'B', und = !!(w ? w.under : s.under);
   const frame = (l, x, W, o) => { // l: the holes in this picture
     const z = zone(l[0]), q = [...l.map(pos), ...(o.path ? [pos(o.path.from)] : [])], xs = q.map(p => p[0]), zs = q.map(p => p[1]), m = sm ? 9 : 13, dx = Math.max(...xs) - Math.min(...xs), dz = Math.max(...zs) - Math.min(...zs), mw = Math.max(kad && und ? (sm ? 34 : 56) : sm ? 25 : 32, dx + m, (dz + m) * W / H), mh = mw * H / W, at = [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...zs) + Math.min(...zs)) / 2];
     const inside = (c, len, a, b) => b - a <= len ? (a + b) / 2 : Math.max(a + len / 2, Math.min(b - len / 2, c)); if (z == 'B') { at[0] = inside(at[0], mw, -2, 86); at[1] = inside(at[1], mh, -3, 57.5); } if (z == 'K') { at[0] = inside(at[0], mw, -29, 29); at[1] = inside(at[1], mh, -39, 39); } if (z == 'L') at[0] += mw * .27; if (z == 'U') at[1] += (at[1] < UNO.at[1] + 26 ? 1 : -1) * mh * .22;
