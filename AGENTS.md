@@ -5,7 +5,7 @@
 **2026-12-22 · The owner handed over the rebuild.** The agent now leads product, design and engineering decisions and may restructure or drop anything, including earlier approvals. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides any older text that conflicts with it.
 
 1. **Decided: Plain is the visual direction.** The owner chose it on 22 December 2026. Follow its [rules](docs/DESIGN.md#plain-approved-22-december-2026) and [demo](https://claude.ai/artifact/EeFbvj3Wb4TvoiTqjHPVHe). The description style is approved too. Do not revive Folio, Cabinet, Mat or Index.
-2. **Now: the owner builds the knob timer.** It is the first real project, approved on 22 December 2026. Its [plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV) also holds Kadran in two variants, V2 and V2 with pin D0 free, so the owner can compare them with the Kadran guide. Read [First real projects](docs/DESIGN.md#first-real-projects). The timer uses the owner's black EC11 turning knob, which has no working button, and a separate 12 mm push button. The owner is building the timer now. Next: collect what fails on the desk, then change the design.
+2. **Now: the owner builds the knob timer.** It is the first real project, approved on 22 December 2026. Its [plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV) also holds Kadran in two variants, V2 and V2 with pin D0 free, so the owner can compare them with the Kadran guide. Read [First real projects](docs/DESIGN.md#first-real-projects). The timer uses the owner's black EC11 turning knob, which has no working button, and a separate 12 mm push button. The owner is building the timer now, and its screen stays dark. The cause is open: ask for the lights that are on and the voltage between the + and − lines. Do not move a hole or wire in the plan until the screen works. After that, propose a layout with fewer crossing wires.
 3. **State.** Nothing from the rebuild is running. The code in `app/` is the old app. Ignore its structure and interface. Reuse engineering only where it helps.
 
 **If the owner changes their mind:** commit `30a8600` holds the complete earlier plan, with its resume notes, approvals, specification and demos. The [decision log](docs/DESIGN.md#decision-log) lists each change and how to reverse it.
@@ -15,6 +15,10 @@
 - **Keep model controls inside their viewer.** Leave room for part names and board markings.
 - Model physical contacts, pins, leads and sockets in one coordinate system. Wire ends reference defined contacts. Flag misalignment and hole conflicts. Never snap a wire to a nearby hole to hide an error. Reconstruct geometry and SVG artwork from evidence. Use photos for comparison. Mark estimates and missing details.
 - Across Pinbin, assume hands may be busy. Give models, diagrams and lists the available space while keeping text easy to read. Keep controls and the current view in place when content changes. Minimize scrolling, extra actions and text. Show essential warnings where they matter.
+- Show what goes where at a glance: both ends from straight above, in full colour, with the names that are printed on the board. Do not answer unclear pictures with stronger highlights.
+- Plan wires so that they do not cross without need, and never make the wiring harder than it has to be. Tests count the crossings.
+- Every test step lists each possible result and what it means, including silence: no beep, one short beep, keeps beeping, on and off.
+- Use plain words, but do not talk down. Headings name a thing. They do not ask a question.
 - Keep replies brief. Give the important decision and trade-off. Handle routine details within the authorized scope.
 - For continuity across breaks and agents, record decisions, rejected directions and the next open question here and in the design notes. Keep the rationale short. Do not copy the chat transcript.
 

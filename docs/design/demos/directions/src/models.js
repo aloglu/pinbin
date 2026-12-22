@@ -28,7 +28,7 @@ let M3 = null; const boot3 = () => M3 = (() => {
     for (let i = 1; i < p.length; i++) { if (i == p.length - 1) { c.add(new T.LineCurve3(a, p[i])); break; } const u = p[i - 1].clone().sub(p[i]), w = p[i + 1].clone().sub(p[i]), b = Math.min(bend, u.length() / 2.01, w.length() / 2.01), s = p[i].clone().add(u.setLength(b)), e = p[i].clone().add(w.setLength(b)); c.add(new T.LineCurve3(a, s)); c.add(new T.QuadraticBezierCurve3(s, p[i], e)); a = e; }
     return mesh(g, new T.TubeGeometry(c, pts.length * 14, r, n), m);
   };
-  const cable = (g, pts, r, m) => mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(q => V(...q)), false, 'centripetal'), 72, r, 12), m);
+  const cable = (g, pts, r, m) => { const c = mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(q => V(...q)), false, 'centripetal'), 72, r, 12), m); c.userData.cable = 1; return c; };
   // Print on a surface: fn draws in millimetres.
   const print = (g, w, h, y, fn, px = 26, o = {}) => {
     const c = document.createElement('canvas'); c.width = w * px; c.height = h * px; const k = c.getContext('2d'); k.scale(px, px); k.textAlign = 'center'; fn(k); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
@@ -231,9 +231,22 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const slide = (dx, dy) => { const k = 2 * eye.d * Math.tan(cam.fov * pi / 360) / host.clientHeight, r = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0), u = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 1); eye.at.addScaledVector(r, dx * k).addScaledVector(u, -dy * k); };
   function render() {
     dirty = 0; if (!cur || !host?.isConnected) return; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; if (cur.w != W || cur.h != H) { gl.setSize(W, H, false); if (cur.w) { cam.aspect = W / H; cam.updateProjectionMatrix(); } if (!cur.moved) settle(); else if (cur.moved == 2) refit(); cur.w = W; cur.h = H; } if (anim) glide();
+    if (shots) return shoot(W, H);
     place(); { const l = sun.target.position, y = Math.abs(sun.position.y - l.y) * (eye.p > pi / 2 ? -1 : 1); sun.position.y = l.y + y; } const bg = getComputedStyle(host).backgroundColor, dark = new T.Color(bg).getHSL({}).l < .3; gl.setClearColor(new T.Color(bg), 1); veil.material.color.set(bg); floor.material.opacity = dark ? .55 : .26; gl.clear(); cam.layers.set(0); gl.shadowMap.needsUpdate = true; gl.render(scene, cam);
     if (cur.lit) { gl.render(vs, vc); gl.clearDepth(); cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } over?.(px);
   }
+  // Close-ups from straight above, side by side. Each one: at: [x, z] in the middle, w: its width in millimetres, rect: [x, y, w, h] in pixels, under: from below, hide: ids to leave out, keep: ids that keep their loose cable
+  let shots = null, oc = null; const shotPx = t => v => { const [x, y, w, h] = t.rect, k = w / t.w; return [x + w / 2 + (v.x - t.at[0]) * (t.under ? -k : k), y + h / 2 + (v.z - t.at[1]) * k]; };
+  function shoot(W, H) {
+    oc ||= new T.OrthographicCamera(-1, 1, 1, -1, 1, 900); const bg = new T.Color(getComputedStyle(host).backgroundColor), dark = bg.getHSL({}).l < .3; floor.material.opacity = dark ? .55 : .26; gl.setClearColor(bg, 1); gl.clear(); gl.setScissorTest(true); oc.layers.set(0);
+    for (const t of shots) {
+      const [x, y, w, h] = t.rect, a = t.w / 2, b = a * h / w, was = []; Object.assign(oc, { left: -a, right: a, top: b, bottom: -b }); oc.updateProjectionMatrix(); oc.position.set(t.at[0], t.under ? -400 : 400, t.at[1]); oc.up.set(0, 0, -1); oc.lookAt(t.at[0], 0, t.at[1]);
+      const off = o => { if (o.visible) { was.push(o); o.visible = false; } }; cur.it?.forEach(o => { if (t.hide?.includes(o.userData.id)) off(o); else if (!t.keep?.includes(o.userData.id)) o.traverse(m => m.userData.cable && o.userData.k == 'wire' && off(m)); });
+      const l = sun.target.position; sun.position.y = l.y + Math.abs(sun.position.y - l.y) * (t.under ? -1 : 1); floor.visible = !t.under; gl.setViewport(x, H - y - h, w, h); gl.setScissor(x, H - y - h, w, h); gl.shadowMap.needsUpdate = true; gl.render(scene, oc); was.forEach(o => o.visible = true);
+    }
+    floor.visible = true; gl.setScissorTest(false); gl.setViewport(0, 0, W, H); over?.(null, shots.map(t => ({ ...t, px: shotPx(t) })));
+  }
+  const close = l => { shots = l; draw3(); };
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
   // key: a part id, or 'parking' with fix. lit: ids to keep clear. gone: ids that are not there yet.
   function show(el, key, { fix, lit, up, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
@@ -255,5 +268,5 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
   const save = () => cur?.moved ? { ...eye, at: eye.at.clone() } : null, load = v => { anim = null; Object.assign(eye, v, { at: v.at.clone() }); cur.moved = 1; cam.updateProjectionMatrix(); draw3(); };
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
+  return { close, get shots() { return shots; }, sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
 })();

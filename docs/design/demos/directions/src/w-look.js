@@ -9,9 +9,11 @@ LK.bands = [2, 2, 0, 0, 1];
 const SIZES = [1, 10, 100, 1e3, 1e4].map(k => E24.map(v => v * k)); SIZES[4].push(1e6);
 const hues = v => v.map(c => HUE[c].toLowerCase()).join(', '), sizeUse = { 220: 'Knob timer uses one for the red light.', 1000: 'Knob timer uses one for the sound.', 220000: 'Kadran uses two of these.' };
 const READ = LOOK.bands; delete LOOK.bands;
+Object.assign(READ, { name: 'Find a resistor by colour', ask: 'Find a resistor by colour', row: 'Find by colour', head: 'Resistors' });
+Object.assign(LOOK.holes, { name: 'Connected holes', ask: 'Connected holes in a breadboard', row: 'Connected holes', head: 'Breadboard' }); // Headings name a thing. They never ask a question.
 Object.assign(LOOK, {
   size: {
-    name: 'Find a resistor', goal: 'Choose a size to see its colours.', ask: 'Find a resistor by its size', pic: 'r220', head: 'Which one do I need?', grid: 4,
+    name: 'Find a resistor by size', goal: 'Choose a size to see its colours.', ask: 'Find a resistor by size', row: 'Find by size', pic: 'r220', head: 'Resistors', grid: 4,
     tabs: () => ['Sizes'], chips: () => LK.bands.map(c => HUE[c]), now: () => bandOhm(LK.bands), set: (at, k) => { LK.bands = bandsFor(+k, LK.bands.length); },
     opts: () => SIZES.flatMap(l => [[null, '', `${val(l[0], 'Ω')} to ${val(l.at(-1), 'Ω')}`, ''], ...l.map(o => [o, '', val(o, 'Ω'), ''])]),
     take: a => { if (+a >= 1 && +a <= 1e7) LK.bands = bandsFor(+a, LK.bands.length); },

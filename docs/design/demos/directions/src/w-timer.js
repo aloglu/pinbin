@@ -52,18 +52,22 @@ const TIMER = {
   ],
 };
 const ofA = w => w.A + (w.A.includes(',') ? ',' : ''), act = (t, b, on = [], o = {}) => ({ t, b, on, ...o }), wireStep = (id, more = '') => { const w = TIMER.wires().find(w => w.id == id); return act(`${w.t}`, `Connect ${ofA(w)} to ${w.B}. ${more || w.why}`, [id], { wire: id, c: w.c }); };
+// What a test can show, and what each result means. The order is always the same: silence, one short beep, a long beep, on and off.
+const OFF = 'Unplug immediately.', APART = short => [['No beep', 'ok', 'They do not touch.'], short ? ['One short beep', 'ok', 'The parts only fill up.'] : ['One short beep', '', 'Try again. It must stay silent.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']];
+const meterStep = () => act('Test the meter', 'Turn the dial of your meter to the sound symbol. Touch its two metal tips together.', [], { res: [['No beep', '', 'Black goes into COM, red into VΩ.'], ['Keeps beeping', 'ok', 'The meter works.'], ['On and off', '', 'Press harder, or change its battery.']] });
 const place = (t, b, id, pts, o = {}) => act(t, b, [id], { pts, lift: [id], ...o }); // The picture holds the part above its holes
 TIMER.steps = () => [
   ['Get ready', [
     act('Unplug everything', 'Pull out the USB cable. Leave the round black socket of the Arduino empty too. Without power, a wrong wire cannot break anything while you build.'),
     act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers.', ['bread']),
-    act('Test the two long lines', 'Do this for the − line and the + line at the back. Push a wire into the first and the last hole of the line. Set your meter to the beep test and touch both wires. If it does not beep, the line is cut in the middle. Stop and tell your agent.', ['bread'], { pts: ['tn1', 'tn29'] }),
+    meterStep(),
+    act('Test the two long lines', 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then do the same with the + line.', ['bread'], { pts: ['tn1', 'tn29'], res: [['No beep', 'stop', 'It is cut. Tell your agent.'], ['Keeps beeping', 'ok', 'The line is not cut.'], ['On and off', '', 'A wire is loose. Push it in again.']] }),
   ]],
   ['Push in the parts', [
     place('Knob', 'First bend its two wide metal tabs out, so that they lie flat. The row of three legs goes to the back, into g4, g5 and g6. The two other legs go into c4 and c6. They are a little too close together, so bend them out gently.', 'ec11', ['g4', 'g5', 'g6', 'c4', 'c6']),
-    act('Test turning', 'Push a wire into j5 and one into j6. Set your meter to the beep test and touch both wires. Turn the knob slowly. The beep must come and go. If it does not, the legs do not reach the metal inside the holes. Stop and tell your agent. Then pull the wires out.', ['ec11'], { pts: ['j5', 'j6'] }),
+    act('Test turning', 'Push a wire into j5 and one into j6. Touch both wires with the meter and turn the knob slowly. Then pull the wires out.', ['ec11'], { pts: ['j5', 'j6'], res: [['No beep', 'stop', 'Loose legs. Tell your agent.'], ['Keeps beeping', '', 'Check the holes, j5 and j6.'], ['On and off', 'ok', 'The knob works.']] }),
     place('Button', 'It sits across the middle gap. Its legs go into c10, c12, f10 and f12. It fits only one way. If it does not go in, turn it a quarter turn. Push it down until it sits flat.', 'btn', ['c10', 'c12', 'f10', 'f12']),
-    act('Test the button', 'Push a wire into a10 and one into j12. Touch both with the meter, still set to the beep test. It must beep only while you press the button. If it does not, stop and tell your agent. Then pull the wires out.', ['btn'], { pts: ['a10', 'j12'] }),
+    act('Test the button', 'Push a wire into a10 and one into j12. Touch both wires with the meter and press the button. Then pull the wires out.', ['btn'], { pts: ['a10', 'j12'], res: [['No beep', '', 'Push it down. Check the holes.'], ['When pressed', 'ok', 'The button works.'], ['Keeps beeping', '', 'Check the holes, a10 and j12.'], ['On and off', '', 'Push the button and the wires down.']] }),
     place('Red LED', 'The long leg goes into h18. The short leg goes into h19. The wrong way around it stays dark, but it does not break.', 'led', ['h18', 'h19']),
     place('220 Ω resistor', 'Bend its legs down. Put one into f14 and the other into f18, either way around. Its bands are red, red, black, black, brown. With four bands: red, red, brown, gold.', 'r220', ['f14', 'f18'], { go: ['look-size-220', 'See its colours'] }),
   ]],
@@ -72,10 +76,10 @@ TIMER.steps = () => [
   ['Red wires: power', ['p1', 'p3'].map(i => wireStep(i, i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
   ['Check before you add power', [
     act('Compare every wire', 'Go through the black, colour and red wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g1', 'g2', 'g3', 'g4', 'g5', 's1', 's2', 's3', 's4', 's7', 's5', 'p1', 'p3']),
-    act('Beep test from + to −', 'Push a wire into the + line and one into the − line. Set the meter to the beep test and touch both wires. One short beep is fine. If it keeps beeping, there is a [[short circuit]]. Do not add power. Find the wrong wire first.', ['bread'], { pts: ['tp28', 'tn28'] }),
+    act('Beep test from + to −', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: APART(1) }),
   ]],
   ['First try, without sound', [
-    act('Plug in the USB cable', 'Connect the Arduino to your computer. The small light named ON must come on, and the screen must light up. Do not press the button yet. If something gets hot or smells, unplug the cable immediately.', ['usb', 'uno', 'lcd']),
+    act('Plug in the USB cable', 'Connect the Arduino to your computer. Look at its ON light and at the screen. Do not press the button yet.', ['usb', 'uno', 'lcd'], { res: [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], ['Only ON', 'stop', 'Unplug. See Checks for help.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] }),
     act('Get the Arduino app', 'Install the free Arduino app and open it. In the menu Tools, open Board and choose Arduino Uno. Then open Port and choose the new one.', ['usb', 'uno'], { url: ['https://www.arduino.cc/en/software', 'Get the app'] }),
     act('Send the program', 'Copy the program. In the app, open an empty sketch, delete what is in it, and paste. Then press the arrow at the top left. After a moment it says: Done uploading.', ['usb', 'uno'], { copy: 1 }),
     act('Read the screen', 'It must say Set, and a number of minutes. If you see only light or only blocks, turn the small screw on the blue box at the back of the screen. Turn it slowly until the letters are clear.', ['lcd'], { lcd: 1 }),
@@ -87,7 +91,7 @@ TIMER.steps = () => [
     place('Transistor', 'Its three legs go into d27, d28 and d29. Bend the outer legs a little apart. Turn the flat side away from you.', 'npn', ['d27', 'd28', 'd29']),
     place('1 kΩ resistor', 'Put one leg into e28 and the other into g28, either way around. Its bands are brown, black, black, brown, brown. With four bands: brown, black, red, gold.', 'r1000', ['e28', 'g28'], { go: ['look-size-1000', 'See its colours'] }),
     wireStep('g6'), wireStep('s6'), wireStep('p4'),
-    act('Beep test again', 'Do the same test from the + line to the − line. If it keeps beeping, do not add power. Look at the new parts first.', ['bread'], { pts: ['tp28', 'tn28'] }),
+    act('Beep test again', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: APART(1) }),
     act('Plug in the USB cable last', 'The program is still in the Arduino, so you do not send it again. Set 1 minute and press the button. At the end, the light flashes and the buzzer beeps. The sound stops by itself after one minute.', ['usb', 'buzz', 'led', 'lcd'], { lcd: 1 }),
   ]],
 ];
@@ -103,7 +107,7 @@ TIMER.checks = () => [
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', ['g1', 'p3']],
 ];
 TIMER.help = () => [
-  ['The screen stays dark', 'Unplug the USB cable. Check the black wire on GND and the red wire on VCC. Then check the two long wires that come from the Arduino. Push every socket all the way on.', ['g1', 'g2', 'p1', 'p3']],
+  ['The screen stays dark', 'Look at the back of the screen for a small light named POWER. If it is off, unplug the USB cable. Black goes to GND and red goes to VCC. At the Arduino, red goes to 5V, not to the 5V with a dot. If POWER is on, check that the small black cap next to the word LED is in its place.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
   ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', ['lcd']],
   ['The red light blinks three times, again and again', 'The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.', ['s1', 's2']],
   ['The number jumps, or turning does nothing', 'Unplug the USB cable. Push the knob down firmly. Check the wires at j4, j5 and j6.', ['ec11', 'g3', 's3', 's4']],

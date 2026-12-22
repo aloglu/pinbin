@@ -71,13 +71,24 @@ select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radi
 .r .v i{display:block;width:22px;height:8px;border:1px solid light-dark(#0005,#fff8)}.r[aria-pressed=true] .v i{border-color:var(--bg)}li.g{top:0}.r .ok{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6}
 .code{margin:0;padding:12px 16px;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre;overflow-x:auto;tab-size:2}.r.act{font-weight:600}
 #tool button[hidden]{display:none}#tool #turn{border-top:1px solid var(--ink)}#tool #reset{border-top:1px solid var(--ink)}#tool [aria-disabled=true]{color:var(--sub);cursor:default}
+/* What a test shows, and what that means */
+#read .tx:has(.rs){font-size:16px;line-height:1.4;padding-top:4px}#read p.rs{display:grid;grid-template-columns:130px minmax(0,1fr);gap:0 10px;margin-top:2px}#read p.rs .s{margin-right:6px;font-style:normal;padding:0 5px}#read p:not(.rs)+p.rs{margin-top:6px}
+@container pg (max-width:899px){#read .tx:has(.rs){font-size:14.5px;line-height:1.32}#read p.rs{grid-template-columns:104px minmax(0,1fr)}#main.pr #read{height:246px}}
+@container pg (min-width:900px){#main.pr #read{height:288px}}
+@container pg (max-width:380px){#main.pr #read{height:268px}}
+@container pg (min-width:1200px){#main.pr #read{height:240px}}
+@container pg (min-width:1400px){#main.pr #read{height:184px}#read .tx:has(.rs){max-width:none;padding-right:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-auto-rows:min-content;column-gap:24px}#read .tx:has(.rs)>p:first-child{grid-row:1/9}#read p:not(.rs)+p.rs{margin-top:0}#read p.rs{grid-column:2;grid-template-columns:118px minmax(0,1fr)}}
+/* Close-ups of a step */
+#view.near{cursor:default}#view.near #tool>.sq,#view.near #tool #turn,#view.near #tool #reset{display:none}#caps{position:absolute;inset:0;pointer-events:none;display:none}#view.near #caps{display:block}#caps>div{position:absolute;top:0;background:var(--bg);border-bottom:1px solid var(--ink);padding:7px 12px 0 20px;line-height:1.2;overflow:hidden}#caps em{display:inline-block;width:18px;height:8px;margin-right:8px;vertical-align:middle;border:1px solid light-dark(#0005,#fff8)}#caps>i{position:absolute;top:0;bottom:0;width:1px;background:var(--ink)}#caps b{display:block;font-size:20px;white-space:nowrap}#caps span{font-size:15px;color:var(--sub);display:block}
+.sh1 .rg rect{fill:none;stroke:var(--ink);stroke-width:2.5}.sh1 .rg rect.hl{stroke:var(--bg);stroke-width:6}.sh1 .rg path{stroke-width:1.5}.sh1 .rg path.hl{stroke-width:4}.nm rect{fill:var(--ink)}.nm text{fill:var(--bg);font-weight:700}
+@container pg (max-width:899px){#caps>div{padding:4px 8px 0}#caps b{font-size:16px}#caps span{font-size:12.5px;line-height:1.1}}
 /* A ring around each hole, a line down from the part above it, and a dotted way for counting */
 .rg path{fill:none;stroke:var(--ink);stroke-width:2.5}.rg .hl{stroke:var(--bg);stroke-width:6}.rg circle{fill:var(--ink);stroke:var(--bg);stroke-width:1.5}.rg .th{stroke-width:1.5}.rg .th.hl{stroke-width:4}.rg .dt{stroke-dasharray:0 9;stroke-linecap:round;stroke-width:5}.rg .dt.hl{stroke-width:8.5}.hd .sgs .sg{height:46px}.hd .sgs{margin-left:auto}
 @container pg (min-width:900px) and (max-width:1180px){.tabs button{font-size:15px}}
 @container pg (max-width:899px){.hd:has(.pv){flex-wrap:wrap;row-gap:6px}.pv{order:5;width:100%}.pv .sg{flex:1;text-align:center;height:44px;min-height:44px}#hd:has(.pv) p{display:block}.tabs button{font-size:15px}}
 </style></head><body>
 <div id="dev"><div id="pg"><div id="app"><nav id="list" aria-label="Everything"><label class="find"><b>Pinbin</b><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-left:8px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="find" type="search" placeholder="Name or word" aria-label="Find a part, project, word, colour bands or number" autocomplete="off"><button class="sq" id="clr" aria-label="Clear" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label><div id="bar"></div><div class="sc" id="ls"><ul></ul></div></nav>
-<main id="main"><header class="hd" id="hd"></header><div id="view" tabindex="0" role="group"><div id="flat"></div><svg id="over" aria-hidden="true"></svg><div id="tool"><div id="mode"><button data-mode="3d">3D</button><button data-mode="flat">Flat</button></div><button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="turn" aria-label="Turn it over">Turn</button><button id="reset" aria-label="Reset the view">Reset</button></div></div><section id="read" aria-live="polite"></section></main><section id="rows" aria-label="Details"></section></div></div><div id="toast" role="status" hidden></div></div>
+<main id="main"><header class="hd" id="hd"></header><div id="view" tabindex="0" role="group"><div id="flat"></div><svg id="over" aria-hidden="true"></svg><div id="caps"></div><div id="tool"><div id="mode"><button data-mode="near">Holes</button><button data-mode="3d">3D</button><button data-mode="flat">Flat</button></div><button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="turn" aria-label="Turn it over">Turn</button><button id="reset" aria-label="Reset the view">Reset</button></div></div><section id="read" aria-live="polite"></section></main><section id="rows" aria-label="Details"></section></div></div><div id="toast" role="status" hidden></div></div>
 <div id="as" role="group" aria-label="Demo size"><span>View as</span><button data-as="" aria-pressed="true">Desktop</button><button data-as="phone" aria-pressed="false">Phone</button></div>
 <script>
 // Part drawings. Every drawing is a top view in millimetres, at one shared scale.
@@ -441,9 +452,11 @@ LK.bands = [2, 2, 0, 0, 1];
 const SIZES = [1, 10, 100, 1e3, 1e4].map(k => E24.map(v => v * k)); SIZES[4].push(1e6);
 const hues = v => v.map(c => HUE[c].toLowerCase()).join(', '), sizeUse = { 220: 'Knob timer uses one for the red light.', 1000: 'Knob timer uses one for the sound.', 220000: 'Kadran uses two of these.' };
 const READ = LOOK.bands; delete LOOK.bands;
+Object.assign(READ, { name: 'Find a resistor by colour', ask: 'Find a resistor by colour', row: 'Find by colour', head: 'Resistors' });
+Object.assign(LOOK.holes, { name: 'Connected holes', ask: 'Connected holes in a breadboard', row: 'Connected holes', head: 'Breadboard' }); // Headings name a thing. They never ask a question.
 Object.assign(LOOK, {
   size: {
-    name: 'Find a resistor', goal: 'Choose a size to see its colours.', ask: 'Find a resistor by its size', pic: 'r220', head: 'Which one do I need?', grid: 4,
+    name: 'Find a resistor by size', goal: 'Choose a size to see its colours.', ask: 'Find a resistor by size', row: 'Find by size', pic: 'r220', head: 'Resistors', grid: 4,
     tabs: () => ['Sizes'], chips: () => LK.bands.map(c => HUE[c]), now: () => bandOhm(LK.bands), set: (at, k) => { LK.bands = bandsFor(+k, LK.bands.length); },
     opts: () => SIZES.flatMap(l => [[null, '', `${val(l[0], 'Ω')} to ${val(l.at(-1), 'Ω')}`, ''], ...l.map(o => [o, '', val(o, 'Ω'), ''])]),
     take: a => { if (+a >= 1 && +a <= 1e7) LK.bands = bandsFor(+a, LK.bands.length); },
@@ -526,18 +539,22 @@ const TIMER = {
   ],
 };
 const ofA = w => w.A + (w.A.includes(',') ? ',' : ''), act = (t, b, on = [], o = {}) => ({ t, b, on, ...o }), wireStep = (id, more = '') => { const w = TIMER.wires().find(w => w.id == id); return act(`${w.t}`, `Connect ${ofA(w)} to ${w.B}. ${more || w.why}`, [id], { wire: id, c: w.c }); };
+// What a test can show, and what each result means. The order is always the same: silence, one short beep, a long beep, on and off.
+const OFF = 'Unplug immediately.', APART = short => [['No beep', 'ok', 'They do not touch.'], short ? ['One short beep', 'ok', 'The parts only fill up.'] : ['One short beep', '', 'Try again. It must stay silent.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']];
+const meterStep = () => act('Test the meter', 'Turn the dial of your meter to the sound symbol. Touch its two metal tips together.', [], { res: [['No beep', '', 'Black goes into COM, red into VΩ.'], ['Keeps beeping', 'ok', 'The meter works.'], ['On and off', '', 'Press harder, or change its battery.']] });
 const place = (t, b, id, pts, o = {}) => act(t, b, [id], { pts, lift: [id], ...o }); // The picture holds the part above its holes
 TIMER.steps = () => [
   ['Get ready', [
     act('Unplug everything', 'Pull out the USB cable. Leave the round black socket of the Arduino empty too. Without power, a wrong wire cannot break anything while you build.'),
     act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers.', ['bread']),
-    act('Test the two long lines', 'Do this for the − line and the + line at the back. Push a wire into the first and the last hole of the line. Set your meter to the beep test and touch both wires. If it does not beep, the line is cut in the middle. Stop and tell your agent.', ['bread'], { pts: ['tn1', 'tn29'] }),
+    meterStep(),
+    act('Test the two long lines', 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then do the same with the + line.', ['bread'], { pts: ['tn1', 'tn29'], res: [['No beep', 'stop', 'It is cut. Tell your agent.'], ['Keeps beeping', 'ok', 'The line is not cut.'], ['On and off', '', 'A wire is loose. Push it in again.']] }),
   ]],
   ['Push in the parts', [
     place('Knob', 'First bend its two wide metal tabs out, so that they lie flat. The row of three legs goes to the back, into g4, g5 and g6. The two other legs go into c4 and c6. They are a little too close together, so bend them out gently.', 'ec11', ['g4', 'g5', 'g6', 'c4', 'c6']),
-    act('Test turning', 'Push a wire into j5 and one into j6. Set your meter to the beep test and touch both wires. Turn the knob slowly. The beep must come and go. If it does not, the legs do not reach the metal inside the holes. Stop and tell your agent. Then pull the wires out.', ['ec11'], { pts: ['j5', 'j6'] }),
+    act('Test turning', 'Push a wire into j5 and one into j6. Touch both wires with the meter and turn the knob slowly. Then pull the wires out.', ['ec11'], { pts: ['j5', 'j6'], res: [['No beep', 'stop', 'Loose legs. Tell your agent.'], ['Keeps beeping', '', 'Check the holes, j5 and j6.'], ['On and off', 'ok', 'The knob works.']] }),
     place('Button', 'It sits across the middle gap. Its legs go into c10, c12, f10 and f12. It fits only one way. If it does not go in, turn it a quarter turn. Push it down until it sits flat.', 'btn', ['c10', 'c12', 'f10', 'f12']),
-    act('Test the button', 'Push a wire into a10 and one into j12. Touch both with the meter, still set to the beep test. It must beep only while you press the button. If it does not, stop and tell your agent. Then pull the wires out.', ['btn'], { pts: ['a10', 'j12'] }),
+    act('Test the button', 'Push a wire into a10 and one into j12. Touch both wires with the meter and press the button. Then pull the wires out.', ['btn'], { pts: ['a10', 'j12'], res: [['No beep', '', 'Push it down. Check the holes.'], ['When pressed', 'ok', 'The button works.'], ['Keeps beeping', '', 'Check the holes, a10 and j12.'], ['On and off', '', 'Push the button and the wires down.']] }),
     place('Red LED', 'The long leg goes into h18. The short leg goes into h19. The wrong way around it stays dark, but it does not break.', 'led', ['h18', 'h19']),
     place('220 Ω resistor', 'Bend its legs down. Put one into f14 and the other into f18, either way around. Its bands are red, red, black, black, brown. With four bands: red, red, brown, gold.', 'r220', ['f14', 'f18'], { go: ['look-size-220', 'See its colours'] }),
   ]],
@@ -546,10 +563,10 @@ TIMER.steps = () => [
   ['Red wires: power', ['p1', 'p3'].map(i => wireStep(i, i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
   ['Check before you add power', [
     act('Compare every wire', 'Go through the black, colour and red wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g1', 'g2', 'g3', 'g4', 'g5', 's1', 's2', 's3', 's4', 's7', 's5', 'p1', 'p3']),
-    act('Beep test from + to −', 'Push a wire into the + line and one into the − line. Set the meter to the beep test and touch both wires. One short beep is fine. If it keeps beeping, there is a [[short circuit]]. Do not add power. Find the wrong wire first.', ['bread'], { pts: ['tp28', 'tn28'] }),
+    act('Beep test from + to −', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: APART(1) }),
   ]],
   ['First try, without sound', [
-    act('Plug in the USB cable', 'Connect the Arduino to your computer. The small light named ON must come on, and the screen must light up. Do not press the button yet. If something gets hot or smells, unplug the cable immediately.', ['usb', 'uno', 'lcd']),
+    act('Plug in the USB cable', 'Connect the Arduino to your computer. Look at its ON light and at the screen. Do not press the button yet.', ['usb', 'uno', 'lcd'], { res: [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], ['Only ON', 'stop', 'Unplug. See Checks for help.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] }),
     act('Get the Arduino app', 'Install the free Arduino app and open it. In the menu Tools, open Board and choose Arduino Uno. Then open Port and choose the new one.', ['usb', 'uno'], { url: ['https://www.arduino.cc/en/software', 'Get the app'] }),
     act('Send the program', 'Copy the program. In the app, open an empty sketch, delete what is in it, and paste. Then press the arrow at the top left. After a moment it says: Done uploading.', ['usb', 'uno'], { copy: 1 }),
     act('Read the screen', 'It must say Set, and a number of minutes. If you see only light or only blocks, turn the small screw on the blue box at the back of the screen. Turn it slowly until the letters are clear.', ['lcd'], { lcd: 1 }),
@@ -561,7 +578,7 @@ TIMER.steps = () => [
     place('Transistor', 'Its three legs go into d27, d28 and d29. Bend the outer legs a little apart. Turn the flat side away from you.', 'npn', ['d27', 'd28', 'd29']),
     place('1 kΩ resistor', 'Put one leg into e28 and the other into g28, either way around. Its bands are brown, black, black, brown, brown. With four bands: brown, black, red, gold.', 'r1000', ['e28', 'g28'], { go: ['look-size-1000', 'See its colours'] }),
     wireStep('g6'), wireStep('s6'), wireStep('p4'),
-    act('Beep test again', 'Do the same test from the + line to the − line. If it keeps beeping, do not add power. Look at the new parts first.', ['bread'], { pts: ['tp28', 'tn28'] }),
+    act('Beep test again', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: APART(1) }),
     act('Plug in the USB cable last', 'The program is still in the Arduino, so you do not send it again. Set 1 minute and press the button. At the end, the light flashes and the buzzer beeps. The sound stops by itself after one minute.', ['usb', 'buzz', 'led', 'lcd'], { lcd: 1 }),
   ]],
 ];
@@ -577,7 +594,7 @@ TIMER.checks = () => [
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', ['g1', 'p3']],
 ];
 TIMER.help = () => [
-  ['The screen stays dark', 'Unplug the USB cable. Check the black wire on GND and the red wire on VCC. Then check the two long wires that come from the Arduino. Push every socket all the way on.', ['g1', 'g2', 'p1', 'p3']],
+  ['The screen stays dark', 'Look at the back of the screen for a small light named POWER. If it is off, unplug the USB cable. Black goes to GND and red goes to VCC. At the Arduino, red goes to 5V, not to the 5V with a dot. If POWER is on, check that the small black cap next to the word LED is in its place.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
   ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', ['lcd']],
   ['The red light blinks three times, again and again', 'The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.', ['s1', 's2']],
   ['The number jumps, or turning does nothing', 'Unplug the USB cable. Push the knob down firmly. Check the wires at j4, j5 and j6.', ['ec11', 'g3', 's3', 's4']],
@@ -737,26 +754,27 @@ const KADRAN = {
   needs: [['xiao', 1], ['round', 1], ['enc2', 1], ['kcap', 1], ['aht', 1], ['slide', 1], ['pb', 1], ['r220000', 2], ['c104', 3], ['c47', 1], ['jst', 2], ['sock7', 3], ['thin', 1], ['lipo', 1], ['tape', 1], ['spacer', 1], ['post', 4]],
   key3: () => 'kadran-' + kv(), wires: () => kwires().map(w => ({ ...w, A: kend(w.a), B: kend(w.b) })), show: k => KSHORT[k] || k,
   steps() {
-    const W = this.wires(), have = [], ws = l => W.filter(w => w.id[0] == l).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, under: true })), beep = (t, a, b, x) => act(t, `Set your meter to the beep test. Put one tip on ${kend(a)}. Put the other on ${kend(b)}. ${x}`, [], { pts: [a, b], under: true });
+    const W = this.wires(), have = [], ws = l => W.filter(w => w.id[0] == l).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, under: true })), beep = (t, a, b, x, res) => act(t, `${x}Beep test: put one tip on ${kend(a)}. Put the other on ${kend(b)}.`, [], { pts: [a, b], under: true, res });
     return [
       ['Get ready', [
         act('Keep the battery and USB away', 'You solder everything without power. Put the battery somewhere safe. The steps say when it comes in.'),
         act('Hold the board upright', 'Count the holes: 18 along a short edge and 24 along a long edge. Put a short edge at the top and make a small pen mark there. All steps use this direction. If you count something else, stop.', ['pb']),
         act('Solder safely', 'The tip of the iron burns you immediately. Keep it in its stand. Open a window and wear glasses. Wash your hands when you are finished.'),
-        act('Test the slide switch', 'Do this before you solder it. Set your meter to the beep test. Touch the middle leg and one outer leg, and move the lever. It must beep at one end only. If it always beeps or never beeps, do not use this switch.'),
-        act('Test the button of the knob', 'Do this before you solder it. Set your meter to the beep test and touch the two legs that stand alone. It must beep only while you press the knob. Use a blue knob, because your black one probably has no button.'),
+        meterStep(),
+        act('Test the slide switch', 'Do this before you solder it. Touch the middle leg and one outer leg with the meter. Move the lever to both ends.', [], { res: [['No beep', 'stop', 'Do not use this switch.'], ['At one end', 'ok', 'The switch works.'], ['Keeps beeping', 'stop', 'Do not use this switch.']] }),
+        act('Test the button of the knob', 'Do this before you solder it. Use a blue knob, because your black one probably has no button. Touch the two legs that stand alone with the meter, and press the knob.', [], { res: [['No beep', 'stop', 'Do not use this knob.'], ['When pressed', 'ok', 'The button works.'], ['Keeps beeping', 'stop', 'Do not use this knob.']] }),
       ]],
       ['Solder the parts, low ones first', KFIT.map(f => { let path = null; const at = k => { const q = kref(k, 0, have); path ||= q.from && q; return q.say; }, b = f.b.replace('$a', () => at(f.legs[0])).replace('$b', () => at(f.legs[1])).replace('$x', () => at('encG')); have.push(f.id); return act(f.t, b, f.on, { pts: f.legs, lift: f.on, path, under: false }); })],
       ['Black wires: ground, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b })],
       ['Colour wires: signals', ws('s')], ['Red wires: power', ws('p')],
       ['Check before you add power', [
-        beep('3.3 V and ground', '3V3', 'GND', 'It must not keep beeping. If it does, solder joins two points. Find it before you go on.'),
-        beep('5 V and ground', '5V', 'GND', 'It must not beep.'),
-        beep('Battery plus and minus', 'jstP', 'jstN', 'Put the switch to ON first. It must not beep.'),
-        beep('Battery plus and D5', 'jstP', 'D5', 'The switch stays ON. It must not beep. The two resistors sit between these points.'),
-        beep('The switch', 'jstP', 'xP', 'It must beep with the switch ON, and it must stop with the switch OFF.'),
-        act('Pins next to each other', 'Touch each socket pin and the pin next to it. If two of them beep and no wire joins them, remove the solder between them.', ['sockU', 'sockL', 'sockS'], { under: true }),
-        ...(kv() == D0 ? [beep('Restart pin of the screen', 'RST', 'VCC', 'It must beep here, because one wire joins them. Both points then have 3.3 V.')] : []),
+        beep('3.3 V and ground', '3V3', 'GND', '', APART(1)),
+        beep('5 V and ground', '5V', 'GND', '', APART()),
+        beep('Battery plus and minus', 'jstP', 'jstN', 'Put the switch to ON. ', APART()),
+        beep('Battery plus and D5', 'jstP', 'D5', 'The switch stays ON. ', APART()),
+        beep('The switch', 'jstP', 'xP', 'Move the switch to ON, then to OFF. ', [['No beep', '', 'Solder is missing. Look at the switch and its wires.'], ['Only when ON', 'ok', 'The switch works.'], ['Keeps beeping', 'stop', 'Solder joins two legs. Remove it.']]),
+        act('Pins next to each other', 'Touch each socket pin and the pin next to it with the meter.', ['sockU', 'sockL', 'sockS'], { under: true, res: [['No beep', 'ok', 'The two pins do not touch.'], ['Keeps beeping', '', 'Fine if a wire joins them. If not, remove the solder.'], ['On and off', 'stop', 'Something is loose. Find it.']] }),
+        ...(kv() == D0 ? [beep('Restart pin of the screen', 'RST', 'VCC', '', [['No beep', '', 'The wire between them is missing or loose.'], ['Keeps beeping', 'ok', 'One wire joins them. Both points then have 3.3 V.'], ['On and off', '', 'The wire is loose. Solder it again.']])] : []),
       ]],
       ['First try, without the battery', [
         act('Solder the plug to the XIAO', 'Take a plug with two wires and cut them to about 5 cm. On the back of the XIAO, solder red to BAT+ and black to BAT−. No solder may join the two pads.', ['xiao']),
@@ -764,15 +782,15 @@ const KADRAN = {
         act('Put the screen in', 'RST is on the left and VCC is on the right.', ['screen'], { pts: ['RST', 'VCC'], lift: ['screen'], dip: 7.4, under: false }),
         act('Put the cap on the knob', 'Push the black cap onto the knob and close its small side screw.', ['cap', 'enc'], { lift: ['cap'], under: false }),
         ...(kv() == D0 ? [act('Change one line of the program', 'The program still uses D0 for the screen. Change lcd(D3,D1,D0) to lcd(D3,D1,-1). The screen then gets its restart as a message. Nobody has tried this on your screen yet.', ['xiao', 'screen'], { src: 'gc' })] : []),
-        act('Connect the USB cable', 'The battery is still away, and the switch is OFF. The clock must start. If something gets hot or smells, unplug the cable immediately.', ['xiao', 'screen']),
+        act('Connect the USB cable', 'The battery is still away, and the switch is OFF. Look at the screen.', ['xiao', 'screen'], { res: [['Heat or a smell', 'stop', OFF], ['The clock starts', 'ok', 'Go on.'], ['It stays dark', 'stop', 'Unplug. Check the wires of the screen.']] }),
         act('Unplug USB and take the screen out', 'The battery goes under the screen. Lift the screen straight up.', ['sockS'], { off: ['screen'] }),
       ]],
       ['Add the battery last', [
         act('Tape under the battery', 'Cut all legs on the back short first. Then cover the holes under the battery with yellow tape.', ['tape']),
         act('Support block', 'Glue it to the top edge. It must hold the screen, so that nobody can press the screen into the battery.', ['spacer']),
-        act('Measure the battery plug', 'Set your meter to DC volts. Hold red on the red wire and black on the black wire. It must show 3.0 to 4.2 V, without a minus sign. Then compare the plug with the socket: red must go to plus. If it does not, stop.', ['jstB']),
+        act('Measure the battery plug', 'Set your meter to DC volts. Hold red on the red wire and black on the black wire. Then compare the plug with the socket: red must go to plus.', ['jstB'], { res: [['3.0–4.2 V', 'ok', 'The number is right.'], ['A minus sign', 'stop', 'Plus and minus are swapped.'], ['Another number', 'stop', 'Do not use this battery.']] }),
         act('Plug in the battery', 'The switch is OFF, and USB is out. Fix the battery with thin tape. Then push its plug into the battery socket. Nothing may press on the battery.', ['bat', 'jstB']),
-        act('Measure at D5', `Set your meter to DC volts and put the switch to ON. Red goes to D5 and black goes to GND, as in the picture. It must show 1.6 to 2.1 V. With the switch OFF, it must fall to almost 0. If not, leave the switch OFF and look for the mistake.`, [], { pts: ['D5', 'GND'], under: true }),
+        act('Measure at D5', 'Set your meter to DC volts. Red goes to D5 and black goes to GND, as in the picture. Put the switch to ON, then to OFF.', [], { pts: ['D5', 'GND'], under: true, res: [['ON: 1.6–2.1 V', 'ok', 'This is half of the battery.'], ['OFF: almost 0', 'ok', 'The switch cuts the battery off.'], ['Anything else', 'stop', 'Leave the switch OFF. Look for the mistake.']] }),
         act('Put the screen back', 'The switch is OFF. Push the screen in, then switch ON.', ['screen']),
         act('Back cover', 'Switch OFF. Screw the four posts and the dark plate to the back.', ['post']),
       ]],
@@ -1041,7 +1059,7 @@ let M3 = null; const boot3 = () => M3 = (() => {
     for (let i = 1; i < p.length; i++) { if (i == p.length - 1) { c.add(new T.LineCurve3(a, p[i])); break; } const u = p[i - 1].clone().sub(p[i]), w = p[i + 1].clone().sub(p[i]), b = Math.min(bend, u.length() / 2.01, w.length() / 2.01), s = p[i].clone().add(u.setLength(b)), e = p[i].clone().add(w.setLength(b)); c.add(new T.LineCurve3(a, s)); c.add(new T.QuadraticBezierCurve3(s, p[i], e)); a = e; }
     return mesh(g, new T.TubeGeometry(c, pts.length * 14, r, n), m);
   };
-  const cable = (g, pts, r, m) => mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(q => V(...q)), false, 'centripetal'), 72, r, 12), m);
+  const cable = (g, pts, r, m) => { const c = mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(q => V(...q)), false, 'centripetal'), 72, r, 12), m); c.userData.cable = 1; return c; };
   // Print on a surface: fn draws in millimetres.
   const print = (g, w, h, y, fn, px = 26, o = {}) => {
     const c = document.createElement('canvas'); c.width = w * px; c.height = h * px; const k = c.getContext('2d'); k.scale(px, px); k.textAlign = 'center'; fn(k); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
@@ -1244,9 +1262,22 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const slide = (dx, dy) => { const k = 2 * eye.d * Math.tan(cam.fov * pi / 360) / host.clientHeight, r = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0), u = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 1); eye.at.addScaledVector(r, dx * k).addScaledVector(u, -dy * k); };
   function render() {
     dirty = 0; if (!cur || !host?.isConnected) return; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; if (cur.w != W || cur.h != H) { gl.setSize(W, H, false); if (cur.w) { cam.aspect = W / H; cam.updateProjectionMatrix(); } if (!cur.moved) settle(); else if (cur.moved == 2) refit(); cur.w = W; cur.h = H; } if (anim) glide();
+    if (shots) return shoot(W, H);
     place(); { const l = sun.target.position, y = Math.abs(sun.position.y - l.y) * (eye.p > pi / 2 ? -1 : 1); sun.position.y = l.y + y; } const bg = getComputedStyle(host).backgroundColor, dark = new T.Color(bg).getHSL({}).l < .3; gl.setClearColor(new T.Color(bg), 1); veil.material.color.set(bg); floor.material.opacity = dark ? .55 : .26; gl.clear(); cam.layers.set(0); gl.shadowMap.needsUpdate = true; gl.render(scene, cam);
     if (cur.lit) { gl.render(vs, vc); gl.clearDepth(); cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } over?.(px);
   }
+  // Close-ups from straight above, side by side. Each one: at: [x, z] in the middle, w: its width in millimetres, rect: [x, y, w, h] in pixels, under: from below, hide: ids to leave out, keep: ids that keep their loose cable
+  let shots = null, oc = null; const shotPx = t => v => { const [x, y, w, h] = t.rect, k = w / t.w; return [x + w / 2 + (v.x - t.at[0]) * (t.under ? -k : k), y + h / 2 + (v.z - t.at[1]) * k]; };
+  function shoot(W, H) {
+    oc ||= new T.OrthographicCamera(-1, 1, 1, -1, 1, 900); const bg = new T.Color(getComputedStyle(host).backgroundColor), dark = bg.getHSL({}).l < .3; floor.material.opacity = dark ? .55 : .26; gl.setClearColor(bg, 1); gl.clear(); gl.setScissorTest(true); oc.layers.set(0);
+    for (const t of shots) {
+      const [x, y, w, h] = t.rect, a = t.w / 2, b = a * h / w, was = []; Object.assign(oc, { left: -a, right: a, top: b, bottom: -b }); oc.updateProjectionMatrix(); oc.position.set(t.at[0], t.under ? -400 : 400, t.at[1]); oc.up.set(0, 0, -1); oc.lookAt(t.at[0], 0, t.at[1]);
+      const off = o => { if (o.visible) { was.push(o); o.visible = false; } }; cur.it?.forEach(o => { if (t.hide?.includes(o.userData.id)) off(o); else if (!t.keep?.includes(o.userData.id)) o.traverse(m => m.userData.cable && o.userData.k == 'wire' && off(m)); });
+      const l = sun.target.position; sun.position.y = l.y + Math.abs(sun.position.y - l.y) * (t.under ? -1 : 1); floor.visible = !t.under; gl.setViewport(x, H - y - h, w, h); gl.setScissor(x, H - y - h, w, h); gl.shadowMap.needsUpdate = true; gl.render(scene, oc); was.forEach(o => o.visible = true);
+    }
+    floor.visible = true; gl.setScissorTest(false); gl.setViewport(0, 0, W, H); over?.(null, shots.map(t => ({ ...t, px: shotPx(t) })));
+  }
+  const close = l => { shots = l; draw3(); };
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
   // key: a part id, or 'parking' with fix. lit: ids to keep clear. gone: ids that are not there yet.
   function show(el, key, { fix, lit, up, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
@@ -1268,13 +1299,13 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
   const save = () => cur?.moved ? { ...eye, at: eye.at.clone() } : null, load = v => { anim = null; Object.assign(eye, v, { at: v.at.clone() }); cur.moved = 1; cam.updateProjectionMatrix(); draw3(); };
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
+  return { close, get shots() { return shots; }, sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
 })();
 
 const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };
 document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<linearGradient id="gloss"><stop stop-opacity="0"/></linearGradient><pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
 
-const ST = { v: { kadran: 'v2' }, sel: null, tab: {}, word: null, mode: '3d', side: 0, done: {} }; let Q = '', at = '', cur = ['project', 'timer'], LH = '';
+const ST = { v: { kadran: 'v2' }, sel: null, tab: {}, word: null, mode: 'near', side: 0, done: {} }; let Q = '', at = '', cur = ['project', 'timer'], LH = '';
 try { ST.done = JSON.parse(localStorage.getItem('pinbin-steps') || '{}'); } catch { }
 const small = () => $('#pg').clientWidth < 900, view = $('#view'), hash = () => location.hash.slice(1);
 const route = () => { const [k, ...r] = hash().split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PLAN[id] ? [k, id] : k == 'look' && LOOK[r[0]] ? [k, r[0], r.slice(1).join('-')] : k == 'word' && WSLUG[id] ? [k, id] : null; };
@@ -1310,6 +1341,7 @@ function explain(html, n, i) { // Heading, text and buttons each have a fixed pl
   { const d = t.querySelector('[data-done]'); if (d && small()) t.querySelector('nav').prepend(d); }
   R.replaceChildren(...[box('div', 'h', [...t.querySelectorAll(':scope>h2')]), box('div', 'tx', [...t.querySelectorAll(':scope>p')]), box('div', 'dk', [box('div', 'ac', [...t.querySelectorAll(':scope>.b')]), t.querySelector('nav')].filter(Boolean))].filter(Boolean)); R.scrollTop = 0;
 }
+const resOf = s => (s.res || []).map(([n, k, t]) => `<p class="rs"><b>${n}</b><span>${{ ok: '<b>Good.</b> ', stop: '<i class="s stop">Stop</i>' }[k] || ''}${t}</span></p>`).join(''); // Every result of a test and what it means
 function peek(h) { // A short look at another page. The page stays.
   const [k, ...r] = h.split('-'), i = r.join('-'), [t, s, b] = k == 'part' ? [P[i].name, P[i].what, 'Open part'] : k == 'project' ? [PLAN[i].name, PLAN[i].goal, 'Open project'] : k == 'look' ? [LOOK[r[0]].ask, LOOK[r[0]].goal, 'Open'] : [WSLUG[i], WORDS[WSLUG[i]], 'Show it on a project'];
   return `<nav><button class="b" data-unword>Close</button></nav><h2>${t}</h2><p>${txt(s)}</p><a class="b k" href="#${h}">${b}</a>`;
@@ -1326,7 +1358,7 @@ function read(kind, id) {
   if (k == 'fact') { const f = p.facts[i]; return [`<h2>${f[0]}: ${f[1]}</h2>${f[2] ? `<p>${f[2]}</p>` : ''}<p><small>${srcLine(f[3] ? { src: [f[3]] } : p)}</small></p>`, p.facts.length]; }
   if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}: ${n.role[0].toLowerCase() + n.role.slice(1)}</h2><p>${txt(mark(n.say))}</p>`, PINS[id].length]; }
   if (k == 'obj') { const o = P[partOf(pr, i)], n = needsOf(pr).find(x => x[0] == o.id)?.[1]; return [`<h2>${o.name}</h2><p>${txt(o.what)}</p>${n ? `<p>This project needs ${n}. ${haveOf(o)}${o.inUse ? ' ' + o.inUse : ''}</p>` : ''}<a class="b k" href="#part-${o.id}">Open part</a>`]; }
-  if (k == 'step') { const S = flatSteps(pr), s = S[i], d = isDone(id, s); return [`<h2>${+i + 1}. ${s.t}</h2><p>${txt(mark(s.b))}</p>${refLine(s.src)}${s.copy ? '<button class="b" data-copy>Copy</button>' : s.url ? `<a class="b" href="${s.url[0]}" target="_blank" rel="noopener">${s.url[1]}</a>` : s.go ? `<a class="b" href="#${s.go[0]}">${s.go[1]}</a>` : ''}<button class="b k" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, S.length]; }
+  if (k == 'step') { const S = flatSteps(pr), s = S[i], d = isDone(id, s); return [`<h2>${+i + 1}. ${s.t.replace('+ to −', '+\u00a0to\u00a0−')}</h2><p>${txt(mark(s.b))}</p>${resOf(s)}${refLine(s.src)}${s.copy ? '<button class="b" data-copy>Copy</button>' : s.url ? `<a class="b" href="${s.url[0]}" target="_blank" rel="noopener">${s.url[1]}</a>` : s.go ? `<a class="b" href="#${s.go[0]}">${s.go[1]}</a>` : ''}<button class="b k" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, S.length]; }
   if (k == 'wire') { const W = pr.wires(), w = W[i]; return [`<h2>${w.t}</h2><p>${cap1(ofA(w))} to ${w.B}.</p><p>${txt(mark(w.why))}</p>`, W.length]; }
   if (k == 'chk') { const C = pr.checks(), c = C[i]; return [`<h2>${lab(c[0])} ${c[1]}</h2><p>${txt(mark(c[2]))}</p>${refLine(c[4])}`, C.length]; }
   if (k == 'help') { const H = pr.help(), h = H[i]; return [`<h2>${h[0]}</h2><p>${txt(mark(h[1]))}</p>`, H.length]; }
@@ -1353,7 +1385,7 @@ const helpFor = p => p.m3?.[0] == 'res' ? ['look-size-' + bandOhm(p.m3[1]), 'See
 // ---- The list. Only the rows in view are drawn.
 const RH = 48, KEEP = {}; let LS = [], drawn = '';
 const partRow = p => () => link('part-' + p.id, pic(p.id), p.name, owned(p)), projRow = p => () => link('project-' + p.id, '', p.name, p.state), head = t => () => `<h3>${t}</h3>`;
-const lookRow = id => () => link('look-' + id, pic(LOOK[id].pic), LOOK[id].ask, ''), wordRow = id => () => link('word-' + id, '', WSLUG[id], Q.trim() ? 'Word' : '');
+const lookRow = id => () => link('look-' + id, pic(LOOK[id].pic), !Q.trim() && LOOK[id].row || LOOK[id].ask, ''), wordRow = id => () => link('word-' + id, '', WSLUG[id], Q.trim() ? 'Word' : '');
 const anyRow = h => { const [k, ...r] = h.split('-'), i = r.join('-'); return row('go', h, ...(k == 'part' ? [pic(i), P[i].name] : k == 'project' ? ['', PLAN[i].name, PLAN[i].state] : k == 'look' ? [pic(LOOK[i].pic), LOOK[i].ask] : ['', WSLUG[i]])); };
 const atOf = () => Math.max(0, LOOK[cur[1]].tabs().indexOf(ST.tab[cur.slice(0, 2).join('-')]));
 for (const p of Object.values(P)) BOOK.push({ kind: 'part', id: p.id, name: cut(p.name), more: cut(p.model || ''), type: cut(p.type), say: cut(plain(p.what)) });
@@ -1414,7 +1446,8 @@ function lookFig(id) {
 function scene() { const pr = planOf(), [on, gone] = lit(), w = wireNow(); $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, w?.id, screenOn() ? ['Set: 25 min', 'Press to start'] : null)}</svg>`; }
 const wireNow = () => { const pr = planOf(), [k, i] = ST.sel || []; if (!pr || cur[0] == 'word' || ST.word) return null; const id = k == 'wire' ? pr.wires()[i].id : k == 'step' ? flatSteps(pr)[i].wire : null; return id ? pr.wires().find(w => w.id == id) : null; };
 let HOT = []; // Labels on the 3D view that a tap can hit
-const tag = (x, y, t, o = {}) => { const w = t.length * 8.6 + 16, W = view.clientWidth, dir = o.dir ?? 0, bx = Math.max(4, Math.min(W - w - 66, x - w / 2 + dir * (w / 2 + 14))), up = Math.max(4, y - 44), by = o.low ? Math.min(view.clientHeight - 32, y + 22) : up, ey = o.low ? by : by + 28; if (o.hit) HOT.push({ ...o.hit, x: bx, y: by, w, h: 28 }); return `<g class="tag ${o.c || ''}">${o.bare ? '' : `<circle cx="${n2(x)}" cy="${n2(y)}" r="5"/>`}<path class="hl" d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><path d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`; };
+let TILE = null; const vw = () => TILE ? TILE.rect[2] + 62 : view.clientWidth, vh = () => TILE ? TILE.rect[3] : view.clientHeight; // One close-up, or the whole picture
+const tag = (x, y, t, o = {}) => { const w = t.length * 8.6 + 16, W = vw(), dir = o.dir ?? 0, bx = Math.max(4, Math.min(W - w - 66, x - w / 2 + dir * (w / 2 + 14))), up = Math.max(4, y - 44), by = o.low ? Math.min(vh() - 32, y + 22) : up, ey = o.low ? by : by + 28; if (o.hit) HOT.push({ ...o.hit, x: bx, y: by, w, h: 28 }); return `<g class="tag ${o.c || ''}">${o.bare ? '' : `<circle cx="${n2(x)}" cy="${n2(y)}" r="5"/>`}<path class="hl" d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><path d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`; };
 // Names below a row of points, each with a line to its point
 function fan(q, names, sel, k, low = 0) {
   const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(k == 'none' ? Math.max(...names.map(t => t.length)) * 8.4 + 20 : 62, (W - 66) / n), y = Math.min(H - 36, Math.max(low + 10, ...q.map(p => p[1] + 30))), o = q.map((p, i) => [p, i]).sort((a, b) => a[0][0] - b[0][0]), mid = q.reduce((a, p) => a + p[0], 0) / n, L0 = Math.max(g * n / 2 + 4, Math.min(W - 60 - g * n / 2, mid));
@@ -1422,7 +1455,7 @@ function fan(q, names, sel, k, low = 0) {
 }
 // Names of holes. The front row has its names below. A row behind it has them at the side, or above in the flat drawing, so that no line crosses a hole.
 function names(q, n, flat, side) { // side: 1 or -1 puts the names of a column of holes on one side
-  const W = view.clientWidth, H = view.clientHeight, g = 6, o = q.map((p, i) => ({ x: p[0], y: p[1], t: n[i], w: n[i].length * 8.6 + 14 })), low = Math.max(...o.map(p => p.y)), X = o.map(p => p.x), x1 = Math.min(...X), x2 = Math.max(...X); let s = '';
+  const W = vw(), H = vh(), g = 6, o = q.map((p, i) => ({ x: p[0], y: p[1], t: n[i], w: n[i].length * 8.6 + 14 })), low = Math.max(...o.map(p => p.y)), X = o.map(p => p.x), x1 = Math.min(...X), x2 = Math.max(...X); let s = '';
   const chip = (p, x, y, ex, ey) => { x = Math.max(4, Math.min(W - 66 - p.w, x)); y = Math.max(4, Math.min(H - 32, y)); const d = `M${n2(p.x)} ${n2(p.y)}L${n2(ex)} ${n2(ey)}`; s += `<g class="tag"><path class="hl" d="${d}"/><path d="${d}"/><rect x="${n2(x)}" y="${n2(y)}" width="${n2(p.w)}" height="28"/><text x="${n2(x + p.w / 2)}" y="${n2(y + 19.5)}" text-anchor="middle">${esc(p.t)}</text></g>`; };
   const row = (l, y, ey) => { l.sort((a, b) => a.x - b.x); let e = -1e9; l.forEach(p => { p.l = Math.max(p.x - p.w / 2, e); e = p.l + p.w + g; }); const d = l.reduce((a, p) => a + p.l + p.w / 2 - p.x, 0) / l.length; l.forEach(p => chip(p, p.l - d, y, p.l - d + p.w / 2, ey)); };
   const stack = (l, left) => { const top = Math.min(...l.map(p => p.y)) - 14; l.sort((a, b) => side ? a.y - b.y : left ? a.x - b.x : b.x - a.x); if (side) { let e = -1e9; l.forEach(p => { p.l = Math.max(p.y - 14, e); e = p.l + 32; }); const d = l.reduce((a, p) => a + p.l + 14 - p.y, 0) / l.length; l.forEach(p => p.l -= d); } l.forEach((p, i) => { const x = left ? Math.max(4, x1 - 34 - p.w) : Math.min(W - 66 - p.w, x2 + 34), y = Math.max(4, Math.min(H - 32, side ? p.l : top + i * 34)); chip(p, x, y, left ? x + p.w : x, y + 14); }); };
@@ -1443,7 +1476,43 @@ function lookOver(id, px) {
 }
 // Where a contact is in the flat drawing, in pixels
 function flatPx(pr, k, dx = 0, dy = 0) { const [a, b, w, h] = pr.box, W = view.clientWidth - 60, H = view.clientHeight, s = Math.min(W / w, H / h), [x, y] = pr.point(k); return [FL.x + FL.k * ((W - w * s) / 2 + (x + dx - a) * s), FL.y + FL.k * ((H - h * s) / 2 + (y + dy - b) * s)]; }
-function over(px) { // px: from a 3D point to pixels. Without it, the flat drawing is on.
+// ---- The holes of a step from close by, seen from straight above, as they look on the table. One picture for each end, in full colour, with everything that is already there.
+const shotName = (pr, k) => pr.id != 'timer' ? KSHORT[k] || k : show(k, pr);
+function stepShots(pr) {
+  const w = wireNow(), s = stepNow(), keys = w ? [w.a, w.b] : s?.pts; if (!pr || !keys?.length || ST.word) return null;
+  const sm = small(), CAP = sm ? 50 : 62, W = view.clientWidth - 60, H = view.clientHeight - CAP, kad = pr.id != 'timer', pos = k => { const [x, , z] = P3[pr.id](k); return [x, z]; }, zone = k => kad ? 'K' : k[1] == '.' ? k[0] : 'B', und = !!(w ? w.under : s.under);
+  const frame = (l, x, W, o) => { // l: the holes in this picture
+    const z = zone(l[0]), q = [...l.map(pos), ...(o.path ? [pos(o.path.from)] : [])], xs = q.map(p => p[0]), zs = q.map(p => p[1]), m = sm ? 9 : 13, dx = Math.max(...xs) - Math.min(...xs), dz = Math.max(...zs) - Math.min(...zs), mw = Math.max(kad && und ? (sm ? 34 : 56) : sm ? 25 : 32, dx + m, (dz + m) * W / H), mh = mw * H / W, at = [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...zs) + Math.min(...zs)) / 2];
+    const inside = (c, len, a, b) => b - a <= len ? (a + b) / 2 : Math.max(a + len / 2, Math.min(b - len / 2, c)); if (z == 'B') { at[0] = inside(at[0], mw, -2, 86); at[1] = inside(at[1], mh, -3, 57.5); } if (z == 'K') { at[0] = inside(at[0], mw, -29, 29); at[1] = inside(at[1], mh, -39, 39); } if (z == 'L') at[0] += mw * .27; if (z == 'U') at[1] += (at[1] < UNO.at[1] + 26 ? 1 : -1) * mh * .22;
+    return { rect: [x, CAP, W, H], at, w: mw, keys: l, zone: z, under: z == 'L' || und, ...o }; };
+  const far = zone(keys[0]) != zone(keys.at(-1)), one = far ? null : frame(keys, 0, W, { path: s?.path }), say = k => ({ U: 'Arduino', L: 'Back of the screen', B: 'Breadboard', K: und ? 'Back of the board' : 'Board' })[zone(k)], more = t => t?.includes(', ') ? ', ' + t.slice(t.indexOf(', ') + 2) : '';
+  const cap = (k, t) => ({ big: shotName(pr, k), sub: say(k) + (kad ? '' : more(t) || (/^t[np]/.test(k) ? ', at the back' : '')) }), half = Math.floor((W - 1) / 2);
+  const line = !w && keys.length == 2 && /^[tb][np]/.test(keys[0]) && keys[0].slice(0, 2) == keys[1].slice(0, 2); // Both ends of one long line
+  if (s?.lift) { const names = [...new Set(keys.map(k => shotName(pr, k)))].join(', '); return [frame(keys, 0, half, { hide: s.lift, path: s.path, big: kad ? 'The holes' : names, sub: say(keys[0]) }), frame(keys, half + 1, W - half - 1, { path: s.path, done: 1, big: 'In place', sub: s.t })]; }
+  if (one && one.w <= (sm ? 44 : 60)) return [{ ...one, keep: w ? [w.id] : [], c: w?.c, dot: !w, big: keys.map(k => shotName(pr, k)).join(w ? ' to ' : ' and '), sub: say(keys[0]) }];
+  if (keys.length > 2) return [{ ...one, big: [...new Set(keys.map(k => shotName(pr, k)))].join(', '), sub: say(keys[0]) }];
+  return keys.map((k, i) => frame([k], i ? half + 1 : 0, i ? W - half - 1 : half, { keep: w ? [w.id] : [], c: w?.c, dot: line, ...cap(k, w && (i ? w.B : w.A)), ...line && { big: i ? 'Last hole' : 'First hole', sub: shotName(pr, k) + ', at the back' } }));
+}
+function shotOver(T3) { // What is drawn on top: the number and the letter of each hole, as printed on the board, and the holes that are joined to it
+  const pr = planOf(), line = d => `<path class="hl" d="${d}"/><path d="${d}"/>`, box = (a, b, r = 3) => `<rect class="hl" x="${n2(a[0])}" y="${n2(a[1])}" width="${n2(b[0] - a[0])}" height="${n2(b[1] - a[1])}" rx="${r}"/><rect x="${n2(a[0])}" y="${n2(a[1])}" width="${n2(b[0] - a[0])}" height="${n2(b[1] - a[1])}" rx="${r}"/>`, fs = small() ? 13 : 15;
+  const chip = (x, y, t) => { const w = Math.max(fs + 6, t.length * fs * .6 + 8), h = fs + 7; return `<g class="nm"><rect x="${n2(x - w / 2)}" y="${n2(y - h / 2)}" width="${n2(w)}" height="${h}"/><text x="${n2(x)}" y="${n2(y + fs * .36)}" font-size="${fs}" text-anchor="middle">${esc(t)}</text></g>`; };
+  $('#over').innerHTML = T3.map(t => { TILE = t; const [x0, y0, W, H] = t.rect, k = W / t.w, p2 = (x, z) => { const p = t.px({ x, z }); return [p[0] - x0, p[1] - y0]; }, at = q => { const [x, , z] = P3[pr.id](q); return p2(x, z); }, lift = stepNow()?.lift; let g = '', s = '';
+    if (t.zone == 'B') {
+      const hs = t.keys.filter(q => q.length < 4 && !/^[tb][np]/.test(q)), up = q => q[0] >= 'f'; if (!lift) for (const q of t.keys) { if (/^[tb][np]/.test(q)) { const a = at(q.slice(0, 2) + 1), b = at(q.slice(0, 2) + 29); g += box([a[0] - 1.4 * k, a[1] - 1.25 * k], [b[0] + 1.4 * k, b[1] + 1.25 * k]); } else { const c = q.slice(1), a = at((up(q) ? 'j' : 'e') + c), b = at((up(q) ? 'f' : 'a') + c); g += box([a[0] - 1.25 * k, a[1] - 1.25 * k], [b[0] + 1.25 * k, b[1] + 1.25 * k]); } }
+      const ends = [...new Set(hs.map(q => (up(q) ? 'j' : 'a') + q.slice(1)))], rows = [...new Set(hs.map(q => q[0]))], lx = Math.max(12, p2(1, 0)[0]);
+      for (const e of ends) { const [x, y] = at(e); s += chip(x, y + (e[0] == 'j' ? -1 : 1) * 1.05 * PITCH * k, e.slice(1)); } for (const r of rows) s += chip(lx, at(r + 1)[1], r);
+      if (t.dot) for (const q of t.keys) { const [x, y] = at(q); g += `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(Math.max(4, .62 * k))}"/>`; }
+      if (!t.done) for (const q of hs) { const [x, y] = at(q); g += line(`M${n2(lx + 12)} ${n2(y)}H${n2(x - .7 * k)}`); if (lift) g += `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(Math.max(4, .62 * k))}"/>`; }
+    } else if (t.zone == 'U') { const [x, y] = at(t.keys[0]), top = P3.timer(t.keys[0])[2] < UNO.at[1] + 26; g += box([x - 1.3 * k, y - 1.3 * k], [x + 1.3 * k, y + 1.3 * k]); s += chip(x, y + (top ? -1 : 1) * 3 * k, show(t.keys[0], pr)); }
+    else if (t.zone == 'L') { const [x, y] = at(t.keys[0]); g += box([x - 1.6 * k, y - 1.27 * k], [x + 9 * k, y + 1.27 * k]); }
+    else { const q = t.keys.map(at), n = t.keys.map(q => shotName(pr, q)), c = t.path; if (c && !t.done) { const way = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [c.from[0], c.from[1] + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [c.from[0] + (i + 1) * Math.sign(c.dc), c.to[1]])].map(at); g += line('M' + way.map(p => p.map(n2).join(' ')).join('L')) + way.slice(0, -1).map((p, i) => `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="${i ? 3.2 : 5.5}"/>`).join(''); const m = way[Math.round(way.length / 2) - 1] || way[0]; s += chip(Math.max(46, Math.min(W - 46, m[0] + (c.dr ? c.dc < 0 ? 46 : -46 : 0))), m[1] - (c.dr ? 0 : 20), [c.dr && `${Math.abs(c.dr)} ${c.dr < 0 ? 'up' : 'down'}`, c.dc && `${Math.abs(c.dc)} ${c.dc < 0 ? 'left' : 'right'}`].filter(Boolean).join(', ')); }
+      if (!t.done) g += q.map(([x, y]) => `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(Math.max(4, .6 * k))}"/>`).join(''); const xs = q.map(p => p[0]), col = q.length > 2 && Math.max(...xs) - Math.min(...xs) < 20; if (new Set(n).size == n.length && !t.done) s += names(q, n, true, col ? 1 : 0); }
+    return `<svg x="${x0}" y="${y0}" width="${W}" height="${H}" class="sh1"><g class="rg">${g}</g>${s}</svg>`; }).join(''); TILE = null;
+  $('#caps').innerHTML = T3.map(t => `<div style="left:${t.rect[0]}px;width:${t.rect[2]}px;height:${t.rect[1]}px"><b>${t.c ? `<em style="background:${t.c}"></em>` : ''}${esc(t.big)}</b><span>${esc(t.sub)}</span></div>`).join('') + (T3[1] ? `<i style="left:${T3[1].rect[0] - 1}px"></i>` : ''); HOT = [];
+}
+function over(px, tiles) { // px: from a 3D point to pixels. Without it, the flat drawing is on.
+  if ((px || tiles) && ST.mode == 'flat') return; // A late 3D picture must not draw on the flat one
+  if (tiles) return shotOver(tiles); $('#caps').innerHTML = '';
   if (!px && (cur[0] == 'part' || cur[0] == 'look')) { $('#reset').setAttribute('aria-disabled', auto()); return $('#over').innerHTML = ''; }
   const [kind, id] = cur; HOT = []; let s = ''; const W = view.clientWidth, H = view.clientHeight, sel = ST.sel?.[0] == 'pin' ? +ST.sel[1] : -1;
   if (kind == 'part') {
@@ -1471,17 +1540,17 @@ function over(px) { // px: from a 3D point to pixels. Without it, the flat drawi
 }
 function paintView(fresh) {
   const [kind, id] = cur, pr = planOf(), can = kind != 'part' || has3(id), W = view.clientWidth, H = view.clientHeight; if (!W || !H) return;
-  if (fresh) Object.assign(FL, { x: 0, y: 0, k: 1, moved: 0 }); let d3 = can && ST.mode == '3d' && !!M3;
+  if (fresh) Object.assign(FL, { x: 0, y: 0, k: 1, moved: 0 }); let d3 = can && ST.mode != 'flat' && !!M3; const near = d3 && pr && kind == 'project' ? stepShots(pr) : null, holes = ST.mode == 'near' && near; if (M3 && (holes || M3.shots)) M3.close(holes || null);
   if (d3) {
     let [on, gone] = pr ? lit() : [null, []]; const n = kind == 'part' ? PINS[id]?.length || 0 : 0;
     if (pr?.id == 'timer') { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
     const [key, data, lp] = kind == 'look' ? { size: ['bands', LK.bands, [24, 20, 76, 76]], bands: ['bands', LK.bands, [24, 20, 76, 76]], holes: ['holes', , small() ? [8, 12, 66, 12] : [24, 30, 76, 30]] }[id] : [pr ? pr.key3?.() || pr.id : id];
-    const lift = stepNow()?.lift; d3 = M3.show(view, key, { data, lit: on, gone, up: lift && { on: lift, by: LIFT }, over, pad: lp || (n > 8 ? [small() ? 50 : 70, 14, small() ? 110 : 120, 18] : id == 'lcd' && !pr ? [small() ? 66 : 90, 20, small() ? 66 : 90, 20] : n ? [16, 14, 74, 72] : kind == 'part' ? [40, 30, 90, 34] : small() ? [4, 6, 60, 6] : [16, 20, 70, 16]) }); if (!d3) M3 = null;
+    const lift = holes ? null : stepNow()?.lift; if (stepNow() || holes) on = null; d3 = M3.show(view, key, { data, lit: on, gone, up: lift && { on: lift, by: LIFT }, over, pad: lp || (n > 8 ? [small() ? 50 : 70, 14, small() ? 110 : 120, 18] : id == 'lcd' && !pr ? [small() ? 66 : 90, 20, small() ? 66 : 90, 20] : n ? [16, 14, 74, 72] : kind == 'part' ? [40, 30, 90, 34] : small() ? [4, 6, 60, 6] : [16, 20, 70, 16]) }); if (!d3) M3 = null;
   }
-  view.classList.toggle('d3', d3); $('#mode').hidden = !can || !d3 && !M3 && ST.mode == '3d'; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (d3 ? '3d' : 'flat'))); view.setAttribute('aria-label', `${itemOf(kind, id).name}. ${d3 ? '3D model. Arrow keys turn it.' : 'Flat drawing.'} Plus and minus change the size.`); $('#turn').hidden = !(kind == 'part' ? P[id].two : pr?.two);
+  view.classList.toggle('d3', d3); view.classList.toggle('near', !!holes); $('#mode').hidden = !can || !d3 && !M3 && ST.mode != 'flat'; $('#mode [data-mode=near]').hidden = !(M3 && pr && kind == 'project' && stepShots(pr)); $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (holes ? 'near' : d3 ? '3d' : 'flat'))); view.setAttribute('aria-label', `${itemOf(kind, id).name}. ${holes ? holes.map(t => `${t.big}: ${t.sub}`).join('. ') + '. Seen from straight above.' : `${d3 ? '3D model. Arrow keys turn it.' : 'Flat drawing.'} Plus and minus change the size.`}`); $('#turn').hidden = !(kind == 'part' ? P[id].two : pr?.two);
   const chosen = JSON.stringify([cur, ST.sel, ST.word, ST.v]), moved = chosen != PICKED; PICKED = chosen; if (pr?.two && moved) { const s = sideNow(pr); if (s !== null) ST.side = +s; else if (d3 && M3.cur.moved) ST.side = +M3.under(); }
   if (!d3) { if (kind == 'part') figure(id); else if (kind == 'look') lookFig(id); else { scene(); if (moved && FL.moved && !flatSees(pr)) FL.moved = 0; if (!FL.moved) return flatAim(pr); } return flatAt(); }
-  if (!pr) return; const c = M3.cur; if (fresh === true) c.moved = 0;
+  if (!pr || holes) return; const c = M3.cur; if (fresh === true) c.moved = 0;
   if (c.moved) { if (pr.two && ST.side != M3.under()) M3.over2(); if (moved && focus(pr).length && !M3.sees(focus(pr), 1)) c.moved = 0; } // Never leave the chosen thing outside the picture
   const sig = JSON.stringify([chosen, ST.side, W, H]), w = aim(pr); if (sig != AIMED || !c.want) M3.look(w, !fresh || fresh == 'turn'); else c.want = w; AIMED = sig;
 }
@@ -1504,28 +1573,28 @@ function flatBox(pr) { // The same, in the flat drawing: [left, top, right, bott
 const flatSees = pr => near0(pr).pts.every(k => { const [x, y] = flatPx(pr, k); return x > 8 && x < view.clientWidth - 68 && y > 8 && y < view.clientHeight - 8; });
 function flatAim(pr) { const W = view.clientWidth, H = view.clientHeight; flatAt(); const b = flatBox(pr); if (!b) Object.assign(FL, { x: 0, y: 0, k: 1 }); else { const m = Math.min((W - 60) / pr.box[2], H / pr.box[3]), k = Math.max(1, Math.min((W - 110) / (b[2] - b[0]), (H - 80) / (b[3] - b[1]), H / m / LEAST, 8)); Object.assign(FL, { k, x: (W - 60) / 2 - (b[0] + b[2]) / 2 * k, y: H / 2 - (b[1] + b[3]) / 2 * k }); } flatAt(); }
 const auto = () => { const pr = planOf(), two = pr?.two || cur[0] == 'part' && P[cur[1]].two, side = !two || !!ST.side == !!(pr ? sideNow(pr) : 0); return side && !(is3() ? M3.cur.moved : FL.moved); }; // Is this the view that Pinbin chose?
-function resetView() { const pr = planOf(); if (auto()) return; ST.side = pr ? +(sideNow(pr) ?? 0) : 0; FL.moved = 0; if (!is3()) { Object.assign(FL, { x: 0, y: 0, k: 1 }); return paintView('turn'); } if (pr) { M3.cur.moved = 0; M3.look(aim(pr), true); } else M3.reset(true); }
+function resetView() { const pr = planOf(); if (isNear() || auto()) return; ST.side = pr ? +(sideNow(pr) ?? 0) : 0; FL.moved = 0; if (!is3()) { Object.assign(FL, { x: 0, y: 0, k: 1 }); return paintView('turn'); } if (pr) { M3.cur.moved = 0; M3.look(aim(pr), true); } else M3.reset(true); }
 function turnOver() { const pr = planOf(); if (!is3()) { ST.side = ST.side ? 0 : 1; return paintView('turn'); } if (pr && !M3.cur.moved) { ST.side = ST.side ? 0 : 1; M3.look(aim(pr), true); } else { M3.over2(); ST.side = pr ? +M3.under() : ST.side ? 0 : 1; } }
 const flatAt = () => { const W = view.clientWidth, H = view.clientHeight; FL.k = Math.max(1, Math.min(8, FL.k)); FL.x = Math.max(W * (1 - FL.k), Math.min(0, FL.x)); FL.y = Math.max(H * (1 - FL.k), Math.min(0, FL.y)); const s = $('#flat svg'); if (s) s.style.transform = FL.k == 1 ? '' : `translate(${FL.x}px,${FL.y}px) scale(${FL.k})`; over(); };
-const is3 = () => view.classList.contains('d3');
-const zoomBy = (f, x = view.clientWidth / 2, y = view.clientHeight / 2) => { if (is3()) return M3.zoom(f, x, y); const k = Math.max(1, Math.min(8, FL.k / f)), r = k / FL.k; FL.x = x - (x - FL.x) * r; FL.y = y - (y - FL.y) * r; FL.k = k; FL.moved = 1; flatAt(); };
-const panBy = (dx, dy) => { if (is3()) return M3.pan(dx, dy); FL.x += dx; FL.y += dy; FL.moved = 1; flatAt(); };
+const is3 = () => view.classList.contains('d3'), isNear = () => view.classList.contains('near'); // Close-ups stand still
+const zoomBy = (f, x = view.clientWidth / 2, y = view.clientHeight / 2) => { if (isNear()) return; if (is3()) return M3.zoom(f, x, y); const k = Math.max(1, Math.min(8, FL.k / f)), r = k / FL.k; FL.x = x - (x - FL.x) * r; FL.y = y - (y - FL.y) * r; FL.k = k; FL.moved = 1; flatAt(); };
+const panBy = (dx, dy) => { if (isNear()) return; if (is3()) return M3.pan(dx, dy); FL.x += dx; FL.y += dy; FL.moved = 1; flatAt(); };
 { // One finger or a left drag turns. Two fingers or a right drag move the view. Pinch or scroll changes the size.
   const pt = new Map(); let went = 0, right = false, many = false; const xy = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  view.addEventListener('pointerdown', e => { if (e.target.closest('#tool')) return; if (!pt.size) { went = 0; many = false; } pt.set(e.pointerId, xy(e)); right = e.button == 2 || e.shiftKey; if (pt.size > 1) many = true; });
+  view.addEventListener('pointerdown', e => { if (isNear() || e.target.closest('#tool')) return; if (!pt.size) { went = 0; many = false; } pt.set(e.pointerId, xy(e)); right = e.button == 2 || e.shiftKey; if (pt.size > 1) many = true; });
   view.addEventListener('pointermove', e => { const o = pt.get(e.pointerId); if (!o) return; const n = xy(e), dx = n[0] - o[0], dy = n[1] - o[1]; if (went < 7 && !many) { if (Math.hypot(dx, dy) < 7) return; went = 9; view.setPointerCapture(e.pointerId); pt.set(e.pointerId, n); return; }
     if (pt.size == 1) { if (is3() && !right) M3.turn(dx, dy); else panBy(dx, dy); pt.set(e.pointerId, n); } else { went = 9; const [a, b] = [...pt.keys()], q = k => pt.get(k), d0 = Math.hypot(q(a)[0] - q(b)[0], q(a)[1] - q(b)[1]), c0 = [(q(a)[0] + q(b)[0]) / 2, (q(a)[1] + q(b)[1]) / 2]; pt.set(e.pointerId, n); const d1 = Math.hypot(q(a)[0] - q(b)[0], q(a)[1] - q(b)[1]), c1 = [(q(a)[0] + q(b)[0]) / 2, (q(a)[1] + q(b)[1]) / 2]; panBy(c1[0] - c0[0], c1[1] - c0[1]); if (d1 > 8) zoomBy(d0 / d1, ...c1); } });
   const up = e => { if (!pt.delete(e.pointerId)) return; if (e.type == 'pointerup' && went < 7 && !many && !pt.size && is3() && e.button == 0) tap(...xy(e)); }; view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
   view.addEventListener('click', e => { if (went >= 7 && !e.target.closest('#tool')) { e.stopPropagation(); e.preventDefault(); } }, true); view.addEventListener('contextmenu', e => { if (!e.target.closest('#tool')) e.preventDefault(); });
-  view.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), ...xy(e)); }, { passive: false });
+  view.addEventListener('wheel', e => { if (isNear()) return; e.preventDefault(); zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), ...xy(e)); }, { passive: false });
   const tap = (x, y) => { const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4); if (h) return pick(h.k, h.i); if (cur[0] == 'part') { const q = M3.near(x, y, 24); if (q >= 0) pick('pin', q); return; } if (cur[0] == 'look') { if (cur[1] == 'holes') { const p = M3.plane(x, y), n = p ? stripAt(...p) : -1; if (n >= 0) pick('hole', n); } else if (M3.pins()) { const q = M3.near(x, y, 40); if (q >= 0) pick('spot', q); } return; } if (cur[0] == 'word') return; const o = M3.at(x, y); if (!o) return; tapped(o.k, o.id); };
-  view.addEventListener('keydown', e => { if (e.target != view) return; const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (a) { if (is3() && !e.shiftKey) M3.turn(a[0] * 24, a[1] * 24); else panBy(-a[0] * 40, -a[1] * 40); } else if (e.key == '+' || e.key == '=') zoomBy(.8); else if (e.key == '-') zoomBy(1.25); else if (e.key == '0') resetView(); else return; e.preventDefault(); e.stopPropagation(); });
+  view.addEventListener('keydown', e => { if (e.target != view || isNear()) return; const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (a) { if (is3() && !e.shiftKey) M3.turn(a[0] * 24, a[1] * 24); else panBy(-a[0] * 40, -a[1] * 40); } else if (e.key == '+' || e.key == '=') zoomBy(.8); else if (e.key == '-') zoomBy(1.25); else if (e.key == '0') resetView(); else return; e.preventDefault(); e.stopPropagation(); });
 }
 const tapped = (k, id) => { const pr = PLAN[cur[1]]; if (k == 'wire') pick('wire', pr.wires().findIndex(w => w.id == id)); else { const o = partOf(pr, id); if (P[o]) pick('obj', needsOf(pr).some(n => n[0] == o) ? o : id); } };
 // ---- Painting
 function paint(side) {
   const r = route(), h = hash(), was = LH, item = !!r; if (r) cur = r; if (isList(h)) LH = h; else if (!LH) LH = r?.[0] == 'part' ? 'parts' : /look|word/.test(r?.[0]) ? 'lookup' : 'projects';
-  const [kind, id] = cur, now = kind + '-' + id, fresh = now != at || view.dataset.at != now; at = small() && !item ? '' : now; $('#app').classList.toggle('item', item);
+  const [kind, id] = cur, now = kind + '-' + id, fresh = now != at || view.dataset.at != now; at = small() && !item ? '' : now; $('#app').classList.toggle('item', item); $('#main').classList.toggle('pr', kind == 'project');
   const was0 = fresh && BACK; BACK = null; if (was0) { ST.sel = was0.sel; ST.word = was0.word; ST.tab[now] = was0.tab; } else if (fresh) { ST.word = null; ST.sel = kind == 'part' ? ['care', 0] : null; } if (fresh) ST.side = 0;
   const a = document.activeElement, inList = !!a?.closest?.('#ls,#bar'), key = a?.matches?.('.wn') ? '.wn' : a?.dataset?.k && a.closest('#rows') ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.done !== undefined ? '[data-done]' : a?.dataset?.start !== undefined ? '[data-done]' : a?.dataset?.v ? `[data-v="${a.dataset.v}"]` : a?.dataset?.o !== undefined ? `[data-o="${a.dataset.o}"]` : a?.dataset?.n && a.matches('.sg') ? `[data-n="${a.dataset.n}"].sg` : '';
   if (was != LH) { if (Q) { $('#find').value = Q = ''; $('#clr').hidden = true; } list(true); $('#ls').scrollTop = KEEP[LH] || 0; rowsIn(); if (was && inList) $('#ls a')?.focus({ preventScroll: true }); if (!was) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * RH; rowsIn(); } } } else { LS = rowsFor(); drawn = drawn == 'none' ? drawn : ''; rowsIn(); }
