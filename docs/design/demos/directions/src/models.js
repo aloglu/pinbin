@@ -1,6 +1,6 @@
 // Realistic 3D models, in millimetres. x and z are the drawing’s x and y. y is the height.
 // Pins, holes and wire ends come from PINS, hole() and wires(), so flat and 3D cannot disagree.
-const has3 = id => ['sonar', 'pico', 'bread', 'ely', 'ledr', 'ledg', 'ledy'].includes(id) || /^r\d+$/.test(id) || !!P[id]?.m3;
+const has3 = id => ['sonar', 'pico', 'bread', 'ely', 'ledr', 'ledg', 'ledy'].includes(id) || /^r\d+$|^cer/.test(id) || !!P[id]?.m3;
 const from3 = id => !has3(id) ? 'None yet' : id == 'pico' ? 'From the maker’s drawing' : id == 'sonar' ? 'From one maker’s sheet' : 'Typical shape';
 const est3 = id => !has3(id) ? 'Pinbin shows a simple flat drawing. An exact model needs the maker’s size drawing.' : id == 'pico' ? 'Board size and pin positions come from the maker’s drawing. The small parts are estimates.' : id == 'sonar' ? 'Board size, pin order and spacing come from one maker’s sheet. The small parts are estimates.' : /^r\d/.test(id) ? 'A typical shape. The colour bands match the value.' : 'A typical shape, not a measurement of your copy.';
 let M3 = null; const boot3 = () => M3 = (() => {
@@ -121,16 +121,17 @@ let M3 = null; const boot3 = () => M3 = (() => {
 
   // ---- Small parts
   const lead = (g, pts, m = tin(), r = .27) => tube(g, pts, r, m, .9, 8);
-  function resBody(g, ohm, x, y, z) { // Lies along x, with its middle at x,y,z
-    let e = 0, v = ohm; while (v >= 100) { v /= 10; e++; } if (v < 10) { v *= 10; e--; } const d = String(Math.round(v)).padStart(2, '0'), cs = [BAND[+d[0]], BAND[+d[1]], e < 0 ? '#c9a03c' : BAND[e], '#c9a03c'], bands = [[-2.35, -1.75], [-1.2, -.7], [-.25, .25], [1.55, 2.05]];
-    const rad = u => { const a = Math.abs(u); return a > 3.15 ? .28 : a > 3 ? .8 : a > 2.6 ? 1.12 : a > 1.6 ? 1.14 : a > 1.3 ? 1.02 : .95; }, sm = u => (rad(u - .12) + 2 * rad(u) + rad(u + .12)) / 4, us = []; for (let u = -3.25; u <= 3.2501; u += .05) us.push(u); bands.forEach(b => b.forEach(u => us.push(u - .001, u + .001))); us.sort((a, b) => a - b);
-    const L = new T.LatheGeometry(us.map(u => new T.Vector2(sm(u), u)), 28), col = [], body = new T.Color('#dcc091'), p = L.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getY(i), k = bands.findIndex(b => u > b[0] && u < b[1]), c = k < 0 ? body : new T.Color(cs[k]); col.push(c.r, c.g, c.b); }
-    L.setAttribute('color', new T.Float32BufferAttribute(col, 3)); const a = mesh(g, L, vert(.38), x, y, z); a.rotation.z = -pi / 2; return a;
+  function resBody(g, ohm, x, y, z) { // Lies along x, with its middle at x,y,z. ohm: a value, or a list of bands
+    const v = Array.isArray(ohm) ? ohm : bandsFor(ohm), cs = v.map(c => HUEC[c]), bands = BANDX[v.length];
+    const st = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, sm = u => { const a = Math.abs(u); return Math.max(.28, (.95 + .19 * st(1.15, 1.75, a)) * (a > 2.65 ? Math.sqrt(Math.max(0, 1 - ((a - 2.65) / .6) ** 2)) : 1)); }, us = []; for (let u = -3.25; u <= 3.2501; u += .05) us.push(u); bands.forEach(b => b.forEach(u => us.push(u - .001, u + .001))); us.sort((a, b) => a - b);
+    const L = new T.LatheGeometry(us.map(u => new T.Vector2(sm(u), u)), 28), col = [], body = new T.Color(v.length == 5 ? '#79aecb' : '#dcc091'), p = L.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getY(i), k = bands.findIndex(b => u > b[0] && u < b[1]), c = k < 0 ? body : new T.Color(cs[k]); col.push(c.r, c.g, c.b); }
+    L.setAttribute('color', new T.Float32BufferAttribute(col, 3)); const a = mesh(g, L, vert(.42), x, y, z); a.rotation.z = -pi / 2;
+    v.forEach((c, i) => { if (c < 10) return; const [p, q] = bands[i], r = lathe(g, Array.from({ length: 7 }, (_, k) => { const u = p + (q - p) * k / 6; return [sm(u) + .012, u]; }), std(c == 10 ? '#d9a02c' : '#c3c7ca', .34, 1), x, y, z, 40); r.rotation.z = -pi / 2; }); return a; // Gold and silver are metal paint
   }
   const resistor3 = ohm => { const g = group(); resBody(g, ohm, 0, 0, 0); lead(g, [[-15, 0, 0], [15, 0, 0]]); return { g, low: 1.15, view: [-.3, .8] }; };
   const LEDC = { r: '#c00a06', g: '#07802a', y: '#e0a000', b: '#0d36b8', w: '#e9eef2', o: '#d94e04' };
-  function ledTop(g, c, x, y, z, k = 1) { // 5 mm head. The flat edge is on the short-leg side (+x)
-    const h = group(g, x, y, z); h.scale.setScalar(k); const m = once('led' + c, () => new T.MeshPhysicalMaterial({ color: LEDC[c], roughness: .12, transparent: true, opacity: c == 'w' ? .6 : .88, clearcoat: 1, clearcoatRoughness: .06, emissive: LEDC[c], emissiveIntensity: .1 }));
+  function ledTop(g, c, x, y, z, k = 1, mat = null) { // 5 mm head. The flat edge is on the short-leg side (+x)
+    const h = group(g, x, y, z); h.scale.setScalar(k); const m = mat || once('led' + c, () => new T.MeshPhysicalMaterial({ color: LEDC[c], roughness: .12, transparent: true, opacity: c == 'w' ? .6 : .88, clearcoat: 1, clearcoatRoughness: .06, emissive: LEDC[c], emissiveIntensity: .1 }));
     const sh = new T.Shape(); const a = Math.acos(2.5 / 2.9); sh.absarc(0, 0, 2.9, a, 2 * pi - a); sh.closePath(); const f = mesh(h, plate(sh, 1, { curveSegments: 40 }), m); f.renderOrder = 2;
     const pr = [[2.5, 1], [2.5, 6.1]]; for (let i = 1; i <= 14; i++) { const t = i / 14 * pi / 2; pr.push([2.5 * Math.cos(t), 6.1 + 2.5 * Math.sin(t)]); } const d = lathe(h, pr, m); d.renderOrder = 3;
     bx(h, .25, .4, -.6, 1.5, 3.6, 1.2, tin(), .2, .05); lathe(h, [[0, 4], [.55, 4], [1, 4.8], [.85, 4.8], [.45, 4.25], [0, 4.25]], tin(), .85, 0, 0, 20); bx(h, -1.7, .4, -.35, .7, 3.9, .7, tin(), .1, .05);
@@ -138,6 +139,40 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const led3 = (c, k = 1) => { const g = group(), u = group(g); ledTop(u, c, 0, 0, 0, k); lead(u, [[-1.27, .6, 0], [-1.27, -25, 0]], tin(), .25); lead(u, [[1.27, .6, 0], [1.27, -22.5, 0]], tin(), .25); u.rotation.x = -pi / 2; return { g, low: 2.9 * k, pins: [[-1.27, 0, 24], [1.27, 0, 21.5]], view: [-.35, .8] }; };
   const dip3 = (n, name) => { const g = group(), l = n / 2 * 2.54 - .5, w = 6.35; bx(g, 0, 0, 0, w, 3.3, l, epoxy(), .12, .25); const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(1.05, 0); s.lineTo(1.2, -5.6); s.lineTo(.95, -5.6); s.lineTo(.8, -.25); s.lineTo(0, -.25); const e = new T.ExtrudeGeometry(s, { depth: .5, bevelEnabled: false }); e.translate(0, 0, -.25); const f = e.clone(); f.rotateY(pi); const z = Array.from({ length: n / 2 }, (_, i) => l / 2 + (i - (n / 2 - 1) / 2) * 2.54); many(g, e, tin(), z.map(q => [w - .1, 1.7, q])); many(g, f, tin(), z.map(q => [.1, 1.7, q])); print(g, w, l, 3.31, k => { k.fillStyle = '#0d0e0f'; k.beginPath(); k.arc(w / 2, 0, 1, 0, 7); k.fill(); k.beginPath(); k.arc(1.1, 1.3, .4, 0, 7); k.fill(); k.translate(w / 2, l / 2); k.rotate(-pi / 2); ink(k, 0, .6, Math.min(1.7, l / name.length * 1.3), name, '#b4b7b9', 400); }, 40); return { g, low: 3.9, view: [-.55, .8] }; };
   const ely3 = (name, d, h) => { const g = group(), u = group(g); const sl = std('#1d2c55', .35), p = [[d / 2 - .5, 0], [d / 2 - .1, .3], [d / 2, .7], [d / 2, 1.5], [d / 2 - .3, 1.9], [d / 2 - .3, 2.1], [d / 2, 2.5], [d / 2, h - .5], [d / 2 - .4, h]]; lathe(u, p, sl); cyl(u, 0, h - .3, 0, d / 2 - .4, .25, alu()); cyl(u, 0, 0, 0, d / 2 - .5, .3, black()); const s = mesh(u, new T.CylinderGeometry(d / 2 + .015, d / 2 + .015, h - 3.1, 24, 1, true, pi / 2 - .45, .9), std('#cdd4e4', .4), 0, 2.6 + (h - 3.1) / 2, 0); s.castShadow = false; lead(u, [[-d / 5, .2, 0], [-d / 5, -16, 0]]); lead(u, [[d / 5, .2, 0], [d / 5, -13.5, 0]]); u.rotation.x = -pi / 2; return { g, low: d / 2, view: [.62, .8] }; };
+
+  // Small ceramic capacitor. The number is on its round face.
+  const dropAll = g => { while (g.children.length) { const o = g.children[0]; g.remove(o); o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) { m.geometry.dispose(); m.material.map?.dispose(); } }); } };
+  function cer3(code) {
+    const g = group(), u = group(g), face = group(u), m = phy('#d98a2c', .38, { clearcoat: .5, clearcoatRoughness: .3 }); mesh(u, new T.SphereGeometry(1, 48, 32), m, 0, 0, 0).scale.set(3.4, 3.4, 1.45);
+    for (const x of [-1.27, 1.27]) { lathe(u, [[.3, -4.4], [.42, -4.1], [.62, -3.4], [.8, -2.6], [.5, -2]], m, x, 0, 0, 20); lead(u, [[x, -3, 0], [x, -14, 0]], tin(), .25); } u.rotation.x = -pi / 2;
+    const set = t => { dropAll(face); const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const k = c.getContext('2d'); k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = '#3d2206'; k.font = "700 250px Arial, 'Liberation Sans', sans-serif"; const n = String(t).length; [...String(t)].forEach((d, i) => k.fillText(d, 512 + (i - (n - 1) / 2) * 178, 264));
+      const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; const a = mesh(face, new T.SphereGeometry(1.004, 48, 24, pi / 2 - .95, 1.9, pi / 2 - .5, 1), new T.MeshStandardMaterial({ map: x, transparent: true, roughness: .9, envMapIntensity: .4 }), 0, 0, 0); a.scale.set(3.4, 3.4, 1.45); a.castShadow = false; };
+    const o = { g, low: 1.45, focus: [-3.5, -1.4, -3.5, 3.5, 1.45, 4.4], view: [-.12, .5] }; o.set = t => { set(t); o.pins = [0, 1, 2].map(i => { const x = (i - (String(t).length - 1) / 2) * 1.12; return [x, 1.45 * Math.sqrt(1 - x * x / 11.6), .9]; }); }; o.set(code); return o;
+  }
+  // One resistor from close by. Its bands change.
+  function bands3(v) {
+    const g = group(), u = group(g), m = { g, low: 1.15, focus: [-3.3, -1.1, -1.1, 3.3, 1.1, 1.1], view: [-.12, .72] }; lead(g, [[-15, 0, 0], [15, 0, 0]]);
+    m.set = c => { dropAll(u); resBody(u, c, 0, 0, 0); m.pins = BANDX[c.length].map(b => [(b[0] + b[1]) / 2, .75, .75]); }; m.set(v); return m;
+  }
+  // An LED and its resistor on a breadboard, with light that follows the current.
+  function ledrig({ c, ohm, ma }) {
+    const g = group(), u = group(g), m = { g, view: [-.42, .98] }, [x, z] = hole(RIG.led[0]), top = TOP + 5; g.add(bread().g); g.add(wire3({ a: RIG.plus[0], b: RIG.plus[1], c: RED }), wire3({ a: RIG.minus[0], b: RIG.minus[1], c: BLACK }));
+    { const p = hole('tn8'), q = hole('e19'); m.focus = [p[0], TOP, p[1] - 1, q[0], top + 8, q[1]]; }
+    const glow = (r, f) => { const k = document.createElement('canvas'); k.width = k.height = 128; const n = k.getContext('2d'), G = n.createRadialGradient(64, 64, 0, 64, 64, 64); f.forEach(([p, a]) => G.addColorStop(p, `rgba(255,255,255,${a})`)); n.fillStyle = G; n.fillRect(0, 0, 128, 128); return new T.CanvasTexture(k); };
+    m.set = d => {
+      dropAll(u); const b = Math.min(1, Math.sqrt(d.ma / 20)), q = group(u), h = HALO[d.c];
+      const mat = new T.MeshPhysicalMaterial({ color: LEDC[d.c], roughness: .12, transparent: true, opacity: d.c == 'w' ? .7 : .9, clearcoat: 1, clearcoatRoughness: .06, emissive: h, emissiveIntensity: .06 + b * 1.7 }); ledTop(q, d.c, x + 1.27, top, z, 1, mat);
+      lead(q, [[x, TOP - 3, z], [x, top + .6, z]], tin(), .25); lead(q, [[x + 2.54, TOP - 3, z], [x + 2.54, top + .6, z]], tin(), .25);
+      if (d.ohm) { const [x1, zz] = hole(RIG.res[0]), [x2] = hole(RIG.res[1]), y = TOP + 1.5; resBody(q, d.ohm, (x1 + x2) / 2, y, zz); lead(q, [[x1, TOP - 3, zz], [x1, y, zz], [x2, y, zz], [x2, TOP - 3, zz]]); } else q.add(wire3({ a: RIG.res[0], b: RIG.res[1], c: RED }));
+      if (b > .02) { // The light on the board, and around the head
+        const p = mesh(q, new T.PlaneGeometry(34, 34), new T.MeshBasicMaterial({ map: glow(1, [[0, .75], [.25, .4], [.6, .1], [1, 0]]), color: h, transparent: true, opacity: b * .8, depthWrite: false, toneMapped: false }), x + 1.27, TOP + .05, z); p.rotation.x = -pi / 2; p.castShadow = p.receiveShadow = false; p.renderOrder = 1;
+        const s = new T.Sprite(new T.SpriteMaterial({ map: glow(1, [[0, .9], [.18, .55], [.45, .16], [1, 0]]), color: h, transparent: true, opacity: b * .85, depthWrite: false, depthTest: false, toneMapped: false })); s.scale.setScalar(12 + b * 14); s.position.set(x + 1.27, top + 5.4, z); s.renderOrder = 9; q.add(s);
+      }
+    };
+    const P2 = k => { const a = hole(k); return [a[0], a[1]]; }, H = (k, y = 1.5) => { const [a, b] = P2(k); return [a, TOP + y, b]; };
+    m.path = [H('tp6', .1), H('tp11', .1), H('tp11', 2.1), H('j11', 2.1), H('j11', .1), H('f11', .1), H('f11', 2.6), H('f15', 2.6), H('f15', .1), H('h15', .1), [x, top + 4.4, z], [x + 2.54, top + 4.4, z], H('h16', .1), H('j16', .1), H('j16', 2.1), H('tn16', 2.1), H('tn16', .1), H('tn21', .1)];
+    m.set({ c, ohm, ma }); return m;
+  }
 
   // ---- The assembled Parking helper
   const LOOSE = [SONAR_AT[0], 4.2, -52]; // The sensor lies on the table behind the board. Its wires reach the same named contacts.
@@ -160,7 +195,7 @@ let M3 = null; const boot3 = () => M3 = (() => {
     wires(fix).forEach(w => put('wire', w.id, wire3(w))); return { g, it, view: [-.3, .84] };
   }
   const colour = id => /^led([rgybwo])/.exec(id)?.[1];
-  const make = id => id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : P[id]?.m3?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(P[id].m3?.[1] || +id.slice(1)) : P[id]?.m3?.[0] == 'led' || colour(id) ? led3(P[id].m3?.[1] || colour(id), P[id].m3?.[2]) : P[id]?.m3?.[0] == 'dip' ? dip3(...P[id].m3.slice(1)) : P[id]?.m3?.[0] == 'ely' ? ely3(...P[id].m3.slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null;
+  const make = (id, d) => id == 'bands' ? bands3(d) : id == 'code' ? cer3(d) : id == 'ledrig' ? ledrig(d) : id == 'holes' ? { ...bread(), view: [-.1, .5] } : /^cer/.test(id) ? { ...cer3(numOf(P[id])), pins: null } : id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : P[id]?.m3?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(P[id].m3?.[1] || +id.slice(1)) : P[id]?.m3?.[0] == 'led' || colour(id) ? led3(P[id].m3?.[1] || colour(id), P[id].m3?.[2]) : P[id]?.m3?.[0] == 'dip' ? dip3(...P[id].m3.slice(1)) : P[id]?.m3?.[0] == 'ely' ? ely3(...P[id].m3.slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null;
 
   // ---- Viewer: one canvas for every model
   let gl, scene, cam, sun, floor, veil, vs, vc, cur = null, host, svg, done, over, dirty = 0; const store = {}, eye = { a: 0, p: 1, d: 100, at: V(0, 0, 0) };
@@ -188,9 +223,9 @@ let M3 = null; const boot3 = () => M3 = (() => {
   }
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
   // key: a part id, or 'parking' with fix. lit: ids to keep clear. gone: ids that are not there yet.
-  function show(el, key, { fix, lit, gone = [], pad = [30, 24, 30, 24], over: o } = {}) {
+  function show(el, key, { fix, lit, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
     if (!start()) return false; host = el; over = o; const id = key + (fix ? '+' : ''); if (gl.domElement.parentNode != el) el.prepend(gl.domElement);
-    const c = store[id] ||= (() => { const m = key == 'parking' ? parking(fix) : make(key); m.g.updateMatrixWorld(true); m.box = new T.Box3().setFromObject(m.g); m.pts = []; m.g.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) m.pts.push(V(x, y, z).applyMatrix4(o.matrixWorld)); }); m.max = key == 'parking' ? 1.5 : 2.9; return m; })();
+    const c = store[id] ||= (() => { const m = key == 'parking' ? parking(fix) : make(key, data); m.sig = JSON.stringify(data); m.g.updateMatrixWorld(true); m.box = new T.Box3().setFromObject(m.g); m.pts = []; m.g.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) m.pts.push(V(x, y, z).applyMatrix4(o.matrixWorld)); }); if (m.focus) { m.pts = []; const f = m.focus; for (const x of [f[0], f[3]]) for (const y of [f[1], f[4]]) for (const z of [f[2], f[5]]) m.pts.push(V(x, y, z)); } m.max = key == 'parking' || key == 'ledrig' ? 1.5 : 2.9; return m; })(); if (c.set && c.sig != JSON.stringify(data)) { c.set(data); c.sig = JSON.stringify(data); }
     if (cur != c) { if (cur) scene.remove(cur.g); const old = cur; cur = c; scene.add(c.g); const b = c.box, s = b.getSize(V(0, 0, 0)).length(), m = b.getCenter(V(0, 0, 0)); floor.position.y = b.min.y - .02; sun.position.copy(m).add(V(-.42, 1, -.3).setLength(s * 1.6)); sun.target.position.copy(m); Object.assign(sun.shadow.camera, { left: -s * .62, right: s * .62, top: s * .62, bottom: -s * .62, near: 1, far: s * 4 }); sun.shadow.camera.updateProjectionMatrix(); cam.near = s * .05; cam.far = s * 30; if (old?.it && c.it && old.moved) { c.moved = 1; cam.updateProjectionMatrix(); } else c.moved = 0; c.w = 0; }
     c.pad = pad; c.lit = lit ? 1 : 0; const on = new Set(lit || []); c.it?.forEach(x => { const y = on.has(x.userData.id); x.visible = !gone.includes(x.userData.id); x.traverse(z => y ? z.layers.enable(1) : z.layers.disable(1)); }); draw3(); return true;
   }
@@ -200,7 +235,8 @@ let M3 = null; const boot3 = () => M3 = (() => {
   function at(x, y) { // What is under this point
     const r = new T.Raycaster(), W = host.clientWidth, H = host.clientHeight; let best = null; for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [6, 6], [-6, -6], [6, -6], [-6, 6]]) { r.setFromCamera(new T.Vector2((x + dx) / W * 2 - 1, 1 - (y + dy) / H * 2), cam); const h = r.intersectObjects(cur.it.filter(o => o.visible), true)[0]; if (!h) continue; let o = h.object; while (o && !o.userData.k) o = o.parent; if (o?.userData.k == 'wire') return o.userData; best ||= o?.userData; } return best;
   }
+  const plane = (x, y, h = TOP) => { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(x / host.clientWidth * 2 - 1, 1 - y / host.clientHeight * 2), cam); const p = r.ray.intersectPlane(new T.Plane(V(0, 1, 0), -h), V(0, 0, 0)); return p && [p.x, p.z]; };
   const point = k => { const e = end(k); return V(e[0], e[1] + (k.startsWith('S.') ? 1.3 : 1.6), e[2] + (k.startsWith('S.') ? 1 : 0)); };
   const near = (x, y, d) => { let n = -1; (cur.pins || []).forEach((p, i) => { const q = px(V(...p)), e = Math.hypot(q[0] - x, q[1] - y); if (e < d) { d = e; n = i; } }); return n; };
-  return { near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render };
+  return { plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
 })();

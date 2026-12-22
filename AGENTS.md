@@ -4,7 +4,7 @@
 
 **2026-12-22 · The owner handed over the rebuild.** The agent now leads product, design and engineering decisions and may restructure or drop anything, including earlier approvals. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides any older text that conflicts with it.
 
-1. **Now: visual design.** Folio never fully clicked with the owner. The owner rejected Cabinet, Mat and Index as too skeuomorphic and asked for something utilitarian, coherent and consistent. [Plain](docs/DESIGN.md#plain-proposed-22-december-2026) now holds a large workshop and realistic 3D models. The owner did not dislike its first version. That is not approval. It waits for the owner's decision. Folio is no longer a constraint. The owner picks the direction.
+1. **Now: visual design.** Folio never fully clicked with the owner. The owner rejected Cabinet, Mat and Index as too skeuomorphic and asked for something utilitarian, coherent and consistent. [Plain](docs/DESIGN.md#plain-proposed-22-december-2026) now holds a large workshop, realistic 3D models and Look up, which replaces a separate toolbox and glossary. The owner did not dislike its first version. That is not approval. It waits for the owner's decision. Folio is no longer a constraint. The owner picks the direction.
 2. **Next: one small real project, start to finish.** Begin once a visual direction is chosen. Choose something simpler than Kadran.
 3. **State.** Nothing from the rebuild is running. The code in `app/` is the old app. Ignore its structure and interface. Reuse engineering only where it helps.
 

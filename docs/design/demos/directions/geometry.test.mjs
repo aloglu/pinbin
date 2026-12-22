@@ -12,9 +12,9 @@ const nets = fix => { // joined strips, treating wires as joins and resistors as
 };
 // The large workshop, its search, and the 3D models. The 3D parts run here without a screen.
 const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
-const ink = new Proxy({}, { get: (_, k) => k == 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
-const all = ['art.js', 'data.js', 'scene.js', 'big.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
-const b = new Function('document', 'window', 'THREE', all + ';boot3();return {P,PINS,ART,DRAWERS,PROJECTS,TYPES,WORDS,used,search,wires,hole,picoHole,has3,M3}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink }) }, { THREE: T3 }, T3);
+const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
+const all = ['art.js', 'data.js', 'scene.js', 'big.js', 'look.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
+const b = new Function('document', 'window', 'THREE', all + ';boot3();return {P,PINS,ART,DRAWERS,PROJECTS,TYPES,used,search,LOOK,LK,WORD,WORDS,SRC,bandOhm,bandsFor,bandCommon,codePf,bandBack,farad,CERS,RESS,pfOf,numOf,ledMa,ledSays,ledBest,VF,FEED,OHMS,HUE,TOL,answer,mark,stripAt,stripHoles,steps,lookFor,free,RIG,wires,hole,picoHole,has3,M3}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink }) }, { THREE: T3 }, T3);
 test('large workshop: records are complete', () => {
   assert.ok(Object.keys(b.P).length >= 390); assert.equal(Object.keys(b.PROJECTS).length, 40); const types = b.TYPES.map(t => t[0]);
   for (const p of Object.values(b.P)) { assert.match(p.id, /^[a-z0-9-]+$/); assert.ok(types.includes(p.type), p.id); assert.ok(b.DRAWERS.some(d => d[0] == p.bin), p.id); assert.ok(p.own >= b.used(p), p.id); assert.match(b.ART[p.id][2](), /</); assert.doesNotMatch(p.name + p.what + p.care, /undefined|NaN/); for (const w of (p.what + p.care).matchAll(/\[\[([^\]|]+)/g)) assert.ok(b.WORDS[w[1][0].toUpperCase() + w[1].slice(1)], w[1]); }
@@ -56,3 +56,42 @@ test('records are complete', () => { for (const p of Object.values(m.P)) {
   for (const [k, n] of Object.entries(p.use)) assert.equal(m.PROJECTS[k].needs.find(x => x[0] == p.id)?.[1], n, `${p.id} in ${k}`);
   for (const w of [...(p.what + p.care + JSON.stringify(m.PINS[p.id] || '')).matchAll(/\[\[([^\]|]+)/g)]) assert.ok(m.WORDS[w[1][0].toUpperCase() + w[1].slice(1)], w[1]);
 } for (const pr of Object.values(m.PROJECTS)) for (const [id, n] of pr.needs) assert.equal(m.P[id].use[pr.id], n, id + pr.id); });
+
+// ---- Look up. Expected values come from the sources named in each test, not from the code.
+const hue = t => t.split(' ').map(n => b.HUE.findIndex(h => h.toLowerCase() == n));
+test('band values match published examples', () => { // en.wikipedia.org/wiki/Electronic_color_code, Examples (IEC 60062)
+  for (const [t, ohm, tol] of [['green blue black black brown', 560, 1], ['red red orange gold', 22000, 5], ['yellow violet brown gold', 470, 5], ['blue grey black gold', 68, 5]]) { const v = hue(t); assert.equal(b.bandOhm(v), ohm, t); assert.equal(b.TOL[v.at(-1)], tol, t); assert.ok(b.bandCommon(v), t); }
+  assert.deepEqual(['brown', 'red', 'green', 'gold', 'silver'].map(c => b.TOL[hue(c)[0]]), [1, 2, .5, 5, 10]);
+});
+test('every resistor and capacitor in the drawers reads back as itself', () => {
+  for (const p of b.RESS) for (const n of [4, 5]) { const o = +p.id.slice(1), v = b.bandsFor(o, n); assert.equal(v.length, n); assert.ok(Math.abs(b.bandOhm(v) / o - 1) < 1e-9, p.id); assert.ok(b.bandCommon(v), p.id); }
+  for (const p of b.CERS) assert.equal(b.codePf([...b.numOf(p)].map(Number)), b.pfOf(p), p.id);
+});
+test('a resistor read from the wrong end is caught', () => { // Gold cannot come first. With five bands both directions can make sense, so the page says so.
+  for (const p of b.RESS) assert.equal(b.bandBack(b.bandsFor(+p.id.slice(1))), 0, p.id); // By hand: brown orange black red red is 130 × 100. Brown red black black brown is 120 × 1.
+  assert.equal(b.bandBack(hue('red red black orange brown')), 13000); assert.equal(b.bandBack(hue('brown black black red brown')), 120); assert.ok(!b.bandCommon(hue('orange red orange gold')));
+});
+test('capacitor numbers follow the maker’s rule', () => { // Vishay 45171: two digits, then 1 = ×10 to 5 = ×100 000, in pF
+  for (const [c, pf] of [['101', 100], ['102', 1e3], ['103', 1e4], ['104', 1e5], ['105', 1e6], ['221', 220], ['473', 47e3]]) assert.equal(b.codePf([...c].map(Number)), pf); assert.equal(b.codePf([4, 7, null]), 47); assert.equal(b.farad(1e5), '100\u00a0nF');
+});
+test('LED results use the limits in the sheets', () => { // Artekit 5 mm sheet: 20 mA at most. RP2040 datasheet 5.5.3: 12 mA is the strongest pin setting
+  assert.ok(Math.abs(b.ledMa('pico', 'ledr', 330) - 3.94) < .01);
+  for (const f in b.FEED) for (const l in b.VF) for (const o of b.OHMS) { const [r] = b.ledSays(f, l, o), i = b.ledMa(f, l, o); if (!o) assert.equal(r, 'stop'); else if (b.FEED[f][1] - b.VF[l] < .3) assert.equal(r, 'check'); else if (i > 20) assert.equal(r, 'stop', f + l + o); else if (i > 15 || f == 'pico' && i > 12) assert.equal(r, 'check', f + l + o); else assert.equal(r, 'none', f + l + o); }
+  for (const f in b.FEED) for (const l in b.VF) { const o = b.ledBest(f, l); if (!o) { assert.ok(b.FEED[f][1] - b.VF[l] < .3); continue; } assert.equal(b.ledSays(f, l, o)[0], 'none'); assert.ok(b.free(b.P['r' + o]) > 0); }
+});
+test('breadboard: each hole belongs to one strip, and a touch finds it', () => {
+  const seen = new Map(); for (let i = 0; i < 65; i++) for (const h of b.stripHoles(i)) { assert.ok(!seen.has(h), h); seen.set(h, i); const [x, y] = b.hole(h); assert.equal(b.stripAt(x + .8, y - .8), i, h); } assert.equal(seen.size, 420);
+  const net = h => seen.get(h); for (const [x, y] of [[b.RIG.plus[1], b.RIG.res[0]], [b.RIG.res[1], b.RIG.led[0]], [b.RIG.led[1], b.RIG.minus[0]]]) assert.equal(net(x), net(y)); assert.notEqual(net(b.RIG.led[0]), net(b.RIG.led[1])); assert.notEqual(net(b.RIG.res[0]), net(b.RIG.res[1])); assert.equal(b.stripAt(40, 27), 64); assert.equal(b.stripAt(-20, 27), -1);
+});
+test('the LED picture puts each leg in its hole', () => { const m = b.M3.make('ledrig', { c: 'r', ohm: 220, ma: 6 }); m.g.updateMatrixWorld(true); const at = h => new T3.Vector3(b.hole(h)[0], 6, b.hole(h)[1]), boxes = []; m.g.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { const x = new T3.Box3().setFromObject(o), s = x.getSize(new T3.Vector3()); if (s.x < 40) boxes.push(x); } }); for (const h of Object.values(b.RIG).flat()) assert.ok(boxes.some(x => x.containsPoint(at(h))), h); });
+test('words: each has a meaning, a place on the project and live links', () => {
+  const ids = f => ['bread', 'pico', 'sonar', 'led', 'r330', ...(f ? ['r1000', 'r2000'] : []), ...b.wires(f).map(w => w.id)];
+  assert.deepEqual(Object.keys(b.WORD).sort(), Object.keys(b.WORDS).sort());
+  for (const [w, [lit, say, see, fix]] of Object.entries(b.WORD)) { assert.ok(b.WORDS[w] && say, w); lit.forEach(i => assert.ok(ids(!!fix).includes(i), w + ' ' + i)); for (const h of see) { const [k, ...r] = h.split('-'), i = r.join('-'); assert.ok(k == 'word' ? Object.keys(b.WORD).some(x => x.toLowerCase().replace(/ /g, '-') == i) : k == 'look' ? b.LOOK[i] : k == 'part' ? b.P[i] : k == 'project' ? b.PROJECTS[i] : b.TYPES.some(t => t[0].toLowerCase().replace(/ /g, '-') == i), h); } }
+  for (const f of [false, true]) for (const t of b.steps(f)) for (const m of b.mark(t[1]).matchAll(/\[\[([^\]|]+)/g)) assert.ok(b.WORDS[m[1][0].toUpperCase() + m[1].slice(1)], m[1]);
+  assert.equal(b.mark('Use a [[resistor]] and two resistors.'), 'Use a [[resistor]] and two resistors.');
+});
+test('search knows what is printed on a part, and words', () => {
+  for (const [q, hash, val, part] of [['brown black orange', 'look-bands-brown-black-orange-gold', '10\u00a0kΩ', 'r10000'], ['Red, red, brown and gold', 'look-bands-red-red-brown-gold', '220\u00a0Ω', 'r220'], ['purple gray black silver', 'look-bands-violet-grey-black-silver', '78\u00a0Ω', undefined], ['104', 'look-code-104', '100\u00a0nF', 'cer'], ['103K', 'look-code-103', '10\u00a0nF', 'cer-10nf']]) { const a = b.answer(q); assert.equal(a.hash, hash); assert.equal(a.val, val); assert.equal(a.part?.id, part); }
+  for (const q of ['red led', 'red', 'black red', '10k', '555', 'gold brown black', '4k7']) if (q != '555') assert.equal(b.answer(q), null, q); assert.equal(b.search('ground')[0].id, 'ground'); assert.equal(b.search('resistor bands')[0].id, 'bands');
+});

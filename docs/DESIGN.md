@@ -56,9 +56,22 @@ Rules of the language:
 - The Details row **3D model** says where the shape comes from. Small parts on the boards are estimates.
 - If 3D cannot start, the flat drawing shows.
 
+**Look up (proposed).** The owner asked about tools and a glossary, and invited a different approach. The rebuild’s core list had left both out by mistake. There is no toolbox and no separate glossary section. A beginner does not know which calculator or word to look for, so help starts from the part or the step and ends at a part that the owner has.
+
+- **Read a part.** Resistor bands (four or five) and the number on a ceramic capacitor. Each answer names the matching part, its free count and its drawer. The page warns when bands are not a common value, or when they also make sense from the other end.
+- **Choose a resistor for an LED.** One page is both the calculator and the explanation. The model lights by the calculated current. The list holds resistors from the workshop, each with its result.
+- **Joined holes.** Touch a breadboard hole to see which holes it joins.
+- **Words.** A tapped word opens its meaning in place and lights its parts on the real project. The demo has 11 words. The 81 entries of the old app are a source to check, not a list to copy.
+- **Search** also accepts colours (“brown black orange”), a printed number (“104”) and words.
+- Look up is the third tab, for browsing the same pages. Parts, steps and words link to them, and Back returns.
+
+Dropped from the [five approved tools](#starter-tools): the general Ohm’s law calculator and the unit converter. The LED page shows the first one at work. Answers show the second unit where it helps. A voltage divider page can follow when a project needs a new one. To reverse, use the starter tool list.
+
+LED voltages are typical values. The limits come from an LED sheet (20 mA) and the RP2040 datasheet (12 mA strongest pin setting). The colour code comes from a summary of IEC 60062, not from the standard itself.
+
 **Costs and limits.** A new detailed model needs the maker's size drawing and hand work. Common shapes come from a value or a leg count. The 3D library adds 670 kB. Speed on the owner's phone is not measured.
 
-**Open question.** Is Plain, with realistic 3D models, the direction to build on?
+**Open question.** Is Plain, with realistic 3D models and Look up, the direction to build on?
 
 ### Rejected visual directions (22 December 2026)
 
@@ -86,6 +99,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | [Twelve mandatory safety groups](#mandatory-safety-checks) block readiness | A few strong checks with three plain results | Constant blocks teach people to ignore them. Pinbin cannot stop an agent from giving spoken instructions | Use the rule catalogue as the scope |
 | 2026-12-22 | [The full v1 specification](#pinbin-mcp-contract-v1) and [database](#database-design) come first | Reference only. Start with a small core | The design is much larger than the workshop and has not been tested in use | Build from the saved schemas |
 | 2026-12-22 | [Eight milestones](#implementation-roadmap), starting with a fictional part | One small real project first | It tests the main idea, not only the plumbing | Follow the earlier roadmap |
+| 2026-12-22 | [Five separate starter tools](#starter-tools) in a Library | Proposed: help that starts from a part or a step ([Look up](#plain-proposed-22-december-2026)) | A beginner does not know which tool or word to look for | Build the starter tool list |
 
 ## MCP-first workflow (approved)
 

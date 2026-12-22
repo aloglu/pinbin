@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pinbin Plain</title>
-<meta name="claude:search" content="Interactive design demo of a plain, utilitarian electronics workshop app with about 400 parts and 40 projects. Browse by type or drawer, or search. Parts and the assembled project show as realistic 3D models that turn and zoom, with a flat drawing one tap away. Tap a pin, wire, step or check to read about it. Black and white, with colour only for parts, wires and warnings. Sample records only.">
+<meta name="claude:search" content="Interactive design demo of a plain, utilitarian electronics workshop app with about 400 parts and 40 projects. Browse by type or drawer, or search by name, resistor colours or a capacitor number. Read resistor bands and capacitor numbers, choose a resistor for an LED and watch it light, touch a breadboard hole to see what it joins, and see what a word means on a real project. Parts and the assembled project show as realistic 3D models that turn and zoom, with a flat drawing one tap away. Tap a pin, wire, step or check to read about it. Black and white, with colour only for parts, wires and warnings. Sample records only.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#151515);--ink:light-dark(#161616,#f0f0ee);--sub:light-dark(#575757,#b0b0ad);--line:light-dark(#d6d6d4,#3a3a39);--view:light-dark(#efefed,#30302e);--floor:var(--view);--focus:light-dark(#0050d8,#8ab4ff)}
@@ -34,7 +34,7 @@ button,input,select{font:inherit;color:inherit}button{background:none;border:0;p
 /* One place for the explanation */
 #read{flex:none;height:204px;overflow:auto;border-top:1px solid var(--ink);padding:14px 20px;display:flex;gap:8px}#read .tx{flex:1;max-width:64ch}#read h2{font-size:18px;line-height:1.25;font-weight:700;margin-bottom:4px}#read .s{margin-right:6px}#read h2{line-height:1.5!important}.wn{min-height:44px;flex:none;display:flex;align-items:center}.tabs.one{align-items:center;padding:0 16px;font-size:16px}#read p+p{margin-top:6px}#read small{font-size:15px;color:var(--sub)}#read nav{display:flex;margin:-8px -14px 0 0;flex:none}
 .b{min-height:44px;padding:0 16px;border:1px solid var(--ink);font-weight:600;margin:10px 8px 0 0}a.b{display:inline-flex;align-items:center;color:inherit;text-decoration:none}.b.k{background:var(--ink);color:var(--bg)}
-a.t,.src a{color:inherit;text-underline-offset:3px}.w{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+a.t,.src a{color:inherit;text-underline-offset:3px}#read a.t{padding:7px 0;margin:-7px 0}.w{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .tabs{display:flex;flex:none;border-bottom:1px solid var(--ink)}.tabs{height:68px}.tabs button{flex:1;text-align:center}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600;--focus:light-dark(#8ab4ff,#0050d8)}
 .ct{display:flex;align-items:center;margin:-5px -16px -5px 0}.ct output{min-width:32px;text-align:center;font-weight:700;color:var(--ink)}
 select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radius:0}select{text-align:right;max-width:100%;cursor:pointer}.note{flex:1;width:100%}.note::placeholder{color:var(--sub);opacity:1}
@@ -45,12 +45,18 @@ select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radi
 .pin path{fill:none;stroke:var(--ink);stroke-width:1}.pin circle{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}.pin text{fill:var(--ink);font-size:14px}.pin .bx{fill:var(--view)}.pin .hz{fill:#000;opacity:0}.pin.on .bx,.pin.on circle{fill:var(--ink)}.pin.on text{fill:var(--bg);font-weight:700}
 .wire path[stroke="#000"]:not(.hit){stroke:light-dark(#000,#a3a3a0)}
 .none0{padding:16px}
+/* Look up */
+.sw{width:30px!important;height:22px!important}.sg{margin:0;padding:0 12px;min-height:46px}.sg+.sg{margin-left:-1px}.sg[aria-pressed=true]{background:var(--ink);color:var(--bg)}.hd .sgs{flex:none;display:flex}#back.on{display:grid;margin-left:-10px}
+.w{padding:7px 2px;margin:-7px -2px}.flow{fill:none;stroke:var(--ink);stroke-width:9;stroke-linecap:round;stroke-dasharray:0 26;animation:flow linear infinite}.flow+.flow{stroke:var(--bg);stroke-width:5}@keyframes flow{from{stroke-dashoffset:26}to{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){.flow{animation:none}}
+.strip path{fill:#161616;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}.strip circle{fill:#fff}.spot{cursor:pointer}#flat .tap{fill:#000;opacity:0;cursor:pointer}
 @media(max-width:1180px) and (min-width:900px){.hd{height:68px;padding-block:2px}.hd h1{font-size:21px}.hd p{font-size:15px;line-height:1.15}#app{grid-template-columns:260px minmax(0,1fr) 312px}}
 @media(max-width:899px){#app{display:flex;flex-direction:column}#list{flex:1;border:0}#app.item #list,#app:not(.item) #main,#app:not(.item) #rows{display:none}#rows{flex:1;border:0;border-top:1px solid var(--ink)}#main{flex:none}#back{display:grid;margin:-4px 0 -4px -10px}
 .hd{min-height:56px;padding:8px 16px 8px;gap:4px;align-items:center}.hd h1{font-size:20px}.hd p{font-size:15px;line-height:1.25}#view{flex:none;height:clamp(236px,36dvh,440px)}#read{height:172px;padding:10px 16px}#read nav{margin-top:-6px}#read h2{font-size:17px}.b{margin-top:8px}.find{height:56px}.tabs{height:48px}#bar .sub{height:52px}}
+@media(max-width:899px){.two{display:grid;grid-template-columns:1fr 1fr}.two li:nth-child(odd) .r{border-right:1px solid var(--line)}.two .r{padding:4px 12px;gap:10px}.two .l:has(i){width:30px}.two .l:not(:has(i)){display:none}.two .n{white-space:nowrap}#hd:has(.sgs) p{display:none}}
+@media(max-width:380px){.two .r{padding:4px 8px;gap:6px;font-size:15px}.two .l:has(i),.two .sw{width:22px!important}}
 @media(max-width:899px) and (max-height:640px){#app.item{height:auto;display:block}#rows .sc{overflow:visible}#view{height:260px}}
 </style></head><body>
-<div id="app"><nav id="list" aria-label="Everything"><label class="find"><b>Pinbin</b><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-left:8px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="find" type="search" placeholder="Find" aria-label="Find a part or project" autocomplete="off"><button class="sq" id="clr" aria-label="Clear" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label><div id="bar"></div><div class="sc" id="ls"><ul></ul></div></nav>
+<div id="app"><nav id="list" aria-label="Everything"><label class="find"><b>Pinbin</b><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-left:8px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="find" type="search" placeholder="Name, word, colours" aria-label="Find a part, project, word, colour bands or number" autocomplete="off"><button class="sq" id="clr" aria-label="Clear" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label><div id="bar"></div><div class="sc" id="ls"><ul></ul></div></nav>
 <main id="main"><header class="hd" id="hd"></header><div id="view" tabindex="0" role="group"><div id="flat"></div><svg id="over" aria-hidden="true"></svg><div id="tool"><div id="mode"><button data-mode="3d">3D</button><button data-mode="flat">Flat</button></div><button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="sq" data-z="0" aria-label="Reset the view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><section id="read" aria-live="polite"></section></main><section id="rows" aria-label="Details"></section></div>
 <div id="toast" role="status" hidden></div>
 <script>
@@ -759,9 +765,135 @@ function search(q) {
   return BOOK.map(e => { let n = 0; for (const t of w) { const s = Math.max(best(e.name, t, 100, 60, 25), best(e.more, t, 90, 50, 25), best(e.type, t, 18, 14, 0), best(e.say, t, 10, 7, 3)); if (!s) return null; n += s; } return [n - e.name.length + (e.kind == 'project' ? 2 : 0) + (cut(q)[0] == e.name[0] ? 4 : 0), e]; }).filter(Boolean).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 
+// Look up: read a part, choose a part, see how something connects, and what a word means.
+// Everything ends at the parts that the workshop holds. Sources were read on 22 December 2026.
+Object.assign(SRC, {
+  cap: ['Vishay K series sheet', 'https://www.vishay.com/docs/45171/kseries.pdf', 'Maker’s document'],
+  col: ['Colour code table, IEC 60062', 'https://en.wikipedia.org/wiki/Electronic_color_code', 'A summary of the standard, not the standard itself'],
+  led: ['5 mm LED sheet from Artekit', 'https://www.artekit.eu/resources/led_5mm/doc/5mm%20leds%20all%20color+UV%20LEDs.pdf', 'One maker’s document. Your LED can differ'],
+});
+Object.assign(WORDS, {
+  'Polarity': 'The direction that a part needs. Some parts work in one direction only. If you reverse them, they do not work, or they can be damaged.',
+  'Signal': 'A voltage that carries information. A sensor or a program changes it, and another part reads it.',
+});
+// ---- Resistor bands. 0 to 9 are the digits. 10 is gold and 11 is silver.
+const HUE = ['Black', 'Brown', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Violet', 'Grey', 'White', 'Gold', 'Silver'], HUEC = [...BAND, '#c9a03c', '#b4b8bc'];
+const TOL = { 1: 1, 2: 2, 5: .5, 6: .25, 7: .1, 10: 5, 11: 10 }, NB = '\u00a0';
+const E24 = [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91], E96 = Array.from({ length: 96 }, (_, i) => Math.round(100 * 10 ** (i / 96)));
+const bandJob = (n, i) => i == n - 1 ? 'tol' : i == n - 2 ? 'mul' : 'dig', pow = m => m == 10 ? -1 : m == 11 ? -2 : m;
+const bandOhm = v => { const n = v.length, d = +v.slice(0, n - 2).join(''), e = pow(v[n - 2]); return e < 0 ? d / 10 ** -e : d * 10 ** e; };
+const bandsFor = (ohm, n = 4) => { let k = n - 2, e = 0, v = ohm; while (Math.round(v) >= 10 ** k) { v /= 10; e++; } while (v < 10 ** (k - 1) - 1e-9) { v *= 10; e--; } return [...String(Math.round(v)).split('').map(Number), e == -1 ? 10 : e == -2 ? 11 : e, n == 4 ? 10 : 1]; };
+const bandCommon = v => { const d = +v.slice(0, -2).join(''); return v.length == 4 ? E24.includes(d) : E96.includes(d) || d % 10 == 0 && E24.includes(d / 10); };
+// The same bands from the other end, when that is also a common value
+const bandBack = v => { const r = [...v].reverse(), n = r.length, o = r[0] > 0 && r.slice(0, -2).every(c => c < 10) && MUL[r[n - 2]] && TOL[r[n - 1]] && bandCommon(r) ? bandOhm(r) : 0; return o && o != bandOhm(v) ? o : 0; };
+const MUL = ['×1', '×10', '×100', '×1k', '×10k', '×100k', '×1M']; MUL[10] = '×0.1'; MUL[11] = '×0.01';
+const zeros = m => m == 10 ? '÷ 10' : m == 11 ? '÷ 100' : m ? `+ ${m} ${m == 1 ? 'zero' : 'zeros'}` : 'no zeros';
+// ---- Capacitor number, in picofarads. A missing third digit is null.
+const codePf = v => +(v[0] + '' + v[1]) * 10 ** (v[2] ?? 0), farad = pf => pf >= 1e6 ? +(pf / 1e6).toPrecision(3) + NB + 'µF' : pf >= 1e3 ? +(pf / 1e3).toPrecision(3) + NB + 'nF' : pf + NB + 'pF';
+const pfOf = p => { const m = /([\d.]+)\u00a0?\s?(pF|nF|µF)/.exec(p.name); return m ? Math.round(m[1] * { pF: 1, nF: 1e3, 'µF': 1e6 }[m[2]] * 100) / 100 : 0; }, numOf = p => /number (\d+)/.exec(p.care)?.[1];
+const CERS = Object.values(P).filter(p => /^cer/.test(p.id)), RESS = Object.values(P).filter(p => /^r\d+$/.test(p.id));
+const closest = (l, f, v) => l.reduce((a, b) => Math.abs(Math.log(f(b) / v)) < Math.abs(Math.log(f(a) / v)) ? b : a);
+// ---- LED and its resistor. The voltages are typical values from makers’ sheets.
+const VF = { ledr: 2, 'orange-led-5-mm': 2, ledy: 2.1, ledg: 2.2, 'blue-led-5-mm': 3.3, 'white-led-5-mm': 3.2 }, LEDCOL = { ledr: 'r', 'orange-led-5-mm': 'o', ledy: 'y', ledg: 'g', 'blue-led-5-mm': 'b', 'white-led-5-mm': 'w' };
+const FEED = { pico: ['Pico signal pin', 3.3, 'pico'], aa: ['Two AA batteries', 3, 'aa'], usb: ['USB power', 5, 'usb'] };
+const OHMS = [0, 10, 47, 100, 150, 220, 330, 470, 680, 1000, 2200, 4700, 10000], LEDMAX = 20, PINMAX = 12;
+const ledMa = (feed, led, ohm) => { const v = FEED[feed][1] - VF[led]; return v <= .05 ? 0 : ohm ? v / ohm * 1000 : Infinity; };
+function ledSays(feed, led, ohm) { // The result, a short title and the reason
+  const [name, v] = FEED[feed], i = ledMa(feed, led, ohm), left = v - VF[led], n = P[led].name.split(',')[0], ma = +i.toPrecision(2) + NB + 'mA', sum = `The LED uses about ${VF[led]}${NB}V. The resistor takes the other ${+left.toFixed(1)}${NB}V. ${+left.toFixed(1)}${NB}V ÷ ${val(ohm, 'Ω')} = ${ma}.`;
+  if (!ohm) return ['stop', 'Nothing limits the current', `The [[current]] can become too high. The LED can burn out${feed == 'pico' ? ', and the Pico can be damaged' : ''}. Do not build this.`];
+  if (left < .3) return ['check', 'Not enough voltage', `A ${n.toLowerCase().replace('led', 'LED')} needs about ${VF[led]}${NB}V. ${name == 'Two AA batteries' ? name + ' give' : name == 'USB power' ? name + ' gives' : 'A ' + name + ' gives'} ${v}${NB}V. The LED stays dark or very weak.`];
+  if (i > LEDMAX) return ['stop', `${ma} is too much`, `${sum} The limit for this type of LED is ${LEDMAX}${NB}mA.`];
+  if (feed == 'pico' && i > PINMAX) return ['check', `${ma} is a lot for a Pico pin`, `${sum} The strongest setting of a Pico pin is ${PINMAX}${NB}mA. Use a larger resistor.`];
+  if (i > 15) return ['check', `${ma} is close to the limit`, `${sum} The limit is ${LEDMAX}${NB}mA. Your LED can differ a little. Use a larger resistor.`];
+  return ['none', i < 1 ? `${ma}, a weak light` : i < 3 ? `${ma}, a soft light` : `${ma}, a clear light`, sum];
+}
+const ledBest = (feed, led) => { const l = OHMS.filter(o => o && free(P['r' + o]) && ledSays(feed, led, o)[0] == 'none'); return l.find(o => ledMa(feed, led, o) <= 6.5) || 0; };
+// ---- Breadboard strips: 0 to 29 upper columns, 30 to 59 lower columns, 60 to 63 long lines, 64 the gap
+const LINES = ['tn', 'tp', 'bp', 'bn'], stripHoles = i => i == 64 ? [] : i >= 60 ? Array.from({ length: 30 }, (_, c) => LINES[i - 60] + (c + 1)) : (i < 30 ? 'jihgf' : 'edcba').split('').map(r => r + (i % 30 + 1));
+const stripBox = i => { if (i == 64) return [4, 25.9, 80, 28.5]; const h = stripHoles(i), a = hole(h[0]), b = hole(h.at(-1)); return [a[0] - 1.25, a[1] - 1.25, b[0] + 1.25, b[1] + 1.25]; };
+const stripName = i => i == 64 ? 'Not joined' : i >= 60 ? (LINES[i - 60][1] == 'n' ? '− line' : '+ line') : 'Column ' + (i % 30 + 1);
+const stripAt = (x, y) => { let n = -1, d = 3; for (let i = 0; i < 65; i++) { const [a, b, c, e] = stripBox(i), q = Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e)); if (q < d) { d = q; n = i; } } return n; };
+const stripSays = i => i == 64 ? ['The middle gap', 'The two halves are not joined here. A chip sits across the gap. Its two rows of legs then stay apart.']
+  : i >= 60 ? [`The ${i < 62 ? 'top' : 'bottom'} ${LINES[i - 60][1] == 'n' ? '− line' : '+ line'}`, `All 30 holes in this line are joined. ${LINES[i - 60][1] == 'n' ? 'Use it for [[ground]].' : 'Use it for power.'} It does nothing until you connect a wire to it.`]
+  : [`Holes ${stripHoles(i)[0]} to ${stripHoles(i)[4]}`, 'These five holes are joined under the board. A wire in one of them connects to all five. Do not put both legs of one part in the same column.'];
+// ---- What the pictures of these pages show
+const BANDX = { 4: [[-2.35, -1.75], [-1.2, -.7], [-.25, .25], [1.55, 2.05]], 5: [[-2.4, -1.85], [-1.3, -.88], [-.5, -.08], [.3, .72], [1.75, 2.25]] };
+const HALO = { r: '#ff2a12', g: '#22e05a', y: '#ffc21a', b: '#2f6bff', w: '#eef4ff', o: '#ff7a14' }, RIG = { led: ['h15', 'h16'], res: ['f11', 'f15'], plus: ['tp11', 'j11'], minus: ['j16', 'tn16'] };
+const rigData = () => { const s = LK.led, i = ledMa(s.feed, s.led, s.ohm); return { c: LEDCOL[s.led], ohm: s.ohm, ma: Math.min(i, 40) }; };
+// ---- The pages. at: which tab is open. opts: key, picture, name, value
+const LK = { bands: [1, 0, 3, 10], code: [1, 0, 4], led: { ohm: 220, led: 'ledr', feed: 'pico' }, strip: 11 };
+const sw = c => `<span class="l"><i class="sw" style="background:${c}"></i></span>`, own = p => `${free(p)} free in drawer ${p.bin}.`, open = p => `<a class="b" href="#part-${p.id}">Open part</a>`, refs = (...k) => k.map(x => `<a class="t" href="${SRC[x][1]}" target="_blank" rel="noopener">${SRC[x][0]}</a>`).join(', ');
+const LOOK = {
+  bands: {
+    name: 'Resistor bands', get goal() { return LK.bands.length == 4 ? 'Hold the gold or silver band on the right.' : 'The wider space goes before the last band, on the right.'; }, ask: 'Colour bands on a resistor', pic: 'r10000', head: 'What is this part?',
+    tabs: () => LK.bands.map((_, i) => 'Band ' + (i + 1)),
+    opts: at => { const n = LK.bands.length, j = bandJob(n, at), l = j == 'dig' ? HUE.slice(0, 10).map((_, i) => i).slice(at ? 0 : 1) : j == 'mul' ? [0, 1, 2, 3, 4, 5, 6, 10, 11] : Object.keys(TOL).map(Number).sort((a, b) => (b > 9) - (a > 9) || a - b); return l.map(c => [c, sw(HUEC[c]), HUE[c], j == 'dig' ? c : j == 'mul' ? zeros(c) : `within ${TOL[c]}${NB}%`]); },
+    now: at => LK.bands[at], set: (at, k) => { LK.bands[at] = +k; }, chips: () => LK.bands.map((c, i) => { const j = bandJob(LK.bands.length, i); return j == 'dig' ? '' + c : j == 'mul' ? MUL[c] : TOL[c] + '%'; }),
+    take: a => { const w = a.split('-').map(t => HUE.findIndex(h => h.toLowerCase() == t)); if (/^\d+$/.test(a)) LK.bands = bandsFor(+a); else if (w.length >= 4 && w.length < 6 && w.every(x => x >= 0)) LK.bands = w; },
+    read() {
+      const v = LK.bands, ohm = bandOhm(v), ok = bandCommon(v), back = ok && bandBack(v), p = closest(RESS, q => +q.id.slice(1), ohm), same = Math.abs(+p.id.slice(1) / ohm - 1) < .001;
+      return `<h2>${ok ? '' : lab('check') + ' '}${val(ohm, 'Ω')}${ok ? `, within ${TOL[v.at(-1)]}${NB}%` : ' is not a common value'}</h2><p>${ok ? `${ohm >= 1e3 && !back ? `That is ${ohm.toLocaleString('en')}${NB}Ω. ` : ''}${same ? `You have it. ${own(p)}` : `You do not have it. The closest is ${val(+p.id.slice(1), 'Ω')}. ${own(p)}`}` : `Turn the resistor around and read it again. ${v.length == 4 ? 'The gold or silver band is on the right.' : 'The wider space is before the last band.'}`}</p>${back ? `<p>From the other end, they mean ${val(back, 'Ω')}. Check the direction.</p>` : ''}${ok ? open(p) : ''}`;
+    },
+  },
+  code: {
+    name: 'Capacitor number', goal: 'Read the number on a small round capacitor.', ask: 'Number on a capacitor', pic: 'cer', head: 'What is this part?',
+    tabs: () => ['Digit 1', 'Digit 2', 'Digit 3'],
+    opts: at => (at == 2 ? [0, 1, 2, 3, 4, 5, 6, -1] : at ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9]).map(d => [d, '', d < 0 ? 'No third digit' : '' + d, at == 2 && d >= 0 ? zeros(d) : '']),
+    now: at => LK.code[at] ?? -1, set: (at, k) => { LK.code[at] = +k < 0 ? null : +k; }, chips: () => LK.code.map((d, i) => d === null ? 'None' : i == 2 ? MUL[d] : '' + d),
+    take: a => { if (/^[1-9]\d[0-6]?$/.test(a)) LK.code = [+a[0], +a[1], a[2] ? +a[2] : null]; },
+    read() {
+      const pf = codePf(LK.code), p = closest(CERS, pfOf, pf), same = Math.abs(pfOf(p) / pf - 1) < .001, also = pf >= 1e5 && pf < 1e6 ? `${+(pf / 1e6).toPrecision(3)}${NB}µF` : pf >= 1e3 && pf < 1e4 ? `${pf.toLocaleString('en')}${NB}pF` : '';
+      return `<h2>${farad(pf)}${also ? `, the same as ${also}` : ''}</h2><p>${same ? `You have it. ${own(p)}` : `You do not have it. The closest is ${farad(pfOf(p))}. ${own(p)}`}</p><p>A letter after the number shows how exact it is: J${NB}5${NB}%, K${NB}10${NB}%, M${NB}20${NB}%.</p>${open(p)}`;
+    },
+  },
+  led: {
+    name: 'Resistor for an LED', goal: 'See what the resistor does. Then choose one that you have.', ask: 'Resistor for an LED', pic: 'ledr', head: 'Which one do I need?',
+    tabs: () => ['Resistor', 'LED', 'Power'],
+    opts: at => { const s = LK.led, best = ledBest(s.feed, s.led); return at == 0 ? OHMS.map(o => { const r = ledSays(s.feed, s.led, o)[0], i = ledMa(s.feed, s.led, o); return [o, o ? pic('r' + o) : '<span class="l"></span>', o ? val(o, 'Ω') : 'No resistor', r == 'none' ? (o == best ? '<b>Good choice</b> ' : '') + +i.toPrecision(2) + NB + 'mA' : lab(r)]; }) : at == 1 ? Object.keys(VF).map(k => [k, pic(k), P[k].name, `about ${VF[k]}${NB}V`]) : Object.entries(FEED).map(([k, f]) => [k, pic(f[2]), f[0], f[1] + NB + 'V']); },
+    now: at => [LK.led.ohm, LK.led.led, LK.led.feed][at], set: (at, k) => { LK.led[['ohm', 'led', 'feed'][at]] = at ? k : +k; },
+    take: a => { if (VF[a]) { LK.led.led = a; LK.led.ohm = ledBest(LK.led.feed, a) || 330; } else if (OHMS.includes(+a)) LK.led.ohm = +a; },
+    read() { const s = LK.led, [r, t, b] = ledSays(s.feed, s.led, s.ohm), p = s.ohm ? P['r' + s.ohm] : null; return `<h2>${lab(r)} ${t}</h2><p>${txt(mark(b))}</p>${r == 'none' ? `<p>${own(p)} <a class="t" href="#part-${p.id}">Open part</a></p>` : ''}<p><small>Typical values. ${refs('led', 'rp')}</small></p>`; },
+  },
+  holes: {
+    name: 'Holes in a breadboard', goal: 'Touch a hole to see which holes it joins.', ask: 'Holes in a breadboard', pic: 'bread', head: 'How does it connect?',
+    tabs: () => ['Joined holes'], opts: () => [[LK.strip < 30 ? LK.strip : 11, '', 'Short column', '5 holes joined'], [60, '', 'Long line, −', '30 holes joined'], [61, '', 'Long line, +', '30 holes joined'], [64, '', 'Middle gap', 'not joined']],
+    now: () => LK.strip >= 60 && LK.strip < 64 ? 'np'.indexOf(LINES[LK.strip - 60][1]) + 60 : LK.strip < 60 ? LK.strip < 30 ? LK.strip : 11 : 64, set: (at, k) => { LK.strip = +k; }, take() {},
+    read() { const [t, b] = stripSays(LK.strip); return `<h2>${t}</h2><p>${txt(b)}</p>`; },
+  },
+};
+// Parts lead to the page that helps with them.
+const lookFor = p => /^r\d+$/.test(p.id) ? ['look-bands-' + p.id.slice(1), 'Read its colour bands'] : numOf(p) ? ['look-code-' + numOf(p), 'Read its number'] : VF[p.id] ? ['look-led-' + p.id, 'Choose its resistor'] : p.id == 'bread' ? ['look-holes', 'See which holes are joined'] : null;
+// ---- Words. Each one shows on the Parking helper: what to keep clear, what it means there, and where to go next.
+const WORD = {
+  'Breadboard': [['bread'], 'Every part of Parking helper sits in it.', ['look-holes', 'type-breadboards']],
+  'Current': [['p1', 'p2', 'sonar', 'g1', 'g2'], 'Here it leaves the Pico through the red wires. It passes through the sensor and returns through the black wires.', ['look-led', 'word-voltage', 'word-ground']],
+  'GPIO pin': [['s1', 's2', 'pico'], 'Parking helper uses three of them. GP17 starts the sensor, GP16 reads the answer, and GP15 turns on the LED.', ['part-pico', 'word-signal']],
+  'Ground': [['g1', 'g2', 'g3', 'g4'], 'Here the four black wires are ground. Connect them first.', ['word-short-circuit', 'word-voltage']],
+  'LED': [['led'], 'Here the red LED shows that the car is close enough. Its long leg is plus.', ['look-led', 'word-polarity', 'type-lights']],
+  'Polarity': [['led'], 'Here the LED works in one direction only. Its long leg is plus and its short leg is minus.', ['word-led', 'part-ely', 'part-diode']],
+  'Resistor': [['r330'], 'Here a 330 Ω resistor protects the LED.', ['look-led', 'look-bands', 'type-resistors']],
+  'Short circuit': [['p1', 'p2', 'g1', 'g2'], 'Here it happens if bare metal on a red wire touches bare metal on a black wire.', ['word-ground', 'word-voltage']],
+  'Signal': [['s1', 's2'], 'Here the blue wire starts the sensor. The yellow wire carries the answer.', ['word-gpio-pin', 'word-voltage-divider']],
+  'Voltage': [['p1', 'p2'], 'Here the red wires carry 5 V from USB to the sensor.', ['word-current', 'word-voltage-divider']],
+  'Voltage divider': [['s2', 's3', 'r1000', 'r2000', 'g5'], 'Here it lowers the 5 V answer of the sensor to about 3.3 V. This is the fix for the Stop.', ['project-parking', 'word-voltage', 'word-resistor'], 1],
+};
+const WSLUG = Object.fromEntries(Object.keys(WORD).map(w => [slug(w), w]));
+// Makes the first use of a known word in a plain text open its meaning.
+const KNOWN = [['voltage divider', 'voltage divider'], ['breadboard', 'breadboard'], ['resistors?', 'resistor'], ['LEDs?', 'LED'], ['ground', 'ground'], ['GND', 'ground']];
+const mark = t => { const done = new Set([...t.matchAll(/\[\[([^\]|]+)/g)].map(m => m[1])); for (const [re, k] of KNOWN) { if (done.has(k)) continue; let hit = false; t = t.split(/(\[\[.*?\]\])/).map(s => s.startsWith('[[') || hit ? s : s.replace(RegExp(`\\b${re}\\b`), m => { hit = true; return `[[${k}|${m}]]`; })).join(''); if (hit) done.add(k); } return t; };
+// ---- Search also knows words, these pages, and what is printed on a part.
+Object.keys(WORD).forEach(w => BOOK.push({ kind: 'word', id: slug(w), name: cut(w), more: [], type: ['word'], say: [] }));
+Object.entries(LOOK).forEach(([id, l]) => BOOK.push({ kind: 'look', id, name: cut(l.ask), more: cut(l.name), type: [], say: cut(l.goal) }));
+function answer(q) { // “brown black orange” and “104”
+  const w = q.toLowerCase().split(/[^a-z0-9]+/).filter(x => x && x != 'and').map(x => ({ gray: 'grey', purple: 'violet' }[x] || x)), h = w.map(x => HUE.findIndex(n => n.toLowerCase() == x));
+  if (h.length >= 3 && h.length <= 5 && h.every(x => x >= 0) && h[0] > 0 && h[0] < 10) { const v = h.length == 3 ? [...h, 10] : h, dig = v.slice(0, -2); if (dig.some(x => x > 9) || !MUL[v.at(-2)] || !TOL[v.at(-1)]) return null; const ohm = bandOhm(v), p = P['r' + ohm]; return { hash: 'look-bands-' + v.map(x => HUE[x].toLowerCase()).join('-'), pic: 'r10000', name: h.map((x, i) => i ? HUE[x].toLowerCase() : HUE[x]).join(', '), val: val(ohm, 'Ω'), part: p }; }
+  const m = /^([1-9]\d[0-6])[jkm]?$/.exec(q.trim().toLowerCase()); if (m) { const pf = codePf([+m[1][0], +m[1][1], +m[1][2]]); return { hash: 'look-code-' + m[1], pic: 'cer', name: m[1] + ' on a capacitor', val: farad(pf), part: CERS.find(p => pfOf(p) == pf) }; }
+  return null;
+}
+
 // Realistic 3D models, in millimetres. x and z are the drawing’s x and y. y is the height.
 // Pins, holes and wire ends come from PINS, hole() and wires(), so flat and 3D cannot disagree.
-const has3 = id => ['sonar', 'pico', 'bread', 'ely', 'ledr', 'ledg', 'ledy'].includes(id) || /^r\d+$/.test(id) || !!P[id]?.m3;
+const has3 = id => ['sonar', 'pico', 'bread', 'ely', 'ledr', 'ledg', 'ledy'].includes(id) || /^r\d+$|^cer/.test(id) || !!P[id]?.m3;
 const from3 = id => !has3(id) ? 'None yet' : id == 'pico' ? 'From the maker’s drawing' : id == 'sonar' ? 'From one maker’s sheet' : 'Typical shape';
 const est3 = id => !has3(id) ? 'Pinbin shows a simple flat drawing. An exact model needs the maker’s size drawing.' : id == 'pico' ? 'Board size and pin positions come from the maker’s drawing. The small parts are estimates.' : id == 'sonar' ? 'Board size, pin order and spacing come from one maker’s sheet. The small parts are estimates.' : /^r\d/.test(id) ? 'A typical shape. The colour bands match the value.' : 'A typical shape, not a measurement of your copy.';
 let M3 = null; const boot3 = () => M3 = (() => {
@@ -882,16 +1014,17 @@ let M3 = null; const boot3 = () => M3 = (() => {
 
   // ---- Small parts
   const lead = (g, pts, m = tin(), r = .27) => tube(g, pts, r, m, .9, 8);
-  function resBody(g, ohm, x, y, z) { // Lies along x, with its middle at x,y,z
-    let e = 0, v = ohm; while (v >= 100) { v /= 10; e++; } if (v < 10) { v *= 10; e--; } const d = String(Math.round(v)).padStart(2, '0'), cs = [BAND[+d[0]], BAND[+d[1]], e < 0 ? '#c9a03c' : BAND[e], '#c9a03c'], bands = [[-2.35, -1.75], [-1.2, -.7], [-.25, .25], [1.55, 2.05]];
-    const rad = u => { const a = Math.abs(u); return a > 3.15 ? .28 : a > 3 ? .8 : a > 2.6 ? 1.12 : a > 1.6 ? 1.14 : a > 1.3 ? 1.02 : .95; }, sm = u => (rad(u - .12) + 2 * rad(u) + rad(u + .12)) / 4, us = []; for (let u = -3.25; u <= 3.2501; u += .05) us.push(u); bands.forEach(b => b.forEach(u => us.push(u - .001, u + .001))); us.sort((a, b) => a - b);
-    const L = new T.LatheGeometry(us.map(u => new T.Vector2(sm(u), u)), 28), col = [], body = new T.Color('#dcc091'), p = L.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getY(i), k = bands.findIndex(b => u > b[0] && u < b[1]), c = k < 0 ? body : new T.Color(cs[k]); col.push(c.r, c.g, c.b); }
-    L.setAttribute('color', new T.Float32BufferAttribute(col, 3)); const a = mesh(g, L, vert(.38), x, y, z); a.rotation.z = -pi / 2; return a;
+  function resBody(g, ohm, x, y, z) { // Lies along x, with its middle at x,y,z. ohm: a value, or a list of bands
+    const v = Array.isArray(ohm) ? ohm : bandsFor(ohm), cs = v.map(c => HUEC[c]), bands = BANDX[v.length];
+    const st = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, sm = u => { const a = Math.abs(u); return Math.max(.28, (.95 + .19 * st(1.15, 1.75, a)) * (a > 2.65 ? Math.sqrt(Math.max(0, 1 - ((a - 2.65) / .6) ** 2)) : 1)); }, us = []; for (let u = -3.25; u <= 3.2501; u += .05) us.push(u); bands.forEach(b => b.forEach(u => us.push(u - .001, u + .001))); us.sort((a, b) => a - b);
+    const L = new T.LatheGeometry(us.map(u => new T.Vector2(sm(u), u)), 28), col = [], body = new T.Color(v.length == 5 ? '#79aecb' : '#dcc091'), p = L.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getY(i), k = bands.findIndex(b => u > b[0] && u < b[1]), c = k < 0 ? body : new T.Color(cs[k]); col.push(c.r, c.g, c.b); }
+    L.setAttribute('color', new T.Float32BufferAttribute(col, 3)); const a = mesh(g, L, vert(.42), x, y, z); a.rotation.z = -pi / 2;
+    v.forEach((c, i) => { if (c < 10) return; const [p, q] = bands[i], r = lathe(g, Array.from({ length: 7 }, (_, k) => { const u = p + (q - p) * k / 6; return [sm(u) + .012, u]; }), std(c == 10 ? '#d9a02c' : '#c3c7ca', .34, 1), x, y, z, 40); r.rotation.z = -pi / 2; }); return a; // Gold and silver are metal paint
   }
   const resistor3 = ohm => { const g = group(); resBody(g, ohm, 0, 0, 0); lead(g, [[-15, 0, 0], [15, 0, 0]]); return { g, low: 1.15, view: [-.3, .8] }; };
   const LEDC = { r: '#c00a06', g: '#07802a', y: '#e0a000', b: '#0d36b8', w: '#e9eef2', o: '#d94e04' };
-  function ledTop(g, c, x, y, z, k = 1) { // 5 mm head. The flat edge is on the short-leg side (+x)
-    const h = group(g, x, y, z); h.scale.setScalar(k); const m = once('led' + c, () => new T.MeshPhysicalMaterial({ color: LEDC[c], roughness: .12, transparent: true, opacity: c == 'w' ? .6 : .88, clearcoat: 1, clearcoatRoughness: .06, emissive: LEDC[c], emissiveIntensity: .1 }));
+  function ledTop(g, c, x, y, z, k = 1, mat = null) { // 5 mm head. The flat edge is on the short-leg side (+x)
+    const h = group(g, x, y, z); h.scale.setScalar(k); const m = mat || once('led' + c, () => new T.MeshPhysicalMaterial({ color: LEDC[c], roughness: .12, transparent: true, opacity: c == 'w' ? .6 : .88, clearcoat: 1, clearcoatRoughness: .06, emissive: LEDC[c], emissiveIntensity: .1 }));
     const sh = new T.Shape(); const a = Math.acos(2.5 / 2.9); sh.absarc(0, 0, 2.9, a, 2 * pi - a); sh.closePath(); const f = mesh(h, plate(sh, 1, { curveSegments: 40 }), m); f.renderOrder = 2;
     const pr = [[2.5, 1], [2.5, 6.1]]; for (let i = 1; i <= 14; i++) { const t = i / 14 * pi / 2; pr.push([2.5 * Math.cos(t), 6.1 + 2.5 * Math.sin(t)]); } const d = lathe(h, pr, m); d.renderOrder = 3;
     bx(h, .25, .4, -.6, 1.5, 3.6, 1.2, tin(), .2, .05); lathe(h, [[0, 4], [.55, 4], [1, 4.8], [.85, 4.8], [.45, 4.25], [0, 4.25]], tin(), .85, 0, 0, 20); bx(h, -1.7, .4, -.35, .7, 3.9, .7, tin(), .1, .05);
@@ -899,6 +1032,40 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const led3 = (c, k = 1) => { const g = group(), u = group(g); ledTop(u, c, 0, 0, 0, k); lead(u, [[-1.27, .6, 0], [-1.27, -25, 0]], tin(), .25); lead(u, [[1.27, .6, 0], [1.27, -22.5, 0]], tin(), .25); u.rotation.x = -pi / 2; return { g, low: 2.9 * k, pins: [[-1.27, 0, 24], [1.27, 0, 21.5]], view: [-.35, .8] }; };
   const dip3 = (n, name) => { const g = group(), l = n / 2 * 2.54 - .5, w = 6.35; bx(g, 0, 0, 0, w, 3.3, l, epoxy(), .12, .25); const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(1.05, 0); s.lineTo(1.2, -5.6); s.lineTo(.95, -5.6); s.lineTo(.8, -.25); s.lineTo(0, -.25); const e = new T.ExtrudeGeometry(s, { depth: .5, bevelEnabled: false }); e.translate(0, 0, -.25); const f = e.clone(); f.rotateY(pi); const z = Array.from({ length: n / 2 }, (_, i) => l / 2 + (i - (n / 2 - 1) / 2) * 2.54); many(g, e, tin(), z.map(q => [w - .1, 1.7, q])); many(g, f, tin(), z.map(q => [.1, 1.7, q])); print(g, w, l, 3.31, k => { k.fillStyle = '#0d0e0f'; k.beginPath(); k.arc(w / 2, 0, 1, 0, 7); k.fill(); k.beginPath(); k.arc(1.1, 1.3, .4, 0, 7); k.fill(); k.translate(w / 2, l / 2); k.rotate(-pi / 2); ink(k, 0, .6, Math.min(1.7, l / name.length * 1.3), name, '#b4b7b9', 400); }, 40); return { g, low: 3.9, view: [-.55, .8] }; };
   const ely3 = (name, d, h) => { const g = group(), u = group(g); const sl = std('#1d2c55', .35), p = [[d / 2 - .5, 0], [d / 2 - .1, .3], [d / 2, .7], [d / 2, 1.5], [d / 2 - .3, 1.9], [d / 2 - .3, 2.1], [d / 2, 2.5], [d / 2, h - .5], [d / 2 - .4, h]]; lathe(u, p, sl); cyl(u, 0, h - .3, 0, d / 2 - .4, .25, alu()); cyl(u, 0, 0, 0, d / 2 - .5, .3, black()); const s = mesh(u, new T.CylinderGeometry(d / 2 + .015, d / 2 + .015, h - 3.1, 24, 1, true, pi / 2 - .45, .9), std('#cdd4e4', .4), 0, 2.6 + (h - 3.1) / 2, 0); s.castShadow = false; lead(u, [[-d / 5, .2, 0], [-d / 5, -16, 0]]); lead(u, [[d / 5, .2, 0], [d / 5, -13.5, 0]]); u.rotation.x = -pi / 2; return { g, low: d / 2, view: [.62, .8] }; };
+
+  // Small ceramic capacitor. The number is on its round face.
+  const dropAll = g => { while (g.children.length) { const o = g.children[0]; g.remove(o); o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) { m.geometry.dispose(); m.material.map?.dispose(); } }); } };
+  function cer3(code) {
+    const g = group(), u = group(g), face = group(u), m = phy('#d98a2c', .38, { clearcoat: .5, clearcoatRoughness: .3 }); mesh(u, new T.SphereGeometry(1, 48, 32), m, 0, 0, 0).scale.set(3.4, 3.4, 1.45);
+    for (const x of [-1.27, 1.27]) { lathe(u, [[.3, -4.4], [.42, -4.1], [.62, -3.4], [.8, -2.6], [.5, -2]], m, x, 0, 0, 20); lead(u, [[x, -3, 0], [x, -14, 0]], tin(), .25); } u.rotation.x = -pi / 2;
+    const set = t => { dropAll(face); const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const k = c.getContext('2d'); k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = '#3d2206'; k.font = "700 250px Arial, 'Liberation Sans', sans-serif"; const n = String(t).length; [...String(t)].forEach((d, i) => k.fillText(d, 512 + (i - (n - 1) / 2) * 178, 264));
+      const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; const a = mesh(face, new T.SphereGeometry(1.004, 48, 24, pi / 2 - .95, 1.9, pi / 2 - .5, 1), new T.MeshStandardMaterial({ map: x, transparent: true, roughness: .9, envMapIntensity: .4 }), 0, 0, 0); a.scale.set(3.4, 3.4, 1.45); a.castShadow = false; };
+    const o = { g, low: 1.45, focus: [-3.5, -1.4, -3.5, 3.5, 1.45, 4.4], view: [-.12, .5] }; o.set = t => { set(t); o.pins = [0, 1, 2].map(i => { const x = (i - (String(t).length - 1) / 2) * 1.12; return [x, 1.45 * Math.sqrt(1 - x * x / 11.6), .9]; }); }; o.set(code); return o;
+  }
+  // One resistor from close by. Its bands change.
+  function bands3(v) {
+    const g = group(), u = group(g), m = { g, low: 1.15, focus: [-3.3, -1.1, -1.1, 3.3, 1.1, 1.1], view: [-.12, .72] }; lead(g, [[-15, 0, 0], [15, 0, 0]]);
+    m.set = c => { dropAll(u); resBody(u, c, 0, 0, 0); m.pins = BANDX[c.length].map(b => [(b[0] + b[1]) / 2, .75, .75]); }; m.set(v); return m;
+  }
+  // An LED and its resistor on a breadboard, with light that follows the current.
+  function ledrig({ c, ohm, ma }) {
+    const g = group(), u = group(g), m = { g, view: [-.42, .98] }, [x, z] = hole(RIG.led[0]), top = TOP + 5; g.add(bread().g); g.add(wire3({ a: RIG.plus[0], b: RIG.plus[1], c: RED }), wire3({ a: RIG.minus[0], b: RIG.minus[1], c: BLACK }));
+    { const p = hole('tn8'), q = hole('e19'); m.focus = [p[0], TOP, p[1] - 1, q[0], top + 8, q[1]]; }
+    const glow = (r, f) => { const k = document.createElement('canvas'); k.width = k.height = 128; const n = k.getContext('2d'), G = n.createRadialGradient(64, 64, 0, 64, 64, 64); f.forEach(([p, a]) => G.addColorStop(p, `rgba(255,255,255,${a})`)); n.fillStyle = G; n.fillRect(0, 0, 128, 128); return new T.CanvasTexture(k); };
+    m.set = d => {
+      dropAll(u); const b = Math.min(1, Math.sqrt(d.ma / 20)), q = group(u), h = HALO[d.c];
+      const mat = new T.MeshPhysicalMaterial({ color: LEDC[d.c], roughness: .12, transparent: true, opacity: d.c == 'w' ? .7 : .9, clearcoat: 1, clearcoatRoughness: .06, emissive: h, emissiveIntensity: .06 + b * 1.7 }); ledTop(q, d.c, x + 1.27, top, z, 1, mat);
+      lead(q, [[x, TOP - 3, z], [x, top + .6, z]], tin(), .25); lead(q, [[x + 2.54, TOP - 3, z], [x + 2.54, top + .6, z]], tin(), .25);
+      if (d.ohm) { const [x1, zz] = hole(RIG.res[0]), [x2] = hole(RIG.res[1]), y = TOP + 1.5; resBody(q, d.ohm, (x1 + x2) / 2, y, zz); lead(q, [[x1, TOP - 3, zz], [x1, y, zz], [x2, y, zz], [x2, TOP - 3, zz]]); } else q.add(wire3({ a: RIG.res[0], b: RIG.res[1], c: RED }));
+      if (b > .02) { // The light on the board, and around the head
+        const p = mesh(q, new T.PlaneGeometry(34, 34), new T.MeshBasicMaterial({ map: glow(1, [[0, .75], [.25, .4], [.6, .1], [1, 0]]), color: h, transparent: true, opacity: b * .8, depthWrite: false, toneMapped: false }), x + 1.27, TOP + .05, z); p.rotation.x = -pi / 2; p.castShadow = p.receiveShadow = false; p.renderOrder = 1;
+        const s = new T.Sprite(new T.SpriteMaterial({ map: glow(1, [[0, .9], [.18, .55], [.45, .16], [1, 0]]), color: h, transparent: true, opacity: b * .85, depthWrite: false, depthTest: false, toneMapped: false })); s.scale.setScalar(12 + b * 14); s.position.set(x + 1.27, top + 5.4, z); s.renderOrder = 9; q.add(s);
+      }
+    };
+    const P2 = k => { const a = hole(k); return [a[0], a[1]]; }, H = (k, y = 1.5) => { const [a, b] = P2(k); return [a, TOP + y, b]; };
+    m.path = [H('tp6', .1), H('tp11', .1), H('tp11', 2.1), H('j11', 2.1), H('j11', .1), H('f11', .1), H('f11', 2.6), H('f15', 2.6), H('f15', .1), H('h15', .1), [x, top + 4.4, z], [x + 2.54, top + 4.4, z], H('h16', .1), H('j16', .1), H('j16', 2.1), H('tn16', 2.1), H('tn16', .1), H('tn21', .1)];
+    m.set({ c, ohm, ma }); return m;
+  }
 
   // ---- The assembled Parking helper
   const LOOSE = [SONAR_AT[0], 4.2, -52]; // The sensor lies on the table behind the board. Its wires reach the same named contacts.
@@ -921,7 +1088,7 @@ let M3 = null; const boot3 = () => M3 = (() => {
     wires(fix).forEach(w => put('wire', w.id, wire3(w))); return { g, it, view: [-.3, .84] };
   }
   const colour = id => /^led([rgybwo])/.exec(id)?.[1];
-  const make = id => id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : P[id]?.m3?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(P[id].m3?.[1] || +id.slice(1)) : P[id]?.m3?.[0] == 'led' || colour(id) ? led3(P[id].m3?.[1] || colour(id), P[id].m3?.[2]) : P[id]?.m3?.[0] == 'dip' ? dip3(...P[id].m3.slice(1)) : P[id]?.m3?.[0] == 'ely' ? ely3(...P[id].m3.slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null;
+  const make = (id, d) => id == 'bands' ? bands3(d) : id == 'code' ? cer3(d) : id == 'ledrig' ? ledrig(d) : id == 'holes' ? { ...bread(), view: [-.1, .5] } : /^cer/.test(id) ? { ...cer3(numOf(P[id])), pins: null } : id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : P[id]?.m3?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(P[id].m3?.[1] || +id.slice(1)) : P[id]?.m3?.[0] == 'led' || colour(id) ? led3(P[id].m3?.[1] || colour(id), P[id].m3?.[2]) : P[id]?.m3?.[0] == 'dip' ? dip3(...P[id].m3.slice(1)) : P[id]?.m3?.[0] == 'ely' ? ely3(...P[id].m3.slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null;
 
   // ---- Viewer: one canvas for every model
   let gl, scene, cam, sun, floor, veil, vs, vc, cur = null, host, svg, done, over, dirty = 0; const store = {}, eye = { a: 0, p: 1, d: 100, at: V(0, 0, 0) };
@@ -949,9 +1116,9 @@ let M3 = null; const boot3 = () => M3 = (() => {
   }
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
   // key: a part id, or 'parking' with fix. lit: ids to keep clear. gone: ids that are not there yet.
-  function show(el, key, { fix, lit, gone = [], pad = [30, 24, 30, 24], over: o } = {}) {
+  function show(el, key, { fix, lit, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
     if (!start()) return false; host = el; over = o; const id = key + (fix ? '+' : ''); if (gl.domElement.parentNode != el) el.prepend(gl.domElement);
-    const c = store[id] ||= (() => { const m = key == 'parking' ? parking(fix) : make(key); m.g.updateMatrixWorld(true); m.box = new T.Box3().setFromObject(m.g); m.pts = []; m.g.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) m.pts.push(V(x, y, z).applyMatrix4(o.matrixWorld)); }); m.max = key == 'parking' ? 1.5 : 2.9; return m; })();
+    const c = store[id] ||= (() => { const m = key == 'parking' ? parking(fix) : make(key, data); m.sig = JSON.stringify(data); m.g.updateMatrixWorld(true); m.box = new T.Box3().setFromObject(m.g); m.pts = []; m.g.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) m.pts.push(V(x, y, z).applyMatrix4(o.matrixWorld)); }); if (m.focus) { m.pts = []; const f = m.focus; for (const x of [f[0], f[3]]) for (const y of [f[1], f[4]]) for (const z of [f[2], f[5]]) m.pts.push(V(x, y, z)); } m.max = key == 'parking' || key == 'ledrig' ? 1.5 : 2.9; return m; })(); if (c.set && c.sig != JSON.stringify(data)) { c.set(data); c.sig = JSON.stringify(data); }
     if (cur != c) { if (cur) scene.remove(cur.g); const old = cur; cur = c; scene.add(c.g); const b = c.box, s = b.getSize(V(0, 0, 0)).length(), m = b.getCenter(V(0, 0, 0)); floor.position.y = b.min.y - .02; sun.position.copy(m).add(V(-.42, 1, -.3).setLength(s * 1.6)); sun.target.position.copy(m); Object.assign(sun.shadow.camera, { left: -s * .62, right: s * .62, top: s * .62, bottom: -s * .62, near: 1, far: s * 4 }); sun.shadow.camera.updateProjectionMatrix(); cam.near = s * .05; cam.far = s * 30; if (old?.it && c.it && old.moved) { c.moved = 1; cam.updateProjectionMatrix(); } else c.moved = 0; c.w = 0; }
     c.pad = pad; c.lit = lit ? 1 : 0; const on = new Set(lit || []); c.it?.forEach(x => { const y = on.has(x.userData.id); x.visible = !gone.includes(x.userData.id); x.traverse(z => y ? z.layers.enable(1) : z.layers.disable(1)); }); draw3(); return true;
   }
@@ -961,9 +1128,10 @@ let M3 = null; const boot3 = () => M3 = (() => {
   function at(x, y) { // What is under this point
     const r = new T.Raycaster(), W = host.clientWidth, H = host.clientHeight; let best = null; for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [6, 6], [-6, -6], [6, -6], [-6, 6]]) { r.setFromCamera(new T.Vector2((x + dx) / W * 2 - 1, 1 - (y + dy) / H * 2), cam); const h = r.intersectObjects(cur.it.filter(o => o.visible), true)[0]; if (!h) continue; let o = h.object; while (o && !o.userData.k) o = o.parent; if (o?.userData.k == 'wire') return o.userData; best ||= o?.userData; } return best;
   }
+  const plane = (x, y, h = TOP) => { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(x / host.clientWidth * 2 - 1, 1 - y / host.clientHeight * 2), cam); const p = r.ray.intersectPlane(new T.Plane(V(0, 1, 0), -h), V(0, 0, 0)); return p && [p.x, p.z]; };
   const point = k => { const e = end(k); return V(e[0], e[1] + (k.startsWith('S.') ? 1.3 : 1.6), e[2] + (k.startsWith('S.') ? 1 : 0)); };
   const near = (x, y, d) => { let n = -1; (cur.pins || []).forEach((p, i) => { const q = px(V(...p)), e = Math.hypot(q[0] - x, q[1] - y); if (e < d) { d = e; n = i; } }); return n; };
-  return { near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render };
+  return { plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
 })();
 
 const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };
@@ -972,8 +1140,12 @@ document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style=
 const ST = { fix: false, sel: null, tab: {}, word: null, mode: '3d', free: false }; let Q = '', at = '', cur = ['project', 'parking'], LH = '';
 const small = () => innerWidth < 900, view = $('#view');
 const TS = Object.fromEntries(TYPES.map(t => [slug(t[0]), t])), hash = () => location.hash.slice(1);
-const route = () => { const [k, ...r] = hash().split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PROJECTS[id] ? [k, id] : null; };
-const isList = h => ['parts', 'projects', 'finished'].includes(h) || h.startsWith('type-') && TS[h.slice(5)] || h.startsWith('drawer-') && DRAWERS.some(d => d[0] == h.slice(7));
+const route = () => { const [k, ...r] = hash().split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PROJECTS[id] ? [k, id] : k == 'look' && LOOK[r[0]] ? [k, r[0], r.slice(1).join('-')] : k == 'word' && WSLUG[id] ? [k, id] : null; };
+const itemOf = (k, id) => k == 'part' ? P[id] : k == 'project' ? PROJECTS[id] : k == 'look' ? LOOK[id] : { name: WSLUG[id], goal: 'Shown on Parking helper' };
+// Pages opened from a part or a step remember the way back. A link can also carry values, such as look-bands-10000.
+const TRAIL = []; let HERE = hash();
+function enter(first) { const h = hash(), r = route(), side = r && /look|word/.test(r[0]); if (!first && HERE != h) { if (TRAIL.at(-1) == h) TRAIL.pop(); else if (side && /^(part|project|look|word)-/.test(HERE)) TRAIL.push(HERE); else TRAIL.length = 0; } if (r?.[2]) { LOOK[r[1]].take(r[2]); ST.tab['look-' + r[1]] = null; try { history.replaceState(null, '', '#look-' + r[1]); } catch { } } HERE = r?.[2] ? 'look-' + r[1] : h; }
+const isList = h => ['parts', 'projects', 'finished', 'lookup'].includes(h) || h.startsWith('type-') && TS[h.slice(5)] || h.startsWith('drawer-') && DRAWERS.some(d => d[0] == h.slice(7));
 const I = { l: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>', r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>', p: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', m: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>' };
 const lab = k => `<span class="s ${k}">${{ stop: 'Stop', check: 'Check this', none: 'No problem found' }[k]}</span>`;
 const txt = t => words(t).replace(/class="word"/g, 'class="w"');
@@ -987,53 +1159,64 @@ const num = n => `<span class="l num">${n}</span>`, stopped = id => id == 'parki
 const srcLine = p => sources(p).length ? sources(p).map(s => `<a class="t" href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>. ${s[2]}.`).join('<br>') : 'No source saved. Treat this as a general note.';
 function warns(kind, id) { // The results that stay in view
   if (kind == 'part') { const p = P[id]; return p.check ? [['check', p.check[0], p.check[1], srcLine(p)]] : p.un ? [['check', 'Not checked yet', p.care, srcLine(p)]] : []; }
-  if (id != 'parking') return [];
+  if (kind != 'project' || id != 'parking') return [];
   return [ST.fix ? ['check', 'Fix is not saved yet', 'Two resistors lower the 5 V Echo signal to about 3.3 V. This is a calculation, not a measurement.', '', '<button class="b k" id="copy">Copy request</button><button class="b" data-fix="">Saved plan</button>'] : ['stop', STOP.title, STOP.body, '', '<button class="b k" data-fix="1">Show the fix</button>']];
 }
 const PART = { led: 'ledr' }; // Names in the wiring that differ from the record
 function read(kind, id) {
-  if (ST.word) return [`<h2>${ST.word}</h2><p>${WORDS[ST.word]}</p>`];
+  if (ST.word) { const on = kind == 'project' && id == 'parking'; return [`<h2>${ST.word}</h2><p>${WORDS[ST.word]}${on ? ' ' + WORD[ST.word][1] : ''}</p>${on ? '' : `<a class="b k" href="#word-${slug(ST.word)}">Show it on a project</a>`}<button class="b" data-unword>Back</button>`]; }
+  if (kind == 'look') return [LOOK[id].read()];
+  if (kind == 'word') return [`<p>${WORDS[WSLUG[id]]}</p><p>${WORD[WSLUG[id]][1]}</p>`];
   const [k, i] = ST.sel || [], p = P[id], part = kind == 'part';
-  if (k == 'top') { const t = warns(kind, id)[i]; return [`<h2>${lab(t[0])} ${t[1]}</h2><p>${txt(t[2])}</p>${t[3] ? `<p><small>${t[3]}</small></p>` : ''}${t[4] || ''}`]; }
+  if (k == 'top') { const t = warns(kind, id)[i]; return [`<h2>${lab(t[0])} ${t[1]}</h2><p>${txt(mark(t[2]))}</p>${t[3] ? `<p><small>${t[3]}</small></p>` : ''}${t[4] || ''}`]; }
   if (k == 'care') return [`<h2>Take care</h2><p>${txt(p.care)}</p><p><small>${srcLine(p)}</small></p>`];
   if (k == 'm3d') return [`<h2>3D model: ${from3(id)[0].toLowerCase() + from3(id).slice(1)}</h2><p>${est3(id)}</p>`];
-  if (k == 'obj') { const o = P[PART[i] || i]; return [`<h2>${o.name}</h2><p>${txt(o.what)}</p><a class="b" href="#part-${o.id}">Open part</a>`]; }
+  if (k == 'obj') { const o = P[PART[i] || i]; return [`<h2>${o.name}</h2><p>${txt(o.what)}</p><a class="b" href="#part-${o.id}">Open part</a>${lookFor(o) && o.id != 'bread' ? `<a class="b" href="#${lookFor(o)[0]}">${lookFor(o)[1]}</a>` : o.id == 'bread' ? '<a class="b" href="#look-holes">See joined holes</a>' : ''}`]; }
   if (k == 'fact') { const f = p.facts[i]; return [`<h2>${f[0]}: ${f[1]}</h2><p><small>${srcLine(p)}</small></p>`, p.facts.length]; }
-  if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}, pin ${n.n}</h2><p>${n.role}. ${txt(n.say)}</p>`, PINS[id].length]; }
-  if (k == 'step') { const s = steps(ST.fix)[i]; return [`<h2>${s[3] ? lab('stop') + ' ' : ''}${+i + 1}. ${s[0]}</h2><p>${s[1]}</p>`, steps(ST.fix).length]; }
-  if (k == 'wire') { const w = wires(ST.fix)[i]; return [`<h2>${w.stop ? lab('stop') + ' ' : ''}${w.t}</h2><p>${w.A[0].toUpperCase() + w.A.slice(1)} to ${w.B}.</p><p>${w.why}</p>`, wires(ST.fix).length]; }
-  if (k == 'chk') { const c = checks(ST.fix)[i]; return [`<h2>${lab(c[0])} ${c[1]}</h2><p>${c[2]}</p>`, checks(ST.fix).length]; }
+  if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}, pin ${n.n}</h2><p>${n.role}. ${txt(mark(n.say))}</p>`, PINS[id].length]; }
+  if (k == 'step') { const s = steps(ST.fix)[i]; return [`<h2>${s[3] ? lab('stop') + ' ' : ''}${+i + 1}. ${s[0]}</h2><p>${txt(mark(s[1]))}</p>`, steps(ST.fix).length]; }
+  if (k == 'wire') { const w = wires(ST.fix)[i]; return [`<h2>${w.stop ? lab('stop') + ' ' : ''}${w.t}</h2><p>${w.A[0].toUpperCase() + w.A.slice(1)} to ${w.B}.</p><p>${txt(mark(w.why))}</p>`, wires(ST.fix).length]; }
+  if (k == 'chk') { const c = checks(ST.fix)[i]; return [`<h2>${lab(c[0])} ${c[1]}</h2><p>${txt(mark(c[2]))}</p>`, checks(ST.fix).length]; }
   return part ? [`<p>${txt(p.what)}</p>`] : [`<p>${PROJECTS[id].saved}</p>`];
 }
-const tabsOf = (kind, id) => kind == 'part' ? ['Details', ...(PINS[id] ? [id.startsWith('led') ? 'Legs' : 'Pins'] : [])] : id == 'parking' ? ['Steps', 'Wires', 'Parts', 'Checks'] : ['Parts'];
+const tabsOf = (kind, id) => kind == 'look' ? LOOK[id].tabs() : kind == 'word' ? ['See also'] : kind == 'part' ? ['Details', ...(PINS[id] ? [id.startsWith('led') ? 'Legs' : 'Pins'] : [])] : id == 'parking' ? ['Steps', 'Wires', 'Parts', 'Checks'] : ['Parts'];
 const needs = pr => { const m = new Map(pr.needs); if (pr.id == 'parking' && ST.fix) pr.fixNeeds.forEach(([k, n]) => m.set(k, n)); return [...m]; };
 function body(kind, id, tab) {
   const p = P[id], li = h => `<li>${h}</li>`;
+  if (kind == 'look') { const at = atOf(), now = LOOK[id].now(at); return `<ul class="${/bands|code/.test(id) ? 'two' : ''}">${LOOK[id].opts(at).map(([k, lead, n, v]) => li(`<button class="r" data-o="${k}" aria-pressed="${k == now}">${lead}<span class="n">${n}</span>${v === '' ? '' : `<span class="v">${v}</span>`}</button>`)).join('')}</ul>`; }
+  if (kind == 'word') return `<ul>${['project-parking', ...WORD[WSLUG[id]][2].filter(h => h != 'project-parking')].map(h => li(anyRow(h)())).join('')}</ul>`;
   if (tab == 'Steps') return `<ul>${steps(ST.fix).map((s, i) => row('step', i, num(i + 1), s[0], s[3] ? lab('stop') : '')).join('')}</ul>`;
   if (tab == 'Wires') return `<ul>${wires(ST.fix).map((w, i) => row('wire', i, `<span class="l num"><i style="background:${w.c}"></i></span>`, w.t, w.stop ? lab('stop') : ends(w))).join('')}</ul>`;
   if (tab == 'Checks') return `<ul>${checks(ST.fix).map((c, i) => row('chk', i, '', c[1], lab(c[0]))).join('')}</ul>`;
   if (tab == 'Parts') return `<ul>${needs(PROJECTS[id]).map(([k, n]) => li(link('part-' + k, pic(k), P[k].name, `${n} from ${P[k].bin}`))).join('')}</ul>`;
   if (tab != 'Details') return `<ul>${PINS[id].map((n, i) => row('pin', i, num(n.n), n.name, n.role)).join('')}</ul>`;
-  return `<p class="p">${txt(p.what)}</p><ul><li class="r"><span class="n">Owned</span><span class="v ct"><button class="sq" data-c="-1" aria-label="One less">${I.m}</button><output>${p.own}</output><button class="sq" data-c="1" aria-label="One more">${I.p}</button></span></li><li class="r"><span class="n">Free</span><span class="v">${free(p)}</span></li>${Object.entries(p.use).map(([k, n]) => li(link('project-' + k, '', `<u>${PROJECTS[k].name}</u>`, `uses ${n}`))).join('')}<li class="r"><label class="n" for="mv">Drawer</label><span class="v"><select id="mv">${DRAWERS.map(d => `<option value="${d[0]}" ${d[0] == p.bin ? 'selected' : ''}>${d[0]} ${d[1]}</option>`).join('')}</select></span></li>${(p.facts || []).map((f, i) => row('fact', i, '', f[0], f[1])).join('')}${p.un ? '' : row('care', 0, '', 'Take care', '')}${row('m3d', 0, '', '3D model', from3(id))}<li class="r"><input class="note" id="note" aria-label="Note" placeholder="Add a note" value="${esc(p.note || '')}" autocomplete="off"></li></ul>`;
+  const lf = lookFor(p); return `<p class="p">${txt(p.what)}</p><ul>${lf ? li(link(lf[0], '', `<u>${lf[1]}</u>`, '')) : ''}<li class="r"><span class="n">Owned</span><span class="v ct"><button class="sq" data-c="-1" aria-label="One less">${I.m}</button><output>${p.own}</output><button class="sq" data-c="1" aria-label="One more">${I.p}</button></span></li><li class="r"><span class="n">Free</span><span class="v">${free(p)}</span></li>${Object.entries(p.use).map(([k, n]) => li(link('project-' + k, '', `<u>${PROJECTS[k].name}</u>`, `uses ${n}`))).join('')}<li class="r"><label class="n" for="mv">Drawer</label><span class="v"><select id="mv">${DRAWERS.map(d => `<option value="${d[0]}" ${d[0] == p.bin ? 'selected' : ''}>${d[0]} ${d[1]}</option>`).join('')}</select></span></li>${(p.facts || []).map((f, i) => row('fact', i, '', f[0], f[1])).join('')}${p.un ? '' : row('care', 0, '', 'Take care', '')}${row('m3d', 0, '', '3D model', from3(id))}<li class="r"><input class="note" id="note" aria-label="Note" placeholder="Add a note" value="${esc(p.note || '')}" autocomplete="off"></li></ul>`;
 }
 const ends = w => (w.a.startsWith('S.') ? w.a.slice(2) : show(w.a)) + ' to ' + show(w.b), show = h => /^[tb][np]/.test(h) ? (h[1] == 'n' ? '−' : '+') + ' line ' + h.slice(2) : h.replace('S.', '');
 // ---- The list. Only the rows in view are drawn.
 const RH = 48, KEEP = {}; let LS = [], drawn = '';
 const byName = (a, b) => (a.kind == b.kind ? a.ord - b.ord : 0) || a.name.localeCompare(b.name, 'en', { numeric: true });
 const partRow = p => () => link('part-' + p.id, pic(p.id), p.name, `${free(p)} free`), projRow = p => () => link('project-' + p.id, '', p.name, stopped(p.id) ? lab('stop') : p.state), head = t => () => `<h3>${t}</h3>`, more = (h, lead, t, n) => () => link(h, lead, t, n);
+const lookRow = id => () => link('look-' + id, pic(LOOK[id].pic), LOOK[id].ask, ''), wordRow = id => () => link('word-' + id, '', WSLUG[id], Q.trim() ? 'Word' : '');
+const anyRow = h => { const [k, ...r] = h.split('-'), i = r.join('-'); return k == 'part' ? () => link(h, pic(i), P[i].name, `${free(P[i])} free`) : k == 'project' ? projRow(PROJECTS[i]) : k == 'look' ? lookRow(i) : k == 'word' ? wordRow(i) : more(h, pic(TS[i][1]), TS[i][0], count(p => p.type == TS[i][0])); };
+const atOf = () => Math.max(0, LOOK[cur[1]].tabs().indexOf(ST.tab[cur.slice(0, 2).join('-')]));
 const count = f => Object.values(P).filter(f).length;
 function rowsFor() {
   const ok = p => !ST.free || free(p) > 0, all = Object.values(P), pr = (...s) => Object.values(PROJECTS).filter(p => s.includes(p.state)).map(projRow);
-  if (Q.trim()) return search(Q).filter(e => e.kind == 'project' ? !ST.free : ok(P[e.id])).map(e => e.kind == 'part' ? partRow(P[e.id]) : projRow(PROJECTS[e.id]));
+  if (Q.trim()) { // What is printed on a part comes first, unless a part has that number in its name
+    const a = ST.free ? null : answer(Q), l = search(Q).filter(e => e.kind == 'part' ? ok(P[e.id]) : !ST.free).filter(e => e.id != a?.part?.id).map(e => e.kind == 'part' ? partRow(P[e.id]) : e.kind == 'project' ? projRow(PROJECTS[e.id]) : e.kind == 'look' ? lookRow(e.id) : wordRow(e.id));
+    if (a) l.splice(/^\d/.test(Q.trim()) && search(Q)[0]?.kind == 'part' ? 1 : 0, 0, () => link(a.hash, pic(a.part?.id || a.pic), a.name, a.val), ...(a.part ? [partRow(a.part)] : [])); return l;
+  }
   if (LH.startsWith('type-')) return all.filter(p => p.type == TS[LH.slice(5)][0] && ok(p)).sort(byName).map(partRow);
   if (LH.startsWith('drawer-')) return all.filter(p => p.bin == LH.slice(7) && ok(p)).sort((a, b) => a.type.localeCompare(b.type) || byName(a, b)).map(partRow);
+  if (LH == 'lookup') { let was = ''; return [...Object.entries(LOOK).flatMap(([id, l]) => { const h = l.head != was ? [head(l.head)] : []; was = l.head; return [...h, lookRow(id)]; }), head('Words'), ...Object.keys(WSLUG).sort().map(wordRow)]; }
   if (LH == 'finished') return [head('Built'), ...pr('Built'), head('Taken apart'), ...pr('Taken apart')];
   if (LH == 'projects') { const f = pr('Built', 'Taken apart').length; return [head('Now'), ...pr('Building'), ...pr('Plan'), head('Ideas'), ...pr('Idea'), head('Finished'), more('finished', '', 'Built and taken apart', f)]; }
   return [head('Type'), ...TYPES.map(t => more('type-' + slug(t[0]), pic(t[1]), t[0], count(p => p.type == t[0]))), head('Drawer'), ...DRAWERS.map(d => more('drawer-' + d[0], `<span class="l"><b>${d[0]}</b></span>`, d[1], count(p => p.bin == d[0])))];
 }
 function list(reset) {
   LS = rowsFor(); drawn = ''; const n = LS.length, sub = LH.startsWith('type-') ? TS[LH.slice(5)][0] : LH.startsWith('drawer-') ? `${LH.slice(7)} ${DRAWERS.find(d => d[0] == LH.slice(7))[1]}` : LH == 'finished' ? 'Finished' : '', fr = `<button class="fr" id="free" aria-pressed="${ST.free}">Free only</button>`;
-  $('#bar').innerHTML = Q.trim() ? `<div class="sub"><h2 role="status">${n} ${n == 1 ? 'result' : 'results'}</h2>${fr}</div>` : sub ? `<div class="sub"><a class="sq" id="up" href="#${LH == 'finished' ? 'projects' : 'parts'}" aria-label="Back">${I.l}</a><h2>${sub}</h2>${LH == 'finished' ? '' : fr}</div>` : `<div class="tabs"><a href="#parts" aria-current="${LH != 'projects'}">Parts</a><a href="#projects" aria-current="${LH == 'projects'}">Projects</a></div>`;
+  $('#bar').innerHTML = Q.trim() ? `<div class="sub"><h2 role="status">${n} ${n == 1 ? 'result' : 'results'}</h2>${fr}</div>` : sub ? `<div class="sub"><a class="sq" id="up" href="#${LH == 'finished' ? 'projects' : 'parts'}" aria-label="Back">${I.l}</a><h2>${sub}</h2>${LH == 'finished' ? '' : fr}</div>` : `<div class="tabs"><a href="#parts" aria-current="${LH == 'parts'}">Parts</a><a href="#projects" aria-current="${LH == 'projects'}">Projects</a><a href="#lookup" aria-current="${LH == 'lookup'}">Look up</a></div>`;
   $('#ls ul').style.height = n ? n * RH + 'px' : 'auto'; if (!n) { $('#ls ul').innerHTML = `<li class="none0" style="position:static;height:auto">${Q.trim() ? `Nothing matches “${esc(Q)}”.` : 'No free parts here.'}</li>`; drawn = 'none'; } if (reset) $('#ls').scrollTop = 0; rowsIn();
 }
 function rowsIn(keep) { // keep: a row that must exist, for the keyboard
@@ -1045,9 +1228,10 @@ $('#ls').addEventListener('scroll', () => { KEEP[LH] = $('#ls').scrollTop; rowsI
 function step(n, d) { for (n += d; LS[n]; n += d) { if (LS[n]().startsWith('<h3')) continue; const el = $('#ls'), y = n * RH; if (y < el.scrollTop) el.scrollTop = y; else if (y + RH > el.scrollTop + el.clientHeight) el.scrollTop = y + RH - el.clientHeight; rowsIn(n); return; } }
 addEventListener('claude:export', e => e.detail.setRows('#list', [...Object.values(P).map(p => ({ Name: p.name, Type: p.type, Model: p.model || '', Drawer: p.bin, Owned: p.own, Free: free(p), Note: p.note || '' })), ...Object.values(PROJECTS).map(p => ({ Name: p.name, Type: 'Project', State: p.state, Goal: p.goal }))]));
 // ---- The viewer. 3D and flat show the same selection.
-const FL = { x: 0, y: 0, k: 1 }, can3 = (kind, id) => kind == 'part' ? has3(id) : id == 'parking', flatOnly = new Set();
+const fixOf = () => cur[0] == 'word' ? !!WORD[WSLUG[cur[1]]][3] : ST.fix;
+const FL = { x: 0, y: 0, k: 1 }, can3 = (kind, id) => kind == 'part' ? has3(id) : kind == 'project' ? id == 'parking' : true, flatOnly = new Set();
 const lit = () => { // What the selection keeps clear, and what is not placed yet
-  const [k, i] = ST.sel || [], S = steps(ST.fix), f = ST.fix; if (k == 'wire') return [[wires(f)[i].id], []]; if (k == 'obj') return [[i], []];
+  const [k, i] = ST.sel || [], f = fixOf(), S = steps(f), w = cur[0] == 'word' ? WSLUG[cur[1]] : ST.word; if (w) { const all = ['bread', 'pico', 'sonar', 'led', 'r330', ...(f ? ['r1000', 'r2000'] : []), ...wires(f).map(x => x.id)], l = WORD[w][0].filter(x => all.includes(x)); return [l.length ? l : null, []]; } if (k == 'wire') return [[wires(f)[i].id], []]; if (k == 'obj') return [[i], []];
   if (k == 'chk') return [[f ? ['s2', 's3', 'r1000', 'r2000', 'sonar', 'pico'] : ['s2', 'sonar', 'pico'], ['sonar'], ['p1', 'p2', 'g1', 'g2', 'g3', 'g4', 'g5'], ['led', 'r330']][i], []];
   if (k != 'step') return [null, []]; const later = new Set(S.slice(+i + 1).flatMap(s => s[2])), now = S.slice(0, +i + 1).flatMap(s => s[2]), on = S[i][2], g = [...later].filter(x => !now.includes(x)); if (!now.some(x => ['g1', 's1', 's2', 'p2'].includes(x))) g.push('sonar'); return [on.length ? on : null, g];
 };
@@ -1061,7 +1245,18 @@ function figure(id) { // The flat part drawing with its pin names. Small views s
     return [on, `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}">${all || on ? `<path d="${line}"/><rect class="bx" x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}"/><text x="${tx[0]}" y="${tx[1]}" text-anchor="${tx[2]}">${p.name}</text>` : ''}${on || bot ? `<circle cx="${x}" cy="${y}" r="${Math.max(4, s * .7)}"/>` : ''}<rect class="hz" x="${hz[0]}" y="${hz[1]}" width="${hz[2]}" height="${hz[3]}"/></g>`]; }).sort((a, b) => a[0] - b[0]).map(p => p[1]).join('');
   $('#flat').innerHTML = `<svg class="art" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P[id].name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(id)}</g>${pins}</svg>`;
 }
-function scene() { const [on, gone] = lit(), w = ST.sel?.[0] == 'wire' ? on[0] : null; $('#flat').innerHTML = `<svg class="art" viewBox="${BOX.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of the Parking helper">${sceneArt(ST.fix, on || [], w, gone).replace(/tabindex="0" role="button"/g, '')}</svg>`; }
+// The flat pictures of the Look up pages
+const spots = (id, sc, x0, y0) => (id == 'bands' ? BANDX[LK.bands.length].map(b => [(b[0] + b[1]) / 2, .75]) : LK.code.map((_, i) => [(i - (LK.code[2] === null ? .5 : 1)) * 1.12, .9])).map(([x, y]) => [x0 + x * sc, y0 + y * sc]);
+function lookFig(id) {
+  const W = view.clientWidth, H = view.clientHeight, x0 = (W - 60) / 2, wrap = (vb, s) => `<svg class="art" viewBox="${vb}" role="img" aria-label="${esc(LOOK[id].ask)}">${s}</svg>`; let s = '';
+  if (id == 'bands') { const k = Math.min((W - 110) / 8, (H - 90) / 2.6), y0 = H / 2 - 24, v = LK.bands; s = `<g transform="translate(${x0} ${y0}) scale(${k})">${L('M-9 0H9', '#a9aeb3', .5)}${R(-3.25, -1.12, 6.5, 2.24, v.length == 5 ? '#79aecb' : '#e6cda0', .8, 'class="ol"')}${BANDX[v.length].map((b, i) => R(b[0], -1.12, b[1] - b[0], 2.24, HUEC[v[i]])).join('')}</g>` + fan(spots(id, k, x0, y0), LOOK.bands.chips(), atOf(), 'spot'); }
+  else if (id == 'code') { const k = Math.min((W - 110) / 7, (H - 90) / 8), y0 = H / 2 - 20; s = `<g transform="translate(${x0} ${y0}) scale(${k})">${L('M-1.27 2V9M1.27 2V9', '#a9aeb3', .5)}${C(0, 0, 3.4, '#e29a3b', 'class="ol"')}${LK.code.map((d, i) => d === null ? '' : T((i - (LK.code[2] === null ? .5 : 1)) * 1.12, .55, 2, d, '#3d2206')).join('')}</g>` + fan(spots(id, k, x0, y0), LOOK.code.chips(), atOf(), 'spot'); }
+  else if (id == 'holes') return $('#flat').innerHTML = wrap('-2 -2 98 58', breadboard() + (([a, b, c, d]) => `<g class="strip"><path d="M${a} ${b}H${c}V${d}H${a}Z"/>${stripHoles(LK.strip).map(h => C(...hole(h), .45, '#fff')).join('')}</g>`)(stripBox(LK.strip)) + Array.from({ length: 65 }, (_, i) => { const [a, b, c, d] = stripBox(i); return `<rect class="tap" data-k="hole" data-i="${i}" x="${a - .2}" y="${b - .2}" width="${c - a + .4}" height="${d - b + .4}"/>`; }).join(''));
+  else { const d = rigData(), [lx, ly] = hole(RIG.led[0]), at = (a, b, c) => { const w = { a, b, c }, p = wirePath(w); return L(p, '#0005', 1.75) + L(p, c, 1.35) + [a, b].map(k => C(...hole(k), .8, '#1d2022')).join(''); }, b = Math.min(1, Math.sqrt(d.ma / 20)), [pc] = Object.values(LEDX).filter(x => x[0] == d.c).map(x => x[1]);
+    return $('#flat').innerHTML = wrap('22 0 38 27', breadboard() + at(...RIG.plus, RED) + at(...RIG.minus, BLACK) + (d.ohm ? resAt(d.ohm, ...RIG.res) : at(...RIG.res, RED)) + L(`M${lx} ${ly}V${ly - 4}M${lx + PITCH} ${ly}V${ly - 4}`, '#a9aeb3', .55) + C(lx + 1.27, ly - 6, 4 + b * 3, HALO[d.c], `opacity="${n2(b * .45)}"`) + `<g transform="translate(${n2(lx - 1.73)} ${n2(ly - 9)})">${ledHead(pc, '#0003')}</g>`); }
+  $('#flat').innerHTML = wrap(`0 0 ${W} ${H}`, s);
+}
+function scene() { const [on, gone] = lit(), w = ST.sel?.[0] == 'wire' ? on[0] : null; $('#flat').innerHTML = `<svg class="art" viewBox="${BOX.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of the Parking helper">${sceneArt(fixOf(), on || [], w, gone).replace(/tabindex="0" role="button"/g, '')}</svg>`; }
 function group(id) { // The parts of a project side by side, at one scale
   const ps = PROJECTS[id].needs.map(n => n[0]), W = view.clientWidth - 92, H = view.clientHeight - 32, g = 7; let best = null;
   for (let w = 40; w < 900; w *= 1.12) { let x = 0, y = 0, rh = 0, mw = 0; const at = ps.map(k => { const [a, b] = ART[k]; if (x && x + a > w) { x = 0; y += rh + g; rh = 0; } const o = [k, x, y]; x += a + g; rh = Math.max(rh, b); mw = Math.max(mw, x - g); return o; }), s = Math.min(W / mw, H / (y + rh)); if (!best || s > best.s) best = { s, at, w: mw, h: y + rh }; }
@@ -1069,16 +1264,28 @@ function group(id) { // The parts of a project side by side, at one scale
 }
 let HOT = []; // Labels on the 3D view that a tap can hit
 const tag = (x, y, t, o = {}) => { const w = t.length * 8.6 + 16, W = view.clientWidth, dir = o.dir ?? 0, bx = Math.max(4, Math.min(W - w - 66, x - w / 2 + dir * (w / 2 + 14))), by = Math.max(4, y - 44); if (o.hit) HOT.push({ ...o.hit, x: bx, y: by, w, h: 28 }); return `<g class="tag ${o.c || ''}"><path d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(by + 28)}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`; };
+// Names below a row of points, each with a line to its point
+function fan(q, names, sel, k, low = 0) {
+  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(62, (W - 66) / n), y = Math.min(H - 36, Math.max(low + 10, ...q.map(p => p[1] + 30))), o = q.map((p, i) => [p, i]).sort((a, b) => a[0][0] - b[0][0]), mid = q.reduce((a, p) => a + p[0], 0) / n, L0 = Math.max(g * n / 2 + 4, Math.min(W - 60 - g * n / 2, mid));
+  return o.map(([p, i], j) => { const w = Math.max(Math.min(54, g - 6), names[i].length * 8.4 + 14), cx = L0 + (j - (n - 1) / 2) * Math.max(g, k == 'pin' ? w + 6 : 0), on = i == sel; HOT.push({ k, i, x: cx - g / 2, y: y - 8, w: g, h: 46 }); return `<g class="pin ${on ? 'on' : ''}" data-k="${k}" data-i="${i}"><path d="M${n2(p[0])} ${n2(p[1])}L${n2(cx)} ${n2(y)}"/><circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="4.5"/><rect class="bx" x="${n2(cx - w / 2)}" y="${n2(y)}" width="${w}" height="30"/><text x="${n2(cx)}" y="${n2(y + 20)}" text-anchor="middle">${names[i]}</text><rect class="hz" x="${n2(cx - g / 2)}" y="${n2(y - 8)}" width="${n2(g)}" height="46"/></g>`; }).join('');
+}
+function lookOver(id, px) {
+  const V = M3.V, dot = p => p.map(n2).slice(0, 2).join(' ');
+  if (id == 'bands' || id == 'code') return fan(M3.pins().map(px).slice(0, LOOK[id].chips().length), LOOK[id].chips(), atOf(), 'spot', id == 'bands' ? Math.max(...M3.cur.pts.map(p => px(p)[1])) : 0);
+  if (id == 'holes') { const [a, b, c, d] = stripBox(LK.strip), t = M3.TOP + .05, q = [[a, b], [c, b], [c, d], [a, d]].map(([x, z]) => px(V(x, t, z))), r = Math.max(1.6, Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) / (LK.strip < 60 ? 6 : 200)); return `<g class="strip"><path d="M${q.map(dot).join('L')}Z"/>${stripHoles(LK.strip).map(h => { const p = px(V(hole(h)[0], t, hole(h)[1])); return `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="${n2(Math.min(r, 5))}"/>`; }).join('')}</g>` + tag((q[0][0] + q[1][0]) / 2, Math.min(q[0][1], q[1][1]), stripName(LK.strip), { dir: 1 }); }
+  const d = rigData(), pts = M3.cur.path.map(p => px(V(...p))), f = FEED[LK.led.feed], a = px(V(hole('tp8')[0], M3.TOP, hole('tp8')[1])), b = px(V(hole('tn20')[0], M3.TOP, hole('tn20')[1])), stop = ledSays(LK.led.feed, LK.led.led, LK.led.ohm)[0] == 'stop', c = M3.cur.path[10], h = px(V(c[0] + 1.27, c[1] + 4, c[2]));
+  return (d.ma ? `<path class="flow" style="animation-duration:${n2(26 / (12 + d.ma * 9))}s" d="M${pts.map(dot).join('L')}"/>`.repeat(2) : '') + tag(a[0], a[1], f[1] + '\u00a0V', { dir: -1 }) + tag(b[0], b[1], 'Ground', { dir: 1 }) + (stop ? tag(h[0], h[1], 'Stop', { c: 'stop', dir: 1 }) : '');
+}
 function over(px) {
   const [kind, id] = cur; HOT = []; let s = ''; const W = view.clientWidth, H = view.clientHeight, sel = ST.sel?.[0] == 'pin' ? +ST.sel[1] : -1;
   if (kind == 'part') {
     const ps = PINS[id] || [], q = (M3.pins() || []).map(px), few = ps.length <= 8; if (!q.length) return $('#over').innerHTML = '';
-    if (few) { const y = Math.min(H - 36, Math.max(...q.map(p => p[1])) + 30), o = q.map((p, i) => [p, i]).sort((a, b) => a[0][0] - b[0][0]), g = 62, mid = q.reduce((a, p) => a + p[0], 0) / q.length, L0 = Math.max(g * q.length / 2 + 4, Math.min(W - 60 - g * q.length / 2, mid));
-      s = o.map(([p, i], n) => { const w = Math.max(54, ps[i].name.length * 8.4 + 14), cx = L0 + (n - (q.length - 1) / 2) * Math.max(g, w + 6), on = i == sel; HOT.push({ k: 'pin', i, x: cx - g / 2, y: y - 8, w: g, h: 46 }); return `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}"><path d="M${n2(p[0])} ${n2(p[1])}L${n2(cx)} ${n2(y)}"/><circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="4.5"/><rect class="bx" x="${n2(cx - w / 2)}" y="${n2(y)}" width="${w}" height="30"/><text x="${n2(cx)}" y="${n2(y + 20)}" text-anchor="middle">${ps[i].name}</text></g>`; }).join(''); }
+    if (few) s = fan(q, ps.map(p => p.name), sel, 'pin');
     else { const V = M3.V, out = ps.map(p => { const v = V(p.x + (p.side == 'l' ? -4 : 4), 2.1, p.y); return px(v); }), step0 = Math.abs(q[1][1] - q[0][1]), dx = (out[0][0] - q[0][0]) / Math.hypot(out[0][0] - q[0][0], out[0][1] - q[0][1]), all = step0 >= 16 && Math.abs(dx) > .6;
       s = ps.map((p, i) => { const on = i == sel; if (!on && !all) return ''; const [x, y] = q[i], ux = out[i][0] - x, uy = out[i][1] - y, l = Math.hypot(ux, uy) || 1, ex = x + ux / l * 30, ey = y + uy / l * 30, w = p.name.length * 8.4 + 14, left = ux < 0, h = on ? 28 : Math.min(24, step0 - 2), bx = Math.max(2, Math.min(W - w - 64, left ? ex - w : ex)); HOT.push({ k: 'pin', i, x: bx, y: ey - h / 2, w, h }); return `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}" ${on ? 'data-top' : ''}><path d="M${n2(x)} ${n2(y)}L${n2(ex)} ${n2(ey)}"/>${on ? `<circle cx="${n2(x)}" cy="${n2(y)}" r="5"/>` : ''}<rect class="bx" x="${n2(bx)}" y="${n2(ey - h / 2)}" width="${w}" height="${h}"/><text x="${n2(bx + w / 2)}" y="${n2(ey + 5)}" text-anchor="middle">${p.name}</text></g>`; }).sort((a, b) => a.includes('data-top') - b.includes('data-top')).join(''); }
-  } else {
-    const [on, gone] = lit(), w = ST.sel?.[0] == 'wire' ? wires(ST.fix)[ST.sel[1]] : null, n = wires(ST.fix).findIndex(x => x.stop), v = M3.mid('s2');
+  } else if (kind == 'look') s = lookOver(id, px);
+  else {
+    const [on, gone] = lit(), w = !ST.word && ST.sel?.[0] == 'wire' ? wires(ST.fix)[ST.sel[1]] : null, n = kind == 'word' ? -1 : wires(ST.fix).findIndex(x => x.stop), v = M3.mid('s2');
     if (w) { const a = px(M3.point(w.a)), b = px(M3.point(w.b)), d = a[0] < b[0] ? -1 : 1, near = Math.abs(a[0] - b[0]) < 130; s = tag(a[0], a[1], show(w.a), { dir: near ? d : 0 }) + tag(b[0], b[1], show(w.b), { dir: near ? -d : 0 }); }
     if (n >= 0 && v && !gone.includes('s2') && (!on || on.includes('s2'))) { const q = px(v); s += tag(q[0], q[1], 'Stop', { c: 'stop', dir: 1, hit: { k: 'wire', i: n } }); }
   }
@@ -1087,9 +1294,13 @@ function over(px) {
 function paintView(fresh) {
   const [kind, id] = cur, can = can3(kind, id), W = view.clientWidth, H = view.clientHeight; if (!W || !H) return;
   if (fresh) Object.assign(FL, { x: 0, y: 0, k: 1 }); let d3 = can && ST.mode == '3d' && !!M3;
-  if (d3) { const [on, gone] = kind == 'part' ? [null, []] : lit(), n = PINS[id]?.length || 0, all = on && on.some(i => ['s1', 's2', 'p2', 'g1'].includes(i)) && ST.sel[0] != 'wire' ? [...on, 'sonar'] : on; d3 = M3.show(view, kind == 'part' ? id : 'parking', { fix: kind == 'project' && ST.fix, lit: all, gone, over, pad: n > 8 ? [small() ? 50 : 70, 10, small() ? 110 : 120, 14] : n ? [16, 14, 74, 72] : kind == 'part' ? [40, 30, 90, 34] : small() ? [8, 10, 66, 8] : [24, 30, 76, 24] }); if (!d3) M3 = null; }
-  view.classList.toggle('d3', d3); $('#mode').hidden = !can || !d3 && !M3 && ST.mode == '3d'; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (d3 ? '3d' : 'flat'))); view.setAttribute('aria-label', `${kind == 'part' ? P[id].name : PROJECTS[id].name}. ${d3 ? '3D model. Arrow keys turn it.' : 'Flat drawing.'} Plus and minus change the size.`);
-  if (!d3) { if (kind == 'part') figure(id); else if (id == 'parking') scene(); else group(id); flatAt(); }
+  if (d3) {
+    const [on, gone] = kind == 'project' || kind == 'word' ? lit() : [null, []], n = kind == 'part' ? PINS[id]?.length || 0 : 0, all = on && on.some(i => ['s1', 's2', 'p2', 'g1'].includes(i)) && ST.sel?.[0] != 'wire' && kind != 'word' && !ST.word ? [...on, 'sonar'] : on;
+    const [key, data, lp] = kind == 'look' ? { bands: ['bands', LK.bands, [24, 20, 76, 76]], code: ['code', LK.code.filter(d => d !== null).join(''), [24, 14, 76, 60]], led: ['ledrig', rigData(), [16, 24, 72, 10]], holes: ['holes', , small() ? [8, 12, 66, 12] : [24, 30, 76, 30]] }[id] : [kind == 'part' ? id : 'parking'];
+    d3 = M3.show(view, key, { data, fix: fixOf() && key == 'parking', lit: all, gone, over, pad: lp || (n > 8 ? [small() ? 50 : 70, 10, small() ? 110 : 120, 14] : n ? [16, 14, 74, 72] : kind == 'part' ? [40, 30, 90, 34] : small() ? [8, 10, 66, 8] : [24, 30, 76, 24]) }); if (!d3) M3 = null;
+  }
+  view.classList.toggle('d3', d3); $('#mode').hidden = !can || !d3 && !M3 && ST.mode == '3d'; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (d3 ? '3d' : 'flat'))); view.setAttribute('aria-label', `${itemOf(kind, id).name}. ${d3 ? '3D model. Arrow keys turn it.' : 'Flat drawing.'} Plus and minus change the size.`);
+  if (!d3) { if (kind == 'part') figure(id); else if (kind == 'look') lookFig(id); else if (kind == 'word' || id == 'parking') scene(); else group(id); flatAt(); }
 }
 const flatAt = () => { const W = view.clientWidth, H = view.clientHeight; FL.k = Math.max(1, Math.min(8, FL.k)); FL.x = Math.max(W * (1 - FL.k), Math.min(0, FL.x)); FL.y = Math.max(H * (1 - FL.k), Math.min(0, FL.y)); const s = $('#flat svg'); if (s) s.style.transform = FL.k == 1 ? '' : `translate(${FL.x}px,${FL.y}px) scale(${FL.k})`; };
 const is3 = () => view.classList.contains('d3');
@@ -1103,19 +1314,19 @@ const panBy = (dx, dy) => { if (is3()) return M3.pan(dx, dy); FL.x += dx; FL.y +
   const up = e => { if (!pt.delete(e.pointerId)) return; if (e.type == 'pointerup' && went < 7 && !many && !pt.size && is3() && e.button == 0) tap(...xy(e)); }; view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
   view.addEventListener('click', e => { if (went >= 7 && !e.target.closest('#tool')) { e.stopPropagation(); e.preventDefault(); } }, true); view.addEventListener('contextmenu', e => { if (!e.target.closest('#tool')) e.preventDefault(); });
   view.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), ...xy(e)); }, { passive: false });
-  const tap = (x, y) => { const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4); if (h) return pick(h.k, h.i); if (cur[0] == 'part') { const q = M3.near(x, y, 24); if (q >= 0) pick('pin', q); return; } const o = M3.at(x, y); if (!o) return; if (o.k == 'wire') pick('wire', wires(ST.fix).findIndex(w => w.id == o.id)); else pick('obj', o.id); };
+  const tap = (x, y) => { const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4); if (h) return pick(h.k, h.i); if (cur[0] == 'part') { const q = M3.near(x, y, 24); if (q >= 0) pick('pin', q); return; } if (cur[0] == 'look') { if (cur[1] == 'holes') { const p = M3.plane(x, y), n = p ? stripAt(...p) : -1; if (n >= 0) pick('hole', n); } else if (M3.pins()) { const q = M3.near(x, y, 40); if (q >= 0) pick('spot', q); } return; } if (cur[0] == 'word') return; const o = M3.at(x, y); if (!o) return; if (o.k == 'wire') pick('wire', wires(ST.fix).findIndex(w => w.id == o.id)); else pick('obj', o.id); };
   view.addEventListener('keydown', e => { if (e.target != view) return; const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (a) { if (is3() && !e.shiftKey) M3.turn(a[0] * 24, a[1] * 24); else panBy(-a[0] * 40, -a[1] * 40); } else if (e.key == '+' || e.key == '=') zoomBy(.8); else if (e.key == '-') zoomBy(1.25); else if (e.key == '0') resetView(); else return; e.preventDefault(); e.stopPropagation(); });
 }
 // ---- Painting
 function paint() {
-  const r = route(), h = hash(), was = LH, item = !!r; if (r) cur = r; if (isList(h)) LH = h; else if (!LH) LH = r?.[0] == 'part' ? 'type-' + slug(P[r[1]].type) : 'projects';
+  const r = route(), h = hash(), was = LH, item = !!r; if (r) cur = r; if (isList(h)) LH = h; else if (!LH) LH = r?.[0] == 'part' ? 'type-' + slug(P[r[1]].type) : /look|word/.test(r?.[0]) ? 'lookup' : 'projects';
   const [kind, id] = cur, now = kind + '-' + id, fresh = now != at || view.dataset.at != now; at = small() && !item ? '' : now; $('#app').classList.toggle('item', item);
   if (fresh) { ST.word = null; ST.sel = warns(kind, id).length ? ['top', 0] : kind == 'part' ? ['care', 0] : null; }
-  const a = document.activeElement, inList = !!a?.closest?.('#ls,#bar'), key = a?.dataset?.k && a.closest('#rows,#hd') ? `${a.matches('.wn') ? '.wn' : '.r'}[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.c ? `[data-c="${a.dataset.c}"]` : a?.dataset?.fix !== undefined ? '[data-fix]' : '';
+  const a = document.activeElement, inList = !!a?.closest?.('#ls,#bar'), key = a?.dataset?.k && a.closest('#rows,#hd') ? `${a.matches('.wn') ? '.wn' : '.r'}[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.c ? `[data-c="${a.dataset.c}"]` : a?.dataset?.fix !== undefined ? '[data-fix]' : a?.dataset?.o !== undefined ? `[data-o="${a.dataset.o}"]` : a?.dataset?.n && a.matches('.sg') ? `[data-n="${a.dataset.n}"].sg` : '';
   if (was != LH) { ST.free = false; if (Q) { $('#find').value = Q = ''; $('#clr').hidden = true; } list(true); $('#ls').scrollTop = KEEP[LH] || 0; rowsIn(); if (was && inList) ($('#ls a') || $('#up'))?.focus({ preventScroll: true }); if (!was) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * RH; rowsIn(); } } } else { LS = rowsFor(); drawn = drawn == 'none' ? drawn : ''; rowsIn(); }
   if (small() && !item) return; view.dataset.at = now;
-  const it = kind == 'part' ? P[id] : PROJECTS[id], tabs = tabsOf(kind, id), tab = tabs.includes(ST.tab[now]) ? ST.tab[now] : tabs[0];
-  $('#hd').innerHTML = `<a class="sq" id="back" href="#${LH}" aria-label="Back to the list">${I.l}</a><div><h1>${it.name}</h1><p>${kind == 'part' ? [it.model, 'Drawer ' + it.bin].filter(Boolean).join(', ') : it.goal}</p></div>${warns(kind, id).map((t, i) => `<button class="wn" data-k="top" data-i="${i}" aria-label="${lab(t[0]).replace(/<[^>]+>/g, '')}: ${t[1]}">${lab(t[0])}</button>`).join('')}`;
+  const it = itemOf(kind, id), back = TRAIL.at(-1), tabs = tabsOf(kind, id), tab = tabs.includes(ST.tab[now]) ? ST.tab[now] : tabs[0];
+  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LH}" aria-label="${back ? 'Back' : 'Back to the list'}">${I.l}</a><div><h1>${it.name}</h1><p>${kind == 'part' ? [it.model, 'Drawer ' + it.bin].filter(Boolean).join(', ') : it.goal}</p></div>${warns(kind, id).map((t, i) => `<button class="wn" data-k="top" data-i="${i}" aria-label="${lab(t[0]).replace(/<[^>]+>/g, '')}: ${t[1]}">${lab(t[0])}</button>`).join('')}${kind == 'look' && id == 'bands' ? `<span class="sgs">${[4, 5].map(n => `<button class="b sg" data-n="${n}" aria-pressed="${LK.bands.length == n}">${n} bands</button>`).join('')}</span>` : ''}`;
   const [html, n] = read(kind, id), i = +ST.sel?.[1]; $('#read').innerHTML = `<div class="tx">${html.replace(/(pin|hole) (\d)/g, '$1\u00a0$2')}</div>${n && !ST.word ? `<nav><button class="sq" data-nav="-1" aria-label="Previous" ${i ? '' : 'disabled'}>${I.l}</button><button class="sq" data-nav="1" aria-label="Next" ${i < n - 1 ? '' : 'disabled'}>${I.r}</button></nav>` : ''}`; $('#read').scrollTop = 0;
   const sy = fresh ? 0 : $('#rows .sc')?.dataset.t == tab ? $('#rows .sc').scrollTop : 0;
   $('#rows').innerHTML = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(kind, id, tab)}</div>`;
@@ -1123,10 +1334,13 @@ function paint() {
   paintView(fresh); if (key && document.activeElement !== a) $(key)?.focus({ preventScroll: true });
 }
 const TAB = { pin: 1, step: 'Steps', wire: 'Wires', chk: 'Checks' };
-const pick = (k, i) => { const [kind, id] = cur, t = TAB[k]; ST.word = null; ST.sel = [k, k == 'obj' ? i : +i]; if (t) ST.tab[kind + '-' + id] = t == 1 ? tabsOf(kind, id)[1] : t; paint(); };
+const choose = (k, stay) => { const id = cur[1], at = atOf(), t = LOOK[id].tabs(); LOOK[id].set(at, k); if (!stay && /bands|code/.test(id) && at < t.length - 1) ST.tab['look-' + id] = t[at + 1]; ST.word = null; paint(); };
+const pick = (k, i) => { if (k == 'hole') { LK.strip = +i; ST.word = null; return paint(); } if (k == 'spot') { ST.tab['look-' + cur[1]] = LOOK[cur[1]].tabs()[i]; return paint(); } const [kind, id] = cur, t = TAB[k]; ST.word = null; ST.sel = [k, k == 'obj' ? i : +i]; if (t) ST.tab[kind + '-' + id] = t == 1 ? tabsOf(kind, id)[1] : t; paint(); };
+let walking = false; // The arrow keys choose a row and stay on the same band
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-k],[data-w],[data-tab],[data-nav],[data-word],[data-fix],[data-c],[data-mode],[data-z],#copy,#clr,#free'); if (!b) return; const d = b.dataset, [kind, id] = cur;
-  if (d.k) pick(d.k, d.i); else if (d.w) pick('wire', wires(ST.fix).findIndex(w => w.id == d.w));
+  const b = e.target.closest('[data-k],[data-w],[data-tab],[data-nav],[data-word],[data-fix],[data-c],[data-mode],[data-z],[data-o],[data-unword],.sg,#copy,#clr,#free'); if (!b) return; const d = b.dataset, [kind, id] = cur;
+  if (d.o !== undefined) choose(d.o, walking); else if (d.unword !== undefined) { ST.word = null; paint(); } else if (b.matches('.sg')) { if (LK.bands.length != +d.n) { LK.bands = bandsFor(bandOhm(LK.bands), +d.n); ST.tab['look-bands'] = null; paint(); } }
+  else if (d.k) pick(d.k, d.i); else if (d.w) pick('wire', wires(ST.fix).findIndex(w => w.id == d.w));
   else if (d.nav) pick(ST.sel[0], +ST.sel[1] + +d.nav); else if (d.mode) { ST.mode = d.mode; paintView(); } else if (d.z) { if (+d.z) zoomBy(+d.z); else resetView(); }
   else if (d.tab) { ST.tab[kind + '-' + id] = d.tab; paint(); } else if (d.word) { ST.word = d.word; paint(); }
   else if (d.fix !== undefined) { ST.fix = !!d.fix; ST.sel = ['top', 0]; paint(); } else if (d.c) changeCount(P[id], +d.c, paint);
@@ -1136,10 +1350,10 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => { const p = P[cur[1]]; if (!p || cur[0] != 'part') return; const f = e.target.id == 'mv' ? 'bin' : e.target.id == 'note' ? 'note' : ''; if (!f) return; const o = p[f]; p[f] = e.target.value.trim(); paint(); toast(f == 'bin' ? `Moved to drawer ${p.bin}.` : 'Note saved.', () => { p[f] = o; paint(); }); });
 $('#find').oninput = e => { if (!Q && e.target.value) ST.free = false; Q = e.target.value; $('#clr').hidden = !Q; list(true); };
 addEventListener('keydown', e => { const t = e.target; if (t.id == 'find') { if (e.key == 'Enter' && Q) $('#ls a')?.click(); if (e.key == 'Escape') $('#clr').click(); if (e.key == 'ArrowDown') { e.preventDefault(); step(-1, 1); } return; } if (/INPUT|SELECT/.test(t.tagName)) return; if (e.key == '/') { e.preventDefault(); if (small() && route()) location.hash = '#' + LH; $('#find').focus(); }
-  if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) { e.preventDefault(); const d = e.key == 'ArrowDown' ? 1 : -1, l = t.closest('#ls li'); if (l) return step(+l.dataset.n, d); const a = $$('a.r,button.r', t.closest('#rows')), n = a[a.indexOf(t) + d]; if (n) { n.focus(); if (n.dataset.k) n.click(); } } });
-addEventListener('hashchange', () => { $('#toast').hidden = true; const from = at; paint(); if (small()) { if (!route()) $(`#ls [href="#${from}"]`)?.focus({ preventScroll: true }); scrollTo(0, 0); } });
+  if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) { e.preventDefault(); const d = e.key == 'ArrowDown' ? 1 : -1, l = t.closest('#ls li'); if (l) return step(+l.dataset.n, d); const a = $$('a.r,button.r', t.closest('#rows')), n = a[a.indexOf(t) + d]; if (n) { n.focus(); walking = true; if (n.dataset.k || n.dataset.o !== undefined) n.click(); walking = false; } } });
+addEventListener('hashchange', () => { $('#toast').hidden = true; const from = at; enter(); paint(); if (small()) { if (!route()) $(`#ls [href="#${from}"]`)?.focus({ preventScroll: true }); scrollTo(0, 0); } });
 let z; addEventListener('resize', () => { clearTimeout(z); z = setTimeout(() => { drawn = drawn == 'none' ? drawn : ''; paint(); }, 80); });
 { const again = () => M3 && is3() && M3.draw(); new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', again); }
-document.fonts?.ready.then(() => { drawn = drawn == 'none' ? drawn : ''; paint(); }); paint();
+document.fonts?.ready.then(() => { drawn = drawn == 'none' ? drawn : ''; paint(); }); enter(true); paint();
 { const s = document.createElement('script'); s.src = 'three.min.js'; s.onload = () => { try { boot3(); paint(); } catch (e) { M3 = null; console.warn(e); } }; document.body.append(s); }
 </script></body></html>
