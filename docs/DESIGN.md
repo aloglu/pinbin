@@ -32,9 +32,14 @@ Rules of the language:
 
 1. One row shows every record: part, pin, wire, step and check. Name on the left, value on the right.
 2. One place explains the selected thing: under the picture. It has a fixed height, so nothing moves. The heading, the text and the buttons each keep one place in it. A wide screen sets the heading on the left, larger text beside it, and the buttons in the top right corner, like the picture's own controls.
-3. One selection style: black and white swap.
-4. The interface has no colour. Colour belongs to parts, wires, the rings around holes, **Stop**, **Check first** and the green **Good** of a test result. **Good** is about one test, never about the whole build. Those labels judge a build, or a choice such as a resistor for an LED. A part on its own never carries one. Its advice shows as **Before you connect it**, with **Not checked yet** in Details. The owner saw the old label, **Check this**, on most sensors and could not tell what it asked.
+3. One selection style: a light blue row with a blue bar at its left edge and a bold name. An open tab has a bold name and a blue line under it. Both differ from a button on purpose.
+4. Each colour has one meaning. **Blue** is for the chosen thing, links and the one main button, which is filled. **Green** is for done, built and **Good**. **Yellow** is for waiting and **Check first**. **Red** is for **Stop**. All other colour belongs to parts, wires and the rings around holes. **Good** is about one test, never about the whole build. Those labels judge a build, or a choice such as a resistor for an LED. A part on its own never carries one. Its advice shows as **Before you connect it**, with **Not checked yet** in Details. The owner saw the old label, **Check this**, on most sensors and could not tell what it asked.
+   - Order in a row: the name is the strongest. Its value is smaller and grey. A state has its own mark and colour. Names of projects are bold. Group headings sit on a grey band.
+   - A test keeps every text at a contrast of 4.5 to 1 or more, in light and dark. The owner uses dark.
 5. The picture of a part is realistic 3D. The interface around it stays flat. Flat drawings serve small list pictures, exact wiring and parts with no model. One tap changes between 3D and flat, and the selection stays.
+   - **Flat shows six sides:** Top, Bottom, Front, Back, Left and Right, in a row under the picture. They are drawn from the 3D model without perspective or shadow, so flat and 3D cannot disagree. The wiring keeps its own drawing for Top, and for Bottom on Kadran. A side with no source says **This side is not drawn in detail yet**: the backs of the Arduino, the XIAO, the round screen and the air sensor.
+   - **Reset** shows everything again: no choice, no dimming, the first view. It keeps the open tab, 3D or Flat, the variant and the marks for done steps. The start button then says **Go on with step …**.
+   - **Back to step …** (or the wire, or the part) appears in the picture after the person moves the view. It returns to the close view of the chosen thing. Reset did this before.
 6. One typeface, Atkinson Hyperlegible Next, because it separates 0 and O, and 1, l and I.
 7. Desktop shows list, picture and rows together. A phone shows the list, then the picture above the rows.
 8. The list on the left goes to a page. The rows on the right only show. A row lights its part in the picture and explains it in the strip, and an **Open** button there goes to its page. No row on the right leaves the page.
@@ -177,6 +182,9 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | A beep test says only what a beep means | Every result has its meaning | The owner read a good result as a failure | Commit `2dad231` |
 | 2026-12-22 | Look up groups help under questions | Headings name a thing | The owner found the questions stupid | Commit `2dad231` |
 | 2026-12-22 | The middle result is called **Check this** | **Check first**, counted as “to check” | The owner found the wording weak. The new one says when to do it: before connecting or adding power | Change the label back |
+| 2026-12-22 | Plain has no colour, and one black and white swap marks tabs, rows and buttons | Blue, green, yellow and red with one meaning each, and three different styles for tabs, rows and buttons ([rules 3 and 4](#plain-approved-22-december-2026)) | The owner found too little colour and hierarchy: “It’s bad design guidelines” | Commit `b6d21e4` |
+| 2026-12-22 | Reset returns to the close view of the chosen part | Reset shows everything again. A separate **Back to …** button does the old job | The owner expected a real reset, and wants to keep the old use too | Commit `b6d21e4` |
+| 2026-12-22 | Flat shows the top only | Flat shows six sides | The owner asked why the back and the sides were missing | Commit `b6d21e4` |
 
 ## MCP-first workflow (approved)
 

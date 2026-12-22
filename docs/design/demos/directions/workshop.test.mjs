@@ -133,3 +133,14 @@ test('timer: nothing lies on a hole that a wire or a leg needs', () => {
   assert.deepEqual(put('p1', { b: 'tp5' }), [['g3', 'tp5', 'p1']], 'the mistake that the owner found'); assert.equal(put('g4', { a: 'j19', b: 'tn23' }).length > 0, true); assert.ok(put('s5', { a: 'g18' }).some(x => x[0] == 'led')); assert.ok(put('g5', { b: 'tn29' }).some(x => x[1] == 'crossing' || x[1] == 'tn29' || x[0] == 'g5'));
   TIMER.wires = () => was().map(w => w.id == 'p1' ? { ...w, b: 'tp5' } : w); try { assert.equal(TIMER.checks()[0][0], 'stop'); } finally { TIMER.wires = was; } assert.notEqual(TIMER.checks()[0][0], 'stop');
 });
+
+test('colours: every text has enough contrast in light and dark', () => { // WCAG 2.2, 1.4.3: at least 4.5 to 1
+  const css = r(new URL('./src/workshop.html', import.meta.url), 'utf8'), pair = k => new RegExp(`--${k}:light-dark\\((#\\w+),(#\\w+)\\)`).exec(css)?.slice(1);
+  const lum = h => { const x = h.length == 4 ? [...h.slice(1)].map(c => c + c) : h.slice(1).match(/../g); const [a, b, c] = x.map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * a + .7152 * b + .0722 * c; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  for (const [a, b] of [['ink', 'bg'], ['ink', 'pick'], ['ink', 'band'], ['sub', 'bg'], ['sub', 'pick'], ['sub', 'band'], ['sub', 'view'], ['act', 'bg'], ['act', 'pick'], ['ok', 'bg'], ['ok', 'pick'], ['ok', 'band']]) for (const i of [0, 1]) assert.ok(ratio(pair(a)[i], pair(b)[i]) >= 4.5, `${a} on ${b}, ${i ? 'dark' : 'light'}: ${ratio(pair(a)[i], pair(b)[i]).toFixed(2)}`);
+  for (const c of pair('fill')) assert.ok(ratio('#fff', c) >= 4.5, 'white on ' + c);
+});
+test('flat sides: a part opens on a real side, and never on one that is not drawn', () => {
+  const S = ['top', 'bottom', 'front', 'back', 'left', 'right']; for (const p of Object.values(P)) for (const k of ['face', 'undrawn']) if (p[k]) assert.ok(S.includes(p[k]) && (p.face || 'top') != p.undrawn, `${p.id} ${k}`);
+});

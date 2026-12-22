@@ -25,7 +25,7 @@ PINS.lcd = [['GND', 'Ground', 'gnd', 'The way back for the electricity, called [
 PINS.ledr = [['Long leg', 'Plus', 'pow', 'Electricity goes in here. Put a [[resistor]] on this side or on the other side. Both work.'], ['Short leg', 'Minus', 'gnd', 'Electricity comes out here. Connect this leg to [[ground]].']].map((p, i) => ({ n: i + 1, name: p[0], role: p[1], g: p[2], say: p[3], x: 1.73 + i * 2.54, y: i ? 14.6 : 17, side: 'b' }));
 
 const TIMER = {
-  id: 'timer', name: 'Knob timer', state: 'Built', goal: 'Choose 1 to 60 minutes with a knob.', saved: 'Press the button to start. When the time is up, a red light flashes and a buzzer sounds. It runs from USB. It needs no battery and no solder.',
+  id: 'timer', name: 'Knob timer', state: 'Built', done: 1, goal: 'Choose 1 to 60 minutes with a knob.', saved: 'Press the button to start. When the time is up, a red light flashes and a buzzer sounds. It runs from USB. It needs no battery and no solder.',
   box: [-93, -58, 182, 116], fam: 'timer', word: 'Breadboard with the Arduino, the screen, the knob, the button, the light and the buzzer',
   needs: [['uno', 1], ['lcd', 1], ['bread', 1], ['ec11', 1], ['btn', 1], ['ledr', 1], ['r220', 1], ['buzz', 1], ['npn', 1], ['r1000', 1], ['mf', 4], ['mm', 7], ['link', 5], ['usbb', 1]],
   base: ['bread', 'uno', 'lcd'], obj: { ledr: ['led'], usbb: ['usb'], mf: ['g2', 's1', 's2', 'p1'], mm: ['g1', 's3', 's4', 's7', 's5', 's6', 'p3'], link: ['g3', 'g4', 'g5', 'g6', 'p4'] },
