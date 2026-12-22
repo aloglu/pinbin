@@ -93,7 +93,7 @@ const checks = fix => [
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so look before you add power.'],
   ['none', 'The LED has a resistor', 'The resistor lets only about 4 mA through the LED. The LED can take 20 mA, so it does not burn out.'],
 ];
-const RESULT = { stop: 'Stop', check: 'Check this', none: 'No problem found' };
+const RESULT = { stop: 'Stop', check: 'Check first', none: 'No problem found' };
 // Steps always follow the safe order. on = wires and parts that the step shows.
 const steps = fix => [
   ['Unplug the USB cable', 'Without power, a wrong wire cannot break anything while you build. Keep the cable unplugged until the last step.', []],

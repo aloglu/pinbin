@@ -20,27 +20,31 @@ This file holds the current direction and the reference material behind it. [Cur
 
 - Records for parts, stock, projects, plans, builds, connections, sources, notes and changes.
 - Direct edits for a count, a location and a quick note. Everything else goes through the agent.
-- Checks for shorts, voltage, polarity, battery and charging paths, and current. Each reports **Stop**, **Check this** or **No problem found**. Show critical facts beside their source. List physical checks to do before power.
+- Checks for shorts, voltage, polarity, battery and charging paths, and current. Each reports **Stop**, **Check first** or **No problem found**. Show critical facts beside their source. List physical checks to do before power.
 
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
 
-### Plain (proposed, 22 December 2026)
+### Plain (approved, 22 December 2026)
 
-[Demo](https://claude.ai/artifact/EeFbvj3Wb4TvoiTqjHPVHe). Not approved. The owner asked for something more utilitarian, with a coherent and consistent design language, and has no examples to share.
+[Demo](https://claude.ai/artifact/EeFbvj3Wb4TvoiTqjHPVHe). The owner chose it: “I most certainly want to build Pinbin on Plain, yes. This is a good design language for us.” The owner had asked for something more utilitarian, with a coherent and consistent design language, and has no examples to share.
 
 Rules of the language:
 
 1. One row shows every record: part, pin, wire, step and check. Name on the left, value on the right.
 2. One place explains the selected thing: under the picture. It has a fixed height, so nothing moves. The heading, the text and the buttons each keep one place in it. A wide screen sets the heading on the left, larger text beside it, and the buttons in the top right corner, like the picture's own controls.
 3. One selection style: black and white swap.
-4. The interface has no colour. Colour belongs to parts, wires, **Stop** and **Check this**. Those labels judge a build, or a choice such as a resistor for an LED. A part on its own never carries one. Its advice shows as **Before you connect it**, with **Not checked yet** in Details. The owner saw **Check this** on most sensors and could not tell what it asked.
+4. The interface has no colour. Colour belongs to parts, wires, **Stop** and **Check first**. Those labels judge a build, or a choice such as a resistor for an LED. A part on its own never carries one. Its advice shows as **Before you connect it**, with **Not checked yet** in Details. The owner saw the old label, **Check this**, on most sensors and could not tell what it asked.
 5. The picture of a part is realistic 3D. The interface around it stays flat. Flat drawings serve small list pictures, exact wiring and parts with no model. One tap changes between 3D and flat, and the selection stays.
 6. One typeface, Atkinson Hyperlegible Next, because it separates 0 and O, and 1, l and I.
 7. Desktop shows list, picture and rows together. A phone shows the list, then the picture above the rows.
+8. The list on the left goes to a page. The rows on the right only show. A row lights its part in the picture and explains it in the strip, and an **Open** button there goes to its page. No row on the right leaves the page.
+9. After Open, the header names the page to go back to, and the list on the left keeps its place. Back restores the tab, the selected row, the scroll position, the previewed fix and the camera. The browser's Back does the same.
+10. A change that can be undone happens at once and offers Undo, also after moving to another page. A change that cannot be undone asks first and says what is lost. The demo has none.
+11. The header of a project counts its results, for example **1 Stop** and **1 to check**. Pressing the count opens the list of checks, worst first. A phone shows only the count of Stops when there is one.
 
 **Trade-off.** Calm and fast, but plain. The models carry all the character, so a part without a model looks weaker.
 
-**Owner's reaction.** "I don't dislike this." This is not approval. The owner asked how it scales and how realistic 3D models fit. Realistic 3D models matter a lot to the owner.
+**Owner's first reaction.** "I don't dislike this." The owner asked how it scales and how realistic 3D models fit. Realistic 3D models matter a lot to the owner.
 
 **Large workshop, built after the owner said "Go".** The demo holds 398 fictional parts and 40 fictional projects.
 
@@ -56,14 +60,14 @@ Rules of the language:
 - The Details row **3D model** says where the shape comes from. Small parts on the boards are estimates.
 - If 3D cannot start, the flat drawing shows.
 
-**Look up (proposed).** The owner asked about tools and a glossary, and invited a different approach. The rebuild’s core list had left both out by mistake. There is no toolbox and no separate glossary section. A beginner does not know which calculator or word to look for, so help starts from the part or the step and ends at a part that the owner has.
+**Look up.** The owner asked about tools and a glossary, and invited a different approach. The rebuild’s core list had left both out by mistake. There is no toolbox and no separate glossary section. A beginner does not know which calculator or word to look for, so help starts from the part or the step and ends at a part that the owner has.
 
 - **Read a part.** Resistor bands (four or five) and the number on a ceramic capacitor. Each answer names the matching part, its free count and its drawer. The page warns when bands are not a common value, or when they also make sense from the other end.
 - **Choose a resistor for an LED.** One page is both the calculator and the explanation. The model lights by the calculated current. The list holds resistors from the workshop, each with its result.
 - **Joined holes.** Touch a breadboard hole to see which holes it joins.
 - **Words.** A tapped word opens its meaning in place and lights its parts on the real project. The demo has 11 words. The 81 entries of the old app are a source to check, not a list to copy.
 - **Search** also accepts colours (“brown black orange”), a printed number (“104”) and words.
-- Look up is the third tab, for browsing the same pages. Parts, steps and words link to them, and Back returns.
+- Look up is the third tab, for browsing the same pages. Parts and words show them in the strip, Open goes there, and Back returns.
 
 Dropped from the [five approved tools](#starter-tools): the general Ohm’s law calculator and the unit converter. The LED page shows the first one at work. Answers show the second unit where it helps. A voltage divider page can follow when a project needs a new one. To reverse, use the starter tool list.
 
@@ -82,7 +86,9 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 
 **3D models from photos (planned, not proven for a new part).** The owner expects this. An agent builds the model in code from the photos, the maker's drawing and measured sizes, and the owner compares it with a photo. A photo shows the look. It does not give the size, the hidden side or the pin functions, so those need a source or stay marked as unknown. Test this with one of the owner's parts in the first real project.
 
-**Open question.** Is Plain, with realistic 3D models and Look up, the direction to build on?
+**Phone view.** The demo can switch to phone size, because the owner reviews both on one computer. Every later demo needs the same switch. Sizes come from the page frame, not the window. The switch is not part of Pinbin.
+
+**Open question.** Which small real project comes first?
 
 ### Rejected visual directions (22 December 2026)
 
@@ -105,12 +111,13 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | Date | Earlier decision | Now | Why | To reverse |
 | --- | --- | --- | --- | --- |
 | 2026-12-22 | The owner approves each design and batch | The agent leads. The owner chooses the visual direction. Pushes, deployment, spending and live records still need permission | Owner's request | Restore the working rules from `30a8600` |
-| 2026-12-22 | [Folio](#folio-identity-approved) is the approved identity | Open. New directions are being explored | It never fully clicked with the owner | Use the [Folio UI Kit](#shared-folio-ui-kit-approved) |
+| 2026-12-22 | [Folio](#folio-identity-approved) is the approved identity | [Plain](#plain-approved-22-december-2026), chosen by the owner | Folio never fully clicked with the owner | Use the [Folio UI Kit](#shared-folio-ui-kit-approved) |
 | 2026-12-22 | [All changes go through the agent](#mcp-first-workflow-approved) | Three direct edits allowed | A small correction should not need a conversation | Remove the direct edits |
 | 2026-12-22 | [Twelve mandatory safety groups](#mandatory-safety-checks) block readiness | A few strong checks with three plain results | Constant blocks teach people to ignore them. Pinbin cannot stop an agent from giving spoken instructions | Use the rule catalogue as the scope |
 | 2026-12-22 | [The full v1 specification](#pinbin-mcp-contract-v1) and [database](#database-design) come first | Reference only. Start with a small core | The design is much larger than the workshop and has not been tested in use | Build from the saved schemas |
 | 2026-12-22 | [Eight milestones](#implementation-roadmap), starting with a fictional part | One small real project first | It tests the main idea, not only the plumbing | Follow the earlier roadmap |
-| 2026-12-22 | [Five separate starter tools](#starter-tools) in a Library | Proposed: help that starts from a part or a step ([Look up](#plain-proposed-22-december-2026)) | A beginner does not know which tool or word to look for | Build the starter tool list |
+| 2026-12-22 | [Five separate starter tools](#starter-tools) in a Library | Help that starts from a part or a step ([Look up](#plain-approved-22-december-2026)) | A beginner does not know which tool or word to look for | Build the starter tool list |
+| 2026-12-22 | The middle result is called **Check this** | **Check first**, counted as “to check” | The owner found the wording weak. The new one says when to do it: before connecting or adding power | Change the label back |
 
 ## MCP-first workflow (approved)
 

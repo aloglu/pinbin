@@ -238,5 +238,6 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const plane = (x, y, h = TOP) => { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(x / host.clientWidth * 2 - 1, 1 - y / host.clientHeight * 2), cam); const p = r.ray.intersectPlane(new T.Plane(V(0, 1, 0), -h), V(0, 0, 0)); return p && [p.x, p.z]; };
   const point = k => { const e = end(k); return V(e[0], e[1] + (k.startsWith('S.') ? 1.3 : 1.6), e[2] + (k.startsWith('S.') ? 1 : 0)); };
   const near = (x, y, d) => { let n = -1; (cur.pins || []).forEach((p, i) => { const q = px(V(...p)), e = Math.hypot(q[0] - x, q[1] - y); if (e < d) { d = e; n = i; } }); return n; };
-  return { plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
+  const save = () => cur?.moved ? { ...eye, at: eye.at.clone() } : null, load = v => { Object.assign(eye, v, { at: v.at.clone() }); cur.moved = 1; cam.updateProjectionMatrix(); draw3(); };
+  return { save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
 })();
