@@ -17,7 +17,7 @@ Object.assign(LOOK, {
     take: a => { if (+a >= 1 && +a <= 1e7) LK.bands = bandsFor(+a, LK.bands.length); },
     read() {
       const v = LK.bands, ohm = bandOhm(v), n = 9 - v.length, p = P['r' + ohm];
-      return `<h2>${val(ohm, 'Ω')}: ${hues(v)}</h2><p>With ${n == 4 ? 'four' : 'five'} bands: ${hues(bandsFor(ohm, n))}. The last band can have another colour. It only says how exact the resistor is.</p><p>Before you use it, set your meter to Ω and touch both legs. It must show about ${val(ohm, 'Ω')}.${sizeUse[ohm] ? ' ' + sizeUse[ohm] : ''}</p>${p ? `<a class="b" href="#part-${p.id}">Open part</a>` : ''}`;
+      return `<h2>${val(ohm, 'Ω')}: ${hues(v)}</h2><p>With ${n == 4 ? 'four' : 'five'} bands: ${hues(bandsFor(ohm, n))}. The last band can differ. It only says how exact the resistor is.</p><p>To be sure, set your meter to Ω and touch both legs. It must show about ${val(ohm, 'Ω')}.</p>${p ? `<a class="b" href="#part-${p.id}">Open part</a>` : ''}`;
     },
   },
   bands: READ, holes: (h => (delete LOOK.holes, h))(LOOK.holes),
