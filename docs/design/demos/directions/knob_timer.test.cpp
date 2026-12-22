@@ -45,7 +45,12 @@ static void leg(int which, int v, int bounce) { int &l = which ? legA : legB; fo
 static void turn(int n, int bounce = 0) { for (int i = 0; i < abs(n); i++) { int a = n > 0; leg(a, 0, bounce); run(.002); leg(!a, 0, bounce); run(.002); leg(a, 1, bounce); run(.002); leg(!a, 1, bounce); run(.004); } run(.02); }
 int main(int n, char **v) {
   if (n > 1 && !strcmp(v[1], "half")) { // the program with PER_CLICK = 2, and a knob that rests at every second change
-    setup(); run(.1); auto half = [](int d) { int v = legA == 1 ? 0 : 1; leg(d > 0, v, 2); run(.002); leg(d < 0, v, 2); run(.004); }; for (int i = 0; i < 5; i++) half(1); run(.02); is("half: five clicks to the right", minutes == 30); for (int i = 0; i < 8; i++) half(-1); run(.02); is("half: eight clicks to the left", minutes == 22); return bad; }
+    setup(); run(.1); auto half = [](int d) { int v = legA == 1 ? 0 : 1; leg(d > 0, v, 2); run(.002); leg(d < 0, v, 2); run(.004); }; for (int i = 0; i < 5; i++) half(1); run(.02); is("half: five clicks to the right", minutes == 30); for (int i = 0; i < 8; i++) half(-1); run(.02); is("half: eight clicks to the left", minutes == 22);
+    for (int i = 0; i < 10; i++) half(1); run(.02); is("half: ten clicks are ten minutes", minutes == 32);
+    down = 1; run(.02); is("starts at once when pressed", state == RUNNING); run(.5); down = 0; run(.1); is("letting go changes nothing", state == RUNNING);
+    down = 1; run(.02); is("pauses at once", state == PAUSED); run(1.1); is("holding it cancels", state == SETTING && minutes == 32); half(1); is("the knob waits while it is down", minutes == 32); down = 0; run(.1); is("letting go after a hold changes nothing", state == SETTING);
+    press(1.3); is("holding from the start screen ends at the start screen", state == SETTING); press(); run(1); is("a short press runs", state == RUNNING); press(); press(); is("pause and go on", state == RUNNING); left = 1; run(.1); is("finished", state == FINISHED); press(); is("press stops it", state == SETTING); return bad; }
+  if (n > 1 && !strcmp(v[1], "stuck")) { down = 1; setup(); run(3); is("a button that is stuck at the start starts nothing", state == SETTING); down = 0; run(.1); is("still nothing when it lets go", state == SETTING); press(); is("then it works", state == RUNNING); return bad; }
   if (n > 1) { address = 0; limit = 5e6; try { setup(); } catch (Stop &) {} is("no screen: the light blinks, the buzzer is quiet", blinks >= 6 && !pins[8]); return bad; }
   address = 0x3F; is("finds the other address", findScreen() && screen == 0x3F); address = 0x27;
   setup(); is("finds 0x27", screen == 0x27); run(.1); is("light behind the screen is on", glass.light);

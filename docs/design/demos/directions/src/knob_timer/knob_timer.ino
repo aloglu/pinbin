@@ -8,7 +8,7 @@ const byte BUZZER = 8;   // to the transistor, through the 1 k resistor
 const byte LIGHT  = 9;   // to the red LED, through the 220 ohm resistor
 const byte BUTTON = A0;  // to ground while you press the button
 
-const int PER_CLICK = 4;               // change this to 2 if the number changes only at every second click
+const int PER_CLICK = 2;               // change this to 4 if the number changes by 2 at every click
 
 const unsigned long BEEP_FOR = 60000;  // the sound stops by itself after one minute
 const unsigned long HOLD_FOR = 1000;   // hold the button down this long to cancel
@@ -78,17 +78,17 @@ int readKnob() {                       // the clicks since the last time
   return n;
 }
 
-// ---- The button. 1 is a short press, 2 is a long one.
+// ---- The button. 1 comes at once when you press, 2 when you have held it for a second.
 byte readButton() {
-  static bool was = false, held = false;
+  static bool was = true, held = true;   // a button that is down at the start does not count
   static unsigned long since = 0;
   bool down = digitalRead(BUTTON) == LOW;
   unsigned long now = millis();
   if (down != was) {
     if (now - since < 30) return 0;  // metal contacts bounce for a moment
     was = down; since = now;
-    if (down) { held = false; return 0; }
-    return held ? 0 : 1;
+    if (down) { held = false; return 1; }
+    return 0;
   }
   if (down && !held && now - since >= HOLD_FOR) { held = true; return 2; }
   return 0;

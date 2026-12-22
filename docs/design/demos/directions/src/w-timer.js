@@ -25,7 +25,7 @@ PINS.lcd = [['GND', 'Ground', 'gnd', 'The way back for the electricity, called [
 PINS.ledr = [['Long leg', 'Plus', 'pow', 'Electricity goes in here. Put a [[resistor]] on this side or on the other side. Both work.'], ['Short leg', 'Minus', 'gnd', 'Electricity comes out here. Connect this leg to [[ground]].']].map((p, i) => ({ n: i + 1, name: p[0], role: p[1], g: p[2], say: p[3], x: 1.73 + i * 2.54, y: i ? 14.6 : 17, side: 'b' }));
 
 const TIMER = {
-  id: 'timer', name: 'Knob timer', state: 'Plan', goal: 'Choose 1 to 60 minutes with a knob.', saved: 'Press the button to start. When the time is up, a red light flashes and a buzzer sounds. It runs from USB. It needs no battery and no solder.',
+  id: 'timer', name: 'Knob timer', state: 'Built', goal: 'Choose 1 to 60 minutes with a knob.', saved: 'Press the button to start. When the time is up, a red light flashes and a buzzer sounds. It runs from USB. It needs no battery and no solder.',
   box: [-93, -58, 182, 116], fam: 'timer', word: 'Breadboard with the Arduino, the screen, the knob, the button, the light and the buzzer',
   needs: [['uno', 1], ['lcd', 1], ['bread', 1], ['ec11', 1], ['btn', 1], ['ledr', 1], ['r220', 1], ['buzz', 1], ['npn', 1], ['r1000', 1], ['mf', 4], ['mm', 7], ['link', 5], ['usbb', 1]],
   base: ['bread', 'uno', 'lcd'], obj: { ledr: ['led'], usbb: ['usb'], mf: ['g2', 's1', 's2', 'p1'], mm: ['g1', 's3', 's4', 's7', 's5', 's6', 'p3'], link: ['g3', 'g4', 'g5', 'g6', 'p4'] },
@@ -82,7 +82,7 @@ TIMER.steps = () => [
     act('Plug in the USB cable', 'Connect the Arduino to your computer. Look at its ON light and at the screen. Do not press the button yet.', ['usb', 'uno', 'lcd'], { res: [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], ['Only ON', 'stop', 'Unplug. See Checks for help.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] }),
     act('Get the Arduino app', 'Install the free Arduino app and open it. In the menu Tools, open Board and choose Arduino Uno. Then open Port and choose the new one.', ['usb', 'uno'], { url: ['https://www.arduino.cc/en/software', 'Get the app'] }),
     act('Send the program', 'Copy the program. In the app, open an empty sketch, delete what is in it, and paste. Then press the arrow at the top left. After a moment it says: Done uploading.', ['usb', 'uno'], { copy: 1 }),
-    act('Read the screen', 'It must say Set, and a number of minutes. If you see only light or only blocks, turn the small screw on the blue box at the back of the screen. Turn it slowly until the letters are clear.', ['lcd'], { lcd: 1 }),
+    act('Read the screen', 'It must say Set, and a number of minutes. The small screw on the blue box at the back of the screen changes how clear the letters are. Turn it slowly.', ['lcd'], { lcd: 1, res: [['Set: 25 min', 'ok', 'The screen works.'], ['Only light', '', 'Turn the small screw in both directions.'], ['Only blocks', '', 'Turn the screw. Then check SDA and SCL.']] }),
     act('Try it for one minute', 'Turn the knob to the left until it says 1 min. Press the button. After one minute the red light must flash. Press the button to stop it. While the time runs, you can also hold the button down for one second to cancel.', ['ec11', 'btn', 'led', 'lcd'], { lcd: 1 }),
   ]],
   ['Add the sound', [
@@ -107,12 +107,13 @@ TIMER.checks = () => [
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', ['g1', 'p3']],
 ];
 TIMER.help = () => [
-  ['The screen stays dark', 'Unplug the USB cable. Push both ends of the red and the black wire of the screen all the way in. No other wire may lie over their holes. Then plug in USB and look at the back of the screen. If the small POWER light is on, check that the black cap next to the word LED is in its place. If it is off, tell your agent.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
+  ['The screen stays dark', 'Unplug the USB cable. The black wire from GND on the screen must end in the − line, and the red wire from VCC in the + line. The names are only on the back of the screen. Push all ends in. Plug in USB. If the small POWER light on the back is on, check the black cap next to LED. If it is off, tell your agent.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
+  ['The knob and the button both do nothing', 'The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the brown wire out of A0. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.', ['btn', 's7', 'g4']],
   ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', ['lcd']],
   ['The red light blinks three times, again and again', 'The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.', ['s1', 's2']],
   ['The number jumps, or turning does nothing', 'Unplug the USB cable. Push the knob down firmly. Check the wires at j4, j5 and j6.', ['ec11', 'g3', 's3', 's4']],
   ['The knob works backwards', 'Unplug the USB cable. Then swap the green wire and the white wire at the Arduino, in 2 and 3.', ['s3', 's4']],
-  ['The number changes only at every second click', 'Some knobs work this way. Find PER_CLICK = 4 in the program and change the 4 to 2. Then send the program again.', ['ec11']],
+  ['The number changes by 2 at every click', 'Some knobs work this way. Find PER_CLICK = 2 in the program and change the 2 to 4. Then send the program again.', ['ec11']],
   ['Pressing the button does nothing', 'Unplug the USB cable. Push the button down until it sits flat. Check the wires at a10 and j12.', ['btn', 's7', 'g4']],
   ['The red light never comes on', 'Unplug the USB cable. The LED is probably the wrong way around, so turn it. The long leg goes into h18.', ['led', 'r220', 's5', 'g5']],
   ['The sound is weak or missing', 'Unplug the USB cable. Turn the transistor half a turn. If that does not help, check that the plus leg of the buzzer is in a24.', ['buzz', 'npn', 'p4', 'g6']],

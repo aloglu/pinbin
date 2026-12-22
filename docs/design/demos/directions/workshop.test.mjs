@@ -118,7 +118,7 @@ test('every test says what each result means', () => each((pr, v) => {
   for (const s of steps(pr)) {
     if (/\bmeter\b|beep test/i.test(s.b) || /^Test |beep test/i.test(s.t)) assert.ok(s.res, `${v} ${s.t}: no results`); if (!s.res) continue; const n = s.res.map(x => x[0]), t = v + ' ' + s.t;
     assert.ok(n.length > 2 && n.length < 5 && new Set(n).size == n.length, t); for (const [a, k, x] of s.res) { assert.ok(['ok', 'stop', ''].includes(k), t); assert.ok(a.length <= 17 && x.length <= 62, `${t}: ${a} ${x.length}`); } assert.ok(s.res.some(x => x[1] == 'ok'), t + ': no good result'); assert.ok(s.res.some(x => x[1] != 'ok'), t); assert.ok(s.b.length <= 215, `${t}: ${s.b.length}`);
-    if (!/DC volts|USB/.test(s.b + s.t)) { assert.ok(n.includes('No beep') && n.includes('Keeps beeping'), t); assert.ok(!n.includes('One short beep') || n[1] == 'One short beep', t); }
+    if (!/DC volts|USB|^It must say Set/.test(s.b + s.t)) { assert.ok(n.includes('No beep') && n.includes('Keeps beeping'), t); assert.ok(!n.includes('One short beep') || n[1] == 'One short beep', t); }
   }
   for (const s of steps(pr).filter(s => s.res && /from \+ to|^Beep test again|^(3\.3|5).V and ground|^Battery plus/.test(s.t))) { const k = Object.fromEntries(s.res.map(x => [x[0], x[1]])); assert.deepEqual([k['No beep'], k['Keeps beeping'], k['On and off']], ['ok', 'stop', 'stop'], s.t); }
 }));
