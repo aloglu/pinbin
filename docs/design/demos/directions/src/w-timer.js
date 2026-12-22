@@ -51,6 +51,10 @@ const TIMER = {
     { id: 'p3', a: 'U.5V', b: 'tp2', c: RED, t: 'Arduino power', A: '5V on the Arduino, next to 3.3V', B: 'the + line at the back', la: '5V', why: 'It brings 5 V to the whole + line. Use the socket with 5V, not the one with 5V and a dot.', k: 'mm' },
   ],
 };
+// Where the parts sit: the hole of the first leg as column and row, quarter turns, and the holes between the legs of a resistor.
+TIMER.at = { ec11: { x: 5, y: 6, turn: 0, span: 0 }, btn: { x: 10, y: 7, turn: 0, span: 0 }, led: { x: 18, y: 5, turn: 0, span: 0 }, r220: { x: 14, y: 7, turn: 0, span: 4 }, buzz: { x: 24, y: 14, turn: 0, span: 0 }, npn: { x: 28, y: 11, turn: 0, span: 0 }, r1000: { x: 28, y: 6, turn: 1, span: 4 } };
+// The four wires of the screen leave to the left, side by side. The upper ones make the wider loop, so they lie inside each other. Seen from above.
+TIMER.loop = (a, b) => { const y0 = LCD.at[1] + LCD.pinY(0), s = a[0] - 7.1, R = 14 - (a[1] - y0), bend = q => [s - 4 + R * Math.cos(q * Math.PI), y0 + 14 - R * Math.sin(q * Math.PI)]; return b[0] > s ? [[s + .5, a[1]], bend(.5), bend(.75), bend(1), bend(1.25), [b[0], b[1] - 4], b] : [[s + .5, a[1]], [s - 4, a[1]], [b[0] + 8, a[1] + 6 + (R - 6.4) * .8], [b[0], b[1] - 6], b]; };
 { const plan = TIMER.wires; TIMER.wires = () => asBuilt('timer', plan()); }
 const ofA = w => w.A + (w.A.includes(',') ? ',' : ''), act = (t, b, on = [], o = {}) => ({ t, b, on, ...o }), wireStep = (id, more = '') => { const w = TIMER.wires().find(w => w.id == id); return act(`${w.t}`, `Connect ${ofA(w)} to ${w.B}. ${more || w.why}`, [id], { wire: id, c: w.c, why: more || w.why }); };
 // What a test can show, and what each result means. The order is always the same: silence, one short beep, a long beep, on and off.
