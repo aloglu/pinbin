@@ -1,11 +1,10 @@
 // node --test plan.test.mjs — the route planner: it must find each kind of mistake, and its own layout must have none.
-import { readFileSync as r, existsSync } from 'node:fs';
+import { readFileSync as r, existsSync } from 'node:fs'; import { code, project, PAGE } from './load.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const src = ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-route.js', 'w-need.js', 'w-plan.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n').replace('/*PROGRAM*/', '""');
-globalThis.ST = { v: {}, side: 0 }; const { TIMER, planner, clashes } = new Function('document', 'window', src + ';return {TIMER,planner,clashes}')({ addEventListener() {} }, {});
+globalThis.ST = { v: {}, side: 0 }; const codeOf = code([...PAGE.slice(0, PAGE.indexOf('w-kadran.js')), 'w-plan.js']), { PLAN, planner, clashes, needOf, make, electric, legsAt } = new Function('document', 'window', codeOf + ';return {PLAN,planner,clashes,needOf,make,electric,legsAt}')({ addEventListener() {} }, {}), TIMER = PLAN.timer;
 const NET = { g1: 'GND', g2: 'GND', g3: 'GND', g4: 'GND', g5: 'GND', g6: 'GND', s1: 'SDA', s2: 'SCL', s3: 'KNOB_1', s4: 'KNOB_2', s7: 'BUTTON', s5: 'LIGHT', s6: 'BUZZER', p1: '5V', p3: '5V', p4: '5V' };
-const need = TIMER.need(), P = planner(need), built = () => ({ place: structuredClone(TIMER.at), wires: TIMER.wires().map(w => ({ slot: w.id, net: NET[w.id], a: w.a, b: w.b, k: w.k, st: +/g6|s6|p4/.test(w.id) })) });
+const need = TIMER.need, P = planner(need), built = () => ({ place: structuredClone(TIMER.plan.place), wires: TIMER.wires().map(w => ({ slot: w.id, net: NET[w.id], a: w.a, b: w.b, k: w.k, st: +/g6|s6|p4/.test(w.id) })) });
 const wire = (id, o) => { const L = built(); Object.assign(L.wires.find(w => w.slot == id), o); return P.judge(L); }, part = (id, o) => { const L = built(); Object.assign(L.place[id], o); return P.judge(L); }, kinds = J => J.bad.map(b => b[0]);
 
 test('the layout on the desk has no mistake, and both checks agree', () => { assert.deepEqual(P.judge(built()).bad, []); assert.deepEqual(clashes(TIMER), []); });
@@ -32,7 +31,56 @@ test('the saved plan is right', { skip: !existsSync(file) }, () => {
   // Follow the electricity with other code than the planner: strips, wires and legs, from each pin to each leg.
   const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]), join = (a, b) => { up[f(a)] = f(b); }, rows = 'jihgf__edcba', strip = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1);
   for (const w of L.wires) join(strip(w.a), strip(w.b)); for (const k of ['U.GND2', 'U.GND3']) join('U.GND', k); join('U.SDA', 'U.A4'); join('U.SCL', 'U.A5');
-  const leg = (id, n) => { const p = L.place[id], [, x, y] = need.parts[id].legs(p.span).find(l => l[0] == n), t = [[x, y], [-y, x], [-x, -y], [y, -x]][p.turn]; return f(strip(rows[p.y + t[1] - 3] + (p.x + t[0]))); }, pin = L.pin;
+  const leg = (id, n) => { const p = L.place[id], [, x, y] = need.parts[id].legs.map(l => l.map(v => v === 'n' ? p.span : v)).find(l => l[0] == n), t = [[x, y], [-y, x], [-x, -y], [y, -x]][p.turn]; return f(strip(rows[p.y + t[1] - 3] + (p.x + t[0]))); }, pin = L.pin;
   const nets = [[f('U.GND'), f('L.GND'), leg('ec11', 'C'), leg('btn', 'q'), leg('led', 'minus'), leg('npn', 'E')], [f('U.5V'), f('L.VCC'), leg('buzz', 'plus')], [f('U.SDA'), f('L.SDA')], [f('U.SCL'), f('L.SCL')], [f(pin.KNOB_1), leg('ec11', 'B')], [f(pin.KNOB_2), leg('ec11', 'A')], [f(pin.BUTTON), leg('btn', 'r')], [f(pin.LIGHT), leg('r220', '1')], [leg('r220', '2'), leg('led', 'plus')], [f(pin.BUZZER), leg('r1000', '1')], [leg('r1000', '2'), leg('npn', 'B')], [leg('npn', 'C'), leg('buzz', 'minus')], ...[['ec11', 's1'], ['ec11', 's2'], ['btn', 'p'], ['btn', 's']].map(l => [leg(...l)])];
   nets.forEach((n, i) => assert.equal(new Set(n).size, 1, 'connection ' + i)); assert.equal(new Set(nets.map(n => n[0])).size, nets.length, 'no two connections touch'); assert.deepEqual([pin.KNOB_1, pin.KNOB_2].sort(), ['U.2', 'U.3']);
+});
+
+// ---- Any project: the same code must build it from data alone
+const copy = structuredClone, night = project('night'), timer = project('timer'), stops = pr => pr.checks().filter(c => c[0] == 'stop').map(c => c[1]), flat = pr => pr.steps().flatMap(g => g[1]);
+const broken = (p, f) => { const q = { data: copy(p.data), plan: copy(p.plan), code: p.code }; f(q); return make(q.data, q.plan, q.code); };
+test('the general files name no project and hold no place of one', () => {
+  for (const f of ['w-fit.js', 'w-make.js', 'w-flat.js', 'w-plan.js', 'w-route.js', 'w-boards.js', 'w-models.js']) { const t = r(new URL('./src/' + f, import.meta.url), 'utf8'); assert.doesNotMatch(t, /TIMER|KADRAN\b|PLAN\.\w+|[Kk]nob timer|[Nn]ight light|'timer'|'night'|KNOB_1|SENSOR\b/, f); }
+  const page = r(new URL('./src/workshop.html', import.meta.url), 'utf8'); assert.doesNotMatch(page, /id == 'timer'|id != 'timer'|id == 'night'/);
+});
+test('the projects that work have no Stop', () => { for (const p of Object.values(PLAN)) { assert.deepEqual(stops(p), [], p.id); assert.ok(p.checks().some(c => c[1] == 'Plus and minus do not touch')); } });
+test('the numbers for the electricity are right', () => { // Ohm's law, with the values from the makers' sheets
+  const say = (p, t) => p.checks().find(c => c[1] == t)?.[2]; assert.match(say(PLAN.timer, 'The LED has a resistor'), /220.Ω, about 14 mA .* 20 mA/); assert.match(say(PLAN.timer, 'The buzzer does not load the pin'), /about 4 mA/); assert.match(say(PLAN.night, 'The LED has a resistor'), /about 13 mA/); assert.match(say(PLAN.night, 'Almost nothing goes through the light sensor'), /0\.5 mA/);
+});
+test('a dangerous project gets a Stop, whoever wrote it', () => {
+  const has = (p, f, re) => { const s = stops(broken(p, f)); assert.ok(s.some(t => re.test(t)), `${re}: ${s}`); assert.ok(!broken(p, f).checks().some(c => c[1] == 'Plus and minus do not touch'), 'no comfort next to a Stop'); };
+  has(night, q => { q.data.with.led.legs.plus = 'LIGHT'; }, /The LED has no resistor/); has(night, q => { q.data.with.r220.legs[2] = 'LIGHT'; q.data.with.led.legs.plus = 'LIGHT'; }, /The LED has no resistor/);
+  has(night, q => { q.data.with.led.legs = { plus: '5V', minus: 'GND' }; }, /The LED has no resistor/); has(night, q => { q.data.with.btn.legs = { q: 'GND', r: '5V' }; }, /Plus can touch minus/);
+  has(night, q => { q.data.with.ldr.legs[2] = 'GND'; }, /Plus can touch minus/); assert.throws(() => broken(night, q => { q.data.with.r10k.part = 'bread'; }), /does not say where its legs are/); has(night, q => { delete q.data.with.led.legs.minus; }, /LED has a leg without a wire/);
+  has(timer, q => { q.data.with.buzz.legs = { plus: 'BUZZER', minus: 'GND' }; }, /The buzzer needs more than a pin can give/); has(timer, q => { q.data.with.npn.legs.B = 'BUZZER'; }, /The transistor has no resistor/);
+  has(night, q => { q.code = q.code.replace('pinMode(BUTTON, INPUT_PULLUP)', 'pinMode(BUTTON, INPUT)'); }, /Pin 4 has nothing to rest on/); has(night, q => { q.code = q.code.replace(/\bBUTTON\b/g, 'KEY'); }, /goes nowhere/);
+  has(night, q => { q.code = q.code.replace('pinMode(BUTTON, INPUT_PULLUP)', 'pinMode(BUTTON, OUTPUT)'); }, /Plus can touch minus/); // An output that a switch connects to ground
+});
+test('a layout that does not match the connections gets a Stop', () => {
+  const W = (q, s) => q.plan.wires.find(w => w.slot == s), one = (p, f, re) => { const s = stops(broken(p, f)); assert.ok(s.some(t => re.test(t)), `${re}: ${s}`); };
+  one(night, q => { W(q, 'led.minus').b = 'bp28'; }, /missing wire|connections touch/); one(night, q => { W(q, 'ldr.1').b = 'tn10'; }, /missing wire/); one(night, q => { W(q, 'BUTTON').b = 'U.5'; }, /missing wire/);
+  one(timer, q => { [W(q, 'L.GND').a, W(q, 'L.VCC').a] = ['L.VCC', 'L.GND']; }, /connections touch/); one(night, q => { q.plan.wires = q.plan.wires.filter(w => w.slot != 'in bn'); q.plan.order = q.plan.wires.map(w => w.slot); }, /missing wire/);
+  one(night, q => { q.plan.place.led.x = 21; q.plan.place.led.y = 6; }, /in the way of|connections touch/);
+});
+test('the words for a hole are true', () => { // Check each “behind the left leg” with other code than the generator
+  const L = JSON.parse(r(new URL('./src/plan-timer.json', import.meta.url), 'utf8')), all = [PLAN.timer, PLAN.night, make(timer.data, L, timer.code)], rows = 'jihgfedcba'; let n = 0;
+  for (const p of all) for (const w of p.wires()) for (const [k, t] of [[w.a, w.A], [w.b, w.B]]) {
+    if (/^[tb][np]/.test(k)) { assert.equal(t, `the ${k[1] == 'n' ? '−' : '+'} line at the ${k[0] == 't' ? 'back' : 'front'}`); continue; } if (k[1] == '.') { assert.ok(t.startsWith(k.slice(2).replace(/^GND\d$/, 'GND') + ' on the ')); continue; }
+    const m = /^hole (\w+), (behind|in front of) (?:the (.+? leg) of )?(.+)$/.exec(t); assert.ok(m, t); assert.equal(m[1], k); const o = Object.values(p.cast).find(o => o.me == m[4]), legs = Object.entries(p.LEG).filter(([l]) => l.startsWith(o.id + '.')), same = legs.filter(([, h]) => h.slice(1) == k.slice(1) && (h[0] <= 'e') == (k[0] <= 'e')); assert.equal(same.length, 1, t);
+    assert.equal(rows.indexOf(k[0]) < rows.indexOf(same[0][1][0]), m[2] == 'behind', t); if (/left|middle|right/.test(m[3])) { const x = legs.filter(([, h]) => h[0] == same[0][1][0]).map(([, h]) => +h.slice(1)).sort((a, b) => a - b), at = x.indexOf(+k.slice(1)); assert.equal(m[3], (x.length == 2 ? ['left', 'right'] : ['left', 'middle', 'right'])[at] + ' leg', t); } n++;
+  }
+  assert.ok(n > 25); const t = flat(all[2]).find(s => s.t == 'Transistor'); assert.match(t.b, /flat side towards you/); assert.match(flat(all[2]).find(s => s.t == 'Knob').b, /to the back, into g27, g28 and g29/); assert.deepEqual(stops(all[2]), []);
+});
+test('the program gets the pins of the layout', () => {
+  const L = JSON.parse(r(new URL('./src/plan-timer.json', import.meta.url), 'utf8')), t = make(timer.data, L, timer.code).program; for (const [n, v] of [['KNOB_1', '3'], ['KNOB_2', '2'], ['BUTTON', '4'], ['LIGHT', 'A3'], ['BUZZER', 'A1']]) assert.match(t, new RegExp(`const byte ${n}\\s*= ${v};`)); assert.equal(PLAN.timer.program, timer.code, 'the program on the desk stays as it is');
+});
+test('a third project, with two of the same part and a part that is only sizes', () => { // Nobody prepared this one. It lives only in this test.
+  const code = 'const byte LEFT = 1; const byte RIGHT = 1; const byte RED = 1; const byte GREEN = 1; const byte TILT = 1;\nvoid setup() { pinMode(LEFT, INPUT_PULLUP); pinMode(RIGHT, INPUT_PULLUP); pinMode(TILT, INPUT_PULLUP); pinMode(RED, OUTPUT); pinMode(GREEN, OUTPUT); }';
+  const data = { id: 'game', name: 'Fast fingers', state: 'Test', board: 'uno', program: 'x', goal: 'g', saved: 's', nets: {}, stages: [{ name: 'First try' }], with: { a: { part: 'btn', legs: { q: 'GND', r: 'LEFT' } }, b: { part: 'btn', legs: { q: 'GND', r: 'RIGHT' } }, l1: { part: 'ledr', legs: { plus: 'x1', minus: 'GND' } }, l2: { part: 'ledr', legs: { plus: 'x2', minus: 'GND' } }, r1: { part: 'r220', legs: { 1: 'RED', 2: 'x1' } }, r2: { part: 'r220', legs: { 1: 'GREEN', 2: 'x2' } }, t: { part: 'tilt', legs: { 1: 'TILT', 2: 'GND' } } } };
+  const b2 = new Function('document', 'window', `${codeOf}\nP.tilt = { id: 'tilt', name: 'Tilt switch', what: '', care: '' }; FIT.tilt = { legs: [['1', 0, 0], ['2', 1, 0]], body: [{ x: 1.27, y: 0, w: 6, h: 6 }], turns: [0, 1, 2, 3] };return {make,needOf,planner}`)({ addEventListener() {} }, {});
+  const plan = b2.planner(b2.needOf(data, code)).search({ seed: 2, runs: 1, steps: 9000 }); assert.deepEqual(plan.judge.bad, []); const p = b2.make(data, { ...plan, order: plan.judge.order }, code), S = flat(p), t = S.map(s => s.t);
+  assert.equal(new Set(t).size, t.length, t.join()); for (const n of ['Push button 1', 'Push button 2', 'Test the button 2', 'Red LED 1', 'Tilt switch', 'Button 1 signal', 'Light 2 signal']) assert.ok(t.includes(n), n + ': ' + t); assert.match(p.wires().find(w => w.t == 'Button 2 signal').A, /button 2$/);
+  assert.deepEqual(stops(p), []); assert.ok(p.checks().some(c => c[0] == 'check' && c[1] == 'Pinbin has no numbers for the tilt switch'), 'a part without numbers is never a silent yes'); assert.equal(/.{0,80}(undefined|NaN)/.exec(JSON.stringify([S, p.checks(), p.help(), p.wires()]))?.[0], undefined);
+  assert.match(S.find(s => /^Beep test from/.test(s.t)).b, /into 5V on the Arduino, next to 3\.3V\. Push another one into GND/); assert.ok(!S.some(s => /\+ line/.test(s.b)), 'no + line in this plan');
+  for (const s of S) if (s.pts) assert.ok(s.pts.every(Boolean), s.t); assert.match(p.flat(null, [], '', null), /data-i="t"/);
 });

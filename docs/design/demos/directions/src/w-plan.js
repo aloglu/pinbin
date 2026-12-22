@@ -2,18 +2,16 @@
 // places of the parts, the holes, the pins of the board and the order of the wires. It works in millimetres, seen from above.
 // A layout is { place: { part: { x, y, turn, span } }, wires: [{ slot, net, a, b, k }] }. judge() measures any layout, also one made by hand.
 const HOLE = hole, PLAN_R = { link: .62, sleeve: 1.24, lead: .4, leg: .3 }; // Half widths: a short bent wire, the black end of a jumper wire, a bare end, a leg
-const ROW_AT = Object.fromEntries(Object.entries(ROWY).map(([r, y]) => [y, r])), seg2 = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; const u = p[0] - a[0] - t * dx, v = p[1] - a[1] - t * dy; return Math.sqrt(u * u + v * v); };
+const seg2 = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; const u = p[0] - a[0] - t * dx, v = p[1] - a[1] - t * dy; return Math.sqrt(u * u + v * v); };
 const meet = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
 const segs = (a, b, c, d) => meet(a, b, c, d) ? 0 : Math.min(seg2(a, c, d), seg2(b, c, d), seg2(c, a, b), seg2(d, a, b));
 
 function planner(need) {
   const keep = f => { const m = new Map(); return k => { let v = m.get(k); if (v === undefined) m.set(k, v = f(k)); return v; }; }, hole = keep(k => HOLE(k)), once = (f, m = new Map()) => (id, p) => { const k = id + p.x + ',' + p.y + ',' + p.turn + ',' + p.span; let v = m.get(k); if (!v) m.set(k, v = f(id, p)); return v; };
   const parts = need.parts, ids = Object.keys(parts), stage = id => parts[id].stage || 0;
-  const spin = ([x, y], t) => t == 0 ? [x, y] : t == 1 ? [-y, x] : t == 2 ? [-x, -y] : [y, -x];
-  const legsOf = once((id, p) => parts[id].legs(p.span).map(([n, x, y]) => { const [u, v] = spin([x, y], p.turn); return [n, p.x + u, p.y + v]; }));
+  const legsOf = once((id, p) => legsAt(parts[id], p));
   const fits = (id, p) => legsOf(id, p).every(([, x, y]) => x >= 1 && x <= 30 && ROW_AT[y] && !ROW_AT[y][1]);
-  const mm = (x, y) => [2.63 + x * PITCH, 5.41 + y * PITCH];
-  const shapes = once((id, p) => { const [cx, cy] = mm(p.x, p.y); return parts[id].body(p.span).map(o => { if (o.w) { const [x, y] = spin([o.x, o.y], p.turn), t = p.turn % 2; return { x: cx + x, y: cy + y, w: (t ? o.h : o.w) / 2, h: (t ? o.w : o.h) / 2 }; } const a = spin(o.a, p.turn), b = spin(o.b, p.turn); return { a: [cx + a[0], cy + a[1]], b: [cx + b[0], cy + b[1]], r: o.r }; }); });
+  const shapes = once((id, p) => shapesAt(parts[id], p));
   const gap = (o, p) => o.w ? Math.hypot(Math.max(0, Math.abs(p[0] - o.x) - o.w), Math.max(0, Math.abs(p[1] - o.y) - o.h)) : seg2(p, o.a, o.b) - o.r;
   const lineGap = (o, a, b) => { { const x0 = o.w ? o.x - o.w : Math.min(o.a[0], o.b[0]) - o.r, x1 = o.w ? o.x + o.w : Math.max(o.a[0], o.b[0]) + o.r, y0 = o.w ? o.y - o.h : Math.min(o.a[1], o.b[1]) - o.r, y1 = o.w ? o.y + o.h : Math.max(o.a[1], o.b[1]) + o.r, d = Math.max(Math.min(a[0], b[0]) - x1, x0 - Math.max(a[0], b[0]), Math.min(a[1], b[1]) - y1, y0 - Math.max(a[1], b[1])); if (d > 12) return d; } if (!o.w) return segs(a, b, o.a, o.b) - o.r; if (Math.abs(a[0] - o.x) < o.w && Math.abs(a[1] - o.y) < o.h) return 0; const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [o.x + i * o.w, o.y + j * o.h]); return Math.min(...c.map((q, i) => segs(a, b, q, c[(i + 1) % 4]))); };
   const apart = (o, q) => o.w && q.w ? Math.hypot(Math.max(0, Math.abs(o.x - q.x) - o.w - q.w), Math.max(0, Math.abs(o.y - q.y) - o.h - q.h)) : o.w ? lineGap(o, q.a, q.b) - q.r : q.w ? lineGap(q, o.a, o.b) - o.r : segs(o.a, o.b, q.a, q.b) - o.r - q.r;
@@ -48,6 +46,7 @@ function planner(need) {
     for (const w of W) if (w.k != 'link') for (const [id, o] of bodies) if (parts[id].clear && w.pts.some((p, i) => i && lineGap(o, w.pts[i - 1], p) < parts[id].clear)) hand.push([w.slot, id]);
     const view = need.sight ? W.filter(w => w.k != 'link' && w.pts.some((p, i) => i && lineGap(need.sight(D), w.pts[i - 1], p) <= 0)).map(w => w.slot) : [], tall = W.filter(w => w.k != 'link' && !off(w.a) && !off(w.b)).length; // Wires in front of the screen, and high wires from hole to hole
     const len = W.reduce((s, w) => s + w.pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - w.pts[i][0], p[1] - w.pts[i][1]), 0), 0), slant = W.filter(w => w.k == 'link' && Math.abs(w.pts[0][0] - w.pts[1][0]) > .1 && Math.abs(w.pts[0][1] - w.pts[1][1]) > .1).length;
+    for (const [a, b, d] of need.apart || []) { const g = Math.min(...shapes(a, L.place[a]).flatMap(o => shapes(b, L.place[b]).map(q => apart(o, q)))); if (g < d) bad.push(['too near', a, b, '']); } // For example a light and a light sensor
     if (need.desk) { const l = need.rooms(D); l.forEach(([n, a], i) => l.slice(i + 1).forEach(([q, b]) => { if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push(['too close', n, q, '']); })); }
     let tight = 0; for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) if (bodies[i][0] != bodies[j][0]) { const c = Math.max(parts[bodies[i][0]].finger || 1, parts[bodies[j][0]].finger || 1), g = apart(bodies[i][1], bodies[j][1]); if (g < c) tight += (c - g) / c; }
     const crossings = cross.reduce((s, c) => s + c[2], 0);

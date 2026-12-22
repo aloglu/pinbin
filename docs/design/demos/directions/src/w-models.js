@@ -67,8 +67,7 @@ function MORE3(K) {
     bx(q, 71.6, 0, 5, 2.7, 2.6, 10.3, black(), .3, .1); LCD.pins.forEach((_, i) => { const n = mesh(q, pinGeo(9.4), gold(), LCD.tip - 4.7, 1.3, LCD.pinY(i)); n.rotation.z = pi / 2; });
     return { g, show, on, pinY: -t - top - 1.3 };
   }
-  const LOW = 11; // Height of the screen's front above the table
-  // ---- Small parts. Each one stands with its legs at y 0 and goes down into the holes.
+    // ---- Small parts. Each one stands with its legs at y 0 and goes down into the holes.
   // The turning knob, from the owner's shop photos and a maker's drawing. Its middle is at 0, 0. The row of three legs is at -z.
   const enc3 = (d = -3.5, flat = 1) => {
     const g = group(), w = EC.w / 2, h = EC.h, dark = std('#74787c', .36, .9), cover = steel();
@@ -90,39 +89,50 @@ function MORE3(K) {
   // ---- Wires. A jumper wire has a black sleeve at each end.
   const sleeve = (g, x, y, z) => { bx(g, x - 1.24, y + .1, z - 1.24, 2.48, 14, 2.48, black(), .15, .1); mesh(g, pinGeo(7), gold(), x, y - 3, z); };
   const coat = c => pvc(c == BLACK ? '#17181a' : c);
-  const jumper = (w, a, b, at) => { // a, b: the points where the ends meet the surface. at: how the first end sits
+  const jumper = (w, a, b, way) => { // a, b: the points where the ends meet the surface. way: the line it takes when the first end lies flat, seen from above
     const g = group(), m = coat(w.c); g.userData.paint = coat; sleeve(g, ...b); const t = [b[0], b[1] + 14, b[2]], d = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    if (at == 'left') { bx(g, a[0] - 7.1, a[1] - 1.24, a[2] - 1.24, 14, 2.48, 2.48, black(), .15, .1); const L = 10 + d * .12, l = TIMER.loop([a[0], a[2]], [b[0], b[2]]), n = l.length, up = l.map((q, i) => i < 2 ? a[1] + i * .5 : i == n - 1 ? t[1] + 4 : i == n - 2 ? t[1] + L * .75 : a[1] + 2 + (t[1] + L * .8 - a[1] - 2) * (i - 1) / (n - 3)); cable(g, [...l.map((q, i) => [q[0], up[i], q[1]]), [b[0], t[1] - .6, b[2]]], .72, m); return g; }
+    if (way) { bx(g, a[0] - 7.1, a[1] - 1.24, a[2] - 1.24, 14, 2.48, 2.48, black(), .15, .1); const L = 10 + d * .12, l = way, n = l.length, up = l.map((q, i) => i < 2 ? a[1] + i * .5 : i == n - 1 ? t[1] + 4 : i == n - 2 ? t[1] + L * .75 : a[1] + 2 + (t[1] + L * .8 - a[1] - 2) * (i - 1) / (n - 3)); cable(g, [...l.map((q, i) => [q[0], up[i], q[1]]), [b[0], t[1] - .6, b[2]]], .72, m); return g; }
     sleeve(g, ...a); const s = [a[0], a[1] + 14, a[2]], L = 8 + d * .16, u = (b[0] - a[0]) * .16, v = (b[2] - a[2]) * .16; cable(g, [[s[0], s[1] - .6, s[2]], [s[0], s[1] + 4, s[2]], [s[0] + u, s[1] + L * .75, s[2] + v], [(s[0] + t[0]) / 2, Math.max(s[1], t[1]) + L, (s[2] + t[2]) / 2], [t[0] - u, t[1] + L * .75, t[2] - v], [t[0], t[1] + 4, t[2]], [t[0], t[1] - .6, t[2]]], .72, m); return g;
   };
   const link = (w, a, b) => { const g = group(); g.userData.paint = coat; const y = a[1] + 1.5; tube(g, [[a[0], a[1] - 3, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] - 3, b[2]]], .3, tin(), 1.1); tube(g, [[a[0], a[1] + .25, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] + .25, b[2]]], .62, coat(w.c), 1.1); return g; };
-  // ---- The assembled knob timer
-  const UY = 5.2;
-  P3.timer = k => { const [x, z] = TIMER.point(k); return [x, k[1] != '.' ? TOP : k[0] == 'U' ? UY + 8.5 : LOW - 1.6 - 4.1 - 1.3, z]; };
-  function timer() {
-    const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); return o; };
-    put('obj', 'bread', bread().g).userData.holes = 1; const u = uno(); u.position.set(UNO.at[0], UY, UNO.at[1]); put('obj', 'uno', u).userData.holes = 1; const s = lcd(['Set: 25 min', 'Press to start']); s.g.position.set(LCD.at[0], LOW, LCD.at[1]); s.g.remove(s.on); put('obj', 'lcd', s.g); s.on.position.copy(s.g.position); put('obj', 'lcdon', s.on);
-    { const P = PITCH, sit = (id, o, dx = 0, dz = 0) => { const at = TIMER.at[id], q = group(); q.position.set(2.63 + at.x * P, TOP, 5.41 + at.y * P); q.rotation.y = -at.turn * pi / 2; o.position.x += dx; o.position.z += dz; q.add(o); return put('obj', id, q); };
-      const led = group(); ledTop(led, 'r', P / 2, 5, 0); for (const x of [0, P]) lead(led, [[x, -3, 0], [x, 5.6, 0]], tin(), .25);
-      const res = (v, l) => { const o = group(); resBody(o, v, 0, 0, 0); lead(o, [[-l / 2, -4.5, 0], [-l / 2, 0, 0], [l / 2, 0, 0], [l / 2, -4.5, 0]]); o.position.set(l / 2, 1.5, 0); return o; };
-      sit('ec11', enc3(), 0, EC.back); sit('btn', btn(), P, 2.5 * P); sit('led', led); sit('r220', res([2, 2, 0, 0, 1], TIMER.at.r220.span * P)); sit('r1000', res([1, 0, 0, 1, 1], TIMER.at.r1000.span * P)); sit('buzz', buzz(), 1.5 * P); sit('npn', npn()); }
-    { const q = group(), p = plug(); p.position.set(UNO.at[0] - 12, UY + 5.4, UNO.at[1] + 15); q.add(p); const x = p.position.x - 24, z = p.position.z; cable(q, [[x + 4, UY + 5.4, z], [x - 14, 6, z + 2], [x - 50, 2.6, z + 30], [x - 110, 2.6, z + 44], [x - 220, 2.6, z + 30]], 2.3, std('#1c1d1f', .55)); put('obj', 'usb', q); }
-    TIMER.wires().forEach(w => { const a = P3.timer(w.a), b = P3.timer(w.b); put('wire', w.id, w.k == 'link' ? link(w, a, b) : jumper(w, a, b, w.a[0] == 'L' ? 'left' : '')); });
-    return { g, it, fam: 'timer', max: 1.5, view: [-.13, .56], focus: [-92, 0, -54, 88, 24, 60], say: s.show };
+  // ---- Small parts as they stand in a breadboard. The first leg is at 0, 0, and the holes are at y 0.
+  const ldr3 = (d = -4, up = 7) => { // GL5528 sheet: 5.1 by 4.3 mm, at most 2.4 mm thick, legs 0.5 mm. The window looks up.
+    const g = group(), s = new T.Shape(), a = Math.asin(2.15 / 2.55); s.absarc(0, 0, 2.55, -a, a); s.absarc(0, 0, 2.55, pi - a, pi + a); s.closePath(); mesh(g, plate(s, 2, { curveSegments: 40 }), std('#e6d9bd', .45), 0, up, 0); const top = print(group(g, -2.55, 0, -2.15), 5.1, 4.3, up + 2.015, k => { k.beginPath(); k.ellipse(2.55, 2.15, 2.3, 1.95, 0, 0, 7); k.fillStyle = '#c98f55'; k.fill(); k.strokeStyle = '#5b1f17'; k.lineWidth = .3; k.lineJoin = 'round'; k.beginPath(); k.moveTo(.75, 2.9); for (let i = 0; i < 6; i++) { const x = .95 + i * .64; k.lineTo(x, i % 2 ? 3.35 : .95); k.lineTo(x + .42, i % 2 ? 3.35 : .95); } k.stroke(); }, 80);
+    for (const x of [-1, 1]) lead(g, [[x * 1.27, d, 0], [x * 1.27, .6, 0], [x * 1.7, 2.6, 0], [x * 1.7, up + .2, 0]], tin(), .25); return g; };
+  const dash = (v, l) => { const o = group(); resBody(o, v, 0, 0, 0); lead(o, [[-l / 2, -4.5, 0], [-l / 2, 0, 0], [l / 2, 0, 0], [l / 2, -4.5, 0]]); o.position.set(l / 2, 1.5, 0); return o; };
+  const P1 = PITCH, by = (o, dx = 0, dz = 0) => { o.position.x += dx; o.position.z += dz; return o; }, STAND = {
+    ec11: () => by(enc3(), 0, EC.back), btn: () => by(btn(), P1, 2.5 * P1), buzz: () => by(buzz(), 1.5 * P1), npn: () => npn(), ldr: () => by(ldr3(), P1 / 2),
+    led: o => { const g = group(); ledTop(g, o.part[3], P1 / 2, 5, 0); for (const x of [0, P1]) lead(g, [[x, -3, 0], [x, 5.6, 0]], tin(), .25); return g; }, res: (o, p) => dash(o.p.m3[1], p.span * P1),
+    any: (o, p) => { const g = group(), m = std('#3a3f44', .6); for (const s of bodyOf(o.f, p.span)) s.w ? bx(g, s.x - s.w / 2, .4, s.y - s.h / 2, s.w, 6, s.h, m, .5, .2) : s.a[0] == s.b[0] ? cyl(g, s.a[0], .4, s.a[1], s.r, 6, m) : bx(g, s.a[0] - s.r, .4, s.a[1] - s.r, s.b[0] - s.a[0] + 2 * s.r, 2 * s.r, 2 * s.r, m, .2, .1); for (const [, x, y] of legsAt(o.f, { x: 0, y: 0, turn: 0, span: p.span })) lead(g, [[x * P1, -4, y * P1], [x * P1, 1, y * P1]], tin(), .3); return g; }, // No model yet: its true outline as a plain block
+  };
+  const standOf = o => STAND[o.part] || (/^led/.test(o.part) ? STAND.led : o.p.m3?.[0] == 'res' ? STAND.res : STAND.any);
+  // Loose boards, with their contacts at the origin of their record. on: what shows only while the power is on
+  const SLAB = { uno: () => ({ g: uno() }), lcd: t => { const s = lcd(t); s.g.remove(s.on); return { g: s.g, on: s.on }; } };
+  // ---- A whole project on the desk, from its plan
+  function desk(pr) {
+    const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); return o; }, F = Object.fromEntries(Object.entries(pr.loose).map(([m, id]) => [m, FIT[pr.cast[id]?.part || id]]));
+    P3[pr.id] = k => { const [x, z] = pr.point(k); return [x, k[1] == '.' ? F[k[0]].high[0] + F[k[0]].high[1] : TOP, z]; };
+    put('obj', 'bread', bread().g).userData.holes = 1;
+    for (const [m, id] of Object.entries(pr.loose)) { const f = F[m], [x, z] = pr.moved({ f }), s = SLAB[pr.cast[id]?.part || id](pr.screen); s.g.position.set(x, f.high[0], z); put('obj', id, s.g).userData.holes = +(m == 'U'); if (s.on) { s.on.position.copy(s.g.position); put('obj', id + 'on', s.on); } }
+    for (const o of Object.values(pr.cast)) if (!o.f.mark) { const at = pr.plan.place[o.id], q = group(), [x, z] = holeMm(at.x, at.y); q.position.set(x, TOP, z); q.rotation.y = -at.turn * pi / 2; q.add(standOf(o)(o, at)); put('obj', o.id, q); }
+    { const [ux, uz] = pr.moved({ f: FIT[pr.data.board] }), y0 = FIT[pr.data.board].high[0] + 5.4, q = group(), p = plug(); p.position.set(ux - 12, y0, uz + 15); q.add(p); const x = p.position.x - 24, z = p.position.z; cable(q, [[x + 4, y0, z], [x - 14, 6, z + 2], [x - 50, 2.6, z + 30], [x - 110, 2.6, z + 44], [x - 220, 2.6, z + 30]], 2.3, std('#1c1d1f', .55)); put('obj', 'usb', q); }
+    pr.wires().forEach(w => { const a = P3[pr.id](w.a), b = P3[pr.id](w.b); put('wire', w.id, w.k == 'link' ? link(w, a, b) : jumper(w, a, b, pr.path(w))); });
+    const [x, y, w, h] = pr.box; return { g, it, fam: pr.id, max: 1.5, view: [-.13, .56], focus: [x + 1, 0, y + 4, x + w - 1, 24, y + h + 2] };
   }
   // ---- One part from close by
   const lay = (g, d = 0) => { const o = group(); o.add(g); g.rotation.x = -pi / 2; return o; };
   const pair = (f) => { const g = group(); [[0, '#2a6fd0'], [7, '#2f9a4c'], [14, '#d8322b']].forEach(([z, c]) => { const s = (x, d, fe) => { const o = group(g, x, 1.3, z); o.rotation.z = d * pi / 2; bx(o, -1.24, 0, -1.24, 2.48, 14, 2.48, black(), .15, .1); if (!fe) mesh(o, pinGeo(7), gold(), 0, -3, 0); }; s(-40, -1); s(40, 1, f); cable(g, [[-26, 1.3, z], [-18, 1.4, z + 1], [-6, 1.2, z - 1.6], [8, 1.2, z + 1.8], [19, 1.4, z], [26, 1.3, z]], .72, pvc(c)); }); return { g, view: [-.3, .75] }; };
   return {
-    timer,
+    project: id => PLAN[id]?.made ? desk(PLAN[id]) : null,
     uno() { const g = group(), u = uno(); u.rotation.y = -pi / 2; u.position.set(53.34, 0, 6.2); g.add(u); return { g, low: 3, pins: PINS.uno.map(p => [p.x, 8.5, p.y]), out: 5, view: [-.42, .6] }; },
     lcd() { const g = group(), s = lcd(null); g.add(s.g); return { g, pins: PINS.lcd.map((p, i) => [-1.2, s.pinY, p.y]), view: [-.28, .55], back: 1 }; },
     btn: () => ({ g: btn(-3.6), view: [-.5, .8] }), enc2() { return this.ec11(); }, ec11: () => { const g = group(), k = enc3(-3.5, 0); k.rotation.y = pi; g.add(k); return { g, view: [-.62, 1.0] }; }, buzz: () => ({ g: buzz(-7.6), view: [-.45, .95] }),
     npn: () => { const u = npn(-14, 0.6 + 3, 1); return { g: lay(u), view: [-.35, .7] }; },
+    ldr: () => ({ g: ldr3(-9, 1.5), view: [-.4, .72] }),
     mm: () => pair(0), mf: () => pair(1),
     link() { const g = group(); [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => { const q = link({ c }, [0, 3, z], [l, 3, z]); g.add(q); }); return { g, view: [-.4, .85] }; },
     usbb() { const g = group(), p = plug(); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, std('#1c1d1f', .55)); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] }; },
     ...(typeof KAD3 == 'function' ? KAD3({ ...K, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
   };
 }
-for (const k of ['uno', 'lcd', 'ec11', 'enc2', 'btn', 'buzz', 'npn', 'mm', 'mf', 'link', 'usbb']) P[k].m3 ||= ['own'];
+for (const k of ['uno', 'lcd', 'ec11', 'enc2', 'btn', 'buzz', 'npn', 'ldr', 'mm', 'mf', 'link', 'usbb']) P[k].m3 ||= ['own'];

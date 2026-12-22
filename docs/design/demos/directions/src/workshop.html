@@ -108,7 +108,7 @@ const ST = { v: { kadran: 'v2' }, sel: null, tab: {}, word: null, mode: '3d', si
 try { ST.done = JSON.parse(localStorage.getItem('pinbin-steps') || '{}'); ST.wire = JSON.parse(localStorage.getItem('pinbin-wires') || '{}'); } catch { }
 const small = () => $('#pg').clientWidth < 900, view = $('#view'), hash = () => location.hash.slice(1);
 const route = () => { const [k, ...r] = hash().split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PLAN[id] ? [k, id] : k == 'look' && LOOK[r[0]] ? [k, r[0], r.slice(1).join('-')] : k == 'word' && WSLUG[id] ? [k, id] : null; };
-const itemOf = (k, id) => k == 'part' ? P[id] : k == 'project' ? PLAN[id] : k == 'look' ? LOOK[id] : { name: WSLUG[id], goal: 'Shown on Knob timer' };
+const itemOf = (k, id) => k == 'part' ? P[id] : k == 'project' ? PLAN[id] : k == 'look' ? LOOK[id] : { name: WSLUG[id], goal: 'Shown on ' + PLAN[SHOWN].name };
 // The list on the left goes to a page. Everything else only shows, until the person presses Open. Open remembers the way back.
 const TRAIL = [], SAVED = {}, page = h => /^(part|project|look|word)-/.test(h), key = () => cur.slice(0, 2).join('-'); let HERE = hash(), HOW = '', BACK = null;
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.hash == location.hash) return; HOW = a.closest('#list') ? 'go' : a.id == 'back' ? 'back' : 'open'; if (HOW == 'open' && !page(HERE) && !small()) { HERE = key(); try { history.replaceState(null, '', '#' + HERE); } catch { } } }, true);
@@ -118,7 +118,7 @@ const isList = h => ['parts', 'projects', 'lookup'].includes(h);
 const I = { l: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>', r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>', p: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', ok: '<svg class="ok" viewBox="0 0 24 24" aria-label="Done"><path d="M4 13l5 5L20 6"/></svg>', m: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>' };
 const lab = k => `<span class="s ${k}">${{ stop: 'Stop', check: 'Check first', none: 'No problem found' }[k]}</span>`;
 const txt = t => words(t).replace(/class="word"/g, 'class="w"');
-const CROP = { npn: [0, 0, 5.4, 6], link: [0, 0, 22, 12], lcd: [0, 0, 82, 36], r220: [5, -.3, 10, 3.4], r1000: [5, -.3, 10, 3.4], r220000: [5, -.3, 10, 3.4], ledr: [0, 0, 6.2, 6.4] };
+const CROP = { npn: [0, 0, 5.4, 6], link: [0, 0, 22, 12], lcd: [0, 0, 82, 36], ledr: [0, 0, 6.2, 6.4], ledy: [0, 0, 6.2, 6.4], ldr: [0, 0, 6, 6] }; for (const k in P) if (P[k].m3?.[0] == 'res') CROP[k] = [5, -.3, 10, 3.4];
 const pic = id => CROP[id] ? `<span class="l"><svg class="art" viewBox="${CROP[id].join(' ')}" aria-hidden="true">${draw(id)}</svg></span>` : `<span class="l">${svgOf(id, .6)}</span>`, eq = (k, i) => ST.sel && ST.sel[0] == k && ST.sel[1] == i;
 const row = (k, i, lead, name, val = '') => `<li><button class="r" data-k="${k}" data-i="${i}" aria-pressed="${eq(k, i)}">${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</button></li>`;
 const state = p => `<span class="st ${p.done ? 'ok' : 'wait'}">${p.done ? I.ok : '<i></i>'}${p.state}</span>`; // A project that works on the desk, or one that waits
@@ -152,7 +152,7 @@ function peek(h) { // A short look at another page. The page stays.
 }
 // A wire step has three pieces: which wire to take, where it goes, and why. Where it goes is the biggest. The colours open only when the person asks for them.
 const endOf = (w, k, pr) => { // [the short name, a sentence that says where to find it]
-  const s = w[k == 'a' ? 'A' : 'B'], cut0 = x => x.replace(/^(hole|the) /, '').replace(/^[a-z]{3}/, m => cap1(m)), m = /^(.*?) \((.*)\)$/.exec(s) || pr.id == 'timer' && /^(.*?), (.*)$/.exec(s); if (m) return [cut0(m[1]), `${cut0(m[1])} is ${m[2]}.`];
+  const s = w[k == 'a' ? 'A' : 'B'], cut0 = x => x.replace(/^(hole|the) /, '').replace(/^[a-z]{3}/, m => cap1(m)), m = /^(.*?) \((.*)\)$/.exec(s) || pr.made && /^(.*?), (.*)$/.exec(s); if (m) return [cut0(m[1]), `${cut0(m[1])} is ${m[2]}.`];
   const c = /^the (.* leg of the capacitor) (.*)$/.exec(s); return c ? [cut0(c[1]), `This capacitor is ${c[2]}.`] : [cut0(s), '']; };
 const colourName = w => colourOf(w.c), wireHas = w => w.bare ? 'Cut-off resistor leg' : `${w.k ? KINDS[w.k] : 'Thin wire'}, ${colourName(w)}`;
 // Black on a dark page and white on a light page are a little greyer, so the block needs no border.
@@ -165,7 +165,7 @@ function wireSay(title, w, why) {
 function recolour(n) { const pr = planOf(), w = wireNow(), own = ST.wire[pr.id] ||= {}; if (COLOURS[n] == w.plan) delete own[w.id]; else own[w.id] = n; try { localStorage.setItem('pinbin-wires', JSON.stringify(ST.wire)); } catch { } M3?.recolour(pr.id, w.id, w.c, COLOURS[n]); ST.pal = false; paint(); }
 const cap1 = t => t[0].toUpperCase() + t.slice(1);
 function read(kind, id) {
-  if (ST.word) { const on = kind == 'project' && id == 'timer'; return [`<nav><button class="b" data-unword>Close</button></nav><h2>${ST.word}</h2><p>${WORDS[ST.word]}${on ? ' ' + WORD[ST.word][1] : ''}</p>${on ? '' : `<a class="b k" href="#word-${slug(ST.word)}">Show it on a project</a>`}`]; }
+  if (ST.word) { const on = kind == 'project' && id == SHOWN; return [`<nav><button class="b" data-unword>Close</button></nav><h2>${ST.word}</h2><p>${WORDS[ST.word]}${on ? ' ' + WORD[ST.word][1] : ''}</p>${on ? '' : `<a class="b k" href="#word-${slug(ST.word)}">Show it on a project</a>`}`]; }
   if (kind == 'look') return [LOOK[id].read()];
   if (ST.sel?.[0] == 'go') return [peek(ST.sel[1])];
   if (kind == 'word') return [`<p>${WORDS[WSLUG[id]]}</p><p>${WORD[WSLUG[id]][1]}</p>`];
@@ -173,7 +173,7 @@ function read(kind, id) {
   if (k == 'care') { const c = cares(p)[i]; return [`<h2>${c[0]}</h2><p>${txt(mark(c[1]))}</p><p><small>${srcLine(c[3] ? { src: [c[3]] } : p)}</small></p>`]; }
   if (k == 'm3d') return [`<h2>3D model: ${p.m3d[0].toLowerCase()}</h2><p>${p.m3d[1]}</p>`];
   if (k == 'fact') { const f = p.facts[i]; return [`<h2>${f[0]}: ${f[1]}</h2>${f[2] ? `<p>${f[2]}</p>` : ''}<p><small>${srcLine(f[3] ? { src: [f[3]] } : p)}</small></p>`, p.facts.length]; }
-  if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}: ${n.role[0].toLowerCase() + n.role.slice(1)}</h2><p>${txt(mark(n.say))}</p>`, PINS[id].length]; }
+  if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}: ${n.role[0].toLowerCase() + n.role.slice(1)}</h2><p>${txt(mark([n.say, pinUse(id, n.key || n.name)].filter(Boolean).join(' ')))}</p>`, PINS[id].length]; }
   if (k == 'obj') { const o = P[partOf(pr, i)], n = needsOf(pr).find(x => x[0] == o.id)?.[1]; return [`<h2>${o.name}</h2><p>${txt(o.what)}</p>${n ? `<p>This project needs ${n}. ${haveOf(o)}${o.inUse ? ' ' + o.inUse : ''}</p>` : ''}<a class="b k" href="#part-${o.id}">Open part</a>`]; }
   if (k == 'step') { const S = flatSteps(pr), s = S[i], d = isDone(id, s); return [`${s.wire ? wireSay(`${+i + 1}. ${s.t}`, wireNow(), s.why) : `<h2>${+i + 1}. ${s.t.replace('+ to −', '+\u00a0to\u00a0−')}</h2><p>${txt(mark(s.b))}</p>`}${resOf(s)}${refLine(s.src)}${s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${s.url[0]}" target="_blank" rel="noopener">${s.url[1]}</a>` : s.go ? `<a class="b" href="#${s.go[0]}">${s.go[1]}</a>` : ''}<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, S.length]; }
   if (k == 'wire') { const W = pr.wires(), w = W[i]; return [wireSay(w.t, w, w.why), W.length]; }
@@ -183,13 +183,13 @@ function read(kind, id) {
   if (kind == 'part') return [`<p>${txt(p.what)}</p>`];
   const n = nextOf(id), any = n > 0 || doneOf(id).length > 0; return [`<p>${txt(mark(pr.saved))}</p><button class="b k" data-start>${n < 0 ? 'Show the steps' : any ? `Go on with step ${n + 1}` : 'Start'}</button>`];
 }
-const partOf = (pr, i) => pr.part?.[i] || { led: 'ledr', usb: 'usbb', lcdon: 'lcd' }[i] || i;
+const partOf = (pr, i) => pr.part?.[i] || i;
 const tabsOf = (kind, id) => kind == 'look' ? LOOK[id].tabs() : kind == 'word' ? ['See also'] : kind == 'part' ? ['Details', ...(PINS[id] ? [id.startsWith('led') ? 'Legs' : 'Pins'] : [])] : ['Steps', 'Wires', 'Parts', 'Checks', ...(PLAN[id].program ? ['Program'] : [])];
 const show = (k, pr = PLAN[cur[1]]) => pr?.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' : k.replace(/^[UL]\./, '')), ends = (w, pr) => show(w.a, pr) + ' to ' + show(w.b, pr);
 function body(kind, id, tab) {
   const p = P[id], pr = PLAN[id], li = h => `<li>${h}</li>`, hd = (t, n = '') => `<li class="g">${t}<span>${n}</span></li>`;
   if (kind == 'look') { const at = atOf(), now = LOOK[id].now(at); return `<ul class="${LOOK[id].grid ? 'four' : /bands/.test(id) ? 'two' : ''}">${LOOK[id].opts(at).map(([k, lead, n, v]) => k === null ? hd(n) : li(`<button class="r" data-o="${k}" aria-pressed="${k == now}">${lead}<span class="n">${n}</span>${v === '' ? '' : `<span class="v">${v}</span>`}</button>`)).join('')}</ul>`; }
-  if (kind == 'word') return `<ul>${['project-timer', ...WORD[WSLUG[id]][2].filter(h => h != 'project-timer')].map(anyRow).join('')}</ul>`;
+  if (kind == 'word') return `<ul>${['project-' + SHOWN, ...WORD[WSLUG[id]][2]].map(anyRow).join('')}</ul>`;
   if (tab == 'Steps') { let n = 0; return `<ul>${pr.steps().map(([g, l]) => { const k = l.filter(s => isDone(id, s)).length; return hd(g, k == l.length ? `<b class="st ok">${I.ok}Done</b>` : `${k} of ${l.length}`); }).map((h, j) => h + pr.steps()[j][1].map(s => { const i = n++; return row('step', i, num(isDone(id, s) ? I.ok : i + 1), s.t, s.c ? `${kindAt(pr, s)}<i style="background:${s.c}"></i>` : ''); }).join('')).join('')}</ul>`; }
   if (tab == 'Wires') return `<ul>${pr.wires().map((w, i) => row('wire', i, swatch(w.c), w.t, ends(w, pr))).join('')}</ul>`;
   if (tab == 'Checks') return `<ul>${pr.checks().map((c, i) => row('chk', i, '', c[1], lab(c[0]))).join('')}${hd('If something is wrong')}${pr.help().map((h, i) => row('help', i, '', h[0])).join('')}</ul>`;
@@ -229,13 +229,13 @@ $('#ls').addEventListener('scroll', () => { KEEP[LH] = $('#ls').scrollTop; rowsI
 function step(n, d) { for (n += d; LS[n]; n += d) { if (LS[n]().startsWith('<h3')) continue; const el = $('#ls'), y = n * RH; if (y < el.scrollTop) el.scrollTop = y; else if (y + RH > el.scrollTop + el.clientHeight) el.scrollTop = y + RH - el.clientHeight; rowsIn(n); return; } }
 addEventListener('claude:export', e => e.detail.setRows('#list', [...Object.values(P).map(p => ({ Name: p.name, Type: p.type, Model: p.model || '', Owned: p.ord ? p.ord + ' ordered' : p.count || p.own })), ...Object.values(PLAN).map(p => ({ Name: p.name, Type: 'Project', State: p.state, Goal: p.goal }))]));
 // ---- The viewer. 3D and flat show the same selection.
-const FL = { x: 0, y: 0, k: 1 }, planOf = () => cur[0] == 'project' ? PLAN[cur[1]] : cur[0] == 'word' ? PLAN.timer : null;
+const FL = { x: 0, y: 0, k: 1 }, planOf = () => cur[0] == 'project' ? PLAN[cur[1]] : cur[0] == 'word' ? PLAN[SHOWN] : null;
 const goneAt = (pr, i) => { // What is not there yet at this step. Unplugging takes the cable away again.
   const S = flatSteps(pr), all = new Set(S.flatMap(s => s.on)), now = new Set(pr.base); for (const s of S.slice(0, i + 1)) { if (/^Unplug/.test(s.t)) now.delete('usb'); (s.off || []).forEach(x => now.delete(x)); s.on.forEach(x => now.add(x)); } return [...all].filter(x => !now.has(x)); };
-const mate = (pr, ids) => ids.flatMap(id => { const w = pr.wires().find(w => w.id == id); return w ? [id, ...[w.a, w.b].flatMap(k => k.startsWith('U.') ? ['uno'] : k.startsWith('L.') ? ['lcd'] : [])] : [id]; });
+const mate = (pr, ids) => ids.flatMap(id => { const w = pr.wires().find(w => w.id == id); return w ? [id, ...[w.a, w.b].flatMap(k => k[1] == '.' && pr.loose?.[k[0]] || [])] : [id]; });
 const lit = () => { // What the selection keeps clear, and what is not placed yet
   const pr = planOf(), [k, i] = ST.sel || []; if (!pr) return [null, []]; const w = cur[0] == 'word' ? WSLUG[cur[1]] : ST.word;
-  if (w && WORD[w]) return [pr.id == 'timer' ? WORD[w][0] : null, []];
+  if (w && WORD[w]) return [pr.id == SHOWN ? WORD[w][0] : null, []];
   if (k == 'wire') return [mate(pr, [pr.wires()[i].id]), []]; if (k == 'obj') return [pr.obj?.[i] || [i], []]; if (k == 'chk') return [pr.checks()[i][3], []]; if (k == 'help') return [pr.help()[i][2], []]; if (k == 'var') return [pr.variants.find(v => v.id == ST.v[pr.id]).on, []];
   if (k == 'step') { const s = flatSteps(pr)[i]; return [s.on.length ? s.wire ? mate(pr, s.on) : s.on : s.pts ? [] : null, goneAt(pr, +i)]; } return [null, []];
 };
@@ -261,7 +261,7 @@ function lookFig(id) {
     return $('#flat').innerHTML = wrap('22 0 38 27', breadboard() + at(...RIG.plus, RED) + at(...RIG.minus, BLACK) + (d.ohm ? resAt(d.ohm, ...RIG.res) : at(...RIG.res, RED)) + L(`M${lx} ${ly}V${ly - 4}M${lx + PITCH} ${ly}V${ly - 4}`, '#a9aeb3', .55) + C(lx + 1.27, ly - 6, 4 + b * 3, HALO[d.c], `opacity="${n2(b * .45)}"`) + `<g transform="translate(${n2(lx - 1.73)} ${n2(ly - 9)})">${ledHead(pc, '#0003')}</g>`); }
   $('#flat').innerHTML = wrap(`0 0 ${W} ${H}`, s);
 }
-function scene() { const pr = planOf(), [on, gone] = lit(), w = wireNow(); $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, w?.id, screenOn() ? ['Set: 25 min', 'Press to start'] : null)}</svg>`; }
+function scene() { const pr = planOf(), [on, gone] = lit(), w = wireNow(); $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, w?.id, screenOn() ? pr.screen : null)}</svg>`; }
 const wireNow = () => { const pr = planOf(), [k, i] = ST.sel || []; if (!pr || cur[0] == 'word' || ST.word) return null; const id = k == 'wire' ? pr.wires()[i].id : k == 'step' ? flatSteps(pr)[i].wire : null; return id ? pr.wires().find(w => w.id == id) : null; };
 let HOT = []; // Labels on the 3D view that a tap can hit
 const tag = (x, y, t, o = {}) => { const w = t.length * 8.6 + 16, W = view.clientWidth, dir = o.dir ?? 0, bx = Math.max(4, Math.min(W - w - 66, x - w / 2 + dir * (w / 2 + 14))), up = Math.max(4, y - 44), by = o.low ? Math.min(view.clientHeight - 32, y + 22) : up, ey = o.low ? by : by + 28; if (o.hit) HOT.push({ ...o.hit, x: bx, y: by, w, h: 28 }); return `<g class="tag ${o.c || ''}">${o.bare ? '' : `<circle cx="${n2(x)}" cy="${n2(y)}" r="5"/>`}<path class="hl" d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><path d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(ey)}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`; };
@@ -306,7 +306,7 @@ function over(px) { // px: from a 3D point to pixels. Without it, the flat drawi
   } else if (kind == 'look') s = lookOver(id, px);
   else {
     const pr = planOf(), w = wireNow(), step = stepNow(), p3 = px ? (k, dx = 0, dz = 0, dy = 0) => { const [x, y, z] = P3[pr.id](k); return px(M3.V(x + dx, y + dy, z + dz)); } : (k, dx, dz) => flatPx(pr, k, dx, dz), d2 = l => 'M' + l.map(p => p.slice(0, 2).map(n2).join(' ')).join('L');
-    const on = k => /^[UL]\./.test(k) || pr.id != 'timer' ? 'dk' : 'lt', line = (d, c = '') => `<path class="hl ${c}" d="${d}"/><path class="${c}" d="${d}"/>`, hoop = (k, r = 1.15) => { const c = p3(k), e = p3(k, 1), u = Math.hypot(e[0] - c[0], e[1] - c[1]), R = Math.max(r, 6.5 / u); return line(d2(Array.from({ length: 20 }, (_, i) => p3(k, R * Math.cos(i * Math.PI / 10), R * Math.sin(i * Math.PI / 10)))) + 'Z', on(k)); }; // It lies on the board, but it never gets too small to see
+    const on = k => k[1] == '.' || !pr.made ? 'dk' : 'lt', line = (d, c = '') => `<path class="hl ${c}" d="${d}"/><path class="${c}" d="${d}"/>`, hoop = (k, r = 1.15) => { const c = p3(k), e = p3(k, 1), u = Math.hypot(e[0] - c[0], e[1] - c[1]), R = Math.max(r, 6.5 / u); return line(d2(Array.from({ length: 20 }, (_, i) => p3(k, R * Math.cos(i * Math.PI / 10), R * Math.sin(i * Math.PI / 10)))) + 'Z', on(k)); }; // It lies on the board, but it never gets too small to see
     if (w) { const a = p3(w.a), b = p3(w.b), d = a[0] < b[0] ? -1 : 1, r = w.k && w.k != 'link' ? 1.9 : 1.25; s = tag(a[0], a[1], w.la || show(w.a, pr), { bare: 1, dir: d }) + tag(b[0], b[1], w.lb || show(w.b, pr), { bare: 1, dir: -d }) + `<g class="rg">${hoop(w.a, r)}${hoop(w.b, r)}</g>`; }
     else if (step?.pts) {
       const up = step.lift, q = step.pts.map(k => p3(k)), n = step.pts.map(k => show(k, pr)), c = step.path, side = px ? M3.under() : ST.side; let g = '';
@@ -330,7 +330,7 @@ function paintView(fresh) {
   if (fresh) Object.assign(FL, { x: 0, y: 0, k: 1, moved: 0 }); const from = sides && !(pr && (ST.face == 'top' || ST.face == 'bottom' && pr.two)) ? ST.face : null; let d3 = can && !!M3 && (ST.mode == '3d' || !!from);
   if (d3) {
     let [on, gone] = pr ? lit() : [null, []]; const n = kind == 'part' ? PINS[id]?.length || 0 : 0;
-    if (pr?.id == 'timer') { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
+    if (pr?.screen) { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
     const [key, data, lp] = kind == 'look' ? { size: ['bands', LK.bands, [24, 20, 76, 76]], bands: ['bands', LK.bands, [24, 20, 76, 76]], holes: ['holes', , small() ? [8, 12, 66, 12] : [24, 30, 76, 30]] }[id] : [pr ? pr.key3?.() || pr.id : id];
     const lift = stepNow()?.lift; d3 = M3.show(view, key, { data, side: from, lit: on, gone, up: lift && { on: lift, by: LIFT }, over, pad: !$('#undrawn').hidden ? [14, 44, small() ? 74 : 90, 14] : lp || (n > 8 ? [small() ? 50 : 70, 14, small() ? 110 : 120, 18] : id == 'lcd' && !pr ? [small() ? 66 : 90, 20, small() ? 66 : 90, 20] : n ? [16, 14, 74, 72] : kind == 'part' ? [40, 30, 90, 34] : small() ? [4, 6, 60, 6] : [16, 20, 70, 16]) }); if (!d3) M3 = null;
   }

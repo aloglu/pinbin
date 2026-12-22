@@ -1,0 +1,29 @@
+{
+  "id": "night", "name": "Night light", "state": "Not started", "board": "uno", "program": "night_light",
+  "goal": "A small light that comes on when the room gets dark.",
+  "saved": "You choose how dark the room must be: press the button at that moment, and it remembers. It runs from USB. It needs no battery and no solder.",
+  "with": {
+    "ldr": { "part": "ldr", "name": "Light sensor", "legs": { "1": "5V", "2": "SENSOR" } },
+    "r10k": { "part": "r10000", "name": "10 kΩ resistor", "job": "Sensor", "legs": { "1": "SENSOR", "2": "GND" }, "why": { "2": "It lets the number go down to 0 when the room is dark." } },
+    "btn": { "part": "btn", "name": "Button", "legs": { "q": "GND", "r": "BUTTON" } },
+    "led": { "part": "ledy", "name": "Yellow LED", "legs": { "plus": "lamp", "minus": "GND" } },
+    "r220": { "part": "r220", "name": "220 Ω resistor", "legs": { "1": "LIGHT", "2": "lamp" } }
+  },
+  "nets": {
+    "SENSOR": { "why": "The Arduino measures here how bright the room is." }, "BUTTON": {}, "LIGHT": { "why": "The Arduino turns the light on through this wire, slowly. That needs a pin with a ~ in front of its number." }
+  },
+  "apart": [["led", "ldr", 25]],
+  "stages": [
+    {
+      "name": "First try",
+      "try": [
+        { "t": "Cover the sensor", "b": "Hold your hand over the light sensor, so that it gets dark. Wait two seconds. Then take your hand away and wait again.", "on": ["ldr", "led"], "res": [["Goes on and off", "ok", "It works."], ["Stays off", "", "Cover it better. Then see Checks."], ["Stays on", "", "Turn on a lamp. Then see Checks."]] },
+        { "t": "Choose your moment", "b": "In the evening, wait until the room is as dark as you want. Then press the button. The light blinks two times: saved. It keeps this, also without power. Press again on another evening to change it.", "on": ["btn", "led", "ldr"] }
+      ]
+    }
+  ],
+  "help": [
+    ["The light goes on and off again and again", "It shines on its own sensor. Bend the LED away from the light sensor, or put a small piece of paper between them.", ["led", "ldr"]],
+    ["The light comes on too early or too late", "Wait until the room is as dark as you want. Then press the button again. The light blinks two times when it is saved.", ["btn"]]
+  ]
+}

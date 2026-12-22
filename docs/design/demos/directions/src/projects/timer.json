@@ -1,0 +1,36 @@
+{
+  "id": "timer", "name": "Knob timer", "state": "Built", "done": 1, "board": "uno", "program": "knob_timer",
+  "goal": "Choose 1 to 60 minutes with a knob.",
+  "saved": "Press the button to start. When the time is up, a red light flashes and a buzzer sounds. It runs from USB. It needs no battery and no solder.",
+  "screen": ["Set: 25 min", "Press to start"],
+  "with": {
+    "lcd": { "part": "lcd", "legs": { "GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL" } },
+    "ec11": { "part": "ec11", "name": "Knob", "legs": { "B": "KNOB_1", "C": "GND", "A": "KNOB_2" } },
+    "btn": { "part": "btn", "name": "Button", "legs": { "q": "GND", "r": "BUTTON" } },
+    "led": { "part": "ledr", "name": "Red LED", "legs": { "plus": "lamp", "minus": "GND" } },
+    "r220": { "part": "r220", "name": "220 Ω resistor", "legs": { "1": "LIGHT", "2": "lamp" } },
+    "buzz": { "part": "buzz", "name": "Buzzer", "stage": 1, "legs": { "plus": "5V", "minus": "coil" } },
+    "npn": { "part": "npn", "name": "Transistor", "job": "Sound", "stage": 1, "legs": { "C": "coil", "B": "base", "E": "GND" }, "why": { "E": "It is the way back for the electricity that goes through the buzzer." } },
+    "r1000": { "part": "r1000", "name": "1 kΩ resistor", "stage": 1, "legs": { "1": "BUZZER", "2": "base" } }
+  },
+  "nets": {
+    "KNOB_1": { "name": "Knob signal 1" }, "KNOB_2": { "name": "Knob signal 2" }, "BUTTON": {},
+    "LIGHT": { "why": "The Arduino turns the red light on through this wire." }, "BUZZER": { "name": "Sound", "why": "The Arduino turns the sound on through this wire." }
+  },
+  "stages": [
+    {
+      "name": "First try, without sound", "wait": "Do not press the button yet.",
+      "try": [
+        { "t": "Read the screen", "b": "It must say Set, and a number of minutes. The small screw on the blue box at the back of the screen changes how clear the letters are. Turn it slowly.", "on": ["lcd"], "screen": 1, "res": [["Set: 25 min", "ok", "The screen works."], ["Only light", "", "Turn the small screw in both directions."], ["Only blocks", "", "Turn the screw. Then check SDA and SCL."]] },
+        { "t": "Try it for one minute", "b": "Turn the knob to the left until it says 1 min. Press the button. After one minute the red light must flash. Press the button to stop it. While the time runs, you can also hold the button down for one second to cancel.", "on": ["ec11", "btn", "led", "lcd"], "screen": 1 }
+      ]
+    },
+    { "name": "Add the sound", "on": ["led", "lcd"], "last": "The program is still in the Arduino, so you do not send it again. Set 1 minute and press the button. At the end, the light flashes and the buzzer beeps. The sound stops by itself after one minute." }
+  ],
+  "help": [
+    ["The knob and the button both do nothing", "The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the {colour BUTTON} wire out of {pin BUTTON}. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.", ["btn", "BUTTON"]],
+    ["The red light blinks three times, again and again", "The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.", ["SDA", "SCL"]],
+    ["The number changes by 2 at every click", "Some knobs work this way. Find PER_CLICK = 2 in the program and change the 2 to 4. Then send the program again.", ["ec11"]],
+    ["The sound is weak or missing", "Unplug the USB cable. Turn the transistor half a turn. If that does not help, check that the plus leg of the buzzer is in {buzz.plus}.", ["buzz", "npn"]]
+  ]
+}
