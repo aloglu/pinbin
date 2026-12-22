@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
-const all = ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-kadran.js', 'w-models.js', 'w-kadran3.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
-const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {EC,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
+const all = ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-route.js', 'w-kadran.js', 'w-models.js', 'w-kadran3.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
+const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { f(TIMER, 'timer'); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
@@ -125,5 +125,11 @@ test('every test says what each result means', () => each((pr, v) => {
 test('Look up headings name a thing and ask nothing', () => { const h = Object.values(b.LOOK).map(l => [l.head, l.row]); assert.deepEqual(h, [['Resistors', 'Find by size'], ['Resistors', 'Find by colour'], ['Breadboard', 'Connected holes']]); });
 // Wires that cross are hard to follow and to push in. Count the crossings of straight lines between the ends. This number may only go down.
 const crossings = pr => { const W = pr.wires().map(w => [w, pr.point(w.a), pr.point(w.b)]), side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])), l = []; W.forEach(([w, a, b], i) => W.slice(i + 1).forEach(([v, c, d]) => { if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) l.push(w.id + ' ' + v.id); })); return l; };
-const CROSS = { timer: 22, v2: 57, d0: 50 };
+const CROSS = { timer: 21, v2: 57, d0: 50 };
 test('wires do not cross more than before', () => each((pr, v) => { const l = crossings(pr); if (process.env.CROSS) console.log(v, l.length, l.join(', ')); assert.ok(l.length <= CROSS[v], `${v}: ${l.length} crossings: ${l.join(', ')}`); }));
+test('timer: nothing lies on a hole that a wire or a leg needs', () => {
+  assert.deepEqual(b.clashes(TIMER), []);
+  const was = TIMER.wires, put = (id, o) => { TIMER.wires = () => was().map(w => w.id == id ? { ...w, ...o } : w); try { return b.clashes(TIMER); } finally { TIMER.wires = was; } };
+  assert.deepEqual(put('p1', { b: 'tp5' }), [['g3', 'tp5', 'p1']], 'the mistake that the owner found'); assert.equal(put('g4', { a: 'j19', b: 'tn23' }).length > 0, true); assert.ok(put('s5', { a: 'g18' }).some(x => x[0] == 'led')); assert.ok(put('g5', { b: 'tn29' }).some(x => x[1] == 'crossing' || x[1] == 'tn29' || x[0] == 'g5'));
+  TIMER.wires = () => was().map(w => w.id == 'p1' ? { ...w, b: 'tp5' } : w); try { assert.equal(TIMER.checks()[0][0], 'stop'); } finally { TIMER.wires = was; } assert.notEqual(TIMER.checks()[0][0], 'stop');
+});

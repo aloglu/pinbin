@@ -46,7 +46,7 @@ const TIMER = {
     { id: 's7', a: 'a10', b: 'U.A0', c: BROWN, t: 'Button signal', A: 'hole a10, in front of the button', B: 'A0 on the Arduino', lb: 'A0', why: 'It tells the Arduino that you press the button.', k: 'mm' },
     { id: 's5', a: 'j14', b: 'U.9', c: ORANGE, t: 'Red light', A: 'hole j14, behind the resistor', B: '9 on the Arduino', lb: '9', why: 'The Arduino turns the red light on through this wire.', k: 'mm' },
     { id: 's6', a: 'j28', b: 'U.8', c: PURPLE, t: 'Sound', A: 'hole j28, behind the 1 kΩ resistor', B: '8 on the Arduino', lb: '8', why: 'The Arduino turns the sound on through this wire.', k: 'mm' },
-    { id: 'p1', a: 'L.VCC', b: 'tp5', c: RED, t: 'Screen power', A: 'VCC on the screen', B: 'the + line at the back', la: 'VCC', why: 'It brings 5 V to the screen.', k: 'mf' },
+    { id: 'p1', a: 'L.VCC', b: 'tp7', c: RED, t: 'Screen power', A: 'VCC on the screen', B: 'the + line at the back', la: 'VCC', why: 'It brings 5 V to the screen.', k: 'mf' },
     { id: 'p4', a: 'e24', b: 'tp23', c: RED, t: 'Sound power', A: 'hole e24, behind the + leg of the buzzer', B: 'the + line at the back', why: 'The buzzer gets its power from here. The transistor turns it on and off.', k: 'link' },
     { id: 'p3', a: 'U.5V', b: 'tp2', c: RED, t: 'Arduino power', A: '5V on the Arduino, next to 3.3V', B: 'the + line at the back', la: '5V', why: 'It brings 5 V to the whole + line. Use the socket with 5V, not the one with 5V and a dot.', k: 'mm' },
   ],
@@ -73,7 +73,7 @@ TIMER.steps = () => [
   ]],
   ['Black wires: ground', ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => wireStep(i, i == 'g1' ? 'Any hole in this line works. All other black wires can then use the same line.' : ''))],
   ['Colour wires: signals', ['s1', 's2', 's3', 's4', 's7', 's5'].map(i => wireStep(i))],
-  ['Red wires: power', ['p1', 'p3'].map(i => wireStep(i, i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
+  ['Red wires: power', ['p1', 'p3'].map(i => wireStep(i, i == 'p1' ? 'Any + hole works if no other wire lies over it. Push the end all the way in. This wire brings 5 V to the screen.' : i == 'p3' ? 'Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' : ''))],
   ['Check before you add power', [
     act('Compare every wire', 'Go through the black, colour and red wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g1', 'g2', 'g3', 'g4', 'g5', 's1', 's2', 's3', 's4', 's7', 's5', 'p1', 'p3']),
     act('Beep test from + to −', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: APART(1) }),
@@ -107,7 +107,7 @@ TIMER.checks = () => [
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', ['g1', 'p3']],
 ];
 TIMER.help = () => [
-  ['The screen stays dark', 'Look at the back of the screen for a small light named POWER. If it is off, unplug the USB cable. Black goes to GND and red goes to VCC. At the Arduino, red goes to 5V, not to the 5V with a dot. If POWER is on, check that the small black cap next to the word LED is in its place.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
+  ['The screen stays dark', 'Unplug the USB cable. Push both ends of the red and the black wire of the screen all the way in. No other wire may lie over their holes. Then plug in USB and look at the back of the screen. If the small POWER light is on, check that the black cap next to the word LED is in its place. If it is off, tell your agent.', ['g1', 'g2', 'p1', 'p3', 'lcd']],
   ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', ['lcd']],
   ['The red light blinks three times, again and again', 'The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.', ['s1', 's2']],
   ['The number jumps, or turning does nothing', 'Unplug the USB cable. Push the knob down firmly. Check the wires at j4, j5 and j6.', ['ec11', 'g3', 's3', 's4']],

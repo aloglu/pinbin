@@ -5,7 +5,7 @@ const join = l => l.map(f => /data|big|look|w-timer|w-kadran\.js/.test(f) ? s(f)
 // Cabinet, Mat and Index were rejected. Their pages stay as they were built.
 const PAGES = {
   plain: ['art.js', 'data.js', 'scene.js', 'util.js', 'big.js', 'look.js', 'models.js'],
-  workshop: ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-kadran.js', 'w-models.js', 'w-kadran3.js', 'models.js'],
+  workshop: ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-route.js', 'w-kadran.js', 'w-models.js', 'w-kadran3.js', 'models.js'],
 };
 for (const [n, files] of Object.entries(PAGES)) {
   const js = join(files).replace('/*PROGRAM*/', () => JSON.stringify(s('knob_timer/knob_timer.ino')).replace(/<\//g, '<\\/'));
