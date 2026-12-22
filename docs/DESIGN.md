@@ -90,14 +90,15 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 
 ### First real projects
 
-**Status, 22 December 2026.** The owner approved the idea of the knob timer and asked for both Kadran V2 variants in the same demo. [Plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV), private. It uses the owner's real parts. The plans are not built or tested on hardware. The owner has not reviewed the page yet. The Plain demo stays unchanged as the reference.
+**Status, 22 December 2026.** The owner approved the idea of the knob timer and asked for both Kadran V2 variants in the same demo. [Plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV), private. It uses the owner's real parts. The plans are not built or tested on hardware. The owner's first reaction: “looks very good”, with three notes. The holes were hard to see, the knob was the wrong one, and the 3D view had no Reset button. All three are changed. The owner has not seen the changes yet. The Plain demo stays unchanged as the reference.
 
-**Knob timer.** An Arduino Uno copy, a 16 × 2 screen, a knob, a button, an LED and a buzzer on a breadboard. No solder and no battery. The program compiles for the Uno and passes a simulated run on a computer. Sound comes last, after a first try without it.
+**Knob timer.** An Arduino Uno copy, a 16 × 2 screen, a turning knob (EC11), an LED and a buzzer on a breadboard. The owner meant the EC11, not the 10 kΩ knob. It has its own button, so the separate button is gone. Its two rows of legs are 14.5 mm apart in the [Alps drawing](https://www.mikrocontroller.net/attachment/59589/ALPS-Drehencoder.pdf). Six breadboard holes are 15.24 mm, and the legs are short. Two beep tests check the fit before any wiring. No solder and no battery. The program compiles for the Uno and passes a simulated run on a computer. Sound comes last, after a first try without it.
 
-**Kadran.** Parts, holes and wires come from the owner's guide. The layout does not. Two changes:
+**Kadran.** Parts, holes and wires come from the owner's guide. The layout does not. Three changes:
 
 - **Wire order.** All black wires first, then signals, then red. The guide mixes them. A test proves that no wire covers a point that a later wire needs.
 - **Order of power.** First try with USB and no battery. The battery comes last.
+- **Knob legs.** The guide puts the two rows 5 holes apart (12.7 mm). The drawing says 14.5 mm, so this plan uses 6 holes (15.24 mm). The guide itself is unchanged. The plan asks the owner to hold the knob against the board before soldering.
 
 The plan says that Kadran's saved program does not know the knob or the air sensor yet, and that nobody has checked the plan again with the makers' pages.
 
@@ -106,13 +107,15 @@ The plan says that Kadran's saved program does not know the knob or the air sens
 - **Steps in groups, one action each.** **Done** marks a step and goes to the next one. **Not done** takes it back. The browser keeps the marks. The finished app needs them in the build record.
 - **Variants** sit in the project header as two buttons. A change of variant shows what differs, on the picture and in the strip. If a step of the other variant is already done, the page says which wire to remove first.
 - **Turn over.** The board turns to the side of the chosen thing. A button turns it by hand. Text always counts holes from the side that shows.
-- **Corner button.** It goes from the whole picture to the chosen thing, and back.
+- **Where a part goes.** A part hangs above the board. A thin line goes from each leg to its hole, and a ring marks the hole. Rings also mark wire ends and measuring points, in 3D and flat. The owner suggested small highlights around the rings. The hanging part is an addition, because a part that is already in place hides its own holes.
+- **Counting on a board without names.** Dots follow the count from the known hole to the first leg, with the numbers next to them.
+- **The view follows the step.** It goes to the chosen holes, wire or part, and keeps at least 50 mm in view. If the person moves it, it stays there, until the chosen thing would be outside the picture. **Reset** goes back to Pinbin's view. It is grey when there is nothing to reset. **Turn** and **Reset** are words, because the old icons looked alike. This replaces the corner button.
 - **If something is wrong** sits under Checks. Each problem lights the parts to look at.
 - **Hole words.** A board without printed names gets directions from a corner or from a part that is already in place. A test follows the directions back to the hole.
 
 **3D models from photos: works for these two boards.** The Arduino and the screen were built in code from the owner's photos and published sizes. They look close to the photos. Fine positions are estimates. It took much hand work, and it does not prove that any agent can do it. The photos are not in the demo or in Git.
 
-**Open questions.** Does the knob fit the breadboard? Do both plans read well with busy hands? Should Done marks sync between devices?
+**Open questions.** Does the knob hold in the breadboard, and does it count one minute per click? Is a view that moves by itself helpful or annoying? Do both plans read well with busy hands? Should Done marks sync between devices?
 
 ### Rejected visual directions (22 December 2026)
 
@@ -142,6 +145,8 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | [Eight milestones](#implementation-roadmap), starting with a fictional part | One small real project first | It tests the main idea, not only the plumbing | Follow the earlier roadmap |
 | 2026-12-22 | [Five separate starter tools](#starter-tools) in a Library | Help that starts from a part or a step ([Look up](#plain-approved-22-december-2026)) | A beginner does not know which tool or word to look for | Build the starter tool list |
 | 2026-12-22 | Kadran's guide mixes black, signal and red wires | Black, then signals, then red | It follows Pinbin's safety order, and every solder point stays free | Use the order in the Kadran guide |
+| 2026-12-22 | Knob timer uses a 10 kΩ knob and a separate button | The EC11 turning knob with its own button | The owner meant the EC11, and it is one part less | Commit `cff1f15` |
+| 2026-12-22 | The view stays still when the step changes. A corner button zooms to the selection | The view goes to the step by itself, unless the person moved it. **Reset** goes back | The holes were too small to see. The owner asked for a reset although the corner button was there, so its icon was not clear. This is an exception to “keep the current view in place”, for the owner to judge | Commit `cff1f15` |
 | 2026-12-22 | The middle result is called **Check this** | **Check first**, counted as “to check” | The owner found the wording weak. The new one says when to do it: before connecting or adding power | Change the label back |
 
 ## MCP-first workflow (approved)

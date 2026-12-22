@@ -8,14 +8,14 @@ LK.bands = [2, 2, 0, 0, 1];
 for (const k in WORD) delete WORD[k]; for (const k in WSLUG) delete WSLUG[k];
 // Each word shows on Knob timer: what to keep clear, what it means there, and where to go next
 Object.assign(WORD, {
-  'Breadboard': [['bread'], 'In Knob timer, it holds the knob, the button, the light and the sound.', ['look-holes', 'part-bread']],
+  'Breadboard': [['bread'], 'In Knob timer, it holds the knob, the light and the sound.', ['look-holes', 'part-bread']],
   'Current': [['g1', 'p3', 'uno'], 'Here, electricity comes in through the red wires and goes back through the black wires.', ['word-voltage', 'word-ground']],
   'Ground': [['g1', 'g2', 'g3', 'g4', 'g5', 'g6'], 'Here, the black wires are the way back. Connect them first.', ['word-short-circuit', 'word-voltage']],
   'LED': [['led'], 'Here, it flashes when the time is up.', ['word-polarity', 'part-ledr']],
   'Polarity': [['led', 'buzz'], 'Here, the LED and the buzzer are such parts. Look for the long leg and the plus sign.', ['part-ledr', 'part-buzz']],
   'Resistor': [['r220', 'r1000'], 'Here, one protects the red LED. The other sits in front of the transistor.', ['look-bands', 'part-r220']],
   'Short circuit': [['p1', 'p3', 'g1'], 'Here, it happens if the bare metal of a red wire touches the bare metal of a black wire.', ['word-ground', 'word-voltage']],
-  'Signal': [['s1', 's2', 's3', 's4', 's5', 's6'], 'Here, the coloured wires carry signals. The knob and the button send them, and the screen and the light get them.', ['part-uno', 'part-lcd']],
-  'Voltage': [['p1', 'p2', 'p3', 'p4'], 'Here, the red wires bring 5 V to the screen, the knob and the buzzer.', ['word-current', 'word-short-circuit']],
+  'Signal': [['s1', 's2', 's3', 's4', 's5', 's6', 's7'], 'Here, the coloured wires carry signals. The knob sends them, and the screen and the light get them.', ['part-uno', 'part-lcd']],
+  'Voltage': [['p1', 'p3', 'p4'], 'Here, the red wires bring 5 V to the screen and the buzzer.', ['word-current', 'word-short-circuit']],
 });
 Object.keys(WORD).forEach(w => WSLUG[slug(w)] = w);

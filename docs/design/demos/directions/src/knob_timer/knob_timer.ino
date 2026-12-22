@@ -1,17 +1,20 @@
-// Knob timer. Turn the knob to choose 1 to 60 minutes. Press the button to start.
+// Knob timer. Turn the knob to choose 1 to 60 minutes. Press the knob to start.
 // Board: Arduino Uno. It needs no extra library.
 #include <Wire.h>
 
-const byte BUTTON = 2;   // to ground while you press it
+const byte KNOB_1 = 2;   // the left leg at the back of the knob
+const byte KNOB_2 = 3;   // the right leg at the back of the knob
 const byte BUZZER = 8;   // to the transistor, through the 1 k resistor
 const byte LIGHT  = 9;   // to the red LED, through the 220 ohm resistor
-const byte KNOB   = A0;  // the middle leg of the knob
+const byte BUTTON = A0;  // to ground while you press the knob
+
+const int PER_CLICK = 4;               // change this to 2 if the number changes only at every second click
 
 const unsigned long BEEP_FOR = 60000;  // the sound stops by itself after one minute
-const unsigned long HOLD_FOR = 1000;   // hold the button this long to cancel
+const unsigned long HOLD_FOR = 1000;   // hold the knob down this long to cancel
 
 enum State { SETTING, RUNNING, PAUSED, FINISHED } state = SETTING;
-int minutes = 0;                  // what the knob says
+int minutes = 25;                 // what you chose with the knob
 long left = 0;                    // milliseconds that are left
 unsigned long last = 0;           // the time of the last count
 unsigned long ended = 0;          // when the time was up
@@ -51,14 +54,28 @@ void line(byte row, const char *text) {
   }
 }
 
-// ---- The knob. It must move clearly before the number changes, so the number does not flicker.
-int readKnob() {
-  static int steady = -100;
-  long sum = 0;
-  for (byte i = 0; i < 8; i++) sum += analogRead(KNOB);
-  int now = sum / 8;
-  if (abs(now - steady) > 6) steady = now;
-  return constrain(1 + (long)steady * 60 / 1016, 1, 60);
+// ---- The knob. Its two legs touch ground one after the other. The order shows the direction.
+volatile int steps = 0, clicks = 0;    // clicks to the right are more, clicks to the left are less
+volatile byte legs = 3;                // 3 means that no leg touches ground. The knob rests there.
+
+void knobMoved() {                     // runs by itself each time a leg changes
+  static const signed char MOVE[16] = { 0, -1, 1, 0,  1, 0, 0, -1,  -1, 0, 0, 1,  0, 1, -1, 0 };
+  byte now = digitalRead(KNOB_2) << 1 | digitalRead(KNOB_1);
+  steps += MOVE[legs << 2 | now];      // metal contacts bounce, but forward and back cancel out
+  legs = now;
+  if (now == 3 || (PER_CLICK == 2 && now == 0)) {
+    if (steps >= PER_CLICK / 2) clicks++;
+    if (steps <= -PER_CLICK / 2) clicks--;
+    steps = 0;
+  }
+}
+
+int readKnob() {                       // the clicks since the last time
+  noInterrupts();
+  int n = clicks;
+  clicks = 0;
+  interrupts();
+  return n;
 }
 
 // ---- The button. 1 is a short press, 2 is a long one.
@@ -79,6 +96,11 @@ byte readButton() {
 
 void setup() {
   pinMode(BUTTON, INPUT_PULLUP);
+  pinMode(KNOB_1, INPUT_PULLUP);
+  pinMode(KNOB_2, INPUT_PULLUP);
+  legs = digitalRead(KNOB_2) << 1 | digitalRead(KNOB_1);
+  attachInterrupt(digitalPinToInterrupt(KNOB_1), knobMoved, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(KNOB_2), knobMoved, CHANGE);
   pinMode(LIGHT, OUTPUT);
   pinMode(BUZZER, OUTPUT);
   digitalWrite(BUZZER, LOW);
@@ -94,7 +116,7 @@ void setup() {
 void loop() {
   unsigned long now = millis();
   byte press = readButton();
-  int knob = readKnob();
+  int turned = readKnob();
   char top[17], low[17];
 
   if (state == RUNNING) {
@@ -110,7 +132,7 @@ void loop() {
     else if (state == PAUSED) state = RUNNING;
     else state = SETTING;
   }
-  if (state == SETTING) minutes = knob;
+  if (state == SETTING && digitalRead(BUTTON) == HIGH) minutes = constrain(minutes + turned, 1, 60);  // a turn while you press does not count
 
   long s = (left + 999) / 1000;    // round up, so 0:00 shows only at the end
   if (state == SETTING) {

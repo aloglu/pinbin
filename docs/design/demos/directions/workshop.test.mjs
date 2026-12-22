@@ -7,7 +7,7 @@ const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.m
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
 const all = ['art.js', 'w-data.js', 'util.js', 'look.js', 'w-look.js', 'w-timer.js', 'w-kadran.js', 'w-models.js', 'w-kadran3.js', 'models.js'].map(f => r(new URL('./src/' + f, import.meta.url), 'utf8')).join('\n');
-const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
+const b = new Function('document', 'window', 'THREE', all.replace('/*PROGRAM*/', '""') + ';boot3();return {EC,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { f(TIMER, 'timer'); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
@@ -15,22 +15,36 @@ const strip = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0]
 
 test('timer: each hole holds one lead', () => {
   const legs = steps(TIMER).filter(s => s.pts && !/[Tt]est/.test(s.t)).flatMap(s => s.pts), l = [...TIMER.wires().flatMap(w => [w.a, w.b]), ...legs];
-  assert.equal(new Set(l).size, l.length, l.filter((k, i) => l.indexOf(k) != i).join()); assert.equal(legs.length, 3 + 4 + 2 + 2 + 2 + 3 + 2);
+  assert.equal(new Set(l).size, l.length, l.filter((k, i) => l.indexOf(k) != i).join()); assert.equal(legs.length, 5 + 2 + 2 + 2 + 3 + 2);
 });
 test('timer: connections match the program and the parts', () => {
-  const n = union([...TIMER.wires().map(w => [strip(w.a), strip(w.b)]), ['lo10', 'hi10'], ['lo12', 'hi12']]), ino = r(new URL('./src/knob_timer/knob_timer.ino', import.meta.url), 'utf8');
-  const gnd = n('tn', 'U.GND', 'L.GND', 'lo3', 'hi12', 'hi19', 'lo29'), pow = n('tp', 'U.5V', 'L.VCC', 'lo7', 'lo24'); assert.notEqual(gnd, pow);
-  const pin = k => /(?:=|\s)(A?\d+);/.exec(ino.split('\n').find(l => new RegExp(`\\b${k}\\b.*=`, 'i').test(l)))[1], sig = { KNOB: 'lo5', BUTTON: 'lo10', LIGHT: 'hi14', SOUND: 'hi28' };
-  const at = ['A0', '2', '9', '8'].map((p, i) => [n('U.' + p, Object.values(sig)[i]), p]); assert.equal(new Set([gnd, pow, ...at.map(a => a[0])]).size, 6);
-  for (const p of ['A0', '2', '9', '8']) assert.match(ino, new RegExp(`=\\s*${p}\\b`), 'the program uses ' + p); n('U.SDA', 'L.SDA'); n('U.SCL', 'L.SCL');
+  const n = union([...TIMER.wires().map(w => [strip(w.a), strip(w.b)]), ['U.GND', 'U.GND2']]), ino = r(new URL('./src/knob_timer/knob_timer.ino', import.meta.url), 'utf8');
+  const gnd = n('tn', 'U.GND', 'L.GND', 'hi5', 'lo6', 'hi19', 'lo29'), pow = n('tp', 'U.5V', 'L.VCC', 'lo24'); assert.notEqual(gnd, pow);
+  // With the three legs at the back, the drawing gives B, ground, A from left to right. A comes first when you turn to the right. The program expects A at KNOB_2.
+  const pin = k => new RegExp(`\\b${k}\\s*= (A?\\d+);`).exec(ino)[1], sig = { KNOB_1: 'hi4', KNOB_2: 'hi6', BUTTON: 'lo4', LIGHT: 'hi14', BUZZER: 'hi28' };
+  const at = Object.entries(sig).map(([k, s]) => n('U.' + pin(k), s)); assert.equal(new Set([gnd, pow, ...at]).size, 7); assert.deepEqual([pin('KNOB_1'), pin('KNOB_2')].sort(), ['2', '3']); // Only 2 and 3 can wake the program on an Uno n('U.SDA', 'L.SDA'); n('U.SCL', 'L.SCL');
   // The parts in between: 220 Ω from f14 to f18 with the LED at h18, and the transistor between buzzer minus, 1 kΩ and ground
-  const at2 = t => steps(TIMER).find(s => s.t == t).pts.map(strip); assert.deepEqual(at2('220 Ω resistor'), ['hi14', 'hi18']); assert.deepEqual(at2('Red LED'), ['hi18', 'hi19']); assert.deepEqual(at2('Buzzer'), ['lo24', 'lo27']); assert.deepEqual(at2('Transistor'), ['lo27', 'lo28', 'lo29']); assert.deepEqual(at2('1 kΩ resistor'), ['lo28', 'hi28']);
+  const at2 = t => steps(TIMER).find(s => s.t == t).pts.map(strip); assert.deepEqual(at2('220 Ω resistor'), ['hi14', 'hi18']); assert.deepEqual(at2('Red LED'), ['hi18', 'hi19']); assert.deepEqual(at2('Knob'), ['hi4', 'hi5', 'hi6', 'lo4', 'lo6']); assert.deepEqual(at2('Buzzer'), ['lo24', 'lo27']); assert.deepEqual(at2('Transistor'), ['lo27', 'lo28', 'lo29']); assert.deepEqual(at2('1 kΩ resistor'), ['lo28', 'hi28']);
 });
 test('timer: Arduino sockets are in the order that is printed on an Uno', () => { // docs.arduino.cc, UNO R3 pinout
   const names = r => r.map(x => x[0].replace('GND2', 'GND').replace('GND3', 'GND')); assert.deepEqual(names(b.UNO.row(b.UNO.low)).slice(-6), ['A0', 'A1', 'A2', 'A3', 'A4', 'A5']);
   const top = names(b.UNO.row(b.UNO.top)); assert.deepEqual(top.slice(-8), ['7', '6', '5', '4', '3', '2', '1', '0']); assert.deepEqual(b.LCD.pins, ['GND', 'VCC', 'SDA', 'SCL']);
 });
 test('timer: the program works with a pretend knob, button and screen', () => { execFileSync('bash', [new URL('./run_timer.sh', import.meta.url).pathname], { stdio: 'pipe' }); });
+
+test('the knob: legs are where the drawing has them, bent by less than half a millimetre', () => { // Alps EC11E drawing: three legs 2.5 mm apart, 7.5 mm from the middle. Two legs 5 mm apart, 7 mm from the middle.
+  const { EC } = b, near = (a, c, d, m) => assert.ok(Math.abs(a - c) <= d, `${m}: ${a} and ${c}`); near(EC.back, 7.5, .5, 'back'); near(EC.front, 7, .5, 'front'); near(EC.w, 11.7, .01); near(EC.h, 4.5, .01);
+  const [x5, yg] = b.hole('g5'), [x4, yc] = b.hole('c4'); near(yc - yg, 14.5, 1, 'rows on the breadboard'); near(yc - yg, EC.back + EC.front, .01, 'model'); near(x5 - x4, 2.5, .05, 'legs');
+  near(b.KZ(KH.encA[1]) - b.KZ(KH.encSW[1]), EC.back + EC.front, .01, 'Kadran'); near(b.KX(KH.encB[0]) - b.KX(KH.encA[0]), 5, .1);
+  const m = b.M3.make('timer'), o = m.it.find(o => o.userData.id == 'ec11'); m.g.updateMatrixWorld(true); for (const k of ['g4', 'g5', 'g6', 'c4', 'c6']) { const [x, z] = b.hole(k); let hit = 0; o.traverse(q => { if (q.isMesh) { const e = new T3.Box3().setFromObject(q); if (e.min.y < b.M3.TOP - 1 && x > e.min.x && x < e.max.x && z > e.min.z && z < e.max.z) hit = 1; } }); assert.ok(hit, 'a leg goes into ' + k); }
+  // Its body must not cover a hole that a wire still needs
+  const [cx, gy] = b.hole('g5'), cy = gy + EC.back; for (const w of TIMER.wires()) for (const k of [w.a, w.b]) { if (k[1] == '.') continue; const [x, y] = b.hole(k); assert.ok(Math.abs(x - cx) > EC.w / 2 + 1 || Math.abs(y - cy) > EC.d / 2 + 1, k); }
+});
+test('placing a part: the picture lifts it and shows every hole that the text names', () => each((pr, v) => {
+  const S = steps(pr).filter(s => s.lift), ids = new Set(b.M3.make(pr == TIMER ? 'timer' : 'kadran-' + v).it.map(o => o.userData.id)); assert.ok(S.length >= (pr == TIMER ? 6 : 13));
+  for (const s of S) { s.lift.forEach(i => { assert.ok(ids.has(i), i); assert.ok(s.on.includes(i), i); }); if (pr == TIMER) assert.deepEqual([...s.b.matchAll(/\b([a-j]\d+)\b/g)].map(m => m[1]).sort(), [...s.pts].sort(), s.t); }
+  if (pr == KADRAN) { const P = S.filter(s => s.path); assert.ok(P.length >= 9); for (const s of P) { const { from, to, dc, dr, say } = s.path; assert.deepEqual([from[0] + dc, from[1] + dr], to); assert.ok(s.b.includes(say), s.t); assert.ok(s.pts.some(k => String(KH[k]) == String(to)), s.t); for (const [n, w] of [[dr, dr < 0 ? 'up' : 'down'], [dc, dc < 0 ? 'left' : 'right']]) if (n) assert.match(say, new RegExp(`\\b${Math.abs(n)} holes? ${w}`)); } }
+}));
 
 // The connections that the owner’s Kadran V2 guide asks for. Seeed’s XIAO page gives the pin names.
 const NETS = v => ({
