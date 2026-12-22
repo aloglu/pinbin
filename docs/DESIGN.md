@@ -40,7 +40,17 @@ Rules of the language:
 
 **Trade-off.** Calm and fast, but plain. The drawings carry all the character.
 
-**Open question.** Does this language feel right, and is anything too bare or too dense?
+**Owner's reaction.** "I don't dislike this." This is not approval. The owner asked how it scales and how realistic 3D models fit. Realistic 3D models matter a lot to the owner.
+
+**Scale, tested with 401 parts and 40 projects.** The rows and explanation area hold up. The single list does not: 30 screens long, parts start below about 2,000 px of projects, "sensor" gives 48 results, and each tap redraws the full list (about 160 ms on this server).
+
+**Proposed changes, not built**
+
+- Separate Parts and Projects. Show parts by type first, then only the chosen type. Show current projects first and keep finished ones behind one row.
+- Rank search results and narrow them by type, drawer or free stock. Draw only the visible rows.
+- Replace rule 5. Realistic 3D is the main view of a part and an assembled project. Flat drawings stay for wiring, small list pictures and parts with no model. Selection works the same in both.
+
+**Open question.** Build these into one demo with a large workshop and real 3D models?
 
 ### Rejected visual directions (22 December 2026)
 
