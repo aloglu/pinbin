@@ -102,3 +102,9 @@ test('texts use everyday words', () => { // The owner is new to electronics. A t
   const hard = /return path|conduct|\bcurrent\b|(?<!short )\bcircuit|(?<!game )\bcontroller|\boutput|\binput|\bpolarity|\bserial (?!adapter)|\bpulse|\blogic|\bamplitude|\bpotential\b|\bresist(s|ance)\b|\bdissipat/i;
   for (const [id, t] of l) { assert.doesNotMatch(t.replace(/\[\[[^\]]*\]\]/g, ''), hard, id + ': ' + t); assert.ok(t.length <= 260, id + ' is too long: ' + t.length); for (const x of t.split(/[.!?] /)) assert.ok(x.split(' ').length <= 26, id + ': ' + x); }
 });
+test('Check this belongs to a build, not to a part', () => { // On a part it says nothing to do. The advice shows as Before you connect it.
+  const page = r(new URL('./src/plain.html', import.meta.url), 'utf8'), get = n => page.match(new RegExp('^(?:const|function) ' + n + '\\b[\\s\\S]*?^(?=\\S)(?!})', 'm'))[0];
+  const cares = new Function(get('cares') + ';return cares')(), warns = page.slice(page.indexOf('function warns'), page.indexOf('const PART ='));
+  assert.doesNotMatch(warns, /kind == 'part'/);
+  for (const p of Object.values(b.P)) { const c = cares(p); assert.ok(c.length && c.every(x => x[0] && x[1]), p.id); if (p.un) assert.deepEqual(c.at(-1), ['Before you connect it', p.care, 'Not checked yet']); if (p.check) assert.equal(c[0][1], p.check[1]); }
+});

@@ -39,7 +39,7 @@ function ledSays(feed, led, ohm) { // The result, a short title, what happens, a
   if (i > LEDMAX) return ['stop', 'The LED can burn out', `${o} holds back too little. ${ma} goes through the LED, and it can take only ${LEDMAX}${NB}mA. Choose a higher number of ohms.`, sum];
   if (pin && i > PINMAX) return ['check', 'Too much for a Pico pin', `${ma} goes through. The LED can take that, but a Pico pin is made to give ${PINMAX}${NB}mA at most. Choose a higher number of ohms.`, sum];
   if (i > 15) return ['check', 'Too close to the limit', `${ma} goes through the LED. It can take ${LEDMAX}${NB}mA, but not every LED is the same. Choose a higher number of ohms.`, sum];
-  return ['none', ledGlow(i), i < 1 ? `${o} lets very little electricity through: ${ma}. The LED does not burn out, but it is hard to see in a bright room.` : `${o} lets ${ma} through the LED. It can take ${LEDMAX}${NB}mA, so it does not burn out.`, sum];
+  return ['none', ledGlow(i), i < 1 ? `${o} lets very little electricity through: ${ma}. The LED is fine, but hard to see in daylight.` : `${o} lets ${ma} through the LED. It can take ${LEDMAX}${NB}mA, so it does not burn out.`, sum];
 }
 const ledGlow = i => i < 1 ? 'A weak light' : i < 3 ? 'A soft light' : 'A clear light';
 const ledBest = (feed, led) => { const l = OHMS.filter(o => o && free(P['r' + o]) && ledSays(feed, led, o)[0] == 'none'); return l.find(o => ledMa(feed, led, o) <= 6.5) || 0; };

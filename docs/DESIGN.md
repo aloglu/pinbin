@@ -31,9 +31,9 @@ This file holds the current direction and the reference material behind it. [Cur
 Rules of the language:
 
 1. One row shows every record: part, pin, wire, step and check. Name on the left, value on the right.
-2. One place explains the selected thing: under the picture. It has a fixed height, so nothing moves.
+2. One place explains the selected thing: under the picture. It has a fixed height, so nothing moves. The heading, the text and the buttons each keep one place in it. A wide screen sets the heading on the left, larger text beside it, and the buttons in the top right corner, like the picture's own controls.
 3. One selection style: black and white swap.
-4. The interface has no colour. Colour belongs to parts, wires, **Stop** and **Check this**.
+4. The interface has no colour. Colour belongs to parts, wires, **Stop** and **Check this**. Those labels judge a build, or a choice such as a resistor for an LED. A part on its own never carries one. Its advice shows as **Before you connect it**, with **Not checked yet** in Details. The owner saw **Check this** on most sensors and could not tell what it asked.
 5. The picture of a part is realistic 3D. The interface around it stays flat. Flat drawings serve small list pictures, exact wiring and parts with no model. One tap changes between 3D and flat, and the selection stays.
 6. One typeface, Atkinson Hyperlegible Next, because it separates 0 and O, and 1, l and I.
 7. Desktop shows list, picture and rows together. A phone shows the list, then the picture above the rows.
@@ -71,14 +71,16 @@ LED voltages are typical values. The limits come from an LED sheet (20 mA) and t
 
 **Costs and limits.** A new detailed model needs the maker's size drawing and hand work. Common shapes come from a value or a leg count. The 3D library adds 670 kB. Speed on the owner's phone is not measured.
 
-**Descriptions.** The owner knows very little about electronics and found the first descriptions hard to understand. The texts passed the STE check, but they explained one unknown word with another. All texts in the demo are rewritten to these rules:
+**Descriptions: style approved by the owner, 22 December 2026** (“The way you write the description is good now”). The owner knows very little about electronics and found the first descriptions hard to understand. The texts passed the STE check, but they explained one unknown word with another. All texts in the demo are rewritten to these rules:
 
 1. Say first what the thing does for the person. Then say what to do, and what happens if it goes wrong.
 2. Do not explain a technical word with another one. Write “electricity” and “the way back”. Do not write “current” or “return path”. Keep a technical word only if it is printed on the part or the person must search for it, and make it tappable.
 3. Use one comparison everywhere: water in a pipe. Voltage is the pressure, current is the amount that flows, and a resistor is a narrow piece.
 4. Put numbers last, and say what each one means. “5.9 mA” alone says nothing. “It can take 20 mA, so it does not burn out” does.
 
-A test refuses a list of technical words, long texts and long sentences. It cannot tell if a text is clear. The owner's reading is the real test, and the owner has not yet judged the new texts.
+A test refuses a list of technical words, long texts and long sentences. It cannot tell if a text is clear. The owner's reading is the real test. Agents write most texts in the finished app, so the MCP instructions must carry these rules with examples.
+
+**3D models from photos (planned, not proven for a new part).** The owner expects this. An agent builds the model in code from the photos, the maker's drawing and measured sizes, and the owner compares it with a photo. A photo shows the look. It does not give the size, the hidden side or the pin functions, so those need a source or stay marked as unknown. Test this with one of the owner's parts in the first real project.
 
 **Open question.** Is Plain, with realistic 3D models and Look up, the direction to build on?
 
