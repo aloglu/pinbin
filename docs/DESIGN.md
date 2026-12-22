@@ -31,26 +31,34 @@ This file holds the current direction and the reference material behind it. [Cur
 Rules of the language:
 
 1. One row shows every record: part, pin, wire, step and check. Name on the left, value on the right.
-2. One place explains the selected thing: under the drawing. It has a fixed height, so nothing moves.
+2. One place explains the selected thing: under the picture. It has a fixed height, so nothing moves.
 3. One selection style: black and white swap.
 4. The interface has no colour. Colour belongs to parts, wires, **Stop** and **Check this**.
-5. Drawings are flat, with true shape and colour. No shine, shadows or imitation materials.
+5. The picture of a part is realistic 3D. The interface around it stays flat. Flat drawings serve small list pictures, exact wiring and parts with no model. One tap changes between 3D and flat, and the selection stays.
 6. One typeface, Atkinson Hyperlegible Next, because it separates 0 and O, and 1, l and I.
-7. Desktop shows list, drawing and rows together. A phone shows the list, then the drawing above the rows.
+7. Desktop shows list, picture and rows together. A phone shows the list, then the picture above the rows.
 
-**Trade-off.** Calm and fast, but plain. The drawings carry all the character.
+**Trade-off.** Calm and fast, but plain. The models carry all the character, so a part without a model looks weaker.
 
 **Owner's reaction.** "I don't dislike this." This is not approval. The owner asked how it scales and how realistic 3D models fit. Realistic 3D models matter a lot to the owner.
 
-**Scale, tested with 401 parts and 40 projects.** The rows and explanation area hold up. The single list does not: 30 screens long, parts start below about 2,000 px of projects, "sensor" gives 48 results, and each tap redraws the full list (about 160 ms on this server).
+**Large workshop, built after the owner said "Go".** The demo holds 398 fictional parts and 40 fictional projects.
 
-**Proposed changes, not built**
+- Parts and Projects are separate. Parts open by type or by drawer. Current projects come first. Finished ones sit behind one row.
+- Search ranks whole words in names first, then models, then descriptions. It accepts forms such as "4k7" and "100uf". **Free only** narrows a list or a search.
+- The list draws only the rows in view. A search or a redraw takes about 20 ms on this server. The first version took about 160 ms for each tap.
 
-- Separate Parts and Projects. Show parts by type first, then only the chosen type. Show current projects first and keep finished ones behind one row.
-- Rank search results and narrow them by type, drawer or free stock. Draw only the visible rows.
-- Replace rule 5. Realistic 3D is the main view of a part and an assembled project. Flat drawings stay for wiring, small list pictures and parts with no model. Selection works the same in both.
+**3D models.** Built from code in millimetres, with three.js 0.160.1.
 
-**Open question.** Build these into one demo with a large workshop and real 3D models?
+- The distance sensor, the Pico and the assembled Parking helper are detailed models. Resistors, 5 mm and 3 mm LEDs, electrolytic capacitors, chips with two rows of legs and the breadboard have typical shapes. Other parts show the flat drawing and say **None yet**.
+- 3D uses the same pins, holes and wire list as the flat drawing. The test checks that each pin and wire end sits in its hole in both.
+- A build step shows what is already placed, keeps the current parts clear and hides later parts.
+- The Details row **3D model** says where the shape comes from. Small parts on the boards are estimates.
+- If 3D cannot start, the flat drawing shows.
+
+**Costs and limits.** A new detailed model needs the maker's size drawing and hand work. Common shapes come from a value or a leg count. The 3D library adds 670 kB. Speed on the owner's phone is not measured.
+
+**Open question.** Is Plain, with realistic 3D models, the direction to build on?
 
 ### Rejected visual directions (22 December 2026)
 
@@ -64,7 +72,7 @@ Rules of the language:
 
 **Agent's review after the reaction.** The recommendation for Cabinet is withdrawn. Each direction puts a costume (steel cabinet, repair mat, phone book) on the same content. The metaphor takes space and attention from the task.
 
-**Source.** [directions](design/demos/directions/). Edit `src/`, then run `node build.mjs` and `node --test geometry.test.mjs`. The test checks wire ends, pin positions and step order. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. Only the count can be edited in the demos.
+**Source.** [directions](design/demos/directions/). Edit `src/`, then run `node build.mjs` and `node --test geometry.test.mjs`. The test checks wire ends, pin positions, step order, search and the 3D models. Only Plain uses `big.js`, `models.js` and `three.min.js`. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. In the demos you can edit the count, and in Plain also the drawer and a note.
 
 ### Decision log
 

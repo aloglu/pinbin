@@ -133,11 +133,11 @@ const ART = {
     R(5, 1.2, 18, 6, '#33383b') + L('M6 5.9V2.2H8.4V5H10.8V2.2H13.2V5H15.6V2.2H22', '#caa347', .5) + R(5.6, 7.4, 16.8, 17.4, 'url(#mt)', .5, 'class="ol"') + T(14, 14.6, 2.1, 'ESP32', '#555b60') + T(14, 17.4, 1.3, 'WROOM-32', '#6b7176') +
     chip(11, 32, 5, 5, 7) + R(8.6, 41, 0, 0, '#000') + smd(7, 30) + smd(19, 30) + smd(7, 34) + smd(19, 34) + [[5.6, 46.4], [18.4, 46.4]].map(([x, y]) => R(x, y, 4, 3, '#c9cdd1', .3) + C(x + 2, y + 1.5, .8, '#1c1e20')).join('') + R(10.2, 48.6, 7.6, 6, 'url(#mt)', .5, 'class="ol"') + T(7.6, 45.4, 1.1, 'EN') + T(20.4, 45.4, 1.1, 'BOOT')],
   sonar: [45, 27, () => { // Pin centres: x = 18.69 + 2.54n
-    let s = seq(4, i => pinDown(18.69 + i * 2.54, 17, 9.4)) + pcb(45, 20, '#1a5fa8', 1);
+    let s = seq(4, i => pinDown(18.69 + i * 2.54, 19, 7.4)) + pcb(45, 20, '#1a5fa8', 1);
     s += [[2.2, 2.2], [42.8, 2.2], [2.2, 17.8], [42.8, 17.8]].map(p => mount(p[0], p[1], .95)).join('');
     s += R(17.8, 3.4, 9.4, 4, 'url(#mt)', 2, 'class="ol"') + T(22.5, 6, 1.2, '4.000', '#666c71') + T(22.5, 10.6, 1.9, 'HC-SR04', '#fff', 'font-weight="600"');
     s += seq(4, i => smd(18.6 + i * 2.1, 11.7, 1.4, .8, i % 2 ? '#26292c' : '#b89b72'));
-    s += ['Vcc', 'Trig', 'Echo', 'Gnd'].map((t, i) => T(18.69 + i * 2.54, 15.4, 1.02, t)).join('') + strip(18.69, 17.6, 4).replace('height="2.54"', 'height="2"');
+    s += ['Vcc', 'Trig', 'Echo', 'Gnd'].map((t, i) => T(18.69 + i * 2.54, 15.8, 1.02, t)).join('') + seq(4, i => C(18.69 + i * 2.54, 17.6, .85, '#d9ae4a') + C(18.69 + i * 2.54, 17.6, .55, '#c9ccce'));
     s += [[9.7, 'T'], [35.3, 'R']].map(([x, t]) => shc(x, 10, 8, 1.1) + C(x, 10, 8, 'url(#can)', 'class="ol"') + C(x, 10, 6.7, '#7e8489') + C(x, 10, 6.3, 'url(#mesh)') + C(x, 10, 6.3, 'url(#grille)') + `<path d="M${x - 5} 7.2A5.8 5.8 0 0 1 ${x - .6} 4.4" stroke="#fff" stroke-opacity=".35" stroke-width=".5" fill="none" stroke-linecap="round"/>`).join('');
     return s + T(18.9, 19.2, 0, '');
   }],
@@ -325,19 +325,19 @@ function wirePath(w) {
 }
 const resAt = (o, a, b) => { const [x1, y] = hole(a), [x2] = hole(b); return L(`M${n2(x1)} ${n2(y)}H${n2(x2)}`, '#a9aeb3', .55) + `<g transform="translate(${n2((x1 + x2) / 2)} ${n2(y)})">${resistor(o)}</g>`; };
 // on: ids to show clearly. Everything else fades. sel: the chosen wire.
-function sceneArt(fix, on, sel) {
-  const lit = on && on.length ? new Set(on) : null, cl = id => lit && !lit.has(id) ? 'dim' : '';
+function sceneArt(fix, on, sel, gone = []) {
+  const lit = on && on.length ? new Set(on) : null, cl = id => gone.includes(id) ? 'gone' : lit && !lit.has(id) ? 'dim' : '';
   const [lx, ly] = hole('b24');
   let s = `<g class="${lit ? 'half' : ''}">${breadboard()}</g>`;
   s += `<g class="${cl('pico')} thing" transform="translate(${PICO_AT}) rotate(-90)">${draw('pico')}</g>`;
-  s += `<g class="${lit && !on.some(i => ['s1', 's2', 'p2', 'g1', 'sonar'].includes(i)) ? 'dim' : ''} thing" transform="translate(${SONAR_AT.map(n2)})">${draw('sonar')}</g>`;
+  s += `<g class="${gone.includes('sonar') ? 'gone' : lit && !on.some(i => ['s1', 's2', 'p2', 'g1', 'sonar'].includes(i)) ? 'dim' : ''} thing" transform="translate(${SONAR_AT.map(n2)})">${draw('sonar')}</g>`;
   s += `<g class="${cl('r330')}">${resAt(330, 'a20', 'a24')}</g><g class="${cl('led')}">${L(`M${n2(lx)} ${n2(ly)}V${n2(ly - 4)}M${n2(lx + PITCH)} ${n2(ly)}V${n2(ly - 4)}`, '#a9aeb3', .55)}<g transform="translate(${n2(lx - 1.73)} ${n2(ly - 9)})">${ledHead('#ef3b2f', '#c4201a')}</g></g>`;
   if (fix) s += `<g class="${cl('r1000')}">${resAt(1000, 'h23', 'h27')}</g><g class="${cl('r2000')}">${resAt(2000, 'f23', 'f28')}</g>`;
   s += wires(fix).map(w => {
     const d = wirePath(w), ends = [w.a, w.b].map((k, i) => { const [x, y] = contact(k); return k[1] == '.' ? R(x - 1.05, y - 3.4, 2.1, 6, '#1d2022', .3) : C(x, y, .95, '#1d2022') + C(x, y, .4, w.c == BLACK ? '#777' : w.c); }).join('');
     return `<g class="wire ${cl(w.id)} ${sel == w.id ? 'sel' : ''}" data-w="${w.id}" tabindex="0" role="button" aria-label="${w.t} wire: ${w.A} to ${w.B}"><path d="${d}" class="halo"/><path class="sh2" d="${d}" transform="translate(.5 .8)"/>${L(d, w.c == BLACK ? '#000' : '#0005', 1.75)}${L(d, w.c, 1.35)}${L(d, '#fff', .3, 'opacity=".45" transform="translate(-.2 -.25)"')}${ends}<path d="${d}" class="hit"/></g>`;
   }).join('');
-  if (!fix) { const o = 3, k = o * .414, x = 48.7, y = -.2; s += `<g class="oct ${lit && !lit.has('s2') ? 'dim' : ''}" data-w="s2" transform="translate(${x} ${y})"><path d="M${-k} ${-o}H${k}L${o} ${-k}V${k}L${k} ${o}H${-k}L${-o} ${k}V${-k}Z" fill="#d1121f" stroke="#fff" stroke-width=".6"/>${R(-.45, -1.8, .9, 2.2, '#fff', .3)}${C(0, 1.4, .5, '#fff')}</g>`; }
+  if (!fix && !gone.includes('s2')) { const o = 3, k = o * .414, x = 48.7, y = -.2; s += `<g class="oct ${lit && !lit.has('s2') ? 'dim' : ''}" data-w="s2" transform="translate(${x} ${y})"><path d="M${-k} ${-o}H${k}L${o} ${-k}V${k}L${k} ${o}H${-k}L${-o} ${k}V${-k}Z" fill="#d1121f" stroke="#fff" stroke-width=".6"/>${R(-.45, -1.8, .9, 2.2, '#fff', .3)}${C(0, 1.4, .5, '#fff')}</g>`; }
   return s;
 }
 // Pin labels in screen pixels, around a drawing at x0,y0 with s pixels per millimetre.

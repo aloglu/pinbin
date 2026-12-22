@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pinbin Plain</title>
-<meta name="claude:search" content="Interactive design demo of a plain, utilitarian electronics workshop app. A parts list, a flat drawing and one set of rows stay side by side. Tap a pin, wire, step or check to read about it under the drawing. Black and white, with colour only for wires, parts and warnings. Sample records only.">
+<meta name="claude:search" content="Interactive design demo of a plain, utilitarian electronics workshop app with about 400 parts and 40 projects. Browse by type or drawer, or search. Parts and the assembled project show as realistic 3D models that turn and zoom, with a flat drawing one tap away. Tap a pin, wire, step or check to read about it. Black and white, with colour only for parts, wires and warnings. Sample records only.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#151515);--ink:light-dark(#161616,#f0f0ee);--sub:light-dark(#575757,#b0b0ad);--line:light-dark(#d6d6d4,#3a3a39);--view:light-dark(#efefed,#242423);--floor:var(--view);--focus:light-dark(#0050d8,#8ab4ff)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151515);--ink:light-dark(#161616,#f0f0ee);--sub:light-dark(#575757,#b0b0ad);--line:light-dark(#d6d6d4,#3a3a39);--view:light-dark(#efefed,#30302e);--floor:var(--view);--focus:light-dark(#0050d8,#8ab4ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer;touch-action:manipulation}h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}[hidden]{display:none!important}
@@ -15,7 +15,7 @@ button,input,select{font:inherit;color:inherit}button{background:none;border:0;p
 /* One row, used for everything */
 .r{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:5px 16px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;line-height:1.25}
 .r .n{flex:1}.r .v{color:var(--sub);text-align:right;flex:none;max-width:62%}.r .l{width:44px;height:32px;flex:none;display:grid;place-items:center}.r .l.num{width:24px;height:auto;font-weight:700;justify-items:start}.r .l i{width:24px;height:8px;border:1px solid light-dark(#0005,#fff8)}
-@media(hover:hover){a.r:not([aria-current=true]):hover,button.r:not([aria-pressed=true]):hover{background:var(--view)}}.r[aria-current=true],.r[aria-pressed=true]{background:var(--ink);color:var(--bg)}.r[aria-current=true] .v,.r[aria-pressed=true] .v{color:inherit}.r[aria-current=true] .l:not(.num){background:light-dark(#efefed,#242423)}
+@media(hover:hover){a.r:not([aria-current=true]):hover,button.r:not([aria-pressed=true]):hover{background:var(--view)}}.r[aria-current=true],.r[aria-pressed=true]{background:var(--ink);color:var(--bg)}.r[aria-current=true] .v,.r[aria-pressed=true] .v{color:inherit}.r[aria-current=true] .l:not(.num){background:light-dark(#efefed,#30302e)}
 .r[aria-current=true],.r[aria-pressed=true]{--focus:light-dark(#8ab4ff,#0050d8)}
 .g{display:flex;justify-content:space-between;padding:14px 16px 5px;font-weight:700;border-bottom:1px solid var(--ink);background:var(--bg);font-size:16px;line-height:1.25;position:sticky;top:0;z-index:1}.g span{font-weight:400}
 .p{padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -25,10 +25,15 @@ button,input,select{font:inherit;color:inherit}button{background:none;border:0;p
 #back{display:none}
 .find{display:flex;align-items:center;gap:10px;height:68px;padding:0 6px 0 16px;border-bottom:1px solid var(--ink);flex:none}.find:focus-within{outline:3px solid var(--focus);outline-offset:-3px}.find b{font-size:18px}.find input{flex:1;height:48px;border:0;background:none;outline:0;padding:0}.find input::placeholder{color:var(--sub);opacity:1}.find input::-webkit-search-cancel-button{display:none}
 .sq{width:48px;height:48px;display:grid;place-items:center;flex:none}.sq:disabled{opacity:.25;cursor:default}.sq svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
-#view{position:relative;flex:1;min-height:0;background:var(--view);overflow:hidden}#view>svg{position:absolute;inset:0;width:100%;height:100%}#view .sq{position:absolute;right:0;top:0;background:var(--bg);border:1px solid var(--ink)}
+#view{position:relative;flex:1;min-height:0;background:var(--view);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}#view:active{cursor:grabbing}#view canvas,#flat,#flat svg,#over{position:absolute;inset:0;width:100%;height:100%;display:block}#view:not(.d3) canvas,#view:not(.d3) #over,#view.d3 #flat{display:none}#flat svg{transform-origin:0 0}#over{pointer-events:none}#over .art{display:block}
+#tool{position:absolute;right:0;top:0;width:60px;background:var(--bg);border:1px solid var(--ink);border-width:0 0 1px 1px;cursor:default}#tool button{display:grid;place-items:center;width:100%;height:46px}#tool #mode{border-bottom:1px solid var(--ink)}#tool button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600;--focus:light-dark(#8ab4ff,#0050d8)}
+.tag path{fill:none;stroke:var(--ink);stroke-width:1.5}.tag rect{fill:var(--ink)}.tag text{fill:var(--bg);font-size:15px;font-weight:700}.tag.stop rect{fill:#c8101c}.tag.stop text{fill:#fff}.tag.stop path{stroke:#c8101c;stroke-width:2}.gone{display:none}
+/* The list draws only the rows in view, so every row has one height */
+#bar{flex:none}#bar .tabs{border-bottom:1px solid var(--ink)}#bar .tabs a{flex:1;display:grid;place-items:center;color:inherit;text-decoration:none}#bar .tabs a[aria-current=true]{background:var(--ink);color:var(--bg);font-weight:600;--focus:light-dark(#8ab4ff,#0050d8)}#bar .sub{display:flex;align-items:center;height:56px;border-bottom:1px solid var(--ink);padding:0 0 0 16px}#bar .sub:has(>a){padding-left:4px}#bar .sub a{color:inherit}#bar h2{flex:1;font-size:18px;line-height:1.2}#bar .fr{height:100%;padding:0 16px;border-left:1px solid var(--line);flex:none}#bar .fr[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600;--focus:light-dark(#8ab4ff,#0050d8)}
+#ls ul{position:relative}#ls li{position:absolute;left:0;right:0;height:48px}#ls .r{height:48px}#ls .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.15}#ls h3{margin:0;font-size:16px;height:48px;padding:0 16px 5px;display:flex;align-items:end;border-bottom:1px solid var(--ink);line-height:1.25}#ls .l b{font-size:16px}
 /* One place for the explanation */
 #read{flex:none;height:204px;overflow:auto;border-top:1px solid var(--ink);padding:14px 20px;display:flex;gap:8px}#read .tx{flex:1;max-width:64ch}#read h2{font-size:18px;line-height:1.25;font-weight:700;margin-bottom:4px}#read .s{margin-right:6px}#read h2{line-height:1.5!important}.wn{min-height:44px;flex:none;display:flex;align-items:center}.tabs.one{align-items:center;padding:0 16px;font-size:16px}#read p+p{margin-top:6px}#read small{font-size:15px;color:var(--sub)}#read nav{display:flex;margin:-8px -14px 0 0;flex:none}
-.b{min-height:44px;padding:0 16px;border:1px solid var(--ink);font-weight:600;margin:10px 8px 0 0}.b.k{background:var(--ink);color:var(--bg)}
+.b{min-height:44px;padding:0 16px;border:1px solid var(--ink);font-weight:600;margin:10px 8px 0 0}a.b{display:inline-flex;align-items:center;color:inherit;text-decoration:none}.b.k{background:var(--ink);color:var(--bg)}
 a.t,.src a{color:inherit;text-underline-offset:3px}.w{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .tabs{display:flex;flex:none;border-bottom:1px solid var(--ink)}.tabs{height:68px}.tabs button{flex:1;text-align:center}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600;--focus:light-dark(#8ab4ff,#0050d8)}
 .ct{display:flex;align-items:center;margin:-5px -16px -5px 0}.ct output{min-width:32px;text-align:center;font-weight:700;color:var(--ink)}
@@ -42,28 +47,31 @@ select,.note{height:46px;border:0;background:var(--bg);margin:-5px 0;border-radi
 .none0{padding:16px}
 @media(max-width:1180px) and (min-width:900px){.hd{height:68px;padding-block:2px}.hd h1{font-size:21px}.hd p{font-size:15px;line-height:1.15}#app{grid-template-columns:260px minmax(0,1fr) 312px}}
 @media(max-width:899px){#app{display:flex;flex-direction:column}#list{flex:1;border:0}#app.item #list,#app:not(.item) #main,#app:not(.item) #rows{display:none}#rows{flex:1;border:0;border-top:1px solid var(--ink)}#main{flex:none}#back{display:grid;margin:-4px 0 -4px -10px}
-.hd{min-height:56px;padding:8px 16px 8px;gap:4px;align-items:center}.hd h1{font-size:20px}.hd p{font-size:15px;line-height:1.25}#view{flex:none;height:clamp(200px,33dvh,420px)}#read{height:172px;padding:10px 16px}#read nav{margin-top:-6px}#read h2{font-size:17px}.b{margin-top:8px}.find{height:56px}.tabs{height:48px}}
+.hd{min-height:56px;padding:8px 16px 8px;gap:4px;align-items:center}.hd h1{font-size:20px}.hd p{font-size:15px;line-height:1.25}#view{flex:none;height:clamp(236px,36dvh,440px)}#read{height:172px;padding:10px 16px}#read nav{margin-top:-6px}#read h2{font-size:17px}.b{margin-top:8px}.find{height:56px}.tabs{height:48px}#bar .sub{height:52px}}
 @media(max-width:899px) and (max-height:640px){#app.item{height:auto;display:block}#rows .sc{overflow:visible}#view{height:260px}}
 </style></head><body>
-<div id="app"><nav id="list" aria-label="Everything"><label class="find"><b>Pinbin</b><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-left:8px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="find" type="search" placeholder="Find" aria-label="Find a part or project" autocomplete="off"><button class="sq" id="clr" aria-label="Clear" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label><div class="sc" id="ls"></div></nav>
-<main id="main"><header class="hd" id="hd"></header><div id="view"></div><section id="read" aria-live="polite"></section></main><section id="rows" aria-label="Details"></section></div>
+<div id="app"><nav id="list" aria-label="Everything"><label class="find"><b>Pinbin</b><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-left:8px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="find" type="search" placeholder="Find" aria-label="Find a part or project" autocomplete="off"><button class="sq" id="clr" aria-label="Clear" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label><div id="bar"></div><div class="sc" id="ls"><ul></ul></div></nav>
+<main id="main"><header class="hd" id="hd"></header><div id="view" tabindex="0" role="group"><div id="flat"></div><svg id="over" aria-hidden="true"></svg><div id="tool"><div id="mode"><button data-mode="3d">3D</button><button data-mode="flat">Flat</button></div><button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="sq" data-z="0" aria-label="Reset the view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><section id="read" aria-live="polite"></section></main><section id="rows" aria-label="Details"></section></div>
 <div id="toast" role="status" hidden></div>
 <script>
 /*SHARED*/
 const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };
 document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<linearGradient id="gloss"><stop stop-opacity="0"/></linearGradient><pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
 // kind and key of the thing that is selected. Its text shows under the drawing.
-const ST = { fix: false, near: false, sel: null, tab: {}, word: null }; let Q = '', at = '', view = [];
-const small = () => innerWidth < 900;
-const route = () => { const [k, ...r] = location.hash.slice(1).split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PROJECTS[id] ? [k, id] : null; };
+const ST = { fix: false, sel: null, tab: {}, word: null, mode: '3d', free: false }; let Q = '', at = '', cur = ['project', 'parking'], LH = '';
+const small = () => innerWidth < 900, view = $('#view');
+const TS = Object.fromEntries(TYPES.map(t => [slug(t[0]), t])), hash = () => location.hash.slice(1);
+const route = () => { const [k, ...r] = hash().split('-'), id = r.join('-'); return k == 'part' && P[id] ? [k, id] : k == 'project' && PROJECTS[id] ? [k, id] : null; };
+const isList = h => ['parts', 'projects', 'finished'].includes(h) || h.startsWith('type-') && TS[h.slice(5)] || h.startsWith('drawer-') && DRAWERS.some(d => d[0] == h.slice(7));
 const I = { l: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>', r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>', p: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', m: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>' };
 const lab = k => `<span class="s ${k}">${{ stop: 'Stop', check: 'Check this', none: 'No problem found' }[k]}</span>`;
 const txt = t => words(t).replace(/class="word"/g, 'class="w"');
-const CROP = { cer: [0, 0, 7.4, 7.6], ely: [0, 0, 11, 13.2], npn: [0, 0, 5.4, 6], ldr: [0, 0, 6, 6.2], diode: [7, -.4, 10, 3.8], sonar: [0, 0, 45, 20.5], pir: [0, -.3, 32, 24.8], dht: [0, 0, 15.5, 24.5] }; for (const k in P) { if (/^r\d/.test(k)) CROP[k] = [5, -.3, 10, 3.4]; if (/^led/.test(k)) CROP[k] = [0, 0, 6.2, 6.4]; }
+const CROP = { npn: [0, 0, 5.4, 6], ldr: [0, 0, 6, 6.2], diode: [7, -.4, 10, 3.8], sonar: [0, 0, 45, 20.5], pir: [0, -.3, 32, 24.8], dht: [0, 0, 15.5, 24.5], link: [0, 0, 22, 12] };
+for (const k in P) { const t = P[k].type; if (/^r\d/.test(k)) CROP[k] = [5, -.3, 10, 3.4]; else if (/^cer/.test(k)) CROP[k] = [0, 0, 7.4, 7.6]; else if (/^ely/.test(k)) CROP[k] = [0, 0, 11, 13.2]; else if (t == 'Lights' && ART[k][1] == 18) { const w = ART[k][0]; CROP[k] = [0, 0, w, w + .2]; } else if (/^(small-)?transistor/.test(k)) CROP[k] = [0, 0, 5.4, 6]; else if (/^large-tr|^l78|^ld11|^lm317/.test(k)) CROP[k] = [0, 0, 10, 15.4]; else if (/diode/.test(k)) CROP[k] = [6, -.4, 12, 3.8]; }
 const pic = id => CROP[id] ? `<span class="l"><svg class="art" viewBox="${CROP[id].join(' ')}" aria-hidden="true">${draw(id)}</svg></span>` : `<span class="l">${svgOf(id, .6)}</span>`, eq = (k, i) => ST.sel && ST.sel[0] == k && ST.sel[1] == i;
 const row = (k, i, lead, name, val = '') => `<li><button class="r" data-k="${k}" data-i="${i}" aria-pressed="${eq(k, i)}">${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</button></li>`;
-const link = (h, lead, name, val) => `<li><a class="r" href="#${h}" ${at == h ? 'aria-current="true"' : ''}>${lead}<span class="n">${name}</span><span class="v">${val}</span></a></li>`;
-const num = n => `<span class="l num">${n}</span>`;
+const link = (h, lead, name, val) => `<a class="r" href="#${h}" ${at == h ? 'aria-current="true"' : ''}>${lead}<span class="n">${name}</span><span class="v">${val}</span></a>`;
+const num = n => `<span class="l num">${n}</span>`, stopped = id => id == 'parking' && !ST.fix;
 // What a part or project offers. Each entry: kind, key, lead, name, value, explanation
 const srcLine = p => sources(p).length ? sources(p).map(s => `<a class="t" href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>. ${s[2]}.`).join('<br>') : 'No source saved. Treat this as a general note.';
 function warns(kind, id) { // The results that stay in view
@@ -71,11 +79,14 @@ function warns(kind, id) { // The results that stay in view
   if (id != 'parking') return [];
   return [ST.fix ? ['check', 'Fix is not saved yet', 'Two resistors lower the 5 V Echo signal to about 3.3 V. This is a calculation, not a measurement.', '', '<button class="b k" id="copy">Copy request</button><button class="b" data-fix="">Saved plan</button>'] : ['stop', STOP.title, STOP.body, '', '<button class="b k" data-fix="1">Show the fix</button>']];
 }
+const PART = { led: 'ledr' }; // Names in the wiring that differ from the record
 function read(kind, id) {
   if (ST.word) return [`<h2>${ST.word}</h2><p>${WORDS[ST.word]}</p>`];
-  const [k, i] = ST.sel || [], p = P[id], part = kind == 'part'; const step = (n, a) => [a, n];
+  const [k, i] = ST.sel || [], p = P[id], part = kind == 'part';
   if (k == 'top') { const t = warns(kind, id)[i]; return [`<h2>${lab(t[0])} ${t[1]}</h2><p>${txt(t[2])}</p>${t[3] ? `<p><small>${t[3]}</small></p>` : ''}${t[4] || ''}`]; }
   if (k == 'care') return [`<h2>Take care</h2><p>${txt(p.care)}</p><p><small>${srcLine(p)}</small></p>`];
+  if (k == 'm3d') return [`<h2>3D model: ${from3(id)[0].toLowerCase() + from3(id).slice(1)}</h2><p>${est3(id)}</p>`];
+  if (k == 'obj') { const o = P[PART[i] || i]; return [`<h2>${o.name}</h2><p>${txt(o.what)}</p><a class="b" href="#part-${o.id}">Open part</a>`]; }
   if (k == 'fact') { const f = p.facts[i]; return [`<h2>${f[0]}: ${f[1]}</h2><p><small>${srcLine(p)}</small></p>`, p.facts.length]; }
   if (k == 'pin') { const n = PINS[id][i]; return [`<h2>${n.name}, pin ${n.n}</h2><p>${n.role}. ${txt(n.say)}</p>`, PINS[id].length]; }
   if (k == 'step') { const s = steps(ST.fix)[i]; return [`<h2>${s[3] ? lab('stop') + ' ' : ''}${+i + 1}. ${s[0]}</h2><p>${s[1]}</p>`, steps(ST.fix).length]; }
@@ -86,68 +97,138 @@ function read(kind, id) {
 const tabsOf = (kind, id) => kind == 'part' ? ['Details', ...(PINS[id] ? [id.startsWith('led') ? 'Legs' : 'Pins'] : [])] : id == 'parking' ? ['Steps', 'Wires', 'Parts', 'Checks'] : ['Parts'];
 const needs = pr => { const m = new Map(pr.needs); if (pr.id == 'parking' && ST.fix) pr.fixNeeds.forEach(([k, n]) => m.set(k, n)); return [...m]; };
 function body(kind, id, tab) {
-  const p = P[id];
+  const p = P[id], li = h => `<li>${h}</li>`;
   if (tab == 'Steps') return `<ul>${steps(ST.fix).map((s, i) => row('step', i, num(i + 1), s[0], s[3] ? lab('stop') : '')).join('')}</ul>`;
-  if (tab == 'Wires') return `<ul>${wires(ST.fix).map((w, i) => row('wire', i, `<span class="l num"><i style="background:${w.c}"></i></span>`, w.t, w.stop ? lab('stop') : w.b.startsWith('S.') ? '' : ends(w))).join('')}</ul>`;
+  if (tab == 'Wires') return `<ul>${wires(ST.fix).map((w, i) => row('wire', i, `<span class="l num"><i style="background:${w.c}"></i></span>`, w.t, w.stop ? lab('stop') : ends(w))).join('')}</ul>`;
   if (tab == 'Checks') return `<ul>${checks(ST.fix).map((c, i) => row('chk', i, '', c[1], lab(c[0]))).join('')}</ul>`;
-  if (tab == 'Parts') return `<ul>${needs(PROJECTS[id]).map(([k, n]) => link('part-' + k, pic(k), P[k].name, `${n} from ${P[k].bin}`)).join('')}</ul>`;
+  if (tab == 'Parts') return `<ul>${needs(PROJECTS[id]).map(([k, n]) => li(link('part-' + k, pic(k), P[k].name, `${n} from ${P[k].bin}`))).join('')}</ul>`;
   if (tab != 'Details') return `<ul>${PINS[id].map((n, i) => row('pin', i, num(n.n), n.name, n.role)).join('')}</ul>`;
-  return `<p class="p">${txt(p.what)}</p><ul><li class="r"><span class="n">Owned</span><span class="v ct"><button class="sq" data-c="-1" aria-label="One less">${I.m}</button><output>${p.own}</output><button class="sq" data-c="1" aria-label="One more">${I.p}</button></span></li><li class="r"><span class="n">Free</span><span class="v">${free(p)}</span></li>${Object.entries(p.use).map(([k, n]) => link('project-' + k, '', `<u>${PROJECTS[k].name}</u>`, `uses ${n}`)).join('')}<li class="r"><label class="n" for="mv">Drawer</label><span class="v"><select id="mv">${DRAWERS.map(d => `<option value="${d[0]}" ${d[0] == p.bin ? 'selected' : ''}>${d[0]} ${d[1]}</option>`).join('')}</select></span></li>${(p.facts || []).map((f, i) => row('fact', i, '', f[0], f[1])).join('')}${p.un ? '' : row('care', 0, '', 'Take care', '')}<li class="r"><input class="note" id="note" aria-label="Note" placeholder="Add a note" value="${esc(p.note || '')}" autocomplete="off"></li></ul>`;
+  return `<p class="p">${txt(p.what)}</p><ul><li class="r"><span class="n">Owned</span><span class="v ct"><button class="sq" data-c="-1" aria-label="One less">${I.m}</button><output>${p.own}</output><button class="sq" data-c="1" aria-label="One more">${I.p}</button></span></li><li class="r"><span class="n">Free</span><span class="v">${free(p)}</span></li>${Object.entries(p.use).map(([k, n]) => li(link('project-' + k, '', `<u>${PROJECTS[k].name}</u>`, `uses ${n}`))).join('')}<li class="r"><label class="n" for="mv">Drawer</label><span class="v"><select id="mv">${DRAWERS.map(d => `<option value="${d[0]}" ${d[0] == p.bin ? 'selected' : ''}>${d[0]} ${d[1]}</option>`).join('')}</select></span></li>${(p.facts || []).map((f, i) => row('fact', i, '', f[0], f[1])).join('')}${p.un ? '' : row('care', 0, '', 'Take care', '')}${row('m3d', 0, '', '3D model', from3(id))}<li class="r"><input class="note" id="note" aria-label="Note" placeholder="Add a note" value="${esc(p.note || '')}" autocomplete="off"></li></ul>`;
 }
-const ends = w => (w.a.startsWith('S.') ? w.a.slice(2) : show(w.a)) + ' to ' + show(w.b), show = h => /^[tb][np]/.test(h) ? (h[1] == 'n' ? '−' : '+') + ' line ' + h.slice(2) : h;
-function list() {
-  const w = Q.toLowerCase().trim(), hp = Object.values(PROJECTS).filter(p => p.name.toLowerCase().includes(w)), h = w ? hits(Q) : Object.values(P);
-  const out = (hp.length ? `<h2 class="g">Projects</h2><ul>${hp.map(p => link('project-' + p.id, '', p.name, p.id == 'parking' && !ST.fix ? lab('stop') : p.state)).join('')}</ul>` : '') + DRAWERS.map(d => { const ps = h.filter(p => p.bin == d[0]); return ps.length ? `<h2 class="g">${d[1]}<span>${d[0]}</span></h2><ul>${ps.map(p => link('part-' + p.id, pic(p.id), p.name, `${free(p)} free`)).join('')}</ul>` : ''; }).join('');
-  $('#ls').innerHTML = out || `<p class="none0">Nothing matches “${esc(Q)}”.</p>`;
+const ends = w => (w.a.startsWith('S.') ? w.a.slice(2) : show(w.a)) + ' to ' + show(w.b), show = h => /^[tb][np]/.test(h) ? (h[1] == 'n' ? '−' : '+') + ' line ' + h.slice(2) : h.replace('S.', '');
+// ---- The list. Only the rows in view are drawn.
+const RH = 48, KEEP = {}; let LS = [], drawn = '';
+const byName = (a, b) => (a.kind == b.kind ? a.ord - b.ord : 0) || a.name.localeCompare(b.name, 'en', { numeric: true });
+const partRow = p => () => link('part-' + p.id, pic(p.id), p.name, `${free(p)} free`), projRow = p => () => link('project-' + p.id, '', p.name, stopped(p.id) ? lab('stop') : p.state), head = t => () => `<h3>${t}</h3>`, more = (h, lead, t, n) => () => link(h, lead, t, n);
+const count = f => Object.values(P).filter(f).length;
+function rowsFor() {
+  const ok = p => !ST.free || free(p) > 0, all = Object.values(P), pr = (...s) => Object.values(PROJECTS).filter(p => s.includes(p.state)).map(projRow);
+  if (Q.trim()) return search(Q).filter(e => e.kind == 'project' ? !ST.free : ok(P[e.id])).map(e => e.kind == 'part' ? partRow(P[e.id]) : projRow(PROJECTS[e.id]));
+  if (LH.startsWith('type-')) return all.filter(p => p.type == TS[LH.slice(5)][0] && ok(p)).sort(byName).map(partRow);
+  if (LH.startsWith('drawer-')) return all.filter(p => p.bin == LH.slice(7) && ok(p)).sort((a, b) => a.type.localeCompare(b.type) || byName(a, b)).map(partRow);
+  if (LH == 'finished') return [head('Built'), ...pr('Built'), head('Taken apart'), ...pr('Taken apart')];
+  if (LH == 'projects') { const f = pr('Built', 'Taken apart').length; return [head('Now'), ...pr('Building'), ...pr('Plan'), head('Ideas'), ...pr('Idea'), head('Finished'), more('finished', '', 'Built and taken apart', f)]; }
+  return [head('Type'), ...TYPES.map(t => more('type-' + slug(t[0]), pic(t[1]), t[0], count(p => p.type == t[0]))), head('Drawer'), ...DRAWERS.map(d => more('drawer-' + d[0], `<span class="l"><b>${d[0]}</b></span>`, d[1], count(p => p.bin == d[0])))];
 }
-// The part drawing with its pin names. Small views show only the chosen name.
-function figure(id) {
-  const el = $('#view'), W = el.clientWidth, H = el.clientHeight, [w, h] = ART[id], ps = PINS[id] || [], side = ps[0]?.side == 'l', bot = ps[0]?.side == 'b', sel = ST.sel?.[0] == 'pin' ? +ST.sel[1] : -1;
-  const mx = side ? 104 : 24, mb = bot ? 62 : 20, mt = 18, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, 15), x0 = (W - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !side || pitch >= 16;
+function list(reset) {
+  LS = rowsFor(); drawn = ''; const n = LS.length, sub = LH.startsWith('type-') ? TS[LH.slice(5)][0] : LH.startsWith('drawer-') ? `${LH.slice(7)} ${DRAWERS.find(d => d[0] == LH.slice(7))[1]}` : LH == 'finished' ? 'Finished' : '', fr = `<button class="fr" id="free" aria-pressed="${ST.free}">Free only</button>`;
+  $('#bar').innerHTML = Q.trim() ? `<div class="sub"><h2 role="status">${n} ${n == 1 ? 'result' : 'results'}</h2>${fr}</div>` : sub ? `<div class="sub"><a class="sq" id="up" href="#${LH == 'finished' ? 'projects' : 'parts'}" aria-label="Back">${I.l}</a><h2>${sub}</h2>${LH == 'finished' ? '' : fr}</div>` : `<div class="tabs"><a href="#parts" aria-current="${LH != 'projects'}">Parts</a><a href="#projects" aria-current="${LH == 'projects'}">Projects</a></div>`;
+  $('#ls ul').style.height = n ? n * RH + 'px' : 'auto'; if (!n) { $('#ls ul').innerHTML = `<li class="none0" style="position:static;height:auto">${Q.trim() ? `Nothing matches “${esc(Q)}”.` : 'No free parts here.'}</li>`; drawn = 'none'; } if (reset) $('#ls').scrollTop = 0; rowsIn();
+}
+function rowsIn(keep) { // keep: a row that must exist, for the keyboard
+  if (drawn == 'none') return; const el = $('#ls'), a = Math.max(0, Math.floor(el.scrollTop / RH) - 5), b = Math.min(LS.length, Math.ceil((el.scrollTop + el.clientHeight) / RH) + 5), f = keep ?? document.activeElement?.closest?.('#ls li')?.dataset.n, key = [a, b, at, f].join(); if (key == drawn) return; drawn = key;
+  const ns = Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i); if (f !== undefined && LS[f] && !ns.includes(+f)) ns.push(+f);
+  $('#ls ul').innerHTML = ns.map(i => `<li data-n="${i}" style="top:${i * RH}px" aria-setsize="${LS.length}" aria-posinset="${i + 1}">${LS[i]()}</li>`).join(''); if (f !== undefined && LS[f]) $(`#ls li[data-n="${f}"] a`)?.focus({ preventScroll: true });
+}
+$('#ls').addEventListener('scroll', () => { KEEP[LH] = $('#ls').scrollTop; rowsIn(); }, { passive: true });
+function step(n, d) { for (n += d; LS[n]; n += d) { if (LS[n]().startsWith('<h3')) continue; const el = $('#ls'), y = n * RH; if (y < el.scrollTop) el.scrollTop = y; else if (y + RH > el.scrollTop + el.clientHeight) el.scrollTop = y + RH - el.clientHeight; rowsIn(n); return; } }
+addEventListener('claude:export', e => e.detail.setRows('#list', [...Object.values(P).map(p => ({ Name: p.name, Type: p.type, Model: p.model || '', Drawer: p.bin, Owned: p.own, Free: free(p), Note: p.note || '' })), ...Object.values(PROJECTS).map(p => ({ Name: p.name, Type: 'Project', State: p.state, Goal: p.goal }))]));
+// ---- The viewer. 3D and flat show the same selection.
+const FL = { x: 0, y: 0, k: 1 }, can3 = (kind, id) => kind == 'part' ? has3(id) : id == 'parking', flatOnly = new Set();
+const lit = () => { // What the selection keeps clear, and what is not placed yet
+  const [k, i] = ST.sel || [], S = steps(ST.fix), f = ST.fix; if (k == 'wire') return [[wires(f)[i].id], []]; if (k == 'obj') return [[i], []];
+  if (k == 'chk') return [[f ? ['s2', 's3', 'r1000', 'r2000', 'sonar', 'pico'] : ['s2', 'sonar', 'pico'], ['sonar'], ['p1', 'p2', 'g1', 'g2', 'g3', 'g4', 'g5'], ['led', 'r330']][i], []];
+  if (k != 'step') return [null, []]; const later = new Set(S.slice(+i + 1).flatMap(s => s[2])), now = S.slice(0, +i + 1).flatMap(s => s[2]), on = S[i][2], g = [...later].filter(x => !now.includes(x)); if (!now.some(x => ['g1', 's1', 's2', 'p2'].includes(x))) g.push('sonar'); return [on.length ? on : null, g];
+};
+function figure(id) { // The flat part drawing with its pin names. Small views show only the chosen name.
+  const W = view.clientWidth, H = view.clientHeight, [w, h] = ART[id], ps = PINS[id] || [], side = ps[0]?.side == 'l', bot = ps[0]?.side == 'b', sel = ST.sel?.[0] == 'pin' ? +ST.sel[1] : -1;
+  const mx = side ? 104 : 60, mb = bot ? 62 : 24, mt = bot ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, 15), x0 = (W - (side ? 0 : 44) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !side || pitch >= 16;
   const gap = Math.max(58, Math.min(96, pitch * 2)), mid = ps.reduce((a, p) => a + p.x, 0) / (ps.length || 1), by = y0 + Math.max(0, ...ps.map(p => p.y)) * s + 26;
   const pins = ps.map((p, i) => { const x = x0 + p.x * s, y = y0 + p.y * s, on = i == sel, tw = p.name.length * 8.4 + 14; let line, bx, tx, hz;
     if (bot) { const cx = x0 + mid * s + (i - (ps.length - 1) / 2) * Math.max(gap, tw + 6), ww = Math.max(gap - 8, tw); line = `M${x} ${y}V${by - 14}L${cx} ${by - 2}V${by}`; bx = [cx - ww / 2, by, ww, 30]; tx = [cx, by + 20, 'middle']; hz = [cx - gap / 2, y - 8, gap, by + 40 - y]; }
     else { const l = p.side == 'l', e = l ? x0 - 14 : x0 + w * s + 14; line = `M${x} ${y}H${e}`; bx = [l ? e - tw : e, y - Math.min(13, pitch / 2 - 1), tw, Math.min(26, pitch - 2)]; if (!all) bx = [l ? e - tw : e, y - 13, tw, 26]; tx = [l ? e - 7 : e + 7, y + 5, l ? 'end' : 'start']; hz = [l ? 0 : W / 2, y - pitch / 2, W / 2, pitch]; }
     return [on, `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}">${all || on ? `<path d="${line}"/><rect class="bx" x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}"/><text x="${tx[0]}" y="${tx[1]}" text-anchor="${tx[2]}">${p.name}</text>` : ''}${on || bot ? `<circle cx="${x}" cy="${y}" r="${Math.max(4, s * .7)}"/>` : ''}<rect class="hz" x="${hz[0]}" y="${hz[1]}" width="${hz[2]}" height="${hz[3]}"/></g>`]; }).sort((a, b) => a[0] - b[0]).map(p => p[1]).join('');
-  el.innerHTML = `<svg class="art" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P[id].name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(id)}</g>${pins}</svg>`;
+  $('#flat').innerHTML = `<svg class="art" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P[id].name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(id)}</g>${pins}</svg>`;
 }
-function scene() {
-  const [k, i] = ST.sel || [], w = k == 'wire' ? wires(ST.fix)[i] : null, on = w ? [w.id] : k == 'step' ? steps(ST.fix)[i][2] : []; let box = BOX;
-  if (ST.near) { const pts = on.flatMap(id => { const x = wires(ST.fix).find(w => w.id == id); return x ? [contact(x.a), contact(x.b)] : seats(ST.fix).filter(s => s[0] == id).map(s => hole(s[1])); }); if (!pts.length) pts.push(contact('S.Vcc'), hole('j23')); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), S = Math.max(40, Math.max(...xs) - Math.min(...xs) + 14, Math.max(...ys) - Math.min(...ys) + 14); box = [(Math.max(...xs) + Math.min(...xs) - S) / 2, (Math.max(...ys) + Math.min(...ys) - S) / 2, S, S]; }
-  $('#view').innerHTML = `<svg class="art" viewBox="${box.map(n2).join(' ')}" role="img" aria-label="Wiring of the Parking helper">${sceneArt(ST.fix, on, w?.id).replace(/tabindex="0" role="button"/g, '')}</svg><button class="sq" id="near" aria-pressed="${ST.near}" aria-label="${ST.near ? 'Show all' : 'Look closer'}">${ST.near ? I.m : I.p}</button>`;
+function scene() { const [on, gone] = lit(), w = ST.sel?.[0] == 'wire' ? on[0] : null; $('#flat').innerHTML = `<svg class="art" viewBox="${BOX.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of the Parking helper">${sceneArt(ST.fix, on || [], w, gone).replace(/tabindex="0" role="button"/g, '')}</svg>`; }
+function group(id) { // The parts of a project side by side, at one scale
+  const ps = PROJECTS[id].needs.map(n => n[0]), W = view.clientWidth - 92, H = view.clientHeight - 32, g = 7; let best = null;
+  for (let w = 40; w < 900; w *= 1.12) { let x = 0, y = 0, rh = 0, mw = 0; const at = ps.map(k => { const [a, b] = ART[k]; if (x && x + a > w) { x = 0; y += rh + g; rh = 0; } const o = [k, x, y]; x += a + g; rh = Math.max(rh, b); mw = Math.max(mw, x - g); return o; }), s = Math.min(W / mw, H / (y + rh)); if (!best || s > best.s) best = { s, at, w: mw, h: y + rh }; }
+  $('#flat').innerHTML = `<svg class="art" viewBox="-4 -4 ${n2(best.w + 8)} ${n2(best.h + 8)}" role="img" aria-label="Parts of ${esc(PROJECTS[id].name)}" style="padding:16px 76px 16px 16px">${best.at.map(([k, x, y]) => `<g transform="translate(${n2(x)} ${n2(y)})">${draw(k)}</g>`).join('')}</svg>`;
 }
-const group = id => { const ps = PROJECTS[id].needs.map(n => n[0]); let x = 0, m = Math.max(...ps.map(k => ART[k][1])); const s = ps.map(k => { const t = `<g transform="translate(${x} ${(m - ART[k][1]) / 2})">${draw(k)}</g>`; x += ART[k][0] + 8; return t; }).join(''); $('#view').innerHTML = `<svg class="art" viewBox="-8 -8 ${x + 8} ${m + 16}" role="img" aria-label="Parts of ${PROJECTS[id].name}">${s}</svg>`; };
+let HOT = []; // Labels on the 3D view that a tap can hit
+const tag = (x, y, t, o = {}) => { const w = t.length * 8.6 + 16, W = view.clientWidth, dir = o.dir ?? 0, bx = Math.max(4, Math.min(W - w - 66, x - w / 2 + dir * (w / 2 + 14))), by = Math.max(4, y - 44); if (o.hit) HOT.push({ ...o.hit, x: bx, y: by, w, h: 28 }); return `<g class="tag ${o.c || ''}"><path d="M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(by + 28)}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`; };
+function over(px) {
+  const [kind, id] = cur; HOT = []; let s = ''; const W = view.clientWidth, H = view.clientHeight, sel = ST.sel?.[0] == 'pin' ? +ST.sel[1] : -1;
+  if (kind == 'part') {
+    const ps = PINS[id] || [], q = (M3.pins() || []).map(px), few = ps.length <= 8; if (!q.length) return $('#over').innerHTML = '';
+    if (few) { const y = Math.min(H - 36, Math.max(...q.map(p => p[1])) + 30), o = q.map((p, i) => [p, i]).sort((a, b) => a[0][0] - b[0][0]), g = 62, mid = q.reduce((a, p) => a + p[0], 0) / q.length, L0 = Math.max(g * q.length / 2 + 4, Math.min(W - 60 - g * q.length / 2, mid));
+      s = o.map(([p, i], n) => { const w = Math.max(54, ps[i].name.length * 8.4 + 14), cx = L0 + (n - (q.length - 1) / 2) * Math.max(g, w + 6), on = i == sel; HOT.push({ k: 'pin', i, x: cx - g / 2, y: y - 8, w: g, h: 46 }); return `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}"><path d="M${n2(p[0])} ${n2(p[1])}L${n2(cx)} ${n2(y)}"/><circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="4.5"/><rect class="bx" x="${n2(cx - w / 2)}" y="${n2(y)}" width="${w}" height="30"/><text x="${n2(cx)}" y="${n2(y + 20)}" text-anchor="middle">${ps[i].name}</text></g>`; }).join(''); }
+    else { const V = M3.V, out = ps.map(p => { const v = V(p.x + (p.side == 'l' ? -4 : 4), 2.1, p.y); return px(v); }), step0 = Math.abs(q[1][1] - q[0][1]), dx = (out[0][0] - q[0][0]) / Math.hypot(out[0][0] - q[0][0], out[0][1] - q[0][1]), all = step0 >= 16 && Math.abs(dx) > .6;
+      s = ps.map((p, i) => { const on = i == sel; if (!on && !all) return ''; const [x, y] = q[i], ux = out[i][0] - x, uy = out[i][1] - y, l = Math.hypot(ux, uy) || 1, ex = x + ux / l * 30, ey = y + uy / l * 30, w = p.name.length * 8.4 + 14, left = ux < 0, h = on ? 28 : Math.min(24, step0 - 2), bx = Math.max(2, Math.min(W - w - 64, left ? ex - w : ex)); HOT.push({ k: 'pin', i, x: bx, y: ey - h / 2, w, h }); return `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}" ${on ? 'data-top' : ''}><path d="M${n2(x)} ${n2(y)}L${n2(ex)} ${n2(ey)}"/>${on ? `<circle cx="${n2(x)}" cy="${n2(y)}" r="5"/>` : ''}<rect class="bx" x="${n2(bx)}" y="${n2(ey - h / 2)}" width="${w}" height="${h}"/><text x="${n2(bx + w / 2)}" y="${n2(ey + 5)}" text-anchor="middle">${p.name}</text></g>`; }).sort((a, b) => a.includes('data-top') - b.includes('data-top')).join(''); }
+  } else {
+    const [on, gone] = lit(), w = ST.sel?.[0] == 'wire' ? wires(ST.fix)[ST.sel[1]] : null, n = wires(ST.fix).findIndex(x => x.stop), v = M3.mid('s2');
+    if (w) { const a = px(M3.point(w.a)), b = px(M3.point(w.b)), d = a[0] < b[0] ? -1 : 1, near = Math.abs(a[0] - b[0]) < 130; s = tag(a[0], a[1], show(w.a), { dir: near ? d : 0 }) + tag(b[0], b[1], show(w.b), { dir: near ? -d : 0 }); }
+    if (n >= 0 && v && !gone.includes('s2') && (!on || on.includes('s2'))) { const q = px(v); s += tag(q[0], q[1], 'Stop', { c: 'stop', dir: 1, hit: { k: 'wire', i: n } }); }
+  }
+  $('#over').innerHTML = s;
+}
+function paintView(fresh) {
+  const [kind, id] = cur, can = can3(kind, id), W = view.clientWidth, H = view.clientHeight; if (!W || !H) return;
+  if (fresh) Object.assign(FL, { x: 0, y: 0, k: 1 }); let d3 = can && ST.mode == '3d' && !!M3;
+  if (d3) { const [on, gone] = kind == 'part' ? [null, []] : lit(), n = PINS[id]?.length || 0, all = on && on.some(i => ['s1', 's2', 'p2', 'g1'].includes(i)) && ST.sel[0] != 'wire' ? [...on, 'sonar'] : on; d3 = M3.show(view, kind == 'part' ? id : 'parking', { fix: kind == 'project' && ST.fix, lit: all, gone, over, pad: n > 8 ? [small() ? 50 : 70, 10, small() ? 110 : 120, 14] : n ? [16, 14, 74, 72] : kind == 'part' ? [40, 30, 90, 34] : small() ? [8, 10, 66, 8] : [24, 30, 76, 24] }); if (!d3) M3 = null; }
+  view.classList.toggle('d3', d3); $('#mode').hidden = !can || !d3 && !M3 && ST.mode == '3d'; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (d3 ? '3d' : 'flat'))); view.setAttribute('aria-label', `${kind == 'part' ? P[id].name : PROJECTS[id].name}. ${d3 ? '3D model. Arrow keys turn it.' : 'Flat drawing.'} Plus and minus change the size.`);
+  if (!d3) { if (kind == 'part') figure(id); else if (id == 'parking') scene(); else group(id); flatAt(); }
+}
+const flatAt = () => { const W = view.clientWidth, H = view.clientHeight; FL.k = Math.max(1, Math.min(8, FL.k)); FL.x = Math.max(W * (1 - FL.k), Math.min(0, FL.x)); FL.y = Math.max(H * (1 - FL.k), Math.min(0, FL.y)); const s = $('#flat svg'); if (s) s.style.transform = FL.k == 1 ? '' : `translate(${FL.x}px,${FL.y}px) scale(${FL.k})`; };
+const is3 = () => view.classList.contains('d3');
+const zoomBy = (f, x = view.clientWidth / 2, y = view.clientHeight / 2) => { if (is3()) return M3.zoom(f, x, y); const k = Math.max(1, Math.min(8, FL.k / f)), r = k / FL.k; FL.x = x - (x - FL.x) * r; FL.y = y - (y - FL.y) * r; FL.k = k; flatAt(); };
+const panBy = (dx, dy) => { if (is3()) return M3.pan(dx, dy); FL.x += dx; FL.y += dy; flatAt(); }, resetView = () => { if (is3()) M3.reset(); else { Object.assign(FL, { x: 0, y: 0, k: 1 }); flatAt(); } };
+{ // One finger or a left drag turns. Two fingers or a right drag move the view. Pinch or scroll changes the size.
+  const pt = new Map(); let went = 0, right = false, many = false; const xy = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  view.addEventListener('pointerdown', e => { if (e.target.closest('#tool')) return; if (!pt.size) { went = 0; many = false; } pt.set(e.pointerId, xy(e)); right = e.button == 2 || e.shiftKey; if (pt.size > 1) many = true; });
+  view.addEventListener('pointermove', e => { const o = pt.get(e.pointerId); if (!o) return; const n = xy(e), dx = n[0] - o[0], dy = n[1] - o[1]; if (went < 7 && !many) { if (Math.hypot(dx, dy) < 7) return; went = 9; view.setPointerCapture(e.pointerId); pt.set(e.pointerId, n); return; }
+    if (pt.size == 1) { if (is3() && !right) M3.turn(dx, dy); else panBy(dx, dy); pt.set(e.pointerId, n); } else { went = 9; const [a, b] = [...pt.keys()], q = k => pt.get(k), d0 = Math.hypot(q(a)[0] - q(b)[0], q(a)[1] - q(b)[1]), c0 = [(q(a)[0] + q(b)[0]) / 2, (q(a)[1] + q(b)[1]) / 2]; pt.set(e.pointerId, n); const d1 = Math.hypot(q(a)[0] - q(b)[0], q(a)[1] - q(b)[1]), c1 = [(q(a)[0] + q(b)[0]) / 2, (q(a)[1] + q(b)[1]) / 2]; panBy(c1[0] - c0[0], c1[1] - c0[1]); if (d1 > 8) zoomBy(d0 / d1, ...c1); } });
+  const up = e => { if (!pt.delete(e.pointerId)) return; if (e.type == 'pointerup' && went < 7 && !many && !pt.size && is3() && e.button == 0) tap(...xy(e)); }; view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+  view.addEventListener('click', e => { if (went >= 7 && !e.target.closest('#tool')) { e.stopPropagation(); e.preventDefault(); } }, true); view.addEventListener('contextmenu', e => { if (!e.target.closest('#tool')) e.preventDefault(); });
+  view.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), ...xy(e)); }, { passive: false });
+  const tap = (x, y) => { const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4); if (h) return pick(h.k, h.i); if (cur[0] == 'part') { const q = M3.near(x, y, 24); if (q >= 0) pick('pin', q); return; } const o = M3.at(x, y); if (!o) return; if (o.k == 'wire') pick('wire', wires(ST.fix).findIndex(w => w.id == o.id)); else pick('obj', o.id); };
+  view.addEventListener('keydown', e => { if (e.target != view) return; const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (a) { if (is3() && !e.shiftKey) M3.turn(a[0] * 24, a[1] * 24); else panBy(-a[0] * 40, -a[1] * 40); } else if (e.key == '+' || e.key == '=') zoomBy(.8); else if (e.key == '-') zoomBy(1.25); else if (e.key == '0') resetView(); else return; e.preventDefault(); e.stopPropagation(); });
+}
+// ---- Painting
 function paint() {
-  const r = route(), item = !!r, [kind, id] = r || ['project', 'parking'], now = kind + '-' + id, fresh = now != at; at = small() && !item ? '' : now; $('#app').classList.toggle('item', item);
+  const r = route(), h = hash(), was = LH, item = !!r; if (r) cur = r; if (isList(h)) LH = h; else if (!LH) LH = r?.[0] == 'part' ? 'type-' + slug(P[r[1]].type) : 'projects';
+  const [kind, id] = cur, now = kind + '-' + id, fresh = now != at || view.dataset.at != now; at = small() && !item ? '' : now; $('#app').classList.toggle('item', item);
   if (fresh) { ST.word = null; ST.sel = warns(kind, id).length ? ['top', 0] : kind == 'part' ? ['care', 0] : null; }
-  const a = document.activeElement, key = a?.dataset?.k && a.closest('#rows,#hd') ? `${a.matches('.wn') ? '.wn' : '.r'}[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.c ? `[data-c="${a.dataset.c}"]` : a?.dataset?.fix !== undefined ? '[data-fix]' : a?.closest?.('#ls') && a.hash ? `#ls [href="${a.hash}"]` : '';
-  const y = $('#ls').scrollTop; list(); $('#ls').scrollTop = y;
-  if (small() && !item) return;
+  const a = document.activeElement, inList = !!a?.closest?.('#ls,#bar'), key = a?.dataset?.k && a.closest('#rows,#hd') ? `${a.matches('.wn') ? '.wn' : '.r'}[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a?.id ? '#' + a.id : a?.dataset?.nav ? `[data-nav="${a.dataset.nav}"]` : a?.dataset?.tab ? `[data-tab="${a.dataset.tab}"]` : a?.dataset?.c ? `[data-c="${a.dataset.c}"]` : a?.dataset?.fix !== undefined ? '[data-fix]' : '';
+  if (was != LH) { ST.free = false; if (Q) { $('#find').value = Q = ''; $('#clr').hidden = true; } list(true); $('#ls').scrollTop = KEEP[LH] || 0; rowsIn(); if (was && inList) ($('#ls a') || $('#up'))?.focus({ preventScroll: true }); if (!was) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * RH; rowsIn(); } } } else { LS = rowsFor(); drawn = drawn == 'none' ? drawn : ''; rowsIn(); }
+  if (small() && !item) return; view.dataset.at = now;
   const it = kind == 'part' ? P[id] : PROJECTS[id], tabs = tabsOf(kind, id), tab = tabs.includes(ST.tab[now]) ? ST.tab[now] : tabs[0];
-  $('#hd').innerHTML = `<a class="sq" id="back" href="#list" aria-label="Back to the list">${I.l}</a><div><h1>${it.name}</h1><p>${kind == 'part' ? [it.model, 'Drawer ' + it.bin].filter(Boolean).join(', ') : it.goal}</p></div>${warns(kind, id).map((t, i) => `<button class="wn" data-k="top" data-i="${i}" aria-label="${lab(t[0]).replace(/<[^>]+>/g, '')}: ${t[1]}">${lab(t[0])}</button>`).join('')}`;
+  $('#hd').innerHTML = `<a class="sq" id="back" href="#${LH}" aria-label="Back to the list">${I.l}</a><div><h1>${it.name}</h1><p>${kind == 'part' ? [it.model, 'Drawer ' + it.bin].filter(Boolean).join(', ') : it.goal}</p></div>${warns(kind, id).map((t, i) => `<button class="wn" data-k="top" data-i="${i}" aria-label="${lab(t[0]).replace(/<[^>]+>/g, '')}: ${t[1]}">${lab(t[0])}</button>`).join('')}`;
   const [html, n] = read(kind, id), i = +ST.sel?.[1]; $('#read').innerHTML = `<div class="tx">${html.replace(/(pin|hole) (\d)/g, '$1\u00a0$2')}</div>${n && !ST.word ? `<nav><button class="sq" data-nav="-1" aria-label="Previous" ${i ? '' : 'disabled'}>${I.l}</button><button class="sq" data-nav="1" aria-label="Next" ${i < n - 1 ? '' : 'disabled'}>${I.r}</button></nav>` : ''}`; $('#read').scrollTop = 0;
   const sy = fresh ? 0 : $('#rows .sc')?.dataset.t == tab ? $('#rows .sc').scrollTop : 0;
   $('#rows').innerHTML = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(kind, id, tab)}</div>`;
   const sc = $('#rows .sc'); sc.scrollTop = sy; const s = $('[aria-pressed=true].r', sc); if (s) { const b = s.getBoundingClientRect(), c = sc.getBoundingClientRect(); if (b.top < c.top) sc.scrollTop -= c.top - b.top; else if (b.bottom > c.bottom) sc.scrollTop += b.bottom - c.bottom; }
-  if (kind == 'part') figure(id); else if (id == 'parking') scene(); else group(id);
-  if (fresh) { const c = $('#ls [aria-current]'), l = $('#ls'); if (c) { const b = c.getBoundingClientRect(), d = l.getBoundingClientRect(); if (b.top < d.top + 36 || b.bottom > d.bottom) l.scrollTop += b.top - d.top - d.height / 3; } }
-  if (key && document.activeElement !== a) $(key)?.focus({ preventScroll: true });
+  paintView(fresh); if (key && document.activeElement !== a) $(key)?.focus({ preventScroll: true });
 }
 const TAB = { pin: 1, step: 'Steps', wire: 'Wires', chk: 'Checks' };
-const pick = (k, i) => { const [kind, id] = route() || ['project', 'parking'], t = TAB[k]; ST.word = null; ST.sel = [k, +i]; if (t) ST.tab[kind + '-' + id] = t == 1 ? tabsOf(kind, id)[1] : t; paint(); };
+const pick = (k, i) => { const [kind, id] = cur, t = TAB[k]; ST.word = null; ST.sel = [k, k == 'obj' ? i : +i]; if (t) ST.tab[kind + '-' + id] = t == 1 ? tabsOf(kind, id)[1] : t; paint(); };
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-k],[data-w],[data-tab],[data-nav],[data-word],[data-fix],[data-c],#near,#copy,#clr'); if (!b) return; const d = b.dataset, [kind, id] = route() || ['project', 'parking'];
+  const b = e.target.closest('[data-k],[data-w],[data-tab],[data-nav],[data-word],[data-fix],[data-c],[data-mode],[data-z],#copy,#clr,#free'); if (!b) return; const d = b.dataset, [kind, id] = cur;
   if (d.k) pick(d.k, d.i); else if (d.w) pick('wire', wires(ST.fix).findIndex(w => w.id == d.w));
-  else if (d.nav) pick(ST.sel[0], +ST.sel[1] + +d.nav);
+  else if (d.nav) pick(ST.sel[0], +ST.sel[1] + +d.nav); else if (d.mode) { ST.mode = d.mode; paintView(); } else if (d.z) { if (+d.z) zoomBy(+d.z); else resetView(); }
   else if (d.tab) { ST.tab[kind + '-' + id] = d.tab; paint(); } else if (d.word) { ST.word = d.word; paint(); }
   else if (d.fix !== undefined) { ST.fix = !!d.fix; ST.sel = ['top', 0]; paint(); } else if (d.c) changeCount(P[id], +d.c, paint);
-  else if (b.id == 'near') { ST.near = !ST.near; paint(); } else if (b.id == 'clr') { $('#find').value = Q = ''; b.hidden = true; list(); $('#find').focus(); }
+  else if (b.id == 'free') { ST.free = !ST.free; list(true); $('#free').focus({ preventScroll: true }); } else if (b.id == 'clr') { $('#find').value = Q = ''; b.hidden = true; list(true); $('#find').focus(); }
   else if (b.id == 'copy') { try { await navigator.clipboard.writeText(STOP.ask); toast('Copied. Paste it to your agent.'); } catch { toast(STOP.ask); } }
 });
-document.addEventListener('change', e => { const p = P[route()?.[1]]; if (!p) return; const f = e.target.id == 'mv' ? 'bin' : e.target.id == 'note' ? 'note' : ''; if (!f) return; const o = p[f]; p[f] = e.target.value.trim(); paint(); toast(f == 'bin' ? `Moved to drawer ${p.bin}.` : 'Note saved.', () => { p[f] = o; paint(); }); });
-$('#find').oninput = e => { Q = e.target.value; $('#clr').hidden = !Q; list(); $('#ls').scrollTop = 0; };
-addEventListener('keydown', e => { const t = e.target; if (t.id == 'find') { if (e.key == 'Enter' && Q) $('#ls a')?.click(); if (e.key == 'Escape') $('#clr').click(); if (e.key == 'ArrowDown') { e.preventDefault(); $('#ls a')?.focus(); } return; } if (/INPUT|SELECT/.test(t.tagName)) return; if (e.key == '/') { e.preventDefault(); if (small()) location.hash = '#list'; $('#find').focus(); }
-  if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) { e.preventDefault(); const a = $$('a.r,button.r', t.closest('#ls,#rows')), n = a[a.indexOf(t) + (e.key == 'ArrowDown' ? 1 : -1)]; if (n) { n.focus(); if (n.dataset.k) n.click(); } } });
-let back = 0; addEventListener('hashchange', () => { $('#toast').hidden = true; if (small() && route()) back = $('#ls').scrollTop || back; const from = at; paint(); if (small()) { if (!route()) { $('#ls').scrollTop = back; $(`#ls [href="#${from}"]`)?.focus({ preventScroll: true }); } scrollTo(0, 0); } });
-let z; addEventListener('resize', () => { clearTimeout(z); z = setTimeout(paint, 80); }); document.fonts?.ready.then(paint); paint();
+document.addEventListener('change', e => { const p = P[cur[1]]; if (!p || cur[0] != 'part') return; const f = e.target.id == 'mv' ? 'bin' : e.target.id == 'note' ? 'note' : ''; if (!f) return; const o = p[f]; p[f] = e.target.value.trim(); paint(); toast(f == 'bin' ? `Moved to drawer ${p.bin}.` : 'Note saved.', () => { p[f] = o; paint(); }); });
+$('#find').oninput = e => { if (!Q && e.target.value) ST.free = false; Q = e.target.value; $('#clr').hidden = !Q; list(true); };
+addEventListener('keydown', e => { const t = e.target; if (t.id == 'find') { if (e.key == 'Enter' && Q) $('#ls a')?.click(); if (e.key == 'Escape') $('#clr').click(); if (e.key == 'ArrowDown') { e.preventDefault(); step(-1, 1); } return; } if (/INPUT|SELECT/.test(t.tagName)) return; if (e.key == '/') { e.preventDefault(); if (small() && route()) location.hash = '#' + LH; $('#find').focus(); }
+  if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) { e.preventDefault(); const d = e.key == 'ArrowDown' ? 1 : -1, l = t.closest('#ls li'); if (l) return step(+l.dataset.n, d); const a = $$('a.r,button.r', t.closest('#rows')), n = a[a.indexOf(t) + d]; if (n) { n.focus(); if (n.dataset.k) n.click(); } } });
+addEventListener('hashchange', () => { $('#toast').hidden = true; const from = at; paint(); if (small()) { if (!route()) $(`#ls [href="#${from}"]`)?.focus({ preventScroll: true }); scrollTo(0, 0); } });
+let z; addEventListener('resize', () => { clearTimeout(z); z = setTimeout(() => { drawn = drawn == 'none' ? drawn : ''; paint(); }, 80); });
+{ const again = () => M3 && is3() && M3.draw(); new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', again); }
+document.fonts?.ready.then(() => { drawn = drawn == 'none' ? drawn : ''; paint(); }); paint();
+{ const s = document.createElement('script'); s.src = 'three.min.js'; s.onload = () => { try { boot3(); paint(); } catch (e) { M3 = null; console.warn(e); } }; document.body.append(s); }
 </script></body></html>
