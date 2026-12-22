@@ -90,8 +90,8 @@ fit('sockL', 'Lower XIAO socket', ['D7', '5V'], 'Cut a row of seven holes. Its r
 fit('sockU', 'Upper XIAO socket', ['D6', 'D0'], 'It goes 6 rows above the first one, in the same columns. Plug the XIAO in to hold both straight. Solder one end of each, take the XIAO out, then solder the rest.');
 fit('sockS', 'Screen socket', ['RST', 'VCC'], 'Its right end goes into $b. The rest goes to the left, in the same row. Solder one end first and check that it stands straight.');
 fit('aht', 'Air sensor', ['eVIN', 'eGND', 'eSCL', 'eSDA'], 'First read the letters on your sensor. From top to bottom, they must be VIN, GND, SCL, SDA. If yours are different, stop and tell your agent. It stands in the right column. VIN goes into $a.');
-fit('enc', 'Turning knob', ['encSW', 'encSG', 'encA', 'encG', 'encB'], 'Flatten its two wide metal tabs. The three legs go into the bottom row: the middle one goes into $x. The two other legs go 6 rows higher. Bend them out gently, because they are a little too close. Leave the black cap off for now.');
-const fitPart = { r1: 'r220000', r2: 'r220000', capAdc: 'c104', capEnv: 'c104', capDec: 'c104', jstB: 'jst', jstX: 'jst', sockL: 'sock7', sockU: 'sock7', sockS: 'sock7', enc: 'ec11', cap: 'kcap', screen: 'round', bat: 'lipo', usb: 'usbb' };
+fit('enc', 'Turning knob', ['encSW', 'encSG', 'encA', 'encG', 'encB'], 'Use a blue one. Flatten its two wide metal tabs. The three legs go into the bottom row: the middle one goes into $x. The two other legs go 6 rows higher. Bend them out gently, because they are a little too close. Leave the black cap off for now.');
+const fitPart = { r1: 'r220000', r2: 'r220000', capAdc: 'c104', capEnv: 'c104', capDec: 'c104', jstB: 'jst', jstX: 'jst', sockL: 'sock7', sockU: 'sock7', sockS: 'sock7', enc: 'enc2', cap: 'kcap', screen: 'round', bat: 'lipo', usb: 'usbb' };
 const KADRAN = {
   id: 'kadran', name: 'Kadran', state: 'Waits for parts', goal: 'A small clock with a round screen.', two: 1, fam: 'kadran', box: [-34, -39, 74, 78], base: ['pb'], part: fitPart,
   get saved() { return `You turn the knob to change the clock face, and a sensor shows the air in the room. ${kv() == V2 ? 'This is V2.' : 'This is V2 with pin D0 free.'} You solder it on a board of 5 × 7 cm.`; },
@@ -99,8 +99,8 @@ const KADRAN = {
     { id: V2, name: 'V2', title: 'V2: the program restarts the screen', say: 'A wire goes from pin D0 to RST on the screen. The program can then restart the screen by itself if the picture goes wrong. All 11 signal pins of the XIAO are in use.', on: ['s11', 'p4'] },
     { id: D0, name: 'V2, D0 free', title: 'V2 with pin D0 free', say: 'RST on the screen gets 3.3 V all the time, so pin D0 is free for something new, such as a light. Two red wires change place, one white wire goes away, and one line in the program changes. The parts stay the same.', on: ['p4d', 'p9d'] },
   ],
-  obj: { r220000: ['r1', 'r2'], c104: ['capAdc', 'capEnv', 'capDec'], jst: ['jstB', 'jstX'], sock7: ['sockU', 'sockL', 'sockS'], ec11: ['enc'], kcap: ['cap'], round: ['screen'], lipo: ['bat'], get thin() { return kwires().filter(w => !w.bare).map(w => w.id); } },
-  needs: [['xiao', 1], ['round', 1], ['ec11', 1], ['kcap', 1], ['aht', 1], ['slide', 1], ['pb', 1], ['r220000', 2], ['c104', 3], ['c47', 1], ['jst', 2], ['sock7', 3], ['thin', 1], ['lipo', 1], ['tape', 1], ['spacer', 1], ['post', 4]],
+  obj: { r220000: ['r1', 'r2'], c104: ['capAdc', 'capEnv', 'capDec'], jst: ['jstB', 'jstX'], sock7: ['sockU', 'sockL', 'sockS'], enc2: ['enc'], kcap: ['cap'], round: ['screen'], lipo: ['bat'], get thin() { return kwires().filter(w => !w.bare).map(w => w.id); } },
+  needs: [['xiao', 1], ['round', 1], ['enc2', 1], ['kcap', 1], ['aht', 1], ['slide', 1], ['pb', 1], ['r220000', 2], ['c104', 3], ['c47', 1], ['jst', 2], ['sock7', 3], ['thin', 1], ['lipo', 1], ['tape', 1], ['spacer', 1], ['post', 4]],
   key3: () => 'kadran-' + kv(), wires: () => kwires().map(w => ({ ...w, A: kend(w.a), B: kend(w.b) })), show: k => KSHORT[k] || k,
   steps() {
     const W = this.wires(), have = [], ws = l => W.filter(w => w.id[0] == l).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, under: true })), beep = (t, a, b, x) => act(t, `Set your meter to the beep test. Put one tip on ${kend(a)}. Put the other on ${kend(b)}. ${x}`, [], { pts: [a, b], under: true });
@@ -110,6 +110,7 @@ const KADRAN = {
         act('Hold the board upright', 'Count the holes: 18 along a short edge and 24 along a long edge. Put a short edge at the top and make a small pen mark there. All steps use this direction. If you count something else, stop.', ['pb']),
         act('Solder safely', 'The tip of the iron burns you immediately. Keep it in its stand. Open a window and wear glasses. Wash your hands when you are finished.'),
         act('Test the slide switch', 'Do this before you solder it. Set your meter to the beep test. Touch the middle leg and one outer leg, and move the lever. It must beep at one end only. If it always beeps or never beeps, do not use this switch.'),
+        act('Test the button of the knob', 'Do this before you solder it. Set your meter to the beep test and touch the two legs that stand alone. It must beep only while you press the knob. Use a blue knob, because your black one probably has no button.'),
       ]],
       ['Solder the parts, low ones first', KFIT.map(f => { let path = null; const at = k => { const q = kref(k, 0, have); path ||= q.from && q; return q.say; }, b = f.b.replace('$a', () => at(f.legs[0])).replace('$b', () => at(f.legs[1])).replace('$x', () => at('encG')); have.push(f.id); return act(f.t, b, f.on, { pts: f.legs, lift: f.on, path, under: false }); })],
       ['Black wires: ground, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b })],
@@ -150,6 +151,7 @@ const KADRAN = {
     kv() == D0 ? ['check', 'The program must change first', 'The program still uses pin D0 for the screen. Change one line, as the steps say. Nobody has tried this on your screen.', ['p9d', 'screen'], 'gc'] : ['check', 'The knob shares a pin with the screen program', 'Pin D9 belongs to the screen program at first. Your program must start the screen, and then the knob.', ['s13', 'enc'], 'kad'],
     ['check', 'The program does not know the knob yet', 'Your saved program knows one button. It does not know the turning knob or the air sensor. Both stay silent until the program changes.', ['enc', 'aht'], 'kad'],
     ['check', 'Nobody has checked this plan again', 'The wires come from your own guide. Before you solder, your agent must compare each wire with the makers’ pages.', null, 'kad'],
+    ['check', 'Kadran needs a blue knob', 'You press this knob to choose something. Your black one probably has no button. Wait for the blue ones, and test the button of one before you solder it.', ['enc', 's9'], 'desk knob'],
     ['check', 'The knob legs moved one row', 'Your guide puts the two rows of the knob 5 holes apart. A maker’s drawing says 14.5 mm, and that is closer to 6 holes. So this plan uses 6. Hold your knob against the board before you solder it.', ['enc'], 'ec11'],
     ['none', 'No point gets more than two wires', 'More than two wires on one point are hard to solder well.', null],
     ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', ['p1', 'g10']],

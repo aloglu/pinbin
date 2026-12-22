@@ -90,15 +90,17 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 
 ### First real projects
 
-**Status, 22 December 2026.** The owner approved the idea of the knob timer and asked for both Kadran V2 variants in the same demo. [Plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV), private. It uses the owner's real parts. The plans are not built or tested on hardware. The owner's first reaction: “looks very good”, with three notes. The holes were hard to see, the knob was the wrong one, and the 3D view had no Reset button. All three are changed. The owner has not seen the changes yet. The Plain demo stays unchanged as the reference.
+**Status, 22 December 2026.** The owner approved the idea of the knob timer and asked for both Kadran V2 variants in the same demo. [Plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV), private. It uses the owner's real parts. The owner started to build the knob timer the same day. Neither plan is finished on hardware. The owner's first reaction: “looks very good”, with three notes. The holes were hard to see, the knob was the wrong one, and the 3D view had no Reset button. All three are changed. The Plain demo stays unchanged as the reference.
 
-**Knob timer.** An Arduino Uno copy, a 16 × 2 screen, a turning knob (EC11), an LED and a buzzer on a breadboard. The owner meant the EC11, not the 10 kΩ knob. It has its own button, so the separate button is gone. Its two rows of legs are 14.5 mm apart in the [Alps drawing](https://www.mikrocontroller.net/attachment/59589/ALPS-Drehencoder.pdf). Six breadboard holes are 15.24 mm, and the legs are short. Two beep tests check the fit before any wiring. No solder and no battery. The program compiles for the Uno and passes a simulated run on a computer. Sound comes last, after a first try without it.
+**Knob timer.** An Arduino Uno copy, a 16 × 2 screen, a turning knob (EC11), an LED and a buzzer on a breadboard. The owner meant the EC11, not the 10 kΩ knob. The black EC11 that they have gave no click and no beep when pressed. Their parts list names a push switch only for the two blue ones, which are on their way. So the black knob only turns, and a 12 mm push button starts the timer. The program did not need a change. Its two rows of legs are 14.5 mm apart in the [Alps drawing](https://www.mikrocontroller.net/attachment/59589/ALPS-Drehencoder.pdf). Six breadboard holes are 15.24 mm, and the legs are short. Two beep tests check the knob and the button before any wiring. **Lesson:** two extra legs do not prove that a part has a button. Compare the part's name in the owner's list, and give a test that tells a bad fit from a missing function. No solder and no battery. The program compiles for the Uno and passes a simulated run on a computer. Sound comes last, after a first try without it.
 
 **Kadran.** Parts, holes and wires come from the owner's guide. The layout does not. Three changes:
 
 - **Wire order.** All black wires first, then signals, then red. The guide mixes them. A test proves that no wire covers a point that a later wire needs.
 - **Order of power.** First try with USB and no battery. The battery comes last.
 - **Knob legs.** The guide puts the two rows 5 holes apart (12.7 mm). The drawing says 14.5 mm, so this plan uses 6 holes (15.24 mm). The guide itself is unchanged. The plan asks the owner to hold the knob against the board before soldering.
+
+Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its button before soldering.
 
 The plan says that Kadran's saved program does not know the knob or the air sensor yet, and that nobody has checked the plan again with the makers' pages.
 
@@ -146,6 +148,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | [Five separate starter tools](#starter-tools) in a Library | Help that starts from a part or a step ([Look up](#plain-approved-22-december-2026)) | A beginner does not know which tool or word to look for | Build the starter tool list |
 | 2026-12-22 | Kadran's guide mixes black, signal and red wires | Black, then signals, then red | It follows Pinbin's safety order, and every solder point stays free | Use the order in the Kadran guide |
 | 2026-12-22 | Knob timer uses a 10 kΩ knob and a separate button | The EC11 turning knob with its own button | The owner meant the EC11, and it is one part less | Commit `cff1f15` |
+| 2026-12-22 | The EC11 knob's own button starts the timer | A separate 12 mm push button starts it | The black knob gave no click and no beep. The blue ones with a button have not arrived | Move the two button wires to a4 and a6, with a blue knob |
 | 2026-12-22 | The view stays still when the step changes. A corner button zooms to the selection | The view goes to the step by itself, unless the person moved it. **Reset** goes back | The holes were too small to see. The owner asked for a reset although the corner button was there, so its icon was not clear. This is an exception to “keep the current view in place”, for the owner to judge | Commit `cff1f15` |
 | 2026-12-22 | The middle result is called **Check this** | **Check first**, counted as “to check” | The owner found the wording weak. The new one says when to do it: before connecting or adding power | Change the label back |
 

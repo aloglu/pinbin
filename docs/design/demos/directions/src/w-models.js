@@ -82,6 +82,7 @@ function MORE3(K) {
     return g;
   };
   const buzz = (d = -4) => { const g = group(); lathe(g, [[0, .6], [5.6, .6], [6, 1], [6, 9.4], [5.6, 9.9], [1.3, 9.9], [1.2, 9.6], [1.2, 7]], std('#19191b', .45), 0, 0, 0, 60); cyl(g, 0, 7, 0, 1.2, .1, std('#050506', .9)); print(group(g, -6, 0, -6), 12, 12, 9.92, k => { k.strokeStyle = '#e9ebec'; k.lineWidth = .45; k.beginPath(); k.moveTo(1.5, 6); k.lineTo(3.7, 6); k.moveTo(2.6, 4.9); k.lineTo(2.6, 7.1); k.stroke(); }, 50); lead(g, [[-3.81, d, 0], [-3.81, 1, 0]], tin(), .32); lead(g, [[3.81, d + 1, 0], [3.81, 1, 0]], tin(), .32); return g; };
+  const btn = (d = -4) => { const g = group(); bx(g, -6, .4, -6, 12, 3.3, 12, black(), .8, .2); bx(g, -5.7, 3.6, -5.7, 11.4, .5, 11.4, steel(), .5, .1); [[-4.4, -4.4], [4.4, -4.4], [-4.4, 4.4], [4.4, 4.4]].forEach(p => cyl(g, p[0], 4, p[1], .75, .4, black())); cyl(g, 0, 3.8, 0, 3.4, 3.6, std('#17181a', .5), 3.3); for (const x of [-2.54, 2.54]) for (const z of [-6.35, 6.35]) lead(g, [[x, d, z], [x, 1.2, z], [x, 1.2, z * .8]], tin(), .4); return g; };
   const npn = (d = -4, up = 3.6, s = -1) => { // s: the flat side looks to -z or +z
     const g = group(), a = .55, q = new T.Shape(); q.absarc(0, 0, 2.35, -a, pi + a); q.closePath(); const m = mesh(g, plate(q, 4.6, { curveSegments: 40, bevelEnabled: true, bevelSize: .1, bevelThickness: .1, bevelSegments: 2 }), epoxy(), 0, up, 0); m.rotation.y = s < 0 ? 0 : pi; const w = group(g, 0, up + 2.4, s * 1.34); const c = print(w, 4, 3.6, 0, k => { ink(k, 2, 1.5, 1.05, '2N', '#a9acaf', 400); ink(k, 2, 2.8, 1.05, '2222', '#a9acaf', 400); }, 60); c.rotation.set(0, s < 0 ? pi : 0, 0); c.position.set(0, 0, 0);
     for (const x of [-1, 0, 1]) lead(g, [[x * 2.54, d, 0], [x * 2.54, .6, 0], [x * 1.27, 2.4, 0], [x * 1.27, up + .4, 0]], tin(), .24); return g; };
@@ -100,7 +101,7 @@ function MORE3(K) {
   function timer() {
     const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); return o; }, on = (id, k, o, dx = 0, dz = 0) => { const [x, z] = hole(k); o.position.set(x + dx, TOP, z + dz); return put('obj', id, o); };
     put('obj', 'bread', bread().g); const u = uno(); u.position.set(UNO.at[0], UY, UNO.at[1]); put('obj', 'uno', u); const s = lcd(['Set: 25 min', 'Press to start']); s.g.position.set(LCD.at[0], LOW, LCD.at[1]); s.g.remove(s.on); put('obj', 'lcd', s.g); s.on.position.copy(s.g.position); put('obj', 'lcdon', s.on);
-    on('ec11', 'g5', enc3(), 0, EC.back); { const [x, z] = hole('h18'), q = group(); ledTop(q, 'r', x + 1.27, TOP + 5, z); lead(q, [[x, TOP - 3, z], [x, TOP + 5.6, z]], tin(), .25); lead(q, [[x + 2.54, TOP - 3, z], [x + 2.54, TOP + 5.6, z]], tin(), .25); put('obj', 'led', q); }
+    on('ec11', 'g5', enc3(), 0, EC.back); on('btn', 'c11', btn(), 0, -2.5 * PITCH); { const [x, z] = hole('h18'), q = group(); ledTop(q, 'r', x + 1.27, TOP + 5, z); lead(q, [[x, TOP - 3, z], [x, TOP + 5.6, z]], tin(), .25); lead(q, [[x + 2.54, TOP - 3, z], [x + 2.54, TOP + 5.6, z]], tin(), .25); put('obj', 'led', q); }
     put('obj', 'r220', res([2, 2, 0, 0, 1], 'f14', 'f18')); put('obj', 'r1000', res([1, 0, 0, 1, 1], 'e28', 'g28')); on('buzz', 'a24', buzz(), 1.5 * PITCH); on('npn', 'd28', npn());
     { const q = group(), p = plug(); p.position.set(UNO.at[0] - 12, UY + 5.4, UNO.at[1] + 15); q.add(p); const x = p.position.x - 24, z = p.position.z; cable(q, [[x + 4, UY + 5.4, z], [x - 14, 6, z + 2], [x - 50, 2.6, z + 30], [x - 110, 2.6, z + 44], [x - 220, 2.6, z + 30]], 2.3, std('#1c1d1f', .55)); put('obj', 'usb', q); }
     TIMER.wires().forEach(w => { const a = P3.timer(w.a), b = P3.timer(w.b); put('wire', w.id, w.k == 'link' ? link(w, a, b) : jumper(w, a, b, w.a[0] == 'L' ? 'left' : '')); });
@@ -113,7 +114,7 @@ function MORE3(K) {
     timer,
     uno() { const g = group(), u = uno(); u.rotation.y = -pi / 2; u.position.set(53.34, 0, 6.2); g.add(u); return { g, low: 3, pins: PINS.uno.map(p => [p.x, 8.5, p.y]), out: 5, view: [-.42, .6] }; },
     lcd() { const g = group(), s = lcd(null); g.add(s.g); return { g, pins: PINS.lcd.map((p, i) => [-1.2, s.pinY, p.y]), view: [-.28, .55], back: 1 }; },
-    ec11: () => { const g = group(), k = enc3(-3.5, 0); k.rotation.y = pi; g.add(k); return { g, view: [-.62, 1.0] }; }, buzz: () => ({ g: buzz(-7.6), view: [-.45, .95] }),
+    btn: () => ({ g: btn(-3.6), view: [-.5, .8] }), enc2() { return this.ec11(); }, ec11: () => { const g = group(), k = enc3(-3.5, 0); k.rotation.y = pi; g.add(k); return { g, view: [-.62, 1.0] }; }, buzz: () => ({ g: buzz(-7.6), view: [-.45, .95] }),
     npn: () => { const u = npn(-14, 0.6 + 3, 1); return { g: lay(u), view: [-.35, .7] }; },
     mm: () => pair(0), mf: () => pair(1),
     link() { const g = group(); [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => { const q = link({ c }, [0, 3, z], [l, 3, z]); g.add(q); }); return { g, view: [-.4, .85] }; },
@@ -121,4 +122,4 @@ function MORE3(K) {
     ...(typeof KAD3 == 'function' ? KAD3({ ...K, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
   };
 }
-for (const k of ['uno', 'lcd', 'ec11', 'buzz', 'npn', 'mm', 'mf', 'link', 'usbb']) P[k].m3 ||= ['own'];
+for (const k of ['uno', 'lcd', 'ec11', 'enc2', 'btn', 'buzz', 'npn', 'mm', 'mf', 'link', 'usbb']) P[k].m3 ||= ['own'];

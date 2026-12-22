@@ -15,16 +15,17 @@ const strip = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0]
 
 test('timer: each hole holds one lead', () => {
   const legs = steps(TIMER).filter(s => s.pts && !/[Tt]est/.test(s.t)).flatMap(s => s.pts), l = [...TIMER.wires().flatMap(w => [w.a, w.b]), ...legs];
-  assert.equal(new Set(l).size, l.length, l.filter((k, i) => l.indexOf(k) != i).join()); assert.equal(legs.length, 5 + 2 + 2 + 2 + 3 + 2);
+  assert.equal(new Set(l).size, l.length, l.filter((k, i) => l.indexOf(k) != i).join()); assert.equal(legs.length, 5 + 4 + 2 + 2 + 2 + 3 + 2);
 });
 test('timer: connections match the program and the parts', () => {
   const n = union([...TIMER.wires().map(w => [strip(w.a), strip(w.b)]), ['U.GND', 'U.GND2']]), ino = r(new URL('./src/knob_timer/knob_timer.ino', import.meta.url), 'utf8');
-  const gnd = n('tn', 'U.GND', 'L.GND', 'hi5', 'lo6', 'hi19', 'lo29'), pow = n('tp', 'U.5V', 'L.VCC', 'lo24'); assert.notEqual(gnd, pow);
+  const gnd = n('tn', 'U.GND', 'L.GND', 'hi5', 'hi12', 'hi19', 'lo29'), pow = n('tp', 'U.5V', 'L.VCC', 'lo24'); assert.notEqual(gnd, pow);
   // With the three legs at the back, the drawing gives B, ground, A from left to right. A comes first when you turn to the right. The program expects A at KNOB_2.
-  const pin = k => new RegExp(`\\b${k}\\s*= (A?\\d+);`).exec(ino)[1], sig = { KNOB_1: 'hi4', KNOB_2: 'hi6', BUTTON: 'lo4', LIGHT: 'hi14', BUZZER: 'hi28' };
+  const pin = k => new RegExp(`\\b${k}\\s*= (A?\\d+);`).exec(ino)[1], sig = { KNOB_1: 'hi4', KNOB_2: 'hi6', BUTTON: 'lo10', LIGHT: 'hi14', BUZZER: 'hi28' };
   const at = Object.entries(sig).map(([k, s]) => n('U.' + pin(k), s)); assert.equal(new Set([gnd, pow, ...at]).size, 7); assert.deepEqual([pin('KNOB_1'), pin('KNOB_2')].sort(), ['2', '3']); // Only 2 and 3 can wake the program on an Uno n('U.SDA', 'L.SDA'); n('U.SCL', 'L.SCL');
   // The parts in between: 220 Ω from f14 to f18 with the LED at h18, and the transistor between buzzer minus, 1 kΩ and ground
-  const at2 = t => steps(TIMER).find(s => s.t == t).pts.map(strip); assert.deepEqual(at2('220 Ω resistor'), ['hi14', 'hi18']); assert.deepEqual(at2('Red LED'), ['hi18', 'hi19']); assert.deepEqual(at2('Knob'), ['hi4', 'hi5', 'hi6', 'lo4', 'lo6']); assert.deepEqual(at2('Buzzer'), ['lo24', 'lo27']); assert.deepEqual(at2('Transistor'), ['lo27', 'lo28', 'lo29']); assert.deepEqual(at2('1 kΩ resistor'), ['lo28', 'hi28']);
+  const at2 = t => steps(TIMER).find(s => s.t == t).pts.map(strip); assert.deepEqual(at2('220 Ω resistor'), ['hi14', 'hi18']); assert.deepEqual(at2('Red LED'), ['hi18', 'hi19']); assert.deepEqual(at2('Knob'), ['hi4', 'hi5', 'hi6', 'lo4', 'lo6']); assert.deepEqual(at2('Button'), ['lo10', 'lo12', 'hi10', 'hi12']); // The signal and ground are corner to corner, so the pairs inside the button cannot join them
+  assert.ok(!TIMER.wires().some(w => [w.a, w.b].some(k => /^(lo|hi)[46]$/.test(strip(k)) && k[0] <= 'e')), 'no wire uses the two front legs of the black knob'); assert.deepEqual(at2('Buzzer'), ['lo24', 'lo27']); assert.deepEqual(at2('Transistor'), ['lo27', 'lo28', 'lo29']); assert.deepEqual(at2('1 kΩ resistor'), ['lo28', 'hi28']);
 });
 test('timer: Arduino sockets are in the order that is printed on an Uno', () => { // docs.arduino.cc, UNO R3 pinout
   const names = r => r.map(x => x[0].replace('GND2', 'GND').replace('GND3', 'GND')); assert.deepEqual(names(b.UNO.row(b.UNO.low)).slice(-6), ['A0', 'A1', 'A2', 'A3', 'A4', 'A5']);
@@ -41,7 +42,7 @@ test('the knob: legs are where the drawing has them, bent by less than half a mi
   const [cx, gy] = b.hole('g5'), cy = gy + EC.back; for (const w of TIMER.wires()) for (const k of [w.a, w.b]) { if (k[1] == '.') continue; const [x, y] = b.hole(k); assert.ok(Math.abs(x - cx) > EC.w / 2 + 1 || Math.abs(y - cy) > EC.d / 2 + 1, k); }
 });
 test('placing a part: the picture lifts it and shows every hole that the text names', () => each((pr, v) => {
-  const S = steps(pr).filter(s => s.lift), ids = new Set(b.M3.make(pr == TIMER ? 'timer' : 'kadran-' + v).it.map(o => o.userData.id)); assert.ok(S.length >= (pr == TIMER ? 6 : 13));
+  const S = steps(pr).filter(s => s.lift), ids = new Set(b.M3.make(pr == TIMER ? 'timer' : 'kadran-' + v).it.map(o => o.userData.id)); assert.ok(S.length >= (pr == TIMER ? 7 : 13));
   for (const s of S) { s.lift.forEach(i => { assert.ok(ids.has(i), i); assert.ok(s.on.includes(i), i); }); if (pr == TIMER) assert.deepEqual([...s.b.matchAll(/\b([a-j]\d+)\b/g)].map(m => m[1]).sort(), [...s.pts].sort(), s.t); }
   if (pr == KADRAN) { const P = S.filter(s => s.path); assert.ok(P.length >= 9); for (const s of P) { const { from, to, dc, dr, say } = s.path; assert.deepEqual([from[0] + dc, from[1] + dr], to); assert.ok(s.b.includes(say), s.t); assert.ok(s.pts.some(k => String(KH[k]) == String(to)), s.t); for (const [n, w] of [[dr, dr < 0 ? 'up' : 'down'], [dc, dc < 0 ? 'left' : 'right']]) if (n) assert.match(say, new RegExp(`\\b${Math.abs(n)} holes? ${w}`)); } }
 }));

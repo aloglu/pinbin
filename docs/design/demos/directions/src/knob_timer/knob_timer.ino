@@ -1,4 +1,4 @@
-// Knob timer. Turn the knob to choose 1 to 60 minutes. Press the knob to start.
+// Knob timer. Turn the knob to choose 1 to 60 minutes. Press the button to start.
 // Board: Arduino Uno. It needs no extra library.
 #include <Wire.h>
 
@@ -6,12 +6,12 @@ const byte KNOB_1 = 2;   // the left leg at the back of the knob
 const byte KNOB_2 = 3;   // the right leg at the back of the knob
 const byte BUZZER = 8;   // to the transistor, through the 1 k resistor
 const byte LIGHT  = 9;   // to the red LED, through the 220 ohm resistor
-const byte BUTTON = A0;  // to ground while you press the knob
+const byte BUTTON = A0;  // to ground while you press the button
 
 const int PER_CLICK = 4;               // change this to 2 if the number changes only at every second click
 
 const unsigned long BEEP_FOR = 60000;  // the sound stops by itself after one minute
-const unsigned long HOLD_FOR = 1000;   // hold the knob down this long to cancel
+const unsigned long HOLD_FOR = 1000;   // hold the button down this long to cancel
 
 enum State { SETTING, RUNNING, PAUSED, FINISHED } state = SETTING;
 int minutes = 25;                 // what you chose with the knob
