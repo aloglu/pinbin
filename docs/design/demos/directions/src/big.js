@@ -29,12 +29,12 @@ const motorArt = (l, h, c = '#c9cdd1') => [l + 8, h, () => R(0, 0, l, h, c, h / 
 const ledArt = (c, k = 1) => [6.2 * k, 18, () => `<g transform="scale(${k} 1)">${L('M1.73 5V17.6M4.27 5V15', '#a9aeb3', .55)}</g><g transform="scale(${k})">${ledHead(c, '#0003')}</g>`];
 // ---- Records. Each line: name | model | owned | what it does | care (when it matters)
 const slug = t => t.toLowerCase().replace(/µ/g, 'u').replace(/ω/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const NOTE = { 'Sensors': 'Pin order is not checked. Read the letters on your board.', 'Displays': 'Pin order is not checked. Read the letters on your board.', 'Radio, memory and drivers': 'Pin order is not checked. Read the letters on your board.', 'Controller boards': 'Boards that look the same can have different pins. Read the letters on yours.', 'Chips': 'The dot or notch marks pin 1. Check the maker’s sheet for the other pins.', 'Transistors': 'The leg order differs between makers. Check yours before you wire it.', 'Motors': 'It can need more [[current]] than a controller pin can give. Do not power it from a pin.' };
+const NOTE = { 'Sensors': 'Nobody has checked the order of its pins yet. Read the letters next to the pins on yours, and follow those.', 'Displays': 'Nobody has checked the order of its pins yet. Read the letters next to the pins on yours, and follow those.', 'Radio, memory and drivers': 'Nobody has checked the order of its pins yet. Read the letters next to the pins on yours, and follow those.', 'Controller boards': 'Boards that look the same can have their pins in a different order. Read the letters on yours, and follow those.', 'Chips': 'The dot or the notch shows where pin 1 is. Ask your agent to look up the other pins before you connect it.', 'Transistors': 'The legs can be in a different order on yours. Look up the exact name printed on it before you connect it.', 'Motors': 'It needs more electricity than a pin on your board can give. Give it its own power, or the board can restart or break.' };
 function lot(type, bin, art, text, o = {}) {
   text.trim().split('\n').forEach((line, i) => {
     const [name, model, own, what, care] = line.split('|').map(t => t.trim()), id = slug(model || name); if (P[id]) throw Error('Twice: ' + id);
     const pinny = NOTE[type] && !care, a = typeof art == 'function' ? art(name, model, i) : art; ART[id] = a;
-    part(id, name, type, bin, +own, {}, what, care || NOTE[type] || 'Unplug all power before you add it to a circuit.', { type, model: model || undefined, un: pinny ? 1 : 0, ...(typeof o == 'function' ? o(name, model, i) : o) });
+    part(id, name, type, bin, +own, {}, what, care || NOTE[type] || 'Unplug the power before you add it to a project.', { type, model: model || undefined, un: pinny ? 1 : 0, ...(typeof o == 'function' ? o(name, model, i) : o) });
   });
 }
 P.r220.care = 'Bands: red, red, brown, gold.';
@@ -42,97 +42,97 @@ const val = (v, u) => v >= 1e6 ? +(v / 1e6).toFixed(2) + '\u00a0M' + u : v >= 1e
 for (const d of [1, 10, 100, 1e3, 1e4, 1e5]) for (const e of d == 1e5 ? [10] : [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82]) {
   const v = e * d, id = 'r' + v; if (P[id]) continue; const s = String(e), z = Math.log10(d), b = [HUES[+s[0]], HUES[+s[1]], HUES[z], 'gold'].join(', ');
   ART[id] = [20, 2.8, () => L('M.4 1.4H7M13 1.4H19.6', '#a9aeb3', .55) + `<g transform="translate(10 1.4)">${resistor(v)}</g>`]; CROP3.push(id);
-  part(id, `Resistor, ${val(v, 'Ω')}`, 'Resistor', v < 2000 ? 'A2' : 'A3', 4 + (e * 7 + z * 11) % 22, {}, `It limits [[current]]. ${v >= 1e6 ? '1 MΩ is 1,000,000 Ω.' : v >= 1e3 ? `${val(v, 'Ω')} is ${v.toLocaleString('en')} Ω.` : v < 100 ? 'This is a low value. It lets a lot of current pass.' : 'Either leg can go first.'}`, `Bands: ${b}.`, { type: 'Resistors', m3: ['res', v] });
+  part(id, `Resistor, ${val(v, 'Ω')}`, 'Resistor', v < 2000 ? 'A2' : 'A3', 4 + (e * 7 + z * 11) % 22, {}, `${v < 100 ? 'It holds electricity back only a little. An LED usually needs a larger one.' : v < 220 ? 'It holds electricity back a little. Most LEDs need a larger one.' : v < 1000 ? 'It holds electricity back, so that only a little gets through. This is a good size for one LED.' : v < 1e4 ? 'It lets only a little electricity through. This size is common with sensors.' : 'It lets very little electricity through. This size is common with buttons and sensors, not with lights.'}${v >= 1e3 ? ` ${val(v, 'Ω')} is ${v.toLocaleString('en')} Ω.` : ''}`, `Bands: ${b}.`, { type: 'Resistors', m3: ['res', v] });
 }
-[[10, 'pF', '10'], [22, 'pF', '22'], [47, 'pF', '47'], [100, 'pF', '101'], [220, 'pF', '221'], [470, 'pF', '471'], [1, 'nF', '102'], [2.2, 'nF', '222'], [4.7, 'nF', '472'], [10, 'nF', '103'], [22, 'nF', '223'], [47, 'nF', '473'], [220, 'nF', '224'], [470, 'nF', '474'], [1, 'µF', '105']].forEach(([v, u, c], i) => { const id = slug(`cer-${v}${u}`); ART[id] = [7.4, 14, () => ART.cer[2]().replace('104', c)]; CROP3.push(id); part(id, `Ceramic capacitor, ${v}\u00a0${u}`, 'Capacitor', 'A4', 6 + i * 5 % 17, {}, 'It smooths small, fast changes in [[voltage]].', `The number ${c} on the body means ${v}\u00a0${u}. Either leg can go first.`, { type: 'Capacitors' }); });
-[[1, 5, 11], [2.2, 5, 11], [4.7, 5, 11], [10, 5, 11], [22, 5, 11], [47, 5, 11], [220, 8, 12], [330, 8, 12], [470, 8, 12], [1000, 10, 16], [2200, 12.5, 20]].forEach(([v, d, h], i) => { const id = slug('ely-' + v); ART[id] = [11, 24, () => ART.ely[2]().replace('100 µF', v + ' µF')]; CROP3.push(id); part(id, `Electrolytic capacitor, ${v}\u00a0µF`, 'Capacitor', 'A4', 2 + i * 3 % 8, {}, 'It stores a little energy and smooths slow changes in [[voltage]].', 'Direction matters. The stripe marks the minus leg. If you reverse it, it can burst. Stay below the voltage printed on it.', { type: 'Capacitors', m3: ['ely', v + ' µF', d, h] }); });
+[[10, 'pF', '10'], [22, 'pF', '22'], [47, 'pF', '47'], [100, 'pF', '101'], [220, 'pF', '221'], [470, 'pF', '471'], [1, 'nF', '102'], [2.2, 'nF', '222'], [4.7, 'nF', '472'], [10, 'nF', '103'], [22, 'nF', '223'], [47, 'nF', '473'], [220, 'nF', '224'], [470, 'nF', '474'], [1, 'µF', '105']].forEach(([v, u, c], i) => { const id = slug(`cer-${v}${u}`); ART[id] = [7.4, 14, () => ART.cer[2]().replace('104', c)]; CROP3.push(id); part(id, `Ceramic capacitor, ${v}\u00a0${u}`, 'Capacitor', 'A4', 6 + i * 5 % 17, {}, 'It works like a tiny rechargeable battery that fills and empties very fast. Next to a chip, it keeps the power steady.', `It works either way around. The number ${c} on it is its size: ${v}\u00a0${u}.`, { type: 'Capacitors' }); });
+[[1, 5, 11], [2.2, 5, 11], [4.7, 5, 11], [10, 5, 11], [22, 5, 11], [47, 5, 11], [220, 8, 12], [330, 8, 12], [470, 8, 12], [1000, 10, 16], [2200, 12.5, 20]].forEach(([v, d, h], i) => { const id = slug('ely-' + v); ART[id] = [11, 24, () => ART.ely[2]().replace('100 µF', v + ' µF')]; CROP3.push(id); part(id, `Electrolytic capacitor, ${v}\u00a0µF`, 'Capacitor', 'A4', 2 + i * 3 % 8, {}, 'It stores a little electricity, like a very small rechargeable battery. It keeps the power steady, for example when a motor starts.', 'It works one way around only. The stripe marks the minus leg. The wrong way around, or with more volts than the number printed on it, it can burst.', { type: 'Capacitors', m3: ['ely', v + ' µF', d, h] }); });
 const LEDX = { Blue: ['b', '#3b6fe0'], White: ['w', '#f1f3f4'], Orange: ['o', '#f07f1b'], Red: ['r', '#ef3b2f'], Green: ['g', '#35b757'], Yellow: ['y', '#f7c931'], Clear: ['w', '#e9eef2'] };
 lot('Lights', 'A1', n => { const k = Object.keys(LEDX).find(c => n.startsWith(c)); return ledArt(LEDX[k]?.[1] || '#f1f3f4', /3 mm/.test(n) ? .62 : 1); }, `
-Blue LED, 5 mm||8|A small blue light, or [[LED]].|Always use a [[resistor]] with it.
-White LED, 5 mm||12|A small white light, or [[LED]].|Always use a [[resistor]] with it.
-Orange LED, 5 mm||6|A small orange light, or [[LED]].|Always use a [[resistor]] with it.
-Red LED, 3 mm||15|A very small red light, or [[LED]].|Always use a [[resistor]] with it.
-Green LED, 3 mm||13|A very small green light, or [[LED]].|Always use a [[resistor]] with it.
-Yellow LED, 3 mm||10|A very small yellow light, or [[LED]].|Always use a [[resistor]] with it.
-Blue LED, 3 mm||9|A very small blue light, or [[LED]].|Always use a [[resistor]] with it.
-White LED, 3 mm||7|A very small white light, or [[LED]].|Always use a [[resistor]] with it.`, n => ({ m3: ['led', LEDX[n.split(' ')[0]][0], /3 mm/.test(n) ? .62 : 1] }));
+Blue LED, 5 mm||8|A small blue light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.
+White LED, 5 mm||12|A small white light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.
+Orange LED, 5 mm||6|A small orange light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.
+Red LED, 3 mm||15|A very small red light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.
+Green LED, 3 mm||13|A very small green light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.
+Yellow LED, 3 mm||10|A very small yellow light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.
+Blue LED, 3 mm||9|A very small blue light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.
+White LED, 3 mm||7|A very small white light, called an [[LED]]. Electricity can go through it one way only: in at the long leg, out at the short leg.|Always use a [[resistor]] with it. Without one, the LED can burn out.`, n => ({ m3: ['led', LEDX[n.split(' ')[0]][0], /3 mm/.test(n) ? .62 : 1] }));
 lot('Lights', 'A1', n => /Laser/.test(n) ? module(15, 18, '#8d2a2a', '', 3, 'tiny') : ledArt('#e9eef2'), `
-Three-colour LED, 5 mm||4|One [[LED]] with red, green and blue inside.|Each colour needs its own [[resistor]]. Check which leg they share.
-Infrared LED, 5 mm||5|It makes light that you cannot see. Remote controls use it.|Always use a [[resistor]] with it. Do not look into it from close by.
+Three-colour LED, 5 mm||4|Three lights in one: red, green and blue. Your program can mix them into other colours.|Each colour needs its own [[resistor]]. Its longest leg is shared by all three. On some it is plus, on others it is minus.
+Infrared LED, 5 mm||5|It makes a light that you cannot see. A TV remote control has one of these.|Always use a [[resistor]] with it. Without one, the LED can burn out. Do not look into it from close by.
 Laser dot|KY-008|1|It makes a small red dot.|Never point it at a face or a mirror.`);
 lot('Diodes and coils', 'A5', n => [24, 3, () => /1N4148|Zener/.test(n) ? L('M.4 1.5H23.6', '#a9aeb3', .6) + R(9.6, .5, 4.8, 2, '#d9773a', .8, 'class="ol"') + R(13, .5, .7, 2, '#1d2022') : ART.diode[2]().replace('1N4007', '')], `
-Small signal diode, 1N4148||24|It lets a small [[current]] pass in one direction only.|The black band marks the end where the current leaves.
-Diode, 1N4001||8|It lets [[current]] pass in one direction only.|The grey band marks the end where the current leaves.
-Low-loss diode, 1N5817||6|A diode that wastes less [[voltage]].|The grey band marks the end where the current leaves.
-Low-loss diode, 1N5819||9|A diode that wastes less [[voltage]].|The grey band marks the end where the current leaves.
-Zener diode, 3.3 V||5|It holds a [[voltage]] near 3.3 V.|It needs a [[resistor]] to limit the current.
-Zener diode, 4.7 V||4|It holds a [[voltage]] near 4.7 V.|It needs a [[resistor]] to limit the current.
-Zener diode, 5.1 V||6|It holds a [[voltage]] near 5.1 V.|It needs a [[resistor]] to limit the current.
-Zener diode, 9.1 V||3|It holds a [[voltage]] near 9.1 V.|It needs a [[resistor]] to limit the current.
-Zener diode, 12 V||3|It holds a [[voltage]] near 12 V.|It needs a [[resistor]] to limit the current.`);
-lot('Diodes and coils', 'A8', [24, 4, () => L('M.4 2H23.6', '#a9aeb3', .7) + R(8, .3, 8, 3.4, '#4a8a5c', 1.4, 'class="ol"') + [9.6, 11.4, 13.2].map((x, i) => R(x, .4, .8, 3.2, ['#7a4021', '#16110f', '#c9a03c'][i])).join('')], ['10', '47', '100', '220', '470'].map((v, i) => `Coil, ${v}\u00a0µH||${3 + i}|A coil of wire that resists fast changes in [[current]].|It can get warm. Keep the current low.`).join('\n'));
+Small signal diode, 1N4148||24|It lets electricity through one way and blocks it the other way. This small one is for signals, not for motors.|The black band marks the end where the electricity comes out.
+Diode, 1N4001||8|It lets electricity through one way and blocks it the other way. It can protect a project if you connect a battery the wrong way around.|The grey band marks the end where the electricity comes out.
+Low-loss diode, 1N5817||6|It lets electricity through one way and blocks it the other way. It wastes less than a normal diode, which helps with batteries.|The grey band marks the end where the electricity comes out.
+Low-loss diode, 1N5819||9|It lets electricity through one way and blocks it the other way. It wastes less than a normal diode, which helps with batteries.|The grey band marks the end where the electricity comes out.
+Zener diode, 3.3 V||5|It does not let a [[voltage]] go above about 3.3 V. This can protect a part.|Always use a [[resistor]] with it. Without one, it can burn out.
+Zener diode, 4.7 V||4|It does not let a [[voltage]] go above about 4.7 V. This can protect a part.|Always use a [[resistor]] with it. Without one, it can burn out.
+Zener diode, 5.1 V||6|It does not let a [[voltage]] go above about 5.1 V. This can protect a part.|Always use a [[resistor]] with it. Without one, it can burn out.
+Zener diode, 9.1 V||3|It does not let a [[voltage]] go above about 9.1 V. This can protect a part.|Always use a [[resistor]] with it. Without one, it can burn out.
+Zener diode, 12 V||3|It does not let a [[voltage]] go above about 12 V. This can protect a part.|Always use a [[resistor]] with it. Without one, it can burn out.`);
+lot('Diodes and coils', 'A8', [24, 4, () => L('M.4 2H23.6', '#a9aeb3', .7) + R(8, .3, 8, 3.4, '#4a8a5c', 1.4, 'class="ol"') + [9.6, 11.4, 13.2].map((x, i) => R(x, .4, .8, 3.2, ['#7a4021', '#16110f', '#c9a03c'][i])).join('')], ['10', '47', '100', '220', '470'].map((v, i) => `Coil, ${v}\u00a0µH||${3 + i}|A small coil of wire. You find it mostly in power supplies, where it helps to keep the power steady. A first project rarely needs one.|It gets hot when too much electricity goes through it.`).join('\n'));
 const to92 = [5.4, 18, () => L('M1.4 5V17.6M2.7 5V17.6M4 5V17.6', '#a9aeb3', .45) + R(.3, .3, 4.8, 5, 'url(#blk)', .7, 'class="ol"')];
-lot('Transistors', 'A5', to92, ['2N3904|14', '2N3906|10', 'BC547|18', 'BC557|12', 'BC337|7', 'S8050|9', 'S8550|9', '2N7000|6', 'BS170|4'].map(t => { const [m, n] = t.split('|'); return `Transistor, ${m}||${n}|A small electronic switch. A weak signal turns a larger [[current]] on and off.|`; }).join('\n'));
-lot('Transistors', 'A5', to220, ['IRLZ44N|4', 'IRF520|3', 'IRF540N|2', 'TIP120|5', 'TIP31C|3', 'BD139|4'].map(t => { const [m, n] = t.split('|'); return `Large transistor, ${m}||${n}|An electronic switch for motors and strong lights.|`; }).join('\n'));
-const CH = `8|Timer|NE555|7|It makes pulses, delays and simple tones.
-8|Signal amplifier, two parts|LM358|5|It makes small [[voltage]] changes larger.
-14|Signal amplifier, four parts|LM324|3|It makes small [[voltage]] changes larger.
-8|Voltage comparer|LM393|4|It compares two voltages and says which is higher.
-16|Output extender|74HC595|6|It turns three pins into eight outputs.
-16|Input extender|74HC165|3|It reads eight buttons with three pins.
-14|AND logic, four parts|74HC08|2|Its output is on only when both inputs are on.
-14|OR logic, four parts|74HC32|2|Its output is on when one input is on.
-14|NAND logic, four parts|74HC00|3|Its output is off only when both inputs are on.
-14|Inverter, six parts|74HC04|2|It turns on into off, and off into on.
-14|Inverter that cleans signals|74HC14|3|It turns a slow or noisy signal into a clean one.
-14|Signal buffer|74HC125|2|It repeats a signal so that it can drive more parts.
-16|One of eight|74HC138|2|Three pins choose one of eight outputs.
-16|Counter with ten outputs|CD4017|3|It turns on ten outputs one after the other.
-16|Eight-way signal switch|CD4051|2|It connects one of eight signals to one pin.
-16|Driver for seven loads|ULN2003|4|It switches small motors and relays.
-16|Motor driver|L293D|3|It turns two small motors in both directions.
-4|Light coupler|PC817|8|It passes a signal as light, so that two circuits stay apart.
-28|Sixteen more pins|MCP23017|2|It gives a controller sixteen more pins.
-16|Voltage reader, eight inputs|MCP3008|2|It measures eight voltages.
-8|Clock chip|DS1307|1|It keeps the time.
-8|Small controller|ATTINY85|3|A tiny computer that runs one small program.
-28|Controller chip|ATMEGA328P|1|The computer inside many Arduino boards.
-8|Sound amplifier, two parts|TL072|3|It makes small sound signals larger.
+lot('Transistors', 'A5', to92, ['2N3904|14', '2N3906|10', 'BC547|18', 'BC557|12', 'BC337|7', 'S8050|9', 'S8550|9', '2N7000|6', 'BS170|4'].map(t => { const [m, n] = t.split('|'); return `Transistor, ${m}||${n}|A switch that a program can use. A little electricity on one leg turns on a lot more through the other two.|`; }).join('\n'));
+lot('Transistors', 'A5', to220, ['IRLZ44N|4', 'IRF520|3', 'IRF540N|2', 'TIP120|5', 'TIP31C|3', 'BD139|4'].map(t => { const [m, n] = t.split('|'); return `Large transistor, ${m}||${n}|A strong switch that a program can use. It turns motors and bright lights on and off, which a board pin cannot do.|`; }).join('\n'));
+const CH = `8|Timer|NE555|7|It turns something on and off again and again, without a program. It can make a light blink or a buzzer beep.
+8|Signal amplifier, two parts|LM358|5|It makes a weak signal stronger, for example from a sensor. It has two separate halves.
+14|Signal amplifier, four parts|LM324|3|It makes a weak signal stronger, for example from a sensor. It has four separate parts.
+8|Voltage comparer|LM393|4|It tells you if a sensor is above or below a level that you set, for example if it is dark enough.
+16|Eight more pins for lights|74HC595|6|Your board can run out of pins. This chip uses three of them to turn eight things on and off, such as eight LEDs.
+16|Eight more pins for buttons|74HC165|3|Your board can run out of pins. This chip uses three of them to read eight buttons.
+14|AND logic, four parts|74HC08|2|It turns something on only when two things are on at the same time.
+14|OR logic, four parts|74HC32|2|It turns something on when at least one of two things is on.
+14|NAND logic, four parts|74HC00|3|It turns something off only when two things are on at the same time.
+14|Inverter, six parts|74HC04|2|It gives the opposite. When you send on, it gives off. When you send off, it gives on.
+14|Inverter that cleans signals|74HC14|3|It cleans up a shaky signal, for example from a button, so that it is clearly on or off. It also gives the opposite.
+14|Signal strengthener|74HC125|2|It repeats a signal with more strength, so that one pin can control several parts.
+16|One-of-eight chooser|74HC138|2|It turns on one of eight things, and you choose which. Your board needs only three pins for this.
+16|Counter with ten outputs|CD4017|3|It turns on ten things one after the other, for example a row of LEDs.
+16|Eight-way signal switch|CD4051|2|It lets one pin of your board listen to eight sensors, one at a time.
+16|Switch for seven motors|ULN2003|4|It turns up to seven small motors or other strong parts on and off, because a board pin is too weak for them.
+16|Motor driver|L293D|3|It runs two small motors, forward and backward.
+4|Light coupler|PC817|8|It passes a signal on as light. No wire goes from one side to the other, so a fault on one side cannot reach the other side.
+28|Sixteen more pins|MCP23017|2|It gives your board sixteen more pins.
+16|Voltage reader, eight inputs|MCP3008|2|It reads up to eight knobs or simple sensors. It is useful with a board that cannot read them itself.
+8|Clock chip|DS1307|1|A clock. With a small battery, it keeps the time when the project is unplugged.
+8|Tiny computer chip|ATTINY85|3|A tiny computer for one small program, for example to make an LED blink.
+28|Arduino chip|ATMEGA328P|1|The computer inside many Arduino boards.
+8|Sound amplifier, two parts|TL072|3|It makes a quiet sound signal stronger, for example from a microphone.
 8|Memory, 32 kB|24LC256|2|It keeps data when the power is off.
-24|LED driver, 64 lights|MAX7219|2|It controls 64 lights with three pins.
-8|Small speaker amplifier|LM386|3|It makes a signal strong enough for a small speaker.`.split('\n').map(l => l.split('|'));
+24|LED driver, 64 lights|MAX7219|2|It controls 64 LEDs, and your board needs only three pins for this.
+8|Small speaker amplifier|LM386|3|It makes sound loud enough for a small speaker.`.split('\n').map(l => l.split('|'));
 lot('Chips', 'A7', (n, m, i) => dip(+CH[i][0]), CH.map(c => c.slice(1).join('|')).join('\n'), (n, m, i) => ({ m3: ['dip', +CH[i][0], m] }));
 const MOD = (list, w, h, col) => { const L0 = list.trim().split('\n').map(l => l.split('|')); return [(n, m, i) => module(...(L0[i][5] ? L0[i][5].split(',').map(Number) : [w, h]), L0[i][6]?.trim() || col, m, +L0[i][4], L0[i][7]?.trim() || 'chip'), L0.map(l => l.slice(0, 4).join('|')).join('\n')]; };
 const mods = (type, bin, w, h, col, list) => lot(type, bin, ...MOD(list, w, h, col));
 // name | model | owned | what | pins | w,h | colour | face
 mods('Sensors', 'B1', 18, 14, '#2a5fa8', `
-Laser distance sensor, 2 m|VL53L0X|2|It measures distance with a light that you cannot see.|6|||tiny
-Laser distance sensor, 4 m|VL53L1X|1|It measures distance with a light that you cannot see.|6|||tiny
-Tilt and turn sensor|MPU6050|3|It measures how it moves, tilts and turns.|8|21,16
-Movement sensor|ADXL345|1|It measures movement and tilt.|8|21,16
-Movement sensor and compass|MPU9250|1|It measures movement, turning and direction.|10|26,16
+Laser distance sensor, 2 m|VL53L0X|2|It measures how far away something is, with a light that you cannot see.|6|||tiny
+Laser distance sensor, 4 m|VL53L1X|1|It measures how far away something is, with a light that you cannot see.|6|||tiny
+Tilt and turn sensor|MPU6050|3|It notices when you move, tilt or turn it. Phones use a similar part to turn the picture.|8|21,16
+Movement sensor|ADXL345|1|It notices when you move or tilt it.|8|21,16
+Movement sensor and compass|MPU9250|1|It notices when you move or turn it, and which way it points.|10|26,16
 Compass|HMC5883L|1|It finds north. Metal and motors disturb it.|5
-Small motion sensor|AM312|3|It notices when a warm body moves.|3|11,13|#2b7d4c|dome
+Small motion sensor|AM312|3|It notices when a person or an animal moves in front of it.|3|11,13|#2b7d4c|dome
 Radar motion sensor|RCWL-0516|2|It notices movement, also through thin walls.|5|18,36
 Radar presence sensor|LD2410|1|It notices a person, also one who sits still.|5|16,35|#22272a
 Obstacle sensor|FC-51|4|It notices an object close to it.|3|14,32|#22272a|tiny
-Line sensor|TCRT5000|3|It sees the difference between dark and light surfaces.|4|14,32|#2a5fa8|tiny
-Magnet sensor|KY-024|2|It notices a magnet. You can set the distance.|4|15,32|#22272a
-Magnet switch chip|A3144|6|It turns on near a magnet.|3|8,10|#22272a
+Line sensor|TCRT5000|3|It sees if the surface in front of it is dark or light. A small robot can use it to follow a line.|4|14,32|#2a5fa8|tiny
+Magnet sensor|KY-024|2|It notices a magnet nearby. A small screw on it sets how near.|4|15,32|#22272a
+Magnet switch chip|A3144|6|It turns on when a magnet is near, for example on a door.|3|8,10|#22272a
 Vibration sensor|SW-420|2|It notices shaking.|3|14,32|#2a5fa8|can
-Tilt switch|SW-520D|5|A ball inside connects two legs when you tilt it.|2|7,14|#8a8f94|can
+Tilt switch|SW-520D|5|It turns on or off when you tilt it. A small ball inside makes the contact.|2|7,14|#8a8f94|can
 Knock sensor|KY-031|1|It notices a tap.|3|15,18|#22272a`);
 mods('Sensors', 'B2', 16, 14, '#6a3a94', `
 Temperature and pressure sensor|BMP280|3|It measures temperature and air pressure.|6|||tiny
 Weather sensor|BME280|2|It measures temperature, damp and air pressure.|4|||tiny
 Pressure sensor|BMP180|1|It measures temperature and air pressure.|4|||tiny
 Temperature sensor, more exact|DHT22|2|It measures temperature and how damp the air is.|4|15,25|#e9ebea|touch
-Temperature sensor, one wire|DS18B20|4|It measures temperature. Many can share one signal wire.|3|6,8|#2b2e31|tiny
+Temperature sensor, one wire|DS18B20|4|It measures temperature. You can connect many of them to the same wire.|3|6,8|#2b2e31|tiny
 Temperature probe, waterproof|DS18B20-W|2|It measures temperature in water.|3|8,38|#8a8f94|can
 Temperature and damp sensor|SHT31|1|It measures temperature and how damp the air is.|4|||tiny
 Temperature and damp sensor, small|AHT20|2|It measures temperature and how damp the air is.|4|||tiny
-Temperature sensor, voltage output|TMP36|3|Its output [[voltage]] rises when it gets warmer.|3|6,8|#2b2e31|tiny
-Temperature sensor, simple|LM35|2|Its output [[voltage]] rises when it gets warmer.|3|6,8|#2b2e31|tiny
+Temperature sensor, voltage output|TMP36|3|It measures temperature. The [[voltage]] on its middle leg goes up when it gets warmer, and your program reads that.|3|6,8|#2b2e31|tiny
+Temperature sensor, simple|LM35|2|It measures temperature. The [[voltage]] on its middle leg goes up when it gets warmer, and your program reads that.|3|6,8|#2b2e31|tiny
 Brightness sensor|BH1750|2|It measures how bright the light is.|5|19,14|#2a5fa8|tiny
 Light level sensor|TSL2561|1|It measures how bright the light is.|5|19,14|#2a5fa8|tiny
 Colour sensor|TCS34725|1|It measures the colour of a surface.|7|20,20|#22272a|tiny
@@ -143,23 +143,23 @@ Rain sensor|YL-83|1|It notices drops of water on a plate.|2|40,54|#c9cdd1|probe`
 mods('Sensors', 'B5', 20, 32, '#2a5fa8', `
 Smoke and gas sensor|MQ-2|2|It notices smoke and some gases.|4|||can
 Alcohol sensor|MQ-3|1|It notices alcohol in the air.|4|||can
-Air quality sensor|MQ-135|2|It notices a change in the air.|4|||can
+Air quality sensor|MQ-135|2|It notices when the air gets worse, for example from smoke or many people. It does not say what is in the air.|4|||can
 Air quality sensor, digital|SGP30|1|It estimates how stale the air is.|4|17,17|#6a3a94|tiny
 Air quality sensor, indoor|CCS811|1|It estimates how stale the air is.|8|20,15|#6a3a94|tiny
 Soil sensor, sealed|SEN0193|4|It measures how wet the soil is. The metal does not touch the soil.|3|23,98|#22272a|probe
-Soil sensor, bare metal|YL-69|2|It measures how wet the soil is. It rusts over time.|2|20,60|#22272a|probe
+Soil sensor, bare metal|YL-69|2|It measures how wet the soil is. The bare metal rusts, so it stops working after some months.|2|20,60|#22272a|probe
 Water level sensor|HW-038|2|It measures how much of it is in water.|3|20,62|#8d2a2a|probe
 Water flow sensor|YF-S201|1|It measures how fast water moves through a pipe.|3|36,30|#22272a|can
 Touch sensor|TTP223|6|It works like a button, but nothing moves.|3|11,15|#8d2a2a|touch
-Weight sensor amplifier|HX711|2|It reads the small signal from a weight sensor.|4|21,34|#2f8f55
-Weight sensor bar, 5 kg|TAL220|1|A metal bar that bends a little under weight.|4|13,55|#c9cdd1|tiny
-Heartbeat sensor|MAX30102|1|It sees the pulse in a finger. It is not a medical tool.|7|14,14|#22272a|tiny
+Weight sensor amplifier|HX711|2|A weight sensor gives a very weak signal. This board makes it strong enough for your program to read.|4|21,34|#2f8f55
+Weight sensor bar, 5 kg|TAL220|1|A metal bar that bends a tiny bit when you put weight on it. It needs a weight sensor amplifier to work.|4|13,55|#c9cdd1|tiny
+Heartbeat sensor|MAX30102|1|It counts your heartbeats when you put a finger on it. It is not a medical tool.|7|14,14|#22272a|tiny
 Fingerprint reader|AS608|1|It compares a finger with saved ones.|4|21,56|#22272a|screen
 Sound level sensor|KY-037|2|It notices loud sounds.|4|15,36|#8d2a2a|can
-Microphone, digital|INMP441|1|It turns sound into data.|6|14,14|#6a3a94|touch
-Microphone with amplifier|MAX9814|2|It turns sound into a larger signal.|5|15,26|#6a3a94|can
-Current sensor, 5 A|ACS712|2|It measures the [[current]] through a wire.|3|13,31|#2a5fa8
-Current and voltage sensor|INA219|2|It measures how much power a circuit uses.|6|25,22|#6a3a94`);
+Microphone, digital|INMP441|1|A microphone for your program. It sends sound as numbers.|6|14,14|#6a3a94|touch
+Microphone with amplifier|MAX9814|2|A microphone that makes sound strong enough for your board to read.|5|15,26|#6a3a94|can
+Current sensor, 5 A|ACS712|2|It measures how much electricity goes through a wire, for example to a motor. That amount is called [[current]].|3|13,31|#2a5fa8
+Current and voltage sensor|INA219|2|It measures how much power your project uses. This helps to guess how long a battery lasts.|6|25,22|#6a3a94`);
 P['ds18b20-w'].model = 'DS18B20';
 mods('Displays', 'B3', 27, 27, '#1c4f9c', `
 Small screen, 1.3 inch|SH1106|1|A small screen for text and simple pictures.|4|35,33||screen
@@ -180,11 +180,11 @@ Light strip, 1 m|WS2812B|2|60 lights on a bendable strip. Each can have its own 
 Number display, 1 digit|5161AS|4|It shows one number.|5|13,19|#22272a|matrix
 Bar of ten lights|LED-BAR-10|2|Ten small lights in a row.|10|26,10|#22272a|strip`);
 lot('Controller boards', 'C1', (n, m) => board(...{ 'UNO-R3': [53, 69, '#1c7f8a', 14, 'mcu'], NANO: [18, 45, '#1c5fa8', 15, 'mcu'], 'PRO-MINI': [18, 33, '#1c5fa8', 12, 'mcu'], 'MEGA-2560': [53, 102, '#1c7f8a', 26, 'mcu'], 'PICO-W': [21, 51, '#1f7a45', 20, 'antenna'], 'PICO-2': [21, 51, '#1f7a45', 20, 'mcu'], 'ESP32-C3': [18, 23, '#22272a', 8, 'antenna'], 'ESP32-S3': [28, 63, '#22272a', 22, 'antenna'], 'ESP32-CAM': [27, 40, '#22272a', 8, 'antenna'], NODEMCU: [26, 49, '#22272a', 15, 'antenna'], 'D1-MINI': [26, 34, '#1c5fa8', 8, 'antenna'], MICROBIT: [52, 42, '#22272a', 2, 'mcu'], STM32F103: [23, 53, '#1c5fa8', 20, 'mcu'], XIAO: [18, 21, '#22272a', 7, 'mcu'], DIGISPARK: [19, 26, '#1c5fa8', 3, 'mcu'], 'PI-ZERO-2W': [30, 65, '#1f7a45', 20, 'mcu'] }[m]), `
-Arduino Uno|UNO-R3|2|A popular board for first projects. Its signal pins work at 5 V.|
-Arduino Nano|NANO|3|A small board that fits on a [[breadboard]].|
-Arduino Pro Mini|PRO-MINI|1|A very small board without a USB socket.|
-Arduino Mega|MEGA-2560|1|A large board with many pins.|
-Raspberry Pi Pico W|PICO-W|1|A Pico with Wi-Fi.|
+Arduino Uno|UNO-R3|2|A small computer on a board, popular for first projects. Its signal pins work at 5 V, not at 3.3 V.|
+Arduino Nano|NANO|3|A small computer on a board. It fits on a [[breadboard]].|
+Arduino Pro Mini|PRO-MINI|1|A very small computer on a board. It has no USB socket, so you need a USB to serial adapter to send a program to it.|
+Arduino Mega|MEGA-2560|1|A large computer board with many pins, for projects with many parts.|
+Raspberry Pi Pico W|PICO-W|1|A Raspberry Pi Pico that can also use Wi-Fi.|
 Raspberry Pi Pico 2|PICO-2|1|A newer and faster Pico.|
 ESP32-C3 mini board|ESP32-C3|2|A very small board with Wi-Fi and Bluetooth.|
 ESP32-S3 board|ESP32-S3|1|A fast board with Wi-Fi and Bluetooth.|
@@ -210,119 +210,119 @@ Memory card slot|SD-MICRO|3|It saves data on a microSD card.|6|24,42|#2a5fa8|slo
 Remote control receiver|VS1838B|4|It receives signals from a remote control.|3|8,10|#2b2e31|tiny
 Radio sender, 433 MHz|FS1000A|2|It sends simple radio signals.|3|19,19|#2f8f55|coil
 Radio receiver, 433 MHz|XY-MK-5V|2|It receives simple radio signals.|4|30,14|#2f8f55|coil
-Voltage level changer|BSS138|4|It lets 3.3 V and 5 V parts exchange signals.|6|13,16|#8d2a2a
-USB to serial adapter|CP2102|2|It connects a computer to a board without USB.|6|16,27|#8d2a2a|usb
-USB to serial adapter, 5 V|FT232RL|1|It connects a computer to a board without USB.|6|18,36|#8d2a2a|usb`);
+Voltage level changer|BSS138|4|Some parts work at 3.3 V and others at 5 V. This board goes between them, so that the 5 V side does not break the 3.3 V side.|6|13,16|#8d2a2a
+USB to serial adapter|CP2102|2|Some boards have no USB socket. This adapter connects them to your computer.|6|16,27|#8d2a2a|usb
+USB to serial adapter, 5 V|FT232RL|1|Some boards have no USB socket. This adapter connects them to your computer.|6|18,36|#8d2a2a|usb`);
 mods('Radio, memory and drivers', 'B7', 26, 34, '#22272a', `
-Relay, one|SRD-05-1|4|An electric switch for larger loads.|3|26,34|#2a5fa8|relay
-Relay, two|SRD-05-2|2|Two electric switches for larger loads.|4|39,51|#2a5fa8|relay
-Relay, four|SRD-05-4|1|Four electric switches for larger loads.|6|75,55|#2a5fa8|relay
-Motor driver, two motors|L298N|2|It turns two motors in both directions.|6|43,43|#8d2a2a|heat
-Motor driver, small|TB6612|2|It turns two small motors in both directions.|8|20,20|#8d2a2a
-Step motor driver|A4988|4|It moves a step motor by exact steps.|8|15,20|#8d2a2a
-Step motor driver, stronger|DRV8825|3|It moves a step motor by exact steps.|8|15,20|#6a3a94
-Servo driver, 16 motors|PCA9685|1|It controls 16 servo motors with two pins.|6|62,25|#2a5fa8|strip
-Transistor switch board|IRF520-M|3|It switches a strong light or a motor.|3|25,33|#8d2a2a|heat
-Light coupler board|PC817-4|1|It passes four signals as light.|8|34,40|#2f8f55
+Relay, one|SRD-05-1|4|A switch that your program can turn on and off. You hear it click. It can switch things that are too strong for a board pin.|3|26,34|#2a5fa8|relay
+Relay, two|SRD-05-2|2|Two switches that your program can turn on and off. You hear them click. They can switch things that are too strong for a board pin.|4|39,51|#2a5fa8|relay
+Relay, four|SRD-05-4|1|Four switches that your program can turn on and off. You hear them click. They can switch things that are too strong for a board pin.|6|75,55|#2a5fa8|relay
+Motor driver, two motors|L298N|2|A board pin is too weak for a motor. This board goes between them and runs two motors, forward and backward.|6|43,43|#8d2a2a|heat
+Motor driver, small|TB6612|2|A board pin is too weak for a motor. This board goes between them and runs two small motors, forward and backward.|8|20,20|#8d2a2a
+Step motor driver|A4988|4|It runs a step motor. Your program says how many steps the motor turns.|8|15,20|#8d2a2a
+Step motor driver, stronger|DRV8825|3|It runs a step motor. Your program says how many steps the motor turns.|8|15,20|#6a3a94
+Servo driver, 16 motors|PCA9685|1|It controls up to 16 servo motors, and your board needs only two pins for this.|6|62,25|#2a5fa8|strip
+Transistor switch board|IRF520-M|3|It lets your program turn a strong light or a motor on and off.|3|25,33|#8d2a2a|heat
+Light coupler board|PC817-4|1|It passes four signals on as light. No wire goes from one side to the other, so a fault on one side cannot reach the other side.|8|34,40|#2f8f55
 Music player|DFPLAYER|2|It plays sound files from a memory card.|8|20,21|#22272a|slot
-Speaker amplifier, 3 W|PAM8403|3|It makes a signal strong enough for two speakers.|5|22,18|#22272a
+Speaker amplifier, 3 W|PAM8403|3|It makes sound loud enough for two small speakers.|5|22,18|#22272a
 Speaker amplifier, digital|MAX98357A|1|It plays digital sound on a speaker.|7|18,18|#6a3a94`);
-['srd-05-1', 'srd-05-2', 'srd-05-4'].forEach(i => { P[i].care = 'Never connect it to wall power. Use it below 24 V only. Its pin order is not checked.'; });
+['srd-05-1', 'srd-05-2', 'srd-05-4'].forEach(i => { P[i].care = 'Never connect it to a wall socket. That can kill you. Use it only with batteries or USB power. Nobody has checked the order of its pins yet.'; });
 const POT = k => [16, 22, () => ART.pot[2]().replace('B10K', k)];
 lot('Buttons and knobs', 'A6', (n) => /Knob/.test(n) ? POT(n.match(/[\d.]+/)[0] + 'K') : /Small knob/.test(n) ? POT('') : /Keypad/.test(n) ? [66, 72, () => R(0, 0, 66, 72, '#2b2e31', 2, 'class="ol"') + seq(16, i => R(5 + i % 4 * 14.6, 6 + (i >> 2) * 16, 12, 12, i % 4 == 3 ? '#c8322b' : '#2467b4', 1))] : /Joystick/.test(n) ? module(26, 34, '#22272a', '', 5, 'stick') : /Arcade|button, 6|Panel/.test(n) ? round0(/6 mm/.test(n) ? 6.4 : 30, /red/i.test(n) ? '#d8322b' : /green/i.test(n) ? '#2f9a44' : /6 mm/.test(n) ? '#b9bdc1' : '#f0b81c', C(/6 mm/.test(n) ? 3.2 : 15, /6 mm/.test(n) ? 3.2 : 15, /6 mm/.test(n) ? 1.8 : 11, '#0003')) : /Turn/.test(n) ? POT('') : [18, 12, () => R(0, 2, 18, 9, '#2b2e31', .6, 'class="ol"') + R(6, 0, 6, 8, /Rocker/.test(n) ? '#d8322b' : '#c9cdd1', 1, 'class="ol"') + seq(3, i => R(3 + i * 5, 10, 1.4, 2, '#c9cdd1'))], `
-Push button, 6 mm||22|It connects two sides while you press it.|The legs work in pairs. Find the pairs with a meter.
-Arcade button, red||2|A large button that connects while you press it.|Find the two contacts with a meter.
-Arcade button, green||2|A large button that connects while you press it.|Find the two contacts with a meter.
-Arcade button, yellow||1|A large button that connects while you press it.|Find the two contacts with a meter.
-Toggle switch, small||5|It stays on or off after you move it.|Find the contacts with a meter.
-Rocker switch||4|It stays on or off after you press it.|Use it for low voltage only.
-Switch block, 4 parts||3|Four very small switches in one block.|Use a pen tip to move them.
-Switch block, 8 parts||2|Eight very small switches in one block.|Use a pen tip to move them.
-End-stop switch||6|A lever presses it when something reaches the end.|Find the contacts with a meter.
-Magnet door switch||4|It connects when a magnet is near.|The glass inside can break. Do not bend its legs.
-Turn knob with clicks|EC11|3|It tells the controller which way you turn it.|Find the shared leg before you wire it.
-Joystick|KY-023|2|It measures two directions and a press.|Read the letters on your board.
-Keypad, 16 keys||1|Sixteen buttons that share eight wires.|Do not bend the flat cable sharply.
-Knob, 1 kΩ||2|A [[resistor]] that you change when you turn it.|Turn it gently at both ends.
-Knob, 5 kΩ||3|A [[resistor]] that you change when you turn it.|Turn it gently at both ends.
-Knob, 50 kΩ||2|A [[resistor]] that you change when you turn it.|Turn it gently at both ends.
-Knob, 100 kΩ||4|A [[resistor]] that you change when you turn it.|Turn it gently at both ends.
-Small knob for a screwdriver, 10 kΩ||8|You set it once with a screwdriver.|Turn it gently at both ends.`);
+Push button, 6 mm||22|Electricity can go through it only while you press it.|It has four legs, but two and two are already connected inside. If it always seems pressed, turn it a quarter turn.
+Arcade button, red||2|A large button, as on a game machine. Electricity can go through it only while you press it.|It can have more than two contacts. Look for the letters COM and NO next to them, and use those two.
+Arcade button, green||2|A large button, as on a game machine. Electricity can go through it only while you press it.|It can have more than two contacts. Look for the letters COM and NO next to them, and use those two.
+Arcade button, yellow||1|A large button, as on a game machine. Electricity can go through it only while you press it.|It can have more than two contacts. Look for the letters COM and NO next to them, and use those two.
+Toggle switch, small||5|An on and off switch. It stays where you put it.|Unplug the power before you add it to a project.
+Rocker switch||4|An on and off switch. It stays where you put it.|Use it with batteries or USB power only. Never connect it to a wall socket.
+Switch block, 4 parts||3|Four tiny on and off switches in one block. You set them once, for example to choose an option.|Use a pen tip to move them.
+Switch block, 8 parts||2|Eight tiny on and off switches in one block. You set them once, for example to choose an option.|Use a pen tip to move them.
+End-stop switch||6|A switch with a small lever. A moving part pushes the lever, and your program then knows that it must stop.|Look for the letters COM and NO next to the contacts, and use those two.
+Magnet door switch||4|It turns on when a magnet is near. Put the magnet on a door and the switch next to it, and your program knows if the door is open.|The glass inside can break. Do not bend its legs.
+Turn knob with clicks|EC11|3|A knob without an end. It clicks as you turn it, and your program knows which way you turned.|Nobody has checked its legs yet. Ask your agent to look them up before you connect it.
+Joystick|KY-023|2|A small stick, as on a game controller. Your program reads where you push it, and if you press it down.|The letters next to its pins tell you which wire goes where.
+Keypad, 16 keys||1|Sixteen buttons in a square. They share eight wires, and your program finds out which one you pressed.|Do not bend the flat cable sharply.
+Knob, 1 kΩ||2|A knob like the volume knob on a radio. You turn it, and your program can read how far.|It stops at both ends. Do not force it.
+Knob, 5 kΩ||3|A knob like the volume knob on a radio. You turn it, and your program can read how far.|It stops at both ends. Do not force it.
+Knob, 50 kΩ||2|A knob like the volume knob on a radio. You turn it, and your program can read how far.|It stops at both ends. Do not force it.
+Knob, 100 kΩ||4|A knob like the volume knob on a radio. You turn it, and your program can read how far.|It stops at both ends. Do not force it.
+Small knob for a screwdriver, 10 kΩ||8|A tiny knob that you set once with a screwdriver, for example to set how bright a screen is.|It stops at both ends. Do not force it.`);
 lot('Motors', 'C6', (n, m) => /Servo|servo/.test(n) ? ART.servo : /Fan/.test(n) ? [40, 40, () => R(0, 0, 40, 40, '#2b2e31', 2, 'class="ol"') + C(20, 20, 17.6, '#4a4e52') + seq(7, i => `<path d="M20 20Q26 10 21 3.4 32 6 28 17Z" fill="#1d2022" transform="rotate(${i * 51.4} 20 20)"/>`) + C(20, 20, 6, '#c9cdd1', 'class="ol"')] : /coin/.test(n) ? round0(10, '#c9cdd1') : /Step motor/.test(n) ? [42, 42, () => R(0, 0, 42, 42, '#c9cdd1', 4, 'class="ol"') + R(5, 5, 32, 32, '#2b2e31', 3) + C(21, 21, 11, '#c9cdd1') + C(21, 21, 2.5, '#7e8489', 'class="ol"')] : /Gear/.test(n) ? motorArt(60, 20, '#f0b81c') : motorArt(26, 20), `
 Servo motor, metal gears|MG90S|2|It turns an arm to an angle and holds it there.|
-Servo motor, strong|MG996R|1|It turns an arm with more force.|
+Servo motor, strong|MG996R|1|It turns an arm to an angle and holds it there. It is stronger than the small one.|
 Small motor|FA-130|5|It spins when it has power.|
 Gear motor, yellow|TT-MOTOR|4|A slow motor for a small robot.|
 Gear motor, tiny|N20|2|A small, slow motor with metal gears.|
-Step motor, small|28BYJ-48|3|It turns by exact small steps.|
-Step motor, large|NEMA-17|1|A strong motor that turns by exact steps.|
+Step motor, small|28BYJ-48|3|It turns in small steps. Your program counts the steps, so it always knows the position.|
+Step motor, large|NEMA-17|1|A strong motor that turns in small steps. Many 3D printers use it.|
 Shaking motor, coin||6|It shakes, like a phone.|
 Water pump, 5 V||2|It moves water through a thin tube.|Keep the motor side dry. Do not run it without water.
 Fan, 5 V||3|It moves air.|Keep fingers away from the blades.
 Fan, 12 V||1|It moves air.|It needs 12 V. A USB port cannot power it.`);
 lot('Sound', 'B4', n => /Speaker/.test(n) ? [40, 40, () => C(20, 20, 19.8, '#8a8f94', 'class="ol"') + C(20, 20, 16.4, '#2b2e31') + C(20, 20, 6, '#4a4e52')] : round0(12, /disc/.test(n) ? '#d9ae4a' : '#2b2e31', C(6, 6, /disc/.test(n) ? 3.8 : 1, /disc/.test(n) ? '#eef0f1' : '#050607')), `
-Buzzer for tones||4|It plays tones that a program makes.|It stays silent on plain power.
+Buzzer for tones||4|It plays notes. Your program chooses each note.|If you only connect it to power, you hear nothing. It needs a program.
 Sound disc||6|It makes a quiet sound. It can also notice a tap.|The disc cracks easily.
-Speaker, small, 8 Ω||3|It plays sound. It needs an amplifier.|Do not connect it to a controller pin.
-Speaker, 3 W, 4 Ω||2|It plays sound. It needs an amplifier.|Do not connect it to a controller pin.`);
+Speaker, small, 8 Ω||3|It plays sound. It needs an amplifier.|Do not connect it straight to a board pin. This can break the board.
+Speaker, 3 W, 4 Ω||2|It plays sound. It needs an amplifier.|Do not connect it straight to a board pin. This can break the board.`);
 lot('Power', 'B8', (n, m) => module(...(/TP4056/.test(m) ? [17, 28, '#2a5fa8', m, 0, 'usb'] : /LM2596|XL6009/.test(m) ? [21, 43, '#2a5fa8', m, 0, 'coil'] : /MB102/.test(m) ? [32, 53, '#22272a', m, 0, 'usb'] : [17, 24, '#2a5fa8', m, 0, 'coil'])), `
-Charger for one Li-Po battery|TP4056|4|It charges one Li-Po battery from USB.|The charge [[current]] must fit the battery. Check it before the first charge.
-Voltage booster|MT3608|3|It makes a [[voltage]] higher.|Set the output with a meter before you connect a part.
-Voltage booster, strong|XL6009|1|It makes a [[voltage]] higher.|Set the output with a meter before you connect a part.
-Voltage reducer|LM2596|2|It makes a [[voltage]] lower.|Set the output with a meter before you connect a part.
-Voltage reducer, small|MP1584|4|It makes a [[voltage]] lower.|Set the output with a meter before you connect a part.
-3.3 V supply board|AMS1117|3|It turns 5 V into 3.3 V.|It can get hot.
-Breadboard power board|MB102|2|It feeds 3.3 V or 5 V to a [[breadboard]].|Check both jumpers before you add power.`);
+Charger for one Li-Po battery|TP4056|4|It charges one Li-Po battery from USB.|It can charge too fast for a small battery, and that is dangerous. Ask your agent to check it with your battery before the first charge.
+Voltage booster|MT3608|3|It turns a low [[voltage]] into a higher one, for example 3.7 V from a battery into 5 V.|A small screw sets how many volts come out. Set it with a meter first. Too many volts can break the part that you connect.
+Voltage booster, strong|XL6009|1|It turns a low [[voltage]] into a higher one, for example 3.7 V from a battery into 5 V.|A small screw sets how many volts come out. Set it with a meter first. Too many volts can break the part that you connect.
+Voltage reducer|LM2596|2|It turns a high [[voltage]] into a lower one, for example 12 V into 5 V.|A small screw sets how many volts come out. Set it with a meter first. Too many volts can break the part that you connect.
+Voltage reducer, small|MP1584|4|It turns a high [[voltage]] into a lower one, for example 12 V into 5 V.|A small screw sets how many volts come out. Set it with a meter first. Too many volts can break the part that you connect.
+3.3 V supply board|AMS1117|3|It turns 5 V into 3.3 V, for parts that cannot take 5 V.|It can get hot. Do not touch it while it works.
+Breadboard power board|MB102|2|It plugs into a [[breadboard]] and gives power to its long lines. You choose 3.3 V or 5 V.|Two small caps on the pins set the voltage, one for each side. Check both before you plug it in.`);
 lot('Power', 'A8', to220, `
-Regulator, 5 V|L7805|4|It turns a higher [[voltage]] into 5 V.|It can get hot. Check the leg order first.
-Regulator, 9 V|L7809|2|It turns a higher [[voltage]] into 9 V.|It can get hot. Check the leg order first.
-Regulator, 12 V|L7812|2|It turns a higher [[voltage]] into 12 V.|It can get hot. Check the leg order first.
-Regulator, 3.3 V|LD1117V33|5|It turns a higher [[voltage]] into 3.3 V.|Its leg order differs from the 5 V type.
-Regulator, adjustable|LM317|3|Two resistors set its output [[voltage]].|It can get hot. Check the leg order first.`);
+Regulator, 5 V|L7805|4|It takes a higher [[voltage]] and always gives 5 V.|It can get hot. Its three legs are different, so ask your agent to look them up before you connect it.
+Regulator, 9 V|L7809|2|It takes a higher [[voltage]] and always gives 9 V.|It can get hot. Its three legs are different, so ask your agent to look them up before you connect it.
+Regulator, 12 V|L7812|2|It takes a higher [[voltage]] and always gives 12 V.|It can get hot. Its three legs are different, so ask your agent to look them up before you connect it.
+Regulator, 3.3 V|LD1117V33|5|It takes a higher [[voltage]] and always gives 3.3 V.|Its legs are in a different order from the 5 V one. Ask your agent to look them up before you connect it.
+Regulator, adjustable|LM317|3|It takes a higher [[voltage]] and gives a lower one. Two resistors set how many volts come out.|It can get hot. Its three legs are different, so ask your agent to look them up before you connect it.`);
 const HOLD = n => [58, 16 * n, () => R(0, 0, 58, 16 * n, '#2b2e31', 1.8, 'class="ol"') + seq(n, i => R(4, 1.6 + i * 16, 48, 12.8, '#ece9df', .8, 'class="ol"') + R(38, 1.6 + i * 16, 14, 12.8, '#d97a2b', .8))];
 lot('Power', 'C4', n => /× AA|1 × AA/.test(n) ? HOLD(+n.match(/(\d) ×/)[1]) : /18650/.test(n) ? HOLD(/two/.test(n) ? 2 : 1) : /Li-Po/.test(n) ? cell(34, 50, '#b9bdc1', n.match(/\d+ mAh/)[0]) : /coin/i.test(n) ? round0(20, '#c9cdd1', T(10, 11, 3, 'CR2032', '#555b60')) : /clip/.test(n) ? [26, 14, () => R(0, 0, 26, 14, '#2b2e31', 2, 'class="ol"') + C(7, 7, 4, '#c9cdd1') + C(19, 7, 4, '#c9cdd1')] : [44, 60, () => R(0, 0, 44, 60, '#2b2e31', 4, 'class="ol"') + R(12, 60, 3, 0, '#c9cdd1')], `
-Battery holder, 1 × AA||2|It holds one AA battery, about 1.5 V.|Do not let the two bare wire ends touch.
-Battery holder, 3 × AA||3|It holds three AA batteries. Together, new ones give about 4.5 V.|Do not let the two bare wire ends touch.
-Battery holder, 4 × AA||2|It holds four AA batteries. Together, new ones give about 6 V.|Do not let the two bare wire ends touch.
-Battery clip, 9 V||4|It connects to a 9 V battery.|Do not let the two bare wire ends touch.
-Holder, one 18650||2|It holds one round lithium battery.|Use protected batteries only. A [[short circuit]] can start a fire.
-Holder, two 18650||1|It holds two round lithium batteries.|Use protected batteries only. A [[short circuit]] can start a fire.
+Battery holder, 1 × AA||2|It holds one AA battery, about 1.5 V.|If the two bare wire ends touch, the batteries can get very hot.
+Battery holder, 3 × AA||3|It holds three AA batteries. Together, new ones give about 4.5 V.|If the two bare wire ends touch, the batteries can get very hot.
+Battery holder, 4 × AA||2|It holds four AA batteries. Together, new ones give about 6 V.|If the two bare wire ends touch, the batteries can get very hot.
+Battery clip, 9 V||4|It clips onto a 9 V battery and gives you two wires.|If the two bare wire ends touch, the batteries can get very hot.
+Holder, one 18650||2|It holds one 18650, a round battery that you can charge. It looks like a large AA battery.|Use only batteries with the word “protected” on them. A [[short circuit]] can start a fire.
+Holder, two 18650||1|It holds two 18650s, round batteries that you can charge. They look like large AA batteries.|Use only batteries with the word “protected” on them. A [[short circuit]] can start a fire.
 Holder for a coin battery||3|It holds one CR2032 battery.|Never charge a CR2032. Keep coin batteries away from children.
 Coin battery, CR2032||8|A small 3 V battery.|Never charge it. Keep it away from children.
 Li-Po battery, 500 mAh||1|A flat battery that you can charge.|Do not bend, cut or pierce it. Stop using it if it swells.
 Li-Po battery, 1000 mAh||2|A flat battery that you can charge.|Do not bend, cut or pierce it. Stop using it if it swells.
 Li-Po battery, 2000 mAh||1|A flat battery that you can charge.|Do not bend, cut or pierce it. Stop using it if it swells.
 Wall supply, 5 V 2 A||3|It gives 5 V from a wall socket.|Do not open it.
-Wall supply, 12 V 1 A||1|It gives 12 V from a wall socket.|12 V destroys most controller boards. Check the label first.`);
+Wall supply, 12 V 1 A||1|It gives 12 V from a wall socket.|12 V breaks most small computer boards. Read the label before you plug it in.`);
 ART.link = [22, 12, () => ['#1d2022', '#d8322b', '#f0b81c'].map((c, i) => { const w = 7 + i * 6, y = 1.6 + i * 4; return L(`M1 ${y + 1.6}V${y}H${w}V${y + 1.6}`, '#c9cdd1', .7) + L(`M1.4 ${y}H${w - .4}`, c == '#1d2022' ? '#000' : c, 1.5); }).join('')];
-part('link', 'Wire link, short', 'Wire', 'C3', 48, {}, 'A short, stiff wire that joins two [[breadboard]] holes. It lies flat on the board.', 'Push both ends in fully. The bare ends must not touch other metal.', { type: 'Wires and plugs' });
-ART.ff = [40, 16, () => jumper(['#2a6fd0', '#f0b81c', '#2f9a4c', '#e9ebea', '#7d43a8'], 1)]; part('ff', 'Jumper wire, socket to socket', 'Wire', 'C3', 24, {}, 'A wire that joins two parts with pins.', 'Push the socket fully onto the pin.', { type: 'Wires and plugs' });
-lot('Wires and plugs', 'C3', n => wireArt({ red: '#d8322b', black: '#1d2022', yellow: '#f0b81c', blue: '#2a6fd0', green: '#2f9a4c', white: '#e4e4df' }[n.match(/red|black|yellow|blue|green|white/)?.[0]] || '#1d2022'), ['red', 'black', 'yellow', 'blue', 'green', 'white'].map((c, i) => `Wire on a roll, ${c}, 5 m||1|Bendable wire that you cut to length.|Cut it and remove the plastic from the ends before you use it.`).join('\n'));
+part('link', 'Wire link, short', 'Wire', 'C3', 48, {}, 'A short, stiff wire that connects two holes on a [[breadboard]]. It lies flat, so the board stays tidy.', 'Push both ends in fully. The bare ends must not touch other metal.', { type: 'Wires and plugs' });
+ART.ff = [40, 16, () => jumper(['#2a6fd0', '#f0b81c', '#2f9a4c', '#e9ebea', '#7d43a8'], 1)]; part('ff', 'Jumper wire, socket to socket', 'Wire', 'C3', 24, {}, 'A wire with a socket at both ends. It connects two parts that have pins.', 'Push the socket all the way onto the pin. A loose one stops working when you touch it.', { type: 'Wires and plugs' });
+lot('Wires and plugs', 'C3', n => wireArt({ red: '#d8322b', black: '#1d2022', yellow: '#f0b81c', blue: '#2a6fd0', green: '#2f9a4c', white: '#e4e4df' }[n.match(/red|black|yellow|blue|green|white/)?.[0]] || '#1d2022'), ['red', 'black', 'yellow', 'blue', 'green', 'white'].map((c, i) => `Wire on a roll, ${c}, 5 m||1|Soft wire on a roll. You cut off as much as you need.|Take the plastic off both ends before you use it. Only bare metal makes contact.`).join('\n'));
 lot('Wires and plugs', 'C5', n => /Screw/.test(n) ? screwT(+n.match(/\d/)[0]) : /strip/.test(n) ? [51, 9, () => R(0, 1, 51, 7, '#2b2e31', .3, 'class="ol"') + seq(20, i => R(.8 + i * 2.54, 3, 1.1, 2.6, '#8a8f94'))] : /Plug|Shell/.test(n) ? plug(+n.match(/\d/)[0], /2.5/.test(n) ? 2.5 : 2, /Shell/.test(n) ? '#2b2e31' : undefined) : /Clip leads/.test(n) ? wireArt('#d8322b') : /Lever/.test(n) ? [18, 14, () => R(0, 0, 18, 14, '#c9cdd1', 1, 'class="ol"') + seq(3, i => R(1 + i * 5.6, 2, 4.6, 9, '#f07f1b', .5, 'class="ol"'))] : [14, 9, () => R(0, 0, 14, 9, '#2b2e31', .6, 'class="ol"') + C(3, 4.5, 2.4, '#8a8f94')], `
 Socket strip, 20 holes||5|A row of holes that a part with pins plugs into.|Cut it through a hole. You lose that hole.
 Pin strip, bent, 20 pins||3|A row of pins with a bend. It holds a board at a right angle.|Wear eye protection when you snap it.
 Screw terminal, 2 wires||12|It holds two bare wires with screws.|Pull each wire gently to check it.
 Screw terminal, 3 wires||6|It holds three bare wires with screws.|Pull each wire gently to check it.
-Plug set, 2 wires, 2.0 mm||8|A small plug that fits one way only.|The plus side differs between makers. Check it with a meter.
+Plug set, 2 wires, 2.0 mm||8|A small plug that fits one way only.|The red wire is not always plus. Check it with a meter before you connect it.
 Plug set, 3 wires, 2.0 mm||4|A small plug that fits one way only.|Check each wire before you add power.
 Plug set, 4 wires, 2.0 mm||4|A small plug that fits one way only.|Check each wire before you add power.
-Plug set, 2 wires, 2.5 mm||6|A plug that fits one way only.|The plus side differs between makers. Check it with a meter.
+Plug set, 2 wires, 2.5 mm||6|A plug that fits one way only.|The red wire is not always plus. Check it with a meter before you connect it.
 Plug set, 3 wires, 2.5 mm||5|A plug that fits one way only.|Check each wire before you add power.
 Plug set, 4 wires, 2.5 mm||5|A plug that fits one way only.|Check each wire before you add power.
-Shells for jumper wires, 1 hole||40|A black cover for the end of a jumper wire.|The metal contact must click into place.
+Shells for jumper wires, 1 hole||40|A small black cover for the end of a wire, so that bare metal does not touch other metal.|Push the metal end in until it clicks.
 Lever connector, 3 wires||9|It joins three wires without tools.|Close the levers fully. Pull each wire to check it.
 Clip leads, set of 10||1|Wires with clips for quick tests.|The clips can touch each other. Keep them apart.
-Round power socket||5|It accepts the round plug of a wall supply.|Check which contact is plus with a meter.`);
+Round power socket||5|It accepts the round plug of a wall supply.|Usually the inner contact is plus, but not always. Check it with a meter first.`);
 lot('Wires and plugs', 'C8', n => cableArt(/C/.test(n) ? '#e4e4df' : '#2b2e31'), `
 USB cable, USB-C||4|It carries power and programs from a computer to a board.|Some cables carry power only.
 USB cable, mini||1|It fits older boards.|Some cables carry power only.
 USB cable, square plug||2|It fits an Arduino Uno.|Some cables carry power only.`);
 lot('Breadboards', 'C2', n => /Breadboard/.test(n) ? [/mini/.test(n) ? 47 : 165, /mini/.test(n) ? 35 : 54, () => { const w = /mini/.test(n) ? 47 : 165; return R(0, 0, w, /mini/.test(n) ? 35 : 54, '#f3f1ea', 1.4, 'class="ol"') + seq(10, r => seq(Math.floor((w - 6) / 2.54), c => R(3.4 + c * 2.54, (/mini/.test(n) ? 3 : 11) + r * 2.54 + (r > 4 ? 5 : 0), .9, .9, '#45484a'))); }] : [70, /7 ×|Stripe/.test(n) ? 50 : 40, () => pcb(70, /7 ×|Stripe/.test(n) ? 50 : 40, /Stripe/.test(n) ? '#c98d4e' : '#2f8f55', .8) + seq(12, r => seq(25, c => C(4 + c * 2.54, 4 + r * 2.54, .6, '#d9ae4a')))], `
-Breadboard, full size||1|A long board with 63 columns of holes. See [[breadboard]].|On some boards the long lines stop in the middle. Check with a meter.
-Breadboard, mini||4|A small board without power lines. See [[breadboard]].|Unplug all power before you move a part.
+Breadboard, full size||1|A long [[breadboard]] for larger projects. You push parts and wires into its holes.|On some of these boards, the long lines stop in the middle. A part in the second half then gets no power.
+Breadboard, mini||4|A small [[breadboard]] for a few parts. It has no long lines for power.|Unplug the power before you move a part or a wire.
 Solder board, 7 × 5 cm||3|A board for parts that you want to solder in place.|The holes are not connected to each other.
 Solder board, 7 × 4 cm||5|A board for parts that you want to solder in place.|The holes are not connected to each other.
-Stripe board||2|A solder board with long copper lines.|The holes in each line are connected.`);
+Stripe board||2|A board for a project that you want to keep. You solder the parts in place.|All holes in one line are connected. Two parts in the same line are therefore connected too.`);
 lot('Screws and stand-offs', 'C7', n => /Screw/.test(n) ? screwArt(+n.match(/× (\d+)/)[1]) : /Stand/.test(n) ? post3(+n.match(/, (\d+)\s/)[1]) : [8, 8, () => /Zip/.test(n) ? R(0, 3, 8, 2, '#2b2e31', .4) : `<path d="M4 .4L7.2 2.2V5.8L4 7.6L.8 5.8V2.2Z" fill="#c9cdd1" class="ol"/>` + C(4, 4, 1.6, 'var(--floor)')], `
 Screw, M2 × 6 mm|m2-6|30|It fits the holes of many small sensor boards.|Do not overtighten it.
 Screw, M2 × 10 mm|m2-10|18|It fits the holes of many small sensor boards.|Do not overtighten it.
@@ -331,12 +331,12 @@ Screw, M2.5 × 10 mm|m2.5-10|16|It fits the holes of a Raspberry Pi.|Do not over
 Screw, M3 × 8 mm|m3-8|45|A common screw for boxes and boards.|Do not overtighten it.
 Screw, M3 × 12 mm|m3-12|32|A common screw for boxes and boards.|Do not overtighten it.
 Screw, M3 × 20 mm|m3-20|14|A common screw for boxes and boards.|Do not overtighten it.
-Nut, M2||40|It holds an M2 screw.|A loose nut can cause a [[short circuit]].
-Nut, M2.5||30|It holds an M2.5 screw.|A loose nut can cause a [[short circuit]].
-Nut, M3||60|It holds an M3 screw.|A loose nut can cause a [[short circuit]].
-Stand-off, M2.5, 10 mm||16|It holds a board above a surface.|Metal ones conduct electricity. Keep them away from pins.
-Stand-off, M3, 10 mm||20|It holds a board above a surface.|Metal ones conduct electricity. Keep them away from pins.
-Stand-off, M3, 20 mm||12|It holds a board above a surface.|Metal ones conduct electricity. Keep them away from pins.
+Nut, M2||40|It holds an M2 screw.|A loose nut can touch two metal parts and cause a [[short circuit]].
+Nut, M2.5||30|It holds an M2.5 screw.|A loose nut can touch two metal parts and cause a [[short circuit]].
+Nut, M3||60|It holds an M3 screw.|A loose nut can touch two metal parts and cause a [[short circuit]].
+Stand-off, M2.5, 10 mm||16|A small post that holds a board above the table, so that the pins under it touch nothing.|Electricity goes through metal ones. Keep them away from pins.
+Stand-off, M3, 10 mm||20|A small post that holds a board above the table, so that the pins under it touch nothing.|Electricity goes through metal ones. Keep them away from pins.
+Stand-off, M3, 20 mm||12|A small post that holds a board above the table, so that the pins under it touch nothing.|Electricity goes through metal ones. Keep them away from pins.
 Zip ties, small||80|They hold wires together.|Cut the end flat. A sharp end can scratch you.`);
 Object.values(P).filter(p => p.type == 'Screws and stand-offs').forEach(p => p.model = undefined);
 { const F = { pF: 1, nF: 1e3, 'µF': 1e6, 'Ω': 1, 'kΩ': 1e3, 'MΩ': 1e6, 'µH': 1 }; Object.values(P).forEach(p => { const m = /([\d.]+)\s(pF|nF|µF|kΩ|MΩ|Ω|µH)/.exec(p.name); p.ord = m ? m[1] * F[m[2]] : 0; }); }

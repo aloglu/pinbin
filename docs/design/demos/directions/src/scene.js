@@ -5,17 +5,17 @@ const contact = k => k.startsWith('S.') ? [SONAR_AT[0] + 18.69 + SPIN[k.slice(2)
 const picoHole = n => n <= 20 ? 'c' + n : 'h' + (41 - n);
 const BLACK = '#22262a', RED = '#d8322b', BLUE = '#2a6fd0', YEL = '#f0b81c';
 const wires = fix => [
-  { id: 'g1', a: 'S.Gnd', b: 'tn29', c: BLACK, t: 'Sensor ground', A: 'Gnd on the sensor', B: 'the − line, hole 29', why: 'It gives the sensor its return path.' },
-  { id: 'g2', a: 'j3', b: 'tn3', c: BLACK, t: 'Pico ground', A: 'Pico GND, pin 38', B: 'the − line, hole 3', why: 'It connects the − line to the Pico.' },
-  { id: 'g4', a: 'a18', b: 'bn18', c: BLACK, t: 'Lower ground line', A: 'Pico GND, pin 18', B: 'the lower − line, hole 18', why: 'It connects the lower − line to the Pico.' },
-  { id: 'g3', a: 'a25', b: 'bn25', c: BLACK, t: 'LED ground', A: 'the short LED leg, hole a25', B: 'the lower − line, hole 25', why: 'It gives the LED its return path.' },
-  ...(fix ? [{ id: 'g5', a: 'j28', b: 'tn28', c: BLACK, t: 'Resistor ground', A: 'the 2 kΩ resistor, hole j28', B: 'the − line, hole 28', why: 'It completes the voltage divider.' }] : []),
-  { id: 's1', a: 'S.Trig', b: 'j19', c: BLUE, t: 'Trig', A: 'Trig on the sensor', B: 'Pico GP17, pin 22', why: 'The Pico uses it to start a measurement.' },
-  fix ? { id: 's2', a: 'S.Echo', b: 'j27', c: YEL, t: 'Echo', A: 'Echo on the sensor', B: 'the 1 kΩ resistor, hole j27', why: 'The 5 V answer goes to the resistors, not to the Pico.' }
-    : { id: 's2', a: 'S.Echo', b: 'j20', c: YEL, t: 'Echo', A: 'Echo on the sensor', B: 'Pico GP16, pin 21', why: 'This wire carries 5 V. The Pico pin can be damaged above about 3.8 V.', stop: 1 },
-  ...(fix ? [{ id: 's3', a: 'i20', b: 'i23', c: YEL, t: 'Lowered Echo', A: 'the point between the resistors, hole i23', B: 'Pico GP16, pin 21', why: 'It carries the lowered signal, about 3.3 V.' }] : []),
-  { id: 'p1', a: 'j1', b: 'tp1', c: RED, t: '5 V supply', A: 'Pico VBUS, pin 40', B: 'the + line, hole 1', why: 'It puts 5 V from USB on the + line.' },
-  { id: 'p2', a: 'S.Vcc', b: 'tp13', c: RED, t: 'Sensor power', A: 'Vcc on the sensor', B: 'the + line, hole 13', why: 'It gives the sensor 5 V.' },
+  { id: 'g1', a: 'S.Gnd', b: 'tn29', c: BLACK, t: 'Sensor ground', A: 'Gnd on the sensor', B: 'the − line, hole 29', why: 'It is the way back for the electricity that the sensor uses.' },
+  { id: 'g2', a: 'j3', b: 'tn3', c: BLACK, t: 'Pico ground', A: 'Pico GND, pin 38', B: 'the − line, hole 3', why: 'It turns the whole − line into ground. Every black wire can then use any hole in that line.' },
+  { id: 'g4', a: 'a18', b: 'bn18', c: BLACK, t: 'Lower ground line', A: 'Pico GND, pin 18', B: 'the lower − line, hole 18', why: 'It does the same for the lower − line, near the LED.' },
+  { id: 'g3', a: 'a25', b: 'bn25', c: BLACK, t: 'LED ground', A: 'the short LED leg, hole a25', B: 'the lower − line, hole 25', why: 'It is the way back for the electricity that goes through the LED.' },
+  ...(fix ? [{ id: 'g5', a: 'j28', b: 'tn28', c: BLACK, t: 'Resistor ground', A: 'the 2 kΩ resistor, hole j28', B: 'the − line, hole 28', why: 'It connects the two resistors to ground. Without this wire, they do not bring the voltage down.' }] : []),
+  { id: 's1', a: 'S.Trig', b: 'j19', c: BLUE, t: 'Trig', A: 'Trig on the sensor', B: 'Pico GP17, pin 22', why: 'The Pico uses this wire to tell the sensor: measure now.' },
+  fix ? { id: 's2', a: 'S.Echo', b: 'j27', c: YEL, t: 'Echo', A: 'Echo on the sensor', B: 'the 1 kΩ resistor, hole j27', why: 'The sensor answers with 5 V. The answer goes into the resistors first, not straight into the Pico.' }
+    : { id: 's2', a: 'S.Echo', b: 'j20', c: YEL, t: 'Echo', A: 'Echo on the sensor', B: 'Pico GP16, pin 21', why: 'The sensor answers with 5 V through this wire. A Pico pin can take only about 3.8 V, so this wire can break the Pico.', stop: 1 },
+  ...(fix ? [{ id: 's3', a: 'i20', b: 'i23', c: YEL, t: 'Lowered Echo', A: 'the point between the resistors, hole i23', B: 'Pico GP16, pin 21', why: 'The answer continues to the Pico here. It is now about 3.3 V, and the Pico can take that.' }] : []),
+  { id: 'p1', a: 'j1', b: 'tp1', c: RED, t: '5 V supply', A: 'Pico VBUS, pin 40', B: 'the + line, hole 1', why: 'The Pico gets 5 V from the USB cable. This wire passes it on to the whole + line, where other parts can use it.' },
+  { id: 'p2', a: 'S.Vcc', b: 'tp13', c: RED, t: 'Sensor power', A: 'Vcc on the sensor', B: 'the + line, hole 13', why: 'It takes 5 V from the + line to the sensor.' },
 ];
 const seats = fix => [ // Legs of parts that sit in holes
   ...PINS.pico.map(p => ['pico', picoHole(p.n)]), ['led', 'b24'], ['led', 'b25'], ['r330', 'a20'], ['r330', 'a24'],

@@ -71,6 +71,15 @@ LED voltages are typical values. The limits come from an LED sheet (20 mA) and t
 
 **Costs and limits.** A new detailed model needs the maker's size drawing and hand work. Common shapes come from a value or a leg count. The 3D library adds 670 kB. Speed on the owner's phone is not measured.
 
+**Descriptions.** The owner knows very little about electronics and found the first descriptions hard to understand. The texts passed the STE check, but they explained one unknown word with another. All texts in the demo are rewritten to these rules:
+
+1. Say first what the thing does for the person. Then say what to do, and what happens if it goes wrong.
+2. Do not explain a technical word with another one. Write “electricity” and “the way back”. Do not write “current” or “return path”. Keep a technical word only if it is printed on the part or the person must search for it, and make it tappable.
+3. Use one comparison everywhere: water in a pipe. Voltage is the pressure, current is the amount that flows, and a resistor is a narrow piece.
+4. Put numbers last, and say what each one means. “5.9 mA” alone says nothing. “It can take 20 mA, so it does not burn out” does.
+
+A test refuses a list of technical words, long texts and long sentences. It cannot tell if a text is clear. The owner's reading is the real test, and the owner has not yet judged the new texts.
+
 **Open question.** Is Plain, with realistic 3D models and Look up, the direction to build on?
 
 ### Rejected visual directions (22 December 2026)
@@ -85,7 +94,7 @@ LED voltages are typical values. The limits come from an LED sheet (20 mA) and t
 
 **Agent's review after the reaction.** The recommendation for Cabinet is withdrawn. Each direction puts a costume (steel cabinet, repair mat, phone book) on the same content. The metaphor takes space and attention from the task.
 
-**Source.** [directions](design/demos/directions/). Edit `src/`, then run `node build.mjs` and `node --test geometry.test.mjs`. The test checks wire ends, pin positions, step order, search and the 3D models. Only Plain uses `big.js`, `models.js` and `three.min.js`. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. In the demos you can edit the count, and in Plain also the drawer and a note.
+**Source.** [directions](design/demos/directions/). The build makes only Plain. Cabinet, Mat and Index stay as they were when the owner rejected them. Edit `src/`, then run `node build.mjs` and `node --test geometry.test.mjs`. The test checks wire ends, pin positions, step order, search and the 3D models. Only Plain uses `big.js`, `models.js` and `three.min.js`. The Pico pins, the Pico input limit and the HC-SR04 values come from the maker documents linked in the demos. Sizes of other parts are estimates. In the demos you can edit the count, and in Plain also the drawer and a note.
 
 ### Decision log
 
