@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
-const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {RAILS,LINES,ROWY,make,withHello,glowsOf,taken,takenSay,holders,needsOf,DESK,FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
+const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {RAILS,LINES,ROWY,make,withHello,glowsOf,taken,takenSay,holders,needsOf,DESK,FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,kleg,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, MADE = Object.values(PLAN).filter(p => p.made), V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { for (const p of MADE) f(p, p.id); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
@@ -48,13 +48,15 @@ test('placing a part: the picture lifts it and shows every hole that the text na
   if (pr == KADRAN) { const P = S.filter(s => s.path); assert.ok(P.length >= 9); for (const s of P) { const { from, to, dc, dr, say } = s.path; assert.deepEqual([from[0] + dc, from[1] + dr], to); assert.ok(s.b.includes(say), s.t); assert.ok(s.pts.some(k => String(KH[k]) == String(to)), s.t); for (const [n, w] of [[dr, dr < 0 ? 'up' : 'down'], [dc, dc < 0 ? 'left' : 'right']]) if (n) assert.match(say, new RegExp(`\\b${Math.abs(n)} holes? ${w}`)); } }
 }));
 
-// The connections that the owner’s Kadran V2 guide asks for. Seeed’s XIAO page gives the pin names.
+// The connections that the owner’s Kadran V2 guide asks for. Seeed’s XIAO page gives the pin names. No program uses the pins for the turning and the sensor yet, so the planner may choose among four.
+const from = k => b.kwires().find(w => w.b == k).a;
 const NETS = v => ({
   ground: ['GND', 'sGND', 'cAdcB', 'r2b', 'cDecN', 'cElN', 'cEnvN', 'eGND', 'encG', 'encSG'], batMinus: ['jstN', 'xM'], batPlus: ['jstP', 'sw2'], switched: ['sw3', 'xP', 'r1a'], half: ['r1b', 'r2a', 'cAdcA', 'D5'],
-  v33: ['3V3', 'VCC', 'cDecP', 'cElP', 'cEnvP', 'eVIN', ...(v == 'd0' ? ['RST'] : [])], sda: ['D10', 'SDA'], scl: ['D8', 'SCL'], cs: ['D3', 'CS'], dc: ['D1', 'DC'], ...(v == 'v2' ? { rst: ['D0', 'RST'] } : {}), clk: ['D2', 'encA'], dt: ['D9', 'encB'], sw: ['D4', 'encSW'], esda: ['D7', 'eSDA'], escl: ['D6', 'eSCL'],
+  v33: ['3V3', 'VCC', 'cDecP', 'cElP', 'cEnvP', 'eVIN', ...(v == 'd0' ? ['RST'] : [])], sda: ['D10', 'SDA'], scl: ['D8', 'SCL'], cs: ['D3', 'CS'], dc: ['D1', 'DC'], ...(v == 'v2' ? { rst: ['D0', 'RST'] } : {}), clk: [from('encA'), 'encA'], dt: [from('encB'), 'encB'], sw: ['D4', 'encSW'], esda: [from('eSDA'), 'eSDA'], escl: [from('eSCL'), 'eSCL'],
 });
 for (const v of V) test(`kadran ${v}: connections match the guide`, () => {
   const W = b.kwires(v), n = union(W.map(w => [w.a, w.b])), N = NETS(v), ids = Object.values(N).map(l => n(...l)); assert.equal(new Set(ids).size, ids.length, 'two groups touch');
+  assert.deepEqual(['encA', 'encB', 'eSCL', 'eSDA'].map(from).sort(), ['D2', 'D6', 'D7', 'D9']); assert.ok(!['encA', 'encB'].map(from).includes('D6'), 'the XIAO writes on D6 when it starts');
   const used = new Set(Object.values(N).flat()); for (const w of W) for (const k of [w.a, w.b]) assert.ok(used.has(k), k); assert.equal(W.length, Object.values(N).reduce((a, l) => a + l.length - 1, 0), 'no wire too many'); if (v == 'd0') assert.ok(!used.has('D0')); assert.ok(!used.has('5V'));
 });
 for (const v of V) test(`kadran ${v}: solder points stay free and never get a third wire`, () => {
@@ -62,10 +64,24 @@ for (const v of V) test(`kadran ${v}: solder points stay free and never get a th
   assert.match(W.map(w => w.id[0]).join(''), /^g+s+p+$/); const holes = Object.values(KH).map(String); assert.equal(new Set(holes).size, holes.length); for (const [x, y] of Object.values(KH)) assert.ok(x >= 1 && x <= 18 && y >= 1 && y <= 24);
   W.forEach((w, i) => { const p = b.kpath(w); for (const [x, z] of p) assert.ok(Math.abs(x) < 25 && Math.abs(z) < 35, w.id); for (const l of W.slice(i + 1)) for (const k of [l.a, l.b]) { if (k == w.a || k == w.b) continue; const x = b.KX(KH[k][0]), z = b.KZ(KH[k][1]); assert.ok(Math.min(...p.map(q => Math.hypot(q[0] - x, q[1] - z))) > 1.2, `${w.id} covers ${k}, which ${l.id} still needs`); } });
 });
-test('kadran: the variants differ only in the restart wire and the power to one capacitor', () => {
-  const s = v => b.kwires(v).map(w => [w.a, w.b].join()), d = (x, y) => s(x).filter(k => !s(y).includes(k)).sort(); assert.deepEqual(d('v2', 'd0'), ['D0,RST', 'VCC,cDecP']); assert.deepEqual(d('d0', 'v2'), ['3V3,cDecP', 'VCC,RST']);
+test('kadran: the variants differ in one wire', () => {
+  const s = v => b.kwires(v).map(w => [w.a, w.b].join()), d = (x, y) => s(x).filter(k => !s(y).includes(k)); assert.deepEqual(d('v2', 'd0'), ['D0,RST']); const o = d('d0', 'v2'); assert.equal(o.length, 1); assert.match(o[0], /^\w+,RST$/); assert.equal(b.kwires('d0').find(w => w.b == 'RST').net, '3V3');
   for (const x of KADRAN.variants) { const ids = b.kwires(x.id).map(w => w.id); assert.ok(x.on.every(i => ids.includes(i)), x.id); }
 });
+test('kadran: a capacitor stands next to the part that names it, and its wires go straight there', () => {
+  const D = (a, c) => Math.hypot(KH[a][0] - KH[c][0], KH[a][1] - KH[c][1]), caps = ['cAdcA', 'cEnvP', 'cDecP'], near = (c, l) => Math.min(...l.map(k => D(c, k)));
+  { const x = k => 19 - KH[k][0], w = /next to the resistors, on the (left|right)$/.exec(b.kleg('cAdcA', 1)[1])[1]; for (const k of ['cAdcA', 'cAdcB']) for (const o of ['cDecP', 'cDecN']) assert.ok(w == 'left' ? x(k) < x(o) : x(k) > x(o)); } assert.ok(near('cAdcA', ['r1a', 'r1b', 'r2a', 'r2b']) < 3);
+  for (const [me, l] of [['cEnvP', ['eVIN', 'eGND']], ['cDecP', ['VCC', 'sGND']]]) for (const c of caps) if (c != me) assert.ok(near(me, l) < near(c, l), `${me} and ${c}`);
+  for (const v of V) { const W = b.kwires(v).map(w => [w.a, w.b].sort().join()); for (const p of [['VCC', 'cDecP'], ['cDecN', 'sGND'], ['cEnvP', 'eVIN'], ['cEnvN', 'eGND']]) assert.ok(W.includes(p.sort().join()), p.join()); }
+});
+test('kadran: the name of a leg is right from both sides', () => { // Left and right swap when the board lies on its face
+  const x = (k, bk) => bk ? 19 - KH[k][0] : KH[k][0], legs = [['cAdcA', 'cAdcB'], ['cEnvP', 'cEnvN'], ['cDecP', 'cDecN']]; for (const bk of [0, 1]) { for (const [p, q] of legs) for (const [k, o] of [[p, q], [q, p]]) { const w = /^the (left|right|upper|lower) leg/.exec(b.kleg(k, bk)[1])[1], dx = x(k, bk) - x(o, bk), dy = KH[k][1] - KH[o][1]; assert.equal(w, dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'upper' : 'lower', k); }
+    const r = ['r1a', 'r1b', 'r2a', 'r2b'].sort((p, q) => x(p, bk) - x(q, bk)).map(k => b.kleg(k, bk)[1]); assert.deepEqual(r, ['the resistor leg at the left end', 'the second resistor leg from the left', 'the second resistor leg from the right', 'the resistor leg at the right end']); }
+});
+test('kadran: the steps for the small parts say the right way for the second leg', () => { let n = 0; for (const f of b.KFIT) { const m = /It goes (\d) holes? (?:to the )?(up|down|left|right)|The other goes (\d) holes? (?:to the )?(up|down|left|right)/.exec(f.b); if (!m || f.id == 'res') continue; n++; const d = +(m[1] || m[3]), w = m[2] || m[4], [p, q] = f.legs.map(k => KH[k]); assert.deepEqual([q[0] - p[0], q[1] - p[1]], { up: [0, -d], down: [0, d], left: [-d, 0], right: [d, 0] }[w], f.id); } assert.equal(n, 4);
+  const S = steps(KADRAN), t = k => S.find(s => s.t == k).b; assert.doesNotMatch(t('Air sensor'), /next to the sensor/, 'a part is not placed by its own place'); for (const s of S.filter(s => /^Solder the parts/.test(s.g))) assert.doesNotMatch(s.b, /capacitor next to/, s.t); });
+test('kadran: a mistake in the wires gives Stop', () => { const was = KADRAN.wires, top = f => { KADRAN.wires = () => f(was.call(KADRAN)); try { return KADRAN.checks(); } finally { KADRAN.wires = was; } }; assert.notEqual(KADRAN.checks()[0][0], 'stop'); assert.ok(KADRAN.checks().some(c => c[0] == 'none' && /covers a point/.test(c[1])));
+  const c = top(W => W.map(w => w.id == 's_SDA' ? { ...w, path: [w.path[0], [b.KX(KH.D9[0]), b.KZ(KH.D9[1])], w.path.at(-1)] } : w)); assert.equal(c[0][0], 'stop'); assert.match(c[0][2], /Screen, SDA.*lies over/); assert.ok(!c.some(x => /^No wire covers|do not touch/.test(x[1]))); assert.equal(top(W => W.filter(w => w.id != 'p_VCC'))[0][0], 'stop'); });
 test('kadran: the words for a hole lead to that hole', () => { // Follow the count from a corner or part, as a person does
   const N = { first: 0, second: 1, third: 2, fourth: 3 }; let n = 0;
   for (const bk of [0, 1]) for (const k in KH) { const s = b.kspot(k, bk, []), m = /^the (?:hole )?(?:(\d+) holes? (up|down))?(?: and )?(?:(\d+) holes? (left|right))? ?(?:from the )?(top|bottom) (left|right) corner hole$/.exec(s); assert.ok(m, s); const x = (m[6] == 'left' ? 1 : 18) + (m[3] ? +m[3] * (m[4] == 'left' ? -1 : 1) : 0), y = (m[5] == 'top' ? 1 : 24) + (m[1] ? +m[1] * (m[2] == 'up' ? -1 : 1) : 0); assert.deepEqual([bk ? 19 - x : x, y], KH[k], s); n++; }
@@ -124,9 +140,9 @@ test('every test says what each result means', () => each((pr, v) => {
   for (const s of steps(pr).filter(s => s.res && /from \+ to|^Beep test again|^(3\.3|5).V and ground|^Battery plus/.test(s.t))) { const k = Object.fromEntries(s.res.map(x => [x[0], x[1]])); assert.deepEqual([k['No beep'], k['Keeps beeping'], k['On and off']], ['ok', 'stop', 'stop'], s.t); }
 }));
 test('Look up headings name a thing and ask nothing', () => { const h = Object.values(b.LOOK).map(l => [l.head, l.row]); assert.deepEqual(h, [['Resistors', 'Find by size'], ['Resistors', 'Find by colour'], ['Breadboard', 'Connected holes']]); });
-// Wires that cross are hard to follow and to push in. Count the crossings of straight lines between the ends. This number may only go down.
-const crossings = pr => { const W = pr.wires().map(w => [w, pr.point(w.a), pr.point(w.b)]), side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])), l = []; W.forEach(([w, a, b], i) => W.slice(i + 1).forEach(([v, c, d]) => { if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) l.push(w.id + ' ' + v.id); })); return l; };
-const CROSS = { timer: 21, night: 0, v2: 57, d0: 50 };
+// Wires that cross are hard to follow and to push in. Count the crossings on the way that each wire takes. This number may only go down.
+const crossings = pr => { const W = pr.wires().flatMap(w => { const p = w.path || [pr.point(w.a), pr.point(w.b)]; return p.slice(1).map((q, i) => [w, p[i], q]); }), side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])), l = []; W.forEach(([w, a, b], i) => W.slice(i + 1).forEach(([v, c, d]) => { if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) l.push(w.id + ' ' + v.id); })); return l; };
+const CROSS = { timer: 21, night: 0, v2: 10, d0: 10 };
 test('wires do not cross more than before', () => each((pr, v) => { const l = crossings(pr); if (process.env.CROSS) console.log(v, l.length, l.join(', ')); assert.ok(l.length <= CROSS[v], `${v}: ${l.length} crossings: ${l.join(', ')}`); }));
 test('nothing lies on a hole that a wire or a leg needs', () => {
   for (const p of MADE) assert.deepEqual(b.clashes(p), [], p.id);
@@ -149,7 +165,7 @@ const own = (plan, o, f) => { ST.wire = { [plan]: o }; try { return f(); } final
 test('a wire takes the colour that the person chose, in the list, the steps, the help and the model', () => {
   own('timer', { s7: 'Green' }, () => { const w = TIMER.wires().find(w => w.id == 's7'); assert.equal(w.c, b.COLOURS.Green); assert.equal(w.plan, b.COLOURS.Brown); assert.equal(steps(TIMER).find(s => s.wire == 's7').c, b.COLOURS.Green); assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the green wire out of A0/); });
   assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the brown wire out of A0/);
-  own('kadran', { g1: 'Orange', s3: 'Red' }, () => { const W = KADRAN.wires(); assert.equal(W.find(w => w.id == 'g1').c, b.COLOURS.Orange); assert.notEqual(W.find(w => w.id == 's3').c, b.COLOURS.Red, 'a bare leg has no colour'); });
+  own('kadran', { g_sGND: 'Orange', [KADRAN.wires().find(w => w.bare).id]: 'Red' }, () => { const W = KADRAN.wires(); assert.equal(W.find(w => w.id == 'g_sGND').c, b.COLOURS.Orange); assert.notEqual(W.find(w => w.bare).c, b.COLOURS.Red, 'a bare leg has no colour'); });
   own('timer', { s7: 'no such colour' }, () => assert.equal(TIMER.wires().find(w => w.id == 's7').c, b.COLOURS.Brown));
 });
 test('a red ground wire or a black power wire is a warning, never a Stop', () => {

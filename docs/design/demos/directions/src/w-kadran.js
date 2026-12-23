@@ -1,7 +1,7 @@
-// Kadran V2 in two variants. Parts, holes, wires and steps come from the owner’s guide. The page around them is Pinbin’s own.
+// Kadran V2 in two variants. The parts and the connections come from the owner’s guide. The solder planner chose the ways of the wires, the places of the small parts and four pins.
 // A hole is [column 1 to 18, row 1 to 24], seen from the side with the parts. The middle of the board is 0, 0.
 const KX = c => (c - 9.5) * PITCH, KZ = r => (r - 12.5) * PITCH;
-const KH = { D0: [18, 18], D1: [17, 18], D2: [16, 18], D3: [15, 18], D4: [14, 18], D5: [13, 18], D6: [12, 18], '5V': [18, 24], GND: [17, 24], '3V3': [16, 24], D10: [15, 24], D9: [14, 24], D8: [13, 24], D7: [12, 24], RST: [6, 16], CS: [7, 16], DC: [8, 16], SDA: [9, 16], SCL: [10, 16], sGND: [11, 16], VCC: [12, 16], r1a: [4, 14], r1b: [8, 14], r2a: [9, 14], r2b: [13, 14], xP: [10, 20], xM: [10, 21], sw1: [1, 17], sw2: [1, 18], sw3: [1, 19], cAdcA: [9, 15], cAdcB: [11, 15], cElP: [15, 14], cElN: [16, 14], cDecP: [15, 16], cDecN: [16, 16], jstP: [2, 14], jstN: [2, 15], eVIN: [18, 5], eGND: [18, 6], eSCL: [18, 7], eSDA: [18, 8], cEnvP: [17, 5], cEnvN: [17, 6], encA: [5, 24], encG: [6, 24], encB: [7, 24], encSW: [5, 18], encSG: [7, 18] };
+const { need: KNEED, plan: KPLAN } = SOLDERED.kadran, KH = { ...KNEED.at, ...KPLAN.at }, KBOARD0 = solderer(KNEED);
 const XPINS = [['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6'], ['5V', 'GND', '3V3', 'D10', 'D9', 'D8', 'D7']], SPINS = ['RST', 'CS', 'DC', 'SDA', 'SCL', 'sGND', 'VCC'];
 // ---- Parts
 const KAD3D = ['From your guide', 'The size and the place come from your Kadran guide. Pinbin has not measured your copy.'];
@@ -26,65 +26,51 @@ kpart('spacer', 'Hard support block', 'Screws and covers', 1, 'It holds up the f
 kpart('tape', 'Yellow heat tape', 'Screws and covers', 1, 'It covers the metal under the battery. It does not carry electricity, and heat does not hurt it.', 'Cut all legs short before you put it on. A sharp leg goes through the tape.', { model: 'Kapton, 20 mm' });
 kpart('post', 'Back cover on four posts', 'Screws and covers', 1, 'A dark plate that covers the solder on the back. Four metal posts of 8 mm hold it.', 'Without it, a coin or a wire on your desk can connect two points on the back.', { ord: 12, model: 'M2 posts, 8 mm' });
 SRC.xiao = ['XIAO ESP32-S3 page', 'https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/', 'The maker’s page']; SRC.gc = ['Screen program parts by Adafruit', 'https://github.com/adafruit/Adafruit_GC9A01A', 'The makers of the program part that talks to the screen'];
-// ---- Wires. All black ones first, then the signals, then the red ones. In this order, no wire covers a point that you still need.
+// ---- Wires. The plan says which points they join. The words come from the point where a wire ends.
 const KNAME = { GND: 'GND of the XIAO', '3V3': '3V3 of the XIAO', '5V': '5V of the XIAO', sGND: 'GND of the screen', VCC: 'VCC of the screen', RST: 'RST of the screen', CS: 'CS of the screen', DC: 'DC of the screen', SDA: 'SDA of the screen', SCL: 'SCL of the screen' };
 const KSHORT = { sGND: 'GND', r1a: 'Resistor', r1b: 'Resistor', r2a: 'Resistor', r2b: 'Resistor', xP: 'XIAO +', xM: 'XIAO −', sw1: 'OFF', sw2: 'Middle', sw3: 'ON', cAdcA: '100 nF', cAdcB: '100 nF', cElP: '47 µF +', cElN: '47 µF −', cDecP: '100 nF', cDecN: '100 nF', jstP: 'Battery +', jstN: 'Battery −', eVIN: 'VIN', eGND: 'GND', eSCL: 'SCL', eSDA: 'SDA', cEnvP: '100 nF', cEnvN: '100 nF', encA: 'CLK', encG: 'Knob GND', encB: 'DT', encSW: 'Knob SW', encSG: 'Knob GND' };
 const kv = () => typeof ST == 'object' && ST.v?.kadran || 'v2', V2 = 'v2', D0 = 'd0', back = 1;
-const kwire = (id, a, b, c, t, why, o = {}) => ({ id, a, b, c, t, why, under: true, ...o });
-const kwires = v => asBuilt('kadran', kplan(v)), kplan = (v = kv()) => [
-  kwire('g1', 'sGND', 'cAdcB', BLACK, 'Screen ground to capacitor', 'All ground wires together make one [[ground]]. This is the first piece.'),
-  kwire('g2', 'cAdcB', 'r2b', BLACK, 'Capacitor to resistor', 'It continues the ground line.'),
-  kwire('g3', 'r2b', 'cDecN', BLACK, 'Resistor to screen capacitor', 'It continues the ground line.'),
-  kwire('g4', 'cDecN', 'cElN', BLACK, 'Ground of the two capacitors', 'It takes ground to the minus leg of the big capacitor.'),
-  kwire('g5', 'cEnvN', 'eGND', BLACK, 'Sensor ground', 'It is the way back for the electricity that the sensor uses.'),
-  kwire('g6', 'cElN', 'cEnvN', BLACK, 'Ground up to the sensor', 'It takes the ground line up to the sensor.'),
-  kwire('g7', 'encG', 'encSG', BLACK, 'Knob ground', 'The knob has two ground legs, one for the knob and one for its button. This wire joins them.'),
-  kwire('g8', 'jstN', 'xM', BLACK, 'Battery minus', 'It is the way back to the battery. It joins the other ground wires inside the XIAO.'),
-  kwire('g9', 'GND', 'encG', BLACK, 'XIAO ground to knob', 'The knob gets its ground from the XIAO.', { bend: 5 }),
-  kwire('g10', 'GND', 'sGND', BLACK, 'XIAO ground to screen', 'It joins the ground line to the XIAO. Lead it around the other pins, as in the picture.', { via: [-1.5, 11] }),
-  kwire('s1', 'D10', 'SDA', YEL, 'Screen, SDA', 'It carries the picture to the screen.'),
-  kwire('s2', 'D8', 'SCL', ORANGE, 'Screen, SCL', 'It keeps the messages in step, like a drum.'),
-  kwire('s3', 'r1b', 'r2a', '#c3c7ca', 'Join the two resistors', 'Use a piece that you cut off a resistor leg. The holes are next to each other.', { bare: 1 }),
-  kwire('s4', 'r2a', 'cAdcA', GREY, 'Resistors to capacitor', 'The small capacitor keeps the battery measurement calm.'),
-  kwire('s5', 'D5', 'cAdcA', GREY, 'Battery measurement', 'Pin D5 measures half of the battery voltage here.'),
-  kwire('s6', 'D2', 'encA', BROWN, 'Knob, CLK', 'It tells the XIAO that the knob turns.', { bend: -1 }),
-  kwire('s7', 'D1', 'DC', GREEN, 'Screen, DC', 'It tells the screen if the next message is a picture or a command.', { bend: .5 }),
-  kwire('s8', 'D6', 'eSCL', GREEN, 'Sensor, SCL', 'It keeps the messages of the sensor in step.', { bend: -1 }),
-  kwire('s9', 'D4', 'encSW', PURPLE, 'Knob button', 'It tells the XIAO that you pressed the knob.'),
-  kwire('s10', 'D3', 'CS', BLUE, 'Screen, CS', 'It tells the screen that a message is for it.'),
-  ...(v == V2 ? [kwire('s11', 'D0', 'RST', WHITE, 'Screen restart', 'The program can restart the screen through this wire.')] : []),
-  kwire('s12', 'D7', 'eSDA', BLUE, 'Sensor, SDA', 'It brings the measurements to the XIAO.', { bend: 1.5 }),
-  kwire('s13', 'D9', 'encB', ORANGE, 'Knob, DT', 'With CLK, it shows the direction in which you turn the knob.'),
-  kwire('p1', '3V3', 'VCC', RED, 'Screen power', 'It brings 3.3 V to the screen. Count carefully: GND is the hole next to 3V3. The wrong one can break the screen.', { bend: .5 }),
-  kwire('p2', 'cEnvP', 'eVIN', RED, 'Sensor power', 'It brings 3.3 V from the small capacitor to the sensor.'),
-  kwire('p3', 'cDecP', 'cElP', RED, 'Plus of the two capacitors', 'It takes 3.3 V to the plus leg of the big capacitor.'),
-  v == V2 ? kwire('p4', 'VCC', 'cDecP', RED, 'Screen power to capacitor', 'The small capacitor gets its 3.3 V from the screen pin.') : kwire('p4d', '3V3', 'cDecP', RED, 'XIAO power to capacitor', 'The small capacitor gets its 3.3 V straight from the XIAO. The screen pin has no space for a third wire.'),
-  kwire('p5', 'jstP', 'sw2', RED, 'Battery plus to the switch', 'The electricity of the battery goes through the switch first.'),
-  kwire('p6', 'sw3', 'r1a', RED, 'Switch to resistor', 'With the switch ON, the XIAO can measure the battery.'),
-  kwire('p7', 'sw3', 'xP', RED, 'Switch to the XIAO', 'With the switch ON, the battery feeds the XIAO.'),
-  kwire('p8', 'cElP', 'cEnvP', RED, 'Power up to the sensor', 'It takes 3.3 V up to the sensor.'),
-  ...(v == D0 ? [kwire('p9d', 'VCC', 'RST', RED, 'Hold the screen’s restart pin', 'This pin must have 3.3 V while the screen works. In V2, pin D0 does this. Here a wire does it, so D0 is free.')] : []),
-];
+const KTO = { // For the end of each wire: its name, and why it is there
+  sGND: ['Screen ground', 'It is the way back for the electricity that the screen uses.'], cAdcB: ['Ground for the battery measurement', 'The small capacitor needs ground to keep the measurement calm.'], r2b: ['Ground of the resistors', 'The two resistors end at ground. Without it, the battery measurement is wrong.'],
+  cDecN: ['Ground of the screen capacitor', 'This capacitor helps the screen. Its other leg gets 3.3 V later.'], cElN: ['Ground of the big capacitor', 'Its minus leg belongs to ground. The pale stripe marks this leg.'], cEnvN: ['Ground of the sensor capacitor', 'This capacitor helps the sensor. Its other leg gets 3.3 V later.'],
+  eGND: ['Sensor ground', 'It is the way back for the electricity that the sensor uses.'], encG: ['Knob ground', 'The knob needs ground to show that it turns.'], encSG: ['Ground of the knob button', 'The button inside the knob has a ground leg of its own.'], xM: ['Battery minus', 'It is the way back to the battery. It joins the other ground wires inside the XIAO.'],
+  SDA: ['Screen, SDA', 'It carries the picture to the screen.', YEL], SCL: ['Screen, SCL', 'It keeps the messages in step, like a drum.', ORANGE], DC: ['Screen, DC', 'It tells the screen if the next message is a picture or a command.', GREEN], CS: ['Screen, CS', 'It tells the screen that a message is for it.', BLUE], s_RST: ['Screen restart', 'The program can restart the screen through this wire.', WHITE],
+  encA: ['Knob, CLK', 'It tells the XIAO that the knob turns.', BROWN], encB: ['Knob, DT', 'With CLK, it shows the direction in which you turn the knob.', ORANGE], encSW: ['Knob button', 'It tells the XIAO that you pressed the knob.', PURPLE], eSCL: ['Sensor, SCL', 'It keeps the messages of the sensor in step.', GREEN], eSDA: ['Sensor, SDA', 'It brings the measurements to the XIAO.', BLUE],
+  VCC: ['Screen power', 'It brings 3.3 V to the screen.'], cDecP: ['Power of the screen capacitor', 'When the screen needs more electricity for a moment, this capacitor helps out.'], cElP: ['Power of the big capacitor', 'It takes 3.3 V to the plus leg. The pale stripe marks the other leg.'], cEnvP: ['Power of the sensor capacitor', 'When the sensor needs more electricity for a moment, this capacitor helps out.'], eVIN: ['Sensor power', 'It brings 3.3 V to the sensor.'],
+  p_RST: ['Hold the screen’s restart pin', 'This pin must have 3.3 V while the screen works. In V2, pin D0 does this. Here a wire does it, so D0 is free.'], sw2: ['Battery plus to the switch', 'The electricity of the battery goes through the switch first.'], r1a: ['Battery voltage to the resistors', 'With the switch ON, the XIAO can measure the battery.'], xP: ['Switch to the XIAO', 'With the switch ON, the battery feeds the XIAO.'],
+};
+const ktell = w => { // The points of the battery measurement can come in any order, so their words depend on both ends
+  if (w.net != 'HALF') return KTO[w.id] || KTO[w.b]; const two = [w.a, w.b].every(k => /^r/.test(k)); return two ? ['Join the two resistors', kbare(w) ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' : 'Between them, the battery voltage is only half.', GREY] : w.a == KPLAN.pin.HALF ? ['Battery measurement', `Pin ${w.a} measures half of the battery voltage here.`, GREY] : ['Capacitor of the battery measurement', 'The small capacitor keeps the battery measurement calm.', GREY]; };
+const kbare = w => Math.abs(KH[w.a][0] - KH[w.b][0]) + Math.abs(KH[w.a][1] - KH[w.b][1]) == 1 && [w.a, w.b].every(k => /^r/.test(k)); // Two resistor legs side by side
+const kplan = (v = kv()) => wireOrder(KNEED, KPLAN, v).map(w => { const [t, why, c] = ktell(w), bare = kbare(w); return { ...w, t, why: why + (w.a == '3V3' ? ' Count carefully: GND is the hole next to 3V3.' : ''), under: true, c: bare ? '#c3c7ca' : c || (w.job == 'g' ? BLACK : RED), ...(bare && { bare: 1 }) }; });
+const kwires = v => asBuilt('kadran', kplan(v)), kid = (...l) => { const W = kplan(); return l.map(k => W.find(w => w.b == k)?.id).filter(Boolean); }; // kid: the wires that end at these points
+const kjudge = W => { const at = Object.fromEntries(Object.entries(KH)); return KBOARD0.judge(W, at, netsOf(KNEED, KPLAN, kv())); };
+const kstops = W => kjudge(W).bad.map(([kind, k, w]) => { const n = W.find(x => x.a + '-' + x.b == w), name = n ? `“${n.t}”` : 'A wire', on = n ? [n.id] : null; return ['stop', kind == 'covers' ? 'A wire lies over a point that you still need' : 'A wire of this plan is wrong', `${kind == 'covers' ? `${name} lies over ${KNAME[k] || kleg(k, 1)?.[1] || k}. You cannot solder that point anymore.` : `${name} does not join what this project needs.`} Do not solder. Your agent must correct the plan first.`, on]; });
 // ---- Finding a hole without letters: count from a corner, or from a part that is already on the board
 const KSOCK = [['sockU', 'the upper XIAO socket', 12, 18], ['sockL', 'the lower XIAO socket', 12, 24], ['sockS', 'the screen socket', 6, 16]];
-const KLEG = { r1a: ['res', 'the outer leg of the left resistor'], r1b: ['res', 'the inner leg of the left resistor'], r2a: ['res', 'the inner leg of the right resistor'], r2b: ['res', 'the outer leg of the right resistor'], cAdcA: ['capAdc', 'the first leg of the capacitor under the resistors'], cAdcB: ['capAdc', 'the second leg of the capacitor under the resistors'], cEnvP: ['capEnv', 'the upper leg of the capacitor next to the sensor'], cEnvN: ['capEnv', 'the lower leg of the capacitor next to the sensor'], cDecP: ['capDec', 'the first leg of the capacitor next to the screen socket'], cDecN: ['capDec', 'the second leg of the capacitor next to the screen socket'], cElP: ['c47', 'the plus leg of the big capacitor'], cElN: ['c47', 'the minus leg of the big capacitor'], sw1: ['slide', 'the top leg of the switch'], sw2: ['slide', 'the middle leg of the switch'], sw3: ['slide', 'the bottom leg of the switch'], jstP: ['jstB', 'plus of the battery socket'], jstN: ['jstB', 'minus of the battery socket'], xP: ['jstX', 'plus of the XIAO battery socket'], xM: ['jstX', 'minus of the XIAO battery socket'], eVIN: ['aht', 'VIN of the sensor'], eGND: ['aht', 'GND of the sensor'], eSCL: ['aht', 'SCL of the sensor'], eSDA: ['aht', 'SDA of the sensor'], encA: ['enc', 'CLK of the knob'], encG: ['enc', 'GND of the knob'], encB: ['enc', 'DT of the knob'], encSW: ['enc', 'SW of the knob'], encSG: ['enc', 'the second GND of the knob'] };
+// A leg gets its name from what a person sees: left and right swap when the board lies on its face.
+const KFOR = { capAdc: ['for the battery measurement', 'next to the resistors'], capEnv: ['for the sensor', 'next to the sensor'], capDec: ['for the screen', 'next to the screen socket'] }, KCAP = Object.fromEntries([['capAdc', 'cAdcA', 'cAdcB'], ['capEnv', 'cEnvP', 'cEnvN'], ['capDec', 'cDecP', 'cDecN']].flatMap(([id, p, q]) => [[p, [id, q]], [q, [id, p]]])), KRES = ['r1a', 'r1b', 'r2a', 'r2b'].sort((a, b) => KH[a][0] - KH[b][0]);
+function kleg(k, bk) {
+  const c = KCAP[k], i = KRES.indexOf(k), flip = d => bk ? -d : d; if (i >= 0) { const n = bk ? 3 - i : i; return ['res', n % 3 ? `the second resistor leg from the ${n < 2 ? 'left' : 'right'}` : `the resistor leg at the ${n ? 'right' : 'left'} end`]; } if (!c) return KLEG[k];
+  const dc = flip(KH[k][0] - KH[c[1]][0]), dr = KH[k][1] - KH[c[1]][1]; const side = bk && c[0] == 'capAdc' ? `, on the ${flip(KH.cAdcA[0] - KH.cDecP[0]) < 0 ? 'left' : 'right'}` : ''; // On the back, a place says more than a job. While the parts go in, the job says more, because the sensor and the screen socket are not there yet.
+  return [c[0], `the ${dc ? dc < 0 ? 'left' : 'right' : dr < 0 ? 'upper' : 'lower'} leg of the capacitor ${KFOR[c[0]][bk]}${side}`];
+}
+const KLEG = { cElP: ['c47', 'the plus leg of the big capacitor'], cElN: ['c47', 'the minus leg of the big capacitor'], sw1: ['slide', 'the top leg of the switch'], sw2: ['slide', 'the middle leg of the switch'], sw3: ['slide', 'the bottom leg of the switch'], jstP: ['jstB', 'plus of the battery socket'], jstN: ['jstB', 'minus of the battery socket'], xP: ['jstX', 'plus of the XIAO battery socket'], xM: ['jstX', 'minus of the XIAO battery socket'], eVIN: ['aht', 'VIN of the sensor'], eGND: ['aht', 'GND of the sensor'], eSCL: ['aht', 'SCL of the sensor'], eSDA: ['aht', 'SDA of the sensor'], encA: ['enc', 'CLK of the knob'], encG: ['enc', 'GND of the knob'], encB: ['enc', 'DT of the knob'], encSW: ['enc', 'SW of the knob'], encSG: ['enc', 'the second GND of the knob'] };
 const KORD = ['first', 'second', 'third', 'fourth'], many = (n, w) => `${n} ${n == 1 ? 'hole' : 'holes'} ${w}`;
 function kref(k, bk, have) { // From which known hole a person counts to this one. have: the parts that are on the board already
-  const t = KH[k], vc = c => bk ? 19 - c : c, lr = c => vc(c) < 10 ? 'left' : 'right'; if (KLEG[k] && have.includes(KLEG[k][0])) return { say: KLEG[k][1] };
+  const t = KH[k], vc = c => bk ? 19 - c : c, lr = c => vc(c) < 10 ? 'left' : 'right'; const leg = kleg(k, bk); if (leg && have.includes(leg[0])) return { say: leg[1] };
   for (const [id, n, c0, row] of KSOCK) if (row == t[1] && t[0] >= c0 && t[0] < c0 + 7 && have.includes(id)) { const i = Math.abs(vc(t[0]) - Math.min(vc(c0), vc(c0 + 6))); return { say: i == 3 ? `the middle hole of ${n}` : `the ${KORD[Math.min(i, 6 - i)]} hole from the ${i < 3 ? 'left' : 'right'} in ${n}` }; }
-  const L = [[1, 1], [18, 1], [1, 24], [18, 24]].map(h => [h, `the ${h[1] == 1 ? 'top' : 'bottom'} ${lr(h[0])} corner hole`]); for (const l in KLEG) if (have.includes(KLEG[l][0])) L.push([KH[l], KLEG[l][1]]); for (const [id, n, c0, row] of KSOCK) if (have.includes(id)) for (const c of [c0, c0 + 6]) L.push([[c, row], `the ${vc(c) < vc(c0 * 2 + 6 - c) ? 'left' : 'right'} end of ${n}`]);
+  const L = [[1, 1], [18, 1], [1, 24], [18, 24]].map(h => [h, `the ${h[1] == 1 ? 'top' : 'bottom'} ${lr(h[0])} corner hole`]); for (const l of [...KRES, ...Object.keys(KCAP), ...Object.keys(KLEG)]) { const g = kleg(l, bk); if (have.includes(g[0])) L.push([KH[l], g[1]]); } for (const [id, n, c0, row] of KSOCK) if (have.includes(id)) for (const c of [c0, c0 + 6]) L.push([[c, row], `the ${vc(c) < vc(c0 * 2 + 6 - c) ? 'left' : 'right'} end of ${n}`]);
   const [m, n] = L.map(l => [l, Math.abs(vc(t[0]) - vc(l[0][0])) + Math.abs(t[1] - l[0][1]) + (t[0] != l[0][0] && t[1] != l[0][1] ? 2.5 : 0)]).sort((a, b) => a[1] - b[1])[0]; if (!n) return { say: m[1] };
   const dc = vc(t[0]) - vc(m[0][0]), dr = t[1] - m[0][1]; return { from: m[0], to: t, dc, dr, say: `the hole ${[dr && many(Math.abs(dr), dr < 0 ? 'up' : 'down'), dc && many(Math.abs(dc), dc < 0 ? 'left' : 'right')].filter(Boolean).join(' and ')} from ${m[1]}` };
 }
 const kspot = (k, bk, have) => kref(k, bk, have).say;
 const KALL = ['res', 'capAdc', 'capEnv', 'capDec', 'c47', 'slide', 'jstB', 'jstX', 'sockL', 'sockU', 'sockS', 'aht', 'enc'], kend = k => { const s = kspot(k, 1, KALL); return KNAME[k] || /^D\d/.test(k) ? `${KNAME[k] || k + ' of the XIAO'} (${s})` : s; };
-const KFIT = []; // The parts, low ones first: id, title, legs, text. $a and $b stand for the places of the legs.
+const KFIT = [], kway = (a, b) => { const dc = KH[b][0] - KH[a][0], dr = KH[b][1] - KH[a][1]; return dc ? many(Math.abs(dc), `to the ${dc < 0 ? 'left' : 'right'}`) : many(Math.abs(dr), dr < 0 ? 'up' : 'down'); }; // The parts, low ones first: id, title, legs, text. $a and $b stand for the places of the legs.
 const fit = (id, t, legs, b, on = [id]) => KFIT.push({ id, t, legs, b, on });
-fit('res', 'Two 220 kΩ resistors', ['r1a', 'r1b', 'r2a', 'r2b'], 'They lie in one row. The left leg goes into $a. Its other leg goes 4 holes to the right. The second resistor starts in the next hole. Either way around works.', ['r1', 'r2']);
-fit('capAdc', 'First small capacitor', ['cAdcA', 'cAdcB'], 'One leg goes into $a. The other goes 2 holes to the right of it. Either way around works.');
-fit('capEnv', 'Second small capacitor', ['cEnvP', 'cEnvN'], 'One leg goes into $a. The other goes into the hole below it. Either way around works.');
-fit('capDec', 'Third small capacitor', ['cDecP', 'cDecN'], 'One leg goes into $a. The other goes into the hole to the right of it. Either way around works.');
-fit('c47', 'Big capacitor', ['cElP', 'cElN'], 'The plus leg goes into $a. The leg next to the pale stripe is minus. It goes into the hole to the right. Check this twice: the wrong way around, it can burst.');
+fit('res', 'Two 220 kΩ resistors', KRES, `They lie in one row. The left leg goes into $a. Its other leg goes ${kway(KRES[0], KRES[1])}. The second resistor starts in the next hole. Either way around works.`, ['r1', 'r2']);
+for (const [id, t, a, b] of [['capAdc', 'Small capacitor for the battery measurement', 'cAdcA', 'cAdcB'], ['capEnv', 'Small capacitor for the sensor', 'cEnvP', 'cEnvN'], ['capDec', 'Small capacitor for the screen', 'cDecP', 'cDecN']]) fit(id, t, [a, b], `One leg goes into $a. The other goes ${kway(a, b)}. Either way around works.`);
+fit('c47', 'Big capacitor', ['cElP', 'cElN'], `The plus leg goes into $a. The leg next to the pale stripe is minus. It goes ${kway('cElP', 'cElN')}. Check this twice: the wrong way around, it can burst.`);
 fit('slide', 'Slide switch', ['sw1', 'sw2', 'sw3'], 'Cut off or flatten its two wide metal tabs. Its three legs go into the left column: $a, and the two holes below it. The lever points out of the board.');
 fit('jstB', 'Battery socket', ['jstP', 'jstN'], 'Plus goes into $a. Minus goes into the hole below it. Its legs are a little too close together for the holes, so bend them apart gently.');
 fit('jstX', 'Second socket, for the XIAO', ['xP', 'xM'], 'Plus goes into $a. Minus goes into the hole below it. Turn it the same way as the battery socket.');
@@ -98,8 +84,8 @@ const KADRAN = {
   id: 'kadran', name: 'Kadran', state: 'Waits for parts', goal: 'A small clock with a round screen.', two: 1, fam: 'kadran', box: [-34, -39, 74, 78], base: ['pb'], part: fitPart,
   get saved() { return `You turn the knob to change the clock face, and a sensor shows the air in the room. ${kv() == V2 ? 'This is V2.' : 'This is V2 with pin D0 free.'} You solder it on a board of 5 × 7 cm.`; },
   variants: [
-    { id: V2, name: 'V2', title: 'V2: the program restarts the screen', say: 'A wire goes from pin D0 to RST on the screen. The program can then restart the screen by itself if the picture goes wrong. All 11 signal pins of the XIAO are in use.', on: ['s11', 'p4'] },
-    { id: D0, name: 'V2, D0 free', title: 'V2 with pin D0 free', say: 'RST on the screen gets 3.3 V all the time, so pin D0 is free for something new, such as a light. Two power wires change place, one signal wire goes away, and one line in the program changes. The parts stay the same.', on: ['p4d', 'p9d'] },
+    { id: V2, name: 'V2', title: 'V2: the program restarts the screen', say: 'A wire goes from pin D0 to RST on the screen. The program can then restart the screen by itself if the picture goes wrong. All 11 signal pins of the XIAO are in use.', on: ['s_RST'] },
+    { id: D0, name: 'V2, D0 free', title: 'V2 with pin D0 free', say: 'RST on the screen gets 3.3 V all the time, so pin D0 is free for something new, such as a light. One wire goes to another place, and one line in the program changes. The parts and all other wires stay the same.', on: ['p_RST'] },
   ],
   obj: { r220000: ['r1', 'r2'], c104: ['capAdc', 'capEnv', 'capDec'], jst: ['jstB', 'jstX'], sock7: ['sockU', 'sockL', 'sockS'], enc2: ['enc'], kcap: ['cap'], round: ['screen'], lipo: ['bat'], get thin() { return kwires().filter(w => !w.bare).map(w => w.id); } },
   needs: [['xiao', 1], ['round', 1], ['enc2', 1], ['kcap', 1], ['aht', 1], ['slide', 1], ['pb', 1], ['r220000', 2], ['c104', 3], ['c47', 1], ['jst', 2], ['sock7', 3], ['thin', 1], ['lipo', 1], ['tape', 1], ['spacer', 1], ['post', 4]],
@@ -116,7 +102,7 @@ const KADRAN = {
         act('Test the button of the knob', 'Do this before you solder it. Use a blue knob, because your black one probably has no button. Touch the two legs that stand alone with the meter, and press the knob.', [], { res: [['No beep', 'stop', 'Do not use this knob.'], ['When pressed', 'ok', 'The button works.'], ['Keeps beeping', 'stop', 'Do not use this knob.']] }),
       ]],
       ['Solder the parts, low ones first', KFIT.map(f => { let path = null; const at = k => { const q = kref(k, 0, have); path ||= q.from && q; return q.say; }, b = f.b.replace('$a', () => at(f.legs[0])).replace('$b', () => at(f.legs[1])).replace('$x', () => at('encG')); have.push(f.id); return act(f.t, b, f.on, { pts: f.legs, lift: f.on, path, under: false }); })],
-      ['Ground wires, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b, why: 'First turn the board over like a page. ' + s.why })],
+      ['Ground wires, on the back', ws('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b, why: 'First turn the board over like a page. Bend each wire as in the picture, so that it covers no point that you still need. ' + s.why })],
       ['Signal wires', ws('s')], ['Power wires', ws('p')],
       ['Check before you add power', [
         beep('3.3 V and ground', '3V3', 'GND', '', APART(1)),
@@ -147,35 +133,39 @@ const KADRAN = {
       ]],
     ];
   },
-  checks: () => colourChecks(KADRAN, [
+  checks: () => { const W = KADRAN.wires(), J = kjudge(W), to = k => W.find(w => w.b == k)?.a, shy = W.find(w => w.a == 'D9' && /^enc/.test(w.b)); return colourChecks(KADRAN, [
+    ...kstops(W),
     ['check', 'The battery plug can be the wrong way around', 'Sellers do not agree on which side is plus. The wrong way around breaks the XIAO and can start a fire. Measure the plug before you push it in.', ['jstB', 'bat'], 'kad'],
-    ['check', 'The sensor can have another pin order', 'This plan needs VIN, GND, SCL, SDA. Some makers use SCL, GND, SDA, VIN. Read the letters on yours before you solder it.', ['aht', 'p2', 'g5', 's8', 's12'], 'kad'],
+    ['check', 'The sensor can have another pin order', 'This plan needs VIN, GND, SCL, SDA. Some makers use SCL, GND, SDA, VIN. Read the letters on yours before you solder it.', ['aht', ...kid('eVIN', 'eGND', 'eSCL', 'eSDA')], 'kad'],
     ['check', 'Only one of your two battery types fits', 'This plan is for the short one, PX612537. The longer one, PX502251, does not fit under the screen.', ['bat', 'screen'], 'kad'],
-    kv() == D0 ? ['check', 'The program must change first', 'The program still uses pin D0 for the screen. Change one line, as the steps say. Nobody has tried this on your screen.', ['p9d', 'screen'], 'gc'] : ['check', 'The knob shares a pin with the screen program', 'Pin D9 belongs to the screen program at first. Your program must start the screen, and then the knob.', ['s13', 'enc'], 'kad'],
-    ['check', 'The program does not know the knob yet', 'Your saved program knows one button. It does not know the turning knob or the air sensor. Both stay silent until the program changes.', ['enc', 'aht'], 'kad'],
-    ['check', 'Nobody has checked this plan again', 'The wires come from your own guide. Before you solder, your agent must compare each wire with the makers’ pages.', null, 'kad'],
-    ['check', 'Kadran needs a blue knob', 'You press this knob to choose something. Your black one probably has no button. Wait for the blue ones, and test the button of one before you solder it.', ['enc', 's9'], 'desk knob'],
+    ...(kv() == D0 ? [['check', 'The program must change first', 'The program still uses pin D0 for the screen. Change one line, as the steps say. Nobody has tried this on your screen.', ['p_RST', 'screen'], 'gc']] : []),
+    ...(shy ? [['check', 'The knob shares a pin with the screen program', 'Pin D9 belongs to the screen program at first. Your program must start the screen, and then the knob.', [shy.id, 'enc'], 'kad']] : []),
+    ['check', 'The program does not know the knob yet', `Your saved program knows one button, but not the turning knob or the air sensor. The next program must use the pins of this plan. Knob: CLK on ${to('encA')}, DT on ${to('encB')}. Sensor: SCL on ${to('eSCL')}, SDA on ${to('eSDA')}. Some of them differ from your guide.`, ['enc', 'aht', ...kid('encA', 'encB', 'eSCL', 'eSDA')], 'kad'],
+    ['check', 'Nobody has checked this plan again', 'The connections come from your own guide, and Pinbin planned the ways of the wires. Before you solder, your agent must compare each wire with the makers’ pages.', null, 'kad'],
+    ['check', 'Kadran needs a blue knob', 'You press this knob to choose something. Your black one probably has no button. Wait for the blue ones, and test the button of one before you solder it.', ['enc', ...kid('encSW')], 'desk knob'],
     ['check', 'The knob legs moved one row', 'Your guide puts the two rows of the knob 5 holes apart. A maker’s drawing says 14.5 mm, and that is closer to 6 holes. So this plan uses 6. Hold your knob against the board before you solder it.', ['enc'], 'ec11'],
-    ['none', 'No point gets more than two wires', 'More than two wires on one point are hard to solder well.', null],
-    ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', ['p1', 'g10']],
-  ]),
+    ...(J.bad.length ? [] : [
+      ['none', 'No wire covers a point that you need', 'Pinbin measured the way of every wire. No solder point gets more than two wires.', null],
+      ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', kid('VCC', 'sGND')],
+    ]),
+  ]); },
   help: () => [
     ['Something gets hot or smells', 'Unplug USB and put the switch to OFF. If the battery is hot or swollen, do not touch it. Move away from it and keep other people away.', ['bat', 'xiao']],
-    ['The screen stays dark', 'Unplug USB and switch OFF. Check that RST is on the left and VCC is on the right. Then check the wires 3V3 to VCC and GND to GND.', ['screen', 'p1', 'g10']],
-    ['The battery does not charge', 'It charges only when USB is in and the switch is ON.', ['slide', 'p5', 'p7']],
+    ['The screen stays dark', 'Unplug USB and switch OFF. Check that RST is on the left and VCC is on the right. Then check the wires to VCC and GND of the screen.', ['screen', ...kid('VCC', 'sGND')]],
+    ['The battery does not charge', 'It charges only when USB is in and the switch is ON.', ['slide', ...kid('sw2', 'xP')]],
     ['It runs with USB, but not with the battery', 'Switch OFF. Check both white plugs, then measure the battery again.', ['jstB', 'jstX', 'slide']],
   ],
   flat(on, gone, sel) { return kflat(on, gone, sel); }, point(k) { const [c, r] = KH[k] || k; return [typeof ST == 'object' && ST.side ? 6 - KX(c) : KX(c), KZ(r)]; }, // k: a name, or [column, row]
 };
 // The way of a wire on the back, as points in millimetres. 3D and flat use the same one.
-const kpath = w => { const [x0, z0] = [KX(KH[w.a][0]), KZ(KH[w.a][1])], [x1, z1] = [KX(KH[w.b][0]), KZ(KH[w.b][1])], l = Math.hypot(x1 - x0, z1 - z0), b = w.bend || 0, [cx, cz] = w.via || [(x0 + x1) / 2 - (z1 - z0) / l * b * 2, (z0 + z1) / 2 + (x1 - x0) / l * b * 2]; return Array.from({ length: 25 }, (_, i) => { const t = i / 24; return [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t * t * x1, (1 - t) ** 2 * z0 + 2 * t * (1 - t) * cz + t * t * z1]; }); };
+const kpath = w => softPath(w.path);
 const SCR = [KX(9), KZ(16) + 1.45 - 26], KBAT = [KX(9), -14.5];
 const KBOARD = R(-25, -35, 50, 70, '#116247', .5, 'class="ol"') + [[-23.2, -33.2], [23.2, -33.2], [-23.2, 33.2], [23.2, 33.2]].map(p => C(...p, .95, 'var(--floor,#ccc)')).join('') + `<path d="${seq(18, c => seq(24, r => `M${n2(KX(c + 1) - .85)} ${n2(KZ(r + 1))}a.85 .85 0 1 0 1.7 0a.85 .85 0 1 0 -1.7 0`))}" fill="#c9cbcc"/><path d="${seq(18, c => seq(24, r => `M${n2(KX(c + 1) - .4)} ${n2(KZ(r + 1))}a.4 .4 0 1 0 .8 0a.4 .4 0 1 0 -.8 0`))}" fill="#1c2b26"/>`;
 function kflat(on, gone, sel) {
   const bk = typeof ST == 'object' && ST.side, lit = on ? new Set(on) : null, cl = id => gone.includes(id) ? 'gone' : lit && !lit.has(id) ? 'dim' : '', g = (id, s) => `<g class="${cl(id)}" data-k="obj" data-i="${id}">${s}</g>`, at = k => [KX(KH[k][0]), KZ(KH[k][1])];
   const cap = (a, b, c = '#eab628') => { const [x, y] = at(a), [x2, y2] = at(b), v = x == x2; return R((x + x2) / 2 - (v ? .9 : 1.7), (y + y2) / 2 - (v ? 1.7 : .9), v ? 1.8 : 3.4, v ? 3.4 : 1.8, c, .7, 'class="ol"'); }, sock = (a, n = 7) => { const [x, y] = at(a); return R(x - 1.27, y - 1.27, n * PITCH, 2.54, '#17191b', .2, 'class="ol"') + seq(n, i => R(x + i * PITCH - .45, y - .45, .9, .9, '#5b6064')); }, jst = a => { const [x, y] = at(a); return R(x - 2.25, y + 1.27 - 3.1, 4.5, 6.2, '#f2f1ec', .3, 'class="ol"') + [0, 1].map(i => C(x, y + i * PITCH, .4, '#8e949e')).join(''); };
   const wires = kwires().map(w => { const d = 'M' + kpath(w).map(p => p.map(n2).join(' ')).join('L'); return `<g class="wire ${cl(w.id)}" data-w="${w.id}">${w.bare ? '' : L(d, w.c == BLACK ? '#000' : '#0006', 1.4)}${L(d, w.c, w.bare ? .6 : 1.05)}${[w.a, w.b].map(k => C(...at(k), .95, '#d7dadd', 'class="ol"')).join('')}<path d="${d}" class="hit"/></g>`; }).join('');
-  const [sx, sy] = SCR, [bx, by] = KBAT, e = at('encG'), xc = KX(15), xz = KZ(21), parts = g('r1', resAtK([2, 2, 0, 3, 1], at('r1a'), at('r1b'))) + g('r2', resAtK([2, 2, 0, 3, 1], at('r2a'), at('r2b'))) + g('capAdc', cap('cAdcA', 'cAdcB')) + g('capEnv', cap('cEnvP', 'cEnvN')) + g('capDec', cap('cDecP', 'cDecN')) + g('c47', C(at('cElP')[0] + 1.27, at('cElP')[1], 2.5, '#232836', 'class="ol"') + R(at('cElP')[0] + 2.7, at('cElP')[1] - 1.4, .7, 2.8, '#d8dce2', .2))
+  const [sx, sy] = SCR, [bx, by] = KBAT, e = at('encG'), xc = KX(15), xz = KZ(21), parts = g('r1', resAtK([2, 2, 0, 3, 1], at('r1a'), at('r1b'))) + g('r2', resAtK([2, 2, 0, 3, 1], at('r2a'), at('r2b'))) + g('capAdc', cap('cAdcA', 'cAdcB')) + g('capEnv', cap('cEnvP', 'cEnvN')) + g('capDec', cap('cDecP', 'cDecN')) + g('c47', (([x, y], [u, w]) => `<g transform="translate(${n2((x + u) / 2)} ${n2((y + w) / 2)}) rotate(${Math.atan2(w - y, u - x) * 180 / Math.PI})">${C(0, 0, 2.5, '#232836', 'class="ol"')}${R(1.43, -1.4, .7, 2.8, '#d8dce2', .2)}</g>`)(at('cElP'), at('cElN')))
     + g('slide', R(at('sw1')[0] - 2.15, at('sw1')[1] - 1.8, 4.3, 8.6, 'url(#mt)', .3, 'class="ol"') + R(at('sw1')[0] - 5.6, at('sw2')[1] + 0, 3.6, 2.2, '#1c1e20', .2, 'class="ol"')) + g('jstB', jst('jstP')) + g('jstX', jst('xP')) + g('sockU', sock('D6')) + g('sockL', sock('D7')) + g('sockS', sock('RST')) + g('aht', R(at('eVIN')[0] - .8, at('eVIN')[1] - 3.9, 1.6, 15.4, '#55277a', .2, 'class="ol"') + R(at('eVIN')[0] + .8, at('eVIN')[1] - .8, .9, 3.2, '#f0efe9') + R(at('eVIN')[0] + .8, at('eVIN')[1] + 5.4, .9, 2.6, '#c3c7cb'))
     + g('enc', `<g transform="translate(${n2(e[0])} ${n2(e[1] - EC.back)}) rotate(180)">${encTop()}</g>`) + g('cap', `<g transform="translate(${n2(e[0])} ${n2(e[1] - EC.back)})">${kcapTop()}</g>`) + g('xiao', `<g transform="translate(${n2(xc)} ${n2(xz)})">${xiaoTop()}</g>`)
     + g('tape', R(bx - 19.5, by - 13.5, 39, 27, '#d98a1c', .2, 'opacity=".75" class="ol"')) + g('bat', R(bx - 18.5, by - 12.5, 37, 25, '#c9ccce', 1.4, 'class="ol"') + R(bx - 18.5, by - 12.5, 4.6, 25, '#d98a1c', 1) + T(bx + 3, by + 1, 3, 'PX612537', '#2a2c2e')) + g('spacer', R(sx - 9, -33.3, 18, 3.8, '#e6e4dc', .4, 'class="ol"')) + g('screen', `<g transform="translate(${n2(sx)} ${n2(sy)})">${roundTop()}</g>`);
