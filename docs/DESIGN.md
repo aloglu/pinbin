@@ -28,7 +28,7 @@ This file holds the current direction and the reference material behind it. [Cur
 2. **Projects with saved steps.** Night light, Knob timer and Kadran from the foundation. Marks for done steps are saved on the server, so the owner can start on one device and go on with another.
 3. **The agent's side.** The agent adds parts and projects as data through MCP. Pinbin works out layout, steps, checks and pictures.
 
-**Stage 1 is built, 23 December 2026. The owner has not tried it yet, and it is not deployed.** It is the new package `pinbin/`, beside the old `app/`. Nothing is shared between them.
+**Stage 1 is built and live since 23 December 2026. The owner has not tried it yet.** It is the new package `pinbin/`, beside the old `app/`. Nothing is shared between them.
 
 - **Four tables, not dozens.** `changes`, `records`, `versions` and `stock`. A record is a JSON document of one kind (`part`, `buy`, later `project`), checked by [kinds.py](../pinbin/kinds.py). This replaces the [database](#database-design) and the [MCP contract](#pinbin-mcp-contract-v1) further down, which were written before anything was built. Keep their safety ideas, not their tables.
 - **One way to write.** The page now, and the agent later, call the same function in [store.py](../pinbin/store.py): one message, one unique reference, one or more actions that all succeed or all fail. A retry never counts twice. An edit conflicts only when somebody changed the same field. A count is the sum of its movements. Undo is a change too, and it keeps later work.
@@ -38,9 +38,11 @@ This file holds the current direction and the reference material behind it. [Cur
 - **The server refuses to start without protection.** It needs the Cloudflare sign-in, or `PINBIN_OPEN=1` on a computer that only the owner can reach. It keeps one copy of the database for each day with a change.
 - **The import** ([import_old.py](../pinbin/import_old.py)) only reads the old data. The owner's records and the rewritten texts are outside the repository, in `~/.local/share/pinbin-next/`.
 - **On a phone, a message lies on the picture.** At the bottom it covered the field that comes next. The browser test found this.
+- **It replaced the old Pinbin at the same address.** The owner left that choice to the agent. One set of records cannot drift apart, and the owner has nothing to set up. Until the later stages, the old projects, glossary, bench, guest links and MCP are not available.
+- **Deployment:** on the server, `~/apps/pinbin/compose.yaml` runs an image that is built there: `docker build -f pinbin/Dockerfile -t pinbin:stage1 .`, then `docker compose up -d`. The records are in `data/`, with daily copies in `data/backups/`. **To go back:** `docker compose -f compose.old.yaml up -d` starts the old image with the old data in `pinbin-data/`. Changes made in the new Pinbin do not go back with it.
 - **To run it:** `PINBIN_OPEN=1 PINBIN_DATA=<folder> python -m uvicorn pinbin.server:create_app --factory`. For a fictional workshop, first run `python -m tests.new.sample <folder>`. Its tests are in `tests/new/`, and `tests/run_all.sh` runs them too.
 
-Left for later: price comparison, calculators, a full glossary, “use another part instead”. Work on a copy of the records. The old Pinbin runs unchanged until the owner decides to switch. Ask before any deployment, also of a trial copy.
+Left for later: price comparison, calculators, a full glossary, “use another part instead”. The old records stay unchanged on the server.
 
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
 
@@ -243,6 +245,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-23 | Next step after the breadboard planner: Kadran’s solder board | First one foundation for every project, proven with a project that nobody prepared by hand | The timer’s list, texts and scene were made for one project | Commit `ccfb5fd` has the hand-written timer |
 | 2026-12-23 | Kadran on a 4 × 6 cm board, as the owner asked | It stays on 5 × 7 cm | The battery would lie against the solder side. The owner agreed | Plan a 4 × 6 board after the 5 × 7 works |
 | 2026-12-23 | A database with dozens of tables and a long MCP contract, planned before any code | Four tables, and one function that makes every change | The plan was far larger than one workshop needs. The rules that protect the records stay | The old design is still in this file |
+| 2026-12-23 | The old Pinbin runs until the owner decides to switch | Stage 1 replaced it at the same address | The owner said the live site needs no special protection, and left the choice to the agent | Start `compose.old.yaml` on the server |
 | 2026-12-22 | Knob timer uses a 10 kΩ knob and a separate button | The EC11 turning knob with its own button | The owner meant the EC11, and it is one part less | Commit `cff1f15` |
 | 2026-12-22 | The EC11 knob's own button starts the timer | A separate 12 mm push button starts it | The black knob gave no click and no beep. The blue ones with a button have not arrived | Move the two button wires to a4 and a6, with a blue knob |
 | 2026-12-22 | The view stays still when the step changes. A corner button zooms to the selection | The view goes to the step by itself, unless the person moved it. **Reset** goes back | The holes were too small to see. The owner asked for a reset although the corner button was there, so its icon was not clear. This is an exception to “keep the current view in place”, for the owner to judge | Commit `cff1f15` |
