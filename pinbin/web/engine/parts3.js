@@ -5,12 +5,13 @@ function MORE3(K) {
   const { T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll } = K;
   const SC = { c: '#8f7a66', r: '#1f2022', l: '#f3f1e4', q: '#1f2022' };
   const smds = (g, l, y = 0) => l.forEach(([x, z, w, h, k]) => { if (w > h) return smd(g, x, y, z, w, h, SC[k], k == 'c' ? .75 : .5); const o = group(g, x + w, y, z); o.rotation.y = -pi / 2; smd(o, 0, 0, 0, h, w, SC[k], k == 'c' ? .75 : .5); });
-  const text = (k, l) => l.forEach(([x, y, t, r, s = 1.35]) => { k.save(); k.translate(x, y); if (r) k.rotate(-pi / 2); ink(k, 0, 0, s, t, '#eef1f2', 500); k.restore(); });
+  const text = (k, l) => marksC(k, l.flatMap(([x, y, t, r, s = 1.35]) => silk(t, x, y, s * .74, r)));
   const turned = (g, x, z, f, a = pi / 2) => { const o = group(g, x, 0, z); o.rotation.y = a; f(o); return o; };
   const sockets = (g, at, y, h = 8.5) => { // One row of sockets: black walls with real, deep openings
     const [x, z] = at[0], n = at.length, w = n * 2.54, c = black(); bx(g, x - 1.27, y, z - 1.27, w, h - 5, 2.54, c, .1, .05); const y0 = y + h - 5;
     bx(g, x - 1.27, y0, z - 1.27, w, 5, .75, c, .05, .05); bx(g, x - 1.27, y0, z + .52, w, 5, .75, c, .05, .05); for (let i = 0; i <= n; i++) bx(g, x - 1.27 + i * 2.54 - (i ? .72 : 0) + (i && i < n ? .0 : 0), y0, z - 1.1, i && i < n ? 1.44 : .72, 5, 2.2, c, .05, .05);
   };
+  const E3 = EXACT3(K); // The parts that are copied from photos
   // ---- Arduino. The top of the board is at y 0.
   function uno() {
     const g = group(), t = 1.6, X = UNO.x, Z = UNO.y, s = new T.Shape(); UNO.edge.forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); s.closePath(); UNO.hole.forEach(p => holeAt(s, ...p, 1.6)); mesh(g, plate(s, t), mask('#06306e'), 0, -t, 0);
@@ -19,8 +20,8 @@ function MORE3(K) {
     print(g, 68.58, 53.34, .012, k => {
       k.strokeStyle = '#124a94'; k.lineWidth = .2; k.lineJoin = 'round'; const w = (...p) => { k.beginPath(); k.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) k.lineTo(p[i], p[i + 1]); k.stroke(); };
       for (let i = 0; i < 10; i++) w(18.8 + i * 2.54, 5.4, 18.8 + i * 2.54, 11 + (i % 3), 31 + i * .7, 15 + (i % 3) * .6, 39.2 + i * .55, 21.5); for (let i = 0; i < 8; i++) w(45.7 + i * 2.54, 5.4, 45.7 + i * 2.54, 12.2, 47 + i * .4, 14 + i * .3, 46 - i * .1, 22 + i * .6); for (let i = 0; i < 6; i++) w(50.8 + i * 2.54, 48, 50.8 + i * 2.54, 46.6 - i * .2, 45 - i * .5, 40 - i * .8, 44 - i * .6, 30.6); for (let i = 0; i < 6; i++) w(29 + i * .7, 12 + i * 2, 36 - i * .3, 20 + i * 1.6, 38, 23.4 + i * .8);
-      k.strokeStyle = '#eef1f2'; k.lineWidth = .28; w(24, 9.75, 53, 9.75); w(65, 1, 65, 1); w(26, 42.7, 47, 42.7); w(50, 42.7, 64.8, 42.7); k.lineWidth = .22; k.strokeRect(X(640) - 1, Z(445), 13.6, 6.2); k.strokeRect(X(625), Z(765), 10.6, 2.9); k.strokeRect(X(765), Z(1205), 7.8, 3.4); for (let r = 0; r < 3; r++) { k.strokeRect(X(1580), Z(823) + r * 2.85, 2.9, 2.75); k.strokeRect(X(1580) + 2.9, Z(823) + r * 2.85, 7.5, 2.75); }
-      text(k, UNO.silk);
+      k.strokeStyle = '#eef1f2'; k.lineWidth = .28; w(28.5, 9.97, 59.8, 9.97); w(27.4, 41.7, 47.9, 41.7); w(50.6, 41.7, 65, 41.7); k.lineWidth = .22; k.strokeRect(X(640) - 1, Z(445), 13.6, 6.2); k.strokeRect(X(625), Z(765), 10.6, 2.9); k.strokeRect(X(765), Z(1205), 7.8, 3.4); for (let r = 0; r < 3; r++) { k.strokeRect(X(1580), Z(823) + r * 2.85, 2.9, 2.75); k.strokeRect(X(1580) + 2.9, Z(823) + r * 2.85, 7.5, 2.75); }
+      text(k, UNO.silk); marksC(k, UNO.names);
     }, 26);
     const all = [...pads, ...extra].map(p => [p[0], 0, p[1]]); many(g, ring(.85, .5), gold(), all); many(g, new T.CircleGeometry(.5, 16).rotateX(-pi / 2), std('#15181b', .9), all.map(p => [p[0], .02, p[2]]));
     const row = r => UNO.row(r).map(e => e[1]); sockets(g, row(UNO.top).slice(0, 10), 0); sockets(g, row(UNO.top).slice(10), 0); sockets(g, row(UNO.low).slice(0, 8), 0); sockets(g, row(UNO.low).slice(8), 0);
@@ -37,8 +38,17 @@ function MORE3(K) {
     { const x = X(455), z = Z(878); bx(g, x, .1, z, 3.5, 1.6, 6.5, epoxy(), .1, .1); bx(g, x - 1.7, .05, z + 1.7, 2, .3, 3.1, solder(), .1, .05); [1, 3.25, 5.5].forEach(q => bx(g, x + 3.3, .05, z + q - .4, 1.8, .35, .8, solder(), .1, .05)); print(group(g, x, 0, z), 3.5, 6.5, 1.72, k => { k.translate(1.75, 3.25); k.rotate(-pi / 2); ink(k, 0, 0, 1.2, '1117C', '#a9acaf', 400); }, 40); }
     for (const x of [X(690), X(843)]) { const z = Z(1085); bx(g, x - 3.3, 0, z - 3.3, 6.6, .8, 6.6, black(), .8, .1); lathe(g, [[3.1, .8], [3.15, 1.2], [3.15, 5.1], [2.8, 5.4], [0, 5.4]], alu(), x, 0, z, 40); print(group(g, x - 3.1, 0, z - 3.1), 6.2, 6.2, 5.42, k => { k.beginPath(); k.arc(3.1, 3.1, 2.8, -pi * .75, pi * -.25); k.fillStyle = '#1b1c1e'; k.fill(); k.translate(3.1, 3.1); k.rotate(-pi / 2); ink(k, 0, -.3, 1.3, 'CS', '#1b1c1e'); ink(k, 0, 1, 1.3, '47', '#1b1c1e'); ink(k, 0, 2.3, 1.3, '35V', '#1b1c1e'); }, 40); }
     { const x = X(780), z = Z(1220); bx(g, x, .1, z, 5.6, 1.9, 2.5, epoxy(), .2, .15); bx(g, x - .5, .05, z + .4, .9, .8, 1.7, solder(), .1, .05); bx(g, x + 5.2, .05, z + .4, .9, .8, 1.7, solder(), .1, .05); print(group(g, x, 0, z), 5.6, 2.5, 2.015, k => { k.fillStyle = '#d5d7d9'; k.fillRect(.6, .1, .5, 2.3); ink(k, 3.2, 1.8, 1.4, 'M7', '#a9acaf', 400); }, 40); }
-    smds(g, UNO.smd); { const p = []; for (let c = 0; c < 2; c++) for (let r = 0; r < 3; r++) p.push([X(1728) + c * 2.54, 0, Z(658) + r * 2.54]); p.forEach(q => bx(g, q[0] - 1.25, 0, q[2] - 1.25, 2.5, 2.5, 2.5, black(), .35, .1)); many(g, pinGeo(8.2), gold(), p.map(q => [q[0], 4.4, q[2]]).map(q => q)); }
+    smds(g, UNO.smd); // The number on each resistor, and two very small transistors
+    for (const t of new Set(UNO.codes.map(c => c[0]))) { const l = UNO.codes.filter(c => c[0] == t), o = print(group(), 1.2, .6, 0, k => marksC(k, silk(t, .6, .52, .44, 0, { c: '#cfd2d4', w: .08 })), 90); l.forEach(([, x, z, r]) => { const a = group(g, x, .483, z), m = new T.Mesh(o.geometry, o.material); m.rotation.x = -pi / 2; a.rotation.y = -r * pi / 180; a.add(m); }); }
+    UNO.sot.forEach(([x, z, r]) => { const o = group(g, x, 0, z); o.rotation.y = -r * pi / 180; bx(o, -.65, .1, -1.45, 1.3, 1, 2.9, epoxy(), .08, .08); [[-1.35, -.25], [.6, -1.2], [.6, .7]].forEach(p => bx(o, p[0], 0, p[1], .8, .3, .5, solder(), .05, .04)); });
+    { const p = []; for (let c = 0; c < 2; c++) for (let r = 0; r < 3; r++) p.push([X(1728) + c * 2.54, 0, Z(658) + r * 2.54]); p.forEach(q => bx(g, q[0] - 1.25, 0, q[2] - 1.25, 2.5, 2.5, 2.5, black(), .35, .1)); many(g, pinGeo(8.2), gold(), p.map(q => [q[0], 4.4, q[2]]).map(q => q)); }
     many(g, joint(.72).clone().rotateX(pi), solder(), pins.map(p => [p[0], -t, p[1]])); many(g, new T.CylinderGeometry(.3, .25, 1.4, 8), solder(), pins.map(p => [p[0], -t - .8, p[1]]));
+    { // The back, from its own photo
+      const b = flip(g, UNO.w), { x, y, lines, dots, big, six, rings } = UNO.back, f = 1 / 18.63; b.position.y = -t; const way = (c, w) => ({ d: lines, x: x(0), y: y(0), s: f, sy: 1 / 18.75, c, w });
+      print(b, UNO.w, UNO.h, .012, k => { marksC(k, [way('#041d42', 1), way('#0a3a7c', .5)]); for (const [u, v] of dots) { k.fillStyle = '#041d42'; k.beginPath(); k.arc(x(u), y(v), .42, 0, 7); k.fill(); k.fillStyle = '#0a3a7c'; k.beginPath(); k.arc(x(u), y(v), .2, 0, 7); k.fill(); } }, 24);
+      const hole = [...rings.map(([u, v]) => [x(u), .001, y(v)]), ...Object.values(UNO.top).map(p => [UNO.w - p[0], .001, 5.08]), ...Object.values(UNO.low).map(p => [UNO.w - p[0], .001, 48.26])]; many(b, ring(.85, .5), gold(), hole); many(b, new T.CircleGeometry(.5, 16).rotateX(-pi / 2), std('#15181b', .9), hole.map(p => [p[0], .02, p[2]]));
+      big.forEach(([u, v, w, h]) => { const o = mesh(b, new T.SphereGeometry(1, 24, 10, 0, 2 * pi, 0, pi / 2), solder(), x(u), 0, y(v)); o.scale.set(w * f / 2, w > 40 ? .9 : .7, h * f / 2); }); many(b, joint(.8), solder(), six.map(([u, v]) => [x(u), 0, y(v)]));
+    }
     return g;
   }
   // ---- Screen, seen from the front. The front of the green board is at y 0. The black board sits behind it.
@@ -133,7 +143,7 @@ function MORE3(K) {
     mm: () => pair(0), mf: () => pair(1),
     link() { const g = group(); [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => { const q = link({ c }, [0, 3, z], [l, 3, z]); g.add(q); }); return { g, view: [-.4, .85] }; },
     usbb() { const g = group(), p = plug(); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, std('#1c1d1f', .55)); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] }; },
-    ...(typeof KAD3 == 'function' ? KAD3({ ...K, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
-    ...FAM3({ ...K, sockets, npn, lay, pair }),
+    ...(typeof KAD3 == 'function' ? KAD3({ ...K, exact: E3.exact, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
+    ...FAM3({ ...K, sockets, npn, lay, pair }), ...E3,
   };
 }

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const WEB = new URL('./web/', import.meta.url);
 export const text = f => readFileSync(new URL(f, WEB), 'utf8');
 export const SCRIPTS = [...text('index.html').matchAll(/<script src="\/web\/([^"]+)"/g)].map(m => m[1]);
-export const WORDS_ONLY = SCRIPTS.filter(f => !/engine\/(family3|parts3|kadran3|models)|viewer|scene|page/.test(f)); // Everything except the pictures and the page
+export const WORDS_ONLY = SCRIPTS.filter(f => !/engine\/(family3|exact3|parts3|kadran3|models)|viewer|scene|page/.test(f)); // Everything except the pictures and the page
 
 export function load(files, workshop, more = {}) {
   const c = vm.createContext({ console, setTimeout, clearTimeout, crypto, ...more });

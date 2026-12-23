@@ -119,3 +119,31 @@ function breadboard() {
 }
 const draw = id => ART[id][2]();
 const svgOf = (id, p = 1.4, cls = '') => { const [w, h] = ART[id]; return `<svg class="art ${cls}" viewBox="${-p} ${-p} ${w + 2 * p} ${h + 2 * p}" aria-hidden="true">${draw(id)}</svg>`; };
+
+// ---- What is printed on a part. Each mark is one object, and the flat drawing and the 3D model both draw it, so they cannot differ.
+// d: a line in its own small units, or t: words. x, y: where it starts, in mm. s, sy: size. r: turned, in degrees. c: colour. w: width of the line in mm, or 0 for a filled shape.
+// Letters of single lines with cut corners, as a board maker prints them. Four units wide and six high.
+const SILK = Object.fromEntries('A0 6V2L2 0L4 2V6M0 4H4|B0 0V6H3L4 5V4L3 3L4 2V1L3 0H0M0 3H3|C4 1L3 0H1L0 1V5L1 6H3L4 5|D0 0V6H2.6L4 4.6V1.4L2.6 0H0|E4 0H0V6H4M0 3H3|F4 0H0V6M0 3H3|G4 1L3 0H1L0 1V5L1 6H3L4 5V3H2.4|H0 0V6M4 0V6M0 3H4|I1 0H3M2 0V6M1 6H3|J4 0V5L3 6H1L0 5|K0 0V6M4 0L0 4M1.4 2.7L4 6|L0 0V6H4|M0 6V0L2 2.4L4 0V6|N0 6V0L4 6V0|O1 0H3L4 1V5L3 6H1L0 5V1L1 0|P0 6V0H3L4 1V2.4L3 3.4H0|Q1 0H3L4 1V5L3 6H1L0 5V1L1 0M2.4 4.4L4 6|R0 6V0H3L4 1V2.4L3 3.4H0M2 3.4L4 6|S4 1L3 0H1L0 1V2L1 3H3L4 4V5L3 6H1L0 5|T0 0H4M2 0V6|U0 0V5L1 6H3L4 5V0|V0 0L2 6L4 0|W0 0L1 6L2 3L3 6L4 0|X0 0L4 6M4 0L0 6|Y0 0L2 3L4 0M2 3V6|Z0 0H4L0 6H4|01 0H3L4 1V5L3 6H1L0 5V1L1 0|11 1L2 0V6M1 6H3|20 1L1 0H3L4 1V2L0 6H4|30 1L1 0H3L4 1V2L3 3L4 4V5L3 6H1L0 5M1.6 3H3|43 6V0L0 4H4|54 0H0V2.6H3L4 3.6V5L3 6H1L0 5|63.6 0H2L0 2V5L1 6H3L4 5V3.8L3 2.8H0|70 0H4L1.4 6|81 3L0 2V1L1 0H3L4 1V2L3 3H1L0 4V5L1 6H3L4 5V4L3 3|9.4 6H2L4 4V1L3 0H1L0 1V2.2L1 3.2H4|+0 3.4H4M2 1.4V5.4|-.6 3.4H3.4|.1.8 5.9H2.2|(3 0L2 1V5L3 6|)1 0L2 1V5L1 6|~0 3.6L1 2.8L3 3.8L4 3|/4 0L0 6|:2 1.6V1.7M2 4.6V4.7|→0 3H4M2.6 1.6L4 3L2.6 4.4|o1 2H3L4 3V5L3 6H1L0 5V3L1 2|←4 3H0M1.4 1.6L0 3L1.4 4.4'.split('|').map(t => [t[0], 'M' + t.slice(1)]));
+// Words in these letters. x is the middle and y the foot of the words. h: height of a capital. r: turned, in degrees to the right. l: total width, when it is measured.
+const silk = (t, x, y, h = .95, r = 0, { c = '#eef1f2', w = h * .15, l = 0 } = {}) => {
+  const n = t.length, s = h / 6, sx = l ? l / (n * 5.4 - 1.4) : s, a = r * Math.PI / 180;
+  return [...t].flatMap((c1, i) => { const ch = SILK[c1] ? c1 : c1.toUpperCase(), u = (i * 5.4 - (n * 5.4 - 1.4) / 2) * sx; return SILK[ch] ? [{ d: SILK[ch], x: x + u * Math.cos(a) + h * Math.sin(a), y: y + u * Math.sin(a) - h * Math.cos(a), s: sx, sy: s, r, c, w }] : []; });
+};
+const trace = (d, c = '#eef1f2', w = .15) => ({ d, x: 0, y: 0, s: 1, c, w }), area = (d, c = '#17181a', x = 0, y = 0, s = 1) => ({ d, x, y, s, c, w: 0 }), boxed = (x, y, w, h, c, l) => trace(`M${x} ${y}h${w}v${h}h${-w}Z`, c, l);
+const typed = (t, x, y, s, l, o = {}) => ({ t, x, y, s, l, c: '#17181a', wt: 400, ...o }); // Words in a normal letter. x is their left side, and l their width.
+const marksF = l => l.map(o => {
+  const at = `translate(${n2(o.x)} ${n2(o.y)})${o.r ? ` rotate(${o.r})` : ''}`;
+  if (o.t) return `<text transform="${at}" font-size="${o.s}" fill="${o.c}" font-weight="${o.wt}" ${o.it ? 'font-style="italic"' : ''} textLength="${o.l}" lengthAdjust="spacingAndGlyphs" style="font-family: Arial, 'Liberation Sans', Helvetica, sans-serif">${o.t}</text>`;
+  const k = Math.sqrt(o.s * (o.sy || o.s));
+  return `<path transform="${at}${o.s != 1 || o.sy ? ` scale(${n2(o.s)} ${n2(o.sy || o.s)})` : ''}" d="${o.d}" ${o.w ? `fill="none" stroke="${o.c}" stroke-width="${n2(o.w / k)}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${o.c}"`}/>`;
+}).join('');
+const marksC = (k, l) => { // The same on a canvas. k already draws in millimetres.
+  for (const o of l) {
+    k.save(); k.translate(o.x, o.y); if (o.r) k.rotate(o.r * Math.PI / 180);
+    if (o.t) { k.scale(o.s / 40, o.s / 40); k.textAlign = 'left'; k.font = `${o.it ? 'italic ' : ''}${o.wt} 40px Arial, 'Liberation Sans', Helvetica, sans-serif`; k.scale(o.l / o.s * 40 / k.measureText(o.t).width, 1); k.fillStyle = o.c; k.fillText(o.t, 0, 0); }
+    else { const s = o.sy || o.s, p = new Path2D(o.d); k.scale(o.s, s); if (o.w) { k.strokeStyle = o.c; k.lineWidth = o.w / Math.sqrt(o.s * s); k.lineCap = k.lineJoin = 'round'; k.stroke(p); } else { k.fillStyle = o.c; k.fill(p); } }
+    k.restore();
+  }
+};
+// A name in its own letters. G: each letter as [line, width], and one unit is the height of a small letter. cx is the middle, foot the line that it stands on, and wide its measured width.
+const wordmark = (G, t, cx, foot, wide, c, w) => { const s = wide / [...t].reduce((a, l) => a + G[l][1], 0); let u = cx - wide / 2; return [...t].flatMap(l => { const [d, a] = G[l], o = { d, x: u, y: foot - s, s, c, w }; u += a * s; return d ? [o] : []; }); };

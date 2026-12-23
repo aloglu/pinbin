@@ -11,6 +11,19 @@
 ```
 Only `name` and `type` are needed. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
 
+## Its picture
+Pinbin makes the 3D model and the flat drawing itself, once for each kind of part, and keeps them. You cannot send a model, and Pinbin cannot store a photo that you send. Ask the person to keep the good photos for the model. A good model needs good photos of the person's own part, and the maker's drawing for the size.
+
+If the person shows you photos of a part, look at them first, before any other work. All of this must be true:
+1. The front and the back are seen straight from above. One long side and the side with the plug or the pins are seen from the height of the table.
+2. You can read each name at the pins, and the text on the chips.
+3. Nothing is blurred, cut off, too dark or hidden by a bright spot.
+4. The size is clear. A row of pins shows it, because most pins are 2.54 mm apart. If there is no such row, a plastic card of bank card size next to the part helps: it is 85.6 × 54 mm.
+
+If something is missing, tell the person immediately. Say which photo you need again, what is wrong with it, and how to take it better. Usual help: step back and use 2×, daylight without direct sun, no flash, one part in each photo. Never guess a name, a shape or a place that the photos do not show.
+
+If the part in the photos differs from the record, tell the person, and trust the names on their own part.
+
 ## fit: how it stands on the breadboard
 A project can use a part only if Pinbin knows its legs and its size. Pinbin already knows `uno`, `lcd` (text screen, 16 × 2, with four wires), `ledr`, `ledy`, `btn`, `ldr`, `buzz`, `ec11`, `npn`, `r220`, `r1000` and `r10000`. Leave `fit` out of those. For another part, use the first of these that is right:
 

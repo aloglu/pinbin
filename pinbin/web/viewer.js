@@ -67,10 +67,11 @@ function figure(p) {
   drawnFlat = p;
   const W = view.clientWidth, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b';
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
-  const mx = beside ? 104 : 60, mb = below ? 62 : 24, mt = below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
-  const x0 = (W - (beside ? 0 : 44) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pitch >= 16;
+  const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below ? 62 : 24, mt = below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
+  const x0 = (W - (!beside ? 44 : W < 500 ? 28 : 0) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pitch >= 16;
   const gap = clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), by = y0 + Math.max(0, ...pins.map(q => q.y)) * s + 26;
   const one = (q, i) => {
+    if (q.under) return [false, '']; // On the other side
     const x = x0 + q.x * s, y = y0 + q.y * s, on = i == chosen, tw = q.name.length * 8.4 + 14;
     let line, box, text, touch;
     if (below) {
@@ -115,13 +116,14 @@ function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name 
   const flat = Math.abs(out[0][0] - q[0][0]) / Math.hypot(out[0][0] - q[0][0], out[0][1] - q[0][1]) > .6, all = gap >= 16 && flat;
   return pins.map((p, i) => {
     const on = i == chosen;
-    if (!on && !all) return '';
+    if (p.under ? !on || !M3.under() : !on && !all) return ''; // A pin on the back has its name only there, and only when it is chosen, because names are printed around it
     const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, e = [q[i][0] + dx / l * 30, q[i][1] + dy / l * 30], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
     return [on, named(i, p.name, on, q[i], e, [clamp(dx < 0 ? e[0] - w : e[0], 2, W - w - 64), e[1] - h / 2, w, h])];
   }).filter(Boolean).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
 }
 
 function labels(px) {
+  if (modeOf(shown) == 'photo' || isFlat() && VIEW.face == 'top') return; // The model finished after a tap on Flat or Photo
   const pins = PINS[shown.look] || [], q = (M3.pins() || []).map(px), chosen = pinNow(), names = pins.map(p => p.name), side = isFlat() && !['top', 'bottom'].includes(VIEW.face);
   HOT = [];
   let s = '';

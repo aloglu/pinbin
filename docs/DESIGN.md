@@ -103,6 +103,26 @@ Left for later: price comparison, calculators, a full glossary and Look up pages
 - **69 parts are left.** Tools, boxes, tubes and tapes keep their photo, because a model explains nothing there. Boards from many makers need the owner's own photos from above and from below. The photos in Pinbin come from shops, and at least one shows another board: the clock is a DS1302 in its record, and the photo shows a DS3231 from Adafruit.
 - **Plan for the 69:** 24 keep their photo. 22 follow from makers’ drawings, without help from the owner. 21 boards and sensors need the owner’s photos. 2 have not arrived. Live since 23 December 2026 as `pinbin:models`. To go back, use `compose.speed.yaml`.
 
+**Exact models, 23 December 2026.** The owner called the XIAO model “terrible” and “generic”, and asked that it does not happen again, for this part or any other. The owner was right. The model was a small piece of the Kadran picture, made from the sizes in a guide, and then used as the part itself. Nobody had compared it with the owner's photos. Its USB socket opened toward the chip.
+
+- **Built again from the photos:** XIAO, battery, heat tape, slide switch and battery socket, in `engine/exact.js` (sizes, marks and flat drawings) and `engine/exact3.js` (3D). The Arduino got its small parts, their codes and names, and its back. The round screen got its pin names and holes. Kadran uses the same models, so there is one of each.
+- **One list of marks draws both pictures.** Flat and 3D take the letters, lines and pads from the same numbers, so they cannot differ.
+- **Still unknown:** the back of the round screen and of the air sensor, and the owner's own slide switch. Makers show five legs on the SK-12D07, and the solder plan uses three. The owner’s photo list asks for these.
+
+#### How a model is made
+
+The owner's rule: a model is made once and kept, so it must be good. **First effort goes to what a person touches, connects, reads or watches. Everything else that is visible is still there, accurate and well made.**
+
+1. **Judge the photos first, before any work.** Front and back from straight above, one long side, and the side with the plug or pins. Each name at a pin and the text on the chips can be read. Something gives the size. If one of these is missing, ask for that photo again at once and say what is wrong with it. The guide “part” tells every agent the same.
+2. **Take the outside size from the maker's drawing** and every place from the photo. Write the scale of the photo next to the numbers.
+3. **Never use a piece of a project picture as the model of a part.** It is the other way round: a project uses the model of the part.
+4. **Put the numbers in one place.** The flat drawing, the 3D model and the pins read them there.
+5. **Say what is not known** with `undrawn` and `m3d`. Do not draw a guess as if it were seen.
+6. **Compare every side before the commit:** `node tests/new/model-sheet.mjs LOOK sheet.png front.jpg back.jpg` puts the model from eight sides, both flat drawings and the photos in one picture. Look for: which way each socket opens, what covers a name or a hole, missing small parts, and colours. Look at it in both themes and on a phone.
+7. **Add tests** to `tests/new/exact.test.mjs`: the maker's size, each printed name next to its own pin, and nothing over a pin.
+
+The owner's photos stay outside the repository. The list of the photos that are still needed is a private file on the owner's server.
+
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
 
 ### Plain (approved, 22 December 2026)
@@ -318,6 +338,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | Reset returns to the close view of the chosen part | Reset shows everything again. A separate **Back to …** button does the old job | The owner expected a real reset, and wants to keep the old use too | Commit `b6d21e4` |
 | 2026-12-22 | Flat shows the top only | Flat shows six sides | The owner asked why the back and the sides were missing | Commit `b6d21e4` |
 | 2026-12-22 | The plan fixes the colour of each wire. Step groups are called Black, Colour and Red wires | The person sets the colour. The groups are Ground, Signal and Power wires ([rule 12](#plain-approved-22-december-2026)) | The owner used other colours, and talking about wires by colour caused a mixup | Commit `f629cb9` |
+| 2026-12-23 | A model needs exact pins, and the rest may be typical | Everything visible is accurate and well made, and is compared with photos from every side before the commit ([rule](#how-a-model-is-made)) | The owner rejected a generic XIAO. A model is made once and kept, so the work is worth it | Use the older models in commit `216de6d` |
 | 2026-12-23 | An agent’s change is either a trial in the chat or saved | It can also be a draft, which the owner sees in Pinbin and keeps or deletes | A plan is hard to judge from chat text. Approved by the owner | Remove `draft` from the `change` tool, and the **Drafts** group |
 
 ## MCP-first workflow (approved)

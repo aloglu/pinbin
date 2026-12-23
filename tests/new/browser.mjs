@@ -12,7 +12,7 @@ const COVER = process.env.PINBIN_COVERAGE_DIR ? ['-m', 'coverage', 'run'] : [];
 const free = () => new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function server(t, ...what) {
+export async function server(t, ...what) {
   const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-page-')), port = await free(), url = `http://127.0.0.1:${port}`;
   execFileSync(PY, ['-m', 'tests.new.sample', dir, ...what], { cwd: ROOT });
   const c = spawn(PY, [...COVER, '-m', 'uvicorn', 'pinbin.server:create_app', '--factory', '--host', '127.0.0.1', '--port', port], { cwd: ROOT, env: { ...process.env, PINBIN_OPEN: '1', PINBIN_DATA: dir }, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -27,7 +27,7 @@ const { launchBrowser, applyProfile, saveCoverage, PROFILES } = await import('..
 const { auditPage } = await import('../ui_audit.mjs');
 
 const J = JSON.stringify;
-async function open(url, profile, models) {
+export async function open(url, profile, models) {
   const c = await launchBrowser(['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), errors = [];
   c.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
   c.on('Runtime.consoleAPICalled', p => p.type == 'error' && errors.push(p.args.map(a => a.value ?? a.description).join(' ')));
@@ -580,6 +580,38 @@ export const family = size => async t => {
 
   await t.test('the pins of the distance sensor explain themselves', async () => {
     await p.go('part-finder'); await p.tap('#rows .tabs button', 'Pins'); await p.tap('#rows [data-k=pin]', 'Echo\nAnswer'); assert.match(await p.text('#read'), /Echo: answer[^]*3\.3 V/);
+  });
+  quiet(p);
+};
+
+export const exact = size => async t => { // The parts that are copied from photos
+  const p = await open(await server(t, 'projects'), PROFILE[size], true);
+  t.after(async () => { await saveCoverage(p); await p.close(); });
+  await p.go('part-xiao'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
+  const ray = (from, to) => `new THREE.Raycaster(new THREE.Vector3(${from}), new THREE.Vector3(${to}).normalize())`, hits = (id, l) => p.evaluate(`const m = M3.make('${id}').g; m.updateMatrixWorld(true); return [${l}].map(r => { const h = r.intersectObject(m, true)[0]; return h ? [h.point.x, h.point.y, h.point.z].map(v => +v.toFixed(2)) : null; })`);
+
+  await t.test('the USB socket opens away from the board, and each pin has an open hole', async () => {
+    const [mouth, behind] = await hits('xiao', [ray('8.9, 2.75, -20', '0, 0, 1'), ray('8.9, 2.6, 40', '0, 0, -1')].join()); assert.ok(mouth[2] > 4, `the opening ends at ${mouth[2]}`); assert.ok(behind[2] > 7, 'its back is closed');
+    const holes = await p.evaluate(`const m = M3.make('xiao').g; m.updateMatrixWorld(true); return PINS.xiao.filter(q => !q.under).filter(q => ${ray('q.x, 30, q.y', '0, -1, 0')}.intersectObject(m, true).some(h => h.point.y > .05)).map(q => q.name)`); assert.deepEqual(holes, []);
+  });
+
+  await t.test('the flat drawing and the model have the same size', async () => {
+    const l = await p.evaluate(`return ['xiao', 'uno', 'lipo', 'tape', 'slide', 'jst'].map(k => { const m = M3.make(k); m.g.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(m.g).getSize(new THREE.Vector3()); return [k, s.x, s.z, s.y, ART[k][0], ART[k][1]]; })`);
+    for (const [k, x, z, y, w, h] of l) { if (k == 'jst') continue; const [a, b] = k == 'tape' ? [x, y] : [x, z]; assert.ok(Math.abs(a - w) < 2.1 && Math.abs(b - h) < 2.2, `${k}: ${[a, b].map(v => v.toFixed(1))} and ${w}, ${h}`); }
+  });
+
+  await t.test('a name from the back shows only there', async () => {
+    const names = () => p.evaluate(`return [...document.querySelectorAll('#over text')].map(e => e.textContent)`); assert.ok(!(await names()).includes('BAT+')); await p.evaluate(`setMode('flat'); setSide('bottom'); pick('pin', 15)`); await p.is(`[...document.querySelectorAll('#over text')].some(e => e.textContent == 'BAT+')`, 'the name');
+    await p.evaluate(`setSide('top')`); await wait(200); assert.ok(!(await names()).includes('BAT+')); assert.deepEqual(await names(), []); // The names of the model do not stay on the flat drawing
+    if (size == 'phone') { const [a, b] = await p.evaluate(`const t = [...document.querySelectorAll('#flat .pin .bx')].map(e => e.getBoundingClientRect().right); return [Math.max(...t), document.querySelector('#tool').getBoundingClientRect().left]`); assert.ok(a <= b, `a name ends at ${a}, and the buttons start at ${b}`); }
+  });
+
+  await t.test('each model opens in few pieces, and all of it is inside', async () => {
+    for (const k of ['xiao', 'uno', 'lipo', 'slide', 'jst', 'tape', 'round']) {
+      const r = await p.evaluate(`setMode('3d'); showPart({ id: 'x', name: 'x', look: '${k}', ...SHAPES['${k}'] }, true); await new Promise(r => { const f = () => M3.has('${k}') && M3.cur.ready && !view.classList.contains('soon') ? r() : setTimeout(f, 20); f(); }); M3.render(); let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; });
+        const q = M3.cur.pts.map(v => { const a = v.clone().project(M3.camera); return [Math.abs(a.x), Math.abs(a.y)]; }); return [n, Math.max(...q.flat())]`);
+      assert.ok(r[0] < 60, `${k}: ${r[0]} pieces`); assert.ok(r[1] <= 1.001 && r[1] > .3, `${k}: ${r[1]}`);
+    }
   });
   quiet(p);
 };

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from pinbin.engine import Engine, Trouble
 from pinbin.kinds import EXAMPLES
-from pinbin.mcp import TOOLS, TOPICS
+from pinbin.mcp import INSTRUCTIONS, TOOLS, TOPICS
 from pinbin.server import create_app
 from pinbin.store import Store
 from tests.new.sample import fill
@@ -94,6 +94,9 @@ def test_the_guides(web):
     for t in TOPICS:
         text = good(web, "guide", topic=t)
         assert text.startswith("# ") and "{TYPES}" not in text and "{EXAMPLE}" not in text and "{STATES}" not in text
+    text = good(web, "guide", topic="part")  # The person must hear early that a photo is not good enough
+    assert "look at them first, before any other work" in text and "Say which photo you need again" in text and "Never guess" in text and "85.6 × 54 mm" in text
+    assert "ask for that photo again" in INSTRUCTIONS
     text = good(web, "guide", topic="project")
     example = json.loads(text.split("```json\n")[1].split("```")[0])
     assert example == {k: v for k, v in EXAMPLES["night"].items() if k != "plan"}

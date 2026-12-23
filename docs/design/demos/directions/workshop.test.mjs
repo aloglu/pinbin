@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const T3 = {}; new Function('exports', 'module', 'console', r(new URL('../../../../pinbin/web/engine/three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
+globalThis.Path2D = class {}; // Only a browser draws marks
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
 const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {RAILS,LINES,ROWY,make,withHello,glowsOf,taken,takenSay,holders,needsOf,DESK,FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,kleg,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, MADE = Object.values(PLAN).filter(p => p.made), V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
@@ -176,7 +177,7 @@ test('a red ground wire or a black power wire is a warning, never a Stop', () =>
     own(k, Object.fromEntries([...g, ...p].map(w => [w.id, 'Yellow'])), () => assert.equal(pr.checks().length, n)); }
 });
 test('texts name a wire by its job and its ends, not by a colour that the person can change', () => {
-  const C = /\b(black|red|blue|green|yellow|white|orange|brown|purple|grey|coloured|colour) (wires?|cables?)\b/i, real = /Solder the plug to the XIAO|Measure the battery plug/, hue = /both do nothing/; // The battery plug really has a red and a black wire
+  const C = /\b(black|red|blue|green|yellow|white|orange|brown|purple|grey|coloured|colour) (wires?|cables?)\b/i, real = /^xiao BAT|Solder the plug to the XIAO|Measure the battery plug/, hue = /both do nothing/; // The battery really has a red and a black wire
   for (const [id, t] of texts()) if (!real.test(id) && !hue.test(id + t)) assert.ok(!C.test(t) || /The knob and the button both/.test(id) || /pull the \w+ wire out of A0/.test(t), `${id}: ${t}`);
   for (const [n, w] of Object.entries(b.WORD)) assert.ok(!C.test(w[1]), n);
 });

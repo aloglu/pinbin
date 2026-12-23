@@ -25,6 +25,6 @@ Only the person knows what is on the desk. Use `count` when they counted, and `a
 ## What Pinbin cannot do yet
 - It plans projects only for an **Arduino Uno on one half-size breadboard**, with power from USB. No battery, no solder, no motor from the pins of the Arduino, and no other main board.
 - It does not run or compile a program. If you can compile it yourself, do so. If you cannot, tell the person that nobody has tried it yet.
-- It takes no photos from you.
+- It takes no photos from you. But look at each photo that the person shows you, and say immediately if a better one is needed. The guide “part” says what a good photo shows.
 
 If the person wants one of these, say so. Do not bend the data to get around it.
