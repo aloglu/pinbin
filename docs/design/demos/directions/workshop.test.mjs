@@ -48,7 +48,7 @@ test('placing a part: the picture lifts it and shows every hole that the text na
   if (pr == KADRAN) { const P = S.filter(s => s.path); assert.ok(P.length >= 9); for (const s of P) { const { from, to, dc, dr, say } = s.path; assert.deepEqual([from[0] + dc, from[1] + dr], to); assert.ok(s.b.includes(say), s.t); assert.ok(s.pts.some(k => String(KH[k]) == String(to)), s.t); for (const [n, w] of [[dr, dr < 0 ? 'up' : 'down'], [dc, dc < 0 ? 'left' : 'right']]) if (n) assert.match(say, new RegExp(`\\b${Math.abs(n)} holes? ${w}`)); } }
 }));
 
-// The connections that the owner’s Kadran V2 guide asks for. Seeed’s XIAO page gives the pin names. No program uses the pins for the turning and the sensor yet, so the planner may choose among four.
+// The connections that the owner’s Kadran V2 guide asks for. Seeed’s XIAO page gives the pin names. The Kadran program (branch knob-and-air, kadran.ino) sets the pins for the turning and the sensor.
 const from = k => b.kwires().find(w => w.b == k).a;
 const NETS = v => ({
   ground: ['GND', 'sGND', 'cAdcB', 'r2b', 'cDecN', 'cElN', 'cEnvN', 'eGND', 'encG', 'encSG'], batMinus: ['jstN', 'xM'], batPlus: ['jstP', 'sw2'], switched: ['sw3', 'xP', 'r1a'], half: ['r1b', 'r2a', 'cAdcA', 'D5'],
@@ -56,7 +56,7 @@ const NETS = v => ({
 });
 for (const v of V) test(`kadran ${v}: connections match the guide`, () => {
   const W = b.kwires(v), n = union(W.map(w => [w.a, w.b])), N = NETS(v), ids = Object.values(N).map(l => n(...l)); assert.equal(new Set(ids).size, ids.length, 'two groups touch');
-  assert.deepEqual(['encA', 'encB', 'eSCL', 'eSDA'].map(from).sort(), ['D2', 'D6', 'D7', 'D9']); assert.ok(!['encA', 'encB'].map(from).includes('D6'), 'the XIAO writes on D6 when it starts');
+  assert.deepEqual(['encA', 'encB', 'eSCL', 'eSDA'].map(from), ['D7', 'D9', 'D6', 'D2'], 'the pins in the program'); // The XIAO writes on D6 when it starts, so no knob leg goes there
   const used = new Set(Object.values(N).flat()); for (const w of W) for (const k of [w.a, w.b]) assert.ok(used.has(k), k); assert.equal(W.length, Object.values(N).reduce((a, l) => a + l.length - 1, 0), 'no wire too many'); if (v == 'd0') assert.ok(!used.has('D0')); assert.ok(!used.has('5V'));
 });
 for (const v of V) test(`kadran ${v}: solder points stay free and never get a third wire`, () => {
@@ -95,6 +95,7 @@ test('steps: safe order, unique names, nothing forgotten', () => each((pr, v) =>
   if (pr == KADRAN) { const bat = first(s => s.t == 'Plug in the battery'); assert.ok(last(s => s.wire) < bat && usb < bat && first(s => s.t == 'Measure the battery plug') < bat && first(s => s.t == 'Tape under the battery') < bat); assert.match(S[bat].b, /switch is OFF.*USB is out/); assert.ok(S.slice(usb, bat).some(s => /^Unplug USB/.test(s.t))); }
   else if (pr.data.stages.length > 1) { const off = S.findIndex((s, i) => i > usb && /^Unplug/.test(s.t)); assert.ok(off < S.findLastIndex(id('g')) && S.slice(off).findIndex(id('g')) < S.slice(off).findIndex(id('s')) && S.slice(off).findIndex(id('s')) < S.slice(off).findIndex(id('p'))); assert.ok(S.slice(off).findIndex(id('p')) < S.slice(off).findIndex(s => /^Beep test/.test(s.t)) && S.slice(off).findIndex(s => /^Beep test/.test(s.t)) < S.slice(off).findIndex(s => /^(Plug in|Connect the USB)/.test(s.t))); }
 }));
+test('kadran: the new program goes in before the USB test, and the knob and the sensor get a test before the battery', () => { for (const v of V) as(v, () => { const T = steps(KADRAN).map(s => s.t), at = t => { const i = T.indexOf(t); assert.ok(i >= 0, t); return i; }, order = ['Put the new program on the XIAO', 'Solder the plug to the XIAO', 'Connect the USB cable', 'Try the knob', 'Try the air sensor', 'Unplug USB and take the screen out', 'Plug in the battery'].map(at); assert.deepEqual(order, [...order].sort((a, c) => a - c)); }); });
 test('the D0 variant tells the person to change the program before power', () => as('d0', () => { const S = steps(KADRAN), i = S.findIndex(s => /lcd\(D3,D1,-1\)/.test(s.b)); assert.ok(i > 0 && i < S.findIndex(s => /^Connect the USB/.test(s.t))); assert.ok(!as('v2', () => steps(KADRAN)).some(s => /-1\)/.test(s.b))); }));
 test('records, links and sources exist', () => each((pr, v) => {
   const ids = new Set(b.M3.make(pr.made ? pr.id : 'kadran-' + v).it.map(o => o.userData.id)), word = t => { for (const w of String(t).matchAll(/\[\[([^\]|]+)/g)) assert.ok(b.WORDS[w[1][0].toUpperCase() + w[1].slice(1)], w[1]); };
@@ -135,7 +136,7 @@ test('every test says what each result means', () => each((pr, v) => {
   for (const s of steps(pr)) {
     if (/\bmeter\b|beep test/i.test(s.b) || /^Test |beep test/i.test(s.t)) assert.ok(s.res, `${v} ${s.t}: no results`); if (!s.res) continue; const n = s.res.map(x => x[0]), t = v + ' ' + s.t;
     assert.ok(n.length > 2 && n.length < 5 && new Set(n).size == n.length, t); for (const [a, k, x] of s.res) { assert.ok(['ok', 'stop', ''].includes(k), t); assert.ok(a.length <= 17 && x.length <= 62, `${t}: ${a} ${x.length}`); } assert.ok(s.res.some(x => x[1] == 'ok'), t + ': no good result'); assert.ok(s.res.some(x => x[1] != 'ok'), t); assert.ok(s.b.length <= 215, `${t}: ${s.b.length}`);
-    if (!s.ohms && !/DC volts|USB|^It must say Set|^Hold your hand/.test(s.b + s.t)) { assert.ok(n.includes('No beep') && n.includes('Keeps beeping'), t); assert.ok(!n.includes('One short beep') || n[1] == 'One short beep', t); }
+    if (!s.ohms && !/DC volts|USB|^It must say Set|^Hold your hand|Try the /.test(s.b + s.t)) { assert.ok(n.includes('No beep') && n.includes('Keeps beeping'), t); assert.ok(!n.includes('One short beep') || n[1] == 'One short beep', t); }
   }
   for (const s of steps(pr).filter(s => s.res && /from \+ to|^Beep test again|^(3\.3|5).V and ground|^Battery plus/.test(s.t))) { const k = Object.fromEntries(s.res.map(x => [x[0], x[1]])); assert.deepEqual([k['No beep'], k['Keeps beeping'], k['On and off']], ['ok', 'stop', 'stop'], s.t); }
 }));

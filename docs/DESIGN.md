@@ -123,7 +123,14 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 
 Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its button before soldering.
 
-The plan says that Kadran's saved program does not know the knob or the air sensor yet, and that nobody has checked the plan again with the makers' pages.
+**Pins compared with the makers' pages, 23 December 2026.** All of them match the plan. Sources: Seeed's Arduino pin file and wiki page for the XIAO, the Robolink page of the screen, the AHT20 manual V1.1 and the BMP280 datasheet 1.26. The sensor chips take 3.3 V (AHT20: 2.0 to 5.5 V, BMP280: 1.71 to 3.6 V). Still open, because only the owner's own copy can show it: the plug side of the battery, the pin order of the sensor board, the charging current, the current of the screen, and the rest positions of the blue knob.
+
+**Kadran's program knows the knob and the air sensor.** It is on the local branch `knob-and-air` of the owner's electronics repository (commit `454e56d`, not pushed). A turn changes the face or moves through SETUP. A press works like the old button. A new face, Air, shows the time, temperature, humidity and pressure. Without the new parts, the clock works as before. It compiles for the XIAO with both screen lines, and its tests pass. Nobody has tried it on a real board. Two things to remember:
+
+- The screen program normally takes pin D9. The sketch now starts the bus without it. Do not remove that line.
+- The pins of the knob and the sensor are now fixed in `kadran.board.json`. A new plan must keep them, or the program must change too.
+
+**The board stays 5 × 7 cm.** The owner asked for 4 × 6 cm and then followed the advice against it. On 4 × 6, the battery lies against the solder side, the XIAO is soldered in, and there is no room for a mistake. A small version can come after the 5 × 7 works. It needs a hard plastic sheet over the solder and posts of about 12 mm.
 
 **New in the design, for the owner to judge**
 
@@ -214,6 +221,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | Kadran's guide mixes black, signal and red wires | Black, then signals, then red | It follows Pinbin's safety order, and every solder point stays free | Use the order in the Kadran guide |
 | 2026-12-23 | Kadran’s wires come straight from the owner’s guide | The solder planner chooses their ways, the places of the small parts, and the pins for turning the knob and for the air sensor | 57 crossings became 10, and no wire covers a solder point | Commit `6d0657b` has the wires of the guide |
 | 2026-12-23 | Next step after the breadboard planner: Kadran’s solder board | First one foundation for every project, proven with a project that nobody prepared by hand | The timer’s list, texts and scene were made for one project | Commit `ccfb5fd` has the hand-written timer |
+| 2026-12-23 | Kadran on a 4 × 6 cm board, as the owner asked | It stays on 5 × 7 cm | The battery would lie against the solder side. The owner agreed | Plan a 4 × 6 board after the 5 × 7 works |
 | 2026-12-22 | Knob timer uses a 10 kΩ knob and a separate button | The EC11 turning knob with its own button | The owner meant the EC11, and it is one part less | Commit `cff1f15` |
 | 2026-12-22 | The EC11 knob's own button starts the timer | A separate 12 mm push button starts it | The black knob gave no click and no beep. The blue ones with a button have not arrived | Move the two button wires to a4 and a6, with a blue knob |
 | 2026-12-22 | The view stays still when the step changes. A corner button zooms to the selection | The view goes to the step by itself, unless the person moved it. **Reset** goes back | The holes were too small to see. The owner asked for a reset although the corner button was there, so its icon was not clear. This is an exception to “keep the current view in place”, for the owner to judge | Commit `cff1f15` |

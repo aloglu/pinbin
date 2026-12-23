@@ -24,8 +24,8 @@
     "3V3": { "job": "p", "pins": ["3V3"], "pads": ["VCC", "cDecP", "cElP", "cEnvP", "eVIN"] },
     "HALF": { "job": "s", "pins": ["D5"], "pads": ["r1b", "r2a", "cAdcA"] },
     "SDA": { "job": "s", "pins": ["D10"], "pads": ["SDA"] }, "SCL": { "job": "s", "pins": ["D8"], "pads": ["SCL"] }, "DC": { "job": "s", "pins": ["D1"], "pads": ["DC"] }, "CS": { "job": "s", "pins": ["D3"], "pads": ["CS"] }, "RST": { "job": "s", "pins": ["D0"], "pads": ["RST"] },
-    "KNOB_SW": { "job": "s", "pins": ["D4"], "pads": ["encSW"] }, "KNOB_CLK": { "job": "s", "pins": ["D2", "D7", "D9"], "pads": ["encA"] }, "KNOB_DT": { "job": "s", "pins": ["D2", "D7", "D9"], "pads": ["encB"] },
-    "AIR_SCL": { "job": "s", "pins": ["D6", "D7", "D9", "D2"], "pads": ["eSCL"] }, "AIR_SDA": { "job": "s", "pins": ["D7", "D9", "D2"], "pads": ["eSDA"] }
+    "KNOB_SW": { "job": "s", "pins": ["D4"], "pads": ["encSW"] }, "KNOB_CLK": { "job": "s", "pins": ["D7"], "pads": ["encA"] }, "KNOB_DT": { "job": "s", "pins": ["D9"], "pads": ["encB"] },
+    "AIR_SCL": { "job": "s", "pins": ["D6"], "pads": ["eSCL"] }, "AIR_SDA": { "job": "s", "pins": ["D2"], "pads": ["eSDA"] }
   },
   "together": [["cDecP", "VCC"], ["cDecN", "sGND"], ["cEnvP", "eVIN"], ["cEnvN", "eGND"]],
   "variants": { "v2": {}, "d0": { "without": "RST", "join": ["3V3", "RST"] } }

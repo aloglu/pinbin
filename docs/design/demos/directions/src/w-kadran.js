@@ -114,12 +114,14 @@ const KADRAN = {
         ...(kv() == D0 ? [beep('Restart pin of the screen', 'RST', 'VCC', '', [['No beep', '', 'The wire between them is missing or loose.'], ['Keeps beeping', 'ok', 'One wire joins them. Both points then have 3.3 V.'], ['On and off', '', 'The wire is loose. Solder it again.']])] : []),
       ]],
       ['First try, without the battery', [
+        act('Put the new program on the XIAO', `Connect only the XIAO to the computer. Ask your agent to load the Kadran program that knows the knob and the air sensor.${kv() == D0 ? ' First change lcd(D3,D1,D0) to lcd(D3,D1,-1).' : ''} Then take USB out.`, ['xiao'], { under: false, ...(kv() == D0 && { src: 'gc' }) }),
         act('Solder the plug to the XIAO', 'Take a plug with two wires and cut them to about 5 cm. On the back of the XIAO, solder red to BAT+ and black to BAT−. No solder may join the two pads.', ['xiao']),
         act('Put the XIAO in', 'Push its white plug into the second socket. Then push the XIAO into its two rows. The USB side points to the right.', ['xiao'], { pts: ['D6', 'D0', 'D7', '5V'], lift: ['xiao'], dip: 7.4, under: false }),
         act('Put the screen in', 'RST is on the left and VCC is on the right.', ['screen'], { pts: ['RST', 'VCC'], lift: ['screen'], dip: 7.4, under: false }),
         act('Put the cap on the knob', 'Push the black cap onto the knob and close its small side screw.', ['cap', 'enc'], { lift: ['cap'], under: false }),
-        ...(kv() == D0 ? [act('Change one line of the program', 'The program still uses D0 for the screen. Change lcd(D3,D1,D0) to lcd(D3,D1,-1). The screen then gets its restart as a message. Nobody has tried this on your screen yet.', ['xiao', 'screen'], { src: 'gc' })] : []),
         act('Connect the USB cable', 'The battery is still away, and the switch is OFF. Look at the screen.', ['xiao', 'screen'], { res: [['Heat or a smell', 'stop', OFF], ['The clock starts', 'ok', 'Go on.'], ['It stays dark', 'stop', 'Unplug. Check the wires of the screen.']] }),
+        act('Try the knob', 'Turn the knob one click to the right. Then press it once.', ['enc', ...kid('encA', 'encB', 'encSW')], { under: false, res: [['Next picture', 'ok', 'It must change with the turn and with the press.'], ['It goes back', '', 'Left and right are swapped. Tell your agent.'], ['Nothing', 'stop', 'Unplug. Check the wires of the knob.']] }),
+        act('Try the air sensor', 'Turn the knob one click to the left from Terminal, the first picture. The last picture, Air, shows the air in your room.', ['aht', ...kid('eSCL', 'eSDA')], { under: false, res: [['Three numbers', 'ok', 'The sensor works. The heat of the parts can add a little.'], ['Some lines', '', 'One of its two chips does not answer. Tell your agent.'], ['Only lines', 'stop', 'Unplug. Read the letters at the sensor pins again.']] }),
         act('Unplug USB and take the screen out', 'The battery goes under the screen. Lift the screen straight up.', ['sockS'], { off: ['screen'] }),
       ]],
       ['Add the battery last', [
@@ -133,15 +135,14 @@ const KADRAN = {
       ]],
     ];
   },
-  checks: () => { const W = KADRAN.wires(), J = kjudge(W), to = k => W.find(w => w.b == k)?.a, shy = W.find(w => w.a == 'D9' && /^enc/.test(w.b)); return colourChecks(KADRAN, [
+  checks: () => { const W = KADRAN.wires(), J = kjudge(W), to = k => W.find(w => w.b == k)?.a; return colourChecks(KADRAN, [
     ...kstops(W),
     ['check', 'The battery plug can be the wrong way around', 'Sellers do not agree on which side is plus. The wrong way around breaks the XIAO and can start a fire. Measure the plug before you push it in.', ['jstB', 'bat'], 'kad'],
     ['check', 'The sensor can have another pin order', 'This plan needs VIN, GND, SCL, SDA. Some makers use SCL, GND, SDA, VIN. Read the letters on yours before you solder it.', ['aht', ...kid('eVIN', 'eGND', 'eSCL', 'eSDA')], 'kad'],
     ['check', 'Only one of your two battery types fits', 'This plan is for the short one, PX612537. The longer one, PX502251, does not fit under the screen.', ['bat', 'screen'], 'kad'],
     ...(kv() == D0 ? [['check', 'The program must change first', 'The program still uses pin D0 for the screen. Change one line, as the steps say. Nobody has tried this on your screen.', ['p_RST', 'screen'], 'gc']] : []),
-    ...(shy ? [['check', 'The knob shares a pin with the screen program', 'Pin D9 belongs to the screen program at first. Your program must start the screen, and then the knob.', [shy.id, 'enc'], 'kad']] : []),
-    ['check', 'The program does not know the knob yet', `Your saved program knows one button, but not the turning knob or the air sensor. The next program must use the pins of this plan. Knob: CLK on ${to('encA')}, DT on ${to('encB')}. Sensor: SCL on ${to('eSCL')}, SDA on ${to('eSDA')}. Some of them differ from your guide.`, ['enc', 'aht', ...kid('encA', 'encB', 'eSCL', 'eSDA')], 'kad'],
-    ['check', 'Nobody has checked this plan again', 'The connections come from your own guide, and Pinbin planned the ways of the wires. Before you solder, your agent must compare each wire with the makers’ pages.', null, 'kad'],
+    ['check', 'Kadran needs its new program', `Your saved program knows one button only. The new one also reads the knob on ${to('encA')} and ${to('encB')}, and the air sensor on ${to('eSCL')} and ${to('eSDA')}. An agent wrote it, and nobody has tried it on a real board. Some pins differ from your guide.`, ['xiao', 'enc', 'aht', ...kid('encA', 'encB', 'eSCL', 'eSDA')], 'xiao'],
+    ['none', 'The pins match the makers’ pages', 'On 23 December 2026, an agent compared the pins and the voltage of the XIAO, the screen and the sensor chips with their pages. Your own boards can still differ, so read the letters on them.', ['xiao', 'screen', 'aht'], 'xiao'],
     ['check', 'Kadran needs a blue knob', 'You press this knob to choose something. Your black one probably has no button. Wait for the blue ones, and test the button of one before you solder it.', ['enc', ...kid('encSW')], 'desk knob'],
     ['check', 'The knob legs moved one row', 'Your guide puts the two rows of the knob 5 holes apart. A maker’s drawing says 14.5 mm, and that is closer to 6 holes. So this plan uses 6. Hold your knob against the board before you solder it.', ['enc'], 'ec11'],
     ...(J.bad.length ? [] : [
