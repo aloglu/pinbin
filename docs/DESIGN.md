@@ -72,6 +72,7 @@ This file holds the current direction and the reference material behind it. [Cur
 - **One project, one draft.** A new version takes the place of the old one and keeps the layout if it is still right.
 - **Keep saves exactly what the person saw,** as one change. Pinbin refuses if the draft or a field changed in the meantime, or if the project on the desk has another layout. Undo gives the draft back, and it can be kept again.
 - **Only Pinbin writes a draft record.** It holds the agent’s own actions, and `keep` runs them. The rules are in [work.py](../pinbin/work.py).
+- **Going back:** the image `pinbin:stage3` cannot read a draft. Delete all drafts first, then use `compose.stage3.yaml`.
 
 Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts, “use another part instead”. The old records stay unchanged on the server.
 
