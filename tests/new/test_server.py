@@ -52,12 +52,10 @@ def test_the_page_starts_with_the_workshop_in_it(web):
     send(web, LAMP)
     r = web.get("/workshop.js")
     assert r.text.startswith("const WORKSHOP = ") and r.headers["cache-control"] == "no-store"
-    first, second, third = r.text.split("\n")
+    first, second = r.text.split("\n")
     d = json.loads(first[len("const WORKSHOP = "):-1])
     solder = json.loads(second[len("const SOLDERED = "):-1])
     assert solder["kadran"]["need"] and solder["kadran"]["plan"]
-    plans = json.loads(third[len("const PLANS = "):-1])
-    assert set(plans) == {"night", "timer"} and all(p["data"] and p["plan"] and "void setup()" in p["code"] for p in plans.values())
     assert d["build"] == [] and d["part"][0]["name"] == LAMP["data"]["name"] and "Sensors" in d["types"]
     page = web.get("/")
     assert page.status_code == 200 and "script-src 'self'" in page.headers["content-security-policy"] and "/workshop.js" in page.text
@@ -102,4 +100,5 @@ def test_only_with_a_good_proof(tmp_path, monkeypatch):
             for path in ("/", "/workshop.js", "/api/workshop", "/photos/a.webp", "/web/index.html"):
                 assert c.get(path, headers=h).status_code == 401
             assert send(c, LAMP, headers=h).status_code == 401
+            assert c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers=h).status_code == 401
         assert send(c, LAMP, headers={**proof(), "origin": "https://bad.example"}).status_code == 403

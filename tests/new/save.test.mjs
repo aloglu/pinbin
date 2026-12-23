@@ -15,7 +15,7 @@ function page(answers) { // answers: for each request, a status with a body, or 
     { fetch, toast: (msg, act, word) => said.push({ msg, act, word }), paint: () => painted.push(1), setTimeout: f => setTimeout(f, 0) });
   return { js, sent, said, painted };
 }
-const now = (version, owned) => ({ version, part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned }], buy: [], build: [] });
+const now = (version, owned) => ({ version, part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned }], buy: [], project: [], build: [] });
 const ok = (n, owned, again = false) => [200, { change: n, again, workshop: now(n, owned) }];
 const add = `change('Counted', () => [{ do: 'add', id: 'led', more: 1 }], 'LED: 3 owned.')`;
 

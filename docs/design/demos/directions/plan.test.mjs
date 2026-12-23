@@ -2,7 +2,7 @@
 import { readFileSync as r, existsSync } from 'node:fs'; import { code, project, PAGE, read } from './load.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-globalThis.ST = { v: {}, side: 0 }; const codeOf = code([...PAGE.slice(0, PAGE.indexOf('kadran.js')), 'w-plan.js']), { PLAN, planner, clashes, needOf, make, electric, legsAt } = new Function('document', 'window', codeOf + ';return {PLAN,planner,clashes,needOf,make,electric,legsAt}')({ addEventListener() {} }, {}), TIMER = PLAN.timer;
+globalThis.ST = { v: {}, side: 0 }; const codeOf = code([...PAGE.slice(0, PAGE.indexOf('kadran.js')), 'plan.js']), { PLAN, planner, clashes, needOf, make, electric, legsAt } = new Function('document', 'window', codeOf + ';return {PLAN,planner,clashes,needOf,make,electric,legsAt}')({ addEventListener() {} }, {}), TIMER = PLAN.timer;
 const NET = { g1: 'GND', g2: 'GND', g3: 'GND', g4: 'GND', g5: 'GND', g6: 'GND', s1: 'SDA', s2: 'SCL', s3: 'KNOB_1', s4: 'KNOB_2', s7: 'BUTTON', s5: 'LIGHT', s6: 'BUZZER', p1: '5V', p3: '5V', p4: '5V' };
 const need = TIMER.need, P = planner(need), built = () => ({ place: structuredClone(TIMER.plan.place), wires: TIMER.wires().map(w => ({ slot: w.id, net: NET[w.id], a: w.a, b: w.b, k: w.k, st: +/g6|s6|p4/.test(w.id) })) });
 const wire = (id, o) => { const L = built(); Object.assign(L.wires.find(w => w.slot == id), o); return P.judge(L); }, part = (id, o) => { const L = built(); Object.assign(L.place[id], o); return P.judge(L); }, kinds = J => J.bad.map(b => b[0]);
@@ -40,7 +40,7 @@ test('the saved plan is right', { skip: !existsSync(file) }, () => {
 const copy = structuredClone, night = project('night'), timer = project('timer'), stops = pr => pr.checks().filter(c => c[0] == 'stop').map(c => c[1]), flat = pr => pr.steps().flatMap(g => g[1]);
 const broken = (p, f) => { const q = { data: copy(p.data), plan: copy(p.plan), code: p.code }; f(q); return make(q.data, q.plan, q.code); };
 test('the general files name no project and hold no place of one', () => {
-  for (const f of ['fit.js', 'make.js', 'flat.js', 'w-plan.js', 'route.js', 'boards.js', 'parts3.js']) { const t = read(f); assert.doesNotMatch(t, /TIMER|KADRAN\b|PLAN\.\w+|[Kk]nob timer|[Nn]ight light|'timer'|'night'|KNOB_1|SENSOR\b/, f); }
+  for (const f of ['fit.js', 'make.js', 'flat.js', 'plan.js', 'route.js', 'boards.js', 'parts3.js']) { const t = read(f); assert.doesNotMatch(t, /TIMER|KADRAN\b|PLAN\.\w+|[Kk]nob timer|[Nn]ight light|'timer'|'night'|KNOB_1|SENSOR\b/, f); }
   const page = r(new URL('./src/workshop.html', import.meta.url), 'utf8'); assert.doesNotMatch(page, /id == 'timer'|id != 'timer'|id == 'night'/);
 });
 test('the projects that work have no Stop', () => { for (const p of Object.values(PLAN)) { assert.deepEqual(stops(p), [], p.id); assert.ok(p.checks().some(c => c[1] == 'Plus and minus do not touch')); } });

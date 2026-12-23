@@ -15,7 +15,8 @@ COLOURS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown"
 
 
 def plans(folder=Path(__file__).parent / "projects"):
-    """The projects that come with Pinbin. Each one is data only: what it needs, a layout, and a program."""
+    """The projects in Pinbin's own files. Two are examples of a project record, for a new workshop, the tests and the agent.
+    The other kind is a board for solder. Its steps still need code, so it stays a file."""
     def read(name):
         f = folder / name
         return json.loads(f.read_text("utf-8")) if f.is_file() else None
@@ -24,15 +25,15 @@ def plans(folder=Path(__file__).parent / "projects"):
         id, _, rest = f.name.partition(".")
         if rest == "json":
             data = read(f.name)
-            made[id] = {"data": data, "plan": read(f"{id}.desk.json") or read(f"{id}.plan.json"),  # A layout from the desk wins over a planned one
-                        "code": (folder / data["program"] / f"{data['program']}.ino").read_text("utf-8")}
+            made[id] = {k: v for k, v in data.items() if k not in ("id", "state", "done", "program")} | {
+                "plan": read(f"{id}.desk.json") or read(f"{id}.plan.json"),  # A layout from the desk wins over a planned one
+                "code": (folder / data["program"] / f"{data['program']}.ino").read_text("utf-8").strip()}
         elif rest == "board.json":
             solder[id] = {"need": read(f.name), "plan": read(f"{id}.plan.json")}
     return made, solder
 
 
-MADE, SOLDERED = plans()
-PROJECTS = (*MADE, *SOLDERED)
+EXAMPLES, SOLDERED = plans()
 
 
 class Invalid(ValueError):
@@ -119,6 +120,31 @@ def _fields(data, fields):
     return out
 
 
+def _tree(most):
+    """Data with parts inside it. The engine checks what it means. This rule only keeps it small and plain."""
+    def plain(v, deep):
+        if isinstance(v, dict):
+            return deep and all(isinstance(k, str) and len(k) <= 40 and k != "__proto__" for k in v) and all(plain(x, deep - 1) for x in v.values())
+        if isinstance(v, list):
+            return deep and all(plain(x, deep - 1) for x in v)
+        return v is None or type(v) in (str, int, bool) or type(v) is float and abs(v) < 1e9
+
+    def rule(v):
+        if not isinstance(v, (dict, list)) or not plain(v, 8):
+            raise Invalid("must be plain data: names, lists, text and numbers")
+        if len(json.dumps(v)) > most:
+            raise Invalid(f"is too long: at most {most} characters")
+        return v
+    return rule
+
+
+def _with(v):
+    v = _tree(12000)(v)
+    if not isinstance(v, dict) or not all(isinstance(o, dict) and isinstance(o.get("part"), str) for o in v.values()):
+        raise Invalid('must name each thing with its part, for example {"led": {"part": "ledr", "legs": {…}}}')
+    return v
+
+
 def _marks(v):
     """The steps that are done, each by its title in small letters."""
     if not isinstance(v, list) or len(v) > 300 or not all(isinstance(s, str) and re.fullmatch(r"[a-z0-9-]{1,80}", s) for s in v):
@@ -152,6 +178,7 @@ KINDS = {
         "look": _text(40),  # Which drawing shows it. Empty: the drawing with the same id, or no drawing
         "photo": _photo,
         "place": _text(60),
+        "fit": _tree(12000),  # Its legs, size and limits. A project needs them to use the part.
         "note": _text(2000),
         "count": _text(40),  # Words instead of a number, while nobody has counted: "Some"
     },
@@ -164,15 +191,31 @@ KINDS = {
         "price": _text(40),
         "note": _text(2000),
     },
+    "project": {  # Data only. It says which parts there are and what connects to what. Pinbin makes the layout, the steps and the pictures.
+        "name": _text(40, True),
+        "goal": _text(90, True),
+        "about": _text(330),
+        "board": _text(20, True),
+        "with": _with,
+        "nets": _tree(8000),
+        "apart": _tree(1000),
+        "screen": _tree(100),
+        "stages": _tree(20000),
+        "help": _tree(12000),
+        "checks": _tree(12000),
+        "code": _text(40000, True),
+        "plan": _tree(60000),  # The layout. Only Pinbin writes it.
+    },
     "build": {  # One try to build a project. The plan stays as it is, and a second try is a new build.
-        "project": _one_of(PROJECTS),
+        "project": _text(64, True),
         "state": _one_of(BUILD),
         "variant": _text(24),
         "done": _marks,
         "wires": _wires,
     },
 }
-NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state")}
+NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state"),
+          "project": ("name", "goal", "board", "with", "stages", "code")}
 
 
 def check(kind, data, whole=True):

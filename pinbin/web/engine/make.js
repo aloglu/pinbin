@@ -1,5 +1,5 @@
 // From a project's data to everything on its page: wires, steps, checks, help, drawings and the program. No project is named here.
-// The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records in w-fit.js.
+// The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records in fit.js.
 const PLAN = {}, stripOf = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1), HUB = { GND: 'gnd', '5V': 'pow' };
 const unionOf = () => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); return { join: (a, b) => { up[f(a)] = f(b); }, root: f }; };
 const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GREY], low0 = t => t[0].toLowerCase() + t.slice(1), listOf = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
@@ -53,7 +53,8 @@ function make(data, plan, code = '') {
   const show = k => k[1] == '.' ? k.slice(2).replace(/^(GND)\d$/, '$1') : '', pinOf = n => show(plan.pin?.[n] || '');
   const shapes = parts.flatMap(o => shapesAt(o.f, placeOf(o)).map(s => [o, s]));
   // ---- Words for a place. They come from the numbers, so they are right for every layout.
-  const legWord = (o, n) => { if (o.f.say?.[n]) return o.f.say[n]; const r = (o.f.row || []).map(q => [q, hole(LEG[o.id + '.' + q])[0]]); if (!r.some(q => q[0] == n) || Math.abs(r[0][1] - r.at(-1)[1]) < 1) return ''; const i = r.sort((a, b) => a[1] - b[1]).findIndex(q => q[0] == n); return (r.length == 2 ? ['left', 'right'] : ['left', 'middle', 'right'])[i] + ' leg'; };
+  const printed = o => o.p.fit && !o.p.fit.like && !o.p.fit.ohm && !o.f.row && o.f.legs.length > 2; // A module has the names of its pins on it. A part with a row of plain legs has none
+  const legWord = (o, n) => { if (o.f.say?.[n]) return o.f.say[n]; if (printed(o)) return n + ' pin'; const r = (o.f.row || []).map(q => [q, hole(LEG[o.id + '.' + q])[0]]); if (!r.some(q => q[0] == n) || Math.abs(r[0][1] - r.at(-1)[1]) < 1) return ''; const i = r.sort((a, b) => a[1] - b[1]).findIndex(q => q[0] == n); return (r.length == 2 ? ['left', 'right'] : ['left', 'middle', 'right'])[i] + ' leg'; };
   const say = (k, slot) => {
     if (k[1] == '.') { const o = boards[k[0]], n = k.slice(2), t = o.f.near?.[n]; return `${show(k)} on ${o.me}${t ? ', ' + t : ''}`; }
     if (/^[tb][np]/.test(k)) return `the ${k[1] == 'n' ? '−' : '+'} line at the ${k[0] == 't' ? 'back' : 'front'}`;
@@ -70,7 +71,7 @@ function make(data, plan, code = '') {
     else if (off) { t = job == 'sig' ? `${off.job}, ${n}` : `${off.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = off.f.why?.[n] || ''; }
     else if (job != 'sig') { const o = all[i]; t = `${o.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = o.why?.[n] || own(i, n) || (job == 'gnd' ? `It is the way back for the electricity that goes through ${o.me}.` : `${cap0(o.me)} gets its power from here.`); }
     else if (/<$/.test(w.slot)) { t = `Between ${named(w.net, 'name') || 'two parts'}`; why = 'It connects two parts that do not sit next to each other.'; const e = [w.a, w.b].map(k => Object.entries(LEG).find(l => stripOf(l[1]) == stripOf(k))?.[0].split('.')[0]).map(q => all[q]?.job); t = `${e[0]} to ${low0(e[1] || '')}`; }
-    else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = says(code, w.net, 'pinMode') && new RegExp(`pinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || `${o.job} signal`; why = named(w.net, 'why') || own(...leg) || (out ? `The Arduino turns ${o.me} on through this wire.` : `The Arduino notices ${o.me} through this wire.`); }
+    else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = says(code, w.net, 'pinMode') && new RegExp(`pinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`); why = named(w.net, 'why') || own(...leg) || (out ? `The Arduino turns ${o.me} on through this wire.` : `The Arduino notices ${o.me} through this wire.`); }
     return { ...w, id: w.id || `${job[0]}-${w.slot.replace(/ /g, '_')}`, st, job, c: HUB[w.net] ? w.net == 'GND' ? BLACK : RED : colours[w.net], t, why };
   });
   for (const w of base) { const l = base.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); Object.assign(w, { A: say(w.a, w.slot), B: say(w.b, w.slot) }); }
@@ -96,7 +97,7 @@ function make(data, plan, code = '') {
   const testRails = () => { const cols = Array.from({ length: 30 }, (_, i) => 30 - i), side = ['t', 'b'].find(s => rails.has(s + 'n') && rails.has(s + 'p')); if (side) { const c = cols.find(c => openRail(side + 'p', c) && openRail(side + 'n', c)); if (c) return [`${side}p${c}`, `${side}n${c}`]; } return ['p', 'n'].map(q => { const r = ['t', 'b'].find(s => rails.has(s + q)) + q; return r + cols.find(c => openRail(r, c)); }); };
   // ---- Steps, always in the safe order: power off, parts, ground, signals, power wires, checks, power last
   const wireStep = w => act(w.t, `Connect ${w.A}${w.A.includes(',') ? ',' : ''} to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why });
-  const putStep = o => [place(o.name, fill(o.f.put || `Its legs go into ${listOf(Object.keys(o.legs).map(n => `{${n}}`))}.`, o), o.id, legsOf(o).map(l => l[1]), o.f.more), ...(o.f.test ? [(() => { const h = o.f.test.legs.map(n => testHole(o, n)), v = { 1: h[0], 2: h[1] }, no = / \d+$/.exec(o.name)?.[0] || ''; return act(o.f.test.t + no, fill(o.f.test.b, o, v), [o.id], { pts: h, ohms: o.f.test.ohms, res: o.f.test.res.map(r => [r[0], r[1], fill(r[2], o, v)]) }); })()] : [])];
+  const putStep = o => [place(o.name, fill(o.f.put || (printed(o) ? `First read the names on it. ${listOf(o.f.legs.map(([n]) => `${n} goes into {${n}}`))}.` : `Its legs go into ${listOf(Object.keys(o.legs).map(n => `{${n}}`))}.`), o), o.id, legsOf(o).map(l => l[1]), o.f.more), ...(o.f.test ? [(() => { const h = o.f.test.legs.map(n => testHole(o, n)), v = { 1: h[0], 2: h[1] }, no = / \d+$/.exec(o.name)?.[0] || ''; return act(o.f.test.t + no, fill(o.f.test.b, o, v), [o.id], { pts: h, ohms: o.f.test.ohms, res: o.f.test.res.map(r => [r[0], r[1], fill(r[2], o, v)]) }); })()] : [])];
   const lineTest = () => { // Only the long lines that this plan uses
     const l = ['tn', 'bn', 'tp', 'bp'].filter(r => rails.has(r)), at = r => r[0] == 't' ? 'back' : 'front', one = l.every(r => r[0] == l[0][0]), nm = r => `the ${r[1] == 'n' ? '−' : '+'} line`;
     return act(l.length < 2 ? 'Test the long line' : l.length > 2 ? 'Test the long lines' : 'Test the two long lines', `Push a wire into the first and the last hole of ${nm(l[0])} at the ${at(l[0])}. Touch both wires with the meter.${l.length < 2 ? '' : ` Then do the same with ${listOf(l.slice(1).map(r => nm(r) + (one ? '' : ` at the ${at(r)}`)))}.`}`, ['bread'], { pts: [l[0] + '1', l[0] + '29'], res: [['No beep', 'stop', 'It is cut. Tell your agent.'], ['Keeps beeping', 'ok', 'The line is not cut.'], ['On and off', '', 'A wire is loose. Push it in again.']] });
@@ -123,13 +124,17 @@ function make(data, plan, code = '') {
   };
   // ---- Checks: what is wrong stands first, then what needs a look, then what is right and why
   const pr = {
-    made: 1, id: data.id, name: data.name, state: data.state, done: data.done, goal: data.goal, saved: data.saved, fam: data.id, screen: data.screen, data, plan, need, cast: all, loose: Object.fromEntries(Object.values(boards).map(o => [o.f.mark, o.id])),
+    made: 1, id: data.id, name: data.name, state: data.state, done: data.done, goal: data.goal, saved: data.about || '', fam: data.id, screen: data.screen, data, plan, need, cast: all, loose: Object.fromEntries(Object.values(boards).map(o => [o.f.mark, o.id])),
     program: code.replace(/\b(\w+)(\s*=\s*)(A?\d+)(\s*;)/g, (t, n, a, v, z) => plan.pin?.[n] ? n + a + pinOf(n) + z : t), wires, steps, point, seats: Object.entries(LEG).map(([l, k]) => [l.split('.')[0], k]), LEG, wiresOf, moved,
     show: k => k[1] == '.' ? show(k) : '', base: ['bread', B.id, ...loose.map(o => o.id)], part: { usb: 'usbb', lcdon: 'lcd', ...Object.fromEntries(cast.map(o => [o.id, o.part])) },
     bodies: () => [...shapes.map(([o, s]) => s.w ? { id: o.id, p: [s.x, s.y], w: s.w, h: s.h } : { id: o.id, a: s.a, b: s.b, r: s.r }), ...pr.wires().filter(w => w.k == 'link').map(w => ({ id: w.id, wire: 1, a: hole(w.a), b: hole(w.b), r: .62 }))],
     checks() {
       const nameOf = id => pr.wires().find(w => w.id == id)?.t || all[id].name, stop = clashes(pr).map(([a, k, b]) => ['stop', `${nameOf(a)} is in the way of ${nameOf(b)}`, `Both need the place at ${k}. Do not build this part. Tell your agent.`, [a, b]]), E = electric(pr), L = [];
       for (const o of [B, ...cast, { id: 'bread', f: FIT.bread }]) for (const [k, t, b, src] of o.f.checks || []) { const was = L.find(c => c[1] == t); if (was) was[3].push(o.id); else L.push([k, t, b, o.f.mark && o != B ? [o.id, ...wiresOf(o.id)] : [o.id], src]); }
+      for (const o of parts) if (o.p.fit) { // Its numbers come from an agent, and its record can say what is open
+        if (o.p.unsure) L.push(['check', `Nobody has checked your ${o.p.name.split(',')[0]}`, `Your agent has not compared your own part with the maker’s page. Read what is printed on it, and look at its legs. If anything differs from this plan, stop and tell your agent.`, [o.id]]);
+        for (const c of o.p.check || []) L.push(['check', c.title, c.say, [o.id], src2([o])]);
+      }
       const l = [...stop, ...E, ...L, ...(data.checks || []).map(([k, t, b, on, src]) => [k, fill(t), fill(b), on, src])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]); return colourChecks(pr, l.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(c => c[0]));
     },
     help() { // First the boards that show whether it works at all, then this project, then its parts
@@ -153,13 +158,20 @@ function electric(pr) {
     else if (led && f.i > led.max) once('led' + led.o.id, () => stop(`Too much goes through ${led.o.me}`, `About ${ma(f.i)} goes through ${led.o.me}. It can take ${led.max} mA. It needs a resistor with more Ω.`, f.ids));
     else if (f.pin && f.i > B.pinMax) once('pin' + f.ids.join(), () => stop(`${cap0((load || f.q[0]).o.me)} needs more than a pin can give`, `It needs about ${ma(f.i)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids));
   }
+  { // Many small things together. USB 2.0 gives a device 500 mA at most, and the board needs some of that itself. ATmega328P sheet: 200 mA for all pins together.
+    const sum = l => { const most = {}; for (const f of l) most[f.src + f.q[0].o.id] = Math.max(most[f.src + f.q[0].o.id] || 0, f.i); return Object.values(most).reduce((s, v) => s + (isFinite(v) ? v : 0), 0); }, all = sum(facts), own = sum(facts.filter(f => f.src != '5V')), on = [...new Set(facts.flatMap(f => f.ids))];
+    if (all > 400) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives 400 mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
+    else if (own > 200) stop('The pins together give too much', `It is about ${Math.round(own)} mA, and all pins of ${B.me} together can give 200 mA.`, on);
+  }
   for (const o of parts) {
     for (const [n] of o.f.legs || []) if (!o.legs[n] && !o.f.free?.includes(n)) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where leg ${n} goes.`, [o.id]);
     if (o.f.needs && o.f.needs != V || o.f.top && o.f.top < V) stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs || o.f.top} V.`, [o.id]);
-    if (!o.f.mark && !o.f.ways) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
+    if (o.f.volts && Object.values(o.legs).some(n => n == '5V' || outs.includes(n)) && (V < o.f.volts[0] || V > o.f.volts[1])) stop(`${cap0(o.me)} does not fit ${V} V`, `It gets ${V} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
+    if (o.f.io && o.f.io < V - .3 && Object.values(o.legs).some(n => outs.includes(n) || B.same.some(s => s[0] == n && !HUB[n]))) stop(`${cap0(B.me)} sends too much to ${o.me}`, `Its signal pins can take ${o.f.io} V, and ${B.me} sends ${V} V. It needs a part in between that lowers this.`, [o.id]);
+    if (!o.f.mark && !o.f.ways?.length) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
   }
   for (const n of nets) if (!HUB[n] && !pins.includes(n) && !B.same.some(s => s[0] == n) && parts.filter(o => Object.values(o.legs).includes(n)).length < 2) { const o = parts.find(o => Object.values(o.legs).includes(n)); stop(`${cap0(o.me)} has a wire that goes nowhere`, `Nothing else uses the connection ${n}, and the program does not name it.`, [o.id]); }
-  for (const n of pins) if (!out(n) && !new RegExp(`pinMode\\s*\\(\\s*${n}\\s*,\\s*INPUT_PULLUP`).test(program)) { const seen = [n], go = a => a == '5V' || a == 'GND' || edges.some(e => e.a == a && !e.press && !seen.includes(e.b) && seen.push(e.b) && go(e.b)); if (!go(n)) L.push(['stop', `Pin ${pr.plan.pin[n].slice(2)} has nothing to rest on`, 'The program reads this pin, but nothing keeps it at plus or minus while the switch is open. It would jump. The program must use INPUT_PULLUP. Tell your agent.', parts.filter(o => Object.values(o.legs).includes(n)).map(o => o.id)]); }
+  for (const n of pins) if (!out(n) && !new RegExp(`pinMode\\s*\\(\\s*${n}\\s*,\\s*INPUT_PULLUP`).test(program)) { const seen = [n], go = a => a == '5V' || a == 'GND' || parts.some(o => o.f.gives?.some(l => o.legs[l] == a)) || edges.some(e => e.a == a && !e.press && !seen.includes(e.b) && seen.push(e.b) && go(e.b)); if (!go(n)) L.push(['stop', `Pin ${pr.plan.pin[n].slice(2)} has nothing to rest on`, 'The program reads this pin, but nothing keeps it at plus or minus while the switch is open. It would jump. The program must use INPUT_PULLUP. Tell your agent.', parts.filter(o => Object.values(o.legs).includes(n)).map(o => o.id)]); }
   L.push(...astray(pr));
   if (!L.some(l => l[0] == 'stop')) { // What is right, with the numbers
     for (const f of facts) for (const e of f.q) {

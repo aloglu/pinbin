@@ -16,7 +16,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .kinds import Invalid, check
+from .kinds import SOLDERED, Invalid, check
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS changes (
@@ -74,7 +74,7 @@ class Store:
         """Everything that is in the workshop now, with the version that it belongs to."""
         with self._lock:
             owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
-            out = {"version": self.version(), "part": [], "buy": [], "build": []}
+            out = {"version": self.version(), "part": [], "buy": [], "project": [], "build": []}
             for r in self._db.execute(
                 "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
                 " WHERE NOT v.gone ORDER BY r.rowid"
@@ -165,8 +165,24 @@ class Store:
 
     # ---- Writing
 
-    def apply(self, ref, actor, message, actions):
-        """Save one change. Returns {"change": its number, "again": whether this reference was saved before}."""
+    def known(self, ref):
+        """Was a change with this reference saved before?"""
+        with self._lock:
+            return isinstance(ref, str) and bool(self._db.execute("SELECT 1 FROM changes WHERE ref = ?", (ref,)).fetchone())
+
+    def dry(self, actor, message, actions):
+        """What the workshop would be after these actions, and what they did. Nothing is saved."""
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                n = self._change("dry-run", actor, message, "", actions)
+                return self.all(), self._effects(n)
+            finally:
+                self._db.execute("ROLLBACK")
+
+    def apply(self, ref, actor, message, actions, more=()):
+        """Save one change. Returns {"change": its number, "again": whether this reference was saved before}.
+        more: actions that Pinbin itself adds, such as a new layout. They are not a part of what was asked."""
         if not isinstance(ref, str) or not REF.fullmatch(ref):
             raise Invalid("ref must be 8 to 80 letters, numbers or . _ : -")
         message = message.strip() if isinstance(message, str) else ""
@@ -184,12 +200,7 @@ class Store:
                         raise Conflict("This reference belongs to a different change. Use a new one.")
                     self._db.execute("ROLLBACK")
                     return {"change": old["id"], "again": True}
-                now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                n = self._db.execute(
-                    "INSERT INTO changes (ref, actor, message, at, body) VALUES (?, ?, ?, ?, ?)",
-                    (ref, actor, message, now, body)).lastrowid
-                for i, a in enumerate(actions, 1):
-                    self._act(n, a, i)
+                n = self._change(ref, actor, message, body, [*actions, *more])
                 if not self._effects(n):
                     raise Invalid("This changes nothing")
                 self._db.execute("COMMIT")
@@ -197,6 +208,14 @@ class Store:
             except BaseException:
                 self._db.execute("ROLLBACK")
                 raise
+
+    def _change(self, ref, actor, message, body, actions):
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        n = self._db.execute("INSERT INTO changes (ref, actor, message, at, body) VALUES (?, ?, ?, ?, ?)",
+                             (ref, actor, message, now, body)).lastrowid
+        for i, a in enumerate(actions, 1):
+            self._act(n, a, i)
+        return n
 
     def _act(self, n, a, i):
         do = a.get("do") if isinstance(a, dict) else None
@@ -228,6 +247,12 @@ class Store:
     def _linked(self, kind, data):
         if kind == "buy" and self._head(data["part"])["kind"] != "part":
             raise Invalid(f"{data['part']} is not a part")
+        if kind == "build" and data["project"] not in SOLDERED and self._head(data["project"])["kind"] != "project":
+            raise Invalid(f"{data['project']} is not a project")
+        if kind == "project":
+            for p in {o.get("part") for o in data["with"].values() if isinstance(o, dict)} if isinstance(data["with"], dict) else ():
+                if self._head(p)["kind"] != "part":
+                    raise Invalid(f"{p} is not a part")
 
     def _edit(self, n, *, id, rev, set):  # noqa: A002
         r = self._head(id)
@@ -251,6 +276,11 @@ class Store:
             uses = [x["id"] for x in self.all()["buy"] if x["part"] == id]
             if uses:
                 raise Conflict(f"It is on the shopping list. Remove {', '.join(uses)} first.")
+            uses = [x["name"] for x in self.all()["project"] if any(o["part"] == id for o in x["with"].values())]
+            if uses:
+                raise Conflict(f"{', '.join(uses)} uses it")
+        if r["kind"] == "project" and any(b["project"] == id and b["state"] != "apart" for b in self.all()["build"]):
+            raise Conflict("The person is building it or has built it. It can go after they took it apart.")
         self._save(n, id, r["rev"] + 1, json.loads(r["data"]), 1)
 
     def _restore(self, n, *, id):

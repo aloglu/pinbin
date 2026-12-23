@@ -1,5 +1,5 @@
 // The route planner for a breadboard. The agent says which parts there are and what connects to what. The planner chooses the
-// places of the parts, the holes, the pins of the board and the order of the wires. It works in millimetres, seen from above.
+// places of the parts, the holes, the pins of the board and the order of the wires. Only the server runs it. It works in millimetres, seen from above.
 // A layout is { place: { part: { x, y, turn, span } }, wires: [{ slot, net, a, b, k }] }. judge() measures any layout, also one made by hand.
 const HOLE = hole, PLAN_R = { link: .62, sleeve: 1.24, lead: .4, leg: .3 }; // Half widths: a short bent wire, the black end of a jumper wire, a bare end, a leg
 const seg2 = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; const u = p[0] - a[0] - t * dx, v = p[1] - a[1] - t * dy; return Math.sqrt(u * u + v * v); };

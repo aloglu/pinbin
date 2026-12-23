@@ -51,7 +51,7 @@ async function open(url, profile, models) {
     },
     async key(key, code = key) { for (const type of ['keyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, Backspace: 8 }[key], ...key.length == 1 ? { text: key } : key == 'Enter' && type == 'keyDown' ? { text: '\r' } : {}, ...key == 'Backspace' && type == 'keyDown' ? { commands: ['deleteBackward'] } : {} }); await wait(40); },
     async write(sel, words) { await p.tap(sel); await c.evaluate(`document.activeElement.select()`); await (words ? c.send('Input.insertText', { text: words }) : p.key('Backspace')); },
-    now: async () => { const w = await (await fetch(url + '/api/workshop')).json(); return id => [...w.part, ...w.buy, ...w.build].find(r => r.id == id); },
+    now: async () => { const w = await (await fetch(url + '/api/workshop')).json(); return id => [...w.part, ...w.buy, ...w.project, ...w.build].find(r => r.id == id); },
     other: async (...actions) => { const r = await fetch(url + '/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J({ ref: 'other-' + Math.random().toString(36).slice(2) + 'abc', message: 'From another device', actions }) }); assert.equal(r.status, 200, await r.text()); },
     toast: async re => { await c.waitFor(`!document.querySelector('#toast').hidden && ${re}.test(document.querySelector('#toast').innerText)`, `the message ${re}`); },
   };
@@ -391,6 +391,64 @@ export const projectPages = size => async t => {
     assert.equal(await p.evaluate(`return getSelection().toString().includes('void setup()')`), true);
   });
 
+  quiet(p);
+};
+
+// The agent adds a project while the page is open. Its words are only words: nothing in them becomes a part of the page.
+const EVIL = '<img src=x onerror=hit=1>', AGENT = [
+  { do: 'create', kind: 'part', id: 'sonar', data: { name: `Distance ${EVIL}`, type: 'Sensors', what: `It sees you. ${EVIL}`, care: EVIL, model: EVIL, place: EVIL, facts: [{ name: EVIL, value: EVIL, say: EVIL }], pins: [{ name: '<b>Trig</b>', role: EVIL, say: EVIL }], check: [{ title: EVIL, say: EVIL }], src: [{ name: EVIL, url: 'https://example.org/"onmouseover="hit=1', say: EVIL }],
+    fit: { job: '<b>Echo</b>', me: `the ${EVIL}`, legs: [['VCC', 0, 0], ['Trig', 1, 0], ['Echo', 2, 0], ['GND', 3, 0]], body: [{ x: 3.8, y: 2, w: 45, h: 8 }], tall: 15, gives: ['Echo'], volts: [4.5, 5.5], say: { VCC: '<b>first</b>' }, put: `Read the names. ${EVIL}`, why: { Trig: EVIL }, checks: [['check', EVIL, EVIL]], help: [[EVIL, EVIL]], test: { t: '<b>Test it</b>', legs: ['VCC', 'GND'], b: EVIL, res: [['<b>No beep</b>', 'ok', EVIL]] } } } },
+  { do: 'create', kind: 'part', id: 'r470', data: { name: 'Resistor, 470 Ω', type: 'Small parts', fit: { ohm: 470 } } }, { do: 'add', id: 'r470', more: 3 },
+  { do: 'create', kind: 'project', id: 'hand', data: { name: `Hand ${EVIL}`, goal: `Light ${EVIL}`, about: EVIL, board: 'uno', code: `// ${EVIL}\nconst byte TRIG = 2;\nconst byte ECHO = 3;\nconst byte LIGHT = 9;\nvoid setup() {\n  pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT); pinMode(LIGHT, OUTPUT);\n}\nvoid loop() {}`,
+    with: { sonar: { part: 'sonar', legs: { VCC: '5V', Trig: 'TRIG', Echo: 'ECHO', GND: 'GND' } }, led: { part: 'ledr', name: '<b>Lamp</b>', legs: { plus: 'lamp', minus: 'GND' } }, res: { part: 'r470', legs: { 1: 'LIGHT', 2: 'lamp' } } },
+    nets: { LIGHT: { name: `Lamp ${EVIL}`, why: EVIL } }, checks: [['check', EVIL, EVIL, ['led']]], help: [[EVIL, EVIL, ['led']]], stages: [{ name: `Try ${EVIL}`, wait: EVIL, try: [{ t: '<b>Wave</b>', b: EVIL, on: ['sonar'], res: [['<b>Off</b>', 'stop', EVIL]] }] }] } }];
+export const fromAgent = size => async t => {
+  const url = await server(t, 'projects'), p = await open(url, PROFILE[size], true);
+  t.after(async () => { await saveCoverage(p); await p.close(); });
+  let n = 0; const agent = async (...actions) => { const r = await (await fetch(url + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'change', arguments: { ref: `agent-page-${n++}`, message: `Added ${EVIL}`, actions } } }) })).json(); assert.equal(r.result.isError, false, r.result.content[0].text); await p.evaluate('news(); return line'); };
+  const clean = async where => assert.deepEqual(await p.evaluate(`return [typeof hit, document.querySelectorAll('[onerror],[onmouseover],#app img[src=x]').length]`), ['undefined', 0], where);
+
+  await t.test('a new project appears on an open page, with its pictures', async () => {
+    let seen = 0;
+    await p.go('projects'); await agent(...AGENT);
+    await p.is(`document.querySelector('#ls a[href="#project-hand"]')`, 'the new project in the list'); await clean('list');
+    await p.go('project-hand'); await p.is(`document.querySelector('#view canvas') && M3.on !== false`, 'the 3D model');
+    for (const mode of ['', 'flat']) {
+      if (mode) await p.evaluate(`setMode('flat'); return 1`);
+      for (const tab of await p.all('[data-tab]')) {
+        await p.evaluate(`[...document.querySelectorAll('[data-tab]')].find(b => b.innerText == ${J(tab)}).click(); return 1`);
+        const rows = await p.evaluate(`return [...document.querySelectorAll('#rows [data-k]')].map(e => [e.dataset.k, e.dataset.i])`);
+        for (const [k, i] of rows) { await p.evaluate(`pick(${J(k)}, ${k == 'obj' ? J(i) : i}); return 1`); await clean(`${mode} ${tab} ${k} ${i}`); seen++; }
+      }
+    }
+    assert.ok(seen > 100, `${seen} rows`);
+  });
+
+  await t.test('the parts of the agent, and its history', async () => {
+    for (const h of ['part-sonar', 'part-r470', '']) {
+      await p.go(h); await clean(h);
+      for (const tab of h ? await p.all('[data-tab]') : []) {
+        await p.evaluate(`[...document.querySelectorAll('[data-tab]')].find(b => b.innerText == ${J(tab)})?.click(); return 1`); await wait(80);
+        for (const [k, i] of await p.evaluate(`return [...document.querySelectorAll('#rows [data-k]')].map(e => [e.dataset.k, e.dataset.i])`)) if (k != 'use' && k != 'listed') { await p.evaluate(`document.querySelector('#rows [data-k=${k}][data-i="${i}"]')?.click(); return 1`); await clean(`${h} ${k} ${i}`); }
+      }
+    }
+    await p.go('part-sonar'); assert.match((await p.all('[data-tab]')).join(), /History/);
+    await p.evaluate(`[...document.querySelectorAll('[data-tab]')].find(b => b.innerText == 'History').click(); return 1`); await p.is(`document.querySelector('#rows [data-k=past]')`); await p.evaluate(`document.querySelector('#rows [data-k=past]').click(); return 1`);
+    assert.match(await p.text('#read'), /Your agent/); await clean('history');
+  });
+
+  await t.test('the open project follows a change, and the place on the page stays', async () => {
+    await p.go('project-night'); await p.evaluate(`pick('step', 6); return 1`); const was = await p.text('#read h2');
+    await agent({ do: 'edit', id: 'night', rev: 1, set: { goal: 'A new goal.' } });
+    await p.is(`PLAN.night.goal == 'A new goal.'`); assert.equal(await p.text('#read h2'), was);
+    await agent({ do: 'edit', id: 'night', rev: 2, set: { about: '', help: [], nets: {}, apart: [], stages: [{ name: 'First try' }] } }); await p.go('project-night'); // Only what a project must have
+    assert.equal(await p.text('h1'), 'Night light'); await p.evaluate(`for (const k of ['step', 'wire', 'chk', 'help']) pick(k, 0); return 1`);
+    await agent({ do: 'remove', id: 'hand', rev: 2 }); await p.go('projects'); assert.equal(await p.evaluate(`return !!document.querySelector('#ls a[href="#project-hand"]')`), false);
+  });
+  await t.test('a project that goes away while it is open', async () => {
+    await p.go('project-timer'); await agent({ do: 'remove', id: 'timer', rev: 1 }); await wait(200);
+    assert.ok(await p.evaluate(`return document.querySelector('#read, #ls').innerText.length > 0`));
+  });
   quiet(p);
 };
 

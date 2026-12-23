@@ -32,7 +32,7 @@ step() { printf '\n=== %s ===\n' "$1"; }
 
 step "1. Syntax check"
 "$PY" -m py_compile app/*.py pinbin/*.py tests/*.py tests/new/*.py
-find app/static/js pinbin/web -name '*.js' -print0 | xargs -0 -n1 node --check
+find app/static/js pinbin -name '*.js' -print0 | xargs -0 -n1 node --check
 
 step "2. Python tests"
 "$PY" -m coverage run -m pytest -q -p no:cacheprovider tests
@@ -45,8 +45,8 @@ for f in tests/test_*.mjs; do
   echo "node $f"
   NODE_V8_COVERAGE="$WORK/js-node" node "$f" > "$WORK/node.log" 2>&1 || { cat "$WORK/node.log"; exit 1; }
 done
-echo "new Pinbin: records, saving, projects, names, drawings, layouts"
-NODE_V8_COVERAGE="$WORK/js-node" PYTHON="$PY" node --test tests/new/{names,records,save,projects}.test.mjs docs/design/demos/directions/*.test.mjs > "$WORK/node.log" 2>&1 || { cat "$WORK/node.log"; exit 1; }
+echo "new Pinbin: records, saving, projects, the agent's data, names, drawings, layouts"
+NODE_V8_COVERAGE="$WORK/js-node" PYTHON="$PY" node --test tests/new/{names,records,save,projects,agent}.test.mjs docs/design/demos/directions/*.test.mjs > "$WORK/node.log" 2>&1 || { cat "$WORK/node.log"; exit 1; }
 
 step "4. Browser test (test server with fixed test data)"
 PORT="$("$PY" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"

@@ -1,7 +1,16 @@
 // Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
 // What the person did is a build: a record with the done steps, the colours of the wires, the variant and a state.
-for (const id in PLANS) {
-  try { PLAN[id] = make(PLANS[id].data, PLANS[id].plan, PLANS[id].code); } catch (e) { console.warn(e); } // It needs a part that has no record
+const MADE = {}, stateOfDone = pr => Object.defineProperties(pr, { done: { get: () => NOW[pr.id]?.count > 0 }, state: { get: () => stateOf(pr)[1] } }); // done: it has its parts now
+function remake() { // After each change of the records. Only a project that is new or different is made again.
+  takeFits();
+  for (const id in MADE) if (!PROJECT[id]) { delete MADE[id]; delete PLAN[id]; }
+  for (const d of Object.values(PROJECT)) {
+    const sig = JSON.stringify([d.rev, ...Object.values(d.with).map(o => [o.part, P[o.part]?.rev])]);
+    if (!d.plan || MADE[d.id] == sig) continue;
+    delete PLAN[d.id];
+    try { PLAN[d.id] = stateOfDone(make(d, d.plan, d.code)); PLAN[d.id].key3 = () => `project ${d.id} ${sig}`; } catch (e) { console.warn(e); } // It needs a part that has no record
+    MADE[d.id] = sig;
+  }
 }
 for (const id in SOLDERED) { // Some parts of these plans have another name in the records
   const pr = PLAN[id], other = SOLDERED[id].need.records || {}, name = k => other[k]?.[0] || k;
@@ -45,7 +54,9 @@ function stateOf(pr) {
   if (needsOf(pr).some(([k]) => !P[k].own && !P[k].count)) return ['plan', 'Waits for parts'];
   return ['plan', buildsOf(pr.id).some(b => b.state == 'apart') ? 'Taken apart' : 'Not started'];
 }
-for (const pr of Object.values(PLAN)) Object.defineProperties(pr, { done: { get: () => NOW[pr.id]?.count > 0 }, state: { get: () => stateOf(pr)[1] } }); // done: it has its parts now
+for (const id in SOLDERED) stateOfDone(PLAN[id]);
+remake();
+AFTER.push(remake);
 
 // ---- Saving. A mark shows at once. It stays on this device until the server has it.
 const keepWant = () => { try { localStorage.setItem('pinbin-want', JSON.stringify(WANT)); } catch { /* A private window: the marks still go to the server */ } };

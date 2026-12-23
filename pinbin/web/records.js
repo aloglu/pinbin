@@ -1,15 +1,18 @@
-// The records of the workshop, as the server has them. P holds the parts, BUY the shopping list, and BUILD what the person built or is building.
-const BUY = {}, BUILD = {}, INDEX = []; // INDEX: the words of each part, for the search
+// The records of the workshop, as the server has them. P holds the parts, BUY the shopping list, PROJECT the projects, and BUILD what the person built or is building.
+const AFTER = []; // Later files add what must follow after new records
+const BUY = {}, BUILD = {}, PROJECT = {}, INDEX = []; // INDEX: the words of each part, for the search
 let VERSION = -1;
 
 function take(now) {
   VERSION = now.version;
-  for (const l of [P, BUY, BUILD]) for (const k in l) delete l[k];
+  for (const l of [P, BUY, PROJECT, BUILD]) for (const k in l) delete l[k];
   for (const r of now.buy) BUY[r.id] = r;
+  for (const r of now.project) PROJECT[r.id] = r;
   for (const r of now.build) BUILD[r.id] = r;
   for (const r of now.part) P[r.id] = partOf(r);
   INDEX.length = 0;
   for (const p of Object.values(P)) INDEX.push(wordsOf(p));
+  AFTER.forEach(f => f());
 }
 
 // A record says what the part is. The drawing says how it looks.
@@ -58,7 +61,8 @@ const places = () => [...new Set(Object.values(P).map(p => p.place).filter(Boole
 const FIELD = {
   name: 'Name', type: 'Group', model: 'Model', what: 'Description', care: 'Advice', check: 'Warning', unsure: 'Not checked', facts: 'Facts', pins: 'Pins', src: 'Sources',
   look: 'Drawing', photo: 'Photo', place: 'Place', note: 'Note', count: 'Count in words', part: 'Part', want: 'Number to buy', state: 'State', order: 'Order', link: 'Shop page', price: 'Price',
-  project: 'Project', variant: 'Variant', done: 'Steps', wires: 'Wire colours',
+  project: 'Project', variant: 'Variant', done: 'Steps', wires: 'Wire colours', fit: 'Legs and limits',
+  goal: 'Goal', about: 'About', board: 'Board', with: 'Parts', nets: 'Connections', apart: 'Distances', screen: 'Text on the screen', stages: 'First try', help: 'Help', checks: 'Checks', code: 'Program', plan: 'Layout',
 };
 const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building: 'Started', built: 'Built', apart: 'Taken apart' };
 

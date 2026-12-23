@@ -1,0 +1,53 @@
+# A project
+
+You send what the project is. Pinbin decides where each part goes, and writes the steps, the pictures and most checks.
+
+## How to work
+1. Talk with the person until the goal is clear. Then `look` at what they own. Use those parts first. If something is missing, say so before you design around it, and offer to put it on the shopping list.
+2. `read` each part. If its `fit` is missing or it says `unsure`, solve that first, with the maker's sheet.
+3. Write the program. Then `change` with `"try": true`. Read every step as the person would.
+4. Correct what is wrong, and try again. A different layout can come out if the data changes.
+5. Save it. Tell the person what the project does, what they need to buy, and which checks are open.
+
+## Fields
+| Field | Meaning |
+|---|---|
+| `name`, `goal` | `Night light`. The goal is one sentence: what the person gets. |
+| `about` | How they use it, and what it needs: power, solder, other tools. |
+| `board` | `"uno"` |
+| `with` | The things, each with its own short name: `{"led": {"part": "ledy", "name": "Yellow LED", "legs": {"plus": "lamp", "minus": "GND"}}}`. `legs` says to which **connection** each leg goes. Two legs with the same connection are joined. The text screen must be called `lcd`. |
+| `with.….stage` | 0, or a later stage. Then the person adds this thing after the first part works. |
+| `with.….job`, `me`, `why` | Only if two things would get the same name, or if a leg has a special reason here. |
+| `nets` | A name or a reason for a connection: `{"LIGHT": {"name": "Light", "why": "The Arduino turns the light on through this wire."}}` |
+| `stages` | At least one: `[{"name": "First try", "wait"?: "…", "try": [steps]}]`. A later stage also needs `last`: what to do after the USB cable is in again. |
+| `try` | What the person does after the program runs: `{"t": "Cover the sensor", "b": "…", "on": ["ldr"], "res": [["Stays off", "", "What to do"], ["Goes on", "ok", "It works."]]}`. In `res`, the second word is `ok`, `stop` or empty. |
+| `apart` | Things that must keep a distance, in millimetres: `[["led", "ldr", 25]]` |
+| `screen` | The two lines on the text screen, for the picture |
+| `help` | `[["What the person sees", "What to do", ["led"]]]` |
+| `checks` | Only what Pinbin cannot know: `[["check", "Title", "Text", ["led"]]]` |
+| `code` | The complete Arduino program |
+
+## Connections
+- `GND` and `5V` are the two power lines. `SDA` and `SCL` are for a screen or a sensor that uses these two wires.
+- A connection to a pin has the **same name in the program**, as a constant with a number: `const byte LIGHT = 9;`. Pinbin may choose another pin, and it then corrects the number in the program. It reads from the program what a pin must do: `analogRead`, `analogWrite`, `attachInterrupt`, `pinMode`. So use the name, never the number.
+- A name that is not in the program is only a joint between two parts, for example `lamp` between a resistor and an LED.
+- Pins 0, 1 and 13 are never used. There are 15 others, and SDA and SCL use none of them.
+
+## The program
+- Every pin that the program reads needs something to rest on: `INPUT_PULLUP` for a button to `GND`, or a resistor.
+- Pinbin adds a light test to the start: every LED blinks two times. Do not write your own.
+- Use no extra library if you can do without. If you need one, say in `stages[0].wait` or in a `try` step how the person installs it.
+- Put the numbers that a person can change at the top, each with a comment in plain words.
+
+## Texts
+In `help`, `checks`, `t` and `b`, name a place as `{led.plus}`, `{at led.minus}` or `{pin LIGHT}`. Never write a hole or a pin number yourself, because the layout can change. The guide "part" has all of these.
+
+## Later changes
+- An edit keeps the layout if it is still right.
+- While the person builds, or after they built it, a change that needs another layout is refused. So is a change of the title of a step that they did. Ask them. Often a second project with its own id is better.
+- After you change the program of a project that is built, tell the person to copy it and send it to the Arduino again.
+
+## A complete example
+```json
+{EXAMPLE}
+```

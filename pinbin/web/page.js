@@ -383,11 +383,11 @@ new ResizeObserver(() => { const s = $('#pg').clientWidth + ',' + $('#pg').clien
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => M3 && is3() && M3.draw());
 document.fonts?.ready.then(() => { drawn = ''; paint('size'); });
 
-// Another device can change something. Look again when the person comes back, and once a minute. A project can lie on the desk with two devices next to it, so look there every 5 seconds.
+// Another device can change something. Look again when the person comes back, and four times a minute, because the agent can work at the same time. A project can lie on the desk with two devices next to it, so look there every 5 seconds.
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveCount(); const f = document.activeElement; if (f?.dataset?.f && !/owned|want/.test(f.dataset.f)) saveField(f); } else news(); });
 const news = () => { saveWaiting(); line = line.then(() => refresh()); };
 let ticks = 0;
-setInterval(() => { if (!document.hidden && (++ticks % 12 == 0 || planNow() && route())) news(); }, 5000);
+setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && route())) news(); }, 5000);
 
 HERE = hash(); paint(); saveWaiting();
 { // The page works at once. The 3D models come a moment later.

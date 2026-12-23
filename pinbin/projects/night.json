@@ -1,7 +1,7 @@
 {
   "id": "night", "name": "Night light", "state": "Built", "done": 1, "board": "uno", "program": "night_light",
   "goal": "A small light that comes on when the room gets dark.",
-  "saved": "You choose how dark the room must be: press the button at that moment, and it remembers. It runs from USB. It needs no battery and no solder.",
+  "about": "You choose how dark the room must be: press the button at that moment, and it remembers. It runs from USB. It needs no battery and no solder.",
   "with": {
     "ldr": { "part": "ldr", "name": "Light sensor", "legs": { "1": "5V", "2": "SENSOR" } },
     "r10k": { "part": "r10000", "name": "10 kΩ resistor", "job": "Sensor", "legs": { "1": "SENSOR", "2": "GND" }, "why": { "2": "It lets the number go down to 0 when the room is dark." } },

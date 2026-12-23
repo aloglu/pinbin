@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from pinbin.kinds import EXAMPLES
 from pinbin.store import Store
 
 LED = "A small light. Electricity can go through it one way only: in at the long leg, out at the short leg."
@@ -74,7 +75,8 @@ def fill(folder, projects=False):
     if projects:
         s.apply("sample-projects", "import", "Parts for the projects", [a for i, n, t, name in MORE for a in (
             {"do": "create", "kind": "part", "id": i, "data": {"name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
-            {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "enc2", "want": 2, "state": "ordered"}}])
+            {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "enc2", "want": 2, "state": "ordered"}},
+            *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in EXAMPLES.items())])
     s.close()
 
 

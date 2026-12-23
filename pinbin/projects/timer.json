@@ -1,7 +1,7 @@
 {
   "id": "timer", "name": "Knob timer", "state": "Taken apart", "board": "uno", "program": "knob_timer",
   "goal": "Choose 1 to 60 minutes with a knob.",
-  "saved": "Press the button to start. When the time is up, a red light flashes and a buzzer sounds. It runs from USB. It needs no battery and no solder.",
+  "about": "Press the button to start. When the time is up, a red light flashes and a buzzer sounds. It runs from USB. It needs no battery and no solder.",
   "screen": ["Set: 25 min", "Press to start"],
   "with": {
     "lcd": { "part": "lcd", "legs": { "GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL" } },

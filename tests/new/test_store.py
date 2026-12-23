@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from pinbin.kinds import Invalid, check
+from pinbin.kinds import EXAMPLES, Invalid, check
 from pinbin.store import Conflict, Missing, Store
 
 LAMP = {"do": "create", "kind": "part", "id": "lamp", "data": {"name": "Red LED", "type": "Lights and sound"}}
@@ -275,8 +275,49 @@ def test_kinds():
 BUILD = {"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": "building", "done": ["unplug-everything"]}}
 
 
+NIGHT = {"name": "Night light", "goal": "A light for the night.", "board": "uno", "with": {"led": {"part": "lamp", "legs": {}}}, "stages": [{"name": "First try"}], "code": "x"}
+PROJECT = {"do": "create", "kind": "project", "id": "night", "data": NIGHT}
+
+
+def test_a_project_holds_on_to_its_parts(s):
+    do(s, LAMP)
+    for bad in ({**NIGHT, "with": {"led": {"part": "none"}}}, {k: v for k, v in NIGHT.items() if k != "code"}, {**NIGHT, "with": {}}, {**NIGHT, "with": ["lamp"]},
+                {**NIGHT, "with": {"led": {}}}, {**NIGHT, "nets": "x"}, {**NIGHT, "nets": {"a": [[[[[[[[[1]]]]]]]]]}}, {**NIGHT, "help": ["x" * 13000]}, {**NIGHT, "nets": {"__proto__": 1}}):
+        with pytest.raises((Invalid, Missing)):
+            do(s, {**PROJECT, "data": bad})
+    do(s, PROJECT)
+    with pytest.raises(Conflict, match="Night light uses it"):
+        do(s, {"do": "remove", "id": "lamp", "rev": 1})
+    with pytest.raises(Missing):  # A build needs a project, and Kadran is one in Pinbin's own files
+        do(s, {**BUILD, "data": {"project": "other", "state": "building"}})
+    with pytest.raises(Invalid, match="not a project"):
+        do(s, {**BUILD, "data": {"project": "lamp", "state": "building"}})
+    do(s, BUILD, {**BUILD, "id": "build-kadran-1", "data": {"project": "kadran", "state": "building"}})
+    with pytest.raises(Conflict, match="took it apart"):
+        do(s, {"do": "remove", "id": "night", "rev": 1})
+    do(s, edit("build-night-1", 1, state="apart"), {"do": "remove", "id": "night", "rev": 1}, {"do": "remove", "id": "lamp", "rev": 1})
+    with pytest.raises(Missing):
+        do(s, {"do": "restore", "id": "night"})
+
+
+def test_a_dry_run_saves_nothing(s):
+    do(s, LAMP)
+    before, seen = s.all(), s.history()
+    after, did = s.dry("agent", "Try", [PROJECT, {"do": "add", "id": "lamp", "more": 3}])
+    assert after["project"][0]["name"] == "Night light" and part(s)["owned"] == 0 and after["part"][0]["owned"] == 3
+    assert [(e["id"], e["do"]) for e in did] == [("night", "create"), ("lamp", "count")]
+    with pytest.raises(Conflict):
+        s.dry("agent", "Try", [LAMP])
+    assert (s.all(), s.history()) == (before, seen) and not s.known("dry-run")
+
+
+def test_the_examples_are_good_records():
+    for data in EXAMPLES.values():
+        assert check("project", data) == data
+
+
 def test_a_build_keeps_the_done_steps(s):
-    do(s, BUILD)
+    do(s, LAMP, PROJECT, BUILD)
     assert s.all()["build"] == [{"project": "night", "state": "building", "done": ["unplug-everything"], "id": "build-night-1", "rev": 1}]
     do(s, edit("build-night-1", 1, done=["test-the-meter", "unplug-everything", "unplug-everything"]))
     assert s.all()["build"][0]["done"] == ["test-the-meter", "unplug-everything"]
@@ -295,7 +336,7 @@ def test_a_build_keeps_the_done_steps(s):
 def test_what_a_build_can_hold():
     ok = {"project": "kadran", "state": "building", "variant": "d0", "done": ["a-1"], "wires": {"bat.p<-x-1": "Grey"}}
     assert check("build", ok) == ok
-    for bad in ({"project": "other"}, {"project": None}, {"state": "ready"}, {"done": "a"}, {"done": ["A b"]}, {"done": [5]}, {"done": [""]}, {"done": ["a"] * 301},
+    for bad in ({"project": ""}, {"project": None}, {"state": "ready"}, {"done": "a"}, {"done": ["A b"]}, {"done": [5]}, {"done": [""]}, {"done": ["a"] * 301},
                 {"wires": ["w1"]}, {"wires": {"w1": "Pink"}}, {"wires": {"w 1": "Red"}}, {"wires": {"": "Red"}}, {"wires": {f"w{i}": "Red" for i in range(201)}}):
         with pytest.raises(Invalid):
             check("build", {**ok, **bad})

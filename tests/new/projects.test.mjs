@@ -2,24 +2,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { load, SCRIPTS } from './page.mjs';
+import { load, WORDS_ONLY as FILES } from './page.mjs';
 
 const py = (code, input = '') => execFileSync(process.env.PYTHON || 'python3', ['-c', code], { cwd: new URL('../..', import.meta.url), input, maxBuffer: 1e8 }).toString();
 // The real plans, and the sample workshop with the parts that they need
-const { MADE, SOLDERED, part, buy } = JSON.parse(py(`import json, tempfile
-from pinbin.kinds import MADE, SOLDERED
+const { SOLDERED, part, buy, project } = JSON.parse(py(`import json, tempfile
+from pinbin.kinds import SOLDERED
 from pinbin.store import Store
 from tests.new.sample import fill
 with tempfile.TemporaryDirectory() as d:
     fill(d, True)
     s = Store(d + "/pinbin.db"); a = s.all(); s.close()
-print(json.dumps({"MADE": MADE, "SOLDERED": SOLDERED, "part": a["part"], "buy": a["buy"]}))`));
-const FILES = SCRIPTS.filter(f => !/engine\/(parts3|kadran3|models)|viewer|scene|page/.test(f));
+print(json.dumps({"SOLDERED": SOLDERED, **{k: a[k] for k in ("part", "buy", "project")}}))`));
 
 // A server in a few lines: it keeps the builds, and it refuses a change of a field that changed in the meantime, as store.py does.
 function server(build = []) {
-  const s = { version: 1, build, sent: [], off: false, part };
-  const now = () => ({ version: s.version, part: s.part, buy, build: structuredClone(s.build) });
+  const s = { version: 1, build, sent: [], off: false, part, project };
+  const now = () => ({ version: s.version, part: s.part, buy, project: s.project, build: structuredClone(s.build) });
   s.fetch = async (url, o) => {
     if (s.off) throw new Error('No connection');
     if (!o) return url.endsWith('=' + s.version) ? { ok: false, status: 204 } : { ok: true, status: 200, json: async () => now() };
@@ -41,8 +40,8 @@ function server(build = []) {
 function device(s, kept = {}, parts = s.part) {
   const store = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
   const more = { fetch: s.fetch, localStorage: store, ST: { v: {}, wire: {}, tab: {}, at: {}, sel: null, pal: false }, M3: undefined, paint: () => {}, setTimeout: f => setTimeout(f, 0),
-    console: { ...console, warn() {} }, document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }, SOLDERED, PLANS: MADE, structuredClone };
-  const run = load(FILES, { version: s.version, part: parts, buy, build: structuredClone(s.build) }, more);
+    console: { ...console, warn() {} }, document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }, SOLDERED, structuredClone };
+  const run = load(FILES, { version: s.version, part: parts, buy, project: s.project, build: structuredClone(s.build) }, more);
   run('globalThis.SAID = []; toast = msg => SAID.push(msg); syncBuilds()');
   return { js: run, said: () => [...run('SAID')], kept, done: (id, n, yes = true) => run(`setDone(PLAN.${id}, flatSteps(PLAN.${id})[${n}], ${yes})`), state: id => (run('syncBuilds()'), run(`stateOf(PLAN.${id})[1]`)), news: () => run('saveWaiting(); line = line.then(() => refresh())') };
 }
@@ -167,4 +166,15 @@ test('the server accepts each step, wire and variant of each project', () => {
   const n = +py('import json, sys; from pinbin.kinds import check; l = json.load(sys.stdin); [check("build", b) for b in l]; print(len(l))', all);
   assert.equal(n, 4);
   for (const b of JSON.parse(all)) assert.equal(new Set(b.done).size, b.done.length, `${b.project}: two steps have the same name, so one mark would count for both`);
+});
+
+test('a project that comes in, changes or goes shows at once', () => {
+  const s = server(), d = device(s), now = more => d.js(`take(${JSON.stringify({ version: 2, part, buy, project, build: [], ...more })}); syncBuilds(); projects().map(p => p.name + ' ' + p.goal)`), night = project.find(p => p.id == 'night');
+  const key = d.js('PLAN.night.key3()'), obj = d.js('PLAN.night');
+  now({}); assert.equal(d.js('PLAN.night'), obj, 'the same project is not made again');
+  const other = { ...night, id: 'second', rev: 1, name: 'Second light' };
+  assert.ok([...now({ project: [...project, other] })].some(n => n.startsWith('Second light')));
+  assert.ok([...now({ project: [{ ...night, rev: 9, goal: 'Another goal' }] })].some(n => n.endsWith('Another goal')));
+  assert.notEqual(d.js('PLAN.night.key3()'), key, 'a new version gets a new 3D model');
+  assert.deepEqual([...now({ project: [] })].map(n => n.split(' ')[0]), ['Kadran']);
 });
