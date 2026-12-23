@@ -107,6 +107,7 @@ Left for later: price comparison, calculators, a full glossary and Look up pages
 
 - **Built again from the photos:** XIAO, battery, heat tape, slide switch and battery socket, in `engine/exact.js` (sizes, marks and flat drawings) and `engine/exact3.js` (3D). The Arduino got its small parts, their codes and names, and its back. The round screen got its pin names and holes. Kadran uses the same models, so there is one of each.
 - **One list of marks draws both pictures.** Flat and 3D take the letters, lines and pads from the same numbers, so they cannot differ.
+- **Live since 23 December 2026** as `pinbin:exact`. To go back, use `compose.models.yaml`.
 - **Still unknown:** the back of the round screen and of the air sensor, and the owner's own slide switch. Makers show five legs on the SK-12D07, and the solder plan uses three. The owner’s photo list asks for these.
 
 #### How a model is made
