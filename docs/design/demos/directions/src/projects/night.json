@@ -1,5 +1,5 @@
 {
-  "id": "night", "name": "Night light", "state": "Not started", "board": "uno", "program": "night_light",
+  "id": "night", "name": "Night light", "state": "Built", "done": 1, "board": "uno", "program": "night_light",
   "goal": "A small light that comes on when the room gets dark.",
   "saved": "You choose how dark the room must be: press the button at that moment, and it remembers. It runs from USB. It needs no battery and no solder.",
   "with": {
@@ -17,7 +17,7 @@
     {
       "name": "First try",
       "try": [
-        { "t": "Cover the sensor", "b": "Hold your hand over the light sensor, so that it gets dark. Wait two seconds. Then take your hand away and wait again.", "on": ["ldr", "led"], "res": [["Goes on and off", "ok", "It works."], ["Stays off", "", "Cover it better. Then see Checks."], ["Stays on", "", "Turn on a lamp. Then see Checks."]] },
+        { "t": "Cover the sensor", "b": "Hold your hand over the light sensor, so that it gets dark. Wait two seconds. Then take your hand away and wait again.", "on": ["ldr", "led"], "res": [["Goes on and off", "ok", "It works."], ["Stays off", "", "Keep it covered and press the button. Then see Checks."], ["Stays on", "", "Turn on a lamp. Then see Checks."]] },
         { "t": "Choose your moment", "b": "In the evening, wait until the room is as dark as you want. Then press the button. The light blinks two times: saved. It keeps this, also without power. Press again on another evening to change it.", "on": ["btn", "led", "ldr"] }
       ]
     }

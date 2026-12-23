@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
-const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
+const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {taken,takenSay,holders,needsOf,DESK,FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, MADE = Object.values(PLAN).filter(p => p.made), V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { for (const p of MADE) f(p, p.id); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
@@ -171,4 +171,19 @@ test('the boards that take pins hide what is inside them', () => {
 test('the arrow on a wire colour is easy to see', () => {
   const lum = c => { const [x, y, z] = (c.length == 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1)).match(/../g).map(h => parseInt(h, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * x + .7152 * y + .0722 * z; };
   for (const [n, c] of Object.entries(b.COLOURS)) { const [lo, hi] = [lum(c), lum(b.inkOn(c))].sort((p, q) => p - q); assert.ok((hi + .05) / (lo + .05) >= 4.5, n); }
+});
+test('a project warns when another build has a part that it needs', () => {
+  const { taken, takenSay, holders } = b, night = PLAN.night, warn = pr => pr.checks().filter(c => c[1] == 'Another build has parts that you need'), was = [night.done, TIMER.done, P.uno.own];
+  const only = (n, t, own, f) => { night.done = n; TIMER.done = t; P.uno.own = own; try { f(); } finally { [night.done, TIMER.done, P.uno.own] = was; } };
+  only(1, 0, 1, () => { // One Arduino, and Night light has it
+    assert.deepEqual(taken(night), []); assert.equal(warn(night).length, 0, 'a build does not warn about its own parts');
+    const l = Object.fromEntries(taken(TIMER).map(x => [x.id, x])); assert.deepEqual(Object.keys(l).sort(), ['bread', 'mf', 'uno', 'usbb']); assert.equal(l.bread.used, 2); assert.equal(l.mf.used, 7); assert.deepEqual(l.uno.by, ['Night light']);
+    assert.equal(warn(TIMER).length, 1); assert.equal(warn(TIMER)[0][0], 'check'); assert.match(takenSay(TIMER), /^Night light has your only Arduino Uno/); assert.ok(takenSay(TIMER).length <= 330, takenSay(TIMER));
+    for (const id of warn(TIMER)[0][3]) assert.ok(TIMER.obj && Object.values(TIMER.obj).flat().includes(id), id);
+  });
+  only(0, 1, 1, () => assert.ok(taken(night).some(x => x.id == 'uno' && x.by[0] == 'Knob timer'))); // The same the other way around
+  only(1, 0, 2, () => assert.ok(!taken(TIMER).some(x => x.id == 'uno'), 'a second Arduino is free'));
+  only(0, 0, 1, () => { assert.ok(!taken(TIMER).some(x => ['uno', 'bread'].includes(x.id)), 'nothing is built'); });
+  assert.deepEqual(holders('xiao', KADRAN), [], 'the desk test of Kadran gives its parts to Kadran'); assert.equal(warn(KADRAN).length, 0);
+  for (const d of b.DESK) for (const [k, n] of d.has) assert.ok(P[k] && n <= P[k].own, k);
 });

@@ -25,7 +25,7 @@ Object.assign(FIT, {
     job: 'Light', me: 'the LED', legs: [['plus', 0, 0], ['minus', 1, 0]], say: { plus: 'long leg', minus: 'short leg' }, body: [{ a: [PITCH / 2, 0], b: [PITCH / 2, 0], r: 2.9 }], turns: [0, 2], clear: 1, ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }],
     put: 'The long leg goes into {plus}. The short leg goes into {minus}. The wrong way around it stays dark, but it does not break.',
     why: { minus: 'It is the way back for the electricity that goes through the light.' },
-    help: [['{Me} never comes on', 'Unplug the USB cable. The LED is probably the wrong way around, so turn it. The long leg goes into {plus}.']],
+    help: [['{Me} never comes on', 'Unplug the USB cable. The LED is probably the wrong way around, so turn it. The long leg goes into {plus}. If it still stays dark, try another LED, because a new one can be broken.']],
   },
   ldr: { // GL5528 sheet: 5.1 × 4.3 mm, legs 3.4 mm apart, 100 mW and 150 V at most
     job: 'Sensor', me: 'the light sensor', legs: [['1', 0, 0], ['2', 1, 0]], row: ['1', '2'], body: [BOX4(PITCH / 2, 0, 5.1, 4.3)], turns: [0, 1, 2, 3], clear: 3, ways: [{ from: '1', to: '2', ohm: 0, sense: 1 }],
