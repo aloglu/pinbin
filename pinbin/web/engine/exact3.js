@@ -50,10 +50,13 @@ function EXACT3(K) {
   }
   // Slide switch SK-12D07. Its middle leg is at 0, 0 and the board at y 0. ears: the two legs of its metal case
   function slide(ears = 1) {
-    const g = group(), { l, w, h, pitch } = SLIDE, y = .35, m = steel(), front = round(-l / 2, 0, l, h, .2); front.holes.push(round(-2.3, 1.5, 4.6, 2.3, .15, new T.Path()));
-    const f = mesh(g, new T.ExtrudeGeometry(front, { depth: .3, bevelEnabled: false }), m, -w / 2, y, 0); f.rotation.y = -pi / 2; f.position.x = -w / 2 + .3; bx(g, -w / 2 + .3, y + .5, -l / 2 + .3, w - .6, h - .8, l - .6, std('#0e0f10', .9), .1, .05);
-    bx(g, -w / 2 + .1, y + h - .3, -l / 2, w - .1, .3, l, m, .15, .1); bx(g, w / 2 - .3, y + .5, -l / 2, .3, h - .6, l, m, .1, .1); for (const z of [-l / 2, l / 2 - .3]) bx(g, -w / 2 + .15, y, z, w - .2, h - .1, .3, m, .1, .1); bx(g, w / 2 - .02, y + h - 2.2, -.8, .28, 1.1, 1.6, m, .3, .12);
-    bx(g, -w / 2 + .35, y - .15, -l / 2 + .4, w - .7, .8, l - .8, std('#8a5a34', .75), .1, .05); // The brown plate below
+    const g = group(), { l, w, h, pitch, strip, gap } = SLIDE, y = .35, m = steel(), brown = std('#6e3a2a', .8), L = l / 2, S = strip / 2, G = gap / 2, wall = (pts, holes = []) => { const s = shapeOf(pts); s.holes.push(...holes); const e = new T.ExtrudeGeometry(s, { depth: .3, bevelEnabled: false }); e.rotateY(-pi / 2); return e; };
+    // The front has one opening for the lever and, below it, a wider one with the brown plate in it
+    mesh(g, wall([[-L, 0], [-S, 0], [-S, 1.35], [-G, 1.35], [-G, h - .4], [G, h - .4], [G, 1.35], [S, 1.35], [S, 0], [L, 0], [L, h], [-L, h]]), m, -w / 2 + .3, y, 0);
+    // The back: two small feet, a wide opening below, and a bent tab under a slot at the top
+    mesh(g, wall([[-L, 0], [-3.45, 0], [-3.35, -.4], [-2.65, -.4], [-S, 0], [-S, .7], [-S + .25, .95], [S - .25, .95], [S, .7], [S, 0], [2.65, -.4], [3.35, -.4], [3.45, 0], [L, 0], [L, h], [-L, h]], [round(-1, h - 2.4, 2, 2.1, .2, new T.Path())]), m, w / 2, y, 0); { const o = group(g, w / 2 - .3, y + h - 1.05, 0); o.rotation.z = .12; bx(o, 0, -1.75, -.92, .28, 1.75, 1.84, m, .1, .08); }
+    bx(g, -w / 2 + .32, y + 1.2, -L + .3, w - .64, h - 1.5, l - .6, std('#0e0f10', .9), .1, .05); bx(g, -w / 2 + .1, y + h - .3, -L, w - .1, .3, l, m, .15, .1); for (const z of [-L, L - .3]) bx(g, -w / 2 + .15, y, z, w - .3, h - .1, .3, m, .1, .1);
+    bx(g, -w / 2 + .32, y - .05, -L + .4, w - .64, 1, l - .8, brown, .1, .05); bx(g, -w / 2 + .08, y - .08, -S + .06, w - .16, 1.38, strip - .12, brown, .1, .06);
     { const s = new T.Shape(); [[0, -1], [3.2, -1], [3.6, -.6], [3.2, -.2], [3.2, .2], [3.6, .6], [3.2, 1], [0, 1]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); s.closePath(); const e = new T.ExtrudeGeometry(s, { depth: 1.7, bevelSize: .08, bevelThickness: .08, bevelSegments: 2 }); e.rotateX(pi / 2); e.translate(0, 1.85, 0); const o = mesh(g, e, black(), -w / 2 + .1, y + 1.7, 1.1); o.rotation.y = pi; }
     for (const i of [-1, 0, 1]) bx(g, -.13, -3.4, i * pitch - .3, .26, 3.7, .6, tin(), .05, .04); if (ears) for (const z of [-l / 2, l / 2 - .3]) { bx(g, -.45, -3, z, .9, 3.6, .3, m, .1, .06); }
     return g;

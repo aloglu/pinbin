@@ -144,6 +144,6 @@ function MORE3(K) {
     link() { const g = group(); [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => { const q = link({ c }, [0, 3, z], [l, 3, z]); g.add(q); }); return { g, view: [-.4, .85] }; },
     usbb() { const g = group(), p = plug(); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, std('#1c1d1f', .55)); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] }; },
     ...(typeof KAD3 == 'function' ? KAD3({ ...K, exact: E3.exact, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
-    ...FAM3({ ...K, sockets, npn, lay, pair }), ...E3,
+    ...FAM3({ ...K, sockets, npn, lay, pair }), ...E3, ...(typeof DESK3 == 'function' ? DESK3(K) : {}),
   };
 }

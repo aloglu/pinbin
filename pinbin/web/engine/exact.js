@@ -85,7 +85,7 @@ const ROLL = { out: 46, tape: 43.4, in: 38, w: 20 };
 ART.tape = [94, 94, () => C(47, 47, ROLL.out, '#b8650f', 'class="ol"') + C(47, 47, ROLL.tape, '#ebe9e4', 'class="ol"') + C(47, 47, ROLL.in, 'var(--floor,#ccc)', 'class="ol"')];
 
 // ---- Slide switch SK-12D07, lying as it stands on a board, with its lever to the left. A maker's page gives 8.7 × 4.4 × 4.7 mm, and its photos on a millimetre grid gave the rest.
-const SLIDE = { l: 8.7, w: 4.4, h: 4.7, pitch: 2.54 };
+const SLIDE = { l: 8.7, w: 4.4, h: 4.7, pitch: 2.54, strip: 5.2, gap: 4.2 }; // strip, gap: the openings in the metal at the front, from the owner's photo
 ART.slide = [9, 10, () => R(1, 5.3, 3.6, 2, '#1c1e20', .2, 'class="ol"') + L('M1.3 5.7V6.9M1.3 6.3H3.6', '#4a4e52', .12) + R(4, .6, SLIDE.w, SLIDE.l, 'url(#mt)', .25, 'class="ol"') + R(4.9, 2.7, 2.6, 4.4, '#0000', .1, 'stroke="#8d9296" stroke-width=".1"') + R(8, 4.2, .5, 1.5, '#8d9296', .2)];
 // ---- Battery socket and plug, JST-PH with 2 pins. The maker's sheet: 5.9 × 4.5 × 6 mm for the socket, and 2 mm from pin to pin.
 ART.jst = [22, 8, () => { const ol = 'class="ol"'; return R(.5, 1, 4.5, 5.9, '#f2f1ec', .3, ol) + R(1.1, 1.6, 3.3, 4.7, '#cfcdc6', .2) + R(.5, 2.2, .8, .7, '#cfcdc6') + R(.5, 5, .8, .7, '#cfcdc6') + [2.95, 4.95].map(y => R(2.5, y - .25, .5, .5, '#8e949e', .1)).join('') + R(8, 1.05, 7, 5.8, '#f2f1ec', .3, ol) + [2.95, 4.95].map(y => R(9, y - .45, 2.6, .9, '#c9ccce', .15)).join('') + [['#c4201a', 2.95], ['#1b1d1f', 4.95]].map(([c, y]) => L(`M15 ${y}H21`, c, 1.1)).join(''); }];

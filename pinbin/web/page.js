@@ -186,7 +186,18 @@ function body(tab) {
 
 // ---- Painting
 let lastRows = ''; // The rows of the open project, without what is chosen
+
+// A press goes down and then up. If the page draws its controls again in between, the button under the finger is a new one and the press is lost. So a paint waits until the person lets go.
+let HELD = false, OWED = '', letGo;
+const released = () => { clearTimeout(letGo); HELD = false; if (OWED) setTimeout(() => OWED && paint(OWED)); };
+addEventListener('pointerdown', () => { clearTimeout(letGo); HELD = true; }, true);
+addEventListener('pointerup', () => { clearTimeout(letGo); letGo = setTimeout(released, 100); }, true); // On a touch screen, the click comes a little later
+for (const e of ['click', 'pointercancel']) addEventListener(e, released, true);
+addEventListener('blur', released); // The window itself, not a control in it
+
 function paint(resized) {
+  if (HELD) { if (OWED != 'model') OWED = resized || 'later'; return; }
+  OWED = '';
   syncBuilds();
   const gone = /^project-(draft-\d+)$/.exec(hash())?.[1], kept = gone && !DRAFTS[gone] && DRAFT_OF[gone];
   if (kept && PROJECT[kept]) return location.replace('#project-' + kept); // The draft that was open is a project now

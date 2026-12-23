@@ -99,6 +99,22 @@ export const use = size => async t => {
     await p.tap('[data-add="1"][data-of=owned]'); await saved('lcd', 'owned', 1);
   });
 
+  await t.test('a press counts when the page draws itself again under the finger', async () => {
+    await p.go('part-lcd');
+    const press = async (sel, during) => { // Press, do something, and let go
+      const [x, y] = await p.evaluate(`const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
+      const hand = down => phone ? p.send('Input.dispatchTouchEvent', { type: down ? 'touchStart' : 'touchEnd', touchPoints: down ? [{ x, y }] : [] })
+        : p.send('Input.dispatchMouseEvent', { type: down ? 'mousePressed' : 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+      await hand(true); await during(); await hand(false);
+    };
+    const rows = () => p.evaluate(`return !!document.querySelector('#old-rows')`), mark = () => p.evaluate(`document.querySelector('#rows .sc').id = 'old-rows'; return 1`), draw = () => p.evaluate('paint(); return 1'); // As when a save ends now
+    await mark(); await press('[data-add="1"][data-of=owned]', async () => { await draw(); assert.equal(await rows(), true); });
+    await saved('lcd', 'owned', 2);
+    await p.tap('[data-add="-1"][data-of=owned]'); await saved('lcd', 'owned', 1); await wait(200);
+    await mark(); await press('#hd h1', async () => { await draw(); await wait(150); assert.equal(await rows(), true); }); // This press does nothing, and the page still draws itself afterwards
+    await p.is(`!document.querySelector('#old-rows')`, 'the paint that waited');
+  });
+
   await t.test('leaving a part right after a press still saves the count', async () => {
     await p.go('part-box');
     await p.tap('[data-add="1"][data-of=owned]');
@@ -244,7 +260,7 @@ export const audit = (size, what = [], also, themes = ['light', 'dark']) => asyn
     for (const [name, h, act] of screens) {
       await p.evaluate(`ST.tab = {}; ST.sel = null; VIEW.mode = '3d'; document.querySelector('#find').value = Q = ''; document.querySelector('#toast').hidden = true; painted = ''; location.hash = '#${h || 'parts'}'; paint(); return 1`);
       await wait(150);
-      if (/model/.test(name) || also && /^(part|project)-/.test(h)) await p.is('is3()', 'the 3D model');
+      if (/model/.test(name) || also && /^(part|project)-/.test(h)) await p.waitFor('is3()', 'the 3D model', 25000); // Without a graphics card, a busy computer needs long for this
       if (act) { await p.evaluate(act + '; return 1'); await wait(200); }
       found.push(...(await auditPage(p)).map(f => `${name}, ${theme}: ${f.check}, ${f.where}, ${f.detail}`));
     }
@@ -584,6 +600,7 @@ export const family = size => async t => {
   quiet(p);
 };
 
+const DESK = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap-screw', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10']; // From pico2.js and desk.js
 export const exact = size => async t => { // The parts that are copied from photos
   const p = await open(await server(t, 'projects'), PROFILE[size], true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
@@ -596,7 +613,7 @@ export const exact = size => async t => { // The parts that are copied from phot
   });
 
   await t.test('the flat drawing and the model have the same size', async () => {
-    const l = await p.evaluate(`return ['xiao', 'uno', 'lipo', 'tape', 'slide', 'jst'].map(k => { const m = M3.make(k); m.g.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(m.g).getSize(new THREE.Vector3()); return [k, s.x, s.z, s.y, ART[k][0], ART[k][1]]; })`);
+    const l = await p.evaluate(`return ['xiao', 'uno', 'lipo', 'tape', 'slide', 'jst', ...${JSON.stringify(DESK)}].map(k => { const m = M3.make(k); m.g.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(m.g).getSize(new THREE.Vector3()); return [k, s.x, s.z, s.y, ART[k][0], ART[k][1]]; })`);
     for (const [k, x, z, y, w, h] of l) { if (k == 'jst') continue; const [a, b] = k == 'tape' ? [x, y] : [x, z]; assert.ok(Math.abs(a - w) < 2.1 && Math.abs(b - h) < 2.2, `${k}: ${[a, b].map(v => v.toFixed(1))} and ${w}, ${h}`); }
   });
 
@@ -607,10 +624,29 @@ export const exact = size => async t => { // The parts that are copied from phot
   });
 
   await t.test('each model opens in few pieces, and all of it is inside', async () => {
-    for (const k of ['xiao', 'uno', 'lipo', 'slide', 'jst', 'tape', 'round']) {
-      const r = await p.evaluate(`setMode('3d'); showPart({ id: 'x', name: 'x', look: '${k}', ...SHAPES['${k}'] }, true); await new Promise(r => { const f = () => M3.has('${k}') && M3.cur.ready && !view.classList.contains('soon') ? r() : setTimeout(f, 20); f(); }); M3.render(); let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; });
+    for (const k of ['xiao', 'uno', 'lipo', 'slide', 'jst', 'tape', 'round', ...DESK]) {
+      const r = await p.evaluate(`ST.sel = null; setMode('3d'); showPart({ id: 'x', name: 'x', look: '${k}', ...SHAPES['${k}'] }, true); await new Promise(r => { const f = () => M3.has('${k}') && M3.cur.ready && !view.classList.contains('soon') ? r() : setTimeout(f, 20); f(); }); M3.render(); let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; });
         const q = M3.cur.pts.map(v => { const a = v.clone().project(M3.camera); return [Math.abs(a.x), Math.abs(a.y)]; }); return [n, Math.max(...q.flat())]`);
       assert.ok(r[0] < 60, `${k}: ${r[0]} pieces`); assert.ok(r[1] <= 1.001 && r[1] > .3, `${k}: ${r[1]}`);
+    }
+  });
+
+  await t.test('a hole for a pin is open, and the legs of a model are where the flat drawing has them', async () => {
+    const shut = await p.evaluate(`const m = M3.make('pico2').g; m.updateMatrixWorld(true); return PINS.pico2.filter(q => !q.under).filter(q => ${ray('q.x, 30, q.y - PICO2.up', '0, -1, 0')}.intersectObject(m, true).some(h => !h.object.material.map)).map(q => q.name)`); assert.deepEqual(shut, []);
+    const far = await p.evaluate(`return ${JSON.stringify(DESK)}.filter(k => PINS[k]).flatMap(k => (k == 'pico2' ? [] : M3.make(k).pins).map((q, i) => [k, i, Math.hypot(q[0] - PINS[k][i].x, q[2] - PINS[k][i].y)])).filter(l => !(l[2] < .3))`); assert.deepEqual(far, []);
+  });
+
+  await t.test('names stand outside the part, inside the view, and apart from each other', async () => {
+    const free = async (k, what, more) => {
+      await p.evaluate(`ST.sel = null; setMode('3d'); showPart({ id: 'y', name: 'y', look: '${k}', ...SHAPES['${k}'] }, true); ${more}`); await p.is(`M3.has('${k}') && M3.cur?.ready && !view.classList.contains('soon') && (${what == '3D' && k.startsWith('seg')} ? !document.querySelector('#over .pin') : document.querySelector(isFlat() && VIEW.face == 'top' ? '#flat .pin text' : '#over .pin text'))`, `${k}, ${what}`); await wait(150);
+      const [l, W] = await p.evaluate(`const v = view.getBoundingClientRect(); return [[...document.querySelectorAll(isFlat() && VIEW.face == 'top' ? '#flat .pin' : '#over .pin')].map(e => [e.querySelector('text')?.textContent, e.querySelector('.bx')?.getBoundingClientRect()]).filter(e => e[1]).map(([n, r]) => [n, r.left - v.left, r.top - v.top, r.right - v.left, r.bottom - v.top]), [v.width, v.height]]`);
+      for (const [n, a, b, c, d] of l) assert.ok(a >= -1 && b >= -1 && c <= W[0] + 1 && d <= W[1] + 1, `${k}, ${what}: ${n} is outside`);
+      l.forEach((a, i) => l.slice(i + 1).forEach(b => assert.ok(a[3] <= b[1] + 1 || b[3] <= a[1] + 1 || a[4] <= b[2] + 1 || b[4] <= a[2] + 1, `${k}, ${what}: ${a[0]} covers ${b[0]}`))); return l.map(e => e[0]);
+    };
+    for (const k of ['seg4', 'seg1', 'switch-ss12', 'switch-slide', 'aa6', 'pot10k', 'servo', 'stepper', 'tilt', 'coin']) {
+      const n = await p.evaluate(`return PINS['${k}'].map(q => q.name).sort()`), two = k.startsWith('seg');
+      assert.deepEqual((await free(k, 'flat', `setMode('flat'); setSide('top')`)).sort(), n, k); assert.deepEqual((await free(k, 'below', `setMode('flat'); setSide('bottom')`)).sort(), n, k);
+      assert.deepEqual((await free(k, '3D', `setMode('3d')`)).sort(), two ? [] : n, k); // From above, a display hides its legs
     }
   });
   quiet(p);

@@ -108,7 +108,17 @@ Left for later: price comparison, calculators, a full glossary and Look up pages
 - **Built again from the photos:** XIAO, battery, heat tape, slide switch and battery socket, in `engine/exact.js` (sizes, marks and flat drawings) and `engine/exact3.js` (3D). The Arduino got its small parts, their codes and names, and its back. The round screen got its pin names and holes. Kadran uses the same models, so there is one of each.
 - **One list of marks draws both pictures.** Flat and 3D take the letters, lines and pads from the same numbers, so they cannot differ.
 - **Live since 23 December 2026** as `pinbin:exact`. To go back, use `compose.models.yaml`.
-- **Still unknown:** the back of the round screen and of the air sensor, and the owner's own slide switch. Makers show five legs on the SK-12D07, and the solder plan uses three. The owner’s photo list asks for these.
+- **Still unknown:** the back of the round screen and of the air sensor. The owner’s photo list asks for these.
+
+**Twenty more exact models, 23 December 2026.** The owner took photos of the parts whose shop pictures left a question, and of the other 13. For the Pico 2 and the 6 AA holder, which belong to a project, the owner chose shop pictures that match their parts exactly.
+
+- **Parts:** Pico 2, one-digit and four-digit display, remote, 10 kΩ knob, keypad, two slide switches with a metal plate, tilt switch, step motor, small servo motor, 6 AA holder, coin battery holder, three solder boards, and four knob caps. The straight slide switch SK-12D07 was built again from the owner’s photos. It really has five legs.
+- **Files:** `engine/pico2.js` and `engine/desk.js` hold sizes, marks and flat drawings. `engine/desk3.js` holds the 3D.
+- **Sources of the sizes:** Raspberry Pi (Pico 2), [XLITX 5461AS](https://www.xlitx.com/datasheet/5461AS.pdf) and [5611AH](https://www.xlitx.com/datasheet/5611AH.pdf), Suntan SS12F15, [KLS4-WH148](https://www.rcscomponents.kiev.ua/datasheets/kls4-wh148-datasheet.pdf), [Luxorparts SG90](https://www.kjell.com/globalassets/mediaassets/701916_87897_datasheet_en.pdf), [28BYJ-48](https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf), [Parallax 27899](https://cdn.sparkfun.com/assets/f/f/a/5/0/DS-16038.pdf), [Adafruit 389](https://www.adafruit.com/product/389), [XKB SW-520DS](https://atta.szlcsc.com/upload/public/pdf/source/20211019/D35E357195AB798ED926F8FEB7FEC86C.pdf), [Probots CR2032 holder](https://probots.co.in/cr2032-coin-cell-battery-holder-3v-dip-socket.html), ProtoSupplies (6 AA holder). The holes of the 4 × 6 and 5 × 10 boards are counted in the photos. The holes of the 5 × 5 board, 16 × 18, are an estimate from the 5 × 7 board.
+- **What the photos showed:** the four-digit display is a 5461AS-1, and the record says 5641AH. Both slide switches with a metal plate have legs 3 mm apart, so they do not fit a breadboard. A grey knob cap with a green top and a side screw has no record. It is the look `kcap-screw`, which no record uses yet. The owner decides on the records.
+- **Live since 23 December 2026** as `pinbin:desk`. To go back, use `compose.exact.yaml`.
+- **A press could get lost, fixed the same day.** The page draws its controls again when a save ends. If a finger was on a button at that moment, the button was replaced and the press did nothing. Now the page waits until the person lets go.
+- **Names at the pins:** names stand outside the whole picture, also above it when a part has legs on two edges. When wires are close together, the names spread out and their lines bend. A part with eight pins or fewer always shows all its names. A test checks on both sizes that no name leaves the view or lies over another.
 
 #### How a model is made
 
@@ -121,6 +131,8 @@ The owner's rule: a model is made once and kept, so it must be good. **First eff
 5. **Say what is not known** with `undrawn` and `m3d`. Do not draw a guess as if it were seen.
 6. **Compare every side before the commit:** `node tests/new/model-sheet.mjs LOOK sheet.png front.jpg back.jpg` puts the model from eight sides, both flat drawings and the photos in one picture. Look for: which way each socket opens, what covers a name or a hole, missing small parts, and colours. Look at it in both themes and on a phone.
 7. **Add tests** to `tests/new/exact.test.mjs`: the maker's size, each printed name next to its own pin, and nothing over a pin.
+
+**Faults that only a picture shows, for the next 3D model:** a `lathe` profile must run from the outside inward, or its surface points the wrong way and is invisible. A print must lie clearly above the surface below it, and a rounded plate ends higher than its size says. Transparent boxes over each other look broken. Strong reflections make printed colours pale, so keep `envMapIntensity` near 0.35 to 0.5.
 
 The owner's photos stay outside the repository. The list of the photos that are still needed is a private file on the owner's server.
 

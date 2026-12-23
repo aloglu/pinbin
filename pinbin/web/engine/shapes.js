@@ -4,6 +4,7 @@
 // m3d says how exact the model is. two: it opens on both sides. face: the side that shows the most. undrawn: a side without details, because there is no photo of it yet.
 const PHOTO3 = ["From your photos", "Your photos gave the shape, the colours and the place of each part. A maker’s sheet gave the outside size. The heights are estimates, because the photos look straight down."], SHAPE3 = ["Typical shape", "A typical shape, not a measurement of your copy."], GUIDE3 = ["From your guide", "The size and the place come from your Kadran guide. Pinbin has not measured your copy."];
 const SIZE3 = ["From its size", "Its name gives the outside size. The rest is a typical shape, not a measurement of your copy."], SHEET3 = ["From a maker’s sheet", "A maker’s sheet gave the size. Nobody has measured your copy."], MINI3 = ["From a maker’s sheet", "The sheet of a board with 170 holes gave the size. The holes and the groove follow the shop photo."];
+const CAP3 = ["From your photos", "Your photos gave the shape and the colours. The shop gave the width and the height, and they agree with the photos."], BOARD3 = ["From the shop photo", "The size is in its name. The number of holes was counted on the shop photo that you confirmed."], SHEETPHOTO3 = ["From a maker’s sheet", "A maker’s sheet of the same type gave the sizes. The rest follows the photo that you confirmed."];
 const SHAPES = {
   uno: { say: 'Arduino Uno', m3: ['own'], m3d: PHOTO3 },
   lcd: { m3: ['own'], m3d: PHOTO3, two: 1 },
@@ -32,7 +33,7 @@ const SHAPES = {
   c104: { m3: ['own'], m3d: GUIDE3, face: 'left' },
   c47: { m3: ['ely', '47 µF 25 V', 5, 7], m3d: ['From your guide', 'Your Kadran guide gives the size of 5 × 7 mm. The rest is a typical shape.'] },
   lipo: { m3: ['own'], m3d: PHOTO3 },
-  slide: { m3: ['own'], m3d: ['From a maker’s page', 'A maker’s page of the same type gave the size and the shape, with five legs. Nobody has compared it with yours.'] },
+  slide: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape. A maker’s page of the same type gave the size.'] },
   jst: { m3: ['own'], m3d: SHEET3 },
   sock7: { m3: ['own'], m3d: GUIDE3 },
   pb: { m3: ['own'], m3d: GUIDE3 },
@@ -40,6 +41,19 @@ const SHAPES = {
   spacer: { m3: ['own'], m3d: GUIDE3 },
   tape: { m3: ['own'], m3d: ['From the shop photo', 'The photo gave the shape and the colours. The width of 20 mm is in its name. The ring has the usual size of 76 mm.'] },
   post: { m3: ['own'], m3d: GUIDE3 },
+  // ---- Parts from pico2.js and desk.js
+  pico2: { say: 'Pico 2', m3: ['own'], m3d: ['From your photos', 'The maker’s drawing gave the size of the board and the place of each hole. Two photos gave everything else. The heights of the small parts are estimates.'] },
+  seg4: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape, the words on its side and the lines on its back. The maker’s sheet of the 5461AS gave the sizes and the job of each leg.'] },
+  seg1: { m3: ['own'], m3d: ['From a maker’s sheet', 'The sheet of the 5611AH gave the sizes and the job of each leg. The rest follows the shop photo.'] },
+  aa6: { m3: ['own'], m3d: ['From your photo', 'The photo gave the springs, the contacts and the marks. A shop page of the same type gave the outside size. The wires are shorter here.'] },
+  'switch-ss12': { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape. A maker’s sheet of the same type gave the size.'] },
+  'switch-slide': { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape. The size comes from a maker’s sheet of the same switch with ears, so it is an estimate.'] },
+  'kcap-black': { m3: ['own'], m3d: CAP3 }, 'kcap-gold': { m3: ['own'], m3d: CAP3 }, 'kcap-silver': { m3: ['own'], m3d: CAP3 },
+  'kcap-screw': { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape and the colours. Its size is an estimate.'] },
+  'perf-5x5': { m3: ['own'], m3d: ['From its name', 'The size is in its name. The number of holes comes from a board of the same kind with 5 × 7 cm, so count them on yours.'] },
+  'perf-4x6': { m3: ['own'], m3d: BOARD3 }, 'perf-5x10': { m3: ['own'], m3d: BOARD3 },
+  pot10k: { m3: ['own'], m3d: SHEETPHOTO3 }, servo: { m3: ['own'], m3d: SHEETPHOTO3 }, stepper: { m3: ['own'], m3d: SHEETPHOTO3 }, tilt: { m3: ['own'], m3d: SHEETPHOTO3 }, coin: { m3: ['own'], m3d: ['From a shop page', 'A shop page of the same type gave the size and the distance of the legs. The rest follows the photo that you confirmed.'] },
+  keypad: { m3: ['own'], m3d: SHEETPHOTO3 }, 'ir-remote': { m3: ['own'], m3d: ['From a shop page', 'The shop page of the same remote control gave the size. The rest follows the photo that you confirmed.'] },
   // ---- Families. The first word of m3 is the family in family.js, and the rest is the size of this part.
   'bread-big': { say: 'full-size breadboards', m3: ['bread', 'full'], m3d: ['From a maker’s sheet', 'The sheet of a board with 830 holes gave the size and the place of each hole. The long lines can be the other way around on yours, so look at the + and the − on your board.'] },
   'bread-red': { m3: ['bread', 'mini', '#cf1822'], m3d: MINI3 },

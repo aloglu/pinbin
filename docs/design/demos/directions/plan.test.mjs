@@ -40,7 +40,7 @@ test('the saved plan is right', { skip: !existsSync(file) }, () => {
 const copy = structuredClone, night = project('night'), timer = project('timer'), stops = pr => pr.checks().filter(c => c[0] == 'stop').map(c => c[1]), flat = pr => pr.steps().flatMap(g => g[1]);
 const broken = (p, f) => { const q = { data: copy(p.data), plan: copy(p.plan), code: p.code }; f(q); return make(q.data, q.plan, q.code); };
 test('the general files name no project and hold no place of one', () => {
-  for (const f of ['fit.js', 'make.js', 'flat.js', 'plan.js', 'route.js', 'boards.js', 'family.js', 'exact.js', 'family3.js', 'exact3.js', 'parts3.js']) { const t = read(f); assert.doesNotMatch(t, /TIMER|KADRAN\b|PLAN\.\w+|[Kk]nob timer|[Nn]ight light|'timer'|'night'|KNOB_1|SENSOR\b/, f); }
+  for (const f of ['fit.js', 'make.js', 'flat.js', 'plan.js', 'route.js', 'boards.js', 'family.js', 'exact.js', 'pico2.js', 'desk.js', 'family3.js', 'exact3.js', 'desk3.js', 'parts3.js']) { const t = read(f); assert.doesNotMatch(t, /TIMER|KADRAN\b|PLAN\.\w+|[Kk]nob timer|[Nn]ight light|'timer'|'night'|KNOB_1|SENSOR\b/, f); }
   const page = r(new URL('./src/workshop.html', import.meta.url), 'utf8'); assert.doesNotMatch(page, /id == 'timer'|id != 'timer'|id == 'night'/);
 });
 test('the projects that work have no Stop', () => { for (const p of Object.values(PLAN)) { assert.deepEqual(stops(p), [], p.id); assert.ok(p.checks().some(c => c[1] == 'Plus and minus do not touch')); } });
