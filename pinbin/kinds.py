@@ -1,6 +1,8 @@
 """What each kind of record can hold. Everything that writes a record goes through check()."""
 
+import json
 import re
+from pathlib import Path
 from urllib.parse import urlparse
 
 TYPES = (
@@ -8,6 +10,29 @@ TYPES = (
     "Wires and sockets", "Boards to build on", "Screws and covers", "Tools",
 )
 STATES = ("buy", "ordered", "arrived")
+BUILD = ("building", "built", "apart")
+COLOURS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown", "Purple", "Grey")  # As in web/engine/core.js
+
+
+def plans(folder=Path(__file__).parent / "projects"):
+    """The projects that come with Pinbin. Each one is data only: what it needs, a layout, and a program."""
+    def read(name):
+        f = folder / name
+        return json.loads(f.read_text("utf-8")) if f.is_file() else None
+    made, solder = {}, {}
+    for f in sorted(folder.glob("*.json")):
+        id, _, rest = f.name.partition(".")
+        if rest == "json":
+            data = read(f.name)
+            made[id] = {"data": data, "plan": read(f"{id}.desk.json") or read(f"{id}.plan.json"),  # A layout from the desk wins over a planned one
+                        "code": (folder / data["program"] / f"{data['program']}.ino").read_text("utf-8")}
+        elif rest == "board.json":
+            solder[id] = {"need": read(f.name), "plan": read(f"{id}.plan.json")}
+    return made, solder
+
+
+MADE, SOLDERED = plans()
+PROJECTS = (*MADE, *SOLDERED)
 
 
 class Invalid(ValueError):
@@ -94,6 +119,20 @@ def _fields(data, fields):
     return out
 
 
+def _marks(v):
+    """The steps that are done, each by its title in small letters."""
+    if not isinstance(v, list) or len(v) > 300 or not all(isinstance(s, str) and re.fullmatch(r"[a-z0-9-]{1,80}", s) for s in v):
+        raise Invalid("must be a list with at most 300 steps, each as small letters, numbers and -")
+    return sorted(set(v))
+
+
+def _wires(v):
+    """The colours that the person chose. A wire that is not here has the colour of the plan."""
+    if not isinstance(v, dict) or len(v) > 200 or not all(re.fullmatch(r"[\w.<-]{1,60}", k) and c in COLOURS for k, c in v.items()):
+        raise Invalid("must give each wire one of these colours: " + ", ".join(COLOURS))
+    return v
+
+
 _SOURCE = {"name": _text(120, True), "url": _url, "say": _text(200)}
 _FACT = {"name": _text(40, True), "value": _text(60, True), "say": _text(330), "src": _whole(0, 30)}
 _PIN = {"name": _text(24, True), "role": _text(60), "say": _text(330)}
@@ -125,8 +164,15 @@ KINDS = {
         "price": _text(40),
         "note": _text(2000),
     },
+    "build": {  # One try to build a project. The plan stays as it is, and a second try is a new build.
+        "project": _one_of(PROJECTS),
+        "state": _one_of(BUILD),
+        "variant": _text(24),
+        "done": _marks,
+        "wires": _wires,
+    },
 }
-NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state")}
+NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state")}
 
 
 def check(kind, data, whole=True):
@@ -136,7 +182,7 @@ def check(kind, data, whole=True):
     out = _fields(data, KINDS[kind])
     if not whole:
         return out
-    out = {k: v for k, v in out.items() if v not in ("", [], False)}
+    out = {k: v for k, v in out.items() if v not in ("", [], {}, False)}
     for k in NEEDED[kind]:
         if k not in out:
             raise Invalid(f"{k} is missing")

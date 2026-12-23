@@ -74,7 +74,7 @@ class Store:
         """Everything that is in the workshop now, with the version that it belongs to."""
         with self._lock:
             owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
-            out = {"version": self.version(), "part": [], "buy": []}
+            out = {"version": self.version(), "part": [], "buy": [], "build": []}
             for r in self._db.execute(
                 "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
                 " WHERE NOT v.gone ORDER BY r.rowid"

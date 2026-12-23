@@ -1569,3 +1569,17 @@ li.g {
     font-size: 15px;
   }
 }
+@container pg (min-width:600px) and (max-width:899px) {
+  .hd:has(.pv) {
+    flex-wrap: nowrap;
+  }
+  .pv {
+    order: 0;
+    width: auto;
+    flex: none;
+  }
+  .pv .sg {
+    flex: none;
+    white-space: nowrap;
+  }
+}

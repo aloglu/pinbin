@@ -47,7 +47,7 @@ test('a part takes its drawing by its own id or by the id that the record names'
 
 test('newer records replace the old ones completely', () => {
   const j = load(FILES, WORKSHOP);
-  j(`take({ version: 9, part: [{ id: 'new', rev: 1, name: 'New lamp', type: 'Lights and sound', owned: 1 }], buy: [] })`);
+  j(`take({ version: 9, part: [{ id: 'new', rev: 1, name: 'New lamp', type: 'Lights and sound', owned: 1 }], buy: [], build: [] })`);
   assert.equal(j('Object.keys(P).join()'), 'new');
   assert.equal(j('Object.keys(BUY).length + "," + VERSION'), '0,9');
   assert.equal(j('search("resistor").length + "," + search("lamp").length'), '0,1');

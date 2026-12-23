@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .access import Access
-from .kinds import TYPES, Invalid
+from .kinds import MADE, SOLDERED, TYPES, Invalid
 from .store import Conflict, Missing, Store
 
 HERE = Path(__file__).parent
@@ -26,14 +26,6 @@ class Files(StaticFiles):
         return r
 
 
-def solder_boards():
-    """What each board that you solder needs, and the plan that the solder planner made for it."""
-    def read(f):
-        return json.loads(f.read_text("utf-8"))
-    return {f.name.split(".")[0]: {"need": read(f), "plan": read(f.with_name(f.name.replace(".board.", ".plan.")))}
-            for f in sorted((HERE / "projects").glob("*.board.json"))}
-
-
 def create_app(data=None, team=None, aud=None) -> FastAPI:
     folder = Path(data or os.environ.get("PINBIN_DATA", "/data"))
     team = (os.environ.get("CF_TEAM_DOMAIN", "") if team is None else team).rstrip("/")
@@ -47,7 +39,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     store = Store(folder / "pinbin.db")
     store.backup(folder / "backups")
 
-    boards = json.dumps(solder_boards(), ensure_ascii=False)
+    plans = "\n".join(f"const {name} = {json.dumps(v, ensure_ascii=False)};" for name, v in (("SOLDERED", SOLDERED), ("PLANS", MADE)))
     app = FastAPI(title="Pinbin", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     app.add_middleware(Access, team=team, aud=aud)
@@ -70,7 +62,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     @app.get("/workshop.js")
     def first():  # The page starts with everything in it, so it never shows an empty list first
         now = json.dumps({**store.all(), "types": TYPES}, ensure_ascii=False)
-        return Response(f"const WORKSHOP = {now};\nconst SOLDERED = {boards};", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+        return Response(f"const WORKSHOP = {now};\n{plans}", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/workshop")
     def workshop(since: int = -1):

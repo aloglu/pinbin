@@ -270,3 +270,35 @@ def test_kinds():
     for want in (0, 10000, True, "2", 1.0):
         with pytest.raises(Invalid):
             check("buy", {"part": "lamp", "state": "buy", "want": want})
+
+
+BUILD = {"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": "building", "done": ["unplug-everything"]}}
+
+
+def test_a_build_keeps_the_done_steps(s):
+    do(s, BUILD)
+    assert s.all()["build"] == [{"project": "night", "state": "building", "done": ["unplug-everything"], "id": "build-night-1", "rev": 1}]
+    do(s, edit("build-night-1", 1, done=["test-the-meter", "unplug-everything", "unplug-everything"]))
+    assert s.all()["build"][0]["done"] == ["test-the-meter", "unplug-everything"]
+    with pytest.raises(Conflict, match="done"):  # A second device never replaces the marks of the first one
+        do(s, edit("build-night-1", 1, done=["turn-the-breadboard"]))
+    do(s, edit("build-night-1", 2, wires={"w1": "Red"}), edit("build-night-1", 3, state="built"))
+    n = do(s, edit("build-night-1", 4, state="apart"))
+    do(s, undo(n))
+    assert s.all()["build"][0]["state"] == "built" and s.all()["build"][0]["wires"] == {"w1": "Red"}
+    do(s, edit("build-night-1", 6, wires={}, done=[]))
+    assert s.all()["build"][0] == {"project": "night", "state": "built", "id": "build-night-1", "rev": 7}
+    with pytest.raises(Invalid, match="no count"):
+        do(s, {"do": "add", "id": "build-night-1", "more": 1})
+
+
+def test_what_a_build_can_hold():
+    ok = {"project": "kadran", "state": "building", "variant": "d0", "done": ["a-1"], "wires": {"bat.p<-x-1": "Grey"}}
+    assert check("build", ok) == ok
+    for bad in ({"project": "other"}, {"project": None}, {"state": "ready"}, {"done": "a"}, {"done": ["A b"]}, {"done": [5]}, {"done": [""]}, {"done": ["a"] * 301},
+                {"wires": ["w1"]}, {"wires": {"w1": "Pink"}}, {"wires": {"w 1": "Red"}}, {"wires": {"": "Red"}}, {"wires": {f"w{i}": "Red" for i in range(201)}}):
+        with pytest.raises(Invalid):
+            check("build", {**ok, **bad})
+    for k in ("project", "state"):
+        with pytest.raises(Invalid, match=f"{k} is missing"):
+            check("build", {x: v for x, v in ok.items() if x != k})

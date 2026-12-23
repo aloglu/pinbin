@@ -15,6 +15,8 @@ JS_FILES = [
     "pinbin/web/records.js",
     "pinbin/web/save.js",
     "pinbin/web/viewer.js",
+    "pinbin/web/projects.js",
+    "pinbin/web/scene.js",
     "pinbin/web/engine/core.js",
     "app/static/js/components/project-profile.js",
     "app/static/js/components/project-desk.js",

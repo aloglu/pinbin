@@ -8,7 +8,7 @@ export const SCRIPTS = [...text('index.html').matchAll(/<script src="\/web\/([^"
 
 export function load(files, workshop, more = {}) {
   const c = vm.createContext({ console, setTimeout, clearTimeout, crypto, ...more });
-  vm.runInContext(`const WORKSHOP = ${JSON.stringify({ version: 1, types: [], part: [], buy: [], ...workshop })};`, c);
+  vm.runInContext(`const WORKSHOP = ${JSON.stringify({ version: 1, types: [], part: [], buy: [], build: [], ...workshop })};`, c);
   for (const f of files) vm.runInContext(text(f), c, { filename: new URL(f, WEB).href });
   return js => vm.runInContext(js, c);
 }

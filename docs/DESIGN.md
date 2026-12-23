@@ -28,21 +28,31 @@ This file holds the current direction and the reference material behind it. [Cur
 2. **Projects with saved steps.** Night light, Knob timer and Kadran from the foundation. Marks for done steps are saved on the server, so the owner can start on one device and go on with another.
 3. **The agent's side.** The agent adds parts and projects as data through MCP. Pinbin works out layout, steps, checks and pictures.
 
-**Stage 1 is built and live since 23 December 2026. The owner has not tried it yet.** It is the new package `pinbin/`, beside the old `app/`. Nothing is shared between them.
+**Stage 1 is live since 23 December 2026, and the owner accepted it the same day:** “Looks good. It feels snappy, and it’s the same UI we’ve been using.” The owner was surprised by the ordinary photos of the parts that have no model. Their 3D and flat models come later, together with the owner. Stage 1 is the new package `pinbin/`, beside the old `app/`. Nothing is shared between them.
 
 - **Four tables, not dozens.** `changes`, `records`, `versions` and `stock`. A record is a JSON document of one kind (`part`, `buy`, later `project`), checked by [kinds.py](../pinbin/kinds.py). This replaces the [database](#database-design) and the [MCP contract](#pinbin-mcp-contract-v1) further down, which were written before anything was built. Keep their safety ideas, not their tables.
 - **One way to write.** The page now, and the agent later, call the same function in [store.py](../pinbin/store.py): one message, one unique reference, one or more actions that all succeed or all fail. A retry never counts twice. An edit conflicts only when somebody changed the same field. A count is the sum of its movements. Undo is a change too, and it keeps later work.
-- **The page starts complete.** The server puts the records in the first script. There is no build step. The page never shows a spinner for its own records.
+- **The page starts complete.** The server puts the records and the plans in the first script. There is no build step. The page never shows a spinner for its own records.
 - **The drawing and planning code of the demos is now the engine** in `pinbin/web/engine/`. The demos load it from there, so there is one copy. The three real projects are in `pinbin/projects/`.
 - **Records say what a part is. The engine says how it looks.** `shapes.js` ties a drawing and a 3D model to an id. A part without a drawing shows its photo.
 - **The server refuses to start without protection.** It needs the Cloudflare sign-in, or `PINBIN_OPEN=1` on a computer that only the owner can reach. It keeps one copy of the database for each day with a change.
 - **The import** ([import_old.py](../pinbin/import_old.py)) only reads the old data. The owner's records and the rewritten texts are outside the repository, in `~/.local/share/pinbin-next/`.
 - **On a phone, a message lies on the picture.** At the bottom it covered the field that comes next. The browser test found this.
 - **It replaced the old Pinbin at the same address.** The owner left that choice to the agent. One set of records cannot drift apart, and the owner has nothing to set up. Until the later stages, the old projects, glossary, bench, guest links and MCP are not available.
-- **Deployment:** on the server, `~/apps/pinbin/compose.yaml` runs an image that is built there: `docker build -f pinbin/Dockerfile -t pinbin:stage1 .`, then `docker compose up -d`. The records are in `data/`, with daily copies in `data/backups/`. **To go back:** `docker compose -f compose.old.yaml up -d` starts the old image with the old data in `pinbin-data/`. Changes made in the new Pinbin do not go back with it.
+- **Deployment:** on the server, `~/apps/pinbin/compose.yaml` runs an image that is built there: `docker build -f pinbin/Dockerfile -t pinbin:stage2 .`, then `docker compose up -d`. The image `pinbin:stage1` stays for going back. The records are in `data/`, with daily copies in `data/backups/`. **To go back:** `docker compose -f compose.old.yaml up -d` starts the old image with the old data in `pinbin-data/`. Changes made in the new Pinbin do not go back with it.
 - **To run it:** `PINBIN_OPEN=1 PINBIN_DATA=<folder> python -m uvicorn pinbin.server:create_app --factory`. For a fictional workshop, first run `python -m tests.new.sample <folder>`. Its tests are in `tests/new/`, and `tests/run_all.sh` runs them too.
 
-Left for later: price comparison, calculators, a full glossary, “use another part instead”. The old records stay unchanged on the server.
+**Stage 2: projects with saved steps.** The projects look and work as in the approved demo. New is that Pinbin remembers.
+
+- **A plan is a file, and a build is a record.** The three plans stay in `pinbin/projects/` until the agent can add its own in stage 3. The new kind `build` holds what the person did: the project, the variant, the done steps, the colours of the wires, and `building`, `built` or `apart`. A second try is a new build, so an old one stays in the history.
+- **Nobody sets a state.** The list derives it: **Step 5 of 28**, **Built**, **Waits for parts**, **Taken apart** or **Not started**. The last step makes it built.
+- **A mark shows at once and is saved in the background.** Without a connection it stays on that device, also after a new start, and Pinbin saves it later. If two devices mark different steps at the same time, both marks count. An open project looks for news every 5 seconds.
+- **A done step is known by its title.** Two steps of one project may not have the same title, and a test checks that. If a later version changes the title of a step, its mark is lost in a build that is not finished.
+- **A project with a done step holds its parts.** Other projects then warn. **I took it apart** frees the parts, and Undo brings the build back.
+- **Not there yet:** the Look up pages. The colours of a resistor are in the text of its step.
+- Code: [projects.js](../pinbin/web/projects.js) (marks, states and words) and [scene.js](../pinbin/web/scene.js) (the picture).
+
+Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts, “use another part instead”. The old records stay unchanged on the server.
 
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
 

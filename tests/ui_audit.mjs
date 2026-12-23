@@ -80,7 +80,7 @@ export const AUDIT_SOURCE = String.raw`
     const cut = (cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 1;
     if (cut && cs.textOverflow !== 'ellipsis' && !inScroller(el, 'x')) add('clipped', el, 'text needs ' + el.scrollWidth + 'px, box is ' + el.clientWidth + 'px');
     // Text that leaves its box: measure the text itself, because a box with visible overflow does not grow.
-    if (!cut && !el.matches('textarea,input,select,svg *') && cs.display !== 'inline' && cs.whiteSpace !== 'nowrap' && !inScroller(el, 'x')) {
+    if (!cut && !el.matches('textarea,input,select,svg *') && cs.display !== 'inline' && cs.whiteSpace !== 'nowrap' && !/auto|scroll/.test(cs.overflowX) && !inScroller(el, 'x')) {
       const range = document.createRange();
       range.selectNodeContents(el);
       const tr = range.getBoundingClientRect();
@@ -123,6 +123,8 @@ export const AUDIT_SOURCE = String.raw`
       const pos = getComputedStyle(e).position;
       if (pos === 'fixed' || pos === 'sticky') {
         const br = e.getBoundingClientRect();
+        // A sticky heading in a list that scrolls by itself: the list moves the row out from under it.
+        if (pos === 'sticky') for (let l = e.parentElement; l && l !== document.body; l = l.parentElement) if (/auto|scroll/.test(getComputedStyle(l).overflowY) && l.scrollHeight > l.clientHeight) return l.scrollTop > 1;
         return br.top > H / 2 ? canDown : canUp;
       }
     }

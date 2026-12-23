@@ -1,13 +1,13 @@
-// The records of the workshop, as the server has them. P holds the parts and BUY holds the shopping list.
-const BUY = {}, INDEX = []; // INDEX: the words of each part, for the search
+// The records of the workshop, as the server has them. P holds the parts, BUY the shopping list, and BUILD what the person built or is building.
+const BUY = {}, BUILD = {}, INDEX = []; // INDEX: the words of each part, for the search
 let VERSION = -1;
 
 function take(now) {
   VERSION = now.version;
-  for (const k in P) delete P[k];
-  for (const k in BUY) delete BUY[k];
-  for (const r of now.part) P[r.id] = partOf(r);
+  for (const l of [P, BUY, BUILD]) for (const k in l) delete l[k];
   for (const r of now.buy) BUY[r.id] = r;
+  for (const r of now.build) BUILD[r.id] = r;
+  for (const r of now.part) P[r.id] = partOf(r);
   INDEX.length = 0;
   for (const p of Object.values(P)) INDEX.push(wordsOf(p));
 }
@@ -15,7 +15,7 @@ function take(now) {
 // A record says what the part is. The drawing says how it looks.
 function partOf(r) {
   const look = r.look || r.id;
-  return { ...SHAPES[look], ...r, look: SHAPES[look] ? look : '', what: r.what || '', care: r.care || '', own: r.owned };
+  return { ...SHAPES[look], ...r, look: SHAPES[look] ? look : '', what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) };
 }
 
 // ---- Counting. A row on the shopping list is 'buy', then 'ordered', then 'arrived'.
@@ -37,9 +37,9 @@ const wordsOf = p => ({
   say: cut([p.what.replace(/\[\[([^\]|]+\|)?|\]\]/g, ''), p.note || ''].join(' ')),
 });
 
-function search(q) {
+function search(q, index = INDEX) {
   const need = cut(q), hits = [];
-  for (const e of INDEX) {
+  for (const e of index) {
     let score = 0;
     for (const w of need) {
       const f = FIELDS.find(([k]) => e[k].some(t => t.startsWith(w)));
@@ -58,12 +58,13 @@ const places = () => [...new Set(Object.values(P).map(p => p.place).filter(Boole
 const FIELD = {
   name: 'Name', type: 'Group', model: 'Model', what: 'Description', care: 'Advice', check: 'Warning', unsure: 'Not checked', facts: 'Facts', pins: 'Pins', src: 'Sources',
   look: 'Drawing', photo: 'Photo', place: 'Place', note: 'Note', count: 'Count in words', part: 'Part', want: 'Number to buy', state: 'State', order: 'Order', link: 'Shop page', price: 'Price',
+  project: 'Project', variant: 'Variant', done: 'Steps', wires: 'Wire colours',
 };
-const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived' };
+const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building: 'Started', built: 'Built', apart: 'Taken apart' };
 
 function didSay(d) {
   if (d.do == 'count') return `${d.was} → ${d.now} owned`;
-  if (d.do != 'edit') return { create: d.kind == 'buy' ? 'On the shopping list' : 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
+  if (d.do != 'edit') return { create: { buy: 'On the shopping list', build: 'Started' }[d.kind] || 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
   const short = v => typeof v == 'number' || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : v;
   return Object.entries(d.set).map(([k, [was, now]]) =>
     now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${was} → ${now}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${now}`).join(', ');

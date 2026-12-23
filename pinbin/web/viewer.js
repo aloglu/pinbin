@@ -1,4 +1,5 @@
 // The picture of a part: a 3D model, a flat drawing of each side, or a photo. All of them keep the chosen pin.
+// The moves of the picture are here too, for parts and for projects. The picture of a project itself is in scene.js.
 const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };
 document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<linearGradient id="gloss"><stop stop-opacity="0"/></linearGradient><pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
 
@@ -18,6 +19,7 @@ function showPart(p, fresh) {
   const mode = modeOf(p), l = modesOf(p), d2 = mode == 'flat';
   $$('#mode button').forEach(b => { b.hidden = !l.includes(b.dataset.mode); b.setAttribute('aria-pressed', b.dataset.mode == mode); });
   $('#mode').hidden = l.length < 2;
+  $('#refocus').hidden = true;
   $('#tool').hidden = !mode;
   $('#blank').hidden = !!mode;
   const img = $('#photo');
@@ -119,17 +121,20 @@ function labels(px) {
 
 // ---- Moving the picture
 function settleFlat() { // The flat drawing or the photo never leaves the view
+  const pr = planNow();
   const W = view.clientWidth, H = view.clientHeight;
   VIEW.k = clamp(VIEW.k, 1, 8); VIEW.x = clamp(VIEW.x, W * (1 - VIEW.k), 0); VIEW.y = clamp(VIEW.y, H * (1 - VIEW.k), 0);
-  const e = modeOf(shown) == 'photo' ? $('#photo') : $('#flat svg');
+  const e = !pr && modeOf(shown) == 'photo' ? $('#photo') : $('#flat svg');
   if (e) e.style.transform = VIEW.k == 1 ? '' : `translate(${VIEW.x}px,${VIEW.y}px) scale(${VIEW.k})`;
+  if (pr) return sceneNames();
   $('#over').innerHTML = '';
   tools();
 }
-const atStart = () => (is3() ? !M3.cur.moved : !VIEW.moved) && (!isFlat() || VIEW.face == (shown.face || 'top')) && !VIEW.turned;
-const tools = () => $('#reset').setAttribute('aria-disabled', atStart());
+const atStart = () => planNow() ? sceneClean() : (is3() ? !M3.cur.moved : !VIEW.moved) && (!isFlat() || VIEW.face == (shown.face || 'top')) && !VIEW.turned;
+const tools = () => { $('#reset').setAttribute('aria-disabled', atStart()); if (planNow()) sceneTools(); };
 
 function resetView() {
+  if (planNow()) return resetScene();
   if (atStart()) return;
   Object.assign(VIEW, { x: 0, y: 0, k: 1, moved: false, turned: false, face: shown.face || 'top' });
   showPart(shown);
@@ -137,7 +142,7 @@ function resetView() {
 }
 function zoomBy(f, x = view.clientWidth / 2, y = view.clientHeight / 2) {
   if (is3()) return M3.zoom(f, x, y);
-  if (!modeOf(shown)) return;
+  if (!planNow() && !modeOf(shown)) return;
   const k = clamp(VIEW.k / f, 1, 8), r = k / VIEW.k;
   Object.assign(VIEW, { x: x - (x - VIEW.x) * r, y: y - (y - VIEW.y) * r, k, moved: k > 1 });
   settleFlat();
@@ -147,12 +152,15 @@ function panBy(dx, dy) {
   if (VIEW.k == 1) return;
   VIEW.x += dx; VIEW.y += dy; VIEW.moved = true; settleFlat();
 }
-function setMode(m) { Object.assign(VIEW, { mode: m, x: 0, y: 0, k: 1, moved: false }); if ($('#photo')) $('#photo').style.transform = ''; showPart(shown); }
-function setSide(s) { Object.assign(VIEW, { face: s, x: 0, y: 0, k: 1, moved: false }); showPart(shown); $(`[data-side=${s}]`)?.focus({ preventScroll: true }); }
-function turnOver() { M3.over2(); VIEW.turned = M3.under(); tools(); }
+function setMode(m) { if (planNow()) return sceneMode(m); Object.assign(VIEW, { mode: m, x: 0, y: 0, k: 1, moved: false }); if ($('#photo')) $('#photo').style.transform = ''; showPart(shown); }
+function setSide(s) {
+  if (planNow()) sceneSide(s); else { Object.assign(VIEW, { face: s, x: 0, y: 0, k: 1, moved: false }); showPart(shown); }
+  $(`[data-side=${s}]`)?.focus({ preventScroll: true });
+}
+function turnOver() { if (planNow()) return turnScene(); M3.over2(); VIEW.turned = M3.under(); tools(); }
 
 { // One finger or a left drag turns. Two fingers or a right drag move the picture. A pinch or the wheel changes the size.
-  const down = new Map(), xy = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, onTool = e => e.target.closest('#tool');
+  const down = new Map(), xy = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, onTool = e => e.target.closest('#tool,#refocus');
   let far = false, right = false, many = false;
   view.addEventListener('pointerdown', e => {
     if (onTool(e)) return;
@@ -185,6 +193,7 @@ function turnOver() { M3.over2(); VIEW.turned = M3.under(); tools(); }
     e.preventDefault(); e.stopPropagation();
   });
   const tap = (x, y) => {
+    if (planNow()) { const o = M3.at(x, y); if (o) tapScene(o.k, o.id); return; }
     const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4), i = h ? h.i : PINS[shown.look] ? M3.near(x, y, 24) : -1;
     if (i >= 0) pick('pin', i);
   };

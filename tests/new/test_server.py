@@ -52,11 +52,13 @@ def test_the_page_starts_with_the_workshop_in_it(web):
     send(web, LAMP)
     r = web.get("/workshop.js")
     assert r.text.startswith("const WORKSHOP = ") and r.headers["cache-control"] == "no-store"
-    first, second = r.text.split("\n")
+    first, second, third = r.text.split("\n")
     d = json.loads(first[len("const WORKSHOP = "):-1])
     solder = json.loads(second[len("const SOLDERED = "):-1])
     assert solder["kadran"]["need"] and solder["kadran"]["plan"]
-    assert d["part"][0]["name"] == LAMP["data"]["name"] and "Sensors" in d["types"]
+    plans = json.loads(third[len("const PLANS = "):-1])
+    assert set(plans) == {"night", "timer"} and all(p["data"] and p["plan"] and "void setup()" in p["code"] for p in plans.values())
+    assert d["build"] == [] and d["part"][0]["name"] == LAMP["data"]["name"] and "Sensors" in d["types"]
     page = web.get("/")
     assert page.status_code == 200 and "script-src 'self'" in page.headers["content-security-policy"] and "/workshop.js" in page.text
 

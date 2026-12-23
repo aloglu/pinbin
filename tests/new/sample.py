@@ -1,4 +1,4 @@
-"""A small workshop that nobody owns, for the browser tests. Usage: python -m tests.new.sample DATA_DIR"""
+"""A small workshop that nobody owns, for the browser tests. Usage: python -m tests.new.sample DATA_DIR [projects]"""
 
 import sys
 from pathlib import Path
@@ -27,8 +27,40 @@ PARTS = [
 BUYS = [("buy-1", "aht", 1, "ordered", "Blue shop"), ("buy-2", "c104", 20, "ordered", "Blue shop"), ("buy-3", "ledy", 10, "ordered", ""),
         ("buy-4", "screw-3", 2, "buy", "")]
 
+# With "projects", also every part that the three projects need: the id, how many, the kind, and the name
+MORE = [tuple(x.split("|")) for x in """
+xiao|1|Boards|XIAO ESP32-S3
+round|1|Screens|Round screen, 1.28 inch
+enc2|0|Buttons and knobs|Turning knob with button, blue
+kcap|1|Buttons and knobs|Black cap for the knob
+slide|4|Buttons and knobs|Slide switch
+pb|0|Boards to build on|Board for solder, 5 × 7 cm
+r220000|2|Small parts|Resistor, 220 kΩ
+c47|20|Small parts|Capacitor, 47 µF
+jst|20|Wires and sockets|Battery socket and plug
+sockets|2|Wires and sockets|Socket row, 40 holes
+wire-30|0|Wires and sockets|Very thin wire, yellow
+lipo|2|Power|Battery, 500 mAh
+tape|1|Screws and covers|Yellow heat tape
+spacer|0|Screws and covers|Hard support block
+post-8|12|Screws and covers|Brass post, 8 mm
+bread|2|Boards to build on|Breadboard, half size
+ldr|2|Sensors|Light sensor, 5 mm
+r10000|9|Small parts|Resistor, 10 kΩ
+r1000|9|Small parts|Resistor, 1 kΩ
+r220|9|Small parts|Resistor, 220 Ω
+btn|4|Buttons and knobs|Push button, 12 mm
+mm|30|Wires and sockets|Jumper wire, pin to pin
+mf|20|Wires and sockets|Jumper wire, pin to socket
+link|40|Wires and sockets|Short wire, bent
+usbb|1|Wires and sockets|USB cable, type B
+ec11|1|Buttons and knobs|Turning knob, black
+buzz|2|Lights and sound|Buzzer, 5 V
+npn|10|Small parts|Transistor, 2N2222
+""".strip().splitlines()]
 
-def fill(folder):
+
+def fill(folder, projects=False):
     folder = Path(folder)
     (folder / "photos").mkdir(parents=True, exist_ok=True)
     im = Image.new("RGB", (400, 300), "white")
@@ -39,8 +71,12 @@ def fill(folder):
         {"do": "create", "kind": "part", "id": i, "data": d}, {"do": "add", "id": i, "more": n})])
     s.apply("sample-buys", "import", "Sample shopping list", [
         {"do": "create", "kind": "buy", "id": i, "data": {"part": p, "want": n, "state": st, "order": o}} for i, p, n, st, o in BUYS])
+    if projects:
+        s.apply("sample-projects", "import", "Parts for the projects", [a for i, n, t, name in MORE for a in (
+            {"do": "create", "kind": "part", "id": i, "data": {"name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
+            {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "enc2", "want": 2, "state": "ordered"}}])
     s.close()
 
 
 if __name__ == "__main__":
-    fill(sys.argv[1])
+    fill(sys.argv[1], sys.argv[2:] == ["projects"])

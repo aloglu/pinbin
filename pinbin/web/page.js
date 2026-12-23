@@ -1,5 +1,5 @@
 // The page: the list on the left, the picture with its explanation in the middle, and the details on the right.
-const ST = { sel: null, word: null, tab: {} }; // The chosen row, the open word, and the open tab of each page
+const ST = { sel: null, word: null, tab: {}, pal: false, side: 0, v: {}, wire: {}, at: {} }; // The chosen row, the open word, and the open tab of each page. For projects: open colours, turned over, the variant, the wire colours, and the last step
 let Q = '', LIST = 'parts', cur = null, painted = ''; // The search, the open list, the open page [kind, id], and the page that is on the screen
 const small = () => $('#pg').clientWidth < 900, hash = () => location.hash.slice(1);
 const DRAFT = {}; // Text that is typed but not saved yet
@@ -8,6 +8,7 @@ const HIST = { id: '', version: -1, rows: null, failed: false };
 
 const I = {
   l: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>', r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>',
+  ok: '<svg class="ok" viewBox="0 0 24 24" aria-label="Done"><path d="M4 13l5 5L20 6"/></svg>',
   p: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', m: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>',
 };
 const units = t => t.replace(/(\d) (?=(V|mA|mAh|A|mm|cm|m|kΩ|MΩ|Ω|nF|µF)(?![A-Za-z0-9]))/g, '$1\u00a0').replace(/(\d) × (?=\d)/g, '$1\u00a0×\u00a0');
@@ -17,18 +18,18 @@ const when = at => { const d = new Date(at), o = { day: 'numeric', month: 'short
 const who = c => ({ owner: 'You', agent: 'Your agent', import: 'Import from the old Pinbin' })[c.actor] || c.actor;
 
 // ---- Which page is open
-const itemOf = ([k, id]) => k == 'part' ? P[id] : BUY[id] && BUY[id].state != 'arrived' ? BUY[id] : null;
-const partNow = () => cur && (cur[0] == 'part' ? P[cur[1]] : P[BUY[cur[1]]?.part]);
-const route = () => { const m = /^(part|buy)-(.+)$/.exec(hash()), r = m && [m[1], m[2]]; return r && itemOf(r) ? r : null; };
+const itemOf = ([k, id]) => k == 'part' ? P[id] : k == 'project' ? projects().find(pr => pr.id == id) : BUY[id] && BUY[id].state != 'arrived' ? BUY[id] : null;
+const partNow = () => cur && (cur[0] == 'part' ? P[cur[1]] : P[BUY[cur[1]]?.part]); // On the page of a project: nothing
+const route = () => { const m = /^(part|buy|project)-(.+)$/.exec(hash()), r = m && [m[1], m[2]]; return r && itemOf(r) ? r : null; };
 const key = r => r.join('-');
-const nameOf = h => { const [, k, id] = /^(part|buy)-(.+)$/.exec(h) || []; return k == 'part' ? P[id]?.name : k ? 'Shopping list' : 'the list'; };
-const TRAIL = []; // Pages to go back to, after Open
-let HERE = '', opened = false;
+const nameOf = h => { const [, k, id] = /^(part|buy|project)-(.+)$/.exec(h) || []; return k == 'part' ? P[id]?.name : k == 'project' ? PLAN[id]?.name : k ? 'Shopping list' : 'the list'; };
+const TRAIL = [], LEFT = {}; // Pages to go back to, after Open, and what was chosen there
+let HERE = '', opened = false, returned = null;
 
 function enter() {
   const h = hash();
-  if (TRAIL.at(-1) == h) TRAIL.pop();
-  else if (opened && /^(part|buy)-/.test(HERE)) TRAIL.push(HERE);
+  if (TRAIL.at(-1) == h) { TRAIL.pop(); returned = LEFT[h]; }
+  else if (opened && /^(part|buy|project)-/.test(HERE)) { TRAIL.push(HERE); LEFT[HERE] = { sel: ST.sel, top: $('#rows .sc')?.scrollTop }; }
   else if (h != HERE) TRAIL.length = 0;
   opened = false; HERE = h;
 }
@@ -46,14 +47,15 @@ const pic = p => {
 };
 
 // ---- The list on the left. It draws only the rows in view.
-const RH = 48, KEEP = {}, TABS = { parts: 'Parts', shopping: 'Shopping' };
+const RH = 48, KEEP = {}, TABS = { parts: 'Parts', projects: 'Projects', shopping: 'Shopping' };
 let LS = [], drawn = '';
 const headRow = (t, more = '') => () => `<h3><span>${t}</span>${more}</h3>`;
 const partRow = p => () => link('part-' + p.id, units(esc(p.name)), esc(countSay(p)), pic(p));
 const buyRow = b => () => link('buy-' + b.id, units(esc(P[b.part].name)), b.want, pic(P[b.part]));
 
 function rowsFor() {
-  if (Q.trim()) return search(Q).map(id => partRow(P[id]));
+  if (Q.trim()) return [...findProjects(Q), ...search(Q).map(id => partRow(P[id]))];
+  if (LIST == 'projects') return projectRows();
   const byPart = (a, b) => byName(P[a.part], P[b.part]);
   if (LIST == 'shopping') {
     const l = onList(), buy = l.filter(b => b.state == 'buy').sort(byPart), orders = [...new Set(l.filter(b => b.state == 'ordered').map(orderOf))].sort();
@@ -73,7 +75,7 @@ function list(reset) {
   if (reset) $('#ls').scrollTop = 0;
   if (n) return rowsIn();
   drawn = 'none';
-  el.innerHTML = `<li class="none0">${Q.trim() ? `Nothing matches “${esc(Q)}”.` : LIST == 'shopping' ? 'Nothing to buy. To add something, open a part and press “Add to shopping list”.' : 'There are no parts yet. Your agent can add them.'}</li>`;
+  el.innerHTML = `<li class="none0">${Q.trim() ? `Nothing matches “${esc(Q)}”.` : LIST == 'shopping' ? 'Nothing to buy. To add something, open a part and press “Add to shopping list”.' : LIST == 'projects' ? 'There are no projects yet.' : 'There are no parts yet. Your agent can add them.'}</li>`;
 }
 
 function rowsIn(keep) { // keep: a row that must exist, for the keyboard
@@ -99,10 +101,15 @@ function step(n, d) { // The arrow keys go to the next row that is not a heading
 }
 
 // ---- The explanation under the picture: heading, text and buttons each have a fixed place
-function explain({ title, text, does = '', n = 0, i = 0 }) {
-  const nav = n > 1 ? `<nav><button class="sq" data-nav="-1" aria-label="Previous" ${i ? '' : 'disabled'}>${I.l}</button><button class="sq" data-nav="1" aria-label="Next" ${i < n - 1 ? '' : 'disabled'}>${I.r}</button></nav>` : '';
-  $('#read').innerHTML = `${title ? `<div class="h"><h2>${title}</h2></div>` : ''}<div class="tx">${text}</div>${does || nav ? `<div class="dk">${does ? `<div class="ac">${does}</div>` : ''}${nav}</div>` : ''}`;
-  $('#read').scrollTop = 0;
+function explain({ title, take = '', text, does = '', mark: done = '', n = 0, i = 0 }) { // take: the wire to take. mark: the button that says a step is done. On a phone it stands next to the arrows.
+  const R = $('#read'), wide = !small() && view.clientWidth >= 600, nav = n > 1 ? `<nav>${small() ? done : ''}<button class="sq" data-nav="-1" aria-label="Previous" ${i ? '' : 'disabled'}>${I.l}</button><button class="sq" data-nav="1" aria-label="Next" ${i < n - 1 ? '' : 'disabled'}>${I.r}</button></nav>` : '';
+  const taken1 = take && `<div class="take">${take}</div>`, acts = does + (small() ? '' : done), was = R.querySelector('[data-pal]');
+  const html = `${title ? `<div class="h"><h2>${title}</h2>${wide ? taken1 : ''}</div>` : ''}<div class="tx">${wide ? '' : taken1}${text}</div>${acts || nav ? `<div class="dk">${acts ? `<div class="ac">${acts}</div>` : ''}${nav}</div>` : ''}`;
+  if (was && take && R.dataset.of == title + was.dataset.pal && html.includes(`data-pal="${was.dataset.pal}"`) && was.ariaExpanded != String(ST.pal)) { // Only the colours open or close. The button stays, so its arrow can turn.
+    was.ariaExpanded = ST.pal; R.querySelectorAll('.cs,.find0,.why').forEach(e => e.remove()); R.querySelector('.ends').insertAdjacentHTML('afterend', text.slice(text.indexOf('</p>') + 4));
+  } else R.innerHTML = html;
+  R.dataset.of = title + (R.querySelector('[data-pal]')?.dataset.pal || '');
+  R.classList.toggle('wr', !!take); R.scrollTop = 0;
 }
 const srcSay = (p, i) => {
   const l = i === undefined ? p.src || [] : [p.src?.[i]].filter(Boolean), one = s => s.url ? `<a class="t" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name);
@@ -117,7 +124,8 @@ const button = (does, t, main) => `<button class="b ${main ? 'k' : ''}" data-doe
 function read() {
   const p = partNow(), [k, i] = ST.sel || [], b = cur[0] == 'buy' && BUY[cur[1]];
   if (ST.word) return { title: ST.word, text: `<p>${WORDS[ST.word]}</p>`, does: '<button class="b" data-unword>Close</button>' };
-  if (k == 'pin') { const l = pinsOf(p), q = l[i]; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say ? `<p>${txt(q.say)}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>', n: l.length, i }; }
+  if (cur[0] == 'project') return readProject(PLAN[cur[1]], k, i);
+  if (k == 'pin') { const l = pinsOf(p), q = l[i], use = p.look ? pinUse(p.look, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>', n: l.length, i }; }
   if (k == 'fact') { const f = p.facts[i]; return { title: `${esc(f.name)}: ${esc(units(f.value))}`, text: `${f.say ? `<p>${txt(f.say)}</p>` : ''}${srcSay(p, f.src)}`, n: p.facts.length, i }; }
   if (k == 'm3d') return { title: `3D model: ${p.m3d[0].toLowerCase()}`, text: `<p>${p.m3d[1]}</p>` };
   if (k == 'past') {
@@ -127,6 +135,7 @@ function read() {
       return { title: c.did.map(didSay).map(esc).join('. '), text: `<p>${who(c)}, ${when(c.at)}. ${esc(c.message)}.${undone}</p>${n > 0 && !c.undone ? `<p>This change was also for ${n} other ${n == 1 ? 'record' : 'records'}. Undo takes back all of it.</p>` : ''}`, does: c.undone || c.did.some(d => d.do == 'create') ? '' : button('undo', 'Undo'), n: HIST.rows.length, i };
     }
   }
+  if (k == 'use') { const l = usesOf(p.id), [pr, m] = l[i]; return { title: esc(pr.name), text: `<p>${txt(pr.goal)} It ${pr.done ? 'has' : 'needs'} ${m} of these.</p>`, does: button('open', 'Open'), n: l.length, i }; }
   if (k == 'listed') { const l = buysOf(p), x = l[i]; if (x) return { title: `${esc(stateSay(x))}: ${x.want}`, text: `<p>${x.state == 'buy' ? 'It is on your shopping list.' : 'It is on its way to you.'}</p>`, does: button('open', 'Open'), n: l.length, i }; }
   if (b) {
     if (k == 'whole') return { title: esc(p.name), text: `<p>${txt(p.what)}</p>`, does: button('open', 'Open') };
@@ -140,7 +149,7 @@ function read() {
 }
 
 // ---- The details on the right
-const tabsOf = p => cur[0] == 'buy' ? ['Shopping'] : ['Details', ...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], 'History'];
+const tabsOf = p => cur[0] == 'project' ? PROJECT_TABS(PLAN[cur[1]]) : cur[0] == 'buy' ? ['Shopping'] : ['Details', ...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], 'History'];
 const pinNow = () => ST.sel?.[0] == 'pin' ? ST.sel[1] : -1;
 const tabNow = () => { const l = tabsOf(partNow()), t = ST.tab[key(cur)]; return l.includes(t) ? t : l[0]; };
 const draftKey = f => key(cur) + '.' + f;
@@ -155,6 +164,7 @@ function field(f, label, hint, long) {
 }
 
 function body(tab) {
+  if (cur[0] == 'project') return projectBody(PLAN[cur[1]], tab);
   const p = partNow(), b = BUY[cur[1]];
   if (cur[0] == 'buy') {
     return `<ul>${stepper('want', 'Number', b.want, 1)}${field('order', 'Order', 'Shop or parcel')}${field('price', 'Price', 'With its currency')}${field('note', 'Note', 'Write a note', 1)}${b.link ? `<li><a class="r" href="${esc(b.link)}" target="_blank" rel="noopener"><span class="n">Shop page</span><span class="v">${esc(new URL(b.link).hostname.replace(/^www\./, ''))}</span></a></li>` : ''}${row('whole', 0, 'Part', esc(countSay(p)))}${row('rm', 0, 'Remove from the list')}</ul>`;
@@ -167,6 +177,7 @@ function body(tab) {
   const buys = buysOf(p);
   return `<p class="p">${txt(p.what)}</p><ul>${stepper('owned', 'Owned', p.count && !p.owned ? '' : p.owned, 0, p.count)}
     ${buys.map((x, i) => row('listed', i, esc(stateSay(x)), x.want)).join('')}
+    ${usesOf(p.id).map(([pr, n], i) => row('use', i, esc(pr.name), pr.done ? `has ${n} now` : `needs ${n}`)).join('')}${DESK.flatMap(d => d.has.filter(h => h[0] == p.id).map(h => `<li class="r"><span class="n">${esc(cap0(d.name.replace('the ', '')))}</span><span class="v">has ${h[1]} now</span></li>`)).join('')}
     ${field('place', 'Place', 'For example: blue box')}${field('note', 'Note', 'Write a note', 1)}
     ${(p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('')}${cares(p).map((c, i) => row('care', i, c[0], c[3] == 'Check first' ? lab('check') : c[3])).join('')}
     ${p.look && p.m3d ? row('m3d', 0, '3D model', p.m3d[0]) : ''}${buys.some(x => x.state == 'buy') ? '' : `<li><button class="r act" data-does="want"><span class="n">Add to shopping list</span></button></li>`}</ul>
@@ -175,10 +186,11 @@ function body(tab) {
 
 // ---- Painting
 function paint(resized) {
+  syncBuilds();
   const r = route(), h = hash(), was = LIST;
   if (r) cur = r;
   if (cur && !itemOf(cur)) cur = null;
-  if (TABS[h]) LIST = h; else if (r && !painted) LIST = r[0] == 'buy' ? 'shopping' : 'parts';
+  if (TABS[h]) LIST = h; else if (r && !painted) LIST = { buy: 'shopping', project: 'projects' }[r[0]] || 'parts';
   if (was != LIST) { Q = ''; $('#find').value = ''; $('#clr').hidden = true; list(true); $('#ls').scrollTop = KEEP[LIST] || 0; }
   const keep = $('#ls').scrollTop; list(); $('#ls').scrollTop = keep;
   if (!cur && !small()) cur = firstPage();
@@ -188,25 +200,28 @@ function paint(resized) {
   if (!cur || small() && !r) { painted ||= 'list'; return; }
 
   const now = key(cur), fresh = painted != now, p = partNow(), it = itemOf(cur), a = document.activeElement;
-  if (fresh) { ST.word = null; ST.sel = null; if (!painted || painted == 'list') showInList(now); }
+  if (fresh) { Object.assign(ST, { word: null, sel: returned?.sel || null, pal: false }); if (!painted || painted == 'list') showInList(now); }
   painted = now;
+  const pr = cur[0] == 'project' && it, wn = pr ? tally(pr) : '';
+  $('#main').classList.toggle('pr', !!pr);
   const back = TRAIL.at(-1), tabs = tabsOf(p), tab = tabNow(), say = back ? nameOf(back) : '';
-  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(p.name))}</h1><p>${cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>`;
+  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? esc(pr.goal) : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
   explain(read());
 
-  const old = $('#rows .sc'), top = !fresh && old?.dataset.t == tab ? old.scrollTop : 0;
-  const focus = a?.closest?.('#rows,#read') && (a.dataset.f ? `[data-f="${a.dataset.f}"]` : a.dataset.k ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a.dataset.add ? `[data-add="${a.dataset.add}"][data-of="${a.dataset.of}"]` : a.dataset.tab ? `[data-tab="${a.dataset.tab}"]` : a.dataset.nav ? `[data-nav="${a.dataset.nav}"]` : a.dataset.does || a.dataset.unword !== undefined ? '#read button' : ''), range = a?.dataset?.f ? [a.selectionStart, a.selectionEnd] : null;
+  const old = $('#rows .sc'), top = fresh ? returned?.top || 0 : old?.dataset.t == tab ? old.scrollTop : 0, across = $('#code')?.scrollLeft || 0;
+  returned = null;
+  const focus = a?.closest?.('#rows,#read') && (a.dataset.f ? `[data-f="${a.dataset.f}"]` : a.dataset.k ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a.dataset.add ? `[data-add="${a.dataset.add}"][data-of="${a.dataset.of}"]` : a.dataset.tab ? `[data-tab="${a.dataset.tab}"]` : a.dataset.nav ? `[data-nav="${a.dataset.nav}"]` : a.dataset.done !== undefined || a.dataset.start !== undefined ? '[data-done]' : a.dataset.c || a.dataset.pal !== undefined ? '[data-pal]' : a.dataset.does || a.dataset.unword !== undefined ? '#read button' : '') || a?.dataset?.v && `[data-v="${a.dataset.v}"]`, range = a?.dataset?.f ? [a.selectionStart, a.selectionEnd] : null;
   $('#rows').innerHTML = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(tab)}</div>`;
   $$('#rows textarea').forEach(grow);
   const sc = $('#rows .sc'), on = $('[aria-pressed=true].r', sc);
-  sc.scrollTop = top;
-  if (on) { const b = on.getBoundingClientRect(), c = sc.getBoundingClientRect(); if (b.top < c.top) sc.scrollTop -= c.top - b.top; else if (b.bottom > c.bottom) sc.scrollTop += b.bottom - c.bottom; }
-  showPart(p, fresh || resized == 'model' && !VIEW.moved);
+  sc.scrollTop = top; if (across && $('#code')) $('#code').scrollLeft = across;
+  if (on) { const b = on.getBoundingClientRect(), c = sc.getBoundingClientRect(), head = $('.g', sc) ? 46 : 0; if (b.top < c.top + head) sc.scrollTop -= c.top + head - b.top; else if (b.bottom > c.bottom) sc.scrollTop += b.bottom - c.bottom; }
+  if (pr) showProject(pr, fresh || resized == 'model' && !VIEW.moved); else showPart(p, fresh || resized == 'model' && !VIEW.moved);
   if (focus && !fresh) { const e = $(focus); e?.focus({ preventScroll: true }); if (range && e?.setSelectionRange) e.setSelectionRange(...range); }
   if (tab == 'History') past(p.id);
 }
 function firstPage() {
-  const h = LS.map(f => /href="#(part|buy)-([^"]+)"/.exec(f())).find(Boolean) || Object.keys(P).slice(0, 1).map(id => ['', 'part', id])[0];
+  const h = LS.map(f => /href="#(part|buy|project)-([^"]+)"/.exec(f())).find(Boolean) || Object.keys(P).slice(0, 1).map(id => ['', 'part', id])[0];
   return h ? [h[1], h[2]] : null;
 }
 function showInList(now) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * RH; rowsIn(); } }
@@ -256,12 +271,13 @@ function saveField(e) {
 }
 
 const DOES = {
-  want() { const id = 'buy-' + newRef().slice(4, 16), part = cur[1]; change('Added to the shopping list', () => [{ do: 'create', kind: 'buy', id, data: { part, want: 1, state: 'buy' } }], `${P[part].name} is on your shopping list.`); },
+  want() { const id = 'buy-' + newRef().slice(4, 16), part = cur[0] == 'project' ? recordOf(PLAN[cur[1]], ST.sel[1]) : cur[1]; change('Added to the shopping list', () => [{ do: 'create', kind: 'buy', id, data: { part, want: 1, state: 'buy' } }], `${P[part].name} is on your shopping list.`); },
   ordered() { const id = cur[1]; change('Ordered', () => [{ do: 'edit', id, rev: BUY[id].rev, set: { state: 'ordered' } }], 'Marked as ordered.'); },
   arrived() { saveCount(); arrive([cur[1]], 'Arrived'); },
-  open() { const [k, i] = ST.sel; opened = true; location.hash = k == 'listed' ? '#buy-' + buysOf(partNow())[i].id : '#part-' + partNow().id; },
+  open() { const [k, i] = ST.sel; opened = true; location.hash = k == 'listed' ? '#buy-' + buysOf(partNow())[i].id : k == 'use' ? '#project-' + usesOf(partNow().id)[i][0].id : k == 'obj' ? '#part-' + recordOf(PLAN[cur[1]], i) : '#part-' + partNow().id; },
   keep() { ST.sel = null; paint(); },
   remove() { const id = cur[1], p = partNow(); change('Removed from the shopping list', () => [{ do: 'remove', id, rev: BUY[id].rev }], `${p.name} is off the list.`).then(s => s == 200 && leave(p.id)); },
+  apart() { takeApart(PLAN[cur[1]]); },
   undo() { const c = HIST.rows[ST.sel[1]]; ST.sel = null; undo(c.id); },
 };
 function arrive(ids, message) {
@@ -275,18 +291,41 @@ function leave(part) { // The open row of the shopping list is gone, so show the
   if (small()) location.replace('#' + LIST); else location.replace('#part-' + part);
 }
 
+const TAB_OF = { step: 'Steps', wire: 'Wires', obj: 'Parts', chk: 'Checks', help: 'Checks' };
 function pick(k, i) {
-  ST.word = null; ST.sel = [k, +i];
+  ST.word = null; ST.pal = false; ST.sel = [k, k == 'obj' ? i : +i];
   if (k == 'pin') ST.tab[key(cur)] = tabsOf(partNow())[1];
+  if (TAB_OF[k]) ST.tab[key(cur)] = TAB_OF[k];
+  if (k == 'step') ST.at[cur[1]] = +i;
   paint();
 }
 
 // ---- Events
+function inProject(pr, b, d) { // The presses that only a project has
+  if (d.done !== undefined) {
+    const S = flatSteps(pr), n = +d.done, yes = !isDone(pr.id, S[n]);
+    setDone(pr, S[n], yes);
+    if (yes && n < S.length - 1) pick('step', n + 1); else paint();
+  } else if (d.start !== undefined) { // The step where the person was, or the first open one
+    const S = flatSteps(pr), a = ST.at[pr.id];
+    pick('step', S[a] && !isDone(pr.id, S[a]) ? a : Math.max(0, NOW[pr.id].next));
+  } else if (d.copy !== undefined) copyProgram(pr);
+  else if (d.checks !== undefined) pick('chk', 0);
+  else if (d.pal !== undefined) { ST.pal = !ST.pal; paint(); }
+  else if (d.c) { ST.pal = false; recolour(pr, wireNow(), d.c); paint(); }
+  else if (d.v) { if (ST.v[pr.id] != d.v) want(pr.id, { variant: d.v }, `Variant: ${pr.variants.find(v => v.id == d.v).name}`); pick('var', 0); }
+  else if (d.w) tapScene('wire', d.w);
+  else if (d.k == 'obj' && b.closest('#flat')) tapScene('obj', d.i);
+  else if (b.id == 'refocus') { refocus(); view.focus({ preventScroll: true }); }
+  else return false;
+  return true;
+}
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
   if (a) { opened = false; saveCount(); return; }
-  const b = e.target.closest('button,[data-k]'); if (!b) return;
-  const d = b.dataset;
+  const b = e.target.closest('button,[data-k],[data-w]'); if (!b) return;
+  const d = b.dataset, pr = planNow();
+  if (pr && inProject(pr, b, d)) return;
   if (d.does) DOES[d.does]();
   else if (d.add) { count(d.of, n => n + +d.add); paint(); }
   else if (d.all) { const l = onList().filter(x => x.state == 'ordered' && orderOf(x) == d.all).map(x => x.id); arrive(l, `Arrived: ${d.all}`); }
@@ -344,11 +383,13 @@ new ResizeObserver(() => { const s = $('#pg').clientWidth + ',' + $('#pg').clien
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => M3 && is3() && M3.draw());
 document.fonts?.ready.then(() => { drawn = ''; paint('size'); });
 
-// Another device can change something. Look again when the person comes back, and once a minute.
-document.addEventListener('visibilitychange', () => { if (document.hidden) { saveCount(); const f = document.activeElement; if (f?.dataset?.f && !/owned|want/.test(f.dataset.f)) saveField(f); } else line = line.then(() => refresh()); });
-setInterval(() => { if (!document.hidden) line = line.then(() => refresh()); }, 60000);
+// Another device can change something. Look again when the person comes back, and once a minute. A project can lie on the desk with two devices next to it, so look there every 5 seconds.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveCount(); const f = document.activeElement; if (f?.dataset?.f && !/owned|want/.test(f.dataset.f)) saveField(f); } else news(); });
+const news = () => { saveWaiting(); line = line.then(() => refresh()); };
+let ticks = 0;
+setInterval(() => { if (!document.hidden && (++ticks % 12 == 0 || planNow() && route())) news(); }, 5000);
 
-HERE = hash(); paint();
+HERE = hash(); paint(); saveWaiting();
 { // The page works at once. The 3D models come a moment later.
   const s = document.createElement('script');
   s.src = '/web/engine/three.min.js';

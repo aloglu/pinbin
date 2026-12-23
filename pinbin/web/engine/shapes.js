@@ -1,13 +1,14 @@
 // How each part is drawn. Nothing here depends on whose workshop it is.
+// say: how a sentence names it, when the name in the list does not fit there.
 // m3 is the model: ['own'] has its own function, and ['res', bands] is a resistor with these colours.
 // m3d says how exact the model is. two: it opens on both sides. face: the side that shows the most. undrawn: a side without details, because there is no photo of it yet.
 const PHOTO3 = ["From your photos", "Your photos gave the shape, the colours and the place of each part. A maker’s sheet gave the outside size. The heights are estimates, because the photos look straight down."], SHAPE3 = ["Typical shape", "A typical shape, not a measurement of your copy."], GUIDE3 = ["From your guide", "The size and the place come from your Kadran guide. Pinbin has not measured your copy."];
 const SHAPES = {
-  uno: { m3: ['own'], m3d: PHOTO3, undrawn: 'bottom' },
+  uno: { say: 'Arduino Uno', m3: ['own'], m3d: PHOTO3, undrawn: 'bottom' },
   lcd: { m3: ['own'], m3d: PHOTO3, two: 1 },
   ec11: { m3: ['own'], m3d: ['From your shop photos', 'The photos gave the shape and the colours. The sizes come from a maker’s drawing of the same kind of knob.'] },
   enc2: { m3: ['own'], m3d: ['Shape of the black one', 'The photos gave the shape and the colours. The sizes come from a maker’s drawing of the same kind of knob. Your blue ones have a screw thread around the shaft, which this model does not show.'] },
-  btn: { m3: ['own'], m3d: SHAPE3 },
+  btn: { say: 'push buttons', m3: ['own'], m3d: SHAPE3 },
   ledr: { m3d: SHAPE3 },
   ledy: { m3d: SHAPE3 },
   ledg: { m3d: SHAPE3 },
@@ -17,11 +18,11 @@ const SHAPES = {
   r220: { m3: ['res', [2, 2, 0, 0, 1]], m3d: SHAPE3 },
   r1000: { m3: ['res', [1, 0, 0, 1, 1]], m3d: SHAPE3 },
   r10000: { m3: ['res', [1, 0, 0, 2, 1]], m3d: SHAPE3 },
-  bread: { m3d: ['Typical shape', 'A typical board with 400 holes. The holes of the long lines can sit a little to the left or right on yours. All holes in one line are connected, so that changes nothing.'] },
-  mm: { m3: ['own'] },
-  mf: { m3: ['own'] },
+  bread: { say: 'half-size breadboards', m3d: ['Typical shape', 'A typical board with 400 holes. The holes of the long lines can sit a little to the left or right on yours. All holes in one line are connected, so that changes nothing.'] },
+  mm: { say: 'pin-to-pin wires', m3: ['own'] },
+  mf: { say: 'pin-to-socket wires', m3: ['own'] },
   link: { m3: ['own'] },
-  usbb: { m3: ['own'] },
+  usbb: { say: 'USB cable', m3: ['own'] },
   xiao: { m3: ['own'], m3d: GUIDE3, undrawn: 'bottom' },
   round: { m3: ['own'], m3d: GUIDE3, undrawn: 'bottom' },
   kcap: { m3: ['own'], m3d: GUIDE3 },

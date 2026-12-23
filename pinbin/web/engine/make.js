@@ -163,7 +163,7 @@ function electric(pr) {
   L.push(...astray(pr));
   if (!L.some(l => l[0] == 'stop')) { // What is right, with the numbers
     for (const f of facts) for (const e of f.q) {
-      const wire = pr.wires().filter(w => w.net == f.src && !HUB[w.net]).map(w => w.id), src = l => [...new Set(l.flatMap(o => (o.p.src || [])))].filter(s => s != 'photo').slice(0, 2).join(' ');
+      const wire = pr.wires().filter(w => w.net == f.src && !HUB[w.net]).map(w => w.id), src = l => [...new Set(l.flatMap(srcKeys))].slice(0, 2).join(' ');
       if (e.max) once('ok' + e.o.id, () => L.push(['none', `${cap0(e.o.me)} has a resistor`, `With ${val(f.ohm, 'Ω')}, about ${Math.round(f.i)} mA goes through ${e.o.me}. It can take ${e.max} mA${f.pin ? `, and a pin of ${B.me} can give ${B.pinMax} mA` : ''}.`, [...f.ids, ...wire], src([e.o]) + ' uno']));
       if (e.gate) { const load = facts.find(g => g != f && g.q.some(x => x.o == e.o && !x.gate))?.q.find(x => x.ma || x.max)?.o; if (load) once('ok' + e.o.id, () => L.push(['none', `${cap0(load.me)} does not load the pin`, `The pin sends only about ${Math.round(f.i)} mA into ${e.o.me}. ${cap0(load.me)} gets its power from the + line.${load.f.open ? ' ' + load.f.open : ''}`, [load.id, ...f.ids, ...wire], src([load]) + ' uno'])); }
       if (e.sense) once('ok' + e.o.id, () => L.push(['none', `Almost nothing goes through ${e.o.me}`, `Even in bright light, it is ${ma(f.i)} at most. The ${val(f.ohm, 'Ω')} resistor holds the rest back.`, f.ids, src([e.o])]));
@@ -173,7 +173,7 @@ function electric(pr) {
   }
   return L;
 }
-const src2 = l => [...new Set(l.flatMap(o => o.p.src || []))].slice(0, 1).join(' ');
+const src2 = l => [...new Set(l.flatMap(srcKeys))].slice(0, 1).join(' ');
 // Do the wires of the layout really make the connections of the project, and no others? Follow the strips, the wires and the sockets.
 function astray(pr) {
   const u = unionOf(), B = FIT[pr.data.board], L = []; for (const w of pr.wires()) u.join(stripOf(w.a), stripOf(w.b)); for (const s of B.same) s.slice(1).forEach(p => u.join(`${B.mark}.${s[0]}`, `${B.mark}.${p}`));
