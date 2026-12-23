@@ -185,6 +185,7 @@ function body(tab) {
 }
 
 // ---- Painting
+let lastRows = ''; // The rows of the open project, without what is chosen
 function paint(resized) {
   syncBuilds();
   const gone = /^project-(draft-\d+)$/.exec(hash())?.[1], kept = gone && !DRAFTS[gone] && DRAFT_OF[gone];
@@ -213,7 +214,13 @@ function paint(resized) {
   const old = $('#rows .sc'), top = fresh ? returned?.top || 0 : old?.dataset.t == tab ? old.scrollTop : 0, across = $('#code')?.scrollLeft || 0;
   returned = null;
   const focus = a?.closest?.('#rows,#read') && (a.dataset.f ? `[data-f="${a.dataset.f}"]` : a.dataset.k ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a.dataset.add ? `[data-add="${a.dataset.add}"][data-of="${a.dataset.of}"]` : a.dataset.tab ? `[data-tab="${a.dataset.tab}"]` : a.dataset.nav ? `[data-nav="${a.dataset.nav}"]` : a.dataset.done !== undefined || a.dataset.start !== undefined ? '[data-done]' : a.dataset.c || a.dataset.pal !== undefined ? '[data-pal]' : a.dataset.does || a.dataset.unword !== undefined ? '#read button' : '') || a?.dataset?.v && `[data-v="${a.dataset.v}"]`, range = a?.dataset?.f ? [a.selectionStart, a.selectionEnd] : null;
-  $('#rows').innerHTML = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(tab)}</div>`;
+  const all = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(tab)}</div>`;
+  const press = /aria-pressed="(true|false)"/g, same = all.replace(press, 'aria-pressed');
+  if (pr && same == lastRows) { // Only another row is chosen, so the list stays
+    const on = [...all.matchAll(press)];
+    $$('#rows [aria-pressed]').forEach((e, i) => { if (e.getAttribute('aria-pressed') != on[i][1]) e.setAttribute('aria-pressed', on[i][1]); });
+  } else $('#rows').innerHTML = all;
+  lastRows = pr ? same : '';
   $$('#rows textarea').forEach(grow);
   const sc = $('#rows .sc'), on = $('[aria-pressed=true].r', sc);
   sc.scrollTop = top; if (across && $('#code')) $('#code').scrollLeft = across;

@@ -517,6 +517,48 @@ export const drafts = size => async t => {
   quiet(p);
 };
 
+// The model must stay light, also on a phone. These numbers are counted, not timed, so a slow computer gives the same answer.
+export const light = size => async t => {
+  const p = await open(await server(t, 'projects'), PROFILE[size], true);
+  t.after(async () => { await saveCoverage(p); await p.close(); });
+  const there = () => p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
+  const pieces = `(() => { let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; }); return n; })()`;
+  await p.go('projects'); await p.is('M3', 'the 3D engine');
+
+  await t.test('the words come first, and the model follows', async () => {
+    const now = await p.evaluate(`location.hash = '#project-night'; await new Promise(r => { const look = () => document.querySelector('h1')?.innerText == 'Night light' ? r() : setTimeout(look); look(); }); return [document.querySelector('h1').innerText, document.querySelectorAll('#rows .r').length > 20, M3.has(PLAN.night.key3()), getComputedStyle(document.querySelector('#flat')).display != 'none' && document.querySelector('#flat').innerHTML, document.querySelector('[data-mode="3d"]').getAttribute('aria-pressed')]`);
+    assert.deepEqual(now, ['Night light', true, false, '', 'true']); await there();
+    assert.equal(await p.evaluate(`return getComputedStyle(document.querySelector('#view canvas')).display`), 'block');
+  });
+
+  await t.test('going on before the model is there shows only the new page', async () => {
+    await p.evaluate(`location.hash = '#project-timer'; await new Promise(r => requestAnimationFrame(r)); location.hash = '#part-lcd'; return 1`); await there(); await wait(400);
+    assert.deepEqual(await p.evaluate(`return [shown.id, M3.has(PLAN.timer.key3()), M3.has('lcd')]`), ['lcd', false, true]);
+  });
+
+  await t.test('few pieces, and the shadow only when something moved', async () => {
+    await p.go('project-timer'); await there(); assert.ok(await p.evaluate(`return ${pieces}`) < 170, String(await p.evaluate(`return ${pieces}`))); // It was 414
+    const draws = await p.evaluate(`const P = WebGL2RenderingContext.prototype; let n = 0; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = P[k]; P[k] = function (...a) { n++; return f.apply(this, a); }; }
+      const count = f => { n = 0; f(); M3.render(); return n; }; return [count(() => pick('step', 8)), count(() => {}), count(() => M3.turn(9, 4))]`);
+    assert.ok(draws[1] < draws[0] * .7, draws.join()); assert.equal(draws[2], draws[1]);
+  });
+
+  await t.test('a tap, another colour and the flat sides still work', async () => {
+    const wire = await p.evaluate(`pick('wire', 3); M3.render(); return PLAN.timer.wires()[3].id`), it = `M3.cur.it.find(o => o.userData.id == ${J(wire)})`;
+    const seen = await p.evaluate(`const v = document.querySelector('#view'), l = new Set(); for (let x = 5; x < v.clientWidth - 70; x += 9) for (let y = 5; y < v.clientHeight; y += 9) l.add(M3.at(x, y)?.id); return [...l]`); assert.ok(seen.includes(wire), seen.join());
+    await p.evaluate(`document.querySelector('[data-pal]').click(); document.querySelector('[data-c=Purple]').click(); return 1`); await wait(300);
+    assert.equal(await p.evaluate(`let n = 0; ${it}.traverseVisible(a => { if (a.material == ${it}.userData.paint(COLOURS.Purple)) n++; }); return n`), 1); assert.equal(await p.evaluate(`return PLAN.timer.wires()[3].c == COLOURS.Purple`), true);
+    await p.evaluate(`setMode('flat'); setSide('front'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) > 250); assert.equal(await p.evaluate(`return M3.cur.it.every(o => o.userData.packs.every(a => !a.visible))`), true);
+    await p.evaluate(`setMode('3d'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) < 170);
+  });
+
+  await t.test('the next step keeps the rows, and only the chosen one changes', async () => {
+    const r = await p.evaluate(`pick('step', 3); const a = document.querySelectorAll('#rows .r')[4]; pick('step', 4); const b = document.querySelectorAll('#rows .r')[4], on = [...document.querySelectorAll('#rows .r[aria-pressed=true]')].map(e => e.dataset.i); setDone(PLAN.timer, flatSteps(PLAN.timer)[0], true); paint(); return [a == b, on, a == document.querySelectorAll('#rows .r')[4], /1 of/.test(document.querySelector('#rows').innerText)]`);
+    assert.deepEqual(r, [true, ['4'], false, true]);
+  });
+  quiet(p);
+};
+
 export const auditProjects = (size, theme) => audit(size, ['projects', 'draft'], [['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `pick('bin', 0)`], ['projects', 'projects'], ['project', 'project-night'], ['kadran', 'project-kadran'],
   ['test step', 'project-night', `pick('step', 2)`], ['part step', 'project-timer', `pick('step', 4)`], ['wire step', 'project-timer', `pick('step', 13)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`],
   ['solder step', 'project-kadran', `pick('step', 7)`], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['wire', 'project-kadran', `pick('wire', 3)`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],

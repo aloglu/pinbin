@@ -331,7 +331,8 @@ body {
   display: block;
 }
 #view:not(.d3) canvas,
-#view.d3 #flat {
+#view.soon canvas,
+#view.d3:not(.soon) #flat {
   display: none;
 }
 #flat svg {

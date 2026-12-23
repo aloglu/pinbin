@@ -200,24 +200,59 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const m3Of = id => (typeof SHAPES == 'object' && SHAPES[id] || P[id])?.m3;
   const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || (id == 'bands' ? bands3(d) : id == 'code' ? cer3(d) : id == 'ledrig' ? ledrig(d) : id == 'holes' ? { ...bread(), view: [-.1, .5] } : /^cer/.test(id) ? { ...cer3(numOf(P[id])), pins: null } : id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(m3Of(id)?.[1] || +id.slice(1)) : m3Of(id)?.[0] == 'led' || colour(id) ? led3(m3Of(id)?.[1] || colour(id), m3Of(id)?.[2]) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null);
 
+  // ---- Fewer pieces to draw. Meshes of one thing with the same material become one mesh. The originals stay, out of sight: a tap, the flat sides and another wire colour use them.
+  const MANY = 3000, JOIN = ['position', 'normal', 'uv', 'color']; // MANY: copies of a shape with more corners than this together stay as they are
+  function pack(o) {
+    const sets = {}, back = new T.Matrix4(); o.updateWorldMatrix(true, true); back.copy(o.matrixWorld).invert();
+    o.traverse(m => {
+      if (m != o) m.matrixAutoUpdate = false; // Inside a thing, nothing moves
+      const a = m.isMesh && m.material, e = m.geometry; if (!a || Array.isArray(a) || a.transparent || a.transmission > 0 || !e.attributes.normal || m.children.length) return;
+      if (m.isInstancedMesh && m.count * e.attributes.position.count > MANY) { m.material = once('many' + a.uuid, () => a.clone()); return; } // Its own material: many copies need another program in the chip, and to change back and forth takes long
+      const need = JOIN.filter(n => n == 'uv' ? a.map || a.alphaMap || a.emissiveMap : n != 'color' || a.vertexColors); if (need.some(n => !e.attributes[n])) return;
+      (sets[[a.uuid, m.castShadow, m.receiveShadow]] ||= { need, l: [] }).l.push(m);
+    });
+    const packs = [], hid = [], at = new T.Matrix4(), one = new T.Matrix4(), N = new T.Matrix3();
+    for (const { need, l } of Object.values(sets)) {
+      if (l.length < 2 && !l[0].isInstancedMesh) continue;
+      let n = 0, k = 0; for (const m of l) { const e = m.geometry, c = m.isInstancedMesh ? m.count : 1; n += c * e.attributes.position.count; k += c * (e.index ? e.index.count : e.attributes.position.count); }
+      const out = Object.fromEntries(need.map(q => [q, new Float32Array(n * (q == 'uv' ? 2 : 3))])), idx = n > 65535 ? new Uint32Array(k) : new Uint16Array(k); let i0 = 0, j = 0;
+      for (const m of l) for (let c = 0; c < (m.isInstancedMesh ? m.count : 1); c++) {
+        const e = m.geometry, p = e.attributes.position, q = e.attributes.normal, len = p.count; at.multiplyMatrices(back, m.matrixWorld); if (m.isInstancedMesh) { m.getMatrixAt(c, one); at.multiply(one); } N.getNormalMatrix(at);
+        const a = p.array, b = q.array, A = out.position, B = out.normal, f = at.elements, h = N.elements;
+        for (let i = 0, t = i0 * 3; i < len * 3; i += 3, t += 3) {
+          const x = a[i], y = a[i + 1], z = a[i + 2], nx = b[i], ny = b[i + 1], nz = b[i + 2]; for (let d = 0; d < 3; d++) A[t + d] = f[d] * x + f[d + 4] * y + f[d + 8] * z + f[d + 12];
+          const X = h[0] * nx + h[3] * ny + h[6] * nz, Y = h[1] * nx + h[4] * ny + h[7] * nz, Z = h[2] * nx + h[5] * ny + h[8] * nz, s = Math.sqrt(X * X + Y * Y + Z * Z) || 1; B[t] = X / s; B[t + 1] = Y / s; B[t + 2] = Z / s;
+        }
+        if (out.uv) out.uv.set(e.attributes.uv.array, i0 * 2); if (out.color) out.color.set(e.attributes.color.array, i0 * 3);
+        const I = e.index?.array, cnt = I ? I.length : len, turned = at.determinant() < 0; for (let i = 0; i < cnt; i++) { const r = turned ? i - i % 3 + 2 - i % 3 : i; idx[j++] = i0 + (I ? I[r] : r); } i0 += len;
+      }
+      const e = new T.BufferGeometry(); for (const q of need) e.setAttribute(q, new T.BufferAttribute(out[q], q == 'uv' ? 2 : 3)); e.setIndex(new T.BufferAttribute(idx, 1));
+      const a = new T.Mesh(e, l[0].material); Object.assign(a, { castShadow: l[0].castShadow, receiveShadow: l[0].receiveShadow, raycast: () => {}, boundingBox: new T.Box3() }); a.layers.mask = l[0].layers.mask; a.userData.pack = 1; o.add(a); packs.push(a); hid.push(...l); // The box is empty, because the originals say how big the thing is
+    }
+    o.userData.packs = packs; o.userData.hid = hid; packed(o, true);
+  }
+  const packed = (o, on) => { o.userData.packs?.forEach(a => a.visible = on); o.userData.hid?.forEach(a => a.visible = !on); };
+  const unpack = o => { packed(o, false); o.userData.packs?.forEach(a => { a.removeFromParent(); a.geometry.dispose(); }); o.userData.packs = o.userData.hid = null; };
+  const things = c => c.it || [c.g];
+
   // ---- Viewer: one canvas for every model
-  let gl, scene, cam, sun, floor, veil, vs, vc, cur = null, host, svg, done, over, dirty = 0; const store = {}, eye = { a: 0, p: 1, d: 100, at: V(0, 0, 0) };
+  let gl, scene, cam, sun, floor, veil, vs, vc, cur = null, host, svg, done, over, dirty = 0, shade = 1; const store = {}, eye = { a: 0, p: 1, d: 100, at: V(0, 0, 0) };
   function start() {
     if (gl !== undefined) return gl; const cv = document.createElement('canvas'); try { gl = new T.WebGLRenderer({ canvas: cv, antialias: true }); } catch { return gl = null; }
-    gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.autoClear = false;
+    gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.debug.checkShaderErrors = false; gl.autoClear = false;
     scene = new T.Scene(); cam = new T.PerspectiveCamera(24, 1, 5, 2000);
     { const r = new T.Scene(), b = (c, i, w, h, d, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(i), side: T.DoubleSide })); m.position.set(x, y, z); r.add(m); }; b('#c9cbd0', .62, 40, 40, 40, 0, 0, 0); b('#ffffff', 6, 13, .2, 9, -5, 17, -9); b('#fff6ea', 6, .2, 9, 14, -18, 5, 4); b('#eaf1ff', 3.4, .2, 12, 8, 18, 4, -5); b('#ffffff', 4, 12, 5, .2, 4, 8, 18); b('#ffffff', 2.5, 22, 2, .2, 0, 6, -18); b('#77746e', .5, 40, .2, 40, 0, -17, 0); const pm = new T.PMREMGenerator(gl); scene.environment = pm.fromScene(r, .025).texture; pm.dispose(); }
     sun = new T.DirectionalLight('#fff8ee', 1.7); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 3.2; sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; sun.layers.enableAll(); scene.add(sun, sun.target);
     floor = new T.Mesh(new T.PlaneGeometry(1200, 1200), new T.ShadowMaterial({ opacity: .28 })); floor.rotation.x = -pi / 2; floor.receiveShadow = true; scene.add(floor);
     vs = new T.Scene(); vc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ transparent: true, opacity: .8, toneMapped: false, depthTest: false, depthWrite: false })); vs.add(veil);
-    cv.addEventListener('webglcontextrestored', () => draw3()); gl.domElement.setAttribute('aria-hidden', 'true'); return gl;
+    cv.addEventListener('webglcontextrestored', () => { shade = 1; draw3(); }); gl.domElement.setAttribute('aria-hidden', 'true'); return gl;
   }
   // A flat drawing of one side, made from the model: seen from very far away, so nothing gets smaller with distance. No shadow and no shine, only a thin line at each edge.
   const FACES = { top: [0, 0], bottom: [0, pi], front: [0, pi / 2], back: [pi, pi / 2], left: [-pi / 2, pi / 2], right: [pi / 2, pi / 2] }, FOV = 24, FAR = .6; let face = null, held = null, amb, head; const skins = new Map();
   const skin = m => { if (!skins.has(m)) skins.set(m, new T.MeshLambertMaterial({ color: m.color, map: m.map || null, alphaMap: m.alphaMap || null, alphaTest: m.alphaTest, emissive: m.emissive || '#000', emissiveMap: m.emissiveMap || null, emissiveIntensity: Math.min(1, m.emissiveIntensity ?? 1), vertexColors: m.vertexColors, side: m.side, transparent: m.transparent || m.transmission > 0, opacity: m.transmission > 0 ? .75 : m.opacity, depthWrite: m.depthWrite, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, toneMapped: false })); return skins.get(m); };
   const inkLine = () => once('inkLine', () => new T.LineBasicMaterial({ color: '#000', transparent: true, opacity: .5, toneMapped: false }));
   function dress(c, on) {
-    if (!!c.flat == !!on) return; c.flat = on; const l = []; c.g.traverse(o => o.isMesh && l.push(o));
+    if (!!c.flat == !!on) return; c.flat = on; shade = 1; things(c).forEach(o => packed(o, !on)); const l = []; c.g.traverse(o => o.isMesh && !o.userData.pack && l.push(o));
     for (const o of l) {
       const u = o.userData; u.real ??= o.material; o.material = on ? Array.isArray(u.real) ? u.real.map(skin) : skin(u.real) : u.real;
       if (on && u.edge === undefined) { u.edge = null; if (!o.isInstancedMesh && !Array.isArray(u.real) && !u.real.map && !u.real.transparent && !/Plane|Shape|Tube/.test(o.geometry.type)) { let q = o.geometry; if (u.real.vertexColors) { q.computeBoundingBox(); const b = q.boundingBox, s = b.getSize(V(0, 0, 0)), m = b.getCenter(V(0, 0, 0)); q = new T.BoxGeometry(s.x, s.y, s.z).translate(m.x, m.y, m.z); } const e = new T.LineSegments(new T.EdgesGeometry(q, 40), inkLine()); e.raycast = () => {}; e.layers.mask = o.layers.mask; o.add(u.edge = e); } }
@@ -232,15 +267,19 @@ let M3 = null; const boot3 = () => M3 = (() => {
     if (host.clientWidth) { settle(); if (!f && held?.c == cur) { Object.assign(eye, held.eye); cur.moved = held.moved; } } if (!f) held = null;
   }
   const place = () => { eye.p = Math.max(face ? 0 : .02, Math.min(face ? pi : cur.max, eye.p)); if (face) { const s = cur.box.getSize(V(0, 0, 0)).length() * 2; cam.near = Math.max(.1, eye.d - s); cam.far = eye.d + s; cam.updateProjectionMatrix(); } cam.position.setFromSphericalCoords(eye.d, eye.p, eye.a).add(eye.at); cam.up.set(0, 1, 0); if (eye.p < .03 || eye.p > pi - .03) cam.up.set(-Math.sin(eye.a), 0, -Math.cos(eye.a)); if (face) { head.position.copy(cam.position); head.target.position.copy(eye.at); head.target.updateMatrixWorld(); } cam.lookAt(eye.at); cam.updateMatrixWorld(); };
-  const px = v => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * host.clientWidth, (1 - p.y) / 2 * host.clientHeight, p.z]; };
+  const P0 = V(0, 0, 0), px = v => { const p = P0.copy(v).project(cam); return [(p.x + 1) / 2 * host.clientWidth, (1 - p.y) / 2 * host.clientHeight, p.z]; };
+  const M0 = new T.Matrix4(), reach = (l, W, H) => { // The edges of these points on the screen: left, right, top, bottom
+    const e = M0.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements; let x1 = 1 / 0, x2 = -1 / 0, y1 = 1 / 0, y2 = -1 / 0;
+    for (const { x, y, z } of l) { const w = e[3] * x + e[7] * y + e[11] * z + e[15], a = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / w + 1) / 2 * W, b = (1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w) / 2 * H; if (a < x1) x1 = a; if (a > x2) x2 = a; if (b < y1) y1 = b; if (b > y2) y2 = b; } return [x1, x2, y1, y2];
+  };
   function fit(m = cur.pad) { // Fill the free space: m is [left, top, right, bottom] in pixels
     const b = cur.box, W = host.clientWidth, H = host.clientHeight; eye.at.copy(b.getCenter(V(0, 0, 0))); [eye.a, eye.p] = face ? FACES[face] : cur.view; const c = cur.pts; cam.aspect = W / H; cam.updateProjectionMatrix(); eye.d = 4 * b.getSize(V(0, 0, 0)).length();
-    for (let i = 0; i < 9; i++) { place(); const q = c.map(px), x1 = Math.min(...q.map(p => p[0])), x2 = Math.max(...q.map(p => p[0])), y1 = Math.min(...q.map(p => p[1])), y2 = Math.max(...q.map(p => p[1])); eye.d *= Math.max((x2 - x1) / (W - m[0] - m[2]), (y2 - y1) / (H - m[1] - m[3])); place(); slide((x1 + x2) / 2 - (m[0] + (W - m[2])) / 2, (y1 + y2) / 2 - (m[1] + (H - m[3])) / 2); } cur.d = eye.d;
+    for (let i = 0; i < 9; i++) { place(); const [x1, x2, y1, y2] = reach(c, W, H); eye.d *= Math.max((x2 - x1) / (W - m[0] - m[2]), (y2 - y1) / (H - m[1] - m[3])); place(); slide((x1 + x2) / 2 - (m[0] + (W - m[2])) / 2, (y1 + y2) / 2 - (m[1] + (H - m[3])) / 2); } cur.d = eye.d;
   }
   // The view that Pinbin chooses. cur.want: { ps: the points to show, view: [turn, tilt], pad, min: the least height in millimetres that stays in view }
-  let anim = null; const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let anim = null, shown0 = ''; const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function settle(smooth) {
-    const from = { ...eye, at: eye.at.clone() }, w = cur.want; fit();
+    const from = { ...eye, at: eye.at.clone() }, w = cur.want, sig = [host.clientWidth, host.clientHeight, cur.pad, cur.view, face].join(); if (!w?.ps || cur.dFor != sig) fit(); cur.dFor = sig; // With other points to show, only the distance of the whole thing counts here, and that stays the same
     if (w) { const o = [cur.pts, cur.box, cur.view, cur.d]; if (w.ps) { cur.pts = w.ps; cur.box = new T.Box3().setFromPoints(w.ps); } cur.view = w.view; fit(w.pad || cur.pad); eye.d = Math.max(eye.d, w.min / 2 / Math.tan(cam.fov * pi / 360)); [cur.pts, cur.box, cur.view, cur.d] = o; }
     anim = null; if (!smooth || calm() || cur.w != host.clientWidth || cur.h != host.clientHeight) return; const to = { ...eye, at: eye.at.clone() }, turn = Math.round((from.a - to.a) / 2 / pi) * 2 * pi; from.a -= turn;
     if (Math.abs(from.a - to.a) + Math.abs(from.p - to.p) + Math.abs(Math.log(from.d / to.d)) + from.at.distanceTo(to.at) / to.d < .01) return; anim = { from, to, t: performance.now() }; Object.assign(eye, from, { at: from.at.clone() });
@@ -250,23 +289,26 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const refit = () => { const v = cur.view; cur.view = [eye.a, eye.p]; fit(); cur.view = v; };
   const slide = (dx, dy) => { const k = 2 * eye.d * Math.tan(cam.fov * pi / 360) / host.clientHeight, r = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0), u = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 1); eye.at.addScaledVector(r, dx * k).addScaledVector(u, -dy * k); };
   function render() {
-    dirty = 0; if (!cur || !host?.isConnected) return; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; if (cur.w != W || cur.h != H) { gl.setSize(W, H, false); if (cur.w) { cam.aspect = W / H; cam.updateProjectionMatrix(); } if (!cur.moved) settle(); else if (cur.moved == 2) refit(); cur.w = W; cur.h = H; } if (anim) glide();
-    place(); { const l = sun.target.position, y = Math.abs(sun.position.y - l.y) * (eye.p > pi / 2 ? -1 : 1); sun.position.y = l.y + y; } const bg = getComputedStyle(host).backgroundColor, dark = new T.Color(bg).getHSL({}).l < .3; gl.setClearColor(new T.Color(bg), 1); veil.material.color.set(bg); if (face) { inkLine().color.set(dark ? '#fff' : '#000'); inkLine().opacity = dark ? .35 : .5; } floor.material.opacity = dark ? .55 : .26; gl.clear(); cam.layers.set(0); gl.shadowMap.needsUpdate = true; gl.render(scene, cam);
+    dirty = 0; if (!cur?.ready || !host?.isConnected) return; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; if (cur.w != W || cur.h != H) { gl.setSize(W, H, false); if (cur.w) { cam.aspect = W / H; cam.updateProjectionMatrix(); } if (!cur.moved) settle(); else if (cur.moved == 2) refit(); cur.w = W; cur.h = H; } if (anim) glide();
+    place(); { const l = sun.target.position, y = Math.abs(sun.position.y - l.y) * (eye.p > pi / 2 ? -1 : 1); if (sun.position.y != l.y + y) { sun.position.y = l.y + y; shade = 1; } } const bg = getComputedStyle(host).backgroundColor, dark = new T.Color(bg).getHSL({}).l < .3; gl.setClearColor(new T.Color(bg), 1); veil.material.color.set(bg); if (face) { inkLine().color.set(dark ? '#fff' : '#000'); inkLine().opacity = dark ? .35 : .5; } floor.material.opacity = dark ? .55 : .26; gl.clear(); cam.layers.set(0); if (!face && shade) { gl.shadowMap.needsUpdate = true; shade = 0; } gl.render(scene, cam); // The shadow follows the things and the light, not the eye
+   
     if (cur.lit) { gl.render(vs, vc); gl.clearDepth();
       // Nothing covers the chosen thing, except the board that it goes into: a pin inside a hole must not show through.
       if (!face) { scene.overrideMaterial = once('unseen', () => new T.MeshBasicMaterial({ colorWrite: false })); cam.layers.set(2); gl.render(scene, cam); scene.overrideMaterial = null; }
-      cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } over?.(px);
+      cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } host.classList.remove('soon'); over?.(px);
   }
   const recolour = (plan, id, from, to) => { // A wire gets another colour. The shape stays, so nothing has to be built again.
-    for (const k in store) { const c = store[k], o = (k + ' ').replace('project ', '').startsWith(plan) && c.it?.find(x => x.userData.id == id && x.userData.paint); if (!o) continue; const was = !!c.flat, a = o.userData.paint(from), b = o.userData.paint(to), l = []; dress(c, 0); o.traverse(m => m.isMesh && m.material == a && l.push(m)); for (const m of l) { m.material = b; m.userData.real = b; m.userData.caps?.forEach(q => m.remove(q)); m.userData.caps = undefined; } dress(c, was); } draw3();
+    for (const k in store) { const c = store[k], o = (k + ' ').replace('project ', '').startsWith(plan) && c.it?.find(x => x.userData.id == id && x.userData.paint); if (!o) continue; const was = !!c.flat; unpack(o); const a = o.userData.paint(from), b = o.userData.paint(to), l = []; dress(c, 0); o.traverse(m => m.isMesh && m.material == a && l.push(m)); for (const m of l) { m.material = b; m.userData.real = b; m.userData.caps?.forEach(q => m.remove(q)); m.userData.caps = undefined; } dress(c, 0); pack(o); dress(c, was); } draw3();
   };
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
+  // The graphics chip needs a moment to get ready for new materials. The page does not wait for it, and the picture comes when it is ready.
+  const ready = c => { if (c.ready !== undefined) return; c.ready = false; const go = () => { if (!c.ready) { c.ready = true; draw3(); } }; gl.compileAsync(scene, cam).then(go, go); setTimeout(go, 6000); };
   // key: a part id, or 'parking' with fix. lit: ids to keep clear. gone: ids that are not there yet.
   function show(el, key, { fix, lit, up, side = null, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
     if (!start()) return false; host = el; over = o; const id = key + (fix ? '+' : ''); if (gl.domElement.parentNode != el) el.prepend(gl.domElement);
-    const c = store[id] ||= (() => { const m = key == 'parking' ? parking(fix) : make(key, data); m.sig = JSON.stringify(data); m.g.updateMatrixWorld(true); m.box = new T.Box3().setFromObject(m.g); m.pts = []; m.g.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) m.pts.push(V(x, y, z).applyMatrix4(o.matrixWorld)); }); if (m.focus) { m.pts = []; const f = m.focus; for (const x of [f[0], f[3]]) for (const y of [f[1], f[4]]) for (const z of [f[2], f[5]]) m.pts.push(V(x, y, z)); } if (m.focus && m.it) m.box = new T.Box3().setFromPoints(m.pts); m.max ??= key == 'parking' || key == 'ledrig' ? 1.5 : 2.9; return m; })(); if (c.set && c.sig != JSON.stringify(data)) { c.set(data); c.sig = JSON.stringify(data); }
+    const c = store[id] ||= (() => { const m = key == 'parking' ? parking(fix) : make(key, data); m.sig = JSON.stringify(data); m.g.updateMatrixWorld(true); m.box = new T.Box3().setFromObject(m.g); m.pts = []; m.g.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) m.pts.push(V(x, y, z).applyMatrix4(o.matrixWorld)); }); if (m.focus) { m.pts = []; const f = m.focus; for (const x of [f[0], f[3]]) for (const y of [f[1], f[4]]) for (const z of [f[2], f[5]]) m.pts.push(V(x, y, z)); } if (m.focus && m.it) m.box = new T.Box3().setFromPoints(m.pts); m.max ??= key == 'parking' || key == 'ledrig' ? 1.5 : 2.9; if (!m.set) things(m).forEach(pack); return m; })(); if (c.set && c.sig != JSON.stringify(data)) { c.set(data); c.sig = JSON.stringify(data); shade = 1; }
     if (cur != c) { if (cur) scene.remove(cur.g); const old = cur; cur = c; scene.add(c.g); const b = c.box, s = b.getSize(V(0, 0, 0)).length(), m = b.getCenter(V(0, 0, 0)); floor.position.y = b.min.y - .02; sun.position.copy(m).add(V(-.42, 1, -.3).setLength(s * 1.6)); sun.target.position.copy(m); Object.assign(sun.shadow.camera, { left: -s * .62, right: s * .62, top: s * .62, bottom: -s * .62, near: 1, far: s * 4 }); sun.shadow.camera.updateProjectionMatrix(); cam.near = s * .05; cam.far = s * 30; if (old?.it && c.it && old.moved && old.fam == c.fam) { c.moved = old.moved; c.d ??= old.d; cam.updateProjectionMatrix(); } else c.moved = 0; c.w = 0; anim = null; }
-    c.pad = pad; c.lit = lit ? 1 : 0; const on = new Set(lit || []); c.it?.forEach(x => { const y = on.has(x.userData.id); x.visible = !gone.includes(x.userData.id); x.position.y = (x.userData.y0 ??= x.position.y) + (up?.on.includes(x.userData.id) ? up.by : 0); x.traverse(z => { if (y) z.layers.enable(1); else z.layers.disable(1); if (x.userData.holes && !y) z.layers.enable(2); else z.layers.disable(2); }); }); if (side || face) setFace(side); draw3(); return true;
+    c.pad = pad; c.lit = lit ? 1 : 0; const on = new Set(lit || []); c.it?.forEach(x => { const y = on.has(x.userData.id); x.visible = !gone.includes(x.userData.id); x.position.y = (x.userData.y0 ??= x.position.y) + (up?.on.includes(x.userData.id) ? up.by : 0); x.traverse(z => { if (y) z.layers.enable(1); else z.layers.disable(1); if (x.userData.holes && !y) z.layers.enable(2); else z.layers.disable(2); }); }); const sig = JSON.stringify([id, gone, up]); if (sig != shown0) { shown0 = sig; shade = 1; } if (side || face) setFace(side); ready(c); draw3(); return true;
   }
   const mid = id => { const o = cur.it?.find(x => x.userData.id == id); return o?.userData.mid ? o.userData.mid : o ? new T.Box3().setFromObject(o).getCenter(V(0, 0, 0)) : null; };
   const zoom = (f, x, y) => { anim = null; cur.moved = 1; const d = eye.d; eye.d = Math.max(cur.d * .12, Math.min(cur.d * 2, eye.d * f)); if (x !== undefined) { const k = 1 - eye.d / d; slide((x - host.clientWidth / 2) * k, (y - host.clientHeight / 2) * k); } draw3(); };
@@ -281,5 +323,5 @@ let M3 = null; const boot3 = () => M3 = (() => {
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
   const save = () => cur?.moved && !face ? { ...eye, at: eye.at.clone() } : null, load = v => { anim = null; Object.assign(eye, v, { at: v.at.clone() }); cur.moved = 1; cam.updateProjectionMatrix(); draw3(); };
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { recolour, sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make };
+  return { recolour, sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, end, parking, pico, sonar, draw: draw3, zoom, turn, pan, reset, at, mid, point, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, render, make, has: k => !!store[k] };
 })();

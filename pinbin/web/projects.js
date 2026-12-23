@@ -1,6 +1,16 @@
 // Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
 // What the person did is a build: a record with the done steps, the colours of the wires, the variant and a state.
-const MADE = {}, stateOfDone = pr => Object.defineProperties(pr, { done: { get: () => NOW[pr.id]?.count > 0 }, state: { get: () => stateOf(pr)[1] } }); // done: it has its parts now
+// The steps, wires and checks of a project stay the same until a record, a colour, the variant or the side changes. The picture asks for them many times in a second.
+const TOLD = new WeakMap();
+function told(pr, k, f) {
+  const sig = JSON.stringify([VERSION, ST.v[pr.id], ST.wire[pr.id], ST.side]);
+  let m = TOLD.get(pr);
+  if (m?.sig != sig) TOLD.set(pr, m = { sig });
+  return m[k] ||= Object.freeze(f());
+}
+const tellOnce = pr => { for (const k of ['steps', 'wires', 'checks', 'help']) { const f = pr[k].bind(pr); pr[k] = () => told(pr, k, f); } return pr; };
+
+const MADE = {}, stateOfDone = pr => Object.defineProperties(tellOnce(pr), { done: { get: () => NOW[pr.id]?.count > 0 }, state: { get: () => stateOf(pr)[1] } }); // done: it has its parts now
 function remake() { // After each change of the records. Only a project that is new or different is made again.
   takeFits();
   for (const id in MADE) if (!PROJECT[id] && !DRAFTS[id]) { delete MADE[id]; delete PLAN[id]; }
@@ -50,7 +60,7 @@ for (const id in SOLDERED) { // Some parts of these plans have another name in t
 }
 const recordOf = (pr, i) => pr.part?.[i] || i; // The part record of a thing in the picture
 const projects = () => Object.values(PLAN).filter(pr => !pr.draft && needsOf(pr).every(([k]) => P[k]));
-const flatSteps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g })));
+const flatSteps = pr => told(pr, 'flat', () => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))));
 const usesOf = part => projects().map(pr => [pr, needsOf(pr).find(n => n[0] == part)?.[1]]).filter(x => x[1]);
 
 // ---- The build as it is now: what the server has, and what this device has not saved yet

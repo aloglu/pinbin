@@ -13,6 +13,20 @@ const modesOf = p => [p.look && '3d', p.look && 'flat', p.photo && 'photo'].filt
 const modeOf = p => { const l = modesOf(p); return l.includes(VIEW.mode) ? VIEW.mode : l[0] || ''; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// A model that is not made yet takes a moment. The words come first, and the picture follows. A flat drawing of the same thing stays until then.
+let drawnFlat = null, due = null, next = 0;
+function soon(it, key, show) { // true: not now
+  if (M3.has(key) || due == key) { due = null; return false; }
+  view.classList.remove('d3'); view.classList.add('soon');
+  if (drawnFlat != it) $('#flat').innerHTML = drawnFlat = '';
+  $('#over').innerHTML = ''; $('#refocus').hidden = true;
+  if (!isFlat()) $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == '3d')); // The buttons look as they will in a moment
+  $('#reset').setAttribute('aria-disabled', !ST.sel);
+  cancelAnimationFrame(next); // Two frames later, the browser has shown the words
+  next = requestAnimationFrame(() => { next = requestAnimationFrame(() => setTimeout(() => { if (shown == it && M3 && !M3.has(key)) { due = key; show(); } })); });
+  return true;
+}
+
 function showPart(p, fresh) {
   shown = p;
   if (fresh) Object.assign(VIEW, { x: 0, y: 0, k: 1, moved: false, turned: false, face: p.face || 'top' });
@@ -35,6 +49,7 @@ function showPart(p, fresh) {
   const W = view.clientWidth, H = view.clientHeight;
   let d3 = false;
   if (W && H && M3 && (mode == '3d' || d2 && VIEW.face != 'top')) {
+    if (soon(p, p.look, () => showPart(p, fresh || !VIEW.moved))) return;
     const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : p.look == 'lcd' ? [thin ? 66 : 90, 20, thin ? 66 : 90, 20] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
     d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad });
     if (!d3) M3 = null;
@@ -49,6 +64,7 @@ function showPart(p, fresh) {
 
 // ---- The flat drawing with its pin names. When space is short, only the chosen pin has a name.
 function figure(p) {
+  drawnFlat = p;
   const W = view.clientWidth, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b';
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
   const mx = beside ? 104 : 60, mb = below ? 62 : 24, mt = below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, 15);

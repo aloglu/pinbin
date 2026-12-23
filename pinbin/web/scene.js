@@ -105,6 +105,7 @@ function showProject(pr, fresh) {
 
   const from = flat && !(VIEW.face == 'top' || VIEW.face == 'bottom' && two) ? VIEW.face : null;
   let d3 = !!M3 && (!flat || !!from);
+  if (d3 && soon(pr, pr.key3?.() || pr.id, () => showProject(pr, fresh || !VIEW.moved))) { chosen0 = ''; return; }
   if (d3) {
     let [on, gone] = litNow();
     if (pr.screen) { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
@@ -118,6 +119,7 @@ function showProject(pr, fresh) {
   if (two && moved && !flat) { const s = sideNow(pr); if (s !== null) ST.side = +s; else if (d3 && M3.cur.moved) ST.side = +M3.under(); }
   if (!d3) {
     const [on, gone] = litNow();
+    drawnFlat = pr;
     $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, wireNow()?.id, screenOn() ? pr.screen : null)}</svg>`;
     if (moved && VIEW.moved && !flatSees(pr)) VIEW.moved = false;
     return VIEW.moved ? settleFlat() : flatAim(pr);

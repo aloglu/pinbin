@@ -77,6 +77,22 @@ This file holds the current direction and the reference material behind it. [Cur
   - The text screen in 3D had only the letters of the first projects. Now it has the complete letter table of its chip. Pinbin refuses a sign that the screen does not have, and names it.
 - **Going back:** the image `pinbin:stage3` cannot read a draft. Delete all drafts first, then use `compose.stage3.yaml`.
 
+**Speed, 23 December 2026.** The owner’s phone was slow. Measured on a phone-sized page with the processor slowed down 4 times, old and new one after the other. The numbers are for Night light, Knob timer and Kadran.
+
+| | Before | After |
+| --- | --- | --- |
+| Words after opening a project | 1.5, 0.7 and 1.5 s | under 0.1 s |
+| Another step | 57, 62 and 198 ms | 26, 23 and 26 ms |
+| One picture while the model turns | 15, 27 and 21 ms | 10, 8 and 7 ms |
+| Pieces that the graphics chip draws | 375, 681 and 240 | 58, 118 and 50 |
+
+- **The words come first.** The model follows when it is ready. It takes about a second, once for each project and visit.
+- **The shadow is drawn only when a thing or the light moves,** not when the eye moves.
+- **Meshes of one thing with the same material are joined.** The originals stay out of sight for a tap, the flat sides and another wire colour.
+- **Steps, wires and checks are made once,** until something changes. The rows stay when only another one is chosen.
+- **It looks the same.** Sixteen pictures from before and after differ in at most 11 pixels each. A test counts the pieces, so a new model cannot make it slow again without notice.
+- **Not measured:** the owner’s own phone, and its connection. This server has no graphics chip, so the time that the chip itself needs is unknown.
+
 Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts, “use another part instead”. The old records stay unchanged on the server.
 
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.

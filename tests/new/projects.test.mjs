@@ -206,3 +206,12 @@ test('a draft of a project and a part that exist: both stay as they are, and Kee
   assert.deepEqual([d.js("PLAN['draft-7'].goal"), d.js('PLAN.night.goal'), d.js('P.ledr.name'), d.js('P.ledr.ghost')], ['New.', night.goal, led.name, undefined]);
   assert.equal(d.js("alsoSay(DRAFTS['draft-7'])"), ' Keep also replaces what is in Night light now and changes Other LED (Advice, Name).');
 });
+
+test('steps and wires are made once, and again when something changes', () => {
+  const d = device(server()), same = () => d.js('PLAN.night.steps() == PLAN.night.steps() && flatSteps(PLAN.night) == flatSteps(PLAN.night) && PLAN.night.wires() == PLAN.night.wires()');
+  assert.equal(same(), true);
+  d.js("globalThis.W0 = PLAN.night.wires(); const w = W0.find(w => !w.bare); globalThis.ID = w.id; ST.wire.night = { [w.id]: 'Purple' }");
+  assert.deepEqual([d.js('PLAN.night.wires() == W0'), d.js('PLAN.night.wires().find(w => w.id == ID).c == COLOURS.Purple'), same()], [false, true, true]);
+  d.js("globalThis.K0 = PLAN.kadran.steps(); ST.v.kadran = PLAN.kadran.variants[1].id"); assert.equal(d.js('PLAN.kadran.steps() == K0'), false);
+  assert.throws(() => d.js('PLAN.night.steps().push(1)'), /extensible|read only|frozen/); // Everybody gets the same list, so nobody may change it
+});
