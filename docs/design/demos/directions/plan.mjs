@@ -1,5 +1,5 @@
 // node plan.mjs <project> [seed] [runs] [steps] [move|fixed] [file.json]   searches a breadboard layout for one project and prints it.
-// The saved plans came from: node plan.mjs timer 34 4 80000 move src/plan-timer.json, and: node plan.mjs night 1 3 40000 move src/projects/night.plan.json
+// The saved plans came from: node plan.mjs timer 34 4 80000 move src/plan-timer.json, and: node plan.mjs night 1 3 40000 move file.json (built since, so it is now src/projects/night.desk.json)
 import { writeFileSync } from 'node:fs'; import { code, project, PAGE } from './load.mjs';
 globalThis.ST = { v: {}, side: 0 }; const [id = 'timer', seed, runs, steps, how, file] = process.argv.slice(2), { data, plan, code: program } = project(id);
 const { planner, needOf } = new Function('document', 'window', code([...PAGE.slice(0, PAGE.indexOf('w-flat.js')), 'w-plan.js']) + ';return {planner,needOf}')({ addEventListener() {} }, {});

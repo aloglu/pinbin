@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
-const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {taken,takenSay,holders,needsOf,DESK,FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
+const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {RAILS,LINES,ROWY,make,withHello,glowsOf,taken,takenSay,holders,needsOf,DESK,FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);
 const { P, PLAN, TIMER, KADRAN, KH } = b, MADE = Object.values(PLAN).filter(p => p.made), V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { for (const p of MADE) f(p, p.id); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
@@ -31,8 +31,8 @@ test('timer: Arduino sockets are in the order that is printed on an Uno', () => 
   const names = r => r.map(x => x[0].replace('GND2', 'GND').replace('GND3', 'GND')); assert.deepEqual(names(b.UNO.row(b.UNO.low)).slice(-6), ['A0', 'A1', 'A2', 'A3', 'A4', 'A5']);
   const top = names(b.UNO.row(b.UNO.top)); assert.deepEqual(top.slice(-8), ['7', '6', '5', '4', '3', '2', '1', '0']); assert.deepEqual(b.LCD.pins, ['GND', 'VCC', 'SDA', 'SCL']);
 });
-test('night light: the program works with a pretend sensor and button, on the pins that the plan chose', () => { const f = mkdtempSync(tmpdir() + '/night-'); try { writeFileSync(f + '/night.ino', PLAN.night.program); execFileSync('bash', [new URL('./run_night.sh', import.meta.url).pathname, f + '/night.ino', ...['SENSOR', 'BUTTON', 'LIGHT'].map(n => PLAN.night.plan.pin[n].slice(2))], { stdio: 'pipe' }); } finally { rmSync(f, { recursive: true }); } });
-test('timer: the program works with a pretend knob, button and screen', () => { execFileSync('bash', [new URL('./run_timer.sh', import.meta.url).pathname], { stdio: 'pipe' }); });
+test('night light: the program works with a pretend sensor and button, on the pins that the plan chose', () => { const f = mkdtempSync(tmpdir() + '/night-'); try { writeFileSync(f + '/night.ino', PLAN.night.program); execFileSync('bash', [new URL('./run_night.sh', import.meta.url).pathname, f + '/night.ino', ...['SENSOR', 'BUTTON', 'LIGHT'].map(n => PLAN.night.plan.pin[n].slice(2)), '1'], { stdio: 'pipe' }); } finally { rmSync(f, { recursive: true }); } });
+test('timer: the program works with a pretend knob, button and screen', () => { const f = mkdtempSync(tmpdir() + '/timer-'); try { writeFileSync(f + '/timer.ino', TIMER.program); execFileSync('bash', [new URL('./run_timer.sh', import.meta.url).pathname, f + '/timer.ino', '1'], { stdio: 'pipe' }); } finally { rmSync(f, { recursive: true }); } });
 
 test('the knob: legs are where the drawing has them, bent by less than half a millimetre', () => { // Alps EC11E drawing: three legs 2.5 mm apart, 7.5 mm from the middle. Two legs 5 mm apart, 7 mm from the middle.
   const { EC } = b, near = (a, c, d, m) => assert.ok(Math.abs(a - c) <= d, `${m}: ${a} and ${c}`); near(EC.back, 7.5, .5, 'back'); near(EC.front, 7, .5, 'front'); near(EC.w, 11.7, .01); near(EC.h, 4.5, .01);
@@ -186,4 +186,17 @@ test('a project warns when another build has a part that it needs', () => {
   only(0, 0, 1, () => { assert.ok(!taken(TIMER).some(x => ['uno', 'bread'].includes(x.id)), 'nothing is built'); });
   assert.deepEqual(holders('xiao', KADRAN), [], 'the desk test of Kadran gives its parts to Kadran'); assert.equal(warn(KADRAN).length, 0);
   for (const d of b.DESK) for (const [k, n] of d.has) assert.ok(P[k] && n <= P[k].own, k);
+});
+test('breadboard: the long lines are in the order of a real board', () => { // The owner's photo and a shop photo: with a in front and 1 on the left, − is behind + on both sides
+  assert.deepEqual(['tn', 'tp', 'j', 'f', 'e', 'a', 'bn', 'bp'].map(r => b.hole(r + '1')[1]), ['tn', 'tp', 'j', 'f', 'e', 'a', 'bn', 'bp'].map(r => b.hole(r + '1')[1]).sort((x, y) => x - y));
+  assert.deepEqual(b.LINES, ['tn', 'tp', 'bn', 'bp']); assert.equal(new Set(Object.values(b.ROWY)).size, 14); for (const [r, d] of b.RAILS) assert.equal(d < 0, r[1] == 'n', 'the stripe is on the outside of each pair');
+  const svg = b.ART.bread[2](), y = [...svg.matchAll(/<text[^>]*y="([\d.]+)"[^>]*>([+−])</g)].map(m => [+m[1], m[2]]).sort((p, q) => p[0] - q[0]).map(m => m[1]).join(''); assert.equal(y, '−+−+');
+  for (const p of MADE) assert.match(steps(p).find(s => s.t == 'Turn the breadboard').b, /follow the signs on your board/);
+});
+test('every LED blinks when the program starts, and a step says to look at it', () => {
+  for (const p of MADE) { const leds = Object.values(p.cast).filter(o => /^led/.test(o.part)), S = steps(p); assert.equal(b.glowsOf(p.data, p.program).length, leds.length); for (const o of leds) { const i = S.findIndex(s => s.t == 'Test ' + o.me); assert.ok(i > S.findIndex(s => s.t == 'Send the program'), p.id); assert.equal(S[i].res.length, 3); assert.ok(i < S.findIndex(s => /Cover the sensor|Read the screen/.test(s.t)), 'before the other tests'); } assert.equal(p.program.match(/Pinbin adds this light test/g).length, 1); }
+  const run = (legs, code, more = {}) => b.withHello({ with: { l: { part: 'ledr', legs }, r: { part: 'r220', legs: { 1: 'LIGHT', 2: 'x' } }, ...more } }, code), ino = 'const byte LIGHT = 5;\nvoid setup() {\n  begin();\n}\n';
+  assert.match(run({ plus: 'x', minus: 'GND' }, ino).program, /setup\(\) \{\n.*light test.*\n  pinMode\(LIGHT, OUTPUT\);.*LOW : HIGH.*\n  begin/); // The last of the four turns is LOW: dark
+  assert.match(run({ plus: '5V', minus: 'x' }, ino).program, /HIGH : LOW/, 'an LED from plus to the pin is dark when the pin is HIGH');
+  assert.equal(run({ plus: 'x', minus: 'coil' }, ino).program, ino, 'behind a transistor, Pinbin does not guess'); assert.equal(run({ plus: 'x', minus: 'GND' }, 'const byte LIGHT = 5;').program, 'const byte LIGHT = 5;');
 });

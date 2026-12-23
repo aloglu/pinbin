@@ -34,7 +34,19 @@ function needOf(data, program, start = {}) {
   };
 }
 
+// ---- The light test. Pinbin adds it to every program with an LED: two blinks when the program starts. Then a broken or turned LED does not look like another mistake.
+function glowsOf(data, program) { // Which pin lights each LED, and whether that pin must be HIGH for it. Only resistors may be in between.
+  const cast = Object.values(castOf(data)), over = n => { const s = [n]; for (const x of s) for (const o of cast) for (const w of o.f.ways || []) if (w.ohm && !w.sense) for (const [a, b] of [[w.from, w.to], [w.to, w.from]]) if (o.legs[a] == x && !HUB[x] && !s.includes(o.legs[b])) s.push(o.legs[b]); return s; };
+  return cast.filter(o => o.f.hello).map(o => { const a = over(o.legs.plus), b = over(o.legs.minus), pin = l => l.find(n => !HUB[n] && isPin(program, n)); return { o, pin: b.includes('GND') ? pin(a) : a.includes('5V') ? pin(b) : undefined, high: b.includes('GND') }; });
+}
+function withHello(data, program) {
+  const l = [...new Map(glowsOf(data, program).filter(g => g.pin).map(g => [g.pin, g])).values()], at = /void\s+setup\s*\(\s*(?:void)?\s*\)\s*\{[^\n]*\n/; if (!l.length || !at.test(program)) return { program, glows: [] };
+  const code = ['  // Pinbin adds this light test: two blinks when the program starts.', ...l.map(g => `  pinMode(${g.pin}, OUTPUT); for (byte i = 0; i < 4; i++) { digitalWrite(${g.pin}, i % 2 ? ${g.high ? 'LOW : HIGH' : 'HIGH : LOW'}); delay(300); }`), ''].join('\n');
+  return { program: program.replace(at, m => m + code), glows: glowsOf(data, program).filter(g => g.pin) };
+}
+
 function make(data, plan, code = '') {
+  const hello = withHello(data, code); code = hello.program;
   const all = castOf(data), cast = Object.values(all), B = { id: data.board, f: FIT[data.board], ...FIT[data.board], stage: 0 }, need = needOf(data, code), parts = cast.filter(o => !o.f.mark), loose = cast.filter(o => o.f.mark), boards = Object.fromEntries([B, ...loose].map(o => [o.f.mark, o]));
   const placeOf = o => plan.place[o.id], legsOf = o => legsAt(o.f, placeOf(o)).map(([n, x, y]) => [n, ROW_AT[y] + x]), LEG = {}; for (const o of parts) for (const [n, k] of legsOf(o)) LEG[o.id + '.' + n] = k;
   const point = k => { if (k[1] != '.') return hole(k); const p = need.point(k), d = plan.desk?.[k[0]] || [0, 0]; return [p[0] + d[0], p[1] + d[1]]; }, moved = o => { const d = plan.desk?.[o.f.mark] || [0, 0]; return [o.f.at[0] + d[0], o.f.at[1] + d[1]]; };
@@ -92,21 +104,21 @@ function make(data, plan, code = '') {
   const beep = t => {
     if (![...rails].some(r => r[1] == 'p')) { const g = B.f.hubs.GND.map(p => `${B.mark}.${p}`).find(k => !taken.has(k)), v = `${B.mark}.${B.f.hubs['5V'][0]}`; return act(t, `Push a wire into ${say(v, '')}. Push another one into ${say(g, '')}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }); } // No + line in this plan
     const h = testRails(); return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}. Touch both wires with the meter.`, ['bread'], { pts: h, res: APART(1) }); };
-  const extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], { ...(s.screen ? { lcd: 1 } : {}), ...(s.res ? { res: s.res } : {}) })), glow = loose.filter(o => o.f.glows && !o.stage);
+  const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], { ...(s.screen ? { lcd: 1 } : {}), ...(s.res ? { res: s.res } : {}) })), glow = loose.filter(o => o.f.glows && !o.stage);
   const steps = () => {
     const W = wires(), of = (st, j) => W.filter(w => w.st == st && w.job == j).map(wireStep), S0 = data.stages[0], group = (t, l) => l.length ? [[t, l]] : [];
     const plug = act('Plug in the USB cable', `Connect the Arduino to your computer. Look at its ON light${glow.length ? ' and at ' + listOf(glow.map(o => o.me)) : ''}. ${S0.wait || ''}`.trim(), ['usb', B.id, ...glow.map(o => o.id)], { res: glow.length ? [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], ['Only ON', 'stop', 'Unplug. See Checks for help.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] : [['Heat or a smell', 'stop', OFF], ['ON lights up', 'ok', 'Go on.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] });
     return [
       ['Get ready', [
         act('Unplug everything', `Pull out the USB cable. ${B.f.off} Without power, a wrong wire cannot break anything while you build.`),
-        act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers.', ['bread']),
+        act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers. If the + and − lines on your board are in another order, follow the signs on your board, not the picture.', ['bread']),
         meterStep(), lineTest(),
       ]],
       ['Push in the parts', parts.filter(o => !o.stage).flatMap(putStep)],
       ...group('Ground wires', of(0, 'gnd')), ...group('Signal wires', of(0, 'sig')), ...group('Power wires', of(0, 'pow')),
       ['Check before you add power', [act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', W.filter(w => !w.st).map(w => w.id)), beep('Beep test from + to −')]],
-      [S0.name || 'First try', [plug, ...B.f.start, ...extra(S0.try)]],
-      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', 'Never add parts while the power is on.'), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), beep('Beep test again'), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !/^r\d/.test(o.part)).map(o => o.id), ...(s.on || [])], { lcd: 1 }), ...extra(s.try)]]),
+      [S0.name || 'First try', [plug, ...B.f.start, ...helloStep(0), ...extra(S0.try)]],
+      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', 'Never add parts while the power is on.'), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), beep('Beep test again'), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !/^r\d/.test(o.part)).map(o => o.id), ...(s.on || [])], { lcd: 1 }), ...helloStep(i + 1), ...extra(s.try)]]),
     ];
   };
   // ---- Checks: what is wrong stands first, then what needs a look, then what is right and why

@@ -53,7 +53,7 @@ int main(int n, char **v) {
   if (n > 1 && !strcmp(v[1], "stuck")) { down = 1; setup(); run(3); is("a button that is stuck at the start starts nothing", state == SETTING); down = 0; run(.1); is("still nothing when it lets go", state == SETTING); press(); is("then it works", state == RUNNING); return bad; }
   if (n > 1) { address = 0; limit = 5e6; try { setup(); } catch (Stop &) {} is("no screen: the light blinks, the buzzer is quiet", blinks >= 6 && !pins[8]); return bad; }
   address = 0x3F; is("finds the other address", findScreen() && screen == 0x3F); address = 0x27;
-  setup(); is("finds 0x27", screen == 0x27); run(.1); is("light behind the screen is on", glass.light);
+  setup(); if (HELLO) is("two blinks when the program starts, then dark", blinks == 2 && !pins[9]); is("finds 0x27", screen == 0x27); run(.1); is("light behind the screen is on", glass.light);
   is("starts at 25 minutes", glass.row(0) == "Set: 25 min" && glass.row(1) == "Press to start");
   turn(1); is("one click to the right is one minute more", glass.row(0) == "Set: 26 min"); turn(-2); is("two clicks to the left are two less", glass.row(0) == "Set: 24 min");
   turn(-80); is("stops at 1 minute", glass.row(0) == "Set: 1 min"); turn(1); is("and goes up from there at once", minutes == 2); turn(80); is("stops at 60 minutes", glass.row(0) == "Set: 60 min"); turn(-59);

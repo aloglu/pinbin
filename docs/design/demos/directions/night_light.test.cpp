@@ -19,6 +19,7 @@ void pinMode(int p, int m) { modes[p] = m; }
 int analogRead(int p) { if (p != P_SENSOR || p < 14) fail("wrong pin for the sensor"); ms += .1; noise = (noise * 13 + 7) % 21; return constrain(room + spill * light / 255 + noise - 10, 0, 1023); }
 int digitalRead(int p) { if (p != P_BUTTON || modes[p] != INPUT_PULLUP) fail("the button pin has nothing to rest on"); return down ? LOW : HIGH; }
 void analogWrite(int p, int v) { if (p != P_LIGHT || modes[p] != OUTPUT) fail("wrong pin for the light"); if (p != 3 && p != 5 && p != 6 && p != 9 && p != 10 && p != 11) fail("this pin cannot dim"); if (v < 0 || v > 255) fail("too bright"); if ((v > 0) != (light > 0)) turns++; light = v; }
+static int hello = 0; void digitalWrite(int p, int v) { if (p != P_LIGHT || modes[p] != OUTPUT) fail("wrong pin for the light test"); if (v && !light) hello++; light = v ? 255 : 0; }
 struct Memory { byte read(int i) { return mem[i]; } void update(int i, byte v) { mem[i] = v; } template <class T> void put(int i, const T &v) { memcpy(mem + i, &v, sizeof v); } template <class T> void get(int i, T &v) { memcpy(&v, mem + i, sizeof v); } } EEPROM;
 #include "body.inc"
 static int bad = 0; static void is(const char *n, bool ok) { printf("%s %s   [room %d, light %d, limit %d]\n", ok ? "ok  " : "FAIL", n, room, light, (int)limit); bad += !ok; }
@@ -26,7 +27,7 @@ static void run(double s) { double end = ms + s * 1000; while (ms < end) { ::loo
 static void press(double s) { down = 1; run(s); down = 0; run(.2); }
 static void boot() { on = false; glow = 0; light = 0; limit = 300; since = faded = pressed = 0; was = done = false; ms = 0; memset(modes, 0, sizeof modes); setup(); }
 int main() {
-  memset(mem, 255, sizeof mem); boot(); run(5); is("bright room: off", light == 0);
+  memset(mem, 255, sizeof mem); boot(); if (HELLO) is("two blinks when the program starts, then dark", hello == 2 && light == 0); run(5); is("bright room: off", light == 0);
   room = 100; run(1); is("a short shadow changes nothing", light == 0); room = 800; run(3); is("still off", light == 0);
   room = 100; run(6); is("dark: on", light == 255); room = 800; run(1); is("a short flash changes nothing", light == 255); run(6); is("bright again: off", light == 0);
   room = 500; run(5); is("half dark: off at the first limit", light == 0); press(.5); run(6); is("a press saves this moment", limit >= 495 && limit <= 530 && light == 255);

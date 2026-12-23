@@ -113,7 +113,7 @@ let M3 = null; const boot3 = () => M3 = (() => {
     for (const [a, m] of [[out, vert(.48)], [deep, once('deep', () => new T.MeshLambertMaterial({ vertexColors: true }))]]) { const e = new T.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => e.setAttribute(k, new T.Float32BufferAttribute(a[i], 3))); mesh(g, e, m); }
     { const f = mesh(g, new T.PlaneGeometry(W, D), std('#e9d9a8', .8), W / 2, .01, D / 2); f.rotation.x = pi / 2; } // Sticky back
     print(g, W, D, TOP + .012, k => {
-      for (const [r, d, col] of [['tn', -1.35, '#2a55b8'], ['tp', 1.35, '#cf2a22'], ['bp', -1.35, '#cf2a22'], ['bn', 1.35, '#2a55b8']]) { const zz = 5.41 + ROWY[r] * PITCH; k.fillStyle = col; k.fillRect(4, zz + d - .14, 76, .28); for (const x of [2, 82]) { k.fillRect(x - .7, zz - .13, 1.4, .26); if (r[1] == 'p') k.fillRect(x - .13, zz - .7, .26, 1.4); } }
+      for (const [r, d] of RAILS) { const col = r[1] == 'p' ? '#cf2a22' : '#2a55b8', zz = 5.41 + ROWY[r] * PITCH; k.fillStyle = col; k.fillRect(4, zz + d - .14, 76, .28); for (const x of [2, 82]) { k.fillRect(x - .7, zz - .13, 1.4, .26); if (r[1] == 'p') k.fillRect(x - .13, zz - .7, .26, 1.4); } }
       'jihgfedcba'.split('').forEach(r => [2.5, 81.6].forEach(x => { k.save(); k.translate(x, hole(r + 1)[1]); k.rotate(-pi / 2); ink(k, 0, .5, 1.6, r, '#77746c', 400); k.restore(); })); [1, 5, 10, 15, 20, 25, 30].forEach(c => { ink(k, hole('j' + c)[0], 11.55, 1.45, c, '#77746c', 400); ink(k, hole('j' + c)[0], 43.35, 1.45, c, '#77746c', 400); });
     }, 24);
     return { g, view: [-.4, .72] };

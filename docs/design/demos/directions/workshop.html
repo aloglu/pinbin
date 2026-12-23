@@ -195,13 +195,14 @@ function jumper(cs, f) {
 }
 
 // Breadboard in holes: 30 columns, rows j to a, with one pair of rails on each side.
-const PITCH = 2.54, ROWY = { tn: 0, tp: 1, j: 3, i: 4, h: 5, g: 6, f: 7, e: 10, d: 11, c: 12, b: 13, a: 14, bp: 16, bn: 17 };
+const PITCH = 2.54, ROWY = { tn: 0, tp: 1, j: 3, i: 4, h: 5, g: 6, f: 7, e: 10, d: 11, c: 12, b: 13, a: 14, bn: 16, bp: 17 }; // On both sides − is at the back and + at the front, as on the owner's boards. The two sides are not mirrored.
+const RAILS = [['tn', -1.35], ['tp', 1.35], ['bn', -1.35], ['bp', 1.35]]; // The long lines from back to front, and where the coloured stripe of each one is
 let railHas = () => true; // Which columns have a hole in the long lines. A real board can leave gaps.
 const hole = k => { const m = /^(tn|tp|bn|bp|[a-j])(\d+)$/.exec(k); if (!m || +m[2] < 1 || +m[2] > 30 || m[1][1] && !railHas(+m[2])) throw Error('No such hole ' + k); return [2.63 + m[2] * PITCH, 5.41 + ROWY[m[1]] * PITCH]; };
 function breadboard() {
   let s = sh(0, 0, 84, 54, 1.4, 1.2) + R(0, 0, 84, 54, '#f3f1ea', 1.4, 'class="ol"') + R(.3, .3, 83.4, 53.4, 'none', 1.2, 'stroke="#fff" stroke-width=".5"');
   s += [9.6, 44.4].map(y => R(0, y - .2, 84, .3, '#d5d2c8')).join('') + R(2, 25.9, 80, 2.6, '#dcd9cf', .4);
-  s += [['tn', -1.35, '#2a5fc4'], ['tp', 1.35, '#d42a22'], ['bp', -1.35, '#d42a22'], ['bn', 1.35, '#2a5fc4']].map(([r, d, c]) => R(4, 5.41 + ROWY[r] * PITCH + d - .15, 76, .3, c) + T(2, 5.41 + ROWY[r] * PITCH + .8, 2.6, r[1] == 'p' ? '+' : '−', c)).join('');
+  s += RAILS.map(([r, d]) => [r, d, r[1] == 'p' ? '#d42a22' : '#2a5fc4']).map(([r, d, c]) => R(4, 5.41 + ROWY[r] * PITCH + d - .15, 76, .3, c) + T(2, 5.41 + ROWY[r] * PITCH + .8, 2.6, r[1] == 'p' ? '+' : '−', c)).join('');
   let h = ''; for (const r in ROWY) for (let c = 1; c <= 30; c++) { if (r[1] && !railHas(c)) continue; const [x, y] = hole(r + c); h += `M${n2(x - .5)} ${n2(y - .5)}h1v1h-1z`; }
   s += `<path d="${h}" fill="#45484a"/><path d="${h}" fill="none" stroke="#c9c6bc" stroke-width=".18"/>`;
   s += 'jihgfedcba'.split('').map(r => [2.6, 81.4].map(x => T(x, hole(r + 1)[1] + .5, 1.5, r, '#8f8c83')).join('')).join('');
@@ -388,7 +389,7 @@ function ledSays(feed, led, ohm) { // The result, a short title, what happens, a
 const ledGlow = i => i < 1 ? 'A weak light' : i < 3 ? 'A soft light' : 'A clear light';
 const ledBest = (feed, led) => { const l = OHMS.filter(o => o && free(P['r' + o]) && ledSays(feed, led, o)[0] == 'none'); return l.find(o => ledMa(feed, led, o) <= 6.5) || 0; };
 // ---- Breadboard strips: 0 to 29 upper columns, 30 to 59 lower columns, 60 to 63 long lines, 64 the gap
-const LINES = ['tn', 'tp', 'bp', 'bn'], stripHoles = i => i == 64 ? [] : i >= 60 ? Array.from({ length: 30 }, (_, c) => c + 1).filter(railHas).map(c => LINES[i - 60] + c) : (i < 30 ? 'jihgf' : 'edcba').split('').map(r => r + (i % 30 + 1));
+const LINES = RAILS.map(r => r[0]), stripHoles = i => i == 64 ? [] : i >= 60 ? Array.from({ length: 30 }, (_, c) => c + 1).filter(railHas).map(c => LINES[i - 60] + c) : (i < 30 ? 'jihgf' : 'edcba').split('').map(r => r + (i % 30 + 1));
 const stripBox = i => { if (i == 64) return [4, 25.9, 80, 28.5]; const h = stripHoles(i), a = hole(h[0]), b = hole(h.at(-1)); return [a[0] - 1.25, a[1] - 1.25, b[0] + 1.25, b[1] + 1.25]; };
 const stripName = i => i == 64 ? 'Not connected' : i >= 60 ? (LINES[i - 60][1] == 'n' ? '− line' : '+ line') : 'Column ' + (i % 30 + 1);
 const stripAt = (x, y) => { let n = -1, d = 3; for (let i = 0; i < 65; i++) { const [a, b, c, e] = stripBox(i), q = Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e)); if (q < d) { d = q; n = i; } } return n; };
@@ -612,7 +613,7 @@ Object.assign(FIT, {
     help: [['Pressing {me} does nothing', 'Unplug the USB cable. Push the button down until it sits flat. Check the wires at {at r} and {at q}.']],
   },
   led: {
-    job: 'Light', me: 'the LED', legs: [['plus', 0, 0], ['minus', 1, 0]], say: { plus: 'long leg', minus: 'short leg' }, body: [{ a: [PITCH / 2, 0], b: [PITCH / 2, 0], r: 2.9 }], turns: [0, 2], clear: 1, ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }],
+    job: 'Light', me: 'the LED', legs: [['plus', 0, 0], ['minus', 1, 0]], say: { plus: 'long leg', minus: 'short leg' }, body: [{ a: [PITCH / 2, 0], b: [PITCH / 2, 0], r: 2.9 }], turns: [0, 2], clear: 1, hello: 1, ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }], // hello: it blinks when the program starts
     put: 'The long leg goes into {plus}. The short leg goes into {minus}. The wrong way around it stays dark, but it does not break.',
     why: { minus: 'It is the way back for the electricity that goes through the light.' },
     help: [['{Me} never comes on', 'Unplug the USB cable. The LED is probably the wrong way around, so turn it. The long leg goes into {plus}. If it still stays dark, try another LED, because a new one can be broken.']],
@@ -647,6 +648,7 @@ Object.assign(FIT.uno = {}, {
   can: { any: '2 3 4 5 6 7 8 9 10 11 12 A0 A1 A2 A3'.split(' '), notice: ['2', '3'], dim: ['3', '5', '6', '9', '10', '11'], measure: ['A0', 'A1', 'A2', 'A3'] },
   near: { GND: 'next to 13', GND2: 'next to 5V', GND3: 'next to VIN', '5V': 'next to 3.3V' },
   why: { GND: 'It turns the whole − line into [[ground]]. Any hole in this line works.', '5V': 'It brings 5 V to the whole + line. Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' },
+  again: 'Press the small red button on the Arduino, next to the USB socket. The program starts again.',
   off: 'Leave the round black socket of the Arduino empty too.',
   checks: [['check', 'Your computer can refuse the chip', 'Your photo shows the chip ATmega328PB. Most of these work as an Arduino Uno. If the app shows a message with the word “signature”, give it to your agent.', 'photo chip']],
   help: [['The computer does not find the Arduino', 'Try another USB cable first, because some only charge. If the ON light is on but the app shows no port, your computer can need a driver for the chip CH340. Ask your agent for the right one.', ['usb']]],
@@ -707,7 +709,19 @@ function needOf(data, program, start = {}) {
   };
 }
 
+// ---- The light test. Pinbin adds it to every program with an LED: two blinks when the program starts. Then a broken or turned LED does not look like another mistake.
+function glowsOf(data, program) { // Which pin lights each LED, and whether that pin must be HIGH for it. Only resistors may be in between.
+  const cast = Object.values(castOf(data)), over = n => { const s = [n]; for (const x of s) for (const o of cast) for (const w of o.f.ways || []) if (w.ohm && !w.sense) for (const [a, b] of [[w.from, w.to], [w.to, w.from]]) if (o.legs[a] == x && !HUB[x] && !s.includes(o.legs[b])) s.push(o.legs[b]); return s; };
+  return cast.filter(o => o.f.hello).map(o => { const a = over(o.legs.plus), b = over(o.legs.minus), pin = l => l.find(n => !HUB[n] && isPin(program, n)); return { o, pin: b.includes('GND') ? pin(a) : a.includes('5V') ? pin(b) : undefined, high: b.includes('GND') }; });
+}
+function withHello(data, program) {
+  const l = [...new Map(glowsOf(data, program).filter(g => g.pin).map(g => [g.pin, g])).values()], at = /void\s+setup\s*\(\s*(?:void)?\s*\)\s*\{[^\n]*\n/; if (!l.length || !at.test(program)) return { program, glows: [] };
+  const code = ['  // Pinbin adds this light test: two blinks when the program starts.', ...l.map(g => `  pinMode(${g.pin}, OUTPUT); for (byte i = 0; i < 4; i++) { digitalWrite(${g.pin}, i % 2 ? ${g.high ? 'LOW : HIGH' : 'HIGH : LOW'}); delay(300); }`), ''].join('\n');
+  return { program: program.replace(at, m => m + code), glows: glowsOf(data, program).filter(g => g.pin) };
+}
+
 function make(data, plan, code = '') {
+  const hello = withHello(data, code); code = hello.program;
   const all = castOf(data), cast = Object.values(all), B = { id: data.board, f: FIT[data.board], ...FIT[data.board], stage: 0 }, need = needOf(data, code), parts = cast.filter(o => !o.f.mark), loose = cast.filter(o => o.f.mark), boards = Object.fromEntries([B, ...loose].map(o => [o.f.mark, o]));
   const placeOf = o => plan.place[o.id], legsOf = o => legsAt(o.f, placeOf(o)).map(([n, x, y]) => [n, ROW_AT[y] + x]), LEG = {}; for (const o of parts) for (const [n, k] of legsOf(o)) LEG[o.id + '.' + n] = k;
   const point = k => { if (k[1] != '.') return hole(k); const p = need.point(k), d = plan.desk?.[k[0]] || [0, 0]; return [p[0] + d[0], p[1] + d[1]]; }, moved = o => { const d = plan.desk?.[o.f.mark] || [0, 0]; return [o.f.at[0] + d[0], o.f.at[1] + d[1]]; };
@@ -765,21 +779,21 @@ function make(data, plan, code = '') {
   const beep = t => {
     if (![...rails].some(r => r[1] == 'p')) { const g = B.f.hubs.GND.map(p => `${B.mark}.${p}`).find(k => !taken.has(k)), v = `${B.mark}.${B.f.hubs['5V'][0]}`; return act(t, `Push a wire into ${say(v, '')}. Push another one into ${say(g, '')}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }); } // No + line in this plan
     const h = testRails(); return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}. Touch both wires with the meter.`, ['bread'], { pts: h, res: APART(1) }); };
-  const extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], { ...(s.screen ? { lcd: 1 } : {}), ...(s.res ? { res: s.res } : {}) })), glow = loose.filter(o => o.f.glows && !o.stage);
+  const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], { ...(s.screen ? { lcd: 1 } : {}), ...(s.res ? { res: s.res } : {}) })), glow = loose.filter(o => o.f.glows && !o.stage);
   const steps = () => {
     const W = wires(), of = (st, j) => W.filter(w => w.st == st && w.job == j).map(wireStep), S0 = data.stages[0], group = (t, l) => l.length ? [[t, l]] : [];
     const plug = act('Plug in the USB cable', `Connect the Arduino to your computer. Look at its ON light${glow.length ? ' and at ' + listOf(glow.map(o => o.me)) : ''}. ${S0.wait || ''}`.trim(), ['usb', B.id, ...glow.map(o => o.id)], { res: glow.length ? [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], ['Only ON', 'stop', 'Unplug. See Checks for help.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] : [['Heat or a smell', 'stop', OFF], ['ON lights up', 'ok', 'Go on.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] });
     return [
       ['Get ready', [
         act('Unplug everything', `Pull out the USB cable. ${B.f.off} Without power, a wrong wire cannot break anything while you build.`),
-        act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers.', ['bread']),
+        act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers. If the + and − lines on your board are in another order, follow the signs on your board, not the picture.', ['bread']),
         meterStep(), lineTest(),
       ]],
       ['Push in the parts', parts.filter(o => !o.stage).flatMap(putStep)],
       ...group('Ground wires', of(0, 'gnd')), ...group('Signal wires', of(0, 'sig')), ...group('Power wires', of(0, 'pow')),
       ['Check before you add power', [act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', W.filter(w => !w.st).map(w => w.id)), beep('Beep test from + to −')]],
-      [S0.name || 'First try', [plug, ...B.f.start, ...extra(S0.try)]],
-      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', 'Never add parts while the power is on.'), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), beep('Beep test again'), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !/^r\d/.test(o.part)).map(o => o.id), ...(s.on || [])], { lcd: 1 }), ...extra(s.try)]]),
+      [S0.name || 'First try', [plug, ...B.f.start, ...helloStep(0), ...extra(S0.try)]],
+      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', 'Never add parts while the power is on.'), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), beep('Beep test again'), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !/^r\d/.test(o.part)).map(o => o.id), ...(s.on || [])], { lcd: 1 }), ...helloStep(i + 1), ...extra(s.try)]]),
     ];
   };
   // ---- Checks: what is wrong stands first, then what needs a look, then what is right and why
@@ -1387,7 +1401,7 @@ let M3 = null; const boot3 = () => M3 = (() => {
     for (const [a, m] of [[out, vert(.48)], [deep, once('deep', () => new T.MeshLambertMaterial({ vertexColors: true }))]]) { const e = new T.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => e.setAttribute(k, new T.Float32BufferAttribute(a[i], 3))); mesh(g, e, m); }
     { const f = mesh(g, new T.PlaneGeometry(W, D), std('#e9d9a8', .8), W / 2, .01, D / 2); f.rotation.x = pi / 2; } // Sticky back
     print(g, W, D, TOP + .012, k => {
-      for (const [r, d, col] of [['tn', -1.35, '#2a55b8'], ['tp', 1.35, '#cf2a22'], ['bp', -1.35, '#cf2a22'], ['bn', 1.35, '#2a55b8']]) { const zz = 5.41 + ROWY[r] * PITCH; k.fillStyle = col; k.fillRect(4, zz + d - .14, 76, .28); for (const x of [2, 82]) { k.fillRect(x - .7, zz - .13, 1.4, .26); if (r[1] == 'p') k.fillRect(x - .13, zz - .7, .26, 1.4); } }
+      for (const [r, d] of RAILS) { const col = r[1] == 'p' ? '#cf2a22' : '#2a55b8', zz = 5.41 + ROWY[r] * PITCH; k.fillStyle = col; k.fillRect(4, zz + d - .14, 76, .28); for (const x of [2, 82]) { k.fillRect(x - .7, zz - .13, 1.4, .26); if (r[1] == 'p') k.fillRect(x - .13, zz - .7, .26, 1.4); } }
       'jihgfedcba'.split('').forEach(r => [2.5, 81.6].forEach(x => { k.save(); k.translate(x, hole(r + 1)[1]); k.rotate(-pi / 2); ink(k, 0, .5, 1.6, r, '#77746c', 400); k.restore(); })); [1, 5, 10, 15, 20, 25, 30].forEach(c => { ink(k, hole('j' + c)[0], 11.55, 1.45, c, '#77746c', 400); ink(k, hole('j' + c)[0], 43.35, 1.45, c, '#77746c', 400); });
     }, 24);
     return { g, view: [-.4, .72] };

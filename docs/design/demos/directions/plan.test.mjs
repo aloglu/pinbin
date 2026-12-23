@@ -72,7 +72,7 @@ test('the words for a hole are true', () => { // Check each “behind the left l
   assert.ok(n > 25); const t = flat(all[2]).find(s => s.t == 'Transistor'); assert.match(t.b, /flat side towards you/); assert.match(flat(all[2]).find(s => s.t == 'Knob').b, /to the back, into g27, g28 and g29/); assert.deepEqual(stops(all[2]), []);
 });
 test('the program gets the pins of the layout', () => {
-  const L = JSON.parse(r(new URL('./src/plan-timer.json', import.meta.url), 'utf8')), t = make(timer.data, L, timer.code).program; for (const [n, v] of [['KNOB_1', '3'], ['KNOB_2', '2'], ['BUTTON', '4'], ['LIGHT', 'A3'], ['BUZZER', 'A1']]) assert.match(t, new RegExp(`const byte ${n}\\s*= ${v};`)); assert.equal(PLAN.timer.program, timer.code, 'the program on the desk stays as it is');
+  const L = JSON.parse(r(new URL('./src/plan-timer.json', import.meta.url), 'utf8')), t = make(timer.data, L, timer.code).program; for (const [n, v] of [['KNOB_1', '3'], ['KNOB_2', '2'], ['BUTTON', '4'], ['LIGHT', 'A3'], ['BUZZER', 'A1']]) assert.match(t, new RegExp(`const byte ${n}\\s*= ${v};`)); assert.equal(PLAN.timer.program.replace(/  \/\/ Pinbin adds this light test.*\n.*\n/, ''), timer.code, 'apart from the light test, the program on the desk stays as it is');
 });
 test('a third project, with two of the same part and a part that is only sizes', () => { // Nobody prepared this one. It lives only in this test.
   const code = 'const byte LEFT = 1; const byte RIGHT = 1; const byte RED = 1; const byte GREEN = 1; const byte TILT = 1;\nvoid setup() { pinMode(LEFT, INPUT_PULLUP); pinMode(RIGHT, INPUT_PULLUP); pinMode(TILT, INPUT_PULLUP); pinMode(RED, OUTPUT); pinMode(GREEN, OUTPUT); }';

@@ -22,7 +22,7 @@ Object.assign(FIT, {
     help: [['Pressing {me} does nothing', 'Unplug the USB cable. Push the button down until it sits flat. Check the wires at {at r} and {at q}.']],
   },
   led: {
-    job: 'Light', me: 'the LED', legs: [['plus', 0, 0], ['minus', 1, 0]], say: { plus: 'long leg', minus: 'short leg' }, body: [{ a: [PITCH / 2, 0], b: [PITCH / 2, 0], r: 2.9 }], turns: [0, 2], clear: 1, ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }],
+    job: 'Light', me: 'the LED', legs: [['plus', 0, 0], ['minus', 1, 0]], say: { plus: 'long leg', minus: 'short leg' }, body: [{ a: [PITCH / 2, 0], b: [PITCH / 2, 0], r: 2.9 }], turns: [0, 2], clear: 1, hello: 1, ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }], // hello: it blinks when the program starts
     put: 'The long leg goes into {plus}. The short leg goes into {minus}. The wrong way around it stays dark, but it does not break.',
     why: { minus: 'It is the way back for the electricity that goes through the light.' },
     help: [['{Me} never comes on', 'Unplug the USB cable. The LED is probably the wrong way around, so turn it. The long leg goes into {plus}. If it still stays dark, try another LED, because a new one can be broken.']],
@@ -57,6 +57,7 @@ Object.assign(FIT.uno = {}, {
   can: { any: '2 3 4 5 6 7 8 9 10 11 12 A0 A1 A2 A3'.split(' '), notice: ['2', '3'], dim: ['3', '5', '6', '9', '10', '11'], measure: ['A0', 'A1', 'A2', 'A3'] },
   near: { GND: 'next to 13', GND2: 'next to 5V', GND3: 'next to VIN', '5V': 'next to 3.3V' },
   why: { GND: 'It turns the whole − line into [[ground]]. Any hole in this line works.', '5V': 'It brings 5 V to the whole + line. Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' },
+  again: 'Press the small red button on the Arduino, next to the USB socket. The program starts again.',
   off: 'Leave the round black socket of the Arduino empty too.',
   checks: [['check', 'Your computer can refuse the chip', 'Your photo shows the chip ATmega328PB. Most of these work as an Arduino Uno. If the app shows a message with the word “signature”, give it to your agent.', 'photo chip']],
   help: [['The computer does not find the Arduino', 'Try another USB cable first, because some only charge. If the ON light is on but the app shows no port, your computer can need a driver for the chip CH340. Ask your agent for the right one.', ['usb']]],

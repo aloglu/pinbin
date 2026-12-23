@@ -44,7 +44,7 @@ function ledSays(feed, led, ohm) { // The result, a short title, what happens, a
 const ledGlow = i => i < 1 ? 'A weak light' : i < 3 ? 'A soft light' : 'A clear light';
 const ledBest = (feed, led) => { const l = OHMS.filter(o => o && free(P['r' + o]) && ledSays(feed, led, o)[0] == 'none'); return l.find(o => ledMa(feed, led, o) <= 6.5) || 0; };
 // ---- Breadboard strips: 0 to 29 upper columns, 30 to 59 lower columns, 60 to 63 long lines, 64 the gap
-const LINES = ['tn', 'tp', 'bp', 'bn'], stripHoles = i => i == 64 ? [] : i >= 60 ? Array.from({ length: 30 }, (_, c) => c + 1).filter(railHas).map(c => LINES[i - 60] + c) : (i < 30 ? 'jihgf' : 'edcba').split('').map(r => r + (i % 30 + 1));
+const LINES = RAILS.map(r => r[0]), stripHoles = i => i == 64 ? [] : i >= 60 ? Array.from({ length: 30 }, (_, c) => c + 1).filter(railHas).map(c => LINES[i - 60] + c) : (i < 30 ? 'jihgf' : 'edcba').split('').map(r => r + (i % 30 + 1));
 const stripBox = i => { if (i == 64) return [4, 25.9, 80, 28.5]; const h = stripHoles(i), a = hole(h[0]), b = hole(h.at(-1)); return [a[0] - 1.25, a[1] - 1.25, b[0] + 1.25, b[1] + 1.25]; };
 const stripName = i => i == 64 ? 'Not connected' : i >= 60 ? (LINES[i - 60][1] == 'n' ? '− line' : '+ line') : 'Column ' + (i % 30 + 1);
 const stripAt = (x, y) => { let n = -1, d = 3; for (let i = 0; i < 65; i++) { const [a, b, c, e] = stripBox(i), q = Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e)); if (q < d) { d = q; n = i; } } return n; };
