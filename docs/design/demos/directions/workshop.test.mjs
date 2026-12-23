@@ -4,7 +4,7 @@ import { code } from './load.mjs';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const T3 = {}; new Function('exports', 'module', 'console', r(new URL('./three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
+const T3 = {}; new Function('exports', 'module', 'console', r(new URL('../../../../pinbin/web/engine/three.min.js', import.meta.url), 'utf8'))(T3, {}, { warn() {} });
 const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k == 'measureText' ? () => ({ width: 1 }) : () => {}, set: () => true });
 globalThis.ST = { v: { kadran: 'v2' }, side: 0 };
 const b = new Function('document', 'window', 'THREE', code() + ';boot3();const TIMER=PLAN.timer;return {RAILS,LINES,ROWY,make,withHello,glowsOf,taken,takenSay,holders,needsOf,DESK,FIT,FLAT0:[HUB],electric,EC,clashes,kref,P,PINS,ART,WORDS,SRC,PLAN,TIMER,KADRAN,KH,KNAME,XPINS,kwires,kpath,kspot,kleg,KFIT,KX,KZ,P3,M3,hole,UNO,LCD,HUE,LOOK,LK,SIZES,COLOURS,inkOn,WORD,sizeOf,answer:q=>answer(q),bandOhm}')({ addEventListener() {}, createElement: () => ({ getContext: () => ink, style: {} }) }, {}, T3);

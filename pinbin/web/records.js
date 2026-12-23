@@ -1,0 +1,72 @@
+// The records of the workshop, as the server has them. P holds the parts and BUY holds the shopping list.
+const BUY = {}, INDEX = []; // INDEX: the words of each part, for the search
+let VERSION = -1;
+
+function take(now) {
+  VERSION = now.version;
+  for (const k in P) delete P[k];
+  for (const k in BUY) delete BUY[k];
+  for (const r of now.part) P[r.id] = partOf(r);
+  for (const r of now.buy) BUY[r.id] = r;
+  INDEX.length = 0;
+  for (const p of Object.values(P)) INDEX.push(wordsOf(p));
+}
+
+// A record says what the part is. The drawing says how it looks.
+function partOf(r) {
+  const look = r.look || r.id;
+  return { ...SHAPES[look], ...r, look: SHAPES[look] ? look : '', what: r.what || '', care: r.care || '', own: r.owned };
+}
+
+// ---- Counting. A row on the shopping list is 'buy', then 'ordered', then 'arrived'.
+const onList = () => Object.values(BUY).filter(b => b.state != 'arrived' && P[b.part]);
+const waiting = (id, state) => onList().filter(b => b.part == id && b.state == state);
+const sum = l => l.reduce((a, b) => a + b.want, 0);
+const orderOf = b => b.order || 'Ordered';
+
+function countSay(p) {
+  const has = p.count || (p.owned ? `${p.owned} owned` : ''), ordered = sum(waiting(p.id, 'ordered'));
+  if (has) return has;
+  return ordered ? `${ordered} ordered` : waiting(p.id, 'buy').length ? 'To buy' : 'None';
+}
+
+// ---- Search. Each word must start a word of the part. A hit in the name counts most.
+const FIELDS = [['name', 8], ['more', 6], ['type', 4], ['place', 4], ['say', 1]];
+const wordsOf = p => ({
+  id: p.id, name: cut(p.name), more: cut(p.model || ''), type: cut(p.type), place: cut(p.place || ''),
+  say: cut([p.what.replace(/\[\[([^\]|]+\|)?|\]\]/g, ''), p.note || ''].join(' ')),
+});
+
+function search(q) {
+  const need = cut(q), hits = [];
+  for (const e of INDEX) {
+    let score = 0;
+    for (const w of need) {
+      const f = FIELDS.find(([k]) => e[k].some(t => t.startsWith(w)));
+      if (!f) { score = 0; break; }
+      score += f[1] + (e[f[0]].includes(w) ? 1 : 0);
+    }
+    if (score) hits.push([score, e.id]);
+  }
+  return hits.sort((a, b) => b[0] - a[0]).map(h => h[1]);
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true });
+const places = () => [...new Set(Object.values(P).map(p => p.place).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+
+// ---- What a change did, in words
+const FIELD = {
+  name: 'Name', type: 'Group', model: 'Model', what: 'Description', care: 'Advice', check: 'Warning', unsure: 'Not checked', facts: 'Facts', pins: 'Pins', src: 'Sources',
+  look: 'Drawing', photo: 'Photo', place: 'Place', note: 'Note', count: 'Count in words', part: 'Part', want: 'Number to buy', state: 'State', order: 'Order', link: 'Shop page', price: 'Price',
+};
+const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived' };
+
+function didSay(d) {
+  if (d.do == 'count') return `${d.was} → ${d.now} owned`;
+  if (d.do != 'edit') return { create: d.kind == 'buy' ? 'On the shopping list' : 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
+  const short = v => typeof v == 'number' || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : v;
+  return Object.entries(d.set).map(([k, [was, now]]) =>
+    now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${was} → ${now}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${now}`).join(', ');
+}
+
+take(WORKSHOP);

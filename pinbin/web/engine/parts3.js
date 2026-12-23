@@ -135,4 +135,3 @@ function MORE3(K) {
     ...(typeof KAD3 == 'function' ? KAD3({ ...K, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
   };
 }
-for (const k of ['uno', 'lcd', 'ec11', 'enc2', 'btn', 'buzz', 'npn', 'ldr', 'mm', 'mf', 'link', 'usbb']) P[k].m3 ||= ['own'];

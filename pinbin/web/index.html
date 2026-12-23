@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Pinbin</title>
+    <link rel="icon" href="/web/icon.svg" />
+    <link rel="stylesheet" href="/web/app.css" />
+    <link rel="stylesheet" href="/web/records.css" />
+  </head>
+  <body>
+    <div id="pg">
+      <div id="app">
+        <nav id="list" aria-label="Everything">
+          <label class="find"
+            ><b>Pinbin</b
+            ><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg
+            ><input id="find" type="search" placeholder="Name, place or word" aria-label="Find a part by its name, its place or a word" autocomplete="off" /><button
+              class="sq"
+              id="clr"
+              aria-label="Clear"
+              hidden
+            >
+              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button
+          ></label>
+          <div id="bar"></div>
+          <div class="sc" id="ls"><ul></ul></div>
+        </nav>
+        <main id="main">
+          <header class="hd" id="hd"></header>
+          <div id="stage">
+            <div id="view" tabindex="0" role="group">
+              <div id="flat"></div>
+              <img id="photo" alt="" hidden />
+              <p id="blank" hidden>There is no picture of this part yet.</p>
+              <svg id="over" aria-hidden="true"></svg>
+              <div id="tool">
+                <div id="mode">
+                  <button data-mode="3d">3D</button><button data-mode="flat">Flat</button><button data-mode="photo">Photo</button>
+                </div>
+                <button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
+                <button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+                <button id="turn" aria-label="Turn it over">Turn</button>
+                <button id="reset" aria-label="Reset. Show everything again">Reset</button>
+              </div>
+              <p id="undrawn" hidden>This side is not drawn in detail yet.</p>
+            </div>
+            <div id="sides" role="group" aria-label="Side" hidden></div>
+          </div>
+          <section id="read" aria-live="polite"></section>
+        </main>
+        <section id="rows" aria-label="Details"></section>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <script src="/workshop.js"></script>
+    <script src="/web/engine/art.js"></script>
+    <script src="/web/engine/core.js"></script>
+    <script src="/web/engine/shapes.js"></script>
+    <script src="/web/records.js"></script>
+    <script src="/web/engine/util.js"></script>
+    <script src="/web/engine/look.js"></script>
+    <script src="/web/engine/boards.js"></script>
+    <script src="/web/engine/route.js"></script>
+    <script src="/web/engine/solder.js"></script>
+    <script src="/web/engine/fit.js"></script>
+    <script src="/web/engine/make.js"></script>
+    <script src="/web/engine/flat.js"></script>
+    <script src="/web/engine/kadran.js"></script>
+    <script src="/web/engine/parts3.js"></script>
+    <script src="/web/engine/kadran3.js"></script>
+    <script src="/web/engine/models.js"></script>
+    <script src="/web/save.js"></script>
+    <script src="/web/viewer.js"></script>
+    <script src="/web/page.js"></script>
+  </body>
+</html>

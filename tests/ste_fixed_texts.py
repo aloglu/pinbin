@@ -11,6 +11,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 JS_FILES = [
+    "pinbin/web/page.js",
+    "pinbin/web/records.js",
+    "pinbin/web/save.js",
+    "pinbin/web/viewer.js",
+    "pinbin/web/engine/core.js",
     "app/static/js/components/project-profile.js",
     "app/static/js/components/project-desk.js",
     "app/static/js/components/project-history.js",

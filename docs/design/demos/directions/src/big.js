@@ -392,3 +392,4 @@ function search(q) {
   const best = (l, t, a, b, c) => l.reduce((m, x) => Math.max(m, x == t || x == t + 's' ? a : x.startsWith(t) ? b : t.length > 2 && x.includes(t) ? c : 0), 0);
   return BOOK.map(e => { let n = 0; for (const t of w) { const s = Math.max(best(e.name, t, 100, 60, 25), best(e.more, t, 90, 50, 25), best(e.type, t, 18, 14, 0), best(e.say, t, 10, 7, 3)); if (!s) return null; n += s; } return [n - e.name.length + (e.kind == 'project' ? 2 : 0) + (cut(q)[0] == e.name[0] ? 4 : 0), e]; }).filter(Boolean).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
+for (const p of Object.values(P)) if (/ LED, 5 mm$/.test(p.name) && !/^(Three|Infra)/.test(p.name)) p.src ||= ['led'];

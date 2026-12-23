@@ -1,0 +1,323 @@
+"""The workshop's memory.
+
+Every write is a change: one message, one unique reference, and one or more actions that all succeed or all fail.
+- The same reference with the same actions gives the first result again, so a retry never counts twice.
+- A record has a permanent id. Each edit makes a new version of it, and the old ones stay.
+- An edit names the version that it was based on. If somebody else changed the same field since then, nothing is saved.
+- A count is the sum of its movements. So two people can add to it at the same time, and undo takes back only its own part.
+- Undo is a change too. It takes back what one change did, and keeps later work.
+"""
+
+import inspect
+import json
+import re
+import sqlite3
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .kinds import Invalid, check
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS changes (
+    id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, actor TEXT NOT NULL, message TEXT NOT NULL, at TEXT NOT NULL,
+    body TEXT NOT NULL, undoes INTEGER REFERENCES changes(id));
+CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, kind TEXT NOT NULL, rev INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS versions (
+    record TEXT NOT NULL REFERENCES records(id), rev INTEGER NOT NULL, change INTEGER NOT NULL REFERENCES changes(id),
+    gone INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (record, rev));
+CREATE TABLE IF NOT EXISTS stock (
+    id INTEGER PRIMARY KEY, part TEXT NOT NULL REFERENCES records(id), change INTEGER NOT NULL REFERENCES changes(id),
+    delta INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS versions_change ON versions(change);
+CREATE INDEX IF NOT EXISTS stock_part ON stock(part);
+CREATE INDEX IF NOT EXISTS stock_change ON stock(change);
+CREATE INDEX IF NOT EXISTS changes_undoes ON changes(undoes);
+PRAGMA user_version = 1;
+"""
+ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+REF = re.compile(r"[A-Za-z0-9._:-]{8,80}")
+
+
+class Conflict(Exception):
+    """Something changed in the meantime, so this change was not saved."""
+
+
+class Missing(Exception):
+    """There is no such record or change."""
+
+
+def _dump(v):
+    return json.dumps(v, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+class Store:
+    def __init__(self, path):
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA journal_mode = WAL")
+        self._db.execute("PRAGMA foreign_keys = ON")
+        self._db.executescript(SCHEMA)
+
+    def close(self):
+        with self._lock:
+            self._db.close()
+
+    # ---- Reading
+
+    def version(self):
+        with self._lock:
+            return self._db.execute("SELECT coalesce(max(id), 0) FROM changes").fetchone()[0]
+
+    def all(self):
+        """Everything that is in the workshop now, with the version that it belongs to."""
+        with self._lock:
+            owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
+            out = {"version": self.version(), "part": [], "buy": []}
+            for r in self._db.execute(
+                "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
+                " WHERE NOT v.gone ORDER BY r.rowid"
+            ):
+                item = {**json.loads(r["data"]), "id": r["id"], "rev": r["rev"]}
+                if r["kind"] == "part":
+                    item["owned"] = owned.get(r["id"], 0)
+                out[r["kind"]].append(item)
+            return out
+
+    def history(self, record=None, limit=50, before=None):
+        """The newest changes first. Each one says what it did, field by field."""
+        with self._lock:
+            sql, args = "SELECT * FROM changes c WHERE id < ?", [before or 1 << 60]
+            if record:
+                sql += (" AND (EXISTS (SELECT 1 FROM versions WHERE change = c.id AND record = ?)"
+                        " OR EXISTS (SELECT 1 FROM stock WHERE change = c.id AND part = ?))")
+                args += [record, record]
+            rows = self._db.execute(sql + " ORDER BY id DESC LIMIT ?", [*args, limit]).fetchall()
+            return [self._describe(r, record) for r in rows]
+
+    def _describe(self, c, record):
+        every = self._effects(c["id"])
+        did = [e for e in every if record in (None, e["id"])]
+        return {"id": c["id"], "actor": c["actor"], "message": c["message"], "at": c["at"], "undoes": c["undoes"],
+                "undone": self._undone(c["id"]), "count": len({e["id"] for e in every}), "did": did}
+
+    def _undone(self, change):
+        """The change that undid this one, unless that one is undone as well."""
+        last = self._db.execute("SELECT max(id) FROM changes WHERE undoes = ?", (change,)).fetchone()[0]
+        return last if last and not self._undone(last) else None
+
+    def _effects(self, change):
+        out = []
+        for v in self._db.execute(
+            "SELECT v.*, r.kind FROM versions v JOIN records r ON r.id = v.record WHERE v.change = ? ORDER BY v.rowid",
+            (change,),
+        ).fetchall():
+            old = self._version(v["record"], v["rev"] - 1)
+            new = json.loads(v["data"])
+            e = {"id": v["record"], "kind": v["kind"], "rev": v["rev"]}
+            if old is None:
+                e["do"] = "create"
+            elif old["gone"] != v["gone"]:
+                e["do"] = "remove" if v["gone"] else "restore"
+            else:
+                was = json.loads(old["data"])
+                e["do"] = "edit"
+                e["set"] = {k: [was.get(k), new.get(k)] for k in {**was, **new} if was.get(k) != new.get(k)}
+            out.append(e)
+        for s in self._db.execute("SELECT * FROM stock WHERE change = ? ORDER BY id", (change,)).fetchall():
+            before = self._db.execute(
+                "SELECT coalesce(sum(delta), 0) FROM stock WHERE part = ? AND id < ?", (s["part"], s["id"])).fetchone()[0]
+            out.append({"id": s["part"], "kind": "part", "do": "count", "was": before, "now": before + s["delta"]})
+        return out
+
+    def _version(self, record, rev):
+        return self._db.execute("SELECT * FROM versions WHERE record = ? AND rev = ?", (record, rev)).fetchone()
+
+    def _head(self, record, gone=False):
+        if not isinstance(record, str):
+            raise Invalid("an id must be text")
+        r = self._db.execute(
+            "SELECT r.id, r.kind, r.rev, v.gone, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
+            " WHERE r.id = ?", (record,)).fetchone()
+        if r is None or bool(r["gone"]) != gone:
+            raise Missing(f"{record} is not in the workshop" if not gone else f"{record} was not removed")
+        return r
+
+    def _owned(self, part):
+        return self._db.execute("SELECT coalesce(sum(delta), 0) FROM stock WHERE part = ?", (part,)).fetchone()[0]
+
+    def backup(self, folder, keep=30):
+        """One copy for each day on which something changed. Returns the new file, or None if today has one."""
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        to = folder / f"pinbin-{datetime.now(timezone.utc):%Y-%m-%d}.db"
+        with self._lock:
+            if to.exists() or not self.version():
+                return None
+            part = to.with_suffix(".part")
+            part.unlink(missing_ok=True)
+            self._db.execute("VACUUM INTO ?", (str(part),))
+            part.replace(to)
+        for old in sorted(folder.glob("pinbin-????-??-??.db"))[:-keep]:
+            old.unlink()
+        return to
+
+    # ---- Writing
+
+    def apply(self, ref, actor, message, actions):
+        """Save one change. Returns {"change": its number, "again": whether this reference was saved before}."""
+        if not isinstance(ref, str) or not REF.fullmatch(ref):
+            raise Invalid("ref must be 8 to 80 letters, numbers or . _ : -")
+        message = message.strip() if isinstance(message, str) else ""
+        if not 1 <= len(message) <= 200:
+            raise Invalid("message must have 1 to 200 characters")
+        if not isinstance(actions, list) or not 1 <= len(actions) <= 500:
+            raise Invalid("actions must be a list with 1 to 500 actions")
+        body = _dump([actor, message, actions])
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                old = self._db.execute("SELECT id, body FROM changes WHERE ref = ?", (ref,)).fetchone()
+                if old:
+                    if old["body"] != body:
+                        raise Conflict("This reference belongs to a different change. Use a new one.")
+                    self._db.execute("ROLLBACK")
+                    return {"change": old["id"], "again": True}
+                now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                n = self._db.execute(
+                    "INSERT INTO changes (ref, actor, message, at, body) VALUES (?, ?, ?, ?, ?)",
+                    (ref, actor, message, now, body)).lastrowid
+                for i, a in enumerate(actions, 1):
+                    self._act(n, a, i)
+                if not self._effects(n):
+                    raise Invalid("This changes nothing")
+                self._db.execute("COMMIT")
+                return {"change": n, "again": False}
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def _act(self, n, a, i):
+        do = a.get("do") if isinstance(a, dict) else None
+        acts = {"create": self._create, "edit": self._edit, "remove": self._remove, "restore": self._restore,
+                "count": self._count, "add": self._add, "undo": self._undo}
+        if not isinstance(do, str) or do not in acts:
+            raise Invalid(f"action {i}: do must be one of: {', '.join(acts)}")
+        fields = {k: v for k, v in a.items() if k != "do"}
+        needs = [p for p in inspect.signature(acts[do]).parameters if p != "n"]
+        if sorted(fields) != sorted(needs):
+            raise Invalid(f"action {i}: {do} needs these fields: {', '.join(needs)}")
+        acts[do](n, **fields)
+
+    def _save(self, n, record, rev, data, gone=0):
+        self._db.execute("INSERT INTO versions (record, rev, change, gone, data) VALUES (?, ?, ?, ?, ?)",
+                         (record, rev, n, gone, _dump(data)))
+        self._db.execute("UPDATE records SET rev = ? WHERE id = ?", (rev, record))
+
+    def _create(self, n, *, kind, id, data):
+        if not isinstance(id, str) or not ID.fullmatch(id):
+            raise Invalid("id must be small letters, numbers and -, at most 64")
+        if self._db.execute("SELECT 1 FROM records WHERE id = ?", (id,)).fetchone():
+            raise Conflict(f"{id} exists already, or it was removed. An id is never used again.")
+        data = check(kind, data)
+        self._linked(kind, data)
+        self._db.execute("INSERT INTO records (id, kind, rev) VALUES (?, ?, 1)", (id, kind))
+        self._save(n, id, 1, data)
+
+    def _linked(self, kind, data):
+        if kind == "buy" and self._head(data["part"])["kind"] != "part":
+            raise Invalid(f"{data['part']} is not a part")
+
+    def _edit(self, n, *, id, rev, set):  # noqa: A002
+        r = self._head(id)
+        new = check(r["kind"], set, whole=False)
+        if type(rev) is not int or not 1 <= rev <= r["rev"]:
+            raise Invalid(f"rev must be the version that you read, from 1 to {r['rev']}")
+        now, then = json.loads(r["data"]), json.loads(self._version(id, rev)["data"])
+        late = [k for k in new if now.get(k) != then.get(k)]
+        if late:
+            raise Conflict(f"Somebody changed this in the meantime: {', '.join(late)}")
+        data = check(r["kind"], {**now, **new})
+        self._linked(r["kind"], data)
+        if data != now:
+            self._save(n, id, r["rev"] + 1, data)
+
+    def _remove(self, n, *, id, rev):
+        r = self._head(id)
+        if rev != r["rev"]:
+            raise Conflict("Somebody changed this in the meantime")
+        if r["kind"] == "part":
+            uses = [x["id"] for x in self.all()["buy"] if x["part"] == id]
+            if uses:
+                raise Conflict(f"It is on the shopping list. Remove {', '.join(uses)} first.")
+        self._save(n, id, r["rev"] + 1, json.loads(r["data"]), 1)
+
+    def _restore(self, n, *, id):
+        r = self._head(id, gone=True)
+        data = json.loads(r["data"])
+        self._linked(r["kind"], data)
+        self._save(n, id, r["rev"] + 1, data)
+
+    def _count(self, n, *, id, was, now):
+        """The person counted: there were `was` in Pinbin, and there are `now` on the desk."""
+        owned = self._part(id)
+        if type(now) is not int or not 0 <= now <= 99999:
+            raise Invalid("now must be a whole number from 0 to 99999")
+        if was != owned:
+            raise Conflict(f"The count changed in the meantime. It is {owned} now.")
+        self._move(n, id, now - owned)
+
+    def _add(self, n, *, id, more):
+        """Some more came in, or some went away."""
+        if type(more) is not int or not -99999 <= more <= 99999:
+            raise Invalid("more must be a whole number")
+        self._part(id)
+        self._move(n, id, more)
+
+    def _part(self, id):
+        if self._head(id)["kind"] != "part":
+            raise Invalid(f"{id} is not a part, so it has no count")
+        return self._owned(id)
+
+    def _move(self, n, id, delta):
+        if self._owned(id) + delta < 0:
+            raise Conflict("The count would go below zero")
+        if delta:
+            self._db.execute("INSERT INTO stock (part, change, delta) VALUES (?, ?, ?)", (id, n, delta))
+
+    def _undo(self, n, *, change):
+        if type(change) is not int:
+            raise Invalid("change must be the number of a change")
+        if change == n or not self._db.execute("SELECT 1 FROM changes WHERE id = ?", (change,)).fetchone():
+            raise Missing(f"There is no change {change}")
+        if self._db.execute("SELECT undoes FROM changes WHERE id = ?", (n,)).fetchone()[0]:
+            raise Invalid("One change can undo only one other change")
+        if self._undone(change):
+            raise Conflict("This change is undone already")
+        self._db.execute("UPDATE changes SET undoes = ? WHERE id = ?", (change, n))
+        did = self._effects(change)
+        for s in self._db.execute("SELECT part, delta FROM stock WHERE change = ? ORDER BY id DESC", (change,)).fetchall():
+            self._move(n, s["part"], -s["delta"])
+        for e in reversed([e for e in did if e["do"] != "count"]):
+            self._take_back(n, e)
+
+    def _take_back(self, n, e):
+        if e["do"] == "remove":
+            return self._restore(n, id=e["id"])
+        r = self._head(e["id"])
+        if e["do"] in ("create", "restore"):
+            if r["data"] != self._version(e["id"], e["rev"])["data"] or r["kind"] == "part" and self._owned(e["id"]):
+                raise Conflict(f"{e['id']} was used after this change, so Pinbin keeps it")
+            return self._remove(n, id=e["id"], rev=r["rev"])
+        now = json.loads(r["data"])
+        late = [k for k, (_, new) in e["set"].items() if now.get(k) != new]
+        if late:
+            raise Conflict(f"A later change is on top of this one: {', '.join(late)}. Undo that one first.")
+        for k, (old, _) in e["set"].items():
+            if old is None:
+                now.pop(k, None)
+            else:
+                now[k] = old
+        self._linked(r["kind"], now)
+        self._save(n, e["id"], r["rev"] + 1, now)

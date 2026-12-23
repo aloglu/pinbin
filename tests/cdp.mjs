@@ -61,7 +61,7 @@ function findChromeBinary() {
   throw new Error(`No Chromium/Chrome binary found. Set CHROMIUM_BIN or install chromium.`);
 }
 
-export async function launchBrowser() {
+export async function launchBrowser(more = []) {
   const chromeBin = findChromeBinary();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pinbin-cdp-'));
   const args = [
@@ -69,12 +69,13 @@ export async function launchBrowser() {
     // Chrome 158 can reuse compiled scripts without block counters after navigation.
     ...(COVERAGE_DIR ? ['--js-flags=--no-compilation-cache'] : []),
     '--no-sandbox',
-    '--disable-gpu',
+    ...(more.length ? [] : ['--disable-gpu']),
     '--disable-dev-shm-usage',
     '--no-first-run',
     '--no-default-browser-check',
     '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
+    ...more,
     'about:blank',
   ];
   const proc = spawn(chromeBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });

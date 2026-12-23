@@ -1,6 +1,6 @@
 // node --test solder.test.mjs — the planner for a board that you solder, and the plan that it made for Kadran.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { read, BOARDS } from './load.mjs';
-const { solderer, wireOrder, softPath, netsOf, traced, SOLDER, lineCross } = new Function(read('w-solder.js') + ';return{solderer,wireOrder,softPath,netsOf,traced,SOLDER,lineCross}')();
+const { solderer, wireOrder, softPath, netsOf, traced, SOLDER, lineCross } = new Function(read('solder.js') + ';return{solderer,wireOrder,softPath,netsOf,traced,SOLDER,lineCross}')();
 const json = f => JSON.parse(read(`projects/${f}.json`)), copy = o => JSON.parse(JSON.stringify(o));
 // Measured here again with small steps along the wire, without the code of the planner
 const mm = (need, [c, r]) => [(c - (need.cols + 1) / 2) * 2.54, (r - (need.rows + 1) / 2) * 2.54], walk = p => p.slice(1).flatMap((b, i) => { const a = p[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .05) || 1; return Array.from({ length: n + 1 }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });

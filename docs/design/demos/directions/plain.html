@@ -375,7 +375,7 @@ const ICON = {
   plus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   minus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
 };
-let toastT; function toast(msg, undo) { let t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>Undo</button>' : ''}`; t.hidden = false; if (undo) $('button', t).onclick = () => { undo(); t.hidden = true; }; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undo ? 15000 : 6000); }
+let toastT; function toast(msg, undo, word = 'Undo') { let t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${word}</button>` : ''}`; t.hidden = false; if (undo) $('button', t).onclick = () => { undo(); t.hidden = true; }; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undo ? 15000 : 6000); }
 async function copyAsk(b) { try { await navigator.clipboard.writeText(STOP.ask); toast('Copied. Paste it to your agent.'); } catch { const r = document.createRange(), e = b.parentElement.querySelector('.ask'); if (e) { r.selectNodeContents(e); getSelection().removeAllRanges(); getSelection().addRange(r); } toast('Select the text and copy it.'); } }
 const counter = p => `<div class="count"><button data-count="-1" aria-label="One less">${ICON.minus}</button><output aria-live="polite"><b>${p.own}</b> owned</output><button data-count="1" aria-label="One more">${ICON.plus}</button></div>`;
 function changeCount(p, d, redraw) { const o = p.own; p.own = Math.max(used(p), o + d); if (p.own == o) return toast(`${used(p)} in use. The count cannot be lower.`); redraw(); toast(`${p.name}: ${p.own} owned.`, () => { p.own = o; redraw(); }); }
@@ -776,6 +776,7 @@ function search(q) {
   const best = (l, t, a, b, c) => l.reduce((m, x) => Math.max(m, x == t || x == t + 's' ? a : x.startsWith(t) ? b : t.length > 2 && x.includes(t) ? c : 0), 0);
   return BOOK.map(e => { let n = 0; for (const t of w) { const s = Math.max(best(e.name, t, 100, 60, 25), best(e.more, t, 90, 50, 25), best(e.type, t, 18, 14, 0), best(e.say, t, 10, 7, 3)); if (!s) return null; n += s; } return [n - e.name.length + (e.kind == 'project' ? 2 : 0) + (cut(q)[0] == e.name[0] ? 4 : 0), e]; }).filter(Boolean).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
+for (const p of Object.values(P)) if (/ LED, 5 mm$/.test(p.name) && !/^(Three|Infra)/.test(p.name)) p.src ||= ['led'];
 
 // Look up: read a part, choose a part, see how something connects, and what a word means.
 // Everything ends at the parts that the workshop holds. Sources were read on 22 December 2026.
@@ -835,7 +836,6 @@ const BANDX = { 4: [[-2.35, -1.75], [-1.2, -.7], [-.25, .25], [1.55, 2.05]], 5: 
 const HALO = { r: '#ff2a12', g: '#22e05a', y: '#ffc21a', b: '#2f6bff', w: '#eef4ff', o: '#ff7a14' }, RIG = { led: ['h15', 'h16'], res: ['f11', 'f15'], plus: ['tp11', 'j11'], minus: ['j16', 'tn16'] };
 const rigData = () => { const s = LK.led, i = ledMa(s.feed, s.led, s.ohm); return { c: LEDCOL[s.led], ohm: s.ohm, ma: Math.min(i, 40) }; };
 // ---- The pages. at: which tab is open. opts: key, picture, name, value
-for (const p of Object.values(P)) if (/ LED, 5 mm$/.test(p.name) && !/^(Three|Infra)/.test(p.name)) p.src ||= ['led'];
 const LK = { bands: [1, 0, 3, 10], code: [1, 0, 4], led: { ohm: 220, led: 'ledr', feed: 'pico' }, strip: 11 };
 const sw = c => `<span class="l"><i class="sw" style="background:${c}"></i></span>`, own = p => `${free(p)} free in drawer ${p.bin}.`, have = p => free(p) ? `You have ${free(p)} free in drawer ${p.bin}.` : `All of yours are in use. They belong in drawer ${p.bin}.`, open = p => `<a class="b" href="#part-${p.id}">Open part</a>`, refs = (...k) => k.map(x => `<a class="t" href="${SRC[x][1]}" target="_blank" rel="noopener">${SRC[x][0]}</a>`).join(', '), srcs = o => 'Sources: ' + Object.entries(o).map(([n, x]) => `<a class="t" href="${SRC[x][1]}" target="_blank" rel="noopener" aria-label="${SRC[x][0]}">${n}</a>`).join(', ') + '.';
 const LOOK = {
@@ -1105,7 +1105,8 @@ let M3 = null; const boot3 = () => M3 = (() => {
   // Another page can add its own parts and projects.
   const own3 = typeof MORE3 == 'function' ? MORE3({ T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, abs, pvc, vert, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, join, joint, ring, holeAt, TOP, bread, lead, resBody, resistor3, ledTop, led3, cer3, dropAll, wire3 }) : {};
   const colour = id => /^led([rgybwo])/.exec(id)?.[1];
-  const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || (id == 'bands' ? bands3(d) : id == 'code' ? cer3(d) : id == 'ledrig' ? ledrig(d) : id == 'holes' ? { ...bread(), view: [-.1, .5] } : /^cer/.test(id) ? { ...cer3(numOf(P[id])), pins: null } : id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : P[id]?.m3?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(P[id].m3?.[1] || +id.slice(1)) : P[id]?.m3?.[0] == 'led' || colour(id) ? led3(P[id].m3?.[1] || colour(id), P[id].m3?.[2]) : P[id]?.m3?.[0] == 'dip' ? dip3(...P[id].m3.slice(1)) : P[id]?.m3?.[0] == 'ely' ? ely3(...P[id].m3.slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null);
+  const m3Of = id => (typeof SHAPES == 'object' && SHAPES[id] || P[id])?.m3;
+  const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || (id == 'bands' ? bands3(d) : id == 'code' ? cer3(d) : id == 'ledrig' ? ledrig(d) : id == 'holes' ? { ...bread(), view: [-.1, .5] } : /^cer/.test(id) ? { ...cer3(numOf(P[id])), pins: null } : id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(m3Of(id)?.[1] || +id.slice(1)) : m3Of(id)?.[0] == 'led' || colour(id) ? led3(m3Of(id)?.[1] || colour(id), m3Of(id)?.[2]) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null);
 
   // ---- Viewer: one canvas for every model
   let gl, scene, cam, sun, floor, veil, vs, vc, cur = null, host, svg, done, over, dirty = 0; const store = {}, eye = { a: 0, p: 1, d: 100, at: V(0, 0, 0) };

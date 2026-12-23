@@ -1,6 +1,6 @@
 # Python coverage settings for tests/run_all.sh.
 [run]
-source = app
+source = app,pinbin
 parallel = true
 # Write data when the test server stops with SIGTERM.
 sigterm = true

@@ -103,6 +103,16 @@ export const AUDIT_SOURCE = String.raw`
     }
   }
 
+  // A row that is scrolled out of its own list is not covered: the person scrolls the list to reach it.
+  function scrolledOut(el, x, y) {
+    for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+      if (!/auto|scroll/.test(getComputedStyle(e).overflowY) || e.scrollHeight <= e.clientHeight) continue;
+      const r = e.getBoundingClientRect();
+      if (y < r.top || y > r.bottom || x < r.left || x > r.right) return true;
+    }
+    return false;
+  }
+
   // A fixed or sticky bar covers the page while it scrolls; that is a fault only if the page cannot scroll the
   // control out from under the bar. (The test also audits each screen scrolled to the bottom.)
   const maxScroll = document.documentElement.scrollHeight - H;
@@ -131,7 +141,7 @@ export const AUDIT_SOURCE = String.raw`
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
     const behindModal = nativeModal ? !nativeModal.contains(el) : modalOpen && !el.closest('aside,[role=dialog],[class*="sheet"]');
-    if (cx > 0 && cx < W && cy > 0 && cy < H && !behindModal) {
+    if (cx > 0 && cx < W && cy > 0 && cy < H && !behindModal && !scrolledOut(el, cx, cy)) {
       const hit = document.elementFromPoint(cx, cy);
       if (hit && hit !== el && !el.contains(hit) && !hit.contains(el) && !(el.labels && [...el.labels].some((l) => l.contains(hit)))) {
         const blocker = hit.closest('a,button,input,select,textarea,label,[role],[tabindex]') || hit;

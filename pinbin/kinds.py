@@ -1,0 +1,148 @@
+"""What each kind of record can hold. Everything that writes a record goes through check()."""
+
+import re
+from urllib.parse import urlparse
+
+TYPES = (
+    "Boards", "Screens", "Lights and sound", "Buttons and knobs", "Sensors", "Motors", "Small parts", "Power",
+    "Wires and sockets", "Boards to build on", "Screws and covers", "Tools",
+)
+STATES = ("buy", "ordered", "arrived")
+
+
+class Invalid(ValueError):
+    """The change cannot be saved as it is. The message says why, for the person or agent that sent it."""
+
+
+def _text(limit, needed=False):
+    def rule(v):
+        if not isinstance(v, str):
+            raise Invalid("must be text")
+        v = v.strip()
+        if needed and not v:
+            raise Invalid("must not be empty")
+        if len(v) > limit:
+            raise Invalid(f"is too long: {len(v)} characters, and {limit} fit")
+        return v
+    return rule
+
+
+def _one_of(allowed):
+    def rule(v):
+        if v not in allowed:
+            raise Invalid("must be one of: " + ", ".join(allowed))
+        return v
+    return rule
+
+
+def _whole(least, most):
+    def rule(v):
+        if type(v) is not int or not least <= v <= most:
+            raise Invalid(f"must be a whole number from {least} to {most}")
+        return v
+    return rule
+
+
+def _yes_no(v):
+    if type(v) is not bool:
+        raise Invalid("must be true or false")
+    return v
+
+
+def _url(v):
+    v = _text(1000)(v)
+    if v:
+        u = urlparse(v)
+        if u.scheme not in ("http", "https") or not u.netloc:
+            raise Invalid("must be a web address that starts with https://")
+    return v
+
+
+def _photo(v):
+    v = _text(200)(v)
+    if v and not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.(webp|png|jpg|jpeg)", v):
+        raise Invalid("must be the file name of a saved photo")
+    return v
+
+
+def _rows(fields, most):
+    """A list of small records. fields: name -> rule."""
+    def rule(v):
+        if not isinstance(v, list) or len(v) > most:
+            raise Invalid(f"must be a list with at most {most} rows")
+        out = []
+        for n, row in enumerate(v, 1):
+            try:
+                out.append(_fields(row, fields))
+            except Invalid as e:
+                raise Invalid(f"row {n}: {e}") from None
+        return out
+    return rule
+
+
+def _fields(data, fields):
+    if not isinstance(data, dict):
+        raise Invalid("must be a set of named fields")
+    out = {}
+    for k, v in data.items():
+        if k not in fields:
+            raise Invalid(f"{k} is not a field. Use: {', '.join(fields)}")
+        try:
+            out[k] = fields[k](v)
+        except Invalid as e:
+            raise Invalid(f"{k} {e}") from None
+    return out
+
+
+_SOURCE = {"name": _text(120, True), "url": _url, "say": _text(200)}
+_FACT = {"name": _text(40, True), "value": _text(60, True), "say": _text(330), "src": _whole(0, 30)}
+_PIN = {"name": _text(24, True), "role": _text(60), "say": _text(330)}
+
+KINDS = {
+    "part": {
+        "name": _text(80, True),
+        "type": _one_of(TYPES),
+        "model": _text(80),
+        "what": _text(330),  # What it does for the person
+        "care": _text(330),  # What to take care of
+        "check": _rows({"title": _text(80, True), "say": _text(330, True), "src": _whole(0, 30)}, 5),  # A problem with this copy
+        "unsure": _yes_no,  # Nobody has checked the details of this copy
+        "facts": _rows(_FACT, 30),
+        "pins": _rows(_PIN, 100),
+        "src": _rows(_SOURCE, 31),  # Facts and checks point to a row of this list
+        "look": _text(40),  # Which drawing shows it. Empty: the drawing with the same id, or no drawing
+        "photo": _photo,
+        "place": _text(60),
+        "note": _text(2000),
+        "count": _text(40),  # Words instead of a number, while nobody has counted: "Some"
+    },
+    "buy": {
+        "part": _text(80, True),
+        "want": _whole(1, 9999),
+        "state": _one_of(STATES),
+        "order": _text(60),  # Things that come in one parcel have the same name here
+        "link": _url,
+        "price": _text(40),
+        "note": _text(2000),
+    },
+}
+NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state")}
+
+
+def check(kind, data, whole=True):
+    """The data as it is saved. Empty values are left out, so that 'nothing there' has one form."""
+    if kind not in KINDS:
+        raise Invalid(f"{kind!r} is not a kind of record. Use: {', '.join(KINDS)}")
+    out = _fields(data, KINDS[kind])
+    if not whole:
+        return out
+    out = {k: v for k, v in out.items() if v not in ("", [], False)}
+    for k in NEEDED[kind]:
+        if k not in out:
+            raise Invalid(f"{k} is missing")
+    n = len(out.get("src", []))
+    for k in ("facts", "check"):
+        for row in out.get(k, []):
+            if row.get("src", 0) >= max(n, 1):
+                raise Invalid(f"{k}: source {row['src']} is not in src")
+    return out

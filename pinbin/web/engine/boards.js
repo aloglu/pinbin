@@ -23,6 +23,7 @@ PINS.uno = [...UNO.row(UNO.low), ...UNO.row(UNO.top)].map(([name, [x, y]], i) =>
 });
 PINS.lcd = [['GND', 'Ground', 'gnd', 'The way back for the electricity, called [[ground]]. Connect this pin first.'], ['VCC', 'Power in', 'pow', 'Power for the screen. It needs 5 V.'], ['SDA', 'Messages', 'sig', 'The letters for the screen come in here. It goes to SDA on the Arduino.'], ['SCL', 'Beat', 'sig', 'It keeps the messages in step, like a drum. It goes to SCL on the Arduino.']].map(([name, role, g, say], i) => ({ n: i + 1, name, role, g, say, x: 80.6, y: LCD.pinY(i), side: 'r' }));
 PINS.ledr = [['Long leg', 'Plus', 'pow', 'Electricity goes in here. Put a [[resistor]] on this side or on the other side. Both work.'], ['Short leg', 'Minus', 'gnd', 'Electricity comes out here. Connect this leg to [[ground]].']].map((p, i) => ({ n: i + 1, name: p[0], role: p[1], g: p[2], say: p[3], x: 1.73 + i * 2.54, y: i ? 14.6 : 17, side: 'b' }));
+PINS.ledy = PINS.ledg = PINS.ledr;
 
 // The four wires of the screen leave to the left, side by side. The upper ones make the wider loop, so they lie inside each other. Seen from above.
 LCD.loop = (a, b) => { const y0 = LCD.at[1] + LCD.pinY(0), s = a[0] - 7.1, R = 14 - (a[1] - y0), bend = q => [s - 4 + R * Math.cos(q * Math.PI), y0 + 14 - R * Math.sin(q * Math.PI)]; return b[0] > s ? [[s + .5, a[1]], bend(.5), bend(.75), bend(1), bend(1.25), [b[0], b[1] - 4], b] : [[s + .5, a[1]], [s - 4, a[1]], [b[0] + 8, a[1] + 6 + (R - 6.4) * .8], [b[0], b[1] - 6], b]; };
@@ -57,4 +58,4 @@ ART.ec11 = ART.enc2 = [17, 17, () => `<g transform="translate(8.5 8.6)">${encTop
 const buzzTop = () => C(0, 0, 6, 'url(#blk)', 'class="ol"') + C(0, 0, 1.1, '#050607') + T(-3.8, .8, 3, '+', '#e4e6e7');
 const npnTop = () => `<path d="M-2.2 -1.1H2.2A2.4 2.4 0 1 1 -2.2 -1.1Z" fill="#26292c" class="ol"/>`; // The flat side is at the back
 const res5 = v => R(-3.25, -1.12, 6.5, 2.24, '#79aecb', .8, 'class="ol"') + BANDX[5].map((b, i) => R(b[0], -1.12, b[1] - b[0], 2.24, HUEC[v[i]])).join('');
-for (const k of ['r220', 'r1000', 'r10000']) ART[k] = [20, 2.8, () => L('M.4 1.4H19.6', '#a9aeb3', .55) + `<g transform="translate(10 1.4)">${res5(P[k].m3[1])}</g>`];
+for (const k of ['r220', 'r1000', 'r10000']) ART[k] = [20, 2.8, () => L('M.4 1.4H19.6', '#a9aeb3', .55) + `<g transform="translate(10 1.4)">${res5(SHAPES[k].m3[1])}</g>`];

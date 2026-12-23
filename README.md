@@ -1,6 +1,6 @@
 # Pinbin
 
-**Pinbin is being rebuilt.** Start with [AGENTS.md](AGENTS.md) for the product vision, current decisions, demos, and next step. The rest of this page describes the existing app.
+**Pinbin is being rebuilt.** Start with [AGENTS.md](AGENTS.md) for the product vision, current decisions, demos, and next step. The new Pinbin is in `pinbin/`. The rest of this page describes the existing app in `app/`.
 
 Pinbin is a self-hosted web app for tracking your electronics parts, projects, and shopping lists. It runs on your own computer or server, stores everything in one local folder, and works well on both desktop and mobile.
 

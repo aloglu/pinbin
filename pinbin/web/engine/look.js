@@ -56,7 +56,6 @@ const BANDX = { 4: [[-2.35, -1.75], [-1.2, -.7], [-.25, .25], [1.55, 2.05]], 5: 
 const HALO = { r: '#ff2a12', g: '#22e05a', y: '#ffc21a', b: '#2f6bff', w: '#eef4ff', o: '#ff7a14' }, RIG = { led: ['h15', 'h16'], res: ['f11', 'f15'], plus: ['tp11', 'j11'], minus: ['j16', 'tn16'] };
 const rigData = () => { const s = LK.led, i = ledMa(s.feed, s.led, s.ohm); return { c: LEDCOL[s.led], ohm: s.ohm, ma: Math.min(i, 40) }; };
 // ---- The pages. at: which tab is open. opts: key, picture, name, value
-for (const p of Object.values(P)) if (/ LED, 5 mm$/.test(p.name) && !/^(Three|Infra)/.test(p.name)) p.src ||= ['led'];
 const LK = { bands: [1, 0, 3, 10], code: [1, 0, 4], led: { ohm: 220, led: 'ledr', feed: 'pico' }, strip: 11 };
 const sw = c => `<span class="l"><i class="sw" style="background:${c}"></i></span>`, own = p => `${free(p)} free in drawer ${p.bin}.`, have = p => free(p) ? `You have ${free(p)} free in drawer ${p.bin}.` : `All of yours are in use. They belong in drawer ${p.bin}.`, open = p => `<a class="b" href="#part-${p.id}">Open part</a>`, refs = (...k) => k.map(x => `<a class="t" href="${SRC[x][1]}" target="_blank" rel="noopener">${SRC[x][0]}</a>`).join(', '), srcs = o => 'Sources: ' + Object.entries(o).map(([n, x]) => `<a class="t" href="${SRC[x][1]}" target="_blank" rel="noopener" aria-label="${SRC[x][0]}">${n}</a>`).join(', ') + '.';
 const LOOK = {

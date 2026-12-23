@@ -1,4 +1,5 @@
-// Line coverage report for Pinbin's browser JavaScript (app/static/js), from V8 coverage files.
+// Line coverage report for Pinbin's browser JavaScript, from V8 coverage files: the old app (app/static/js) and the new page (pinbin/web).
+// The drawing engine (pinbin/web/engine) is not counted. Its own tests run in docs/design/demos/directions.
 // Inputs: files written by NODE_V8_COVERAGE=<dir> (Node tests) and PINBIN_COVERAGE_DIR=<dir> (browser test).
 //
 // Usage:
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JS_DIR = path.join(ROOT, 'app', 'static', 'js');
+const WEB = path.join(ROOT, 'pinbin', 'web');
 
 const args = process.argv.slice(2);
 const dirs = args.filter((a) => !a.startsWith('--'));
@@ -20,16 +22,18 @@ const minArg = args.find((a) => a.startsWith('--min='));
 const MIN = minArg ? Number(minArg.split('=')[1]) : null;
 const SHOW = args.includes('--show-uncovered');
 
-/** Map a script URL to a file under app/static/js, or '' when it is not one of ours. */
+/** Map a script URL to one of our files, or '' when it is not one of ours. */
 function fileOf(url) {
   let p = url;
+  const web = url.match(/^http:\/\/[^/]+\/web\/([\w-]+\.js)$/);
+  if (web) return path.join(WEB, web[1]);
   if (p.startsWith('file://')) p = fileURLToPath(p);
   else {
     const m = p.match(/\/static\/(?:v\/[^/]+\/)?(js\/.+?)(?:\?.*)?$/);
     if (!m) return '';
     p = path.join(ROOT, 'app', 'static', m[1]);
   }
-  return p.startsWith(JS_DIR + path.sep) && p.endsWith('.js') ? p : '';
+  return (p.startsWith(JS_DIR + path.sep) || path.dirname(p) === WEB) && p.endsWith('.js') ? p : '';
 }
 
 // file -> Map("start:end" -> highest count seen). Each snapshot can reset counts, so the ranges of all
@@ -86,6 +90,7 @@ const allFiles = [];
     else if (e.name.endsWith('.js')) allFiles.push(p);
   }
 })(JS_DIR);
+for (const f of fs.readdirSync(WEB)) if (f.endsWith('.js')) allFiles.push(path.join(WEB, f));
 
 let totalLines = 0;
 let totalRan = 0;
