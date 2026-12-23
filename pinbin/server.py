@@ -1,11 +1,13 @@
 """The web server: one page, one address to read the workshop, one to change it, and one for the agent."""
 
+import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
@@ -39,12 +41,20 @@ def address(request):
     return f"{request.headers.get('x-forwarded-proto', request.url.scheme)}://{request.headers.get('host', '')}"
 
 
+def edition():
+    """A name for exactly these files of the page. It changes when one of them changes."""
+    files = sorted((str(f.relative_to(WEB)), f.stat().st_size, f.stat().st_mtime_ns) for f in WEB.rglob("*") if f.is_file())
+    return "v-" + hashlib.sha256(json.dumps(files).encode()).hexdigest()[:12]
+
+
 class Files(StaticFiles):
-    """The browser asks each time whether a file changed, so a new version of Pinbin never mixes with an old one."""
+    """Each version of Pinbin has its files at its own address, /web/v-…/. So a new page never gets an old file, whatever a browser
+    or a server on the way keeps. On 23 December 2026 one kept them for hours, although Pinbin said no-cache, and the page stayed empty."""
 
     async def get_response(self, path, scope):
-        r = await super().get_response(path, scope)
-        r.headers["Cache-Control"] = "no-cache"
+        m = re.match(r"(v-[0-9a-f]{12})/(.+)", path)
+        r = await super().get_response(m[2] if m else path, scope)
+        r.headers["Cache-Control"] = "private, max-age=31536000, immutable" if m and m[1] == edition() and r.status_code in (200, 304) else "no-store"
         return r
 
 
@@ -82,7 +92,8 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
 
     @app.get("/")
     def page():
-        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+        text = (WEB / "index.html").read_text().replace('"/web/', f'"/web/{edition()}/')
+        return Response(text, media_type="text/html", headers={"Cache-Control": "no-store"})
 
     @app.get("/workshop.js")
     def first():  # The page starts with everything in it, so it never shows an empty list first
@@ -91,8 +102,8 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
 
     @app.get("/api/workshop")
     def workshop(since: int = -1):
-        now = store.version()
-        return Response(status_code=204) if since == now else store.all()
+        head = {"X-Pinbin": edition(), "Cache-Control": "no-store"}  # An open page sees here that Pinbin itself is new
+        return Response(status_code=204, headers=head) if since == store.version() else JSONResponse(store.all(), headers=head)
 
     @app.get("/api/history")
     def history(record: str | None = None, before: int | None = None, limit: int = Query(50, ge=1, le=200)):

@@ -25,7 +25,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 | `stages` | At least one: `[{"name": "First try", "wait"?: "…", "try": [steps]}]`. A later stage also needs `last`: what to do after the USB cable is in again. |
 | `try` | What the person does after the program runs: `{"t": "Cover the sensor", "b": "…", "on": ["ldr"], "res": [["Stays off", "", "What to do"], ["Goes on", "ok", "It works."]]}`. In `res`, the second word is `ok`, `stop` or empty. |
 | `apart` | Things that must keep a distance, in millimetres: `[["led", "ldr", 25]]` |
-| `screen` | The two lines on the text screen, for the picture |
+| `screen` | The two lines on the text screen, for the picture. The screen has only English letters, numbers, the usual signs and a few others, such as `°`. In the program, write those by their number in the letter table of the screen: `"22 \xDF" "C"` shows 22 °C on a screen with the usual table (A00). Say in the plan that the sign can look different on another screen. |
 | `help` | `[["What the person sees", "What to do", ["led"]]]` |
 | `checks` | Only what Pinbin cannot know: `[["check", "Title", "Text", ["led"]]]` |
 | `code` | The complete Arduino program |

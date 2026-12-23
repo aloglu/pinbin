@@ -377,7 +377,9 @@ addEventListener('keydown', e => {
     n?.focus(); if (n?.dataset.k) n.click();
   }
 });
+const FILES = document.currentScript.src.replace(/[^/]*$/, ''), MINE = /\/web\/(v-\w+)\//.exec(FILES)?.[1];
 addEventListener('hashchange', () => {
+  if (served && served != MINE) { saveCount(); line.then(() => location.reload()); return; } // Pinbin itself is new, and this page is old. The person goes somewhere else now, so a new page loses nothing
   if (!$('#toast button')) $('#toast').hidden = true;
   const from = painted; enter(); paint();
   if (small()) { if (!route()) $(`#ls [href="#${CSS.escape(from)}"]`)?.focus({ preventScroll: true }); $('#pg').scrollTo(0, 0); }
@@ -397,7 +399,7 @@ setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && ro
 HERE = hash(); paint(); saveWaiting();
 { // The page works at once. The 3D models come a moment later.
   const s = document.createElement('script');
-  s.src = '/web/engine/three.min.js';
+  s.src = FILES + 'engine/three.min.js';
   s.onload = () => { try { boot3(); paint('model'); } catch (e) { M3 = null; console.warn(e); } };
   document.body.append(s);
 }

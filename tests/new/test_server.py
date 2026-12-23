@@ -1,6 +1,8 @@
 """The web server: who may come in, what it answers, and that the page starts complete."""
 
 import json
+import re
+import shutil
 import time
 
 import jwt
@@ -8,6 +10,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from pinbin import server
 from pinbin.server import create_app
 
 LAMP = {"do": "create", "kind": "part", "id": "lamp", "data": {"name": "Red</script>\u2028LED", "type": "Lights and sound"}}
@@ -66,7 +69,33 @@ def test_files(web, tmp_path):
     assert web.get("/photos/a.webp").content == b"x"
     for p in ("/photos/../pinbin.db", "/photos/%2e%2e/pinbin.db", "/web/../server.py", "/web/%2e%2e/server.py", "/pinbin.db"):
         assert web.get(p).status_code == 404, p
-    assert web.get("/web/index.html").headers["cache-control"] == "no-cache"
+
+
+def test_a_new_pinbin_never_gets_an_old_file(web, tmp_path, monkeypatch):
+    """A browser or a server on the way can keep a file. So the page names exactly the files that belong to it."""
+    copy = tmp_path / "web"
+    shutil.copytree(server.WEB, copy)
+    monkeypatch.setattr(server, "WEB", copy)
+    with TestClient(create_app(tmp_path)) as c:
+        def names():
+            r = c.get("/")
+            assert r.headers["cache-control"] == "no-store"
+            return re.findall(r'(?:src|href)="(/web/[^"]+)"', r.text)
+        old = names()
+        assert len(old) > 20 and all(re.match(r"/web/v-[0-9a-f]{12}/\w", n) for n in old)
+        for n in old:
+            r = c.get(n)
+            assert r.status_code == 200 and "immutable" in r.headers["cache-control"], n
+        v = old[0].split("/")[2]
+        for since in (-1, c.get("/healthz").json()["version"]):
+            assert c.get(f"/api/workshop?since={since}").headers["x-pinbin"] == v
+        (copy / "page.js").write_text("// Another version")
+        new = names()
+        assert not set(old) & set(new) and c.get("/api/workshop").headers["x-pinbin"] == new[0].split("/")[2]
+        # A page that was open before still gets its files, but nobody keeps them under the old name
+        assert c.get(next(n for n in old if n.endswith("/page.js"))).headers["cache-control"] == "no-store"
+        for n in ("/web/page.js", new[0] + "x", f"/web/{v}/../server.py"):
+            assert "immutable" not in c.get(n).headers.get("cache-control", ""), n
 
 
 def test_another_website_cannot_change_anything(web):

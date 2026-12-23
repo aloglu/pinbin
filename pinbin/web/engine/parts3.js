@@ -1,7 +1,6 @@
 // 3D models for the owner's real parts. The Arduino and the screen are measured on the owner's photos.
 const P3 = {}; // Where a named contact is in 3D
 // Letters of 5 by 7 dots, as a text screen shows them. Each number is one column, lowest bit at the top.
-const DOTS = Object.fromEntries('  0 0 0 0 0|0 3e 51 49 45 3e|1 0 42 7f 40 0|2 72 49 49 49 46|3 21 41 49 4d 33|4 18 14 12 7f 10|5 27 45 45 45 39|6 3c 4a 49 49 31|7 41 21 11 9 7|8 36 49 49 49 36|9 46 49 49 29 1e|: 0 0 14 0 0|! 0 0 5f 0 0|L 7f 40 40 40 40|P 7f 9 9 9 6|S 26 49 49 49 32|T 3 1 7f 1 3|a 20 54 54 78 40|d 38 44 44 28 7f|e 38 54 54 54 18|f 0 8 7e 9 2|g 8 54 54 58 3c|i 0 44 7d 40 0|m 7c 4 78 4 78|n 7c 8 4 4 78|o 38 44 44 44 38|p 7c 14 14 18 8|r 7c 8 4 4 8|s 48 54 54 54 24|t 4 4 3f 44 24|u 3c 40 40 20 7c'.split('|').map(l => [l[0], l.slice(2).trim().split(' ').map(h => parseInt(h, 16))]));
 function MORE3(K) {
   const { T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll } = K;
   const SC = { c: '#8f7a66', r: '#1f2022', l: '#f3f1e4', q: '#1f2022' };
@@ -50,7 +49,7 @@ function MORE3(K) {
     bx(g, 2.8, 0, 5.4, 74.2, 6.2, 5.5, std('#121315', .4, .3), .3, .1); bx(g, 2.8, 0, 25.1, 74.2, 6.2, 5.6, std('#121315', .4, .3), .3, .1); bx(g, 2.8, 0, 10.7, 4, 6.2, 14.6, std('#121315', .4, .3), .1, .05); bx(g, 72.7, 0, 10.7, 4.3, 6.2, 14.6, std('#121315', .4, .3), .1, .05); [7.6, 28.2].forEach(z => bx(g, 4.6, 6.15, z, 70.6, .12, .28, std('#8d9196', .35, .6), .1, .05)); bx(g, 77, .1, 13, 2.5, 4.4, 11, std('#dfe0e4', .5), .4, .15);
     bx(g, 6.6, 0, 10.6, 66.4, 5.2, 14.8, std('#080b22', .3, 0, { envMapIntensity: .3 }), .1, .05);
     const on = group(g); on.userData.lit = 1; const show = l => { dropAll(on); if (!l) return; const w = 66.1, h = 14.2, c = document.createElement('canvas'); c.width = 1322; c.height = 284; const k = c.getContext('2d'); k.scale(20, 20); const G = k.createLinearGradient(w, 0, 0, 0); G.addColorStop(0, '#3f6bff'); G.addColorStop(.35, '#1f46e6'); G.addColorStop(1, '#1a3bd0'); k.fillStyle = G; k.fillRect(0, 0, w, h);
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) { const d = DOTS[l[r]?.[i] || ' '] || DOTS[' '], x = 4.9 + i * 3.55, y = 1.35 + r * 5.95; for (let a = 0; a < 5; a++) for (let b = 0; b < 8; b++) { k.fillStyle = d[a] >> b & 1 ? '#f4f8ff' : '#ffffff12'; k.fillRect(x + a * .6, y + b * .7, .55, .65); } }
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) { const d = LCD.dots[l[r]?.[i]] || LCD.dots[' '], x = 4.9 + i * 3.55, y = 1.35 + r * 5.95; for (let a = 0; a < 5; a++) for (let b = 0; b < 8; b++) { k.fillStyle = d[a] >> b & 1 ? '#f4f8ff' : '#ffffff12'; k.fillRect(x + a * .6, y + b * .7, .55, .65); } }
       const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; const a = mesh(on, new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: x, toneMapped: false }), 6.7 + w / 2, 5.24, 10.9 + h / 2); a.rotation.x = -pi / 2; a.castShadow = a.receiveShadow = false; };
     show(lines);
     const b = flip(g, 80); b.position.y = -t; const B = LCD.back; // The back, in the photo's own direction

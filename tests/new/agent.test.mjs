@@ -47,6 +47,19 @@ test('data of a project: each mistake is named', () => {
   assert.equal(about('about', undefined) + about('help', undefined) + about('nets', undefined) + about('apart', undefined) + about('stages.0.try', undefined), '', 'these can be left out');
 });
 
+test('the text screen: every letter has its dots, and other signs are refused', () => {
+  const dots = js('LCD.dots'), all = Array.from({ length: 94 }, (_, i) => String.fromCharCode(32 + i)).filter(c => c != '\\');
+  for (const c of [...all, '°']) { assert.equal(dots[c]?.length, 5, c); assert.ok(c == ' ' || dots[c].some(x => x), `${c} is empty`); assert.ok(dots[c].every(x => x >= 0 && x < 256), c); }
+  assert.equal(new Set(all.map(c => String(dots[c]))).size, all.length, 'no two letters look the same');
+  // The dots of the maker’s sheet, HD44780U, table 4 (ROM code A00), from top to bottom
+  const draw = c => Array.from({ length: 7 }, (_, y) => [...dots[c]].map(x => x >> y & 1 ? '#' : '.').join('')).join(' ');
+  assert.equal(draw('H'), '#...# #...# #...# ##### #...# #...# #...#'); assert.equal(draw('R'), '####. #...# #...# ####. #.#.. #..#. #...#'); assert.equal(draw('L'), '#.... #.... #.... #.... #.... #.... #####');
+  const say2 = f => { const d = structuredClone(timer); f(d); return say(js(`wrongData(${J(d)})`)); };
+  assert.equal(say2(d => { d.screen = ['Room: 22.4 °C', 'Low 21.8 Hi 23.1']; }), '');
+  assert.match(say2(d => { d.screen = ['Çay ☕', 'a~b']; }), /the text screen has no Ç ☕ ~\. .*also .*°/);
+  assert.match(say2(d => { d.screen = ['a'.repeat(17), '']; }), /at most 16/);
+});
+
 test('a project with only what it must have still gets all its pages', () => {
   const small = { ...night, about: undefined, help: undefined, nets: undefined, apart: undefined, stages: [{ name: 'First try' }] };
   const r = js(`checkOne(null, ${J(small)}, false)`);

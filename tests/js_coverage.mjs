@@ -25,7 +25,7 @@ const SHOW = args.includes('--show-uncovered');
 /** Map a script URL to one of our files, or '' when it is not one of ours. */
 function fileOf(url) {
   let p = url;
-  const web = url.match(/^http:\/\/[^/]+\/web\/([\w-]+\.js)$/);
+  const web = url.match(/^http:\/\/[^/]+\/web\/(?:v-\w+\/)?([\w-]+\.js)$/);
   if (web) return path.join(WEB, web[1]);
   if (p.startsWith('file://')) p = fileURLToPath(p);
   else {

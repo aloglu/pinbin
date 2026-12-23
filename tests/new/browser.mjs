@@ -212,6 +212,14 @@ export const use = size => async t => {
     await p.evaluate(`document.querySelector('#f-owned').focus(); return 1`); await p.key('ArrowUp'); await p.key('Enter'); await saved('ledr', 'owned', 6);
   });
 
+  await t.test('after an update of Pinbin, an open page loads again with the next step, and keeps a fresh count', async () => {
+    await p.go('part-ledr'); const own = (await p.now())('ledr').owned;
+    await p.evaluate(`window.old = 1; news(); return line`); assert.equal(await p.evaluate('return served == MINE'), true);
+    await p.tap('[data-n="1"]'); await p.evaluate(`served = 'v-another'; location.hash = '#part-c104'; return 1`);
+    await p.is(`!window.old && document.readyState == 'complete' && typeof painted != 'undefined' && document.querySelector('h1') && location.hash == '#part-c104'`, 'a new page');
+    assert.equal((await p.now())('ledr').owned, own + 1);
+  });
+
   await t.test('no connection: the page says so, and Try again saves it', async () => {
     await p.go('part-screw-5');
     const net = offline => p.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });

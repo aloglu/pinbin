@@ -1,7 +1,7 @@
 // Everything that changes a record goes through change(). Changes leave one after the other, so each one starts from the newest version.
 const newRef = () => 'web-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 const pause = ms => new Promise(done => setTimeout(done, ms));
-let line = Promise.resolve();
+let line = Promise.resolve(), served = null; // served: the version of Pinbin that answers now
 
 async function post(body, tries = 3) {
   for (let n = 1; ; n++) { // The reference stays the same, so a change that already arrived does not count twice
@@ -44,6 +44,7 @@ const undo = n => change('Undo', () => [{ do: 'undo', change: n }], 'Undone.');
 async function refresh(quiet) {
   try {
     const r = await fetch('/api/workshop?since=' + VERSION);
+    served = r.headers?.get('X-Pinbin') || served;
     if (r.status == 401) return toast('You are signed out. Load the page again.');
     if (r.status != 200) return;
     const now = await r.json();

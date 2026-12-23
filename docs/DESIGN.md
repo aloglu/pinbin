@@ -72,6 +72,9 @@ This file holds the current direction and the reference material behind it. [Cur
 - **One project, one draft.** A new version takes the place of the old one and keeps the layout if it is still right.
 - **Keep saves exactly what the person saw,** as one change. Pinbin refuses if the draft or a field changed in the meantime, or if the project on the desk has another layout. Undo gives the draft back, and it can be kept again.
 - **Only Pinbin writes a draft record.** It holds the agent’s own actions, and `keep` runs them. The rules are in [work.py](../pinbin/work.py).
+- **The owner’s first draft, 23 December 2026:** a room thermometer, made by their own agent. It showed two faults, and both are fixed for every project.
+  - The page stayed empty after the update, because something between the server and the browser kept old program files for hours, although Pinbin said `no-cache`. Now each version of Pinbin has its files at its own address, `/web/v-…/`, so old and new can never mix. The browser can also keep them, so a page loads with far fewer questions to the server. A page that was open during an update loads again at the next step to another page.
+  - The text screen in 3D had only the letters of the first projects. Now it has the complete letter table of its chip. Pinbin refuses a sign that the screen does not have, and names it.
 - **Going back:** the image `pinbin:stage3` cannot read a draft. Delete all drafts first, then use `compose.stage3.yaml`.
 
 Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts, “use another part instead”. The old records stay unchanged on the server.
