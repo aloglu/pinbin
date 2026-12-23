@@ -93,7 +93,7 @@ This file holds the current direction and the reference material behind it. [Cur
 - **It looks the same.** Sixteen pictures from before and after differ in at most 11 pixels each. A test counts the pieces, so a new model cannot make it slow again without notice.
 - **Not measured:** the owner’s own phone, and its connection. This server has no graphics chip, so the time that the chip itself needs is unknown.
 
-Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts, “use another part instead”. The old records stay unchanged on the server.
+Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts. The old records stay unchanged on the server.
 
 **Models, 23 December 2026.** The workshop has 145 parts, and 113 of them had no model. 51 of those had no picture at all. 44 now have a 3D model and a flat drawing, and 30 of these had no picture before. They need nothing from the owner, because their shape is standard: pin and socket rows, breadboards, capacitors, diodes, transistors, screws, posts, button caps, magnets, a battery, a small button, a chip, socket-to-socket wires and the distance sensor.
 
@@ -303,7 +303,7 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 
 **Open questions.** What shows at a glance where a wire goes? Is a view that moves by itself helpful or annoying? Do both plans read well with busy hands? Should Done marks sync between devices?
 
-**Proposed, waiting for the owner: use another part instead.** The owner asked if Pinbin can offer something they own when a resistor is missing. The advice was yes, with limits. The agent works out what also works from the job of the part and from the makers' documents. Pinbin shows only owned parts, says what changes, and says when nothing owned will do. It never offers the closest size by itself. The picture, steps and checks follow the choice. A swap that needs other wires becomes a variant. Nothing is built.
+**Dropped on 23 December 2026: use another part instead.** The agent already knows what the owner has, and one sentence to it does more than a stored suggestion could. The same question goes for each new feature: is it better than asking the agent?
 
 ### Rejected visual directions (22 December 2026)
 
@@ -353,6 +353,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | The plan fixes the colour of each wire. Step groups are called Black, Colour and Red wires | The person sets the colour. The groups are Ground, Signal and Power wires ([rule 12](#plain-approved-22-december-2026)) | The owner used other colours, and talking about wires by colour caused a mixup | Commit `f629cb9` |
 | 2026-12-23 | A model needs exact pins, and the rest may be typical | Everything visible is accurate and well made, and is compared with photos from every side before the commit ([rule](#how-a-model-is-made)) | The owner rejected a generic XIAO. A model is made once and kept, so the work is worth it | Use the older models in commit `216de6d` |
 | 2026-12-23 | An agent’s change is either a trial in the chat or saved | It can also be a draft, which the owner sees in Pinbin and keeps or deletes | A plan is hard to judge from chat text. Approved by the owner | Remove `draft` from the `change` tool, and the **Drafts** group |
+| 2026-12-23 | “Use another part instead” comes before Look up | Dropped | The owner asked what it does better than telling the agent. Almost nothing | Build it from the description in commit `8be8ebf` |
 
 ## MCP-first workflow (approved)
 
