@@ -253,7 +253,7 @@ export const audit = (size, what = [], also, themes = ['light', 'dark']) => asyn
   const found = [], screens = also || [['list', ''], ['shopping', 'shopping'], ['part with a model', 'part-uno'], ['model with four pins', 'part-finder'], ['long model', 'part-pins-15'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'],
     ['history', 'part-uno', `document.querySelectorAll('#rows .tabs button')[2].click()`], ['pins', 'part-uno', `document.querySelectorAll('#rows .tabs button')[1].click(); document.querySelector('#rows [data-k=pin]').click()`],
     ['legs', 'part-ledr', `document.querySelectorAll('#rows .tabs button')[1].click()`], ['flat', 'part-uno', `document.querySelector('[data-mode=flat]').click()`], ['remove', 'buy-buy-4', `document.querySelector('#rows [data-k=rm]').click()`],
-    ['nothing found', '', `const f = document.querySelector('#find'); f.value = 'zebra'; f.dispatchEvent(new Event('input'))`], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]];
+    ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'], ['nothing found', '', `const f = document.querySelector('#find'); f.value = 'zebra'; f.dispatchEvent(new Event('input'))`], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]];
   for (const theme of themes) {
     await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
     await p.go('');
@@ -652,8 +652,80 @@ export const exact = size => async t => { // The parts that are copied from phot
   quiet(p);
 };
 
+export const tools = size => async t => { // Find a resistor, and the holes of a breadboard
+  const p = await open(await server(t, 'projects'), PROFILE[size], true), phone = size != 'desktop';
+  t.after(async () => { await saveCoverage(p); await p.close(); });
+  const title = async () => (await p.text('#read h2')).trim(), stripes = () => p.evaluate(`return FIND.v.map(c => HUE[c]).join(' ')`), ready = () => p.waitFor('M3?.cur?.ready && !view.classList.contains("soon")', 'the 3D model', 25000);
+  const tapAt = async (x, y) => { if (phone) for (const type of ['touchStart', 'touchEnd']) await p.send('Input.dispatchTouchEvent', { type, touchPoints: type == 'touchStart' ? [{ x, y }] : [] }); else for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await wait(200); };
+  const names = () => p.evaluate(`const v = view.getBoundingClientRect(), b = document.querySelector('#tool').getBoundingClientRect(); return [...view.querySelectorAll('.pin text')].filter(e => e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent.replaceAll('\\u00a0', ' '), l: r.left, r: r.right, in: r.left >= v.left && r.right <= v.right && r.bottom <= v.bottom && (r.right <= b.left || r.top >= b.bottom) }; }).sort((a, b) => a.l - b.l)`);
+  const clear = async () => { const l = await names(); assert.ok(l.length >= 4 && l.every(n => n.in), J(l)); l.forEach((n, i) => i && assert.ok(n.l >= l[i - 1].r - 1, J(l))); return l.map(n => n.t); };
+
+  await t.test('the search and a resistor lead there, and Back returns', async () => {
+    await p.go(''); await p.write('#find', '4k7'); await wait(100);
+    assert.match((await p.all('#ls a'))[0], /Find a resistor\s*4\.7 kΩ/);
+    await p.write('#find', '220 ohm'); await wait(100); const l = await p.all('#ls a'); assert.match(l[0], /Resistor, 220 Ω/); assert.match(l[1], /Find a resistor/); // The part itself comes first
+    await p.go('part-r220'); await p.tap('[data-go="find-resistor-220"]'); await wait(150);
+    assert.equal(await title(), '220 Ω. You own 9.'); assert.equal(await stripes(), 'Red Red Black Black Brown');
+    await p.tap('#back'); await wait(150); assert.equal(await p.evaluate('return hash()'), 'part-r220');
+    await p.go('find-resistor-10000'); await p.tap('#read [data-go]'); await wait(150); assert.equal(await p.evaluate('return hash()'), 'part-r10000');
+    await p.tap('#back'); await wait(150); assert.equal(await p.evaluate('return hash()'), 'find-resistor-10000');
+  });
+
+  await t.test('colours change the size, one press for each stripe', async () => {
+    await p.go('find-resistor-220'); await ready(); assert.deepEqual(await clear(), ['2', '2', '0', '×1', '±1 %']);
+    for (const c of ['Orange', 'Orange', 'Black', 'Brown']) await p.tap('#read [data-hue]', c);
+    assert.equal(await title(), '3.3 kΩ'); assert.equal(await stripes(), 'Orange Orange Black Brown Brown'); await wait(200); assert.deepEqual(await clear(), ['3', '3', '0', '×10', '±1 %']);
+    assert.equal(await p.evaluate('return ST.sel[1]'), 4); assert.equal(await p.evaluate(`return document.querySelector('[data-hue="0"]').disabled`), true); // No last stripe is black
+    assert.equal(await p.evaluate('return hash()'), 'find-resistor-3300'); assert.ok(await p.evaluate('return M3.cur.pins.length == 5'));
+  });
+
+  await t.test('typing a size changes the stripes, and the text stays while the person types', async () => {
+    await p.write('#f-size', '4.7k'); await wait(80);
+    assert.equal(await p.evaluate(`return document.querySelector('#f-size').value + ' ' + (document.activeElement.id)`), '4.7k f-size'); assert.equal(await stripes(), 'Yellow Violet Black Brown Brown');
+    await p.write('#f-size', 'abc'); await wait(80); assert.match(await p.text('#read'), /cannot read this size/); assert.equal(await stripes(), 'Yellow Violet Black Brown Brown');
+    await p.key('Enter'); await wait(80); assert.equal(await p.evaluate(`return document.querySelector('#f-size').value`), '4.7k');
+    await p.write('#f-size', 'abc'); await p.tap('[data-bands="5"]'); await wait(80); assert.equal(await p.evaluate(`return document.querySelector('#f-size').value`), '4.7k'); // To leave the field does the same
+    await p.tap('[data-bands="4"]'); assert.equal(await stripes(), 'Yellow Violet Red Gold'); await wait(150); assert.deepEqual(await clear(), ['4', '7', '×100', '±5 %']);
+    await p.write('#f-size', '220'); await p.key('Enter'); await p.tap('[data-bands="5"]'); await p.tap('[data-around]'); assert.equal(await title(), '10 kΩ. You own 9.');
+  });
+
+  await t.test('a press on a stripe in the picture chooses it, in 3D and flat', async () => {
+    await p.go('find-resistor-220'); await ready(); await wait(200);
+    const at = await p.evaluate(`const v = view.getBoundingClientRect(), h = HOT.filter(h => h.i == 2).at(-1); return [v.x + h.x + h.w / 2, v.y + h.y + h.h / 3]`);
+    await tapAt(...at); assert.equal(await p.evaluate('return ST.sel.join()'), 'pin,2');
+    await p.tap('[data-mode=flat]'); await wait(150); assert.deepEqual(await clear(), ['2', '2', '0', '×1', '±1 %']);
+    const b = await p.evaluate(`const r = document.querySelectorAll('#flat g[data-k=pin][data-i="4"]')[0].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
+    await tapAt(...b); assert.equal(await p.evaluate('return ST.sel.join()'), 'pin,4');
+    await p.tap('[data-mode="3d"]');
+  });
+
+  await t.test('a step with a resistor shows its stripes', async () => {
+    await p.go('project-night'); const n = await p.evaluate(`return flatSteps(PLAN.night).findIndex(s => /^look-size/.test(s.go?.[0]))`); assert.ok(n >= 0);
+    await p.evaluate(`pick('step', ${n}); return 1`); await wait(150); await p.tap('#read [data-go]'); await wait(150); assert.match(await p.evaluate('return hash()'), /^find-resistor-\d+/);
+    await p.tap('#back'); await wait(200); assert.equal(await p.evaluate('return ST.sel.join()'), 'step,' + n); // Back to the same step
+  });
+
+  await t.test('Holes shows the metal, and a press on any hole shows its strip', async () => {
+    await p.go('part-bread'); await ready(); await p.tap('[data-tab=Holes]'); await wait(200);
+    assert.equal(await p.evaluate('return VIEW.mode'), 'flat'); assert.match(await title(), /a10 to e10/); assert.equal(await p.evaluate(`return document.querySelectorAll('#flat .mt1').length + ',' + document.querySelectorAll('#flat .mt0').length`), '1,63');
+    const at = async (k, flat) => p.evaluate(`const v = view.getBoundingClientRect(), [x, y] = hole('${k}'); ${flat ? `const m = document.querySelector('#flat .mt1').getScreenCTM(), q = new DOMPoint(x, y).matrixTransform(m); return [q.x, q.y]` : `const c = M3.V(x, 8.5, y).project(M3.camera); return [v.x + (c.x + 1) / 2 * v.width, v.y + (1 - c.y) / 2 * v.height]`}`);
+    await tapAt(...await at('h22', true)); assert.match(await title(), /f22 to j22/);
+    await tapAt(...await at('bp7', true)); assert.match(await title(), /^The \+ line at the front/); assert.match(await p.text('#read'), /Check first/);
+    await p.tap('[data-mode="3d"]'); await ready(); await wait(300); await tapAt(...await at('c20')); assert.match(await title(), /a20 to e20/); assert.equal(await p.evaluate(`return document.querySelectorAll('#over .mt1').length`), 1);
+    await p.tap('#read [data-nav="1"]'); assert.match(await title(), /a21 to e21/);
+  });
+
+  await t.test('leaving Holes brings the old picture back', async () => {
+    await p.go('part-bread'); await ready(); await p.tap('[data-tab=Holes]'); await p.tap('[data-tab=Details]'); await wait(200);
+    assert.equal(await p.evaluate('return VIEW.mode'), '3d'); assert.equal(await p.evaluate(`return [...document.querySelectorAll('.mt1')].filter(e => e.checkVisibility()).length`), 0);
+    await p.tap('[data-tab=Holes]'); await p.evaluate(`location.hash = 'part-uno'; return 1`); await wait(300); assert.equal(await p.evaluate('return VIEW.mode'), '3d');
+    await p.go('part-uno'); assert.ok(!(await p.all('#rows .tabs button')).includes('Holes'));
+  });
+  quiet(p);
+};
+
 export const auditProjects = (size, theme) => audit(size, ['projects', 'draft'], [['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `pick('bin', 0)`], ['projects', 'projects'], ['project', 'project-night'], ['kadran', 'project-kadran'],
   ['test step', 'project-night', `pick('step', 2)`], ['part step', 'project-timer', `pick('step', 4)`], ['wire step', 'project-timer', `pick('step', 13)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`],
   ['solder step', 'project-kadran', `pick('step', 7)`], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['wire', 'project-kadran', `pick('wire', 3)`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],
-  ['flat', 'project-night', `setMode('flat'); pick('step', 6)`], ['flat side', 'project-kadran', `setMode('flat'); setSide('front')`], ['part of a project', 'project-timer', `pick('obj', 'ec11')`], ['checks', 'project-kadran', `pick('chk', 0)`],
+  ['flat', 'project-night', `setMode('flat'); pick('step', 6)`], ['flat side', 'project-kadran', `setMode('flat'); setSide('front')`], ['holes', 'part-bread', `document.querySelector('[data-tab=Holes]').click()`], ['long line', 'part-bread', `ST.tab['part-bread'] = 'Holes'; pick('strip', 63)`], ['part of a project', 'project-timer', `pick('obj', 'ec11')`], ['checks', 'project-kadran', `pick('chk', 0)`],
   ['help', 'project-night', `pick('help', 0)`], ['program', 'project-night', `document.querySelector('[data-tab=Program]').click()`], ['moved', 'project-night', `pick('step', 6); zoomBy(1)`], ['part in a project', 'part-uno', `document.querySelector('#rows [data-k=use]').click()`], ['find', '', `const f = document.querySelector('#find'); f.value = 'light'; f.dispatchEvent(new Event('input'))`]], [theme]);

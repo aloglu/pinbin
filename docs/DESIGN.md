@@ -49,7 +49,7 @@ This file holds the current direction and the reference material behind it. [Cur
 - **A mark shows at once and is saved in the background.** Without a connection it stays on that device, also after a new start, and Pinbin saves it later. If two devices mark different steps at the same time, both marks count. An open project looks for news every 5 seconds.
 - **A done step is known by its title.** Two steps of one project may not have the same title, and a test checks that. If a later version changes the title of a step, its mark is lost in a build that is not finished.
 - **A project with a done step holds its parts.** Other projects then warn. **I took it apart** frees the parts, and Undo brings the build back.
-- **Not there yet:** the Look up pages. The colours of a resistor are in the text of its step.
+- **Resistors and breadboard holes** have their own help since 23 December 2026: [Find a resistor and Holes](#find-a-resistor-and-holes).
 - Code: [projects.js](../pinbin/web/projects.js) (marks, states and words) and [scene.js](../pinbin/web/scene.js) (the picture).
 
 **Stage 3: the agent’s side, built on 23 December 2026.** The owner tried it with their own agent on the same day. It suggested a room thermometer after a trial run and saved nothing. The owner asked to see such a plan in Pinbin, so drafts came next. The agent uses the same address as the old Pinbin, `/mcp`, with the same Cloudflare sign-in, so the owner has nothing to set up.
@@ -93,7 +93,7 @@ This file holds the current direction and the reference material behind it. [Cur
 - **It looks the same.** Sixteen pictures from before and after differ in at most 11 pixels each. A test counts the pieces, so a new model cannot make it slow again without notice.
 - **Not measured:** the owner’s own phone, and its connection. This server has no graphics chip, so the time that the chip itself needs is unknown.
 
-Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts. The old records stay unchanged on the server.
+Left for later: price comparison, calculators, a full glossary, models for more parts. There are no Look up pages. The old records stay unchanged on the server.
 
 **Models, 23 December 2026.** The workshop has 145 parts, and 113 of them had no model. 51 of those had no picture at all. 44 now have a 3D model and a flat drawing, and 30 of these had no picture before. They need nothing from the owner, because their shape is standard: pin and socket rows, breadboards, capacitors, diodes, transistors, screws, posts, button caps, magnets, a battery, a small button, a chip, socket-to-socket wires and the distance sensor.
 
@@ -119,6 +119,18 @@ Left for later: price comparison, calculators, a full glossary and Look up pages
 - **Live since 23 December 2026** as `pinbin:desk2`. To go back, use `compose.desk.yaml` or `compose.exact.yaml`.
 - **A press could get lost, fixed the same day.** The page draws its controls again when a save ends. If a finger was on a button at that moment, the button was replaced and the press did nothing. Now the page waits until the person lets go.
 - **Names at the pins:** names stand outside the whole picture, also above it when a part has legs on two edges. When wires are close together, the names spread out and their lines bend. A part with eight pins or fewer always shows all its names. A test checks on both sizes that no name leaves the view or lies over another.
+
+##### Find a resistor and Holes
+
+Built on 23 December 2026, after the owner saw a picture of both and said yes. They replace the Look up tab. Everything else in that plan is faster to ask the agent, so there are no pages for words.
+
+- **Find a resistor** (`web/finder.js`) is one page for both directions. Choose the colours and read the size, or type the size and see the stripes. It opens from the search (“220 ohm”, “4k7”, “resistor”), from a resistor’s page and from a step with a resistor. Back returns to the same place. The address holds the size.
+- **It names the part that the owner has,** with its count, or the box of resistors to look in. It says when a size is not usual, and shows the size from the other end when both make sense. It always asks for a check with the meter, because some colours look almost the same.
+- **One press for each stripe.** After a colour, the next stripe is ready. Ten colour buttons keep their places. A colour that is not possible for a stripe is pale.
+- **Holes** (`web/holes.js`) is a tab on each breadboard. It shows the metal inside the board, in the flat picture and on the 3D model. Press any hole to see its strip. The tab opens the flat picture. When the person leaves it, the picture is as before. The strips come from the same hole data as the projects.
+- **Long lines:** on some boards they are cut in the middle, so the page gives a beep test and says what a beep and silence mean.
+- **A field that the page draws again** gives “change” at each letter. So the size field uses Enter and leaving the field instead. Do the same for a new field that changes the page while somebody types.
+- **Live since 23 December 2026** as `pinbin:find`. To go back, use `compose.desk2.yaml`.
 
 #### How a model is made
 
@@ -187,7 +199,7 @@ Rules of the language:
 - The Details row **3D model** says where the shape comes from. Small parts on the boards are estimates.
 - If 3D cannot start, the flat drawing shows.
 
-**Look up.** The owner asked about tools and a glossary, and invited a different approach. The rebuild’s core list had left both out by mistake. There is no toolbox and no separate glossary section. A beginner does not know which calculator or word to look for, so help starts from the part or the step and ends at a part that the owner has.
+**Look up.** *Replaced on 23 December 2026 by [Find a resistor and Holes](#find-a-resistor-and-holes). This text is the plan of the first demo.* The owner asked about tools and a glossary, and invited a different approach. The rebuild’s core list had left both out by mistake. There is no toolbox and no separate glossary section. A beginner does not know which calculator or word to look for, so help starts from the part or the step and ends at a part that the owner has.
 
 - **Read a part.** Resistor bands (four or five) and the number on a ceramic capacitor. Each answer names the matching part, its free count and its drawer. The page warns when bands are not a common value, or when they also make sense from the other end.
 - **Choose a resistor for an LED.** One page is both the calculator and the explanation. The model lights by the calculated current. The list holds resistors from the workshop, each with its result.
@@ -354,6 +366,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-23 | A model needs exact pins, and the rest may be typical | Everything visible is accurate and well made, and is compared with photos from every side before the commit ([rule](#how-a-model-is-made)) | The owner rejected a generic XIAO. A model is made once and kept, so the work is worth it | Use the older models in commit `216de6d` |
 | 2026-12-23 | An agent’s change is either a trial in the chat or saved | It can also be a draft, which the owner sees in Pinbin and keeps or deletes | A plan is hard to judge from chat text. Approved by the owner | Remove `draft` from the `change` tool, and the **Drafts** group |
 | 2026-12-23 | “Use another part instead” comes before Look up | Dropped | The owner asked what it does better than telling the agent. Almost nothing | Build it from the description in commit `8be8ebf` |
+| 2026-12-23 | Look up is the third tab, with pages for words | [Find a resistor and Holes](#find-a-resistor-and-holes), and no tab | Only these two are faster than asking the agent. The owner approved a picture of both | Build the Look up tab from the demo |
 
 ## MCP-first workflow (approved)
 

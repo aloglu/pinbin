@@ -47,7 +47,7 @@ Object.assign(FIT, {
 FIT.ledr = FIT.led; FIT.ledy = { ...FIT.led, ways: [{ ...FIT.led.ways[0], v: 2.1 }] };
 function resistorFit(ohm) { // Any resistor with wire legs
   const five = bandsFor(ohm, 5), four = bandsFor(ohm, 4), c = v => v.map(i => HUE[i].toLowerCase()).join(', ');
-  return { job: 'Resistor', me: `the ${val(ohm, 'Ω')} resistor`, legs: [['1', 0, 0], ['2', 'n', 0]], row: ['1', '2'], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5], ways: [{ from: '1', to: '2', ohm }], put: `Bend its legs down. Put one into {1} and the other into {2}, either way around. Its bands are ${c(five)}. With four bands: ${c(four)}.`, more: GO_RES(ohm) };
+  return { job: 'Resistor', me: `the ${val(ohm, 'Ω')} resistor`, legs: [['1', 0, 0], ['2', 'n', 0]], row: ['1', '2'], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5], ways: [{ from: '1', to: '2', ohm }], put: `Bend its legs down. Put one into {1} and the other into {2}, either way around. Its stripes are ${c(five)}. With four stripes: ${c(four)}.`, more: GO_RES(ohm) };
 }
 for (const [id, ohm] of [['r220', 220], ['r1000', 1000], ['r10000', 10000]]) FIT[id] = resistorFit(ohm);
 // The record of a part can bring its own numbers and words, in its field fit. ohm: any resistor. like: a part that Pinbin knows, and the other fields replace its fields.

@@ -155,8 +155,8 @@ let M3 = null; const boot3 = () => M3 = (() => {
   }
   // One resistor from close by. Its bands change.
   function bands3(v) {
-    const g = group(), u = group(g), m = { g, low: 1.15, focus: [-3.3, -1.1, -1.1, 3.3, 1.1, 1.1], view: [-.12, .72] }; lead(g, [[-15, 0, 0], [15, 0, 0]]);
-    m.set = c => { dropAll(u); resBody(u, c, 0, 0, 0); m.pins = BANDX[c.length].map(b => [(b[0] + b[1]) / 2, .75, .75]); }; m.set(v); return m;
+    const g = group(), u = group(g), m = { g, low: 1.15, focus: [-3.3, -1.1, -1.1, 3.3, 1.1, 1.1], view: [0, .3] }; lead(g, [[-15, 0, 0], [15, 0, 0]]);
+    m.set = c => { dropAll(u); resBody(u, c, 0, 0, 0); m.pins = BANDX[c.length].map(b => [(b[0] + b[1]) / 2, 0, 1.1]); }; m.set(v); return m;
   }
   // An LED and its resistor on a breadboard, with light that follows the current.
   function ledrig({ c, ohm, ma }) {

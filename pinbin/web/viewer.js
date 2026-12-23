@@ -27,6 +27,12 @@ function soon(it, key, show) { // true: not now
   return true;
 }
 
+function showHoles(on) { // The metal in a breadboard shows best from straight above. Afterwards, the picture is again as it was.
+  if (on && !VIEW.back) Object.assign(VIEW, { back: VIEW.mode, mode: 'flat', face: 'top', x: 0, y: 0, k: 1, moved: false });
+  else if (!on && VIEW.back) Object.assign(VIEW, { mode: VIEW.mode == 'flat' ? VIEW.back : VIEW.mode, back: '' });
+}
+const stripNow = () => ST.sel?.[0] == 'strip' && boardOf(shown) ? ST.sel[1] : -1;
+
 function showPart(p, fresh) {
   shown = p;
   if (fresh) Object.assign(VIEW, { x: 0, y: 0, k: 1, moved: false, turned: false, face: p.face || 'top' });
@@ -44,7 +50,7 @@ function showPart(p, fresh) {
   if (d2 && M3) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');
   $('#undrawn').hidden = !(d2 && M3 && p.undrawn == VIEW.face);
   $('#turn').hidden = mode != '3d' || !p.two || !M3;
-  view.classList.toggle('ph', mode == 'photo');
+  view.classList.toggle('ph', mode == 'photo'); view.classList.toggle('fr', p == FINDER);
 
   const W = view.clientWidth, H = view.clientHeight;
   let d3 = false;
@@ -52,7 +58,7 @@ function showPart(p, fresh) {
     if (soon(p, p.look, () => showPart(p, fresh || !VIEW.moved))) return;
     const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : p.look == 'lcd' ? [thin ? 66 : 90, 20, thin ? 66 : 90, 20] : PINS[p.look]?.some(q => q.side == 't') ? [30, 60, 74, 60] : n && PINS[p.look][0].side == 'r' ? [16, 14, 136, 34] : n && PINS[p.look][0].side == 'l' ? [84, 14, PINS[p.look].some(q => q.side == 'r') ? 120 : 74, 34] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
     if (d2 && VIEW.face == 'bottom') [pad[0], pad[2]] = [Math.max(16, pad[2] - 58), Math.max(74, pad[0] + 58)]; // Seen from below, left and right change places. The buttons stay at the right
-    d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad });
+    d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad, data: p.data });
     if (!d3) M3 = null;
     else if (fresh) M3.cur.moved = 0;
   }
@@ -69,15 +75,15 @@ function figure(p) {
   drawnFlat = p;
   const W = view.clientWidth, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
-  const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
+  const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
   const x0 = (W - (!beside ? 44 : W < 500 ? 28 : 0) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
-  const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
+  const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), own = p == FINDER && stripeNames(pins.map(q => x0 + q.x * s)), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
   const one = (q, i) => {
     if (q.under) return [false, '']; // On the other side
     const x = x0 + q.x * s, y = y0 + q.y * s, on = i == chosen, tw = q.name.length * 8.4 + 14;
     let line, box, text, touch;
     if (below) {
-      const row = rowOf(q), slot = row.map(p => Math.max(gap, p.name.length * 8.4 + 20)), sum = l => l.reduce((a, b) => a + b, 0), j = row.indexOf(q), cx = clamp(x0 + mid * s - sum(slot) / 2, 4, Math.max(4, W - 4 - sum(slot))) + sum(slot.slice(0, j)) + slot[j] / 2, bw = Math.max(gap - 8, tw), up = q.side == 't', ty = up ? y0 - 56 : by;
+      const row = rowOf(q), slot = row.map(p => Math.max(gap, p.name.length * 8.4 + 20)), sum = l => l.reduce((a, b) => a + b, 0), j = row.indexOf(q), cx = own ? own[i] : clamp(x0 + mid * s - sum(slot) / 2, 4, Math.max(4, W - 4 - sum(slot))) + sum(slot.slice(0, j)) + slot[j] / 2, bw = Math.max(gap - 8, tw), up = q.side == 't', ty = up ? y0 - 56 : by;
       line = up ? `M${x} ${y}V${ty + 44}L${cx} ${ty + 32}V${ty + 30}` : `M${x} ${y}V${by - 14}L${cx} ${by - 2}V${by}`; box = [cx - bw / 2, ty, bw, 30]; text = [cx, ty + 20, 'middle']; touch = up ? [cx - gap / 2, ty - 6, gap, y + 8 - ty] : [cx - gap / 2, y - 8, gap, by + 40 - y];
     } else {
       const left = q.side == 'l', e = left ? x0 - 14 : x0 + w * s + 14, few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
@@ -91,7 +97,7 @@ function figure(p) {
     const rect = (c, r) => `<rect class="${c}" x="${n2(r[0])}" y="${n2(r[1])}" width="${n2(r[2])}" height="${n2(r[3])}"/>`;
     return [on, `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}">${all || on ? `<path d="${line}"/>${rect('bx', box)}<text x="${n2(text[0])}" y="${n2(text[1])}" text-anchor="${text[2]}">${esc(q.name)}</text>` : ''}${on || below ? `<circle cx="${n2(x)}" cy="${n2(y)}" r="${clamp(s * .7, 4, 7)}"/>` : ''}${rect('hz', touch)}</g>`];
   };
-  $('#flat').innerHTML = `<svg class="art" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(p.look)}</g>${pins.map(one).sort((a, b) => a[0] - b[0]).map(q => q[1]).join('')}</svg>`;
+  $('#flat').innerHTML = `<svg class="art" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(p.look)}${stripNow() < 0 ? '' : stripsFlat(boardOf(p), stripNow())}</g>${pins.map(one).sort((a, b) => a[0] - b[0]).map(q => q[1]).join('')}</svg>`;
 }
 
 // ---- Names on the 3D model. px turns a 3D point into pixels.
@@ -109,6 +115,10 @@ function rowBelow(q, names, chosen, end = 0) { // One name under each pin, or un
 }
 
 const around = px => { const { min: a, max: b } = M3.cur.box, l = [a.x, b.x].flatMap(x => [a.y, b.y].flatMap(y => [a.z, b.z].map(z => px(M3.V(x, y, z))))), xs = l.map(p => p[0]), ys = l.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }; // The place of the whole model on the screen
+function underEach(q, names, chosen, end) { // The names of the stripes, on one line under the resistor
+  const y = Math.min(view.clientHeight - 34, end + 10), at = q.map((p, i) => i).sort((a, b) => q[a][0] - q[b][0]), x = stripeNames(at.map(i => q[i][0]));
+  return at.map((i, j) => named(i, names[i], i == chosen, q[i], [x[j], y + 2], [x[j] - 14, y, 28, 30])).join('');
+}
 function eachSide(q, names, chosen, px) { // One pin at each end: the name stands outside the model, on the side of its pin
   const W = view.clientWidth, H = view.clientHeight, [a, , b] = around(px), first = q[0][0] <= q[1][0] ? 0 : 1;
   if (Math.abs(q[0][0] - q[1][0]) < 50) return rowBelow(q, names, chosen);
@@ -147,14 +157,17 @@ function labels(px) {
   const pins = PINS[shown.look] || [], q = (M3.pins() || []).map(px), chosen = pinNow(), names = pins.map(p => p.name), side = isFlat() && !['top', 'bottom'].includes(VIEW.face);
   HOT = [];
   let s = '';
+  if (stripNow() >= 0 && !isFlat() && !M3.under()) { const b = boardOf(shown), y = b.top + .02; s = stripsOver(b, stripNow(), (x, z) => px(M3.V(x, y, z))); }
   if (q.length && pins.length) {
     const xs = q.map(p => p[0]).sort((a, b) => a - b), apart = pins.length <= 8 && xs.every((x, i) => !i || x - xs[i - 1] > 14);
-    if (side) s = apart ? rowBelow(q, names, chosen) : chosen >= 0 ? named(chosen, names[chosen], true, q[chosen], [q[chosen][0], q[chosen][1] - 16], [q[chosen][0] - chipW(names[chosen]) / 2, q[chosen][1] - 46, chipW(names[chosen]), 30]) : '';
+    if (side && shown != FINDER) s = apart ? rowBelow(q, names, chosen) : chosen >= 0 ? named(chosen, names[chosen], true, q[chosen], [q[chosen][0], q[chosen][1] - 16], [q[chosen][0] - chipW(names[chosen]) / 2, q[chosen][1] - 46, chipW(names[chosen]), 30]) : '';
+    else if (shown == FINDER) s = underEach(q, names, chosen, around(px)[3]);
     else if (pins.some(p => p.side == 't')) s = twoRows(q, pins, chosen, px);
     else if (pins.length > 8) s = alongEdges(q, pins, chosen, px);
     else if (pins.length == 2 && pins[0].side != pins[1].side) s = eachSide(q, names, chosen, px);
     else s = pins[0].side == 'b' ? rowBelow(q, names, chosen, legsUnder(shown.look) ? around(px)[3] : 0) : columnBeside(q, names, chosen);
   }
+  if (shown == FINDER && q.length) { const [, top, , end] = around(px), x = q.map(p => p[0]); q.forEach((p, i) => { const g = 1 / 0, a = Math.min(...x.map(v => v < p[0] ? (p[0] - v) / 2 : g), 30), b = Math.min(...x.map(v => v > p[0] ? (v - p[0]) / 2 : g), 30); HOT.push({ i, x: p[0] - a, y: top, w: a + b, h: end - top }); }); } // Each stripe can be pressed
   $('#over').innerHTML = s;
   tools();
 }
@@ -234,6 +247,7 @@ function turnOver() { if (planNow()) return turnScene(); M3.over2(); VIEW.turned
   });
   const tap = (x, y) => {
     if (planNow()) { const o = M3.at(x, y); if (o) tapScene(o.k, o.id); return; }
+    if (stripNow() >= 0) { const b = boardOf(shown), q = !isFlat() && !M3.under() && M3.plane(x, y, b.top), n = q ? stripNear(b, ...q) : -1; if (n >= 0) pick('strip', n); return; }
     const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4), i = h ? h.i : PINS[shown.look] ? M3.near(x, y, 24) : -1;
     if (i >= 0) pick('pin', i);
   };

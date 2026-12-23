@@ -18,20 +18,20 @@ const when = at => { const d = new Date(at), o = { day: 'numeric', month: 'short
 const who = c => ({ owner: 'You', agent: 'Your agent', import: 'Import from the old Pinbin' })[c.actor] || c.actor;
 
 // ---- Which page is open
-const itemOf = ([k, id]) => k == 'part' ? P[id]?.ghost ? null : P[id] : k == 'project' ? [...drafts(), ...projects()].find(pr => pr.id == id) : BUY[id] && BUY[id].state != 'arrived' ? BUY[id] : null;
-const partNow = () => cur && (cur[0] == 'part' ? P[cur[1]] : P[BUY[cur[1]]?.part]); // On the page of a project: nothing
-const route = () => { const m = /^(part|buy|project)-(.+)$/.exec(hash()), r = m && [m[1], m[2]]; return r && itemOf(r) ? r : null; };
+const itemOf = ([k, id]) => k == 'find' ? id == 'resistor' && FINDER : k == 'part' ? P[id]?.ghost ? null : P[id] : k == 'project' ? [...drafts(), ...projects()].find(pr => pr.id == id) : BUY[id] && BUY[id].state != 'arrived' ? BUY[id] : null;
+const partNow = () => cur && (cur[0] == 'find' ? FINDER : cur[0] == 'part' ? P[cur[1]] : P[BUY[cur[1]]?.part]); // On the page of a project: nothing
+const route = () => { const m = /^(find)-(resistor)(?:-|$)/.exec(hash()) || /^(part|buy|project)-(.+)$/.exec(hash()), r = m && [m[1], m[2]]; return r && itemOf(r) ? r : null; };
 const key = r => r.join('-');
-const nameOf = h => { const [, k, id] = /^(part|buy|project)-(.+)$/.exec(h) || []; return k == 'part' ? P[id]?.name : k == 'project' ? PLAN[id]?.name : k ? 'Shopping list' : 'the list'; };
+const nameOf = h => { const [, k, id] = /^(part|buy|project|find)-(.+)$/.exec(h) || []; return k == 'find' ? FINDER.name : k == 'part' ? P[id]?.name : k == 'project' ? PLAN[id]?.name : k ? 'Shopping list' : 'the list'; };
 const TRAIL = [], LEFT = {}; // Pages to go back to, after Open, and what was chosen there
 let HERE = '', opened = false, returned = null;
 
 function enter() {
   const h = hash();
   if (TRAIL.at(-1) == h) { TRAIL.pop(); returned = LEFT[h]; }
-  else if (opened && /^(part|buy|project)-/.test(HERE)) { TRAIL.push(HERE); LEFT[HERE] = { sel: ST.sel, top: $('#rows .sc')?.scrollTop }; }
+  else if (opened && /^(part|buy|project|find)-/.test(HERE)) { TRAIL.push(HERE); LEFT[HERE] = { sel: ST.sel, top: $('#rows .sc')?.scrollTop }; }
   else if (h != HERE) TRAIL.length = 0;
-  opened = false; HERE = h;
+  opened = false; HERE = h; openFind(h);
 }
 
 // ---- One row, used for everything
@@ -54,7 +54,11 @@ const partRow = p => () => link('part-' + p.id, units(esc(p.name)), esc(countSay
 const buyRow = b => () => link('buy-' + b.id, units(esc(P[b.part].name)), b.want, pic(P[b.part]));
 
 function rowsFor() {
-  if (Q.trim()) return [...findProjects(Q), ...search(Q).map(id => partRow(P[id]))];
+  if (Q.trim()) {
+    const l = search(Q), size = findFor(Q), tool = size && (() => link(size > 0 ? 'find-resistor-' + size : 'find-resistor', FINDER.name, size > 0 ? val(size, 'Ω') : '', `<span class="l">${svgOf('bands', .2)}</span>`)), rows = [...findProjects(Q), ...l.map(id => partRow(P[id]))];
+    if (tool) rows.splice(size > 0 && P[l[0]] && ohmOf(P[l[0]]) == size ? 1 : 0, 0, tool); // The part itself comes first
+    return rows;
+  }
   if (LIST == 'projects') return projectRows();
   const byPart = (a, b) => byName(P[a.part], P[b.part]);
   if (LIST == 'shopping') {
@@ -125,6 +129,8 @@ function read() {
   const p = partNow(), [k, i] = ST.sel || [], b = cur[0] == 'buy' && BUY[cur[1]];
   if (ST.word) return { title: ST.word, text: `<p>${WORDS[ST.word]}</p>`, does: '<button class="b" data-unword>Close</button>' };
   if (cur[0] == 'project') return readProject(PLAN[cur[1]], k, i);
+  if (cur[0] == 'find') return readFind(i);
+  if (k == 'strip') return readStrip(p, i);
   if (k == 'pin') { const l = pinsOf(p), q = l[i], use = p.look ? pinUse(p.look, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>', n: l.length, i }; }
   if (k == 'fact') { const f = p.facts[i]; return { title: `${esc(f.name)}: ${esc(units(f.value))}`, text: `${f.say ? `<p>${txt(f.say)}</p>` : ''}${srcSay(p, f.src)}`, n: p.facts.length, i }; }
   if (k == 'm3d') return { title: `3D model: ${p.m3d[0].toLowerCase()}`, text: `<p>${p.m3d[1]}</p>` };
@@ -149,7 +155,7 @@ function read() {
 }
 
 // ---- The details on the right
-const tabsOf = p => cur[0] == 'project' ? PROJECT_TABS(PLAN[cur[1]]) : cur[0] == 'buy' ? ['Shopping'] : ['Details', ...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], 'History'];
+const tabsOf = p => cur[0] == 'project' ? PROJECT_TABS(PLAN[cur[1]]) : cur[0] == 'buy' ? ['Shopping'] : cur[0] == 'find' ? ['Resistor'] : ['Details', ...boardOf(p) ? ['Holes'] : [], ...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], 'History'];
 const pinNow = () => ST.sel?.[0] == 'pin' ? ST.sel[1] : -1;
 const tabNow = () => { const l = tabsOf(partNow()), t = ST.tab[key(cur)]; return l.includes(t) ? t : l[0]; };
 const draftKey = f => key(cur) + '.' + f;
@@ -166,6 +172,8 @@ function field(f, label, hint, long) {
 function body(tab) {
   if (cur[0] == 'project') return projectBody(PLAN[cur[1]], tab);
   const p = partNow(), b = BUY[cur[1]];
+  if (cur[0] == 'find') return findBody();
+  if (tab == 'Holes') return holesBody(p, ST.sel[1]);
   if (cur[0] == 'buy') {
     return `<ul>${stepper('want', 'Number', b.want, 1)}${field('order', 'Order', 'Shop or parcel')}${field('price', 'Price', 'With its currency')}${field('note', 'Note', 'Write a note', 1)}${b.link ? `<li><a class="r" href="${esc(b.link)}" target="_blank" rel="noopener"><span class="n">Shop page</span><span class="v">${esc(new URL(b.link).hostname.replace(/^www\./, ''))}</span></a></li>` : ''}${row('whole', 0, 'Part', esc(countSay(p)))}${row('rm', 0, 'Remove from the list')}</ul>`;
   }
@@ -180,7 +188,7 @@ function body(tab) {
     ${usesOf(p.id).map(([pr, n], i) => row('use', i, esc(pr.name), pr.done ? `has ${n} now` : `needs ${n}`)).join('')}${DESK.flatMap(d => d.has.filter(h => h[0] == p.id).map(h => `<li class="r"><span class="n">${esc(cap0(d.name.replace('the ', '')))}</span><span class="v">has ${h[1]} now</span></li>`)).join('')}
     ${field('place', 'Place', 'For example: blue box')}${field('note', 'Note', 'Write a note', 1)}
     ${(p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('')}${cares(p).map((c, i) => row('care', i, c[0], c[3] == 'Check first' ? lab('check') : c[3])).join('')}
-    ${p.look && p.m3d ? row('m3d', 0, '3D model', p.m3d[0]) : ''}${buys.some(x => x.state == 'buy') ? '' : `<li><button class="r act" data-does="want"><span class="n">Add to shopping list</span></button></li>`}</ul>
+    ${isResistor(p) ? `<li><button class="r act" data-go="find-resistor${ohmOf(p) ? '-' + ohmOf(p) : ''}"><span class="n">${ohmOf(p) ? 'See its stripes' : 'Find a resistor by its stripes'}</span></button></li>` : ''}${p.look && p.m3d ? row('m3d', 0, '3D model', p.m3d[0]) : ''}${buys.some(x => x.state == 'buy') ? '' : `<li><button class="r act" data-does="want"><span class="n">Add to shopping list</span></button></li>`}</ul>
     <datalist id="places">${places().map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
 }
 
@@ -188,7 +196,7 @@ function body(tab) {
 let lastRows = ''; // The rows of the open project, without what is chosen
 
 // A press goes down and then up. If the page draws its controls again in between, the button under the finger is a new one and the press is lost. So a paint waits until the person lets go.
-let HELD = false, OWED = '', letGo;
+let HELD = false, OWED = '', letGo, REDRAW = false;
 const released = () => { clearTimeout(letGo); HELD = false; if (OWED) setTimeout(() => OWED && paint(OWED)); };
 addEventListener('pointerdown', () => { clearTimeout(letGo); HELD = true; }, true);
 addEventListener('pointerup', () => { clearTimeout(letGo); letGo = setTimeout(released, 100); }, true); // On a touch screen, the click comes a little later
@@ -218,19 +226,23 @@ function paint(resized) {
   painted = now;
   const pr = cur[0] == 'project' && it, wn = pr ? tally(pr) : '';
   $('#main').classList.toggle('pr', !!pr);
-  const back = TRAIL.at(-1), tabs = tabsOf(p), tab = tabNow(), say = back ? nameOf(back) : '';
-  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? (pr.draft ? '<b>Draft.</b> ' : '') + esc(pr.goal) : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
+  $('#app').classList.toggle('fr', cur[0] == 'find');
+  const back = TRAIL.at(-1), tabs = tabsOf(p), tab = tabNow(), find = cur[0] == 'find', say = back ? nameOf(back) : '';
+  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? (pr.draft ? '<b>Draft.</b> ' : '') + esc(pr.goal) : find ? 'Hold it with the wider gap on the right.' : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
+  if (find) { if (ST.sel?.[0] != 'pin') ST.sel = ['pin', 0]; ST.sel[1] = Math.min(ST.sel[1], FIND.v.length - 1); } // One stripe is always chosen, and on the page of a breadboard one strip
+  else if (tab == 'Holes' && ST.sel?.[0] != 'strip') ST.sel = ['strip', stripStart(boardOf(p))];
+  showHoles(tab == 'Holes');
   explain(read());
 
   const old = $('#rows .sc'), top = fresh ? returned?.top || 0 : old?.dataset.t == tab ? old.scrollTop : 0, across = $('#code')?.scrollLeft || 0;
   returned = null;
-  const focus = a?.closest?.('#rows,#read') && (a.dataset.f ? `[data-f="${a.dataset.f}"]` : a.dataset.k ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a.dataset.add ? `[data-add="${a.dataset.add}"][data-of="${a.dataset.of}"]` : a.dataset.tab ? `[data-tab="${a.dataset.tab}"]` : a.dataset.nav ? `[data-nav="${a.dataset.nav}"]` : a.dataset.done !== undefined || a.dataset.start !== undefined ? '[data-done]' : a.dataset.c || a.dataset.pal !== undefined ? '[data-pal]' : a.dataset.does || a.dataset.unword !== undefined ? '#read button' : '') || a?.dataset?.v && `[data-v="${a.dataset.v}"]`, range = a?.dataset?.f ? [a.selectionStart, a.selectionEnd] : null;
+  const focus = a?.closest?.('#rows,#read') && (a.dataset.f ? `[data-f="${a.dataset.f}"]` : a.dataset.k ? `.r[data-k="${a.dataset.k}"][data-i="${a.dataset.i}"]` : a.dataset.add ? `[data-add="${a.dataset.add}"][data-of="${a.dataset.of}"]` : a.dataset.size !== undefined ? '[data-size]' : a.dataset.hue ? `[data-hue="${a.dataset.hue}"]` : a.dataset.bands ? `[data-bands="${a.dataset.bands}"]` : a.dataset.around !== undefined ? '[data-around]' : a.dataset.tab ? `[data-tab="${a.dataset.tab}"]` : a.dataset.nav ? `[data-nav="${a.dataset.nav}"]` : a.dataset.done !== undefined || a.dataset.start !== undefined ? '[data-done]' : a.dataset.c || a.dataset.pal !== undefined ? '[data-pal]' : a.dataset.does || a.dataset.unword !== undefined ? '#read button' : '') || a?.dataset?.v && `[data-v="${a.dataset.v}"]`, range = a?.dataset?.f || a?.dataset?.size !== undefined ? [a.selectionStart, a.selectionEnd] : null;
   const all = `${tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button data-tab="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : `<h2 class="tabs one">${tabs[0]}</h2>`}<div class="sc" data-t="${tab}">${body(tab)}</div>`;
   const press = /aria-pressed="(true|false)"/g, same = all.replace(press, 'aria-pressed');
   if (pr && same == lastRows) { // Only another row is chosen, so the list stays
     const on = [...all.matchAll(press)];
     $$('#rows [aria-pressed]').forEach((e, i) => { if (e.getAttribute('aria-pressed') != on[i][1]) e.setAttribute('aria-pressed', on[i][1]); });
-  } else $('#rows').innerHTML = all;
+  } else { REDRAW = true; $('#rows').innerHTML = all; REDRAW = false; }
   lastRows = pr ? same : '';
   $$('#rows textarea').forEach(grow);
   const sc = $('#rows .sc'), on = $('[aria-pressed=true].r', sc);
@@ -314,10 +326,10 @@ function leave(part) { // The open row of the shopping list is gone, so show the
   if (small()) location.replace('#' + LIST); else location.replace('#part-' + part);
 }
 
-const TAB_OF = { step: 'Steps', wire: 'Wires', obj: 'Parts', chk: 'Checks', help: 'Checks' };
+const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk: 'Checks', help: 'Checks' };
 function pick(k, i) {
   ST.word = null; ST.pal = false; ST.sel = [k, k == 'obj' ? i : +i];
-  if (k == 'pin') ST.tab[key(cur)] = tabsOf(partNow())[1];
+  if (k == 'pin' && cur[0] != 'find') ST.tab[key(cur)] = tabsOf(partNow())[1];
   if (TAB_OF[k]) ST.tab[key(cur)] = TAB_OF[k];
   if (k == 'step') ST.at[cur[1]] = +i;
   paint();
@@ -350,6 +362,10 @@ document.addEventListener('click', e => {
   const d = b.dataset, pr = planNow();
   if (pr && inProject(pr, b, d)) return;
   if (d.does) DOES[d.does]();
+  else if (d.go) { saveCount(); opened = true; location.hash = d.go; }
+  else if (d.hue) { const [, i] = ST.sel; findHue(i, +d.hue); ST.sel = ['pin', Math.min(i + 1, FIND.v.length - 1)]; found(); } // The next stripe is ready for its colour
+  else if (d.bands) { findCount(+d.bands); found(); }
+  else if (d.around !== undefined) { FIND.v.reverse(); found(); }
   else if (d.add) { count(d.of, n => n + +d.add); paint(); }
   else if (d.all) { const l = onList().filter(x => x.state == 'ordered' && orderOf(x) == d.all).map(x => x.id); arrive(l, `Arrived: ${d.all}`); }
   else if (d.unword !== undefined) { ST.word = null; paint(); }
@@ -366,12 +382,18 @@ document.addEventListener('click', e => {
 });
 $('#find').addEventListener('input', e => { Q = e.target.value; $('#clr').hidden = !Q; list(true); });
 $('#ls').addEventListener('scroll', () => { KEEP[LIST] = $('#ls').scrollTop; rowsIn(); }, { passive: true });
+const found = typed => { FIND.typed = typed ?? null; history.replaceState(null, '', '#' + findHash()); HERE = hash(); paint(); }; // The address follows, so a new load of the page shows the same resistor
 $('#rows').addEventListener('input', e => {
+  if (e.target.dataset.size !== undefined) { const t = e.target.value, ohm = ohmsOf(t); if (ohm) findSize(ohm); return found(t); }
   const f = e.target.dataset.f; if (!f) return;
   if (/owned|want/.test(f)) { const n = e.target.value.replace(/\D/g, ''); if (n != e.target.value) e.target.value = n; if (n !== '') { count(f, () => +n); clearTimeout(PEND.timer); } return; }
   DRAFT[draftKey(f)] = e.target.value;
   if (e.target.tagName == 'TEXTAREA') grow(e.target);
 });
+// The size is finished when the person presses Enter or leaves the field. The page replaces the field at each letter, so “change” does not tell this.
+const sizeDone = () => { if (FIND.typed !== null) found(); };
+$('#rows').addEventListener('focusout', e => { if (e.target.dataset.size !== undefined && !REDRAW) setTimeout(sizeDone); }); // First the next control gets the focus
+$('#rows').addEventListener('keydown', e => { if (e.target.dataset.size !== undefined && e.key == 'Enter') sizeDone(); });
 $('#rows').addEventListener('change', e => { const f = e.target.dataset.f; if (/owned|want/.test(f)) { if (PEND) saveCount(); else paint(); } else if (f) saveField(e.target); });
 addEventListener('keydown', e => {
   const t = e.target;
@@ -381,6 +403,7 @@ addEventListener('keydown', e => {
     if (e.key == 'ArrowDown') { e.preventDefault(); step(-1, 1); }
     return;
   }
+  if (t.dataset?.size !== undefined) { if (e.key == 'Enter') t.blur(); return; }
   if (t.dataset?.f) {
     if (e.key == 'Enter' && t.tagName == 'INPUT') t.blur();
     if (/owned|want/.test(t.dataset.f) && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); count(t.dataset.f, n => n + (e.key == 'ArrowUp' ? 1 : -1)); paint(); }
@@ -414,7 +437,7 @@ const news = () => { saveWaiting(); line = line.then(() => refresh()); };
 let ticks = 0;
 setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && route())) news(); }, 5000);
 
-HERE = hash(); paint(); saveWaiting();
+HERE = hash(); openFind(HERE); paint(); saveWaiting();
 { // The page works at once. The 3D models come a moment later.
   const s = document.createElement('script');
   s.src = FILES + 'engine/three.min.js';

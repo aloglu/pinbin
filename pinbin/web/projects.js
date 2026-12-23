@@ -190,7 +190,7 @@ function readProject(pr, k, i) {
   const n = NOW[pr.id];
   if (k == 'step') {
     const S = flatSteps(pr), s = S[i], d = isDone(pr.id, s), w = s.wire && wireNow(), title = `${i + 1}. ${esc(units(s.t)).replace('+ to −', '+\u00a0to\u00a0−')}`;
-    const more = s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>` : '';
+    const more = s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>` : /^look-size-/.test(s.go?.[0]) ? `<button class="b" data-go="${s.go[0].replace('look-size', 'find-resistor')}">See its stripes</button>` : '';
     return { title, ...w ? wireSay(pr, w, s.why, ST.pal) : { text: `<p>${txt(s.b)}</p>${resultRows(s)}${refLine(s.src)}` }, does: more, mark: pr.draft ? button('decide', 'Decide') : `<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, n: S.length, i };
   }
   if (k == 'wire') { const W = pr.wires(), w = W[i]; return { title: esc(units(w.t)), ...wireSay(pr, w, w.why, ST.pal), n: W.length, i }; }
