@@ -11,6 +11,7 @@ function MORE3(K) {
     const [x, z] = at[0], n = at.length, w = n * 2.54, c = black(); bx(g, x - 1.27, y, z - 1.27, w, h - 5, 2.54, c, .1, .05); const y0 = y + h - 5;
     bx(g, x - 1.27, y0, z - 1.27, w, 5, .75, c, .05, .05); bx(g, x - 1.27, y0, z + .52, w, 5, .75, c, .05, .05); for (let i = 0; i <= n; i++) bx(g, x - 1.27 + i * 2.54 - (i ? .72 : 0) + (i && i < n ? .0 : 0), y0, z - 1.1, i && i < n ? 1.44 : .72, 5, 2.2, c, .05, .05);
   };
+  const D3 = typeof DESK3 == 'function' ? DESK3(K) : {};
   const E3 = EXACT3(K); // The parts that are copied from photos
   // ---- Arduino. The top of the board is at y 0.
   function uno() {
@@ -143,7 +144,7 @@ function MORE3(K) {
     mm: () => pair(0), mf: () => pair(1),
     link() { const g = group(); [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => { const q = link({ c }, [0, 3, z], [l, 3, z]); g.add(q); }); return { g, view: [-.4, .85] }; },
     usbb() { const g = group(), p = plug(); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, std('#1c1d1f', .55)); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] }; },
-    ...(typeof KAD3 == 'function' ? KAD3({ ...K, exact: E3.exact, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
-    ...FAM3({ ...K, sockets, npn, lay, pair }), ...E3, ...(typeof DESK3 == 'function' ? DESK3(K) : {}),
+    ...(typeof KAD3 == 'function' ? KAD3({ ...K, exact: E3.exact, desk: D3, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
+    ...FAM3({ ...K, sockets, npn, lay, pair }), ...E3, ...D3,
   };
 }

@@ -205,6 +205,6 @@ function DESK3(K) {
 
   return {
     pico2, seg4: () => seg(SEG.four), seg1: () => seg(SEG.one), 'switch-ss12': () => slider('ears'), 'switch-slide': () => slider('bare'), aa6, pot10k, servo, stepper, keypad, 'ir-remote': remote, tilt, coin,
-    'kcap-black': () => metalCap('black'), 'kcap-gold': () => metalCap('gold'), 'kcap-silver': () => metalCap('silver'), 'kcap-screw': screwCap, ...Object.fromEntries(Object.keys(HOLED).map(k => ['perf-' + k, () => holed(k)])),
+    'kcap-black': () => metalCap('black'), 'kcap-gold': () => metalCap('gold'), 'kcap-silver': () => metalCap('silver'), kcap: screwCap, ...Object.fromEntries(Object.keys(HOLED).map(k => ['perf-' + k, () => holed(k)])),
   };
 }

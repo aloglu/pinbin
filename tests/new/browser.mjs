@@ -600,7 +600,7 @@ export const family = size => async t => {
   quiet(p);
 };
 
-const DESK = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap-screw', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10']; // From pico2.js and desk.js
+const DESK = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10']; // From pico2.js and desk.js
 export const exact = size => async t => { // The parts that are copied from photos
   const p = await open(await server(t, 'projects'), PROFILE[size], true);
   t.after(async () => { await saveCoverage(p); await p.close(); });

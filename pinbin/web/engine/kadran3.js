@@ -1,6 +1,6 @@
 // 3D models for Kadran. Sizes and places come from the owner's guide. y 0 is the side of the board with the parts.
 function KAD3(K) {
-  const { exact, T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, tube, print, ink, pinGeo, joint, ring, holeAt, lead, resBody, sockets, enc3, lay } = K;
+  const { exact, desk, T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, tube, print, ink, pinGeo, joint, ring, holeAt, lead, resBody, sockets, enc3, lay } = K;
   const at = k => { const h = KH[k] || k; return [KX(h[0]), KZ(h[1])]; }, low = (g, x, z, d = 3) => mesh(g, new T.CylinderGeometry(.26, .26, d, 8), tin(), x, -d / 2 + .2, z), drop = (g, x, z) => { const m = mesh(g, once(), solder(), x, -1.6, z); m.rotation.x = pi; m.userData.drop = 1; return m; }; let j0; const once = () => j0 ||= joint(.86);
   const legs2 = (g, ks, y = 1.2) => ks.forEach(k => { const [x, z] = at(k); lead(g, [[x, -2.8, z], [x, y, z]], tin(), .27); drop(g, x, z); });
   P3.kadran = k => { const [x, z] = at(k); return [x, M3?.under() ? -2.4 : seated(KFIT.find(f => /^sock/.test(f.id) && f.legs.includes(k))) ? 8.6 : .3, z]; };
@@ -16,7 +16,7 @@ function KAD3(K) {
   const aht = () => { const g = group(), [x, z0] = at('eVIN'), z = z0 + 3.81; bx(g, x - .8, 2.4, z - 7.7, 1.6, 11.6, 15.4, mask('#3f1768'), .3, .06); bx(g, x + .8, 8.2, z - 4.8, .95, 3.2, 3.2, white(), .1, .1); bx(g, x + .8, 8.4, z + 1.8, .85, 2.2, 2.6, steel(), .1, .1); [-2, 0, 2].forEach(d => bx(g, x + .8, 5, z + d - .6, .5, .7, 1.3, epoxy(), .05, .04)); ['eVIN', 'eGND', 'eSCL', 'eSDA'].forEach(k => { const [p, q] = at(k); bx(g, p - 1.2, .1, q - 1.2, 2.4, 2.4, 2.4, black(), .3, .1); low(g, p, q); drop(g, p, q); }); const o = group(g, x + .83, 0, z); o.rotation.y = pi / 2; const t = print(o, 15, 1.4, 0, k => ['VIN', 'GND', 'SCL', 'SDA'].forEach((n, i) => ink(k, 7.5 + 3.81 - i * 2.54, 1.1, 1, n)), 50); t.rotation.set(0, 0, 0); t.position.set(0, 3.7, 0); return g; };
   const ez = at('encG')[1] - EC.back, ex = at('encG')[0];
   const enc = () => { const g = group(), k = enc3(-3); k.rotation.y = pi; k.position.set(ex, .2, ez); g.add(k); ['encA', 'encG', 'encB', 'encSW', 'encSG'].forEach(k => drop(g, ...at(k))); return g; };
-  const cap = () => { const g = group(), m = std('#17181b', .45); lathe(g, [[7.2, 9.2], [8, 9.4], [8, 19.6], [7.4, 20.2], [0, 20.2]], m, ex, 0, ez, 60); for (let i = 0; i < 24; i++) { const o = group(g, ex, 0, ez); o.rotation.y = i * pi / 12; bx(o, 7.9, 9.6, -.4, .4, 9.8, .8, m, .15, .1); } cyl(g, ex, 20.15, ez, 6.8, .25, alu()); bx(g, ex - .5, 20.35, ez - 6.2, 1, .12, 5.4, std('#e87a10', .4), .1, .03); return g; };
+  const cap = () => { const g = group(), k = desk.kcap().g, r = KNOBCAP.screw.d / 2; k.position.set(ex - r, 9, ez - r); g.add(k); return g; }; // Its brass tube stands on the thread of the knob
   function xiao(bat = 1) { // The model of the part itself, with its two rows of pins, and its USB socket to the right
     const g = group(), y = 11, x = KX(15), z = KZ(21), u = exact.xiao({ pins: 1 }); u.rotation.y = -pi / 2; u.position.set(x + 10.5, y + 1, z - 8.9); g.add(u);
     if (bat) plugAt(g, 'xP', [[x + .3, y - .1, z - 4.4], [x + 2.2, y - .1, z - 4.4]], [[[x - 2, 9.6, z - 5.4], [x - 8.6, 9.8, z - 3.4]], [[x + .6, 8.4, z - 3.2], [x - 7.6, 9.2, z - 1.2]]]); return g;
@@ -47,7 +47,7 @@ function KAD3(K) {
   }
   const mid = f => { const g = group(), o = f(), sold = []; o.traverse(m => m.userData.drop && sold.push(m)); sold.forEach(m => m.removeFromParent()); /* a loose part has no solder yet */ const b = new T.Box3().setFromObject(o), c = b.getCenter(V(0, 0, 0)); o.position.sub(c); g.add(o); return g; }, one = (f, view = [-.4, .8]) => () => ({ g: mid(f), view });
   return {
-    'kadran-v2': () => kadran('v2'), 'kadran-d0': () => kadran('d0'), round: one(() => screen()), kcap: one(cap, [-.4, .85]), aht: one(aht, [.95, 1]), c104: one(() => cer('cDecP', 'cDecN'), [-.4, 1.1]), sock7: one(() => sock('D7')), pb: one(board), spacer: one(spacer), post: one(post),
+    'kadran-v2': () => kadran('v2'), 'kadran-d0': () => kadran('d0'), round: one(() => screen()), aht: one(aht, [.95, 1]), c104: one(() => cer('cDecP', 'cDecN'), [-.4, 1.1]), sock7: one(() => sock('D7')), pb: one(board), spacer: one(spacer), post: one(post),
     thin: one(() => { const g = group(); [[0, '#17181a', 44], [4, RED, 34], [8, GREEN, 26], [12, BLUE, 38]].forEach(([z, c, l]) => { lead(g, [[-l / 2 - 2, 0, z], [l / 2 + 2, 0, z]], tin(), .24); tube(g, [[-l / 2, 0, z], [l / 2, 0, z]], .5, phy(c, .42), 1); }); return g; }),
   };
 }

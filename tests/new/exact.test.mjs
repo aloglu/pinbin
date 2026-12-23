@@ -63,7 +63,7 @@ test('each model says what it was made from', () => {
   assert.deepEqual(get(`Object.entries(SHAPES).filter(e => e[1].undrawn).map(e => e[0])`), ['round', 'aht']); // Sides that nobody has a photo of. A new one needs a good reason.
 });
 
-const NEW = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap-screw', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10'];
+const NEW = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10'];
 test('each part from pico2.js and desk.js has a flat drawing, and each pin is on it', () => {
   for (const k of NEW) {
     const d = js(`draw('${k}')`); assert.ok(d.length > 200 && !/NaN|undefined/.test(d), k); const [w, h] = get(`ART['${k}'].slice(0, 2)`);
