@@ -319,7 +319,7 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 
 ### Settings and Bench
 
-Built on 24 December 2026. The owner asked for a Settings page, with the current design as the default and the idea “Picture” as an option under another name.
+Built and live since 24 December 2026 (image `pinbin:bench`; `compose.find.yaml` goes back). The owner asked for a Settings page, with the current design as the default and the idea “Picture” as an option under another name.
 
 - **Settings** is the fourth list, next to Parts, Projects and Shopping. So it needs no page of its own, and the rest of the page shows each choice at once. It has Layout and Colours (same as the device, light, dark). The choices are for one device only and stay in its browser (`pinbin/web/prefs.js`). Colours was the agent’s addition, because the owner asked for a light and dark switch in the demo.
 - **Columns** is the first design. **Bench** has one column with all words, and the picture fills the rest. On a phone, the picture stands above the words.
