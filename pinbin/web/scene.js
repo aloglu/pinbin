@@ -53,10 +53,10 @@ function aim(pr) {
   const b = new THREE.Box3();
   M3.cur.it.filter(o => o.visible && ids.includes(o.userData.id)).forEach(o => b.expandByObject(o));
   if (!b.isEmpty()) for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) ps.push(M3.V(x, y, z));
-  return { ps, view: look, min: LEAST, pad: small() ? [22, 22, 82, 46] : [60, 56, 120, 64] };
+  return { ps, view: look, min: LEAST * (bench() && !small() ? 1.5 : 1), pad: (small() ? [22, 22, 22, 46] : [60, 56, 60, 64]).map((v, i) => i == 2 ? v + room() : v) };
 }
 function flatPoint(pr, k, dx = 0, dy = 0) { // Where a contact is in the flat drawing, in pixels
-  const [a, b, w, h] = pr.box, W = view.clientWidth - 60, H = view.clientHeight, s = Math.min(W / w, H / h), [x, y] = pr.point(k);
+  const [a, b, w, h] = pr.box, W = view.clientWidth - room(), H = view.clientHeight, s = Math.min(W / w, H / h), [x, y] = pr.point(k);
   return [VIEW.x + VIEW.k * ((W - w * s) / 2 + (x + dx - a) * s), VIEW.y + VIEW.k * ((H - h * s) / 2 + (y + dy - b) * s)];
 }
 function flatBox(pr) { // The same things in the flat drawing: [left, top, right, bottom] in pixels, before it gets bigger
@@ -69,15 +69,15 @@ function flatBox(pr) { // The same things in the flat drawing: [left, top, right
   const x = q.map(p => (p[0] - VIEW.x) / VIEW.k), y = q.map(p => (p[1] - VIEW.y) / VIEW.k);
   return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
 }
-const flatSees = pr => nearNow(pr).pts.every(k => { const [x, y] = flatPoint(pr, k); return x > 8 && x < view.clientWidth - 68 && y > 8 && y < view.clientHeight - 8; });
+const flatSees = pr => nearNow(pr).pts.every(k => { const [x, y] = flatPoint(pr, k); return x > 8 && x < view.clientWidth - 8 - room() && y > 8 && y < view.clientHeight - 8; });
 function flatAim(pr) {
   const W = view.clientWidth, H = view.clientHeight;
   settleFlat();
   const b = flatBox(pr);
   if (!b) Object.assign(VIEW, { x: 0, y: 0, k: 1 });
   else {
-    const most = H / Math.min((W - 60) / pr.box[2], H / pr.box[3]) / LEAST, k = clamp(Math.min((W - 110) / (b[2] - b[0]), (H - 80) / (b[3] - b[1]), most), 1, 8);
-    Object.assign(VIEW, { k, x: (W - 60) / 2 - (b[0] + b[2]) / 2 * k, y: H / 2 - (b[1] + b[3]) / 2 * k });
+    const most = H / Math.min((W - room()) / pr.box[2], H / pr.box[3]) / LEAST, k = clamp(Math.min((W - 50 - room()) / (b[2] - b[0]), (H - 80) / (b[3] - b[1]), most), 1, 8);
+    Object.assign(VIEW, { k, x: (W - room()) / 2 - (b[0] + b[2]) / 2 * k, y: H / 2 - (b[1] + b[3]) / 2 * k });
   }
   settleFlat();
 }
@@ -110,7 +110,7 @@ function showProject(pr, fresh) {
     let [on, gone] = litNow();
     if (pr.screen) { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
     const up = stepNow()?.lift;
-    d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, up: up && { on: up, by: LIFT }, over: sceneNames, pad: small() ? [4, 6, 60, 6] : [16, 20, 70, 16] });
+    d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, up: up && { on: up, by: LIFT }, over: sceneNames, pad: (small() ? [4, 6, 0, 6] : [16, 20, 10, 16]).map((v, i) => (i == 2 ? v + room() : v) + (bench() ? benchAir(W, H)[i] / 2 : 0)) });
     if (!d3) M3 = null;
   }
   view.classList.toggle('d3', d3);
@@ -120,7 +120,7 @@ function showProject(pr, fresh) {
   if (!d3) {
     const [on, gone] = litNow();
     drawnFlat = pr;
-    $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:60px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, wireNow()?.id, screenOn() ? pr.screen : null)}</svg>`;
+    $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:${room()}px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, wireNow()?.id, screenOn() ? pr.screen : null)}</svg>`;
     if (moved && VIEW.moved && !flatSees(pr)) VIEW.moved = false;
     return VIEW.moved ? settleFlat() : flatAim(pr);
   }
@@ -138,7 +138,7 @@ function showProject(pr, fresh) {
 
 // ---- Rings and names
 function nameTag(x, y, t, o = {}) { // A name with a line to its point. o.dir: to the left (-1) or right (1). o.low: below the point
-  const w = t.length * 8.6 + 16, W = view.clientWidth, bx = clamp(x - w / 2 + (o.dir || 0) * (w / 2 + 14), 4, Math.max(4, W - w - 66)), by = o.low ? Math.min(view.clientHeight - 32, y + 22) : Math.max(4, y - 44);
+  const w = t.length * 8.6 + 16, W = view.clientWidth, bx = clamp(x - w / 2 + (o.dir || 0) * (w / 2 + 14), 4, Math.max(4, W - w - 6 - room())), by = o.low ? Math.min(view.clientHeight - 32, y + 22) : Math.max(4, y - 44);
   const line = `M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(o.low ? by : by + 28)}`;
   return `<g class="tag"><path class="hl" d="${line}"/><path d="${line}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`;
 }
@@ -148,7 +148,7 @@ function nameTags(q, n, flat, side) { // side: 1 or -1 puts the names of a colum
   const low = Math.max(...o.map(p => p.y)), left = Math.min(...o.map(p => p.x)), right = Math.max(...o.map(p => p.x));
   let s = '';
   const put = (p, x, y, ex, ey) => {
-    x = clamp(x, 4, Math.max(4, W - 66 - p.w)); y = clamp(y, 4, H - 32);
+    x = clamp(x, 4, Math.max(4, W - 6 - room() - p.w)); y = clamp(y, 4, H - 32);
     const d = `M${n2(p.x)} ${n2(p.y)}L${n2(ex)} ${n2(ey)}`;
     s += `<g class="tag"><path class="hl" d="${d}"/><path d="${d}"/><rect x="${n2(x)}" y="${n2(y)}" width="${n2(p.w)}" height="28"/><text x="${n2(x + p.w / 2)}" y="${n2(y + 19.5)}" text-anchor="middle">${esc(p.t)}</text></g>`;
   };
@@ -163,7 +163,7 @@ function nameTags(q, n, flat, side) { // side: 1 or -1 puts the names of a colum
     const top = Math.min(...l.map(p => p.y)) - 14;
     l.sort((a, b) => side ? a.y - b.y : toLeft ? a.x - b.x : b.x - a.x);
     if (side) spread(l, 'y', () => 28, 4);
-    l.forEach((p, i) => { const x = toLeft ? Math.max(4, left - 34 - p.w) : Math.min(W - 66 - p.w, right + 34), y = clamp(side ? p.at : top + i * 34, 4, H - 32); put(p, x, y, toLeft ? x + p.w : x, y + 14); });
+    l.forEach((p, i) => { const x = toLeft ? Math.max(4, left - 34 - p.w) : Math.min(W - 6 - room() - p.w, right + 34), y = clamp(side ? p.at : top + i * 34, 4, H - 32); put(p, x, y, toLeft ? x + p.w : x, y + 14); });
   };
   if (side) { stack(o, side < 0); return s; }
   const back = o.filter(p => low - p.y > 34), top = Math.min(...back.map(p => p.y));
@@ -199,7 +199,7 @@ function sceneNames(px) { // px: from a 3D point to pixels. Without it, the flat
     if (c && !under) { // Count along the rows from a hole that is easy to find
       const [fc, fr] = c.from, tr = c.to[1], holes = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [fc, fr + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [fc + (i + 1) * Math.sign(c.dc), tr])].map(h => at(h));
       const words1 = [c.dr && `${Math.abs(c.dr)} ${c.dr < 0 ? 'up' : 'down'}`, c.dc && `${Math.abs(c.dc)} ${c.dc < 0 ? 'left' : 'right'}`].filter(Boolean).join(', '), p = holes[Math.round(Math.abs(c.dr || c.dc) / 2)];
-      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, x = clamp(p[0] + dx, 4, W - tw - 66), y = clamp(p[1] + (c.dr ? -12 : names ? -38 : 14), 4, H - 26);
+      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, x = clamp(p[0] + dx, 4, W - tw - 6 - room()), y = clamp(p[1] + (c.dr ? -12 : names ? -38 : 14), 4, H - 26);
       count = line(way(holes), 'th') + holes.slice(0, -1).map((h, i) => `<circle cx="${n2(h[0])}" cy="${n2(h[1])}" r="${i ? 3.2 : 5.5}"/>`).join('');
       say = `<g class="tag"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(tw)}" height="24"/><text x="${n2(x + tw / 2)}" y="${n2(y + 17)}" text-anchor="middle">${words1}</text></g>`;
     }
@@ -213,14 +213,15 @@ function sceneNames(px) { // px: from a 3D point to pixels. Without it, the flat
 // ---- Moving it, and going back
 const homeSide = () => { const pr = planNow(); return pr ? +(sideNow(pr) ?? 0) : 0; };
 const sceneAtHome = () => { const pr = planNow(); return (isFlat() && !$('#sides').hidden ? VIEW.face == (homeSide() ? 'bottom' : 'top') : !pr.two || !!ST.side == !!homeSide()) && !(is3() ? M3.cur.moved : VIEW.moved); }; // Is this the view that Pinbin chose?
-const sceneClean = () => sceneAtHome() && !ST.word && !ST.sel;
+const sceneClean = () => sceneAtHome() && (bench() || !ST.word && !ST.sel); // In Bench, Reset stays at the chosen step
 function sceneTools() { // Reset goes back to the whole thing. The other button goes back to the chosen thing after the person moved the view.
   const n = nearNow(planNow()), b = $('#refocus');
-  b.hidden = !(n.pts.length || n.ids.length) || sceneAtHome();
+  b.hidden = bench() || !(n.pts.length || n.ids.length) || sceneAtHome();
   if (!b.hidden) b.textContent = 'Back to ' + ({ step: `step ${ST.sel[1] + 1}`, wire: 'the wire', obj: 'the part' }[ST.sel[0]] || 'the parts');
 }
 function resetScene() {
   if (sceneClean()) return;
+  if (bench()) return refocus();
   Object.assign(ST, { sel: null, word: null, pal: false, side: 0 });
   Object.assign(VIEW, { face: 'top', moved: false });
   paint(); refocus();

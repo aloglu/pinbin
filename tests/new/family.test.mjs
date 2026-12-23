@@ -12,7 +12,7 @@ test('each part of a family has a flat drawing, and says how exact its model is'
     const d = js(`draw(${JSON.stringify(id)})`), k = of(id).m3[0]; assert.ok(d.length > 40 && !/NaN|undefined/.test(d), id);
     assert.ok(js(`!!FAMILY[${JSON.stringify(k)}]`), `${id}: ${k}`); assert.equal(of(id).m3d.length, 2, id);
   }
-  assert.ok(!WORDS_ONLY.some(f => /3\.js|models/.test(f)) && SCRIPTS.length - WORDS_ONLY.length == 9); // Without a browser, no file for the pictures is read
+  assert.ok(!WORDS_ONLY.some(f => /3\.js|models/.test(f)) && SCRIPTS.length - WORDS_ONLY.length == 10); // Without a browser, no file for the pictures is read
 });
 
 test('breadboards: size and number of holes', () => {

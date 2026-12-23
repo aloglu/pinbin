@@ -12,6 +12,7 @@ const pinsOf = p => PINS[p.look] || p.pins || [];
 const modesOf = p => [p.look && '3d', p.look && 'flat', p.photo && 'photo'].filter(Boolean);
 const modeOf = p => { const l = modesOf(p); return l.includes(VIEW.mode) ? VIEW.mode : l[0] || ''; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const room = () => bench() ? 0 : 60; // What the buttons of the picture cover at its right edge. In the Bench layout they stand above it.
 
 // A model that is not made yet takes a moment. The words come first, and the picture follows. A flat drawing of the same thing stays until then.
 let drawnFlat = null, due = null, next = 0;
@@ -58,6 +59,7 @@ function showPart(p, fresh) {
     if (soon(p, p.look, () => showPart(p, fresh || !VIEW.moved))) return;
     const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : p.look == 'lcd' ? [thin ? 66 : 90, 20, thin ? 66 : 90, 20] : PINS[p.look]?.some(q => q.side == 't') ? [30, 60, 74, 60] : n && PINS[p.look][0].side == 'r' ? [16, 14, 136, 34] : n && PINS[p.look][0].side == 'l' ? [84, 14, PINS[p.look].some(q => q.side == 'r') ? 120 : 74, 34] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
     if (d2 && VIEW.face == 'bottom') [pad[0], pad[2]] = [Math.max(16, pad[2] - 58), Math.max(74, pad[0] + 58)]; // Seen from below, left and right change places. The buttons stay at the right
+    if (bench()) { const more = benchAir(W, H, n); pad[2] = Math.max(8, pad[2] - 58); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); }
     d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad, data: p.data });
     if (!d3) M3 = null;
     else if (fresh) M3.cur.moved = 0;
@@ -76,7 +78,7 @@ function figure(p) {
   const W = view.clientWidth, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
   const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
-  const x0 = (W - (!beside ? 44 : W < 500 ? 28 : 0) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
+  const x0 = (W - (bench() ? 0 : !beside ? 44 : W < 500 ? 28 : 0) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
   const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), own = p == FINDER && stripeNames(pins.map(q => x0 + q.x * s)), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
   const one = (q, i) => {
     if (q.under) return [false, '']; // On the other side
@@ -88,7 +90,7 @@ function figure(p) {
     } else {
       const left = q.side == 'l', e = left ? x0 - 14 : x0 + w * s + 14, few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
       if (near) { // Close together: the names spread out, and their lines bend
-        const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 62 - tw, e + 22);
+        const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 2 - room() - tw, e + 22);
         line = `M${x} ${y}H${e}L${k} ${t}`; box = [left ? k - tw : k, t - 14, tw, 28]; text = [k + (left ? -7 : 7), t + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, t - 17, W / 2, 34];
       } else {
       line = `M${x} ${y}H${e}`; box = all ? [left ? e - tw : e, y - Math.min(13, pitch / 2 - 1), tw, Math.min(26, pitch - 2)] : [left ? e - tw : e, y - 13, tw, 26];
@@ -102,15 +104,17 @@ function figure(p) {
 
 // ---- Names on the 3D model. px turns a 3D point into pixels.
 const chipW = t => t.length * 8.4 + 14;
+const roles = () => bench() && view.clientWidth > 1000; // On a large picture, each pin also says what it does
+const roleBy = (p, left, box) => roles() && p.role ? `<text class="ro" x="${n2(left ? box[0] - 8 : box[0] + box[2] + 8)}" y="${n2(box[1] + box[3] / 2 + 5)}" text-anchor="${left ? 'end' : 'start'}">${esc(p.role)}</text>` : '';
 function named(i, name, on, from, to, box, anchor) {
   HOT.push({ i, x: box[0], y: box[1] - 2, w: box[2], h: box[3] + 4 });
   return `<g class="pin ${on ? 'on' : ''}"><path d="M${n2(from[0])} ${n2(from[1])}L${n2(to[0])} ${n2(to[1])}"/><circle cx="${n2(from[0])}" cy="${n2(from[1])}" r="4.5"/><rect class="bx" x="${n2(box[0])}" y="${n2(box[1])}" width="${n2(box[2])}" height="${n2(box[3])}"/><text x="${n2(anchor ?? box[0] + box[2] / 2)}" y="${n2(box[1] + box[3] / 2 + 5)}" text-anchor="middle">${esc(name)}</text></g>`;
 }
 
 function rowBelow(q, names, chosen, end = 0) { // One name under each pin, or under the whole model
-  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(62, (W - 66) / n), y = Math.min(H - 36, Math.max(end + 14, ...q.map(p => p[1] + 30)));
+  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(62, (W - 6 - room()) / n), y = Math.min(H - 36, Math.max(end + 14, ...q.map(p => p[1] + 30)));
   const wide = names.map(t => Math.max(Math.min(54, g - 6), chipW(t)) + 6), order = q.map((p, i) => i).sort((a, b) => q[a][0] - q[b][0]), all = wide.reduce((a, b) => a + b, 0);
-  let x = clamp(q.reduce((a, p) => a + p[0], 0) / n - all / 2, 4, Math.max(4, W - 60 - all));
+  let x = clamp(q.reduce((a, p) => a + p[0], 0) / n - all / 2, 4, Math.max(4, W - room() - all));
   return order.map(i => { const w = wide[i] - 6, s = named(i, names[i], i == chosen, q[i], [x + w / 2, y], [x, y, w, 30]); x += wide[i]; return s; }).join('');
 }
 
@@ -122,14 +126,14 @@ function underEach(q, names, chosen, end) { // The names of the stripes, on one 
 function eachSide(q, names, chosen, px) { // One pin at each end: the name stands outside the model, on the side of its pin
   const W = view.clientWidth, H = view.clientHeight, [a, , b] = around(px), first = q[0][0] <= q[1][0] ? 0 : 1;
   if (Math.abs(q[0][0] - q[1][0]) < 50) return rowBelow(q, names, chosen);
-  return q.map((p, i) => { const w = Math.max(34, chipW(names[i])), left = i == first, x = left ? Math.max(4, a - 18 - w) : Math.min(W - 64 - w, b + 18), y = clamp(p[1] - 15, 4, H - 34); return named(i, names[i], i == chosen, p, [left ? x + w : x, y + 15], [x, y, w, 30]); }).join('');
+  return q.map((p, i) => { const w = Math.max(34, chipW(names[i])), left = i == first, x = left ? Math.max(4, a - 18 - w) : Math.min(W - 4 - room() - w, b + 18), y = clamp(p[1] - 15, 4, H - 34); return named(i, names[i], i == chosen, p, [left ? x + w : x, y + 15], [x, y, w, 30]); }).join('');
 }
 function columnBeside(q, names, chosen) { // One name next to each pin
   const W = view.clientWidth, H = view.clientHeight, n = q.length, g = 34, left = q.reduce((a, p) => a + p[0], 0) / n < W / 2, mid = q.reduce((a, p) => a + p[1], 0) / n;
   const y0 = Math.max(4, Math.min(H - g * n - 4, mid - g * (n - 1) / 2 - 15)), order = q.map((p, i) => i).sort((a, b) => q[a][1] - q[b][1]);
   return order.map((i, j) => {
-    const w = Math.max(46, chipW(names[i])), y = y0 + j * g, x = left ? Math.max(4, Math.min(...q.map(p => p[0])) - 26 - w) : Math.min(W - 64 - w, Math.max(...q.map(p => p[0])) + 26);
-    return named(i, names[i], i == chosen, q[i], [left ? x + w : x, y + 15], [x, y, w, 30]);
+    const w = Math.max(46, chipW(names[i])), y = y0 + j * g, x = left ? Math.max(4, Math.min(...q.map(p => p[0])) - 26 - w) : Math.min(W - 4 - room() - w, Math.max(...q.map(p => p[0])) + 26);
+    return named(i, names[i], i == chosen, q[i], [left ? x + w : x, y + 15], [x, y, w, 30]) + roleBy(PINS[shown.look][i], left, [x, y, w, 30]);
   }).join('');
 }
 
@@ -139,13 +143,14 @@ function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name 
   return pins.map((p, i) => {
     const on = i == chosen;
     if (p.under ? !on || !M3.under() : !on && !all) return ''; // A pin on the back has its name only there, and only when it is chosen, because names are printed around it
-    const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, e = [q[i][0] + dx / l * 30, q[i][1] + dy / l * 30], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
-    return [on, named(i, p.name, on, q[i], e, [clamp(dx < 0 ? e[0] - w : e[0], 2, W - w - 64), e[1] - h / 2, w, h])];
+    const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30, e = [q[i][0] + dx / l * far, q[i][1] + dy / l * far], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
+    const box = [clamp(dx < 0 ? e[0] - w : e[0], 2, W - w - 4 - room()), e[1] - h / 2, w, h];
+    return [on, named(i, p.name, on, q[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];
   }).filter(Boolean).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
 }
 
 function twoRows(q, pins, chosen, px) { // Legs in two rows below the part. From above the part hides them, so only the chosen one has a name there.
-  const W = view.clientWidth, H = view.clientHeight, one = i => named(i, pins[i].name, true, q[i], [q[i][0], q[i][1] + 22], [clamp(q[i][0] - chipW(pins[i].name) / 2, 2, W - 60 - chipW(pins[i].name)), Math.min(H - 32, q[i][1] + 22), chipW(pins[i].name), 28]);
+  const W = view.clientWidth, H = view.clientHeight, one = i => named(i, pins[i].name, true, q[i], [q[i][0], q[i][1] + 22], [clamp(q[i][0] - chipW(pins[i].name) / 2, 2, W - room() - chipW(pins[i].name)), Math.min(H - 32, q[i][1] + 22), chipW(pins[i].name), 28]);
   if (!M3.under()) return chosen >= 0 ? one(chosen) : '';
   const rows = ['t', 'b'].map(s => pins.map((p, i) => i).filter(i => pins[i].side == s).sort((a, b) => q[a][0] - q[b][0])), mean = l => l.reduce((a, i) => a + q[i][1], 0) / l.length; if (mean(rows[0]) > mean(rows[1])) rows.reverse();
   const [, top, , end] = around(px), g = Math.max(38, Math.min(62, Math.abs(q[rows[0][1]][0] - q[rows[0][0]][0])));

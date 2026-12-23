@@ -118,13 +118,19 @@ export const AUDIT_SOURCE = String.raw`
   const maxScroll = document.documentElement.scrollHeight - H;
   const canDown = scrollY < maxScroll - 1;
   const canUp = scrollY > 1;
-  function scrollsFree(hit) {
+  const moves = (l, low) => (low ? l.scrollTop < l.scrollHeight - l.clientHeight - 1 : l.scrollTop > 1);
+  const scrollerOf = (el) => {
+    for (let l = el.parentElement; l && l !== document.body; l = l.parentElement) if (/auto|scroll/.test(getComputedStyle(l).overflowY) && l.scrollHeight > l.clientHeight) return l;
+    return null;
+  };
+  function scrollsFree(hit, el) {
     for (let e = hit; e && e.nodeType === 1; e = e.parentElement) {
       const pos = getComputedStyle(e).position;
       if (pos === 'fixed' || pos === 'sticky') {
         const br = e.getBoundingClientRect();
-        // A sticky heading in a list that scrolls by itself: the list moves the row out from under it.
-        if (pos === 'sticky') for (let l = e.parentElement; l && l !== document.body; l = l.parentElement) if (/auto|scroll/.test(getComputedStyle(l).overflowY) && l.scrollHeight > l.clientHeight) return l.scrollTop > 1;
+        // A bar over a list that scrolls by itself: the list moves the row out from under it.
+        const list = scrollerOf(el);
+        if (list && (pos === 'fixed' || list.contains(e))) return moves(list, br.top > H / 2);
         return br.top > H / 2 ? canDown : canUp;
       }
     }
@@ -149,7 +155,7 @@ export const AUDIT_SOURCE = String.raw`
         const blocker = hit.closest('a,button,input,select,textarea,label,[role],[tabindex]') || hit;
         // A modal backdrop covers the page on purpose while a dialog or sheet is open.
         const modal = hit.closest('[id$="Backdrop"],[class*="backdrop"],[role=dialog][aria-modal=true]');
-        if (!blocker.contains(el) && !modal && !scrollsFree(hit)) add('covered', el, 'covered by ' + describe(hit));
+        if (!blocker.contains(el) && !modal && !scrollsFree(hit, el)) add('covered', el, 'covered by ' + describe(hit));
       }
     }
     // target size (touch only; links inside running text are excused by WCAG)

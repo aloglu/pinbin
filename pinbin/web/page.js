@@ -29,14 +29,17 @@ let HERE = '', opened = false, returned = null;
 function enter() {
   const h = hash();
   if (TRAIL.at(-1) == h) { TRAIL.pop(); returned = LEFT[h]; }
-  else if (opened && /^(part|buy|project|find)-/.test(HERE)) { TRAIL.push(HERE); LEFT[HERE] = { sel: ST.sel, top: $('#rows .sc')?.scrollTop }; }
+  else if (opened && /^(part|buy|project|find)-/.test(HERE)) { TRAIL.push(HERE); LEFT[HERE] = { sel: ST.sel, top: scroller()?.scrollTop }; }
   else if (h != HERE) TRAIL.length = 0;
   opened = false; HERE = h; openFind(h);
 }
 
 // ---- One row, used for everything
 const eq = (k, i) => ST.sel && ST.sel[0] == k && ST.sel[1] == i;
-const row = (k, i, name, val = '', lead = '') => `<li><button class="r" data-k="${k}" data-i="${i}" aria-pressed="${!!eq(k, i)}">${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</button></li>`;
+const row = (k, i, name, val = '', lead = '') => {
+  const on = !!eq(k, i), opens = bench() && !['step', 'strip'].includes(k) && cur[0] != 'find'; // In Bench, a row opens and shows its explanation
+  return `<li><button class="r" data-k="${k}" data-i="${i}" ${opens ? `aria-expanded="${on}"` : `aria-pressed="${on}"`}>${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</button>${opens && on && rowOpen() ? rowSay() : ''}</li>`;
+};
 const link = (h, name, val = '', lead = '') => `<a class="r" href="#${h}">${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</a>`;
 const num = n => `<span class="l num">${n}</span>`;
 const CROP = { npn: [0, 0, 5.4, 6], link: [0, 0, 22, 12], lcd: [0, 0, 82, 36], ledr: [0, 0, 6.2, 6.4], ledy: [0, 0, 6.2, 6.4], ldr: [0, 0, 6, 6] };
@@ -47,7 +50,7 @@ const pic = p => {
 };
 
 // ---- The list on the left. It draws only the rows in view.
-const RH = 48, KEEP = {}, TABS = { parts: 'Parts', projects: 'Projects', shopping: 'Shopping' };
+const KEEP = {}, TABS = { parts: 'Parts', projects: 'Projects', shopping: 'Shopping' }, rowH = () => bench() ? 64 : 48; // How high a row is. The styles have the same numbers.
 let LS = [], drawn = '';
 const headRow = (t, more = '') => () => `<h3><span>${t}</span>${more}</h3>`;
 const partRow = p => () => link('part-' + p.id, units(esc(p.name)), esc(countSay(p)), pic(p));
@@ -59,6 +62,7 @@ function rowsFor() {
     if (tool) rows.splice(size > 0 && P[l[0]] && ohmOf(P[l[0]]) == size ? 1 : 0, 0, tool); // The part itself comes first
     return rows;
   }
+  if (LIST == 'settings') return [];
   if (LIST == 'projects') return projectRows();
   const byPart = (a, b) => byName(P[a.part], P[b.part]);
   if (LIST == 'shopping') {
@@ -74,23 +78,24 @@ function rowsFor() {
 function list(reset) {
   LS = rowsFor(); drawn = '';
   const n = LS.length, el = $('#ls ul');
-  $('#bar').innerHTML = Q.trim() ? `<div class="sub"><h2 role="status">${n} ${n == 1 ? 'result' : 'results'}</h2></div>` : `<div class="tabs">${Object.entries(TABS).map(([h, t]) => `<a href="#${h}" aria-current="${LIST == h}">${t}</a>`).join('')}</div>`;
-  el.style.height = n ? n * RH + 'px' : 'auto';
+  $('#bar').innerHTML = Q.trim() ? `<div class="sub"><h2 role="status">${n} ${n == 1 ? 'result' : 'results'}</h2></div>` : `<div class="tabs">${Object.entries(TABS).map(([h, t]) => `<a href="#${h}" aria-current="${LIST == h}">${t}</a>`).join('')}<a class="gear" href="#settings" aria-label="Settings" title="Settings" aria-current="${LIST == 'settings'}">${GEAR}</a></div>`;
+  $('#app').classList.toggle('q', !!Q);
+  el.style.height = n ? n * rowH() + 'px' : 'auto';
   if (reset) $('#ls').scrollTop = 0;
   if (n) return rowsIn();
   drawn = 'none';
-  el.innerHTML = `<li class="none0">${Q.trim() ? `Nothing matches “${esc(Q)}”.` : LIST == 'shopping' ? 'Nothing to buy. To add something, open a part and press “Add to shopping list”.' : LIST == 'projects' ? 'There are no projects yet.' : 'There are no parts yet. Your agent can add them.'}</li>`;
+  el.innerHTML = LIST == 'settings' && !Q.trim() ? settingsBody() : `<li class="none0">${Q.trim() ? `Nothing matches “${esc(Q)}”.` : LIST == 'shopping' ? 'Nothing to buy. To add something, open a part and press “Add to shopping list”.' : LIST == 'projects' ? 'There are no projects yet.' : 'There are no parts yet. Your agent can add them.'}</li>`;
 }
 
 function rowsIn(keep) { // keep: a row that must exist, for the keyboard
   if (drawn == 'none') return;
-  const el = $('#ls'), a = Math.max(0, Math.floor(el.scrollTop / RH) - 5), b = Math.min(LS.length, Math.ceil((el.scrollTop + el.clientHeight) / RH) + 5);
-  const at = document.activeElement?.closest?.('#ls li'), f = keep ?? (at ? +at.dataset.n : -1), now = TRAIL[0] || (cur && !(small() && !route()) ? key(cur) : ''), sig = [a, b, now, f].join();
+  const el = $('#ls'), a = Math.max(0, Math.floor(el.scrollTop / rowH()) - 5), b = Math.min(LS.length, Math.ceil((el.scrollTop + el.clientHeight) / rowH()) + 5);
+  const at = document.activeElement?.closest?.('#ls li'), f = keep ?? (at ? +at.dataset.n : -1), now = TRAIL[0] || (cur && !(stacked() && !route()) ? key(cur) : ''), sig = [a, b, now, f].join();
   if (sig == drawn) return;
   drawn = sig;
   const ns = Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
   if (LS[f] && !ns.includes(f)) ns.push(f);
-  $('#ls ul').innerHTML = ns.map(i => `<li data-n="${i}" style="top:${i * RH}px" aria-setsize="${LS.length}" aria-posinset="${i + 1}">${LS[i]()}</li>`).join('');
+  $('#ls ul').innerHTML = ns.map(i => `<li data-n="${i}" style="top:${i * rowH()}px" aria-setsize="${LS.length}" aria-posinset="${i + 1}">${LS[i]()}</li>`).join('');
   $(`#ls [href="#${CSS.escape(now)}"]`)?.setAttribute('aria-current', 'true');
   if (LS[f]) $(`#ls li[data-n="${f}"] a`)?.focus({ preventScroll: true });
 }
@@ -98,8 +103,8 @@ function rowsIn(keep) { // keep: a row that must exist, for the keyboard
 function step(n, d) { // The arrow keys go to the next row that is not a heading
   for (n += d; LS[n]; n += d) {
     if (LS[n]().startsWith('<h3')) continue;
-    const el = $('#ls'), y = n * RH;
-    if (y < el.scrollTop) el.scrollTop = y; else if (y + RH > el.scrollTop + el.clientHeight) el.scrollTop = y + RH - el.clientHeight;
+    const el = $('#ls'), y = n * rowH();
+    if (y < el.scrollTop) el.scrollTop = y; else if (y + rowH() > el.scrollTop + el.clientHeight) el.scrollTop = y + rowH() - el.clientHeight;
     return rowsIn(n);
   }
 }
@@ -145,7 +150,6 @@ function read() {
   if (k == 'listed') { const l = buysOf(p), x = l[i]; if (x) return { title: `${esc(stateSay(x))}: ${x.want}`, text: `<p>${x.state == 'buy' ? 'It is on your shopping list.' : 'It is on its way to you.'}</p>`, does: button('open', 'Open'), n: l.length, i }; }
   if (b) {
     if (k == 'whole') return { title: esc(p.name), text: `<p>${txt(p.what)}</p>`, does: button('open', 'Open') };
-    if (k == 'rm') return { title: 'Remove from the list', text: `<p>The part itself stays in Pinbin.</p>`, does: button('keep', 'Keep it') + button('remove', 'Remove', 1) };
     return b.state == 'buy'
       ? { title: `To buy: ${b.want}`, text: `<p>${txt(p.what)}</p><p><small>Press Ordered after you buy it. Press Arrived when you have it, and Pinbin adds ${b.want} to your count.</small></p>`, does: button('ordered', 'Ordered') + button('arrived', 'Arrived', 1) }
       : { title: `Ordered: ${b.want}`, text: `<p>${b.want == 1 ? 'When it is here, press Arrived. Pinbin then adds it to your count.' : `When they are here, count them and press Arrived. Pinbin then adds ${b.want} to your count.`}</p>`, does: button('arrived', 'Arrived', 1) };
@@ -157,7 +161,10 @@ function read() {
 // ---- The details on the right
 const tabsOf = p => cur[0] == 'project' ? PROJECT_TABS(PLAN[cur[1]]) : cur[0] == 'buy' ? ['Shopping'] : cur[0] == 'find' ? ['Resistor'] : ['Details', ...boardOf(p) ? ['Holes'] : [], ...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], 'History'];
 const pinNow = () => ST.sel?.[0] == 'pin' ? ST.sel[1] : -1;
-const tabNow = () => { const l = tabsOf(partNow()), t = ST.tab[key(cur)]; return l.includes(t) ? t : l[0]; };
+const tabNow = () => {
+  if (bench()) return benchTab();
+  const l = tabsOf(partNow()), t = ST.tab[key(cur)]; return l.includes(t) ? t : l[0];
+};
 const draftKey = f => key(cur) + '.' + f;
 
 function stepper(f, label, now, least, hint = '') {
@@ -175,19 +182,22 @@ function body(tab) {
   if (cur[0] == 'find') return findBody();
   if (tab == 'Holes') return holesBody(p, ST.sel[1]);
   if (cur[0] == 'buy') {
-    return `<ul>${stepper('want', 'Number', b.want, 1)}${field('order', 'Order', 'Shop or parcel')}${field('price', 'Price', 'With its currency')}${field('note', 'Note', 'Write a note', 1)}${b.link ? `<li><a class="r" href="${esc(b.link)}" target="_blank" rel="noopener"><span class="n">Shop page</span><span class="v">${esc(new URL(b.link).hostname.replace(/^www\./, ''))}</span></a></li>` : ''}${row('whole', 0, 'Part', esc(countSay(p)))}${row('rm', 0, 'Remove from the list')}</ul>`;
+    return `<ul>${stepper('want', 'Number', b.want, 1)}${field('order', 'Order', 'Shop or parcel')}${field('price', 'Price', 'With its currency')}${field('note', 'Note', 'Write a note', 1)}${b.link ? `<li><a class="r" href="${esc(b.link)}" target="_blank" rel="noopener"><span class="n">Shop page</span><span class="v">${esc(new URL(b.link).hostname.replace(/^www\./, ''))}</span></a></li>` : ''}${bench() ? `<li><button class="r go" data-go="part-${p.id}"><span class="n">Part</span><span class="v">${esc(countSay(p))}</span></button></li>` : row('whole', 0, 'Part', esc(countSay(p)))}<li><button class="r act" data-does="remove"><span class="n">Remove from the list</span></button></li></ul>`;
   }
   if (tab == 'History') {
     if (HIST.id != p.id || !HIST.rows) return `<p class="none0">${HIST.failed ? 'Pinbin does not answer. Open this again in a moment.' : 'One moment.'}</p>`;
     return `<ul>${HIST.rows.map((c, i) => row('past', i, c.did.map(didSay).map(esc).join('. '), c.undone ? 'Undone' : when(c.at))).join('')}</ul>`;
   }
   if (tab != 'Details') return `<ul>${pinsOf(p).map((q, i) => row('pin', i, esc(q.name), esc(q.role || ''), tab == 'Legs' ? num(i + 1) : '')).join('')}</ul>`;
-  const buys = buysOf(p);
-  return `<p class="p">${txt(p.what)}</p><ul>${stepper('owned', 'Owned', p.count && !p.owned ? '' : p.owned, 0, p.count)}
-    ${buys.map((x, i) => row('listed', i, esc(stateSay(x)), x.want)).join('')}
-    ${usesOf(p.id).map(([pr, n], i) => row('use', i, esc(pr.name), pr.done ? `has ${n} now` : `needs ${n}`)).join('')}${DESK.flatMap(d => d.has.filter(h => h[0] == p.id).map(h => `<li class="r"><span class="n">${esc(cap0(d.name.replace('the ', '')))}</span><span class="v">has ${h[1]} now</span></li>`)).join('')}
+  return `<p class="p">${txt(p.what)}</p>${detailRows(p)}`;
+}
+function detailRows(p) {
+  const buys = buysOf(p), go = (k, i, h, name, val1) => bench() ? `<li><button class="r go" data-go="${h}"><span class="n">${name}</span><span class="v">${val1}</span></button></li>` : row(k, i, name, val1);
+  return `<ul>${stepper('owned', 'Owned', p.count && !p.owned ? '' : p.owned, 0, p.count)}
+    ${buys.map((x, i) => go('listed', i, 'buy-' + x.id, esc(stateSay(x)), x.want)).join('')}
+    ${usesOf(p.id).map(([pr, n], i) => go('use', i, 'project-' + pr.id, esc(pr.name), pr.done ? `has ${n} now` : `needs ${n}`)).join('')}${DESK.flatMap(d => d.has.filter(h => h[0] == p.id).map(h => `<li class="r"><span class="n">${esc(cap0(d.name.replace('the ', '')))}</span><span class="v">has ${h[1]} now</span></li>`)).join('')}
     ${field('place', 'Place', 'For example: blue box')}${field('note', 'Note', 'Write a note', 1)}
-    ${(p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('')}${cares(p).map((c, i) => row('care', i, c[0], c[3] == 'Check first' ? lab('check') : c[3])).join('')}
+    ${(p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('')}${bench() ? '' : cares(p).map((c, i) => row('care', i, c[0], c[3] == 'Check first' ? lab('check') : c[3])).join('')}
     ${isResistor(p) ? `<li><button class="r act" data-go="find-resistor${ohmOf(p) ? '-' + ohmOf(p) : ''}"><span class="n">${ohmOf(p) ? 'See its stripes' : 'Find a resistor by its stripes'}</span></button></li>` : ''}${p.look && p.m3d ? row('m3d', 0, '3D model', p.m3d[0]) : ''}${buys.some(x => x.state == 'buy') ? '' : `<li><button class="r act" data-does="want"><span class="n">Add to shopping list</span></button></li>`}</ul>
     <datalist id="places">${places().map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
 }
@@ -212,26 +222,33 @@ function paint(resized) {
   const r = route(), h = hash(), was = LIST;
   if (r) cur = r;
   if (cur && !itemOf(cur)) cur = null;
-  if (TABS[h]) LIST = h; else if (r && !painted) LIST = { buy: 'shopping', project: 'projects' }[r[0]] || 'parts';
+  if (TABS[h] || h == 'settings') LIST = h; else if (r && (!painted || bench())) LIST = { buy: 'shopping', project: 'projects' }[r[0]] || 'parts';
   if (was != LIST) { Q = ''; $('#find').value = ''; $('#clr').hidden = true; list(true); $('#ls').scrollTop = KEEP[LIST] || 0; }
   const keep = $('#ls').scrollTop; list(); $('#ls').scrollTop = keep;
-  if (!cur && !small()) cur = firstPage();
+  if (!cur && !stacked()) cur = firstPage();
   rowsIn();
   $('#app').classList.toggle('item', !!r);
   $('#app').classList.toggle('empty', !cur);
-  if (!cur || small() && !r) { painted ||= 'list'; return; }
+  benchName(r, r && (r[0] == 'project' ? PLAN[r[1]].name : partNow().name));
+  if (!cur || stacked() && !r) { painted ||= 'list'; return; }
 
   const now = key(cur), fresh = painted != now, p = partNow(), it = itemOf(cur), a = document.activeElement;
-  if (fresh) { Object.assign(ST, { word: null, sel: returned?.sel || null, pal: false }); if (!painted || painted == 'list') showInList(now); }
+  if (fresh) { Object.assign(ST, { word: null, term: null, sel: returned?.sel || null, pal: false }); if (!painted || painted == 'list') showInList(now); }
   painted = now;
   const pr = cur[0] == 'project' && it, wn = pr ? tally(pr) : '';
   $('#main').classList.toggle('pr', !!pr);
   $('#app').classList.toggle('fr', cur[0] == 'find');
   const back = TRAIL.at(-1), tabs = tabsOf(p), tab = tabNow(), find = cur[0] == 'find', say = back ? nameOf(back) : '';
-  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? (pr.draft ? '<b>Draft.</b> ' : '') + esc(pr.goal) : find ? 'Hold it with the wider gap on the right.' : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
+  if (!bench()) $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? (pr.draft ? '<b>Draft.</b> ' : '') + esc(pr.goal) : find ? 'Hold it with the wider gap on the right.' : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
   if (find) { if (ST.sel?.[0] != 'pin') ST.sel = ['pin', 0]; ST.sel[1] = Math.min(ST.sel[1], FIND.v.length - 1); } // One stripe is always chosen, and on the page of a breadboard one strip
   else if (tab == 'Holes' && ST.sel?.[0] != 'strip') ST.sel = ['strip', stripStart(boardOf(p))];
   showHoles(tab == 'Holes');
+  if (bench()) {
+    benchRows(p, pr, fresh, returned?.top); returned = null; lastRows = '';
+    if (pr) showProject(pr, fresh || resized == 'model' && !VIEW.moved); else showPart(p, fresh || resized == 'model' && !VIEW.moved);
+    if (tab == 'History') past(p.id);
+    return;
+  }
   explain(read());
 
   const old = $('#rows .sc'), top = fresh ? returned?.top || 0 : old?.dataset.t == tab ? old.scrollTop : 0, across = $('#code')?.scrollLeft || 0;
@@ -256,7 +273,7 @@ function firstPage() {
   const h = LS.map(f => /href="#(part|buy|project)-([^"]+)"/.exec(f())).find(Boolean) || Object.keys(P).slice(0, 1).map(id => ['', 'part', id])[0];
   return h ? [h[1], h[2]] : null;
 }
-function showInList(now) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * RH; rowsIn(); } }
+function showInList(now) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * rowH(); rowsIn(); } }
 const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + 2 + 'px'; };
 
 async function past(id) { // History comes from the server when somebody looks at it
@@ -307,12 +324,11 @@ const DOES = {
   ordered() { const id = cur[1]; change('Ordered', () => [{ do: 'edit', id, rev: BUY[id].rev, set: { state: 'ordered' } }], 'Marked as ordered.'); },
   arrived() { saveCount(); arrive([cur[1]], 'Arrived'); },
   open() { const [k, i] = ST.sel; opened = true; location.hash = k == 'listed' ? '#buy-' + buysOf(partNow())[i].id : k == 'use' ? '#project-' + usesOf(partNow().id)[i][0].id : k == 'obj' ? '#part-' + recordOf(PLAN[cur[1]], i) : '#part-' + partNow().id; },
-  keep() { ST.sel = null; paint(); },
-  remove() { const id = cur[1], p = partNow(); change('Removed from the shopping list', () => [{ do: 'remove', id, rev: BUY[id].rev }], `${p.name} is off the list.`).then(s => s == 200 && leave(p.id)); },
+  remove() { const id = cur[1], p = partNow(); sure('Remove from the list', `${p.name} stays in Pinbin. Only the row on the shopping list goes away.`, 'Remove', () => change('Removed from the shopping list', () => [{ do: 'remove', id, rev: BUY[id].rev }], `${p.name} is off the list.`).then(s => s == 200 && leave(p.id))); },
   decide() { ST.sel = null; paint(); },
   accept() { const { id, rev } = planNow().draft, { name } = planNow(); change(`Kept the draft ${name}`, () => [{ do: 'keep', id, rev }], `${name} is one of your projects now.`); },
-  bin() { const { id, rev } = planNow().draft, { name } = planNow(); change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && hash() == 'project-' + id) location.replace('#projects'); }); },
-  apart() { takeApart(PLAN[cur[1]]); },
+  bin() { const { id, rev } = planNow().draft, { name } = planNow(); sure('Delete this draft', 'Only this plan goes away. Your parts and projects stay as they are.', 'Delete', () => change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && hash() == 'project-' + id) location.replace('#projects'); })); },
+  apart() { const pr = PLAN[cur[1]]; sure('I took it apart', `Pinbin clears the steps that you marked in ${pr.name}. Its parts are free for other projects.`, 'Clear the steps', () => takeApart(pr)); },
   undo() { const c = HIST.rows[ST.sel[1]]; ST.sel = null; undo(c.id); },
 };
 function arrive(ids, message) {
@@ -323,13 +339,14 @@ function arrive(ids, message) {
 function leave(part) { // The open row of the shopping list is gone, so show the part
   if (route() || !/^buy-/.test(hash()) && cur && itemOf(cur)) return;
   TRAIL.length = 0; HERE = '';
-  if (small()) location.replace('#' + LIST); else location.replace('#part-' + part);
+  if (stacked()) location.replace('#' + LIST); else location.replace('#part-' + part);
 }
 
 const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk: 'Checks', help: 'Checks' };
 function pick(k, i) {
-  ST.word = null; ST.pal = false; ST.sel = [k, k == 'obj' ? i : +i];
-  if (k == 'pin' && cur[0] != 'find') ST.tab[key(cur)] = tabsOf(partNow())[1];
+  if (bench() && rowOpen() && ST.sel[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
+  ST.word = ST.term = null; ST.pal = false; ST.sel = [k, k == 'obj' ? i : +i];
+  if (k == 'pin' && cur[0] != 'find') ST.tab[key(cur)] = (bench() ? benchTabs : tabsOf)(partNow()).find(t => /^(Pins|Legs)$/.test(t));
   if (TAB_OF[k]) ST.tab[key(cur)] = TAB_OF[k];
   if (k == 'step') ST.at[cur[1]] = +i;
   paint();
@@ -361,14 +378,17 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-k],[data-w]'); if (!b) return;
   const d = b.dataset, pr = planNow();
   if (pr && inProject(pr, b, d)) return;
-  if (d.does) DOES[d.does]();
+  if (d.set) setTo(d.set, d.to);
+  else if (d.home !== undefined) { ST.sel = ST.term = null; paint(); }
+  else if (d.does) DOES[d.does]();
   else if (d.go) { saveCount(); opened = true; location.hash = d.go; }
   else if (d.hue) { const [, i] = ST.sel; findHue(i, +d.hue); ST.sel = ['pin', Math.min(i + 1, FIND.v.length - 1)]; found(); } // The next stripe is ready for its colour
   else if (d.bands) { findCount(+d.bands); found(); }
   else if (d.around !== undefined) { FIND.v.reverse(); found(); }
   else if (d.add) { count(d.of, n => n + +d.add); paint(); }
   else if (d.all) { const l = onList().filter(x => x.state == 'ordered' && orderOf(x) == d.all).map(x => x.id); arrive(l, `Arrived: ${d.all}`); }
-  else if (d.unword !== undefined) { ST.word = null; paint(); }
+  else if (d.unword !== undefined) { ST.word = ST.term = null; paint(); }
+  else if (d.word && bench()) tapWord(b);
   else if (d.word) { ST.word = d.word; paint(); }
   else if (d.k) pick(d.k, d.i);
   else if (d.nav) pick(ST.sel[0], ST.sel[1] + +d.nav);
@@ -409,7 +429,9 @@ addEventListener('keydown', e => {
     if (/owned|want/.test(t.dataset.f) && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); count(t.dataset.f, n => n + (e.key == 'ArrowUp' ? 1 : -1)); paint(); }
     return;
   }
-  if (e.key == '/') { e.preventDefault(); if (small() && route()) location.hash = '#' + LIST; $('#find').focus(); }
+  if (e.key == '/') { e.preventDefault(); if (!bench() && small() && route()) location.hash = '#' + LIST; $('#find').focus(); }
+  if (bench() && e.key == 'Escape' && route() && !$('#ask').open) { if (ST.sel) { ST.sel = null; paint(); } else location.hash = LIST; return; }
+  if (bench() && stepNow() && !view.contains(t) && /^Arrow(Left|Right)$/.test(e.key)) $(`#rows [data-nav="${e.key == 'ArrowLeft' ? -1 : 1}"]`)?.click();
   if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) {
     e.preventDefault();
     const d = e.key == 'ArrowDown' ? 1 : -1, l = t.closest('#ls li');
@@ -422,8 +444,10 @@ const FILES = document.currentScript.src.replace(/[^/]*$/, ''), MINE = /\/web\/(
 addEventListener('hashchange', () => {
   if (served && served != MINE) { saveCount(); line.then(() => location.reload()); return; } // Pinbin itself is new, and this page is old. The person goes somewhere else now, so a new page loses nothing
   if (!$('#toast button')) $('#toast').hidden = true;
-  const from = painted; enter(); paint();
-  if (small()) { if (!route()) $(`#ls [href="#${CSS.escape(from)}"]`)?.focus({ preventScroll: true }); $('#pg').scrollTo(0, 0); }
+  const from = painted; enter();
+  if (bench() && Q && route()) { $('#find').value = Q = ''; $('#clr').hidden = true; $('#find').blur(); }
+  paint();
+  if (stacked()) { if (!route()) $(`#ls [href="#${CSS.escape(from)}"]`)?.focus({ preventScroll: true }); if (!bench() || !route()) $('#pg').scrollTo(0, 0); }
 });
 
 let size = '', later;
@@ -437,7 +461,7 @@ const news = () => { saveWaiting(); line = line.then(() => refresh()); };
 let ticks = 0;
 setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && route())) news(); }, 5000);
 
-HERE = hash(); openFind(HERE); paint(); saveWaiting();
+arrange(); HERE = hash(); openFind(HERE); paint(); saveWaiting();
 { // The page works at once. The 3D models come a moment later.
   const s = document.createElement('script');
   s.src = FILES + 'engine/three.min.js';

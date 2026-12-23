@@ -64,7 +64,7 @@ function spread(xs, ws, from, to) {
   }
   return x;
 }
-const stripeNames = xs => { const big = !small(); return spread(xs, FIND.v.map((c, i) => bandSay(FIND.v, i).length * (big ? 11.5 : 9.5) + (big ? 14 : 9)), 2, view.clientWidth - 62); };
+const stripeNames = xs => { const big = !small(); return spread(xs, FIND.v.map((c, i) => bandSay(FIND.v, i).length * (big ? 11.5 : 9.5) + (big ? 14 : 9)), 2, view.clientWidth - 2 - room()); };
 
 // ---- The way to this page: from the search, and from each resistor
 const FINDS = ['find', 'resistor', 'resistors', 'stripe', 'stripes', 'band', 'bands', 'colour', 'colours', 'color', 'colors', 'ohm', 'ohms'];

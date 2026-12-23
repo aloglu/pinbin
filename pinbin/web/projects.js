@@ -177,7 +177,7 @@ function wireSay(pr, w, why, open) {
   const take = w.bare || pr.draft ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>`;
   const colours = `<p class="cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</p>`;
   const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colourOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
-  return { take, text: `<p class="ends"><b>${esc(units(E[0][0]))}</b><svg viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3 12h17M14 6l6 6-6 6"/></svg><b>${esc(units(E[1][0]))}</b></p>${open && !w.bare ? colours : reason}` };
+  return { take, text: `<p class="ends"><b>${bench() ? wireRing(pr, w.a) : ''}${esc(units(E[0][0]))}</b><svg viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3 12h17M14 6l6 6-6 6"/></svg><b>${bench() ? wireRing(pr, w.b) : ''}${esc(units(E[1][0]))}</b></p>${open && !w.bare ? colours : reason}` };
 }
 function recolour(pr, w, name) {
   want(pr.id, { wires: { [w.id]: COLOURS[name] == w.plan ? null : name } }, `Wire colour: ${w.t}`);
@@ -205,9 +205,8 @@ function readProject(pr, k, i) {
     const have = p.count ? `Your records say: ${p.count[0].toLowerCase() + p.count.slice(1)}.` : `You have ${p.own || 'none'}.`, coming = p.ord ? ` ${p.ord} ${p.ord == 1 ? 'is' : 'are'} on the way.` : '';
     return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}. ${esc(have)}${coming}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: p.ghost ? '' : `${short && !p.ord && !listed ? button('want', 'Add to shopping list') : ''}<button class="b k" data-does="open">Open part</button>` };
   }
-  if (pr.draft && k == 'bin') return { title: 'Delete this draft', text: '<p>Only this plan goes away. Your parts and projects stay as they are.</p>', does: button('decide', 'Cancel') + button('bin', 'Delete', 1) };
   const late = takenSay(pr);
-  if (pr.draft) return { text: `${pr.saved ? `<p>${txt(pr.saved)}</p>` : ''}<p>This is only a draft. Nothing is saved yet.${esc(alsoSay(pr.draft))}</p>${late ? `<p>${lab('check')} ${esc(late)}</p>` : ''}`, does: `<button class="b" data-k="bin" data-i="0">Delete</button><button class="b" data-start>Show the steps</button>${button('accept', 'Keep', 1)}` };
+  if (pr.draft) return { text: `${pr.saved ? `<p>${txt(pr.saved)}</p>` : ''}<p>This is only a draft. Nothing is saved yet.${esc(alsoSay(pr.draft))}</p>${late ? `<p>${lab('check')} ${esc(late)}</p>` : ''}`, does: `${button('bin', 'Delete')}<button class="b" data-start>Show the steps</button>${button('accept', 'Keep', 1)}` };
   return { text: late ? `<p>${lab('check')} ${esc(late)}</p>` : `<p>${txt(pr.saved)}</p>`, does: `${n.count ? button('apart', 'I took it apart') : ''}<button class="b k" data-start>${n.next < 0 ? 'Show the steps' : n.count ? `Go on with step ${n.next + 1}` : 'Start'}</button>` };
 }
 

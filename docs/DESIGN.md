@@ -317,6 +317,18 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 
 **Dropped on 23 December 2026: use another part instead.** The agent already knows what the owner has, and one sentence to it does more than a stored suggestion could. The same question goes for each new feature: is it better than asking the agent?
 
+### Settings and Bench
+
+Built on 24 December 2026. The owner asked for a Settings page, with the current design as the default and the idea “Picture” as an option under another name.
+
+- **Settings** is the fourth list, next to Parts, Projects and Shopping. So it needs no page of its own, and the rest of the page shows each choice at once. It has Layout and Colours (same as the device, light, dark). The choices are for one device only and stay in its browser (`pinbin/web/prefs.js`). Colours was the agent’s addition, because the owner asked for a light and dark switch in the demo.
+- **Columns** is the first design. **Bench** has one column with all words, and the picture fills the rest. On a phone, the picture stands above the words.
+- **One code for both.** Bench uses the same records, rows, picture and saving. Only `bench.js` (how the words are put together) and `bench.css` are its own. `arrange()` moves two groups of buttons. Do not copy a function for one layout.
+- **What Bench does with the owner’s comments:** the buttons of the picture stand above it and never on it. A small part leaves space around it on a large screen. Rows that open have an arrow, and the explanation opens in the row. Fields have a border. The search is as wide as the column, and holds the name of the open page. Done stays at the bottom of a phone screen. A message always comes at the bottom.
+- **Better than the demo:** on a large picture each pin says what it does. The rings in the picture have the same colours in the words. The picture stays on a phone screen when a row is chosen, and moves away when the person reads a list.
+- **In both layouts:** Remove from the list, Delete a draft and I took it apart now ask in a window first. The owner liked that window in the rejected trial.
+- **Open:** the owner has not yet used Bench. Steps have no small pictures, as the demo had, because Pinbin would have to draw them on the device.
+
 ### Rejected visual directions (22 December 2026)
 
 **Owner's reaction, 22 December 2026: all three are "spectacularly bad".** The owner's reason: too much skeuomorphism. Do not refine them. None is approved. Each shows the same fictional records: finding a part, the HC-SR04 and Raspberry Pi Pico in detail, and the Parking helper plan with a Stop.
@@ -367,6 +379,8 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-23 | An agent’s change is either a trial in the chat or saved | It can also be a draft, which the owner sees in Pinbin and keeps or deletes | A plan is hard to judge from chat text. Approved by the owner | Remove `draft` from the `change` tool, and the **Drafts** group |
 | 2026-12-23 | “Use another part instead” comes before Look up | Dropped | The owner asked what it does better than telling the agent. Almost nothing | Build it from the description in commit `8be8ebf` |
 | 2026-12-23 | Look up is the third tab, with pages for words | [Find a resistor and Holes](#find-a-resistor-and-holes), and no tab | Only these two are faster than asking the agent. The owner approved a picture of both | Build the Look up tab from the demo |
+| 2026-12-24 | One layout for everybody | Two layouts, chosen in Settings: Columns (default) and Bench | The owner wants to see the idea in use before a choice | Remove `bench.js`, `bench.css` and the choice in Settings |
+| 2026-12-24 | Remove and Delete ask inside the page, and taking a build apart does not ask | A window asks first, everywhere | Owner’s request: anything that takes work away asks first, always in the same way | The earlier texts are in `readProject()` and `read()` before this change |
 
 ## MCP-first workflow (approved)
 

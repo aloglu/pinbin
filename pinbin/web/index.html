@@ -8,6 +8,8 @@
     <link rel="icon" href="/web/icon.svg" />
     <link rel="stylesheet" href="/web/app.css" />
     <link rel="stylesheet" href="/web/records.css" />
+    <link rel="stylesheet" href="/web/bench.css" />
+    <script src="/web/prefs.js"></script>
   </head>
   <body>
     <div id="pg">
@@ -24,6 +26,7 @@
             >
               <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button
           ></label>
+          <div id="open" hidden></div>
           <div id="bar"></div>
           <div class="sc" id="ls"><ul></ul></div>
         </nav>
@@ -55,6 +58,7 @@
       </div>
     </div>
     <div id="toast" role="status" hidden></div>
+    <dialog id="ask" aria-labelledby="ask-t"></dialog>
     <script src="/workshop.js"></script>
     <script src="/web/engine/art.js"></script>
     <script src="/web/engine/core.js"></script>
@@ -86,6 +90,7 @@
     <script src="/web/projects.js"></script>
     <script src="/web/scene.js"></script>
     <script src="/web/viewer.js"></script>
+    <script src="/web/bench.js"></script>
     <script src="/web/page.js"></script>
   </body>
 </html>
