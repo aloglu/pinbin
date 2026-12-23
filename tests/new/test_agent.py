@@ -246,3 +246,95 @@ def test_the_engine_remembers_only_a_few_answers(monkeypatch):
         e.ask({"n": i})
     assert len(runs) == 10 and len(e._known) == 8
     assert issubclass(Trouble, Exception)
+
+
+def dim(**more):
+    data = copy.deepcopy(NIGHT)
+    data["name"], data["with"]["r220"]["part"], data["with"]["r220"]["name"] = "Dim light", "r470", "470 Ω resistor"
+    return {"do": "create", "kind": "project", "id": "dim", "data": {**data, **more}}
+
+
+def test_a_draft_waits_and_then_becomes_a_project(web):
+    before = web.get("/api/workshop").json()
+    want = {"do": "create", "kind": "buy", "id": "buy-r470", "data": {"part": "r470", "want": 5, "state": "buy"}}
+    care = {"do": "edit", "id": "ledr", "rev": 1, "set": {"care": "A new advice."}}
+    text, bad = change(web, R470, dim(), want, care, ref="draft-ref-1", draft=True)
+    assert not bad, text
+    id = f"draft-{before['version'] + 1}"
+    assert f"http://testserver/#project-{id}" in text and "# Dim light" in text and "State: Draft" in text and "With 470 Ω" in text
+    now1 = web.get("/api/workshop").json()
+    assert {k: now1[k] for k in ("part", "buy", "project", "build")} == {k: before[k] for k in ("part", "buy", "project", "build")}  # Nothing else moved
+    d = now1["draft"][0]
+    assert d["id"] == id and d["project"] == "dim" and d["show"]["plan"]["wires"] and {p["id"] for p in d["parts"]} == {"r470", "ledr"}
+    # The same request again makes no second draft
+    text, bad = change(web, R470, dim(), want, care, ref="draft-ref-1", draft=True)
+    assert not bad and id in text and len(web.get("/api/workshop").json()["draft"]) == 1
+    assert id in good(web, "look") and "# Dim light" in good(web, "read", ids=[id]) and "dim |" not in good(web, "look", kind="project")
+    # A better version takes the place of the old one, and its layout stays
+    text, bad = change(web, R470, dim(goal="A softer light."), want, care, draft=True)
+    d2 = web.get("/api/workshop").json()["draft"]
+    assert not bad and len(d2) == 1 and d2[0]["id"] == id and d2[0]["rev"] == 2 and d2[0]["show"]["goal"] == "A softer light." and d2[0]["show"]["plan"] == d["show"]["plan"]
+    # The person can keep only what they saw
+    page = {"ref": "page-keep-1", "message": "Kept", "actions": [{"do": "keep", "id": id, "rev": 1}]}
+    r = web.post("/api/changes", json=page)
+    assert r.status_code == 409 and "Look at it again" in r.json()["detail"]
+    page["actions"][0]["rev"], page["ref"] = 2, "page-keep-2"
+    r = web.post("/api/changes", json=page).json()
+    w = r["workshop"]
+    p = next(p for p in w["project"] if p["id"] == "dim")
+    assert w["draft"] == [] and p["plan"] == d["show"]["plan"] and p["goal"] == "A softer light."
+    assert next(p for p in w["part"] if p["id"] == "r470")["fit"] == {"ohm": 470} and next(p for p in w["part"] if p["id"] == "ledr")["care"] == "A new advice." and any(b["id"] == "buy-r470" for b in w["buy"])
+    assert web.post("/api/changes", json=page).json()["again"] is True
+    assert json.loads(good(web, "history", id="dim", limit=1))["actor"] == "owner"
+    # Undo gives back the draft and takes away the rest
+    assert not change(web, {"do": "undo", "change": r["change"]})[1]
+    w = web.get("/api/workshop").json()
+    assert [d["id"] for d in w["draft"]] == [id] and all(p["id"] != "dim" for p in w["project"]) and all(p["id"] != "r470" for p in w["part"])
+    # The person can keep it after all, with the same ids
+    r = web.post("/api/changes", json={"ref": "page-keep-3", "message": "Kept", "actions": [{"do": "keep", "id": id, "rev": w["draft"][0]["rev"]}]}).json()
+    assert r["workshop"]["draft"] == [] and any(p["id"] == "dim" for p in r["workshop"]["project"]) and next(p for p in r["workshop"]["part"] if p["id"] == "r470")["owned"] == 0
+    assert not change(web, {"do": "undo", "change": r["change"]})[1]
+    w = web.get("/api/workshop").json()
+    assert [d["id"] for d in w["draft"]] == [id] and all(p["id"] != "dim" for p in w["project"])
+    # And it can be deleted
+    assert not change(web, {"do": "remove", "id": id, "rev": w["draft"][0]["rev"]})[1] and web.get("/api/workshop").json()["draft"] == []
+    assert change(web, {"do": "keep", "id": id, "rev": 4})[0] == f"{id} is not a draft"
+
+
+def test_a_draft_of_a_change(web):
+    edit = {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A light."}}
+    text, bad = change(web, edit, draft=True)
+    assert not bad, text
+    d = web.get("/api/workshop").json()["draft"][0]
+    assert d["show"]["goal"] == "A light." and d["show"]["plan"] == now(web, "project", "night")["plan"] and now(web, "project", "night")["goal"] != "A light."
+    assert not change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Something newer."}})[1]
+    text, bad = change(web, {"do": "keep", "id": d["id"], "rev": 1})
+    assert bad and "in the meantime: goal" in text and now(web, "project", "night")["goal"] == "Something newer."
+
+
+def test_a_draft_never_moves_what_is_on_the_desk(web):
+    """The person starts to build after the draft was made. Then its other layout can no longer be kept."""
+    plan = copy.deepcopy(now(web, "project", "night")["plan"])
+    assert not change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A light."}}, draft=True)[1]
+    store = web.app.state.store
+    d = store.all()["draft"][0]
+    plan["score"] = 1  # Another layout, without a long search
+    store.apply("other-layout", "agent", "Test", [{"do": "edit", "id": d["id"], "rev": 1, "set": {"show": {**d["show"], "plan": plan}}}])
+    assert not change(web, {"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": "built"}})[1]
+    text, bad = change(web, {"do": "keep", "id": d["id"], "rev": 2})
+    assert bad and "needs another layout" in text
+
+
+def test_what_cannot_be_a_draft(web):
+    ok = {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A light."}}
+    for actions, says in (([{"do": "add", "id": "ledr", "more": 1}], "only create or edit"), ([ok, {"do": "remove", "id": "ledr", "rev": 1}], "only create or edit"), ([R470], "exactly one project"),
+                          ([ok, {"do": "edit", "id": "timer", "rev": 1, "set": {"goal": "x"}}], "exactly one project"), ([{**ok, "id": 5}], "exactly one project"), ([5], "only create or edit"),
+                          ([{"do": "keep", "id": "draft-9", "rev": 1}], "keep as the only action"), ([{**ok, "set": {"board": "nano"}}], "Arduino Uno"), ([{**ok, "set": {"plan": {}}}], "Leave plan out")):
+        text, bad = change(web, *actions, draft=True)
+        assert bad and says in text, (actions, text)
+    assert "not both" in change(web, ok, **{"draft": True, "try": True})[0]
+    for a in ({"do": "create", "kind": "draft", "id": "x", "data": {}}, {"do": "edit", "id": "draft-9", "rev": 1, "set": {}}, {"do": "create", "kind": "part", "id": "draft-9", "data": {"name": "x", "type": "Tools"}}):
+        for more in ({}, {"draft": True}, {"try": True}):
+            assert "Pinbin writes drafts itself" in change(web, a, **more)[0]
+    assert "keep needs" in change(web, {"do": "keep", "id": "draft-9"})[0]
+    assert web.get("/api/workshop").json()["draft"] == []

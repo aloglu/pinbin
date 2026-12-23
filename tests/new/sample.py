@@ -1,5 +1,6 @@
-"""A small workshop that nobody owns, for the browser tests. Usage: python -m tests.new.sample DATA_DIR [projects]"""
+"""A small workshop that nobody owns, for the browser tests. Usage: python -m tests.new.sample DATA_DIR [projects [draft]]"""
 
+import json
 import sys
 from pathlib import Path
 
@@ -61,7 +62,7 @@ npn|10|Small parts|Transistor, 2N2222
 """.strip().splitlines()]
 
 
-def fill(folder, projects=False):
+def fill(folder, projects=False, draft=False):
     folder = Path(folder)
     (folder / "photos").mkdir(parents=True, exist_ok=True)
     im = Image.new("RGB", (400, 300), "white")
@@ -77,8 +78,17 @@ def fill(folder, projects=False):
             {"do": "create", "kind": "part", "id": i, "data": {"name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
             {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "enc2", "want": 2, "state": "ordered"}},
             *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in EXAMPLES.items())])
+    if draft:  # A dimmer night light with a new part. The layout is the known one, because the resistor has the same size.
+        show, r470 = json.loads(json.dumps(EXAMPLES["night"])), {"name": "Resistor, 470 Ω", "type": "Small parts", "what": "It holds more electricity back.", "fit": {"ohm": 470}}
+        show |= {"name": "Dim light", "goal": "A softer light that comes on when the room gets dark."}
+        show["with"]["r220"] |= {"part": "r470", "name": "470 Ω resistor"}
+        buy = {"part": "r470", "want": 5, "state": "buy"}
+        s.apply("sample-draft", "agent", "A softer light for the bedroom", [{"do": "create", "kind": "draft", "id": "draft-1", "data": {
+            "project": "dim", "say": "A softer light for the bedroom", "show": show, "parts": [{**r470, "id": "r470", "rev": 1, "owned": 0}],
+            "actions": [{"do": "create", "kind": "part", "id": "r470", "data": r470}, {"do": "create", "kind": "project", "id": "dim", "data": {k: v for k, v in show.items() if k != "plan"}},
+                        {"do": "create", "kind": "buy", "id": "buy-r470", "data": buy}]}}])
     s.close()
 
 
 if __name__ == "__main__":
-    fill(sys.argv[1], sys.argv[2:] == ["projects"])
+    fill(sys.argv[1], "projects" in sys.argv, "draft" in sys.argv)

@@ -120,7 +120,7 @@ def _fields(data, fields):
     return out
 
 
-def _tree(most):
+def _tree(most, deepest=8):
     """Data with parts inside it. The engine checks what it means. This rule only keeps it small and plain."""
     def plain(v, deep):
         if isinstance(v, dict):
@@ -130,7 +130,7 @@ def _tree(most):
         return v is None or type(v) in (str, int, bool) or type(v) is float and abs(v) < 1e9
 
     def rule(v):
-        if not isinstance(v, (dict, list)) or not plain(v, 8):
+        if not isinstance(v, (dict, list)) or not plain(v, deepest):
             raise Invalid("must be plain data: names, lists, text and numbers")
         if len(json.dumps(v)) > most:
             raise Invalid(f"is too long: at most {most} characters")
@@ -206,6 +206,13 @@ KINDS = {
         "code": _text(40000, True),
         "plan": _tree(60000),  # The layout. Only Pinbin writes it.
     },
+    "draft": {  # A change that waits for the person. Only Pinbin writes it, and nothing in it counts until they keep it.
+        "project": _text(64, True),  # The project that it makes or changes
+        "say": _text(200),
+        "actions": _tree(300000, 16),
+        "show": _tree(300000, 16),  # The project as it would be, with its layout
+        "parts": _tree(300000, 16),  # Each part record that it makes or changes, as it would be
+    },
     "build": {  # One try to build a project. The plan stays as it is, and a second try is a new build.
         "project": _text(64, True),
         "state": _one_of(BUILD),
@@ -214,7 +221,7 @@ KINDS = {
         "wires": _wires,
     },
 }
-NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state"),
+NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state"), "draft": ("project", "actions", "show"),
           "project": ("name", "goal", "board", "with", "stages", "code")}
 
 

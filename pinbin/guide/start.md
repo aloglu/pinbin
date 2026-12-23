@@ -6,6 +6,7 @@ Pinbin holds one workshop. The person sees your change on their page within seco
 - **part**: a kind of thing that the person owns or could own. It has a count.
 - **buy**: a row on the shopping list. `{"part": id, "want": number, "state": one of {STATES}, "order"?, "link"?, "price"?, "note"?}`. Parts of one parcel have the same `order`. When a parcel comes, set `state` to `arrived` and add the number to the part, both in one change.
 - **project**: the data of a project. Read the guide "project".
+- **draft**: a project that waits for the person, with the parts that it needs. You make one with `change` and `"draft": true`. Read the guide "project".
 - **build**: one try to build a project: `{"project": id, "state": building, built or apart, "done": [marks of steps], "wires": {wire id: colour}}`. The page writes these when the person marks a step. Write one only if the person tells you what they did. A second try is a new build.
 
 ## How to change something
@@ -14,7 +15,7 @@ Pinbin holds one workshop. The person sees your change on their page within seco
 3. `change` with only the fields that change. If somebody changed the same field in the meantime, nothing is saved. Read again.
 4. Tell the person in one or two sentences what you changed.
 
-Ids are permanent. Use short, plain ones: `sonar`, `r4700`, `buy-sonar-1`. An id is never used again, also after you remove the record. If you made a mistake, use `undo` with the number of the change.
+Ids are permanent. Use short, plain ones: `sonar`, `r4700`, `buy-sonar-1`. An id is never used again, also after you remove the record. Only an undo makes it free again. If you made a mistake, use `undo` with the number of the change.
 
 A list field, such as `facts`, is replaced as a whole. Send all rows, not only the new one.
 

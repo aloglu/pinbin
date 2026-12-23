@@ -126,7 +126,7 @@ function checkAll(before, after, ids, fits, stay) {
 // ---- Everything that the page says about a project, as plain text
 function tell(id) {
   syncBuilds();
-  const pr = PLAN[id]; if (!pr || !projects().includes(pr)) return null;
+  const pr = PLAN[id]; if (!pr || ![...drafts(), ...projects()].includes(pr)) return null;
   const plain0 = t => plain(t).replace(/\u00a0/g, ' '), n = NOW[id], b = buildOf(id), out = [`# ${pr.name} (${id})`, pr.goal, pr.saved, `State: ${stateOf(pr)[1]}.${b ? ` Build record: ${b.id}, rev ${b.rev}.` : ''}`], RES = { ok: ' Good.', stop: ' Stop.', '': '' };
   if (pr.variants) out.push(`Variants: ${pr.variants.map(v => `${v.id} (${v.name})${v.id == n.variant ? ', chosen' : ''}`).join('; ')}. The text below is for the chosen one.`);
   const late = takenSay(pr); if (late) out.push(`Check first: ${late}`);

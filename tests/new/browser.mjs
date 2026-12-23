@@ -452,7 +452,64 @@ export const fromAgent = size => async t => {
   quiet(p);
 };
 
-export const auditProjects = (size, theme) => audit(size, ['projects'], [['projects', 'projects'], ['project', 'project-night'], ['kadran', 'project-kadran'],
+export const drafts = size => async t => {
+  const url = await server(t, 'projects', 'draft'), p = await open(url, PROFILE[size]), ID = 'draft-1', LIST_ROW = `document.querySelector('#ls a[href="#project-${ID}"]')`;
+  t.after(async () => { await saveCoverage(p); await p.close(); });
+  let n = 0; const ask = async a => { const r = await (await fetch(url + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'change', arguments: { ref: `draft-page-${n++}`, message: 'For the bedroom', ...a } } }) })).json(); assert.equal(r.result.isError, false, r.result.content[0].text); await p.evaluate('news(); return line'); return r.result.content[0].text; };
+  const all = async () => (await fetch(url + '/api/workshop')).json(), [first] = (await all()).draft;
+
+  await t.test('the draft has its own group, and nothing else changed', async () => {
+    await p.go('projects');
+    assert.equal(await p.evaluate(`return document.querySelector('#ls li').innerText.trim()`), 'Drafts');
+    await p.tap(`#ls a[href="#project-${ID}"]`); await p.is(`document.querySelector('h1')?.innerText == 'Dim light'`);
+    assert.match(await p.text('#hd p'), /^Draft\. A softer light/); assert.match(await p.text('#read'), /only a draft. Nothing is saved yet. Keep also adds Resistor, 470 Ω/);
+    await p.go(''); assert.equal((await p.all('#ls a')).some(x => /470/.test(x)), false);
+    await p.go('part-r470'); assert.notEqual(await p.text('h1'), 'Resistor, 470 Ω');
+  });
+
+  await t.test('its steps can be read, but not marked', async () => {
+    await p.go('project-' + ID); await p.tap('#read [data-start]'); await p.is(`/^1\\./.test(document.querySelector('#read h2')?.innerText)`, 'the first step');
+    assert.equal(await p.evaluate(`return document.querySelectorAll('[data-done]').length`), 0); assert.doesNotMatch(await p.text('#rows'), /0 of/);
+    await p.evaluate(`pick('wire', 3); return 1`); assert.equal(await p.evaluate(`return document.querySelectorAll('[data-pal]').length`), 0);
+    await p.evaluate(`pick('obj', 'r470'); return 1`); assert.match(await p.text('#read'), /needs 1. You have none/); assert.equal(await p.evaluate(`return document.querySelectorAll('#read [data-does]').length`), 0);
+    await p.evaluate(`pick('step', 2); return 1`); await p.tap('[data-does=decide]'); assert.match(await p.text('#read'), /only a draft/);
+  });
+
+  await t.test('a new version shows on the open page, and its text stays text', async () => {
+    await p.evaluate(`pick('step', 4); return 1`); const was = await p.text('#read h2');
+    const actions = structuredClone(first.actions); Object.assign(actions[1].data, { goal: `Softer ${EVIL}`, about: EVIL }); actions[0].data.name = `Resistor ${EVIL}`;
+    assert.match(await ask({ actions, draft: true }), /#project-draft-1/);
+    await p.is(`document.querySelector('#hd p').innerText.includes('Softer <img')`, 'the new version'); assert.equal(await p.text('#read h2'), was);
+    await p.tap('[data-does=decide]'); for (const k of [['obj', 'r470'], ['step', 10], ['chk', 0]]) await p.evaluate(`pick(...${J(k)}); return 1`);
+    assert.deepEqual(await p.evaluate(`return [typeof hit, document.querySelectorAll('[onerror],#app img[src=x]').length]`), ['undefined', 0]);
+    await ask({ actions: first.actions, draft: true }); await p.is(`!document.querySelector('#hd p').innerText.includes('<img')`);
+  });
+
+  await t.test('Keep makes it a project, and undo makes it a draft again', async () => {
+    await p.go('project-' + ID); await p.tap('[data-does=accept]'); await p.toast(/Dim light is one of your projects now/);
+    await p.is(`location.hash == '#project-dim' && document.querySelector('h1').innerText == 'Dim light'`, 'the page of the project');
+    assert.doesNotMatch(await p.text('#hd p'), /Draft/); assert.ok(await p.evaluate(`return !!document.querySelector('[data-start]')`));
+    let w = await all(); assert.deepEqual([w.draft.length, w.project.some(x => x.id == 'dim'), w.part.some(x => x.id == 'r470'), w.buy.some(x => x.id == 'buy-r470')], [0, true, true, true]);
+    await p.tap('#toast button', 'Undo'); await p.is(`DRAFTS['${ID}'] && !PROJECT.dim`, 'the draft again');
+    w = await all(); assert.deepEqual([w.draft.length, w.project.some(x => x.id == 'dim'), w.part.some(x => x.id == 'r470')], [1, false, false]);
+  });
+
+  await t.test('Delete asks first', async () => {
+    await p.go('project-' + ID); await p.tap('#read [data-k=bin]'); assert.match(await p.text('#read'), /Delete this draft/); assert.equal((await all()).draft.length, 1);
+    await p.tap('#read button', 'Cancel'); assert.match(await p.text('#read'), /only a draft/);
+    await p.tap('#read [data-k=bin]'); await p.tap('[data-does=bin]'); await p.toast(/The draft is deleted/);
+    await p.is(`location.hash == '#projects'`); assert.equal((await all()).draft.length, 0); assert.equal(await p.evaluate(`return !!${LIST_ROW}`), false);
+  });
+
+  await t.test('the agent keeps a draft while its page is open', async () => {
+    await ask({ actions: first.actions, draft: true }); const [d] = (await all()).draft;
+    await p.go('project-' + d.id); assert.equal(await p.text('h1'), 'Dim light');
+    await ask({ actions: [{ do: 'keep', id: d.id, rev: d.rev }] }); await p.is(`location.hash == '#project-dim' && !document.querySelector('[data-does=accept]')`, 'the page of the project');
+  });
+  quiet(p);
+};
+
+export const auditProjects = (size, theme) => audit(size, ['projects', 'draft'], [['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `pick('bin', 0)`], ['projects', 'projects'], ['project', 'project-night'], ['kadran', 'project-kadran'],
   ['test step', 'project-night', `pick('step', 2)`], ['part step', 'project-timer', `pick('step', 4)`], ['wire step', 'project-timer', `pick('step', 13)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`],
   ['solder step', 'project-kadran', `pick('step', 7)`], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['wire', 'project-kadran', `pick('wire', 3)`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],
   ['flat', 'project-night', `setMode('flat'); pick('step', 6)`], ['flat side', 'project-kadran', `setMode('flat'); setSide('front')`], ['part of a project', 'project-timer', `pick('obj', 'ec11')`], ['checks', 'project-kadran', `pick('chk', 0)`],

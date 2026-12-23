@@ -161,6 +161,25 @@ def test_remove_restore_and_undo(s):
     assert s.all()["part"] == []
 
 
+def test_only_an_undo_makes_an_id_free_again(s):
+    n = do(s, LAMP)
+    do(s, undo(n))
+    other = {"do": "create", "kind": "part", "id": "lamp", "data": {"name": "Other LED", "type": "Tools"}}
+    with pytest.raises(Conflict, match="never used again"):  # Another kind of record is another thing
+        do(s, {"do": "create", "kind": "project", "id": "lamp", "data": EXAMPLES["night"]})
+    n = do(s, other)
+    assert part(s)["name"] == "Other LED" and part(s)["rev"] == 3
+    with pytest.raises(Conflict, match="never used again"):  # It is there
+        do(s, LAMP)
+    do(s, undo(n))
+    do(s, LAMP)
+    n = do(s, {"do": "remove", "id": "lamp", "rev": 5})
+    n = do(s, undo(n))
+    do(s, undo(n))  # Gone by an undo now, but the person removed it once
+    with pytest.raises(Conflict, match="never used again"):
+        do(s, LAMP)
+
+
 def test_undo_does_not_take_away_something_that_is_in_use(s):
     made = do(s, LAMP)
     do(s, edit("lamp", 1, note="Mine"))

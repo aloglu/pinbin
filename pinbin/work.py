@@ -3,15 +3,18 @@
 A project is only data. When the data or one of its parts changes, the engine looks at it again:
 - The layout stays if it is still right. Otherwise the planner makes a new one, and it becomes a part of the same change.
 - A project with a mistake is not saved. The answer says what is wrong.
+- A draft is a change that waits. The person sees it as a project, and nothing else changes until they keep it.
 - A project that the person is building keeps its layout and its done steps. Otherwise the picture would not match the desk.
 """
 
+import re
 import threading
 
 from .engine import Engine
 from .kinds import SOLDERED, Invalid
-from .store import Conflict
+from .store import Conflict, Missing
 
+DRAFT = re.compile(r"draft-\d+")
 NOT_FOR_PLANS = ("note", "place", "photo", "owned", "count")
 
 
@@ -22,7 +25,13 @@ class Work:
 
     def change(self, ref, actor, message, actions):
         """Save. Returns what the store returns, and what became of each project."""
-        if self.store.known(ref) or not self._deep(actions):
+        if self.store.known(ref):
+            return {**self.store.apply(ref, actor, message, actions), "projects": {}}
+        if isinstance(actions, list) and len(actions) == 1 and isinstance(actions[0], dict) and actions[0].get("do") == "keep":
+            with self._one:
+                return self._keep(ref, actor, message, actions)
+        _not_a_draft(actions)
+        if not self._deep(actions):
             return {**self.store.apply(ref, actor, message, actions), "projects": {}}
         with self._one:
             _, more, told = self._look(actor, message, actions)
@@ -30,9 +39,46 @@ class Work:
 
     def dry(self, actor, message, actions):
         """The same, but nothing is saved. Returns the workshop as it would be, what the actions do, and the projects."""
+        _not_a_draft(actions)
         with self._one:
             after, _, told = self._look(actor, message, actions)
             return after, after.pop("did"), told
+
+    def draft(self, ref, actor, message, actions):
+        """Save what these actions would do as a draft. A draft for the same project gets the new version. Returns also its id and the workshop with it."""
+        asked = {"draft": actions}
+        if self.store.known(ref):
+            done = self.store.apply(ref, actor, message, [{}], asked=asked)
+            return {**done, "id": next(c for c in self.store.history(limit=1, before=done["change"] + 1))["did"][0]["id"], "projects": {}}
+        _not_a_draft(actions)
+        with self._one:
+            now = self.store.all()
+            target = _target(actions, {p["id"] for p in now["project"]})
+            old = next((d for d in now["draft"] if d["project"] == target), None)
+            after, _, told = self._look(actor, message, actions, {target: old["show"].get("plan")} if old else {})
+            show = next(p for p in after["project"] if p["id"] == target)
+            changed = {e["id"] for e in after["did"] if e["kind"] == "part"}
+            data = {"project": target, "say": message, "actions": actions, "show": {k: v for k, v in show.items() if k not in ("id", "rev")},
+                    "parts": [p for p in after["part"] if p["id"] in changed]}
+            id = old["id"] if old else f"draft-{now['version'] + 1}"
+            save = {"do": "edit", "id": id, "rev": old["rev"], "set": data} if old else {"do": "create", "kind": "draft", "id": id, "data": data}
+            return {**self.store.apply(ref, actor, message, [save], asked=asked), "id": id, "projects": told}
+
+    def _keep(self, ref, actor, message, asked):
+        """The person keeps a draft: exactly what they saw becomes one change, or nothing does."""
+        a = asked[0]
+        if set(a) != {"do", "id", "rev"}:
+            raise Invalid("keep needs these fields: id, rev")
+        d = next((d for d in self.store.all()["draft"] if d["id"] == a["id"]), None)
+        if d is None:
+            raise Missing(f"{a['id']} is not a draft")
+        if a["rev"] != d["rev"]:
+            raise Conflict("The draft changed in the meantime. Look at it again before you keep it.")
+        _, more, told = self._look(actor, message, d["actions"], {d["project"]: d["show"]["plan"]})
+        if told.get(d["project"], {}).get("layout") == "new":
+            raise Conflict("A part or the project changed since this draft, and its layout is no longer right. Ask your agent for a new draft.")
+        more.append({"do": "remove", "id": d["id"], "rev": d["rev"]})
+        return {**self.store.apply(ref, actor, message, d["actions"], more, asked=asked), "projects": told}
 
     def _deep(self, actions):
         """Can these actions change a project? A count, a shopping row or a mark on a step cannot."""
@@ -50,7 +96,8 @@ class Work:
                 return True
         return False
 
-    def _look(self, actor, message, actions):
+    def _look(self, actor, message, actions, start=None):
+        """start: the layout that a draft has for its project."""
         for a in actions if isinstance(actions, list) else ():
             data = a.get("data", a.get("set")) if isinstance(a, dict) else None
             if isinstance(data, dict) and "plan" in data:
@@ -67,6 +114,10 @@ class Work:
         if not ids and not fits:
             return after, [], {}
         desk = {b["project"] for b in after["build"] if _on_the_desk(b)}  # These are on the real desk now
+        saved = {p["id"]: p.get("plan") for p in after["project"]}
+        for p in after["project"]:
+            if (start or {}).get(p["id"]):
+                p["plan"] = start[p["id"]]
         said = self.engine.ask({"do": "check", "before": _small(before, ids), "after": _small(after, ids), "projects": ids, "fits": fits, "stay": [i for i in ids if i in desk]})
         wrong = said["wrong"] + [w for id in ids for w in said["projects"][id].get("wrong", [])]
         if wrong:
@@ -76,8 +127,11 @@ class Work:
             new, p = said["projects"][id], next(p for p in after["project"] if p["id"] == id)
             self._keep_the_desk(after, p, new)
             if "plan" in new:
-                more.append({"do": "edit", "id": id, "rev": p["rev"], "set": {"plan": new["plan"]}})
                 p["plan"] = new["plan"]
+            if p["plan"] != saved[id]:
+                if id in desk:
+                    raise _other_layout(p)
+                more.append({"do": "edit", "id": id, "rev": p["rev"], "set": {"plan": p["plan"]}})
             told[id] = {"layout": "new" if "plan" in new else "kept", "steps": len(new["steps"]), "check": new["check"]}
         return after, more, told
 
@@ -93,11 +147,33 @@ class Work:
             if b["project"] != project["id"] or not _on_the_desk(b):
                 continue
             if new.get("moved"):
-                raise Conflict(f"The person is building {project['name']} or has built it, and this change needs another layout. The picture would not match "
-                               "the desk. Ask the person first. They can take it apart, or you can make a new project with another id.")
+                raise _other_layout(project)
             lost = [s for s in b.get("done", []) if s in new["old"] and s not in new["steps"]]
             if lost and b["state"] == "building":
                 raise Conflict(f"The person did these steps of {project['name']} already, and this change removes them or gives them another title: {', '.join(lost)}")
+
+
+def _other_layout(project):
+    return Conflict(f"The person is building {project['name']} or has built it, and this change needs another layout. The picture would not match "
+                    "the desk. Ask the person first. They can take it apart, or you can make a new project with another id.")
+
+
+def _not_a_draft(actions):
+    """Only Pinbin writes a draft. The person can remove one, and an undo can bring it back."""
+    for a in actions if isinstance(actions, list) else ():
+        if isinstance(a, dict) and (a.get("do") == "keep" or a.get("kind") == "draft" or a.get("do") in ("create", "edit") and isinstance(a.get("id"), str) and DRAFT.fullmatch(a["id"])):
+            raise Invalid("Pinbin writes drafts itself. Send the change of the project with draft: true. To keep a draft, send keep as the only action.")
+
+
+def _target(actions, projects):
+    """The one project of a draft."""
+    ok = [a for a in actions if isinstance(a, dict) and a.get("do") in ("create", "edit")] if isinstance(actions, list) else []
+    if not ok or len(ok) != len(actions):
+        raise Invalid("A draft can only create or edit records. Counts and removals wait until the person keeps it.")
+    l = {a["id"] for a in ok if isinstance(a.get("id"), str) and (a.get("kind") == "project" or a["do"] == "edit" and a["id"] in projects)}
+    if len(l) != 1:
+        raise Invalid("A draft needs exactly one project. New and changed parts and shopping rows for it can come along.")
+    return l.pop()
 
 
 def _on_the_desk(build):

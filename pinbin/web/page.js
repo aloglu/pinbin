@@ -18,7 +18,7 @@ const when = at => { const d = new Date(at), o = { day: 'numeric', month: 'short
 const who = c => ({ owner: 'You', agent: 'Your agent', import: 'Import from the old Pinbin' })[c.actor] || c.actor;
 
 // ---- Which page is open
-const itemOf = ([k, id]) => k == 'part' ? P[id] : k == 'project' ? projects().find(pr => pr.id == id) : BUY[id] && BUY[id].state != 'arrived' ? BUY[id] : null;
+const itemOf = ([k, id]) => k == 'part' ? P[id]?.ghost ? null : P[id] : k == 'project' ? [...drafts(), ...projects()].find(pr => pr.id == id) : BUY[id] && BUY[id].state != 'arrived' ? BUY[id] : null;
 const partNow = () => cur && (cur[0] == 'part' ? P[cur[1]] : P[BUY[cur[1]]?.part]); // On the page of a project: nothing
 const route = () => { const m = /^(part|buy|project)-(.+)$/.exec(hash()), r = m && [m[1], m[2]]; return r && itemOf(r) ? r : null; };
 const key = r => r.join('-');
@@ -187,6 +187,8 @@ function body(tab) {
 // ---- Painting
 function paint(resized) {
   syncBuilds();
+  const gone = /^project-(draft-\d+)$/.exec(hash())?.[1], kept = gone && !DRAFTS[gone] && DRAFT_OF[gone];
+  if (kept && PROJECT[kept]) return location.replace('#project-' + kept); // The draft that was open is a project now
   const r = route(), h = hash(), was = LIST;
   if (r) cur = r;
   if (cur && !itemOf(cur)) cur = null;
@@ -205,7 +207,7 @@ function paint(resized) {
   const pr = cur[0] == 'project' && it, wn = pr ? tally(pr) : '';
   $('#main').classList.toggle('pr', !!pr);
   const back = TRAIL.at(-1), tabs = tabsOf(p), tab = tabNow(), say = back ? nameOf(back) : '';
-  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? esc(pr.goal) : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
+  $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? (pr.draft ? '<b>Draft.</b> ' : '') + esc(pr.goal) : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
   explain(read());
 
   const old = $('#rows .sc'), top = fresh ? returned?.top || 0 : old?.dataset.t == tab ? old.scrollTop : 0, across = $('#code')?.scrollLeft || 0;
@@ -277,6 +279,9 @@ const DOES = {
   open() { const [k, i] = ST.sel; opened = true; location.hash = k == 'listed' ? '#buy-' + buysOf(partNow())[i].id : k == 'use' ? '#project-' + usesOf(partNow().id)[i][0].id : k == 'obj' ? '#part-' + recordOf(PLAN[cur[1]], i) : '#part-' + partNow().id; },
   keep() { ST.sel = null; paint(); },
   remove() { const id = cur[1], p = partNow(); change('Removed from the shopping list', () => [{ do: 'remove', id, rev: BUY[id].rev }], `${p.name} is off the list.`).then(s => s == 200 && leave(p.id)); },
+  decide() { ST.sel = null; paint(); },
+  accept() { const { id, rev } = planNow().draft, { name } = planNow(); change(`Kept the draft ${name}`, () => [{ do: 'keep', id, rev }], `${name} is one of your projects now.`); },
+  bin() { const { id, rev } = planNow().draft, { name } = planNow(); change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && hash() == 'project-' + id) location.replace('#projects'); }); },
   apart() { takeApart(PLAN[cur[1]]); },
   undo() { const c = HIST.rows[ST.sel[1]]; ST.sel = null; undo(c.id); },
 };

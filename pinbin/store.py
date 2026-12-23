@@ -74,7 +74,7 @@ class Store:
         """Everything that is in the workshop now, with the version that it belongs to."""
         with self._lock:
             owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
-            out = {"version": self.version(), "part": [], "buy": [], "project": [], "build": []}
+            out = {"version": self.version(), "part": [], "buy": [], "project": [], "draft": [], "build": []}
             for r in self._db.execute(
                 "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
                 " WHERE NOT v.gone ORDER BY r.rowid"
@@ -180,9 +180,10 @@ class Store:
             finally:
                 self._db.execute("ROLLBACK")
 
-    def apply(self, ref, actor, message, actions, more=()):
+    def apply(self, ref, actor, message, actions, more=(), asked=None):
         """Save one change. Returns {"change": its number, "again": whether this reference was saved before}.
-        more: actions that Pinbin itself adds, such as a new layout. They are not a part of what was asked."""
+        more: actions that Pinbin itself adds, such as a new layout. They are not a part of what was asked.
+        asked: what was asked, if the actions follow from something else, such as a draft."""
         if not isinstance(ref, str) or not REF.fullmatch(ref):
             raise Invalid("ref must be 8 to 80 letters, numbers or . _ : -")
         message = message.strip() if isinstance(message, str) else ""
@@ -190,7 +191,7 @@ class Store:
             raise Invalid("message must have 1 to 200 characters")
         if not isinstance(actions, list) or not 1 <= len(actions) <= 500:
             raise Invalid("actions must be a list with 1 to 500 actions")
-        body = _dump([actor, message, actions])
+        body = _dump([actor, message, actions if asked is None else asked])
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
@@ -237,12 +238,19 @@ class Store:
     def _create(self, n, *, kind, id, data):
         if not isinstance(id, str) or not ID.fullmatch(id):
             raise Invalid("id must be small letters, numbers and -, at most 64")
-        if self._db.execute("SELECT 1 FROM records WHERE id = ?", (id,)).fetchone():
+        old = self._db.execute("SELECT * FROM records WHERE id = ?", (id,)).fetchone()
+        if old and (old["kind"] != kind or not self._only_undone(id, old["rev"])):
             raise Conflict(f"{id} exists already, or it was removed. An id is never used again.")
         data = check(kind, data)
         self._linked(kind, data)
-        self._db.execute("INSERT INTO records (id, kind, rev) VALUES (?, ?, 1)", (id, kind))
-        self._save(n, id, 1, data)
+        if not old:
+            self._db.execute("INSERT INTO records (id, kind, rev) VALUES (?, ?, 1)", (id, kind))
+        self._save(n, id, old["rev"] + 1 if old else 1, data)
+
+    def _only_undone(self, id, rev):
+        """Is this record gone, and only because of an undo? Then the same change can come again, such as Keep, undo and Keep."""
+        return self._version(id, rev)["gone"] and not self._db.execute(
+            "SELECT 1 FROM versions v JOIN changes c ON c.id = v.change WHERE v.record = ? AND v.gone AND c.undoes IS NULL", (id,)).fetchone()
 
     def _linked(self, kind, data):
         if kind == "buy" and self._head(data["part"])["kind"] != "part":

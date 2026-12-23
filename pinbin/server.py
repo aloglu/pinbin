@@ -34,6 +34,11 @@ async def sent(request):
         raise Invalid("This is not JSON") from None
 
 
+def address(request):
+    """How the person reaches this Pinbin. Cloudflare speaks plain http with the server, so ask what it says about the outside."""
+    return f"{request.headers.get('x-forwarded-proto', request.url.scheme)}://{request.headers.get('host', '')}"
+
+
 class Files(StaticFiles):
     """The browser asks each time whether a file changed, so a new version of Pinbin never mixes with an old one."""
 
@@ -111,7 +116,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
             message = await sent(request)
         except Invalid as e:
             return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(e)}}, 400)
-        answer = await run_in_threadpool(agent.answer, message)
+        answer = await run_in_threadpool(agent.answer, message, address(request))
         if answer is None:
             return Response(status_code=202)
         return JSONResponse(answer, 400 if answer.get("error", {}).get("code") == -32600 else 200)

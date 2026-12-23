@@ -52,7 +52,7 @@ This file holds the current direction and the reference material behind it. [Cur
 - **Not there yet:** the Look up pages. The colours of a resistor are in the text of its step.
 - Code: [projects.js](../pinbin/web/projects.js) (marks, states and words) and [scene.js](../pinbin/web/scene.js) (the picture).
 
-**Stage 3: the agent’s side, built on 23 December 2026.** The owner has not tried it yet. The agent uses the same address as the old Pinbin, `/mcp`, with the same Cloudflare sign-in, so the owner has nothing to set up.
+**Stage 3: the agent’s side, built on 23 December 2026.** The owner tried it with their own agent on the same day. It suggested a room thermometer after a trial run and saved nothing. The owner asked to see such a plan in Pinbin, so drafts came next. The agent uses the same address as the old Pinbin, `/mcp`, with the same Cloudflare sign-in, so the owner has nothing to set up.
 
 - **Five tools, one of them writes.** `guide`, `look`, `read`, `change` and `history`, in [mcp.py](../pinbin/mcp.py). `change` calls the same function as the page, so an agent’s change stands in the same history and can be undone. The history says “Your agent”. The old Pinbin had about 60 tools.
 - **Try first.** With `try`, nothing is saved, and the agent reads the steps, wires, pins and checks as the person would. A change after its try needs no second search.
@@ -64,6 +64,14 @@ This file holds the current direction and the reference material behind it. [Cur
 - **The words of the agent** get hints from the plain language check and the list of hard words. They do not stop a change. Text from an agent never becomes a part of the page, and a browser test proves it.
 - **An open page shows an agent’s change** within 15 seconds, and an open project within 5.
 - **Limits, on purpose:** only an Arduino Uno on one half-size breadboard with USB power. No photos from the agent. Pinbin does not compile a program.
+
+**Drafts, approved and built on 23 December 2026.** An agent’s plan can be seen in Pinbin before anything is saved.
+
+- **How it goes:** the agent sends `change` with `draft`, and gives the link in the chat. The project stands under **Projects**, in the group **Drafts**, with its model, steps, wires and checks. The person chooses **Keep** or **Delete**, or tells the agent what to change. The open page then shows the new version.
+- **A draft changes nothing else.** It holds no parts and marks no steps. Its new parts are only on its own page. The page says what **Keep** adds besides the project, such as a part and a shopping row.
+- **One project, one draft.** A new version takes the place of the old one and keeps the layout if it is still right.
+- **Keep saves exactly what the person saw,** as one change. Pinbin refuses if the draft or a field changed in the meantime, or if the project on the desk has another layout. Undo gives the draft back, and it can be kept again.
+- **Only Pinbin writes a draft record.** It holds the agent’s own actions, and `keep` runs them. The rules are in [work.py](../pinbin/work.py).
 
 Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts, “use another part instead”. The old records stay unchanged on the server.
 
@@ -282,6 +290,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-22 | Reset returns to the close view of the chosen part | Reset shows everything again. A separate **Back to …** button does the old job | The owner expected a real reset, and wants to keep the old use too | Commit `b6d21e4` |
 | 2026-12-22 | Flat shows the top only | Flat shows six sides | The owner asked why the back and the sides were missing | Commit `b6d21e4` |
 | 2026-12-22 | The plan fixes the colour of each wire. Step groups are called Black, Colour and Red wires | The person sets the colour. The groups are Ground, Signal and Power wires ([rule 12](#plain-approved-22-december-2026)) | The owner used other colours, and talking about wires by colour caused a mixup | Commit `f629cb9` |
+| 2026-12-23 | An agent’s change is either a trial in the chat or saved | It can also be a draft, which the owner sees in Pinbin and keeps or deletes | A plan is hard to judge from chat text. Approved by the owner | Remove `draft` from the `change` tool, and the **Drafts** group |
 
 ## MCP-first workflow (approved)
 

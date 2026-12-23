@@ -6,19 +6,19 @@ import { load, WORDS_ONLY as FILES } from './page.mjs';
 
 const py = (code, input = '') => execFileSync(process.env.PYTHON || 'python3', ['-c', code], { cwd: new URL('../..', import.meta.url), input, maxBuffer: 1e8 }).toString();
 // The real plans, and the sample workshop with the parts that they need
-const { SOLDERED, part, buy, project } = JSON.parse(py(`import json, tempfile
+const { SOLDERED, part, buy, project, draft } = JSON.parse(py(`import json, tempfile
 from pinbin.kinds import SOLDERED
 from pinbin.store import Store
 from tests.new.sample import fill
 with tempfile.TemporaryDirectory() as d:
-    fill(d, True)
+    fill(d, True, True)
     s = Store(d + "/pinbin.db"); a = s.all(); s.close()
-print(json.dumps({"SOLDERED": SOLDERED, **{k: a[k] for k in ("part", "buy", "project")}}))`));
+print(json.dumps({"SOLDERED": SOLDERED, **{k: a[k] for k in ("part", "buy", "project", "draft")}}))`));
 
 // A server in a few lines: it keeps the builds, and it refuses a change of a field that changed in the meantime, as store.py does.
 function server(build = []) {
   const s = { version: 1, build, sent: [], off: false, part, project };
-  const now = () => ({ version: s.version, part: s.part, buy, project: s.project, build: structuredClone(s.build) });
+  const now = () => ({ version: s.version, part: s.part, buy, project: s.project, draft: s.draft || [], build: structuredClone(s.build) });
   s.fetch = async (url, o) => {
     if (s.off) throw new Error('No connection');
     if (!o) return url.endsWith('=' + s.version) ? { ok: false, status: 204 } : { ok: true, status: 200, json: async () => now() };
@@ -41,7 +41,7 @@ function device(s, kept = {}, parts = s.part) {
   const store = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
   const more = { fetch: s.fetch, localStorage: store, ST: { v: {}, wire: {}, tab: {}, at: {}, sel: null, pal: false }, M3: undefined, paint: () => {}, setTimeout: f => setTimeout(f, 0),
     console: { ...console, warn() {} }, document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }, SOLDERED, structuredClone };
-  const run = load(FILES, { version: s.version, part: parts, buy, project: s.project, build: structuredClone(s.build) }, more);
+  const run = load(FILES, { version: s.version, part: parts, buy, project: s.project, draft: s.draft || [], build: structuredClone(s.build) }, more);
   run('globalThis.SAID = []; toast = msg => SAID.push(msg); syncBuilds()');
   return { js: run, said: () => [...run('SAID')], kept, done: (id, n, yes = true) => run(`setDone(PLAN.${id}, flatSteps(PLAN.${id})[${n}], ${yes})`), state: id => (run('syncBuilds()'), run(`stateOf(PLAN.${id})[1]`)), news: () => run('saveWaiting(); line = line.then(() => refresh())') };
 }
@@ -177,4 +177,32 @@ test('a project that comes in, changes or goes shows at once', () => {
   assert.ok([...now({ project: [{ ...night, rev: 9, goal: 'Another goal' }] })].some(n => n.endsWith('Another goal')));
   assert.notEqual(d.js('PLAN.night.key3()'), key, 'a new version gets a new 3D model');
   assert.deepEqual([...now({ project: [] })].map(n => n.split(' ')[0]), ['Kadran']);
+});
+
+test('a draft is a whole project, and no other list knows it', async () => {
+  const s = server(); s.draft = structuredClone(draft);
+  const d = device(s), has = "Object.keys(P).includes('r470')";
+  assert.deepEqual([...d.js('drafts().map(p => p.id)')], ['draft-1']);
+  assert.equal(d.js("projects().some(p => p.draft)"), false);
+  assert.equal(d.js("syncBuilds(); stateOf(PLAN['draft-1'])[1]"), 'Draft');
+  assert.ok(d.js("PLAN['draft-1'].steps().length") > 5 && d.js("PLAN['draft-1'].wires().length") > 5);
+  assert.deepEqual([d.js(has), d.js('P.r470.name'), d.js('P.r470.ghost')], [false, 'Resistor, 470 Ω', 1]); // Its new part has a name, and it is in no list
+  assert.equal(d.js("usesOf('ledr').some(([p]) => p.draft)"), false);
+  assert.equal(d.js("alsoSay(DRAFTS['draft-1'])"), ' Keep also adds Resistor, 470 Ω to your parts and puts 5 × Resistor, 470 Ω on your shopping list.');
+  // A new version of the draft
+  s.draft[0].rev = 2; s.draft[0].show.goal = 'Another goal.'; s.version++;
+  await d.news(); assert.equal(d.js("PLAN['draft-1'].goal"), 'Another goal.');
+  // Kept: the part and the project are real, and the draft is gone
+  const [r470, dim] = s.draft[0].actions; s.draft = []; s.version++;
+  s.part = [...s.part, { ...r470.data, id: 'r470', rev: 1, owned: 0 }]; s.project = [...s.project, { ...dim.data, plan: draft[0].show.plan, id: 'dim', rev: 1 }];
+  await d.news();
+  assert.deepEqual([d.js(has), d.js('P.r470.ghost'), d.js('drafts().length'), d.js("!!PLAN['draft-1']"), d.js("projects().some(p => p.id == 'dim')"), d.js("DRAFT_OF['draft-1']")], [true, undefined, 0, false, true, 'dim']);
+});
+
+test('a draft of a project and a part that exist: both stay as they are, and Keep says what it changes', () => {
+  const s = server(), night = project.find(p => p.id == 'night'), led = part.find(p => p.id == 'ledr');
+  s.draft = [{ id: 'draft-7', rev: 1, project: 'night', show: { ...night, goal: 'New.' }, parts: [{ ...led, name: 'Other LED', care: 'Careful.' }], actions: [{ do: 'edit', id: 'night', rev: 1, set: { goal: 'New.' } }, { do: 'edit', id: 'ledr', rev: 1, set: { care: 'Careful.', name: 'Other LED' } }] }];
+  const d = device(s);
+  assert.deepEqual([d.js("PLAN['draft-7'].goal"), d.js('PLAN.night.goal'), d.js('P.ledr.name'), d.js('P.ledr.ghost')], ['New.', night.goal, led.name, undefined]);
+  assert.equal(d.js("alsoSay(DRAFTS['draft-7'])"), ' Keep also replaces what is in Night light now and changes Other LED (Advice, Name).');
 });

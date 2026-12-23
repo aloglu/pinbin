@@ -3,7 +3,7 @@
 const MADE = {}, stateOfDone = pr => Object.defineProperties(pr, { done: { get: () => NOW[pr.id]?.count > 0 }, state: { get: () => stateOf(pr)[1] } }); // done: it has its parts now
 function remake() { // After each change of the records. Only a project that is new or different is made again.
   takeFits();
-  for (const id in MADE) if (!PROJECT[id]) { delete MADE[id]; delete PLAN[id]; }
+  for (const id in MADE) if (!PROJECT[id] && !DRAFTS[id]) { delete MADE[id]; delete PLAN[id]; }
   for (const d of Object.values(PROJECT)) {
     const sig = JSON.stringify([d.rev, ...Object.values(d.with).map(o => [o.part, P[o.part]?.rev])]);
     if (!d.plan || MADE[d.id] == sig) continue;
@@ -12,6 +12,36 @@ function remake() { // After each change of the records. Only a project that is 
     MADE[d.id] = sig;
   }
 }
+// A draft is a whole project that is not saved yet. It can bring new or changed parts, and only its own page may see them.
+const DRAFT_OF = {}; // The project of each draft that this page has seen
+function remakeDrafts() {
+  for (const d of Object.values(DRAFTS)) {
+    const was = {}, sig = `${d.rev} ${VERSION}`;
+    DRAFT_OF[d.id] = d.project;
+    if (MADE[d.id] != sig) {
+      for (const r of d.parts || []) { if (P[r.id] && !P[r.id].ghost) was[r.id] = P[r.id]; delete P[r.id]; P[r.id] = partOf(r); }
+      takeFits();
+      delete PLAN[d.id];
+      try { PLAN[d.id] = Object.assign(stateOfDone(make({ ...d.show, id: d.id }, d.show.plan, d.show.code)), { draft: d, key3: () => `project ${d.id} ${d.rev}` }); } catch (e) { console.warn(e); }
+      MADE[d.id] = sig;
+      for (const r of d.parts || []) { delete P[r.id]; if (was[r.id]) P[r.id] = was[r.id]; }
+      takeFits();
+    }
+    for (const r of d.parts || []) if (!P[r.id]) Object.defineProperty(P, r.id, { value: { ...partOf(r), ghost: 1 }, configurable: true, enumerable: false, writable: true }); // Its name and picture. No list shows it.
+  }
+}
+const drafts = () => Object.values(PLAN).filter(pr => pr.draft);
+// What Keep does besides the project itself
+function alsoSay(d) {
+  const say = d.actions.filter(a => a.id != d.project).map(a => {
+    const x = (d.parts || []).find(p => p.id == a.id), n = id => ((d.parts || []).find(p => p.id == id) || P[id])?.name || id;
+    if (a.kind == 'buy') return `puts ${a.data.want} × ${n(a.data.part)} on your shopping list`;
+    if (a.do == 'create') return `adds ${x?.name || a.id} to your parts`;
+    return x ? `changes ${x.name} (${Object.keys(a.set).map(k => FIELD[k]).join(', ')})` : 'changes your shopping list';
+  });
+  if (PROJECT[d.project]) say.unshift(`replaces what is in ${PROJECT[d.project].name} now`);
+  return say.length ? ` Keep also ${and(say)}.` : '';
+}
 for (const id in SOLDERED) { // Some parts of these plans have another name in the records
   const pr = PLAN[id], other = SOLDERED[id].need.records || {}, name = k => other[k]?.[0] || k;
   pr.needs = needsOf(pr).map(([k, n]) => other[k] || [k, n]);
@@ -19,7 +49,7 @@ for (const id in SOLDERED) { // Some parts of these plans have another name in t
   for (const k in other) Object.defineProperty(pr.obj, name(k), { get: () => pr.obj[k], enumerable: true });
 }
 const recordOf = (pr, i) => pr.part?.[i] || i; // The part record of a thing in the picture
-const projects = () => Object.values(PLAN).filter(pr => needsOf(pr).every(([k]) => P[k]));
+const projects = () => Object.values(PLAN).filter(pr => !pr.draft && needsOf(pr).every(([k]) => P[k]));
 const flatSteps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g })));
 const usesOf = part => projects().map(pr => [pr, needsOf(pr).find(n => n[0] == part)?.[1]]).filter(x => x[1]);
 
@@ -35,7 +65,7 @@ function syncBuilds() {
   const sig = VERSION + JSON.stringify(WANT);
   if (sig == synced) return;
   synced = sig;
-  for (const pr of projects()) {
+  for (const pr of [...drafts(), ...projects()]) {
     const { id } = pr, b = buildOf(id), w = WANT[id] || {}, was = b?.variant || pr.variants?.[0].id, variant = w.variant || was;
     ST.v[id] = variant;
     ST.wire[id] = Object.fromEntries(Object.entries({ ...b?.wires, ...w.wires }).filter(x => x[1]));
@@ -48,6 +78,7 @@ function syncBuilds() {
 
 // What a list says about a project. The state follows from the records, so nobody has to set it.
 function stateOf(pr) {
+  if (pr.draft) return ['draft', 'Draft'];
   const n = NOW[pr.id];
   if (n.count == n.of) return ['built', 'Built'];
   if (n.count) return ['building', `Step ${n.next + 1} of ${n.of}`];
@@ -55,8 +86,8 @@ function stateOf(pr) {
   return ['plan', buildsOf(pr.id).some(b => b.state == 'apart') ? 'Taken apart' : 'Not started'];
 }
 for (const id in SOLDERED) stateOfDone(PLAN[id]);
-remake();
-AFTER.push(remake);
+remake(); remakeDrafts();
+AFTER.push(remake, remakeDrafts);
 
 // ---- Saving. A mark shows at once. It stays on this device until the server has it.
 const keepWant = () => { try { localStorage.setItem('pinbin-want', JSON.stringify(WANT)); } catch { /* A private window: the marks still go to the server */ } };
@@ -133,7 +164,7 @@ const resultRows = s => (s.res || []).map(([n, k, t]) => `<p class="rs"><b>${esc
 const block = c => `--on:${inkOn(c)};--w:${c == BLACK ? `light-dark(${c},#454c53)` : c == WHITE ? `light-dark(#d2d6d4,${c})` : c}`;
 function wireSay(pr, w, why, open) {
   const E = [endSay(w, 'a', pr), endSay(w, 'b', pr)], find = E.map(e => e[1]).filter(Boolean).join(' '), warn = misled(w);
-  const take = w.bare ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>`;
+  const take = w.bare || pr.draft ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>`;
   const colours = `<p class="cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</p>`;
   const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colourOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
   return { take, text: `<p class="ends"><b>${esc(units(E[0][0]))}</b><svg viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3 12h17M14 6l6 6-6 6"/></svg><b>${esc(units(E[1][0]))}</b></p>${open && !w.bare ? colours : reason}` };
@@ -150,7 +181,7 @@ function readProject(pr, k, i) {
   if (k == 'step') {
     const S = flatSteps(pr), s = S[i], d = isDone(pr.id, s), w = s.wire && wireNow(), title = `${i + 1}. ${esc(units(s.t)).replace('+ to −', '+\u00a0to\u00a0−')}`;
     const more = s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>` : '';
-    return { title, ...w ? wireSay(pr, w, s.why, ST.pal) : { text: `<p>${txt(s.b)}</p>${resultRows(s)}${refLine(s.src)}` }, does: more, mark: `<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, n: S.length, i };
+    return { title, ...w ? wireSay(pr, w, s.why, ST.pal) : { text: `<p>${txt(s.b)}</p>${resultRows(s)}${refLine(s.src)}` }, does: more, mark: pr.draft ? button('decide', 'Decide') : `<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, n: S.length, i };
   }
   if (k == 'wire') { const W = pr.wires(), w = W[i]; return { title: esc(units(w.t)), ...wireSay(pr, w, w.why, ST.pal), n: W.length, i }; }
   if (k == 'chk') { const C = pr.checks(), c = C[i]; return { title: `${lab(c[0])} ${esc(units(c[1]))}`, text: `<p>${txt(c[2])}</p>${refLine(c[4])}`, n: C.length, i }; }
@@ -162,9 +193,11 @@ function readProject(pr, k, i) {
   if (k == 'obj') {
     const p = P[recordOf(pr, i)], need = needsOf(pr).find(x => x[0] == p.id)?.[1], short = need && !p.count && p.own < need, listed = short && waiting(p.id, 'buy').length;
     const have = p.count ? `Your records say: ${p.count[0].toLowerCase() + p.count.slice(1)}.` : `You have ${p.own || 'none'}.`, coming = p.ord ? ` ${p.ord} ${p.ord == 1 ? 'is' : 'are'} on the way.` : '';
-    return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}. ${esc(have)}${coming}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: `${short && !p.ord && !listed ? button('want', 'Add to shopping list') : ''}<button class="b k" data-does="open">Open part</button>` };
+    return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}. ${esc(have)}${coming}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: p.ghost ? '' : `${short && !p.ord && !listed ? button('want', 'Add to shopping list') : ''}<button class="b k" data-does="open">Open part</button>` };
   }
+  if (pr.draft && k == 'bin') return { title: 'Delete this draft', text: '<p>Only this plan goes away. Your parts and projects stay as they are.</p>', does: button('decide', 'Cancel') + button('bin', 'Delete', 1) };
   const late = takenSay(pr);
+  if (pr.draft) return { text: `${pr.saved ? `<p>${txt(pr.saved)}</p>` : ''}<p>This is only a draft. Nothing is saved yet.${esc(alsoSay(pr.draft))}</p>${late ? `<p>${lab('check')} ${esc(late)}</p>` : ''}`, does: `<button class="b" data-k="bin" data-i="0">Delete</button><button class="b" data-start>Show the steps</button>${button('accept', 'Keep', 1)}` };
   return { text: late ? `<p>${lab('check')} ${esc(late)}</p>` : `<p>${txt(pr.saved)}</p>`, does: `${n.count ? button('apart', 'I took it apart') : ''}<button class="b k" data-start>${n.next < 0 ? 'Show the steps' : n.count ? `Go on with step ${n.next + 1}` : 'Start'}</button>` };
 }
 
@@ -179,7 +212,7 @@ function projectBody(pr, tab) {
     let n = 0;
     return `<ul>${pr.steps().map(([g, l]) => {
       const k = l.filter(s => isDone(pr.id, s)).length;
-      return head(g, k == l.length ? `<b class="st ok">${I.ok}Done</b>` : `${k} of ${l.length}`) + l.map(s => { const kind = KINDS[W[s.wire]?.k]; return row('step', n++, esc(units(s.t)), s.c ? `${kind ? `<span>${kind}</span>` : ''}<i style="background:${s.c}"></i>` : '', num(isDone(pr.id, s) ? I.ok : n)); }).join('');
+      return head(g, pr.draft ? '' : k == l.length ? `<b class="st ok">${I.ok}Done</b>` : `${k} of ${l.length}`) + l.map(s => { const kind = KINDS[W[s.wire]?.k]; return row('step', n++, esc(units(s.t)), s.c ? `${kind ? `<span>${kind}</span>` : ''}<i style="background:${s.c}"></i>` : '', num(isDone(pr.id, s) ? I.ok : n)); }).join('');
     }).join('')}</ul>`;
   }
   if (tab == 'Wires') return `<ul>${pr.wires().map((w, i) => row('wire', i, esc(units(w.t)), esc(`${endName(pr, w.a)} to ${endName(pr, w.b)}`), num(`<i style="background:${w.c}"></i>`))).join('')}</ul>`;
@@ -190,11 +223,11 @@ function projectBody(pr, tab) {
 }
 
 // ---- The list
-const PROJECT_GROUPS = [['building', 'In progress'], ['built', 'Built'], ['plan', 'Plans']];
+const PROJECT_GROUPS = [['draft', 'Drafts'], ['building', 'In progress'], ['built', 'Built'], ['plan', 'Plans']];
 const stateRow = pr => { const [k, t] = stateOf(pr); return `<span class="st ${k == 'built' ? 'ok' : 'wait'}">${k == 'built' ? I.ok : k == 'building' ? '<i></i>' : ''}${t}</span>`; };
 const projectRow = pr => () => link('project-' + pr.id, `<b>${esc(pr.name)}</b>`, stateRow(pr));
-const projectRows = () => PROJECT_GROUPS.flatMap(([k, t]) => { const l = projects().filter(pr => stateOf(pr)[0] == k).sort(byName); return l.length ? [headRow(t), ...l.map(projectRow)] : []; });
-const findProjects = q => search(q, projects().map(pr => ({ id: pr.id, name: cut(pr.name), more: ['project'], type: [], place: [], say: cut(pr.goal) }))).map(id => projectRow(PLAN[id]));
+const projectRows = () => PROJECT_GROUPS.flatMap(([k, t]) => { const l = [...drafts(), ...projects()].filter(pr => stateOf(pr)[0] == k).sort(byName); return l.length ? [headRow(t), ...l.map(projectRow)] : []; });
+const findProjects = q => search(q, [...drafts(), ...projects()].map(pr => ({ id: pr.id, name: cut(pr.name), more: ['project'], type: [], place: [], say: cut(pr.goal) }))).map(id => projectRow(PLAN[id]));
 
 // ---- The program
 function copied() {
