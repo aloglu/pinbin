@@ -234,7 +234,7 @@ export const use = size => async t => {
 export const audit = (size, what = [], also, themes = ['light', 'dark']) => async t => {
   const p = await open(await server(t, ...what), PROFILE[size], true), phone = size != 'desktop';
   t.after(async () => { await saveCoverage(p); await p.close(); });
-  const found = [], screens = also || [['list', ''], ['shopping', 'shopping'], ['part with a model', 'part-uno'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'],
+  const found = [], screens = also || [['list', ''], ['shopping', 'shopping'], ['part with a model', 'part-uno'], ['model with four pins', 'part-finder'], ['long model', 'part-pins-15'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'],
     ['history', 'part-uno', `document.querySelectorAll('#rows .tabs button')[2].click()`], ['pins', 'part-uno', `document.querySelectorAll('#rows .tabs button')[1].click(); document.querySelector('#rows [data-k=pin]').click()`],
     ['legs', 'part-ledr', `document.querySelectorAll('#rows .tabs button')[1].click()`], ['flat', 'part-uno', `document.querySelector('[data-mode=flat]').click()`], ['remove', 'buy-buy-4', `document.querySelector('#rows [data-k=rm]').click()`],
     ['nothing found', '', `const f = document.querySelector('#find'); f.value = 'zebra'; f.dispatchEvent(new Event('input'))`], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]];
@@ -244,7 +244,7 @@ export const audit = (size, what = [], also, themes = ['light', 'dark']) => asyn
     for (const [name, h, act] of screens) {
       await p.evaluate(`ST.tab = {}; ST.sel = null; VIEW.mode = '3d'; document.querySelector('#find').value = Q = ''; document.querySelector('#toast').hidden = true; painted = ''; location.hash = '#${h || 'parts'}'; paint(); return 1`);
       await wait(150);
-      if (name == 'part with a model' || also && /^(part|project)-/.test(h)) await p.is('is3()', 'the 3D model');
+      if (/model/.test(name) || also && /^(part|project)-/.test(h)) await p.is('is3()', 'the 3D model');
       if (act) { await p.evaluate(act + '; return 1'); await wait(200); }
       found.push(...(await auditPage(p)).map(f => `${name}, ${theme}: ${f.check}, ${f.where}, ${f.detail}`));
     }
@@ -555,6 +555,31 @@ export const light = size => async t => {
   await t.test('the next step keeps the rows, and only the chosen one changes', async () => {
     const r = await p.evaluate(`pick('step', 3); const a = document.querySelectorAll('#rows .r')[4]; pick('step', 4); const b = document.querySelectorAll('#rows .r')[4], on = [...document.querySelectorAll('#rows .r[aria-pressed=true]')].map(e => e.dataset.i); setDone(PLAN.timer, flatSteps(PLAN.timer)[0], true); paint(); return [a == b, on, a == document.querySelectorAll('#rows .r')[4], /1 of/.test(document.querySelector('#rows').innerText)]`);
     assert.deepEqual(r, [true, ['4'], false, true]);
+  });
+  quiet(p);
+};
+
+// Every model of a family, next to its flat drawing: the same size from above, inside the picture, and quick to draw
+export const family = size => async t => {
+  const p = await open(await server(t), PROFILE[size], true);
+  t.after(async () => { await saveCoverage(p); await p.close(); });
+  await p.go('part-finder'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
+
+  await t.test('the flat drawing and the model have the same size', async () => {
+    const l = await p.evaluate(`return Object.keys(SHAPES).filter(k => FAMILY[SHAPES[k].m3?.[0]]).map(k => { const m = M3.make(k); m.g.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(m.g).getSize(new THREE.Vector3()); return [k, s.x, s.z, ART[k][0], ART[k][1]]; })`);
+    assert.deepEqual(await p.evaluate(`return Object.keys(SHAPES).filter(k => !ART[k] || !M3.make(k))`), []); assert.ok(l.length > 40); assert.deepEqual(l.filter(([, a, b, c, d]) => Math.abs(a - c) > 1.5 || Math.abs(b - d) > 1.5).map(x => x.map(v => v.toFixed?.(1) ?? v).join(' ')), []);
+  });
+
+  await t.test('each one opens in the picture, and all of it is inside', async () => {
+    for (const k of ['sonar', 'pins-15', 'bread-big', 'sock-bent', 'post-8', 'magnet-5']) {
+      const r = await p.evaluate(`showPart({ id: 'x', name: 'x', look: '${k}', ...SHAPES['${k}'] }, true); await new Promise(r => { const f = () => M3.has('${k}') && M3.cur.ready && !view.classList.contains('soon') ? r() : setTimeout(f, 20); f(); }); M3.render(); let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; });
+        const q = M3.cur.pts.map(v => { const a = v.clone().project(M3.camera); return [Math.abs(a.x), Math.abs(a.y)]; }); return [n, Math.max(...q.flat())]`);
+      assert.ok(r[0] < 30, `${k}: ${r[0]} pieces`); assert.ok(r[1] <= 1.001 && r[1] > .3, `${k}: ${r[1]}`);
+    }
+  });
+
+  await t.test('the pins of the distance sensor explain themselves', async () => {
+    await p.go('part-finder'); await p.tap('#rows .tabs button', 'Pins'); await p.tap('#rows [data-k=pin]', 'Echo\nAnswer'); assert.match(await p.text('#read'), /Echo: answer[^]*3\.3 V/);
   });
   quiet(p);
 };

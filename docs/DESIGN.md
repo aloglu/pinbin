@@ -95,6 +95,13 @@ This file holds the current direction and the reference material behind it. [Cur
 
 Left for later: price comparison, calculators, a full glossary and Look up pages, models for more parts, “use another part instead”. The old records stay unchanged on the server.
 
+**Models, 23 December 2026.** The workshop has 145 parts, and 113 of them had no model. 46 of those had no picture at all. 44 now have a 3D model and a flat drawing, and 30 of these had no picture before. They need nothing from the owner, because their shape is standard: pin and socket rows, breadboards, capacitors, diodes, transistors, screws, posts, button caps, magnets, a battery, a small button, a chip, socket-to-socket wires and the distance sensor.
+
+- **A family, not one model for each part.** `engine/family.js` holds the flat drawing of each family, and `engine/family3.js` its 3D model. In `engine/shapes.js`, a part is one line, such as `['pins', 40, { long: 9.5 }]`. Add a new part of a family there.
+- **Sources of the sizes:** BusBoard BB170 and BB830, Vishay DO-41 and DO-35, onsemi TO-92, ElecFreaks HC-SR04, and the size in the name of a part. The row **3D model** says which parts have a typical shape only. Tests compare the sizes with the sheets, and each flat drawing with its model.
+- **In a project,** a part in the TO-92 shape, such as LM35, stands there as itself and no longer as a grey block. The record says where its flat side looks.
+- **69 parts are left.** Tools, boxes, tubes and tapes keep their photo, because a model explains nothing there. Boards from many makers need the owner's own photos from above and from below. The photos in Pinbin come from shops, and at least one shows another board: the clock is a DS1302 in its record, and the photo shows a DS3231 from Adafruit.
+
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
 
 ### Plain (approved, 22 December 2026)

@@ -9,6 +9,7 @@ ART.ldr = [6, 18, () => L('M1.73 3V17M4.27 3V17', '#a9aeb3', .5) + `<g transform
 const TOPS = {
   ec11: () => `<g transform="translate(0 ${EC.back})">${encTop()}</g>`, btn: () => `<g transform="translate(${PITCH} ${2.5 * PITCH}) rotate(90) translate(-7 -6)">${draw('btn')}</g>`, ledr: () => ledTop2('r'), ledy: () => ledTop2('y'), ledg: () => ledTop2('g'), buzz: () => `<g transform="translate(${1.5 * PITCH} 0)">${buzzTop()}</g>`, npn: npnTop,
   ldr: () => `<g transform="translate(${PITCH / 2} 0)">${ldrTop()}</g>`, res: (o, p) => L(`M0 0H${n2(p.span * PITCH)}`, '#a9aeb3', .55) + `<g transform="translate(${n2(p.span * PITCH / 2)} 0)">${res5(o.p.m3[1])}</g>`,
+  to92: o => `<g transform="translate(${o.f.legs[1][1] * PITCH} ${o.f.legs[1][2] * PITCH}) rotate(${flatWay(o) < 0 ? 0 : 180})">${npnTop()}</g>`,
   any: (o, p) => legsAt(o.f, { ...p, x: 0, y: 0, turn: 0 }).map(([, x, y]) => C(x * PITCH, y * PITCH, .5, '#a9aeb3')).join('') + bodyOf(o.f, p.span).map(s => s.w ? R(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h, '#3a3f44', .6, 'class="ol"') : L(`M${s.a}L${s.b}`, '#3a3f44', s.r * 2, 'stroke-linecap="round"')).join(''), // A part without a drawing: its true outline
 };
 const SLABS = { uno: () => unoFlat(), lcd: t => `<g transform="translate(80 0) scale(-1 1)">${lcdPins()}</g>${lcdFlat(t || 0)}` };
@@ -23,5 +24,5 @@ function flatOf(pr, on, gone, sel, screen) {
   const lit = on?.length ? new Set(on) : null, cl = id => gone.includes(id) ? 'gone' : lit && !lit.has(id) ? 'dim' : '', put = (id, s, at = '') => `<g class="${cl(id)}" data-k="obj" data-i="${id}"${at ? ` transform="${at}"` : ''}>${s}</g>`, [ux, uy] = pr.moved({ f: FIT[pr.data.board] });
   const usb = `<g transform="translate(${n2(ux - UNO.at[0])} ${n2(uy - UNO.at[1])})">${L('M-118 40C-112 15.3 -106 15.3 -100 15.3', '#1b1d1f', 4.2)}${R(-106, 9.8, 16.5, 11, 'url(#blk)', 1.2, 'class="ol"')}</g>`;
   return put('usb', usb) + Object.values(pr.loose).map(id => { const o = pr.cast[id], part = o?.part || id, f = FIT[part]; return put(id, SLABS[part](screen), `translate(${pr.moved({ f }).map(n2)})`); }).join('') + put('bread', breadboard())
-    + Object.values(pr.cast).filter(o => !o.f.mark).map(o => { const p = pr.plan.place[o.id], [x, y] = holeMm(p.x, p.y); return put(o.id, (TOPS[drawnAs(o)] || (o.p.m3?.[0] == 'res' ? TOPS.res : TOPS.any))(o, p), `translate(${n2(x)} ${n2(y)})${p.turn ? ` rotate(${p.turn * 90})` : ''}`); }).join('') + pr.wires().map(w => wireF(w, pr, cl, sel)).join('');
+    + Object.values(pr.cast).filter(o => !o.f.mark).map(o => { const p = pr.plan.place[o.id], [x, y] = holeMm(p.x, p.y); return put(o.id, (TOPS[drawnAs(o)] || (inTo92(o) ? TOPS.to92 : o.p.m3?.[0] == 'res' ? TOPS.res : TOPS.any))(o, p), `translate(${n2(x)} ${n2(y)})${p.turn ? ` rotate(${p.turn * 90})` : ''}`); }).join('') + pr.wires().map(w => wireF(w, pr, cl, sel)).join('');
 }

@@ -23,6 +23,8 @@ PARTS = [
     ("c104", 3, {"name": "Small capacitor, 100 nF", "type": "Small parts", "what": "It holds a little electricity, like a very small water tank."}),
     ("charger", 1, {"name": "Battery charger", "type": "Power", "what": "This board charges one battery.", "photo": "sample.png",
                     "pins": [{"name": "B+", "role": "Battery plus"}, {"name": "B-", "role": "Battery minus", "say": "Connect this one first."}]}),
+    ("finder", 1, {"name": "Distance finder, HC-SR04", "type": "Sensors", "look": "sonar", "what": "It measures how far away something is."}),
+    ("pins-15", 2, {"name": "Row of 40 long pins", "type": "Wires and sockets", "what": "You can break off as many pins as you need."}),
     ("box", 1, {"name": "Clear box", "type": "Tools", "what": "It keeps small parts apart."}),
     *[(f"screw-{n}", n, {"name": f"Screw, {n} mm", "type": "Screws and covers", "what": "It holds two things together."}) for n in range(1, 41)],
 ]

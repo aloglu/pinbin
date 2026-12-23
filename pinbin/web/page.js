@@ -42,7 +42,7 @@ const num = n => `<span class="l num">${n}</span>`;
 const CROP = { npn: [0, 0, 5.4, 6], link: [0, 0, 22, 12], lcd: [0, 0, 82, 36], ledr: [0, 0, 6.2, 6.4], ledy: [0, 0, 6.2, 6.4], ldr: [0, 0, 6, 6] };
 for (const k in SHAPES) if (SHAPES[k].m3?.[0] == 'res') CROP[k] = [5, -.3, 10, 3.4];
 const pic = p => {
-  if (p.look) return `<span class="l">${CROP[p.look] ? `<svg class="art" viewBox="${CROP[p.look].join(' ')}" aria-hidden="true">${draw(p.look)}</svg>` : svgOf(p.look, .6)}</span>`;
+  if (p.look) return `<span class="l">${(CROP[p.look] ||= ART[p.look][3]) ? `<svg class="art" viewBox="${CROP[p.look].join(' ')}" aria-hidden="true">${draw(p.look)}</svg>` : svgOf(p.look, .6)}</span>`;
   return `<span class="l">${p.photo ? `<img class="th" src="/photos/${p.photo}" alt="" loading="lazy">` : ''}</span>`;
 };
 

@@ -81,6 +81,9 @@ Object.assign(FIT.lcd = {}, {
     ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', 'only'],
   ],
 });
+// ---- A part in the TO-92 shape, as it stands in a breadboard: three legs next to each other, and a flat side with letters. A record gives the legs and says where the flat side looks.
+const inTo92 = o => o.p.m3?.[0] == 'to92' && o.f.legs.length == 3 && o.f.legs.every(([, x, y], i) => y == o.f.legs[0][2] && x == o.f.legs[0][1] + i);
+const flatWay = o => o.f.flat?.[1] < 0 ? -1 : 1;
 // ---- Where the legs and the body are, for a part at a place. The planner, the texts, the checks and the pictures all use these.
 const QUARTER = ([x, y], t) => t == 0 ? [x, y] : t == 1 ? [-y, x] : t == 2 ? [-x, -y] : [y, -x], ROW_AT = Object.fromEntries(Object.entries(ROWY).map(([r, y]) => [y, r]));
 const legsAt = (f, p) => f.legs.map(([n, x, y]) => { const [u, v] = QUARTER([x == 'n' ? p.span : x, y], p.turn); return [n, p.x + u, p.y + v]; });

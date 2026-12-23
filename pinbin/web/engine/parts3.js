@@ -81,8 +81,8 @@ function MORE3(K) {
   };
   const buzz = (d = -4) => { const g = group(); lathe(g, [[0, .6], [5.6, .6], [6, 1], [6, 9.4], [5.6, 9.9], [1.3, 9.9], [1.2, 9.6], [1.2, 7]], std('#19191b', .45), 0, 0, 0, 60); cyl(g, 0, 7, 0, 1.2, .1, std('#050506', .9)); print(group(g, -6, 0, -6), 12, 12, 9.92, k => { k.strokeStyle = '#e9ebec'; k.lineWidth = .45; k.beginPath(); k.moveTo(1.5, 6); k.lineTo(3.7, 6); k.moveTo(2.6, 4.9); k.lineTo(2.6, 7.1); k.stroke(); }, 50); lead(g, [[-3.81, d, 0], [-3.81, 1, 0]], tin(), .32); lead(g, [[3.81, d + 1, 0], [3.81, 1, 0]], tin(), .32); return g; };
   const btn = (d = -4) => { const g = group(); bx(g, -6, .4, -6, 12, 3.3, 12, black(), .8, .2); bx(g, -5.7, 3.6, -5.7, 11.4, .5, 11.4, steel(), .5, .1); [[-4.4, -4.4], [4.4, -4.4], [-4.4, 4.4], [4.4, 4.4]].forEach(p => cyl(g, p[0], 4, p[1], .75, .4, black())); cyl(g, 0, 3.8, 0, 3.4, 3.6, std('#17181a', .5), 3.3); for (const x of [-2.54, 2.54]) for (const z of [-6.35, 6.35]) lead(g, [[x, d, z], [x, 1.2, z], [x, 1.2, z * .8]], tin(), .4); return g; };
-  const npn = (d = -4, up = 3.6, s = -1) => { // s: the flat side looks to -z or +z
-    const g = group(), a = .55, q = new T.Shape(); q.absarc(0, 0, 2.35, -a, pi + a); q.closePath(); const m = mesh(g, plate(q, 4.6, { curveSegments: 40, bevelEnabled: true, bevelSize: .1, bevelThickness: .1, bevelSegments: 2 }), epoxy(), 0, up, 0); m.rotation.y = s < 0 ? 0 : pi; const w = group(g, 0, up + 2.4, s * 1.34); const c = print(w, 4, 3.6, 0, k => { ink(k, 2, 1.5, 1.05, '2N', '#a9acaf', 400); ink(k, 2, 2.8, 1.05, '2222', '#a9acaf', 400); }, 60); c.rotation.set(0, s < 0 ? pi : 0, 0); c.position.set(0, 0, 0);
+  const npn = (d = -4, up = 3.6, s = -1, say = ['2N', '2222']) => { // s: the flat side looks to -z or +z
+    const g = group(), a = .55, q = new T.Shape(); q.absarc(0, 0, 2.35, -a, pi + a); q.closePath(); const m = mesh(g, plate(q, 4.6, { curveSegments: 40, bevelEnabled: true, bevelSize: .1, bevelThickness: .1, bevelSegments: 2 }), epoxy(), 0, up, 0); m.rotation.y = s < 0 ? 0 : pi; const w = group(g, 0, up + 2.4, s * 1.34); const c = print(w, 4, 3.6, 0, k => { say.forEach((t, i) => ink(k, 2, 1.5 + i * 1.3, 1.05, t, '#a9acaf', 400)); }, 60); c.rotation.set(0, s < 0 ? pi : 0, 0); c.position.set(0, 0, 0);
     for (const x of [-1, 0, 1]) lead(g, [[x * 2.54, d, 0], [x * 2.54, .6, 0], [x * 1.27, 2.4, 0], [x * 1.27, up + .4, 0]], tin(), .24); return g; };
   const plug = () => { const g = group(); bx(g, 0, -5.25, -5.85, 12, 10.5, 11.7, steel(), .2, .2); bx(g, -17, -6.2, -6.8, 18, 12.4, 13.6, std('#1c1d1f', .5), 2, .9); lathe(g, [[2.4, 0], [3.4, 0], [2.9, 6], [2.4, 9], [0, 9]], black(), 0, 0, 0, 24).rotation.z = pi / 2; g.children.at(-1).position.set(-17, 0, 0); return g; };
   // ---- Wires. A jumper wire has a black sleeve at each end.
@@ -102,9 +102,10 @@ function MORE3(K) {
   const P1 = PITCH, by = (o, dx = 0, dz = 0) => { o.position.x += dx; o.position.z += dz; return o; }, STAND = {
     ec11: () => by(enc3(), 0, EC.back), btn: () => by(btn(), P1, 2.5 * P1), buzz: () => by(buzz(), 1.5 * P1), npn: () => npn(), ldr: () => by(ldr3(), P1 / 2),
     led: o => { const g = group(); ledTop(g, drawnAs(o)[3], P1 / 2, 5, 0); for (const x of [0, P1]) lead(g, [[x, -3, 0], [x, 5.6, 0]], tin(), .25); return g; }, res: (o, p) => dash(o.p.m3[1], p.span * P1),
+    to92: o => by(npn(-4, 3.6, flatWay(o), o.p.m3.slice(1)), o.f.legs[1][1] * P1, o.f.legs[1][2] * P1),
     any: (o, p) => { const g = group(), m = std('#3a3f44', .6), up = o.f.tall || 6; for (const s of bodyOf(o.f, p.span)) s.w ? bx(g, s.x - s.w / 2, .4, s.y - s.h / 2, s.w, up, s.h, m, Math.min(.5, s.w / 3, s.h / 3), .2) : s.a[0] == s.b[0] ? cyl(g, s.a[0], .4, s.a[1], s.r, up, m) : bx(g, s.a[0] - s.r, .4, s.a[1] - s.r, s.b[0] - s.a[0] + 2 * s.r, 2 * s.r, 2 * s.r, m, .2, .1); for (const [, x, y] of legsAt(o.f, { x: 0, y: 0, turn: 0, span: p.span })) lead(g, [[x * P1, -4, y * P1], [x * P1, 1, y * P1]], tin(), .3); return g; }, // No model yet: its true outline as a plain block
   };
-  const standOf = o => STAND[drawnAs(o)] || (/^led[ryg]$/.test(drawnAs(o)) ? STAND.led : o.p.m3?.[0] == 'res' ? STAND.res : STAND.any);
+  const standOf = o => STAND[drawnAs(o)] || (/^led[ryg]$/.test(drawnAs(o)) ? STAND.led : inTo92(o) ? STAND.to92 : o.p.m3?.[0] == 'res' ? STAND.res : STAND.any);
   // Loose boards, with their contacts at the origin of their record. on: what shows only while the power is on
   const SLAB = { uno: () => ({ g: uno() }), lcd: t => { const s = lcd(t); s.g.remove(s.on); return { g: s.g, on: s.on }; } };
   // ---- A whole project on the desk, from its plan
@@ -120,7 +121,8 @@ function MORE3(K) {
   }
   // ---- One part from close by
   const lay = (g, d = 0) => { const o = group(); o.add(g); g.rotation.x = -pi / 2; return o; };
-  const pair = (f) => { const g = group(); [[0, '#2a6fd0'], [7, '#2f9a4c'], [14, '#d8322b']].forEach(([z, c]) => { const s = (x, d, fe) => { const o = group(g, x, 1.3, z); o.rotation.z = d * pi / 2; bx(o, -1.24, 0, -1.24, 2.48, 14, 2.48, black(), .15, .1); if (!fe) mesh(o, pinGeo(7), gold(), 0, -3, 0); }; s(-40, -1); s(40, 1, f); cable(g, [[-26, 1.3, z], [-18, 1.4, z + 1], [-6, 1.2, z - 1.6], [8, 1.2, z + 1.8], [19, 1.4, z], [26, 1.3, z]], .72, pvc(c)); }); return { g, view: [-.3, .75] }; };
+  const pair = (f, e) => { // f and e: a socket at the right and at the left end
+     const g = group(); [[0, '#2a6fd0'], [7, '#2f9a4c'], [14, '#d8322b']].forEach(([z, c]) => { const s = (x, d, fe) => { const o = group(g, x, 1.3, z); o.rotation.z = d * pi / 2; bx(o, -1.24, 0, -1.24, 2.48, 14, 2.48, black(), .15, .1); if (!fe) mesh(o, pinGeo(7), gold(), 0, -3, 0); }; s(-40, -1, e); s(40, 1, f); cable(g, [[-26, 1.3, z], [-18, 1.4, z + 1], [-6, 1.2, z - 1.6], [8, 1.2, z + 1.8], [19, 1.4, z], [26, 1.3, z]], .72, pvc(c)); }); return { g, view: [-.3, .75] }; };
   return {
     project: k => { const id = /^project (\S+)/.exec(k)?.[1] || k; return PLAN[id]?.made ? desk(PLAN[id]) : null; }, // The key of a project names its version too, so a new layout gets a new model
     uno() { const g = group(), u = uno(); u.rotation.y = -pi / 2; u.position.set(53.34, 0, 6.2); g.add(u); return { g, low: 3, pins: PINS.uno.map(p => [p.x, 8.5, p.y]), out: 5, view: [-.42, .6] }; },
@@ -132,5 +134,6 @@ function MORE3(K) {
     link() { const g = group(); [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => { const q = link({ c }, [0, 3, z], [l, 3, z]); g.add(q); }); return { g, view: [-.4, .85] }; },
     usbb() { const g = group(), p = plug(); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, std('#1c1d1f', .55)); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] }; },
     ...(typeof KAD3 == 'function' ? KAD3({ ...K, smds, text, enc3, jumper, link, sockets, sleeve, lay }) : {}),
+    ...FAM3({ ...K, sockets, npn, lay, pair }),
   };
 }

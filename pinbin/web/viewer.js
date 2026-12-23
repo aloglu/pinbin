@@ -67,7 +67,7 @@ function figure(p) {
   drawnFlat = p;
   const W = view.clientWidth, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b';
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
-  const mx = beside ? 104 : 60, mb = below ? 62 : 24, mt = below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, 15);
+  const mx = beside ? 104 : 60, mb = below ? 62 : 24, mt = below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
   const x0 = (W - (beside ? 0 : 44) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pitch >= 16;
   const gap = clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), by = y0 + Math.max(0, ...pins.map(q => q.y)) * s + 26;
   const one = (q, i) => {
