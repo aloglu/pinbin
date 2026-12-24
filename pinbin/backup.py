@@ -1,17 +1,19 @@
 """One file with everything: the records with their history, and the photos. It is an ordinary ZIP file, with pinbin.db and photos/ in it."""
 
+import errno
 import json
 import re
 import shutil
 import sqlite3
 import zipfile
+import zlib
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 
 from .kinds import KINDS, Invalid
 from .store import SCHEMA, Store
 
-PHOTO = re.compile(r"photos/[A-Za-z0-9][A-Za-z0-9._-]{0,150}")
+PHOTO = re.compile(r"photos/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}")  # Every name that a record can have. See kinds.py
 MOST = 4_000_000_000  # Bytes of all files together, so that a wrong file cannot fill the disk
 KEEP = 5  # Copies of what was there before a restore
 
@@ -70,8 +72,12 @@ def unpack(file, to):
                 z.extract(i, to)  # This also compares each file with its check number
         (to / "photos").mkdir(exist_ok=True)
         return {**_records(to / "pinbin.db"), "photos": len(names) - 1}
-    except (zipfile.BadZipFile, sqlite3.DatabaseError, json.JSONDecodeError, KeyError, TypeError, RuntimeError, NotImplementedError, EOFError):
+    except (zipfile.BadZipFile, zlib.error, UnicodeDecodeError, sqlite3.DatabaseError, json.JSONDecodeError, KeyError, TypeError, RuntimeError, NotImplementedError, EOFError):
         raise Invalid("This is not a backup of Pinbin, or it is damaged.") from None
+    except OSError as e:
+        if e.errno not in (None, errno.EINVAL):  # Such as a full disk
+            raise
+        raise Invalid("This is not a backup of Pinbin, or it is damaged.") from None  # A wrong place in the file, or a wrong way of packing
 
 
 def restore(store, photos, new, old):
@@ -80,11 +86,19 @@ def restore(store, photos, new, old):
         n = store.version()
         save(store, photos, old / f"before-restore-{n}.zip")
         here = {f.name for f in (new / "photos").iterdir()}
-        for name in here:  # First the photos, so that no record ever names one that is not there
-            (new / "photos" / name).replace(photos / name)
-        store.replace(new / "pinbin.db")
+        before = Path(mkdtemp(dir=new))
+        try:
+            for name in here:  # First the photos, so that no record ever names one that is not there
+                if (photos / name).exists():
+                    (photos / name).replace(before / name)
+                (new / "photos" / name).replace(photos / name)
+            store.replace(new / "pinbin.db")
+        except BaseException:  # The old records are still there, so they get their own photos back
+            for f in before.iterdir():
+                f.replace(photos / f.name)
+            raise
         for f in photos.iterdir():
-            if f.name not in here and f.is_file():
+            if f.name not in here and PHOTO.fullmatch(f"photos/{f.name}") and f.is_file():  # Only what the copy has
                 f.unlink()
         for f in sorted(old.glob("before-restore-*.zip"), key=lambda f: f.stat().st_mtime)[:-KEEP]:
             f.unlink()

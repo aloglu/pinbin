@@ -3,7 +3,9 @@
 import io
 import json
 import sqlite3
+import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -116,6 +118,8 @@ def test_wrong_files_change_nothing(web, tmp_path):
     broken[len(broken) // 3] ^= 255
     bad = {
         "empty": b"", "text": b"hello", "cut off": good[:-200], "one wrong byte": bytes(broken), "no records": packed(**{"photos/a.png": b"x"}),
+        "bad packing": good[:good.index(b"pinbin.db") + 9] + b"\xff" * 200 + good[good.index(b"pinbin.db") + 209:],
+        "a wrong place in it": good[:-6] + b"\xff\xff\xff\x7f" + good[-2:], "a bad name": good.replace(b"photos/sample.png", b"photos/s\xffmple.png"),
         "a path out of the folder": packed(**{"pinbin.db": db, "photos/../../a.png": b"x"}), "another file": packed(**{"pinbin.db": db, "run.sh": b"x"}),
         "not a database": packed(**{"pinbin.db": b"x" * 5000}), "nothing in it": packed(**{"pinbin.db": database(tmp_path)}),
         "another database": packed(**{"pinbin.db": database(tmp_path, "CREATE TABLE cats (name TEXT)")}),
@@ -164,6 +168,55 @@ def test_a_failure_in_the_middle_changes_nothing(web, tmp_path):
         store.replace(file)
     assert now(web) == was
     add(web, 1)
+
+
+def test_the_old_photos_come_back_after_a_failure(web, monkeypatch):
+    file, photo, was = web.get("/api/backup").content, web.folder / "photos" / "sample.png", now(web)
+    photo.write_bytes(b"a newer picture")
+
+    def full(_):
+        raise sqlite3.OperationalError("database or disk is full")
+    monkeypatch.setattr(web.app.state.store, "replace", full)
+    id_ = web.post("/api/restore", content=file).json()["id"]
+    with pytest.raises(sqlite3.OperationalError):
+        web.post(f"/api/restore/{id_}")
+    assert photo.read_bytes() == b"a newer picture" and now(web) == was
+    monkeypatch.undo()
+    monkeypatch.setenv("PINBIN_OPEN", "1")
+    assert web.post(f"/api/restore/{id_}").status_code == 404, "It is used up. The person chooses the file again"
+    restore(web, file)
+    assert photo.read_bytes() != b"a newer picture"
+
+
+def test_a_photo_with_any_name_that_a_record_can_have(web):
+    photos, name = web.folder / "photos", "_" + "a" * 190 + ".webp"
+    (photos / name).write_bytes(b"picture")
+    (photos / ".hidden").write_bytes(b"not in the backup")
+    assert web.post("/api/changes", json={"ref": "photo-12345", "message": "Photo", "actions": [{"do": "create", "kind": "part", "id": "pic", "data": {"name": "Pic", "type": "Tools", "photo": name}}]}).status_code == 200
+    file = web.get("/api/backup").content
+    (photos / name).unlink()
+    restore(web, file)
+    assert (photos / name).read_bytes() == b"picture"
+    assert (photos / ".hidden").exists(), "Pinbin deletes only what the copy of before has"
+
+
+def test_two_presses_at_the_same_time(web, monkeypatch):
+    """The second one must not start when the first one has moved half of the files."""
+    file, was, real, n = web.get("/api/backup").content, now(web)[1], backup.restore, []
+
+    def slow(*a):
+        n.append(1)
+        time.sleep(.3)
+        return real(*a)
+    monkeypatch.setattr(backup, "restore", slow)
+    id_ = web.post("/api/restore", content=file).json()["id"]
+    with ThreadPoolExecutor(3) as pool:
+        both = [pool.submit(web.post, f"/api/restore/{id_}") for _ in range(2)]
+        time.sleep(.1)
+        later = pool.submit(web.post, "/api/restore", content=file)  # Another device chooses a file in this moment
+        assert sorted(f.result().status_code for f in both) == [200, 404] and later.result().status_code == 200
+    assert len(n) == 1 and now(web)[1] == was and (web.folder / "photos" / "sample.png").exists()
+    assert web.post(f"/api/restore/{later.result().json()['id']}").status_code == 200
 
 
 def test_the_agent_has_no_tool_for_it(web):
