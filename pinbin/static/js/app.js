@@ -11,7 +11,7 @@ import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
-import { newAgent, newPasskey, removeAgent, removePasskey, signOut, takeKeys } from './keys.js';
+import { copyMcp, newAgent, newPasskey, removeAgent, removePasskey, signOut, takeKeys } from './keys.js';
 import { sendList, share, takeLinks } from './share.js';
 import { nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
@@ -57,6 +57,7 @@ document.addEventListener('click', e => {
   else if (d.agent) removeAgent(d.agent);
   else if (d.newPasskey !== undefined) newPasskey();
   else if (d.newAgent !== undefined) newAgent();
+  else if (d.copyMcp !== undefined) copyMcp(b);
   else if (d.signOut !== undefined) signOut();
   else if (d.home !== undefined) { ST.home = true; if (ST.entry.step !== undefined) goBack(); else { ST.sel = ST.term = null; ST.home = false; paint(); } }
   else if (d.does) DOES[d.does]();

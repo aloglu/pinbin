@@ -5,8 +5,8 @@ import { saveCoverage } from './cdp.mjs';
 import { open, quiet, server, wait } from './open.mjs';
 
 export const hands = size => async t => {
-  const phone = size == 'phone', p = await open(await server(t, 'projects'), phone ? 'mobile-portrait' : 'desktop', true);
-  t.after(async () => { await saveCoverage(p); await p.close(); });
+  const phone = size == 'phone', url = await server(t, 'projects'), start1 = async () => { const p = await open(url, phone ? 'mobile-portrait' : 'desktop', true); t.after(async () => { await saveCoverage(p); await p.close(); }); return p; };
+  let p = await start1();
   const box = () => p.evaluate(`const b = view.getBoundingClientRect(); return [b.x, b.y, b.width - room(), b.height]`), eye = () => p.evaluate(`const e = M3.eye; return { a: e.a, p: e.p, d: e.d, at: [e.at.x, e.at.y, e.at.z] }`);
   const touch = (type, points) => p.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }), mouse = (type, [x, y], button = 'left', modifiers = 0) => p.send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type == 'mouseReleased' ? 0 : button == 'left' ? 1 : 2, clickCount: 1, modifiers });
   // One finger, or the mouse. by: how far it goes
@@ -18,7 +18,7 @@ export const hands = size => async t => {
   };
   const two = async (from, to, by = [0, 0]) => { const [x, y, w, h] = await box(), at = i => { const d = (from + (to - from) * i / 8) / 2, c = [x + w / 2 + by[0] * i / 8, y + h / 2 + by[1] * i / 8]; return [[c[0] - d, c[1]], [c[0] + d, c[1]]]; }; await touch('touchStart', at(0)); for (let i = 1; i <= 8; i++) await touch('touchMove', at(i)); await touch('touchEnd', []); await wait(60); };
   const tapAt = async ([x, y]) => { if (phone) { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); } else { await mouse('mousePressed', [x, y]); await mouse('mouseReleased', [x, y]); } await wait(60); };
-  // Sometimes, on GitHub's computer, Chrome sends no touch at all to a page that it just loaded, only the click after it. No page can change that. So this tries one finger first, and loads the page again if it does not arrive
+  // On GitHub's computer, after two fingers, Chrome often sends no touch at all to the next pages, only the clicks. No page can change that. So each test with two fingers is the last one in its browser, and each page tries one finger first
   const ready = async page => {
     for (let i = 0; i < 4; i++) {
       await load(page); if (!phone) return;
@@ -38,6 +38,19 @@ export const hands = size => async t => {
     await drag([-80, 0]); assert.ok((await eye()).a > now.a + .4); await p.tap('#reset'); await p.is(`document.querySelector('#reset').ariaDisabled == 'true'`); await p.is(`Math.abs(M3.eye.a - ${was.a}) < .01 && Math.abs(M3.eye.p - ${was.p}) < .01`);
   });
 
+  await t.test('a tap chooses what is under the finger', async () => {
+    const find = js => p.evaluate(`const b = view.getBoundingClientRect(); for (let y = 30; y < b.height - 10; y += 6) for (let x = 20; x < b.width - room() - 20; x += 6) { const f = ${js}; if (f) return [[b.x + x, b.y + y], f]; }`);
+    await ready('part-xiao'); const [at, pin] = await find(`(i => i >= 0 && 'pin,' + i)(M3.near(x, y, 4))`); await tapAt(at); await felt(() => p.is(`ST.sel?.join() == '${pin}'`), `a tap at ${at}`);
+    await ready('project-night'); const [on, id] = await find(`(o => o?.k == 'obj' && o.id == 'ldr' && o.id)(M3.at(x, y))`); await tapAt(on); await felt(() => p.is(`ST.sel?.join() == 'obj,${id}'`), `a tap at ${on}`);
+  });
+
+  await t.test('the flat picture: closer first, and then a drag moves it', async () => {
+    await ready('part-xiao'); await p.tap('#mode [data-mode=flat]'); await p.is(`isFlat() && document.querySelector('#flat svg')`); const at = () => p.evaluate(`return [VIEW.x, VIEW.y, VIEW.k]`);
+    const was = await at(); await drag([60, 20]); assert.deepEqual(await at(), was, 'all of it is in the picture already');
+    if (phone) await two(80, 200); else await p.tap('[data-z=".77"]'); const big = await at(); await felt(() => assert.ok(big[2] > was[2]), 'closer'); await drag([60, 20]); const now = await at(); near(now[0] - big[0], 52.5, 9); near(now[1] - big[1], 17.5, 4); // The first 7 pixels only decide if it is a tap
+  });
+  quiet(p); p = await start1();
+
   await t.test(phone ? 'two fingers move the model and change its size' : 'the wheel, the right button and the arrow keys', async () => {
     await ready('part-xiao'); const was = await eye(), far = (a, b) => Math.hypot(...a.at.map((v, i) => v - b.at[i]));
     if (phone) {
@@ -51,16 +64,5 @@ export const hands = size => async t => {
     }
   });
 
-  await t.test('a tap chooses what is under the finger', async () => {
-    const find = js => p.evaluate(`const b = view.getBoundingClientRect(); for (let y = 30; y < b.height - 10; y += 6) for (let x = 20; x < b.width - room() - 20; x += 6) { const f = ${js}; if (f) return [[b.x + x, b.y + y], f]; }`);
-    await ready('part-xiao'); const [at, pin] = await find(`(i => i >= 0 && 'pin,' + i)(M3.near(x, y, 4))`); await tapAt(at); await felt(() => p.is(`ST.sel?.join() == '${pin}'`), `a tap at ${at}`);
-    await ready('project-night'); const [on, id] = await find(`(o => o?.k == 'obj' && o.id == 'ldr' && o.id)(M3.at(x, y))`); await tapAt(on); await felt(() => p.is(`ST.sel?.join() == 'obj,${id}'`), `a tap at ${on}`);
-  });
-
-  await t.test('the flat picture: closer first, and then a drag moves it', async () => {
-    await ready('part-xiao'); await p.tap('#mode [data-mode=flat]'); await p.is(`isFlat() && document.querySelector('#flat svg')`); const at = () => p.evaluate(`return [VIEW.x, VIEW.y, VIEW.k]`);
-    const was = await at(); await drag([60, 20]); assert.deepEqual(await at(), was, 'all of it is in the picture already');
-    if (phone) await two(80, 200); else await p.tap('[data-z=".77"]'); const big = await at(); await felt(() => assert.ok(big[2] > was[2]), 'closer'); await drag([60, 20]); const now = await at(); near(now[0] - big[0], 52.5, 9); near(now[1] - big[1], 17.5, 4); // The first 7 pixels only decide if it is a tap
-  });
   quiet(p);
 };

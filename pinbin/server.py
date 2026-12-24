@@ -24,6 +24,7 @@ from .engine import Trouble
 from .keys import Keys, Refused
 from .kinds import PLACES, TYPES, Invalid
 from .mcp import Agent
+from .oauth import OAuth, Wrong
 from .share import Links, shown
 from .store import Conflict, Missing, Store
 from .work import Work
@@ -33,15 +34,20 @@ STATIC = HERE / "static"
 BIGGEST = 1_000_000  # Bytes in one change
 
 
+async def raw(request):
+    got = b""
+    async for some in request.stream():
+        got += some
+        if len(got) > BIGGEST:
+            raise Invalid("This is too big")
+    return got
+
+
 async def sent(request):
     """The JSON that somebody sent."""
-    raw = b""
-    async for some in request.stream():
-        raw += some
-        if len(raw) > BIGGEST:
-            raise Invalid("This is too big")
+    text = await raw(request)
     try:
-        body = json.loads(raw)
+        body = json.loads(text)
         json.dumps(body, ensure_ascii=False).encode()  # Half of a sign, such as \ud800, is no text. Nothing could save it
         return body
     except (ValueError, RecursionError):
@@ -146,6 +152,55 @@ def sign_in(app, keys):
         return answer
 
 
+def let_agents_ask(app, keys):
+    """An agent asks for its key, and the person says yes or no. Access lets everybody reach these, except /oauth/allow and /api/allow."""
+    oauth, quiet = OAuth(keys), {"Cache-Control": "no-store"}
+
+    app.add_exception_handler(Wrong, lambda request, e: JSONResponse({"error": e.error, "error_description": str(e)}, e.status, quiet))
+
+    @app.get("/.well-known/oauth-protected-resource")
+    @app.get("/.well-known/oauth-protected-resource/mcp")
+    def resource():
+        return oauth.resource()
+
+    @app.get("/.well-known/oauth-authorization-server")
+    def server():
+        return oauth.server()
+
+    @app.post("/oauth/register")
+    async def register(request: Request):
+        try:
+            asked = await sent(request)
+        except Invalid as e:
+            raise Wrong("invalid_client_metadata", str(e)) from None
+        return JSONResponse(oauth.register(asked), 201, quiet)
+
+    @app.post("/oauth/token")
+    async def token(request: Request):
+        try:
+            body = (await raw(request)).decode()
+        except (Invalid, UnicodeDecodeError):
+            raise Wrong("invalid_request", "This is not a form") from None
+        return JSONResponse(await run_in_threadpool(oauth.token, body), headers=quiet)
+
+    @app.get("/oauth/allow")
+    def ask(request: Request):
+        text = (STATIC / "allow.html").read_text().replace('"/static/', f'"/static/{edition()}/')
+        try:
+            a = oauth.asks(request.url.query)
+        except Refused as e:
+            return Response(re.sub(r"<!-- ask -->.*<!-- /ask -->", lambda m: f"<p>{html.escape(str(e))}</p>", text, flags=re.S), 400, media_type="text/html", headers=quiet)
+        where = f"The answer goes to <b>{html.escape(a['site'])}</b>." if a["site"] else "The answer goes to a program on <b>this device</b>."
+        return Response(text.replace("{where}", where).replace("{name}", html.escape(a["name"])), media_type="text/html", headers=quiet)
+
+    @app.post("/api/allow")
+    async def allow(request: Request):
+        body = await sent(request)
+        if not isinstance(body, dict) or set(body) != {"query", "yes"} or not isinstance(body["query"], str) or not isinstance(body["yes"], bool):
+            raise Invalid("This needs query and yes")
+        return JSONResponse({"to": oauth.answer(body["query"], body["yes"])}, headers=quiet)
+
+
 def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
     folder = Path(data or os.environ.get("PINBIN_DATA", "/data"))
     team = (os.environ.get("CF_TEAM_DOMAIN", "") if team is None else team).rstrip("/")
@@ -242,6 +297,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
 
     if keys:
         sign_in(app, keys)
+        let_agents_ask(app, keys)
 
     # Only the page offers these too: the person decides who can see what
     @app.get("/api/links")

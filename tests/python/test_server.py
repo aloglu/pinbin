@@ -88,13 +88,13 @@ def test_the_page_names_every_module(web):
     """The browser gets all modules at once, and not one after the other."""
     names = set(re.findall(r'<link rel="modulepreload" href="/static/v-\w+/(js/[^"]+)"', web.get("/").text))
     files = {str(f.relative_to(server.STATIC)) for f in (server.STATIC / "js").rglob("*.js")}
-    assert names == files - {"js/app.js", "js/theme.js", "js/sign-in.js"}  # The first two have a script tag, and the last one is for another page
+    assert names == files - {"js/app.js", "js/theme.js", "js/sign-in.js", "js/allow.js"}  # The first two have a script tag, and the last two are for other pages
 
 
 def test_the_page_uses_every_module():
     """A module that nothing imports does nothing. Once, this was the one that turns the models."""
     js = server.STATIC / "js"
-    used = [js / "app.js", js / "theme.js", js / "sign-in.js"]
+    used = [js / "app.js", js / "theme.js", js / "sign-in.js", js / "allow.js"]
     for f in used:
         used += {(f.parent / m).resolve() for m in re.findall(r"""(?:from|import)\s*\(?["'](\.[^"']+)["']""", f.read_text())} - set(used)
     assert {f.resolve() for f in js.rglob("*.js")} <= {f.resolve() for f in used}

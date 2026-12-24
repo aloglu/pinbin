@@ -3,7 +3,8 @@
 - Passkeys: see keys.py. A person has a session in a cookie, and an agent has a key.
 - Cloudflare Access: it checks the person first, and Pinbin checks the proof that it sends along.
 
-Two things are open to everybody: /healthz, which says only a number, and /share/, where a visitor with a link can look at one part or project."""
+Three things are open to everybody: /healthz, which says only a number, /share/, where a visitor with a link can look at one part or project,
+and, with passkeys, the addresses where an agent asks for its key. See oauth.py. They give nothing without the yes of the person."""
 
 import asyncio
 from urllib.parse import urlparse
@@ -24,6 +25,9 @@ HEADERS = {
 
 
 BEFORE = ("/api/sign-in/ask", "/api/sign-in", "/api/passkeys/ask", "/api/passkeys")  # What the page for the sign-in needs. The last two want a session or a code
+
+
+AGENTS = ("/oauth/register", "/oauth/token")
 
 
 def cookie_name(url):
@@ -68,11 +72,14 @@ class Access(BaseHTTPMiddleware):
             return None
         if not look and other_site(request):
             return JSONResponse({"detail": "Another website sent this. Pinbin did not save it."}, 403)
+        if self.keys and (path.startswith("/.well-known/") if look else path in AGENTS and request.method == "POST"):
+            return None
         if path == "/mcp" and self.keys:
             kind, _, key = request.headers.get("authorization", "").partition(" ")
             if kind.lower() == "bearer" and self.keys.agent(key.strip()) or self.certs and await self.cloudflare(request):
                 return None
-            return JSONResponse({"detail": "This needs a key for an agent. The person makes one in the settings of Pinbin."}, 401)
+            more = ', error="invalid_token"' if key else ""  # An agent that sees this asks for a new key
+            return JSONResponse({"detail": "The person must allow this agent first."}, 401, {"WWW-Authenticate": f'Bearer resource_metadata="{self.keys.url}/.well-known/oauth-protected-resource/mcp"{more}'})
         if self.certs and not await self.cloudflare(request):
             return JSONResponse({"detail": "Sign in again. Reload the page."}, 401)
         if self.keys:

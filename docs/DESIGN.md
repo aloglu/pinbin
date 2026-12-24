@@ -444,11 +444,21 @@ You open the address and confirm with your face, your finger or the code of the 
 - **The first passkey.** `docker compose exec pinbin python -m pinbin.code` gives a code that works once, for ten minutes. After ten wrong codes, it is gone. So a stranger who finds a new Pinbin first cannot take it.
 - **More devices.** A passkey usually comes along to your other devices by itself, for example with iCloud. Settings lists the passkeys, adds one and removes one. The last one stays.
 - **A lost passkey.** The same command gives a new code. Whoever has the server has Pinbin. There is no way back by email.
-- **Agents.** Settings makes a key for an agent and shows it once. The agent sends it as `Authorization: Bearer …`. Claude accepts it [for a connector](https://claude.com/docs/connectors/custom/remote-mcp#authenticate-with-request-headers). The key opens only `/mcp`, so an agent cannot make keys or passkeys. An agent that knows only OAuth cannot connect. OAuth can come later if somebody needs it.
+- **Agents.** The person gives the agent only the address. The agent opens a page of Pinbin, the person presses **Allow**, and the agent gets its key by itself: [OAuth](#oauth). For a program that cannot open a page, Settings makes a key by hand and shows it once. Each key opens only `/mcp`, so an agent cannot make keys or passkeys.
 - **Saved in `data/access.db`** ([keys.py](../pinbin/keys.py)), not in the backup file: a backup in wrong hands opens nothing, and a restore changes nobody’s sign-in. Codes, agent keys and sessions are saved only as hashes. A session ends after 90 days without a visit, and at once when its passkey goes.
 - **Checks.** [`webauthn`](https://pypi.org/project/webauthn/) checks the passkeys. We do not write this part ourselves. Each question of the server counts once, for five minutes, and the device must know the person (`userVerification: required`).
-- **What is open without a sign-in** ([access.py](../pinbin/access.py)): the page for the sign-in, the files of the page, `/share/` and `/healthz`. A page without a sign-in answers with 401 and the page for the sign-in, at the same address. So the address that the person wanted opens afterwards.
+- **What is open without a sign-in** ([access.py](../pinbin/access.py)): the page for the sign-in, the files of the page, `/share/`, `/healthz`, and the addresses where an agent asks for its key (`/.well-known/`, `/oauth/register`, `/oauth/token`). A page without a sign-in answers with 401 and the page for the sign-in, at the same address. So the address that the person wanted opens afterwards.
 - **Both locks.** With Cloudflare Access and `PINBIN_URL`, a person needs both. An agent needs one of them.
+
+<a id="oauth"></a>
+
+**OAuth for agents (built on 24 December 2026, the owner said yes to it).** At first, the person had to make each key by hand. The owner asked why, because their other apps do not need that. They were right. The code is in [oauth.py](../pinbin/oauth.py), after the [MCP standard](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) and [what Claude needs](https://claude.com/docs/connectors/building/authentication).
+
+- **A registration is signed, not saved.** The name of a client holds its own name and addresses, with a signature. So strangers cannot fill the database. Only Dynamic Client Registration works, which all Claude apps use. The standard has a newer way (Client ID Metadata Documents), but there the server must fetch an address that a stranger chose. Add it when an agent needs it.
+- **The page** shows who asks, and the website that gets the answer. The name comes from the agent, so it can be false. The website cannot. Pinbin sends the browser on only after the person pressed a button, also after a mistake.
+- **Keys.** One works for an hour, and a second one gets new ones, for 90 days after its last use. Each second key works once. When an old one comes again after two minutes, somebody has a copy, and the agent loses its access. A code that comes twice does the same.
+- **An agent that did not come for 90 days** goes from the list, because its keys are dead.
+- **Tried** with the real Claude Code on a local copy. claude.ai cannot reach Pinbin like this while Cloudflare Access is on, because Access stops it first.
 
 **The change on the live Pinbin.** Since 24 December 2026, `PINBIN_URL` is set, and the two settings of Cloudflare Access are still there. To go back: `compose.share.yaml` on the server. When each device and the agent work, the owner switches Access off, and the two settings go. To go back, switch it on again. A passkey also works in the app on the home screen of the owner’s phone.
 

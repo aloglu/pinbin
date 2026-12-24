@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS person (id BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, public BLOB NOT NULL, count INTEGER NOT NULL, name TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, passkey TEXT NOT NULL REFERENCES passkeys(id) ON DELETE CASCADE, used INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS agents (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS allowed (agent INTEGER PRIMARY KEY REFERENCES agents(id) ON DELETE CASCADE, client TEXT NOT NULL, site TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, agent INTEGER NOT NULL REFERENCES agents(id) ON DELETE CASCADE, refresh INTEGER NOT NULL, until INTEGER NOT NULL, used INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS secret (value BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS code (hash TEXT NOT NULL, until INTEGER NOT NULL, wrong INTEGER NOT NULL);
 """
 MINUTE, DAY = 60, 86400
@@ -49,7 +52,7 @@ class Refused(Exception):
     """This does not open Pinbin. The message says why."""
 
 
-def _hash(secret):
+def hashed(secret):
     """Each secret has at least 128 random bits, except the code. The code is gone after ten minutes."""
     return hashlib.sha256(secret.encode()).hexdigest()
 
@@ -161,22 +164,22 @@ class Keys:
         new, now = secrets.token_urlsafe(32), int(time.time())
         with self._lock:
             self._db.execute("DELETE FROM sessions WHERE used < ?", (now - STAY,))
-            self._db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (_hash(new), passkey, now))
+            self._db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (hashed(new), passkey, now))
         return new
 
     def session(self, token):
         """The passkey of an open session, or None."""
-        row, now = self._one("SELECT passkey, used FROM sessions WHERE hash = ?", _hash(token)), int(time.time())
+        row, now = self._one("SELECT passkey, used FROM sessions WHERE hash = ?", hashed(token)), int(time.time())
         if not row or row[1] < now - STAY:
             return None
         if row[1] < now - DAY:
             with self._lock:
-                self._db.execute("UPDATE sessions SET used = ? WHERE hash = ?", (now, _hash(token)))
+                self._db.execute("UPDATE sessions SET used = ? WHERE hash = ?", (now, hashed(token)))
         return row[0]
 
     def sign_out(self, token):
         with self._lock:
-            self._db.execute("DELETE FROM sessions WHERE hash = ?", (_hash(token),))
+            self._db.execute("DELETE FROM sessions WHERE hash = ?", (hashed(token),))
 
     # ---- The code that makes a passkey without a sign-in. Only somebody who has the server can get one
 
@@ -185,7 +188,7 @@ class Keys:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             self._db.execute("DELETE FROM code")
-            self._db.execute("INSERT INTO code VALUES (?, ?, 0)", (_hash(code), int(time.time()) + CODE))
+            self._db.execute("INSERT INTO code VALUES (?, ?, 0)", (hashed(code), int(time.time()) + CODE))
             self._db.execute("COMMIT")
         return code
 
@@ -194,42 +197,77 @@ class Keys:
         code = "".join(c for c in str(code) if c in "0123456789")
         with self._lock:
             row = self._one("SELECT hash, until, wrong FROM code")
-            good = row and row[1] >= time.time() and row[2] < TRIES and hmac.compare_digest(row[0], _hash(code))
+            good = row and row[1] >= time.time() and row[2] < TRIES and hmac.compare_digest(row[0], hashed(code))
             if not good:
                 self._db.execute("UPDATE code SET wrong = wrong + 1")
                 raise Refused(WRONG_CODE)
             if use:
                 self._db.execute("DELETE FROM code")
 
-    # ---- Agents
+    # ---- Agents. The person makes a key by hand, or allows an agent that asks: see oauth.py. An agent that asked has tokens, and a hash that belongs to no key
 
     def new_agent(self, name):
         """A new key. The person sees it once."""
         key, now = AGENT + secrets.token_urlsafe(32), int(time.time())
         with self._lock:
-            self._db.execute("INSERT INTO agents (hash, name, made, used) VALUES (?, ?, ?, 0)", (_hash(key), _name(name), now))
+            self._db.execute("INSERT INTO agents (hash, name, made, used) VALUES (?, ?, ?, 0)", (hashed(key), _name(name), now))
         return key
 
     def agent(self, key):
         """Is this the key of an agent?"""
-        row, now = self._one("SELECT id, used FROM agents WHERE hash = ?", _hash(key)), int(time.time())
+        now, h = int(time.time()), hashed(key)
+        row = self._one("SELECT id, used FROM agents WHERE hash = ? OR id = (SELECT agent FROM tokens WHERE hash = ? AND NOT refresh AND until > ?)", h, h, now)
         if row and row[1] < now - MINUTE:
             with self._lock:
                 self._db.execute("UPDATE agents SET used = ? WHERE id = ?", (now, row[0]))
         return bool(row)
 
+    def secret(self):
+        """For everything that Pinbin signs for an agent. It stays the same after a new start."""
+        with self._lock:
+            self._db.execute("INSERT INTO secret SELECT ? WHERE NOT EXISTS (SELECT 1 FROM secret)", (secrets.token_bytes(32),))
+            return self._one("SELECT value FROM secret")[0]
+
+    def allow_agent(self, name, site, client):
+        """site: the website that got the answer, or nothing for a program on the person's device"""
+        with self._lock:
+            id = self._db.execute("INSERT INTO agents (hash, name, made, used) VALUES (?, ?, ?, 0)", (secrets.token_hex(32), name, int(time.time()))).lastrowid
+            self._db.execute("INSERT INTO allowed VALUES (?, ?, ?)", (id, hashed(client), site))
+        return id
+
+    def save_tokens(self, agent, access, access_for, refresh, refresh_for, old=None):
+        """old: the refresh token that these two replace. After its first use, its time counts from there."""
+        now = int(time.time())
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            self._db.execute("DELETE FROM tokens WHERE until <= ?", (now,))
+            if old:
+                self._db.execute("UPDATE tokens SET used = ? WHERE hash = ? AND NOT used", (now, hashed(old)))
+            self._db.execute("INSERT OR REPLACE INTO tokens VALUES (?, ?, 0, ?, 0)", (hashed(access), agent, now + access_for))
+            self._db.execute("INSERT OR IGNORE INTO tokens VALUES (?, ?, 1, ?, 0)", (hashed(refresh), agent, now + refresh_for))
+            self._db.execute("COMMIT")
+
+    def refresh(self, token, client):
+        """The agent of a refresh token, and when somebody used it first. None: it is no good."""
+        return self._one("SELECT t.agent, t.used FROM tokens t JOIN allowed a ON a.agent = t.agent WHERE t.hash = ? AND t.refresh AND t.until > ? AND a.client = ?", hashed(token), int(time.time()), hashed(client))
+
+    def end_agent(self, id):
+        with self._lock:
+            self._db.execute("DELETE FROM agents WHERE id = ?", (id,))
+
     def remove_agent(self, id):
         with self._lock:
             if not self._db.execute("DELETE FROM agents WHERE id = ?", (id,)).rowcount:
-                raise Missing("This key is gone already.")
+                raise Missing("This agent is gone already.")
 
     # ---- For the page
 
     def all(self, here=None):
         """here: the passkey that this device used"""
-        with self._lock:
+        with self._lock:  # An agent that did not ask for new keys in time cannot come back, so it goes from the list
+            self._db.execute("DELETE FROM agents WHERE id IN (SELECT agent FROM allowed) AND id NOT IN (SELECT agent FROM tokens WHERE until > ?)", (int(time.time()),))
             return {"passkeys": [{"id": i, "name": n, "used": u, "here": i == here} for i, n, u in self._db.execute("SELECT id, name, used FROM passkeys ORDER BY made, rowid")],
-                    "agents": [{"id": i, "name": n, "used": u} for i, n, u in self._db.execute("SELECT id, name, used FROM agents ORDER BY id")]}
+                    "agents": [{"id": i, "name": n, "used": u, "site": s} for i, n, u, s in self._db.execute("SELECT id, name, used, site FROM agents LEFT JOIN allowed ON agent = id ORDER BY id")]}
 
 
 def _name(v):

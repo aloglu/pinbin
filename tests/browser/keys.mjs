@@ -1,5 +1,7 @@
 // The sign-in with a passkey: the first one with a code, more of them, the way out and in again, and the keys for agents. The browser gets a simulated device that makes passkeys.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { auditPage } from './audit.mjs';
 import { saveCoverage } from './cdp.mjs';
 import { newCode, open, PAGE_READY, quiet, server, wait } from './open.mjs';
@@ -16,7 +18,7 @@ export const signingIn = size => async t => {
   const window1 = `document.querySelector('#ask').open`, said = () => p.text('#said');
   const device = async () => (await p.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId;
   const mcp = key => fetch(url + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: key }, body: '{"jsonrpc":"2.0","id":1,"method":"ping"}' }).then(r => r.status);
-  const items = () => p.evaluate(`return [...document.querySelectorAll('.key')].map(e => e.innerText.replace(/\\s*\\n\\s*/g, ' | '))`);
+  const items = () => p.evaluate(`return [...document.querySelectorAll('.key:has(small)')].map(e => e.innerText.replace(/\\s*\\n\\s*/g, ' | '))`);
   await p.send('WebAuthn.enable'); const mine = await device();
   let at;
 
@@ -46,10 +48,10 @@ export const signingIn = size => async t => {
 
   await t.test('a second device, and the first one goes', async () => {
     await p.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: mine }); await device();
-    await p.is(`document.querySelector('[data-new-passkey]')`); await p.tap('[data-new-passkey]'); await p.toast(/has the new passkey/); await p.is(`document.querySelectorAll('.key').length == 2`);
-    assert.equal((await seen('.key .b')).length, 2); assert.deepEqual((await items()).map(x => /You use it now/.test(x)), [true, false]);
-    await p.tap('.key .b'); await p.is(window1); assert.match(await p.text('#ask'), /This device too/); await p.tap('#ask .b', 'Cancel'); await p.is(`!${window1}`); assert.equal((await items()).length, 2);
-    await p.tap('.key .b'); await p.is(window1); await p.tap('#ask .b', 'Remove'); await door();
+    await p.is(`document.querySelector('[data-new-passkey]')`); await p.tap('[data-new-passkey]'); await p.toast(/has the new passkey/); await p.is(`document.querySelectorAll('.key:has(small)').length == 2`);
+    assert.equal((await seen('[data-passkey]')).length, 2); assert.deepEqual((await items()).map(x => /You use it now/.test(x)), [true, false]);
+    await p.tap('[data-passkey]'); await p.is(window1); assert.match(await p.text('#ask'), /This device too/); await p.tap('#ask .b', 'Cancel'); await p.is(`!${window1}`); assert.equal((await items()).length, 2);
+    await p.tap('[data-passkey]'); await p.is(window1); await p.tap('#ask .b', 'Remove'); await door();
     await p.tap('#in'); await inside('/settings'); await p.is(`document.querySelector('.key')`); assert.equal((await items()).length, 1);
   });
 
@@ -63,7 +65,35 @@ export const signingIn = size => async t => {
     await p.tap('#ask .b', 'Copy the key'); await p.is(`document.querySelector('#ask .k').innerText == 'Copied'`); assert.deepEqual(await p.evaluate('return COPIED'), [key]);
     await p.tap('#ask .b', 'Close'); await p.is(`!${window1}`); assert.equal((await p.evaluate(`return document.body.innerHTML`)).includes(key), false);
     assert.match((await items())[1], /^My <b>agent \| Not used yet/);
-    await p.tap('[data-agent]'); await p.is(window1); await p.tap('#ask .b', 'Remove'); await p.toast(/key is removed/); assert.equal((await items()).length, 1); assert.equal(await mcp(key), 401);
+    await p.tap('[data-agent]'); await p.is(window1); await p.tap('#ask .b', 'Remove'); await p.toast(/agent is removed/); assert.equal((await items()).length, 1); assert.equal(await mcp(key), 401);
+  });
+
+  // An agent on the same device: it waits for the browser at a free port
+  const came = [], here = createServer((q, a) => { came.push(new URL(q.url, 'http://localhost').searchParams); a.end('<h1>Back in the agent</h1>'); });
+  await new Promise(done => here.listen(0, '127.0.0.1', done)); t.after(() => here.close());
+  const back = `http://localhost:${here.address().port}/callback`, proof = 'p'.repeat(64);
+  const send = (path, body, form) => fetch(url + path, { method: 'POST', headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: form ? new URLSearchParams(body) : JSON.stringify(body) }).then(r => r.json());
+  let client;
+  const question = async () => { client = (await send('/oauth/register', { client_name: 'Test agent', redirect_uris: ['http://localhost/callback'] })).client_id; return new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: back, code_challenge: createHash('sha256').update(proof).digest('base64url'), code_challenge_method: 'S256', state: 'xyz' }); };
+
+  await t.test('an agent asks, and the person signs in and allows it', async () => {
+    await p.go('settings'); await p.is(`document.querySelector('[data-copy-mcp]')`); await p.evaluate(`window.COPIED = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async x => { COPIED.push(x); } }, configurable: true }); return 1`);
+    await p.tap('[data-copy-mcp]'); await p.is(`document.querySelector('[data-copy-mcp]').innerText == 'Copied'`); assert.deepEqual(await p.evaluate('return COPIED'), [url + '/mcp']);
+    await p.tap('[data-sign-out]'); await p.is(window1); await p.tap('#ask .b', 'Sign out'); await door();
+    await visit('/oauth/allow?' + await question()); await door(); await p.tap('#in'); await p.is(`document.querySelector('#yes')`);
+    assert.match(await p.text('main'), /Test agent wants to open your Pinbin\. The answer goes to a program on this device\./); assert.equal(came.length, 0);
+    await saveCoverage(p); await p.tap('.door .b', 'Allow'); await p.is(`document.querySelector('h1')?.innerText == 'Back in the agent'`);
+    assert.equal(came[0].get('state'), 'xyz'); const got = await send('/oauth/token', { grant_type: 'authorization_code', client_id: client, code: came[0].get('code'), redirect_uri: back, code_verifier: proof }, true);
+    assert.equal(await mcp('Bearer ' + got.access_token), 200);
+    await p.go('settings'); await p.is(`document.querySelector('[data-agent]')`); assert.match((await items())[1], /^Test agent \| Last used: /);
+    await p.tap('[data-agent]'); await p.is(window1); await p.tap('#ask .b', 'Remove'); await p.toast(/agent is removed/); assert.equal(await mcp('Bearer ' + got.access_token), 401);
+  });
+
+  await t.test('the person says no, or signs out in another window first', async () => {
+    came.length = 0; await visit('/oauth/allow?' + await question()); await p.is(`document.querySelector('#no')`); await p.tap('.door .b', 'Do not allow'); await p.is(`document.querySelector('h1')?.innerText == 'Back in the agent'`);
+    assert.equal(came[0].get('error'), 'access_denied'); assert.equal(came[0].get('code'), null);
+    await visit('/oauth/allow?' + await question()); await p.is(`document.querySelector('#yes')`); await p.evaluate(`return fetch('/api/sign-out', { method: 'POST' }).then(r => r.status)`); await p.tap('.door .b', 'Allow'); await door(); await p.tap('#in'); await p.is(`document.querySelector('#yes')`);
+    await p.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }); await p.tap('.door .b', 'Allow'); await p.is(`/does not answer/.test(document.querySelector('#said').innerText) && !document.querySelector('#yes').disabled`); await p.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   });
 
   for (const theme of ['light', 'dark']) await t.test(`each screen passes the audit, ${theme}`, async () => {
@@ -74,12 +104,13 @@ export const signingIn = size => async t => {
     await p.tap('[data-sign-out]'); await p.is(window1); await p.tap('#ask .b', 'Sign out'); await door(); await look('the sign-in');
     await p.tap('#lost'); await door('#code'); await p.write('#code', '1'); await p.key('Enter'); await p.is(`document.querySelector('#said').innerText`); await look('the code');
     await visit('/settings'); await door(); await p.tap('#in'); await inside('/settings');
+    await visit('/oauth/allow?' + await question()); await p.is(`document.querySelector('#yes')`); await look('an agent asks'); await visit('/oauth/allow?x=1'); await p.is(`/This page is old/.test(document.body?.innerText)`); await look('a wrong question');
     assert.deepEqual(found, []);
   });
 
   await t.test('somebody ended the sign-in on another device: nothing is lost without a word', async () => {
     await p.go('/parts/arduino-uno-copy'); await p.evaluate(`return fetch('/api/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.status)`);
     await p.evaluate(`refresh(); return 1`); await p.toast(/You are signed out/); await p.tap('#toast button', 'Sign in'); await door(); await p.tap('#in'); await inside('/parts/arduino-uno-copy');
-    quiet({ errors: p.errors.filter(e => !/^40[13] /.test(e)) });
+    quiet({ errors: p.errors.filter(e => !/^40[013] |ERR_INTERNET/.test(e)) });
   });
 };

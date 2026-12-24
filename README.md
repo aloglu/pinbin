@@ -57,13 +57,14 @@ Without a sign-in and without `PINBIN_OPEN=1`, Pinbin does not start.
 
 Pinbin speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, for example <http://localhost:8080/mcp>. Add this address to your agent as an MCP server of the type HTTP. Pinbin tells the agent how to work with it.
 
-With passkeys, the agent needs a key. Settings makes one, with **Make a key for an agent**. Give your agent the address and the header `Authorization`. In Claude Code:
+With passkeys, the agent asks you first. It opens a page of Pinbin, and there you press **Allow**. On claude.ai, add a custom connector with the address. In Claude Code:
 
 ```bash
-claude mcp add --transport http pinbin https://pinbin.example.com/mcp --header "Authorization: Bearer pinbin_…"
+claude mcp add --transport http pinbin https://pinbin.example.com/mcp
+claude mcp login pinbin
 ```
 
-On claude.ai, the header stands under **Request headers** when you add a custom connector. The key opens only `/mcp`. Settings can take it back at any time.
+Settings lists your agents, and there you can remove one. Some programs cannot open a page. For them, choose **Make a key by hand**, and send the key in the header `Authorization`. An agent can only use `/mcp`.
 
 ## Share a project or a part
 

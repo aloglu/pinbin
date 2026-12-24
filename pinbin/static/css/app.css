@@ -1606,12 +1606,27 @@ a.t {
   color: var(--sub);
   font-size: 16px;
 }
+.door main > p + p {
+  margin-top: 14px;
+}
+.door .mind {
+  margin-block: 18px 24px;
+  padding-left: 14px;
+  border-left: 4px solid #ffcc1f;
+}
 #said:not(:empty) {
   margin-bottom: 16px;
   padding-left: 14px;
   border-left: 4px solid #ffcc1f;
 }
-.key small {
+#ls .key .url {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.key small,
+.act small {
+  font-weight: 400;
   display: block;
   color: var(--sub);
   font-size: 15px;

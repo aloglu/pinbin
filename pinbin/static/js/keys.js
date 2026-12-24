@@ -15,13 +15,17 @@ async function ask(url, body, method) {
 }
 export const takeKeys = on => on && ask('/api/keys', undefined, 'GET');
 
+const mcp = () => location.origin + '/mcp';
+export async function copyMcp(b) {
+  try { await navigator.clipboard.writeText(mcp()); b.textContent = 'Copied'; b.classList.add('did'); } catch { toast('This browser did not let Pinbin copy. Select the address instead.'); }
+}
 const day = s => new Date(s * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const item = (k, what, about) => `<li class="r key"><span class="n">${esc(k.name)}<small>${about}</small></span>${what ? `<button class="b" data-${what}="${esc(k.id)}" aria-label="Remove ${esc(k.name)}">Remove</button>` : ''}</li>`;
 
 export const keysBody = () => !KEYS ? '' : `<li class="set"><h2>Sign-in</h2><p>You open Pinbin with a passkey: your face, your finger or the code of your device.</p><ul>${
   KEYS.passkeys.map(k => item(k, KEYS.passkeys.length > 1 && 'passkey', k.here ? 'You use it now' : `Last sign-in: ${day(k.used)}`)).join('')}</ul><button class="r act" data-new-passkey><span class="n">Add a passkey</span></button><button class="r act" data-sign-out><span class="n">Sign out</span></button></li>
-  <li class="set"><h2>Agents</h2><p>An agent opens Pinbin with a key. It can change your records, but it cannot reach these settings.</p><ul>${
-  KEYS.agents.map(k => item(k, 'agent', k.used ? `Last used: ${day(k.used)}` : 'Not used yet')).join('')}</ul><button class="r act" data-new-agent><span class="n">Make a key for an agent</span></button></li>`;
+  <li class="set"><h2>Agents</h2><p>Give your agent this address. It opens a page of Pinbin, and there you allow it. It can change your records, but it cannot reach these settings.</p><ul><li class="r key"><span class="n url">${esc(mcp())}</span><button class="b" data-copy-mcp>Copy</button></li>${
+  KEYS.agents.map(k => item(k, 'agent', `${k.site ? esc(k.site) + '. ' : ''}${k.used ? `Last used: ${day(k.used)}` : 'Not used yet'}`)).join('')}</ul><button class="r act" data-new-agent><span class="n">Make a key by hand<small>For a program that cannot open a page</small></span></button></li>`;
 
 export async function newPasskey() {
   const o = await ask('/api/passkeys/ask', { code: '' });
@@ -36,13 +40,13 @@ export function removePasskey(id) {
 }
 export function removeAgent(id) {
   const k = KEYS.agents.find(x => x.id == id);
-  sure(`Remove the key of ${k.name}`, 'This agent cannot open Pinbin after that.', 'Remove', async () => { if (await ask(`/api/agents/${id}`, undefined, 'DELETE')) toast('The key is removed.'); });
+  sure(`Remove ${k.name}`, 'This agent cannot open Pinbin after that.', 'Remove', async () => { if (await ask(`/api/agents/${id}`, undefined, 'DELETE')) toast('The agent is removed.'); });
 }
 export const signOut = () => sure('Sign out', 'This device then needs your passkey again.', 'Sign out', async () => { if (await ask('/api/sign-out', {})) location.reload(); });
 
 export function newAgent() {
   const d = $('#ask');
-  d.innerHTML = '<h2 id="ask-t">Make a key for an agent</h2><p>The name tells you later which key it is.</p><form method="dialog"><input id="agent-name" aria-label="Name" maxlength="40" placeholder="Name, for example Claude" autocomplete="off" required><button class="b" type="button">Cancel</button><button class="b k" value="yes">Make the key</button></form>'; // Enter in the field presses the first button that sends, so Cancel is another kind
+  d.innerHTML = '<h2 id="ask-t">Make a key by hand</h2><p>The name tells you later which key it is.</p><form method="dialog"><input id="agent-name" aria-label="Name" maxlength="40" placeholder="Name, for example Claude" autocomplete="off" required><button class="b" type="button">Cancel</button><button class="b k" value="yes">Make the key</button></form>'; // Enter in the field presses the first button that sends, so Cancel is another kind
   $('.b', d).onclick = () => d.close();
   d.onclose = async () => {
     const yes = d.returnValue == 'yes', name = $('#agent-name', d).value; d.returnValue = '';
@@ -53,7 +57,7 @@ export function newAgent() {
 }
 function showKey(name, key) { // Only once: the server has nothing but a hash of it
   const d = $('#ask'), line = (id, label, v) => `<label for="${id}">${label}</label><input id="${id}" readonly value="${esc(v)}">`;
-  d.innerHTML = `<h2 id="ask-t">The key of ${esc(name)}</h2><p>Give your agent both lines. Pinbin shows the key only now.</p>${line('agent-url', 'Address', location.origin + '/mcp')}${line('agent-key', 'Header Authorization', 'Bearer ' + key)}<form method="dialog"><button class="b" value="">Close</button><button class="b k" type="button">Copy the key</button></form>`;
+  d.innerHTML = `<h2 id="ask-t">The key of ${esc(name)}</h2><p>Give your agent both lines. Pinbin shows the key only now.</p>${line('agent-url', 'Address', mcp())}${line('agent-key', 'Header Authorization', 'Bearer ' + key)}<form method="dialog"><button class="b" value="">Close</button><button class="b k" type="button">Copy the key</button></form>`;
   $('.k', d).onclick = async e => { try { await navigator.clipboard.writeText('Bearer ' + key); e.target.textContent = 'Copied'; e.target.classList.add('did'); } catch { $('#agent-key').select(); } };
   d.onclose = () => { d.innerHTML = ''; }; // The key does not stay in the page
   d.returnValue = ''; d.showModal();

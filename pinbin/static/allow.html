@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Pinbin</title>
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/static/icon.svg" />
+    <link rel="stylesheet" href="/static/css/app.css" />
+    <script src="/static/js/theme.js"></script>
+    <script type="module" src="/static/js/allow.js"></script>
+  </head>
+  <body class="door">
+    <main>
+      <h1>Access for an agent</h1>
+      <!-- ask -->
+      <p><b>{name}</b> wants to open your Pinbin. {where}</p>
+      <p>It can read everything, and it can change your parts, your To Buy list and your projects. You can undo its changes, and you can remove it in Settings.</p>
+      <p class="mind">Allow this only if you connected this agent a moment ago.</p>
+      <p id="said" role="status"></p>
+      <button class="b k" id="yes">Allow</button>
+      <button class="b" id="no">Do not allow</button>
+      <!-- /ask -->
+    </main>
+  </body>
+</html>
