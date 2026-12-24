@@ -91,6 +91,15 @@ def test_the_page_names_every_module(web):
     assert names == files - {"js/app.js", "js/theme.js"}  # These two have a script tag
 
 
+def test_the_page_uses_every_module():
+    """A module that nothing imports does nothing. Once, this was the one that turns the models."""
+    js = server.STATIC / "js"
+    used = [js / "app.js", js / "theme.js"]
+    for f in used:
+        used += {(f.parent / m).resolve() for m in re.findall(r"""(?:from|import)\s*\(?["'](\.[^"']+)["']""", f.read_text())} - set(used)
+    assert {f.resolve() for f in js.rglob("*.js")} <= {f.resolve() for f in used}
+
+
 def test_pinbin_on_the_home_screen(web):
     """The phone needs a manifest and icons. Safari asks for its icon without the sign-in, so that one is inside the page."""
     page = web.get("/").text

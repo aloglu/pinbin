@@ -2,6 +2,7 @@
 import { suite, test } from 'node:test';
 import * as pages from './pages.mjs';
 import * as ways from './ways.mjs';
+import { hands } from './hands.mjs';
 
 const parent = process.ppid;
 setInterval(() => process.ppid == parent || process.exit(1), 1000).unref(); // When somebody kills the test run, this process stops too, and the guards in cdp.mjs clean up
@@ -18,6 +19,7 @@ const TESTS = [
   ['parts that are copied from photos', pages.exact, BOTH],
   ['find a resistor and the holes of a breadboard', pages.tools, BOTH],
   ['Settings and the usual ways', pages.benchPages, BOTH],
+  ['the picture follows the hand', hands, BOTH],
   ['ways through Pinbin', ways.ways, ALL],
   ['rows that open', ways.rowsOpen, ALL],
   ['addresses, and loading the page', ways.arriving, BOTH],

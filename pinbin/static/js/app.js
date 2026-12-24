@@ -15,6 +15,7 @@ import { nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
 import { DOES, arrive, count, goInside, inProject, news, pick, saveCount, saveField, typing } from './actions.js';
 import { paint } from './page.js';
+import './gestures.js';
 
 document.addEventListener('keydown', e => { if ((e.key == 'Enter' || e.key == ' ') && e.target.matches?.('g[role=button]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
