@@ -17,7 +17,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 |---|---|
 | `name`, `goal` | `Night light`. The goal is one sentence: what the person gets. |
 | `about` | How they use it, and what it needs: power, solder, other tools. |
-| `board` | `"uno"` |
+| `board` | `"uno"`. A project with `"pb"`, a board for solder, has other fields. See the end of this guide. |
 | `with` | The things, each with its own short name: `{"led": {"part": "ledy", "name": "Yellow LED", "legs": {"plus": "lamp", "minus": "GND"}}}`. `legs` says to which **connection** each leg goes. Two legs with the same connection are joined. The text screen must be called `lcd`. |
 | `with.….stage` | 0, or a later stage. Then the person adds this thing after the first part works. |
 | `with.….job`, `me`, `why` | Only if two things would get the same name, or if a leg has a special reason here. |
@@ -49,6 +49,11 @@ In `help`, `checks`, `t` and `b`, name a place as `{led.plus}`, `{at led.minus}`
 - An edit keeps the layout if it is still right.
 - While the person builds, or after they built it, a change that needs another layout is refused. So is a change of the title of a step that they did. Ask them. Often a second project with its own id is better.
 - After you change the program of a project that is built, tell the person to copy it and send it to the Arduino again.
+
+## A project on a board for solder
+Pinbin can show a project with `"board": "pb"`, but it **cannot plan a new one yet**. You can change its words, such as `goal`, `about`, `wiring`, `help` and `checks`. A change of `with` or of a connection needs another layout, so Pinbin refuses it. Tell the person, and do not look for a way around it.
+
+`solder` is the order of the parts, and `wiring` says what each wire is for. `tests` are beep tests before power, and `stages` say what comes after that. The battery always comes in the last stage. In a text, use `{at slide.1}` for a hole, `{pin KNOB_CLK}` for a pin and `{way c47.plus c47.minus}` for the way from one leg to the other. Never write a hole or a pin yourself.
 
 ## A complete example
 ```json

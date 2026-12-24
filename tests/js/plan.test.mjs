@@ -12,7 +12,7 @@ import { sample, text } from './load.mjs';
 
 const records = sample(); take(records); takeFits();
 const project = id => { const d = records.project.find(p => p.id == id); return { data: d, plan: d.plan, code: d.code }; };
-for (const { id } of records.project) { const p = project(id); PLAN[id] = make(p.data, p.plan, p.code); }
+for (const { id } of records.project.filter(p => p.board == 'uno')) { const p = project(id); PLAN[id] = make(p.data, p.plan, p.code); }
 const TIMER = PLAN.timer, PLANNED = JSON.parse(readFileSync(new URL('./knob_timer.planned.json', import.meta.url), 'utf8')); // A layout that the planner made, with other places than the one in the example
 const NET = { g1: 'GND', g2: 'GND', g3: 'GND', g4: 'GND', g5: 'GND', g6: 'GND', s1: 'SDA', s2: 'SCL', s3: 'KNOB_1', s4: 'KNOB_2', s7: 'BUTTON', s5: 'LIGHT', s6: 'BUZZER', p1: '5V', p3: '5V', p4: '5V' };
 const need = TIMER.need, P = planner(need), built = () => ({ place: structuredClone(TIMER.plan.place), wires: TIMER.wires().map(w => ({ slot: w.id, net: NET[w.id], a: w.a, b: w.b, k: w.k, st: +/g6|s6|p4/.test(w.id) })) });
@@ -50,8 +50,8 @@ test('the saved plan is right', () => {
 const copy = structuredClone, night = project('night'), timer = project('timer'), stops = pr => pr.checks().filter(c => c[0] == 'stop').map(c => c[1]), flat = pr => pr.steps().flatMap(g => g[1]);
 const broken = (p, f) => { const q = { data: copy(p.data), plan: copy(p.plan), code: p.code }; f(q); return make(q.data, q.plan, q.code); };
 test('the general files name no project and hold no place of one', () => {
-  const files = ['node/planner.js', ...readdirSync(new URL('../../pinbin/static/js/engine/', import.meta.url), { recursive: true }).filter(f => f.endsWith('.js') && !f.includes('kadran')).map(f => 'static/js/engine/' + f)]; assert.ok(files.length > 15);
-  for (const f of files) assert.doesNotMatch(text(f), /TIMER|KADRAN\b|PLAN\.\w+|[Kk]nob timer|[Nn]ight light|'timer'|'night'|KNOB_1|SENSOR\b/, f);
+  const files = ['node/planner.js', ...readdirSync(new URL('../../pinbin/static/js/engine/', import.meta.url), { recursive: true }).filter(f => f.endsWith('.js')).map(f => 'static/js/engine/' + f)]; assert.ok(files.length > 15);
+  for (const f of files) assert.doesNotMatch(text(f), /TIMER|[Kk]adran|KADRAN\b|PLAN\.\w+|[Kk]nob timer|[Nn]ight light|'timer'|'night'|KNOB_1|SENSOR\b/, f);
 });
 test('the projects that work have no Stop', () => { for (const p of Object.values(PLAN)) { assert.deepEqual(stops(p), [], p.id); assert.ok(p.checks().some(c => c[1] == 'Plus and minus do not touch')); } });
 test('the numbers for the electricity are right', () => { // Ohm's law, with the values from the makers' sheets

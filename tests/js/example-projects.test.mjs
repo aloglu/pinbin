@@ -1,4 +1,4 @@
-// The two example projects and Kadran: holes, connections, safe order, variants, texts and 3D.
+// The two example projects and a project on a board for solder: holes, connections, safe order, texts and 3D. The rest about solder is in solder-project.test.mjs.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -10,11 +10,11 @@ import { sample, text } from './load.mjs';
 import { clashes } from '../../pinbin/static/js/engine/clearance.js';
 import { COLOURS, DESK, P, PINS, PLAN, WORDS, holders, inkOn, taken, takenSay } from '../../pinbin/static/js/engine/core.js';
 import { ART, RAILS, ROWY, hole } from '../../pinbin/static/js/engine/drawing.js';
-import { KFIT, KH, SOLDERED, KX, KZ, kleg, kpath, kspot, kwires } from '../../pinbin/static/js/engine/kadran.js';
 import { P3 } from '../../pinbin/static/js/engine/models/boards.js';
 import { M3, boot3 } from '../../pinbin/static/js/engine/models/index.js';
 import { EC, LCD, UNO } from '../../pinbin/static/js/engine/parts/boards.js';
 import { glowsOf, withHello, make } from '../../pinbin/static/js/engine/project.js';
+import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
 import { SRC } from '../../pinbin/static/js/engine/sources.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { ST } from '../../pinbin/static/js/state.js';
@@ -24,9 +24,9 @@ const ink = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addCol
 globalThis.Path2D = class {};
 globalThis.document = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => ink, style: {} }) };
 const records = sample(); records.part.find(p => p.id == 'mf').owned = 10; take({ draft: [], ...records }); takeFits(); boot3(T3); ST.v.kadran = 'v2';
-for (const [k, [name]] of Object.entries(SOLDERED.kadran.need.records)) P[k] ||= P[name]; // Some parts of Kadran have another name in the records
-for (const d of records.project) PLAN[d.id] = make(d, d.plan, d.code); // Without projects.js, so nothing is kept between two questions
-const TIMER = PLAN.timer, KADRAN = PLAN.kadran, MADE = Object.values(PLAN).filter(p => p.made), V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
+for (const d of records.project) PLAN[d.id] = d.board == 'uno' ? make(d, d.plan, d.code) : makeSolder(d, d.plan); // Without projects.js, so nothing is kept between two questions
+for (const d of records.project) if (d.trial) DESK.push({ name: d.trial.name, of: d.id, has: Object.entries(d.trial.has) });
+const TIMER = PLAN.timer, KADRAN = PLAN.kadran, MADE = Object.values(PLAN).filter(p => !p.solder), V = ['v2', 'd0'], as = (v, f) => { ST.v.kadran = v; try { return f(); } finally { ST.v.kadran = 'v2'; } };
 const steps = pr => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))), each = f => { for (const p of MADE) f(p, p.id); for (const v of V) as(v, () => f(KADRAN, v)); };
 const union = pairs => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); pairs.forEach(([a, c]) => up[f(a)] = f(c)); return (...k) => assert.equal(new Set(k.map(f)).size, 1, k.join(' ')) || f(k[0]); };
 const strip = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1);
@@ -55,77 +55,36 @@ test('timer: the program works with a pretend knob, button and screen', () => { 
 test('the knob: legs are where the drawing has them, bent by less than half a millimetre', () => { // Alps EC11E drawing: three legs 2.5 mm apart, 7.5 mm from the middle. Two legs 5 mm apart, 7 mm from the middle.
   const near = (a, c, d, m) => assert.ok(Math.abs(a - c) <= d, `${m}: ${a} and ${c}`); near(EC.back, 7.5, .5, 'back'); near(EC.front, 7, .5, 'front'); near(EC.w, 11.7, .01); near(EC.h, 4.5, .01);
   const [x5, yg] = hole('g5'), [x4, yc] = hole('c4'); near(yc - yg, 14.5, 1, 'rows on the breadboard'); near(yc - yg, EC.back + EC.front, .01, 'model'); near(x5 - x4, 2.5, .05, 'legs');
-  near(KZ(KH.encA[1]) - KZ(KH.encSW[1]), EC.back + EC.front, .01, 'Kadran'); near(KX(KH.encB[0]) - KX(KH.encA[0]), 5, .1);
+  const K = k => KADRAN.mm('knob.' + k); near(K('CLK')[1] - K('SW')[1], EC.back + EC.front, .01, 'on a board for solder'); near(K('DT')[0] - K('CLK')[0], 5, .1);
   const m = M3.make('timer'), o = m.it.find(o => o.userData.id == 'ec11'); m.g.updateMatrixWorld(true); for (const k of ['g4', 'g5', 'g6', 'c4', 'c6']) { const [x, z] = hole(k); let hit = 0; o.traverse(q => { if (q.isMesh) { const e = new T3.Box3().setFromObject(q); if (e.min.y < M3.TOP - 1 && x > e.min.x && x < e.max.x && z > e.min.z && z < e.max.z) hit = 1; } }); assert.ok(hit, 'a leg goes into ' + k); }
   // Its body must not cover a hole that a wire still needs
   const [cx, gy] = hole('g5'), cy = gy + EC.back; for (const w of TIMER.wires()) for (const k of [w.a, w.b]) { if (k[1] == '.') continue; const [x, y] = hole(k); assert.ok(Math.abs(x - cx) > EC.w / 2 + 1 || Math.abs(y - cy) > EC.d / 2 + 1, k); }
 });
 test('placing a part: the picture lifts it and shows every hole that the text names', () => each((pr, v) => {
-  const S = steps(pr).filter(s => s.lift), ids = new Set(M3.make(pr.made ? pr.id : 'kadran-' + v).it.map(o => o.userData.id)); assert.ok(S.length >= (pr.made ? 5 : 13));
-  for (const s of S) { s.lift.forEach(i => { assert.ok(ids.has(i), i); assert.ok(s.on.includes(i), i); }); if (pr.made) assert.deepEqual([...s.b.matchAll(/\b([a-j]\d+)\b/g)].map(m => m[1]).sort(), [...s.pts].sort(), s.t); }
-  if (pr == KADRAN) { const P = S.filter(s => s.path); assert.ok(P.length >= 9); for (const s of P) { const { from, to, dc, dr, say } = s.path; assert.deepEqual([from[0] + dc, from[1] + dr], to); assert.ok(s.b.includes(say), s.t); assert.ok(s.pts.some(k => String(KH[k]) == String(to)), s.t); for (const [n, w] of [[dr, dr < 0 ? 'up' : 'down'], [dc, dc < 0 ? 'left' : 'right']]) if (n) assert.match(say, new RegExp(`\\b${Math.abs(n)} holes? ${w}`)); } }
+  const S = steps(pr).filter(s => s.lift), ids = new Set(M3.make(pr.id).it.map(o => o.userData.id)); assert.ok(S.length >= (pr.solder ? 13 : 5));
+  for (const s of S) { s.lift.forEach(i => { assert.ok(ids.has(i), i); assert.ok(s.on.includes(i), i); }); if (!pr.solder) assert.deepEqual([...s.b.matchAll(/\b([a-j]\d+)\b/g)].map(m => m[1]).sort(), [...s.pts].sort(), s.t); }
+  if (pr == KADRAN) { const P = S.filter(s => s.path); assert.ok(P.length >= 9); for (const s of P) { const { from, to, dc, dr, say } = s.path; assert.deepEqual([from[0] + dc, from[1] + dr], to); assert.ok(s.b.includes(say), s.t); assert.ok(s.pts.some(k => String(KADRAN.AT[k]) == String(to)), s.t); for (const [n, w] of [[dr, dr < 0 ? 'up' : 'down'], [dc, dc < 0 ? 'left' : 'right']]) if (n) assert.match(say, new RegExp(`\\b${Math.abs(n)} holes? ${w}`)); } }
 }));
 
-// The connections that the owner’s Kadran V2 guide asks for. Seeed’s XIAO page gives the pin names. The Kadran program (branch knob-and-air, kadran.ino) sets the pins for the turning and the sensor.
-const from = k => kwires().find(w => w.b == k).a;
-const NETS = v => ({
-  ground: ['GND', 'sGND', 'cAdcB', 'r2b', 'cDecN', 'cElN', 'cEnvN', 'eGND', 'encG', 'encSG'], batMinus: ['jstN', 'xM'], batPlus: ['jstP', 'sw2'], switched: ['sw3', 'xP', 'r1a'], half: ['r1b', 'r2a', 'cAdcA', 'D5'],
-  v33: ['3V3', 'VCC', 'cDecP', 'cElP', 'cEnvP', 'eVIN', ...(v == 'd0' ? ['RST'] : [])], sda: ['D10', 'SDA'], scl: ['D8', 'SCL'], cs: ['D3', 'CS'], dc: ['D1', 'DC'], ...(v == 'v2' ? { rst: ['D0', 'RST'] } : {}), clk: [from('encA'), 'encA'], dt: [from('encB'), 'encB'], sw: ['D4', 'encSW'], esda: [from('eSDA'), 'eSDA'], escl: [from('eSCL'), 'eSCL'],
-});
-for (const v of V) test(`kadran ${v}: connections match the guide`, () => {
-  const W = kwires(v), n = union(W.map(w => [w.a, w.b])), N = NETS(v), ids = Object.values(N).map(l => n(...l)); assert.equal(new Set(ids).size, ids.length, 'two groups touch');
-  assert.deepEqual(['encA', 'encB', 'eSCL', 'eSDA'].map(from), ['D7', 'D9', 'D6', 'D2'], 'the pins in the program'); // The XIAO writes on D6 when it starts, so no knob leg goes there
-  const used = new Set(Object.values(N).flat()); for (const w of W) for (const k of [w.a, w.b]) assert.ok(used.has(k), k); assert.equal(W.length, Object.values(N).reduce((a, l) => a + l.length - 1, 0), 'no wire too many'); if (v == 'd0') assert.ok(!used.has('D0')); assert.ok(!used.has('5V'));
-});
-for (const v of V) test(`kadran ${v}: solder points stay free and never get a third wire`, () => {
-  const W = kwires(v), c = {}; W.forEach(w => [w.a, w.b].forEach(k => c[k] = (c[k] || 0) + 1)); for (const k in c) assert.ok(c[k] <= 2, `${k} has ${c[k]}`);
-  assert.match(W.map(w => w.id[0]).join(''), /^g+s+p+$/); const holes = Object.values(KH).map(String); assert.equal(new Set(holes).size, holes.length); for (const [x, y] of Object.values(KH)) assert.ok(x >= 1 && x <= 18 && y >= 1 && y <= 24);
-  W.forEach((w, i) => { const p = kpath(w); for (const [x, z] of p) assert.ok(Math.abs(x) < 25 && Math.abs(z) < 35, w.id); for (const l of W.slice(i + 1)) for (const k of [l.a, l.b]) { if (k == w.a || k == w.b) continue; const x = KX(KH[k][0]), z = KZ(KH[k][1]); assert.ok(Math.min(...p.map(q => Math.hypot(q[0] - x, q[1] - z))) > 1.2, `${w.id} covers ${k}, which ${l.id} still needs`); } });
-});
-test('kadran: the variants differ in one wire', () => {
-  const s = v => kwires(v).map(w => [w.a, w.b].join()), d = (x, y) => s(x).filter(k => !s(y).includes(k)); assert.deepEqual(d('v2', 'd0'), ['D0,RST']); const o = d('d0', 'v2'); assert.equal(o.length, 1); assert.match(o[0], /^\w+,RST$/); assert.equal(kwires('d0').find(w => w.b == 'RST').net, '3V3');
-  for (const x of KADRAN.variants) { const ids = kwires(x.id).map(w => w.id); assert.ok(x.on.every(i => ids.includes(i)), x.id); }
-});
-test('kadran: a capacitor stands next to the part that names it, and its wires go straight there', () => {
-  const D = (a, c) => Math.hypot(KH[a][0] - KH[c][0], KH[a][1] - KH[c][1]), caps = ['cAdcA', 'cEnvP', 'cDecP'], near = (c, l) => Math.min(...l.map(k => D(c, k)));
-  { const x = k => 19 - KH[k][0], w = /next to the resistors, on the (left|right)$/.exec(kleg('cAdcA', 1)[1])[1]; for (const k of ['cAdcA', 'cAdcB']) for (const o of ['cDecP', 'cDecN']) assert.ok(w == 'left' ? x(k) < x(o) : x(k) > x(o)); } assert.ok(near('cAdcA', ['r1a', 'r1b', 'r2a', 'r2b']) < 3);
-  for (const [me, l] of [['cEnvP', ['eVIN', 'eGND']], ['cDecP', ['VCC', 'sGND']]]) for (const c of caps) if (c != me) assert.ok(near(me, l) < near(c, l), `${me} and ${c}`);
-  for (const v of V) { const W = kwires(v).map(w => [w.a, w.b].sort().join()); for (const p of [['VCC', 'cDecP'], ['cDecN', 'sGND'], ['cEnvP', 'eVIN'], ['cEnvN', 'eGND']]) assert.ok(W.includes(p.sort().join()), p.join()); }
-});
-test('kadran: the name of a leg is right from both sides', () => { // Left and right swap when the board lies on its face
-  const x = (k, bk) => bk ? 19 - KH[k][0] : KH[k][0], legs = [['cAdcA', 'cAdcB'], ['cEnvP', 'cEnvN'], ['cDecP', 'cDecN']]; for (const bk of [0, 1]) { for (const [p, q] of legs) for (const [k, o] of [[p, q], [q, p]]) { const w = /^the (left|right|upper|lower) leg/.exec(kleg(k, bk)[1])[1], dx = x(k, bk) - x(o, bk), dy = KH[k][1] - KH[o][1]; assert.equal(w, dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'upper' : 'lower', k); }
-    const r = ['r1a', 'r1b', 'r2a', 'r2b'].sort((p, q) => x(p, bk) - x(q, bk)).map(k => kleg(k, bk)[1]); assert.deepEqual(r, ['the resistor leg at the left end', 'the second resistor leg from the left', 'the second resistor leg from the right', 'the resistor leg at the right end']); }
-});
-test('kadran: the steps for the small parts say the right way for the second leg', () => { let n = 0; for (const f of KFIT) { const m = /It goes (\d) holes? (?:to the )?(up|down|left|right)|The other goes (\d) holes? (?:to the )?(up|down|left|right)/.exec(f.b); if (!m || f.id == 'res') continue; n++; const d = +(m[1] || m[3]), w = m[2] || m[4], [p, q] = f.legs.map(k => KH[k]); assert.deepEqual([q[0] - p[0], q[1] - p[1]], { up: [0, -d], down: [0, d], left: [-d, 0], right: [d, 0] }[w], f.id); } assert.equal(n, 4);
-  const S = steps(KADRAN), t = k => S.find(s => s.t == k).b; assert.doesNotMatch(t('Air sensor'), /next to the sensor/, 'a part is not placed by its own place'); for (const s of S.filter(s => /^Solder the parts/.test(s.g))) assert.doesNotMatch(s.b, /capacitor next to/, s.t); });
-test('kadran: a mistake in the wires gives Stop', () => { const was = KADRAN.wires, top = f => { KADRAN.wires = () => f(was.call(KADRAN)); try { return KADRAN.checks(); } finally { KADRAN.wires = was; } }; assert.notEqual(KADRAN.checks()[0][0], 'stop'); assert.ok(KADRAN.checks().some(c => c[0] == 'none' && /covers a point/.test(c[1])));
-  const c = top(W => W.map(w => w.id == 's_SDA' ? { ...w, path: [w.path[0], [KX(KH.D9[0]), KZ(KH.D9[1])], w.path.at(-1)] } : w)); assert.equal(c[0][0], 'stop'); assert.match(c[0][2], /Screen, SDA.*lies over/); assert.ok(!c.some(x => /^No wire covers|do not touch/.test(x[1]))); assert.equal(top(W => W.filter(w => w.id != 'p_VCC'))[0][0], 'stop'); });
-test('kadran: the words for a hole lead to that hole', () => { // Follow the count from a corner or part, as a person does
-  const N = { first: 0, second: 1, third: 2, fourth: 3 }; let n = 0;
-  for (const bk of [0, 1]) for (const k in KH) { const s = kspot(k, bk, []), m = /^the (?:hole )?(?:(\d+) holes? (up|down))?(?: and )?(?:(\d+) holes? (left|right))? ?(?:from the )?(top|bottom) (left|right) corner hole$/.exec(s); assert.ok(m, s); const x = (m[6] == 'left' ? 1 : 18) + (m[3] ? +m[3] * (m[4] == 'left' ? -1 : 1) : 0), y = (m[5] == 'top' ? 1 : 24) + (m[1] ? +m[1] * (m[2] == 'up' ? -1 : 1) : 0); assert.deepEqual([bk ? 19 - x : x, y], KH[k], s); n++; }
-  const S = kspot('D9', 1, ['sockL']), m = /^the (\w+) hole from the (left|right) in the lower XIAO socket$/.exec(S); assert.ok(m, S); assert.equal(m[2] == 'left' ? 1 + N[m[1]] : 7 - N[m[1]], 19 - KH.D9[0]); assert.equal(n, 2 * Object.keys(KH).length);
-});
 test('steps: safe order, unique names, nothing forgotten', () => each((pr, v) => {
   const S = steps(pr), first = f => S.findIndex(f), last = f => S.findLastIndex(f), id = c => s => s.wire?.[0] == c, W = pr.wires(); assert.equal(new Set(S.map(s => s.t)).size, S.length, v);
-  for (const w of W) assert.equal(S.filter(s => s.on.includes(w.id) && s.wire).length, 1, v + w.id); const base = pr.made ? s => S.indexOf(s) < first(s => /^Plug in/.test(s.t)) : () => true;
+  for (const w of W) assert.equal(S.filter(s => s.on.includes(w.id) && s.wire).length, 1, v + w.id); const base = !pr.solder ? s => S.indexOf(s) < first(s => /^Plug in/.test(s.t)) : () => true;
   const G = S.filter(base), at = (f, l) => l ? G.findLastIndex(f) : G.findIndex(f); assert.ok(at(id('g'), 1) < at(id('s')) && at(id('s'), 1) < at(id('p')), v); assert.match(S[0].t, /^(Unplug|Keep the battery and USB away)/);
   const usb = first(s => /^(Plug in the USB|Connect the USB)/.test(s.t)); assert.ok(usb > at(id('p'), 1)); assert.ok(S.slice(at(id('p'), 1), usb).some(s => s.res?.some(x => x[0] == 'Keeps beeping' && x[1] == 'stop')), 'a beep test comes before power');
   if (pr == KADRAN) { const bat = first(s => s.t == 'Plug in the battery'); assert.ok(last(s => s.wire) < bat && usb < bat && first(s => s.t == 'Measure the battery plug') < bat && first(s => s.t == 'Tape under the battery') < bat); assert.match(S[bat].b, /switch is OFF.*USB is out/); assert.ok(S.slice(usb, bat).some(s => /^Unplug USB/.test(s.t))); }
   else if (pr.data.stages.length > 1) { const off = S.findIndex((s, i) => i > usb && /^Unplug/.test(s.t)); assert.ok(off < S.findLastIndex(id('g')) && S.slice(off).findIndex(id('g')) < S.slice(off).findIndex(id('s')) && S.slice(off).findIndex(id('s')) < S.slice(off).findIndex(id('p'))); assert.ok(S.slice(off).findIndex(id('p')) < S.slice(off).findIndex(s => /^Beep test/.test(s.t)) && S.slice(off).findIndex(s => /^Beep test/.test(s.t)) < S.slice(off).findIndex(s => /^(Plug in|Connect the USB)/.test(s.t))); }
 }));
-test('kadran: the new program goes in before the USB test, and the knob and the sensor get a test before the battery', () => { for (const v of V) as(v, () => { const T = steps(KADRAN).map(s => s.t), at = t => { const i = T.indexOf(t); assert.ok(i >= 0, t); return i; }, order = ['Put the new program on the XIAO', 'Solder the plug to the XIAO', 'Connect the USB cable', 'Try the knob', 'Try the air sensor', 'Unplug USB and take the screen out', 'Plug in the battery'].map(at); assert.deepEqual(order, [...order].sort((a, c) => a - c)); }); });
-test('the D0 variant tells the person to change the program before power', () => as('d0', () => { const S = steps(KADRAN), i = S.findIndex(s => /lcd\(D3,D1,-1\)/.test(s.b)); assert.ok(i > 0 && i < S.findIndex(s => /^Connect the USB/.test(s.t))); assert.ok(!as('v2', () => steps(KADRAN)).some(s => /-1\)/.test(s.b))); }));
 test('records, links and sources exist', () => each((pr, v) => {
-  const ids = new Set(M3.make(pr.made ? pr.id : 'kadran-' + v).it.map(o => o.userData.id)), word = t => { for (const w of String(t).matchAll(/\[\[([^\]|]+)/g)) assert.ok(WORDS[w[1][0].toUpperCase() + w[1].slice(1)], w[1]); };
-  for (const [k] of pr.needs) { assert.ok(P[k], k); assert.ok(ART[k], 'flat drawing of ' + k); assert.ok(M3.make(k), '3D of ' + k); word(P[k].what + P[k].care + (P[k].facts || []).map(f => f[2]).join() + (PINS[k] || []).map(p => p.say).join()); }
+  const ids = new Set(M3.make(pr.id).it.map(o => o.userData.id)), word = t => { for (const w of String(t).matchAll(/\[\[([^\]|]+)/g)) assert.ok(WORDS[w[1][0].toUpperCase() + w[1].slice(1)], w[1]); };
+  for (const [k] of pr.needs) { assert.ok(P[k], k); if (k == pr.data.wire) continue; assert.ok(ART[k], 'flat drawing of ' + k); assert.ok(M3.make(k), '3D of ' + k); word(P[k].what + P[k].care + (P[k].facts || []).map(f => f[2]).join() + (PINS[k] || []).map(p => p.say).join()); }
   for (const s of steps(pr)) { word(s.b); assert.doesNotMatch(s.b, /\$[abx]|undefined|NaN/, s.t); s.on.forEach(i => assert.ok(ids.has(i), `${v} ${s.t} ${i}`)); (s.pts || []).forEach(k => assert.ok(P3[pr.id](k).every(Number.isFinite), k)); }
   for (const c of [...pr.checks().map(c => [c[2], c[3], c[4], c[0]]), ...pr.help().map(h => [h[1], h[2]])]) { word(c[0]); (c[1] || []).forEach(i => assert.ok(ids.has(i), v + ' ' + i)); (c[2] || '').split(' ').filter(Boolean).forEach(s => assert.ok(SRC[s], s)); if (c[3]) assert.match(c[3], /^(stop|check|none)$/); }
   for (const l of Object.values(pr.obj)) l.forEach(i => assert.ok(ids.has(i) || i == 'lcdon', i)); const txt = JSON.stringify([steps(pr), pr.checks(), pr.help()]); assert.doesNotMatch(txt, /\b(is|are) (now )?(safe|ready)\b/i);
 }));
 test('3D: every wire ends on its contact', () => each((pr, v) => {
-  const m = M3.make(pr.made ? pr.id : 'kadran-' + v); m.g.updateMatrixWorld(true);
+  const m = M3.make(pr.id); m.g.updateMatrixWorld(true);
   for (const w of pr.wires()) { const o = m.it.find(o => o.userData.id == w.id), x = new T3.Box3().setFromObject(o).expandByScalar(.8); for (const k of [w.a, w.b]) { const [px, , pz] = P3[pr.id](k); assert.ok(x.containsPoint(new T3.Vector3(px, (x.min.y + x.max.y) / 2, pz)), `${v} ${w.id} ${k}`); } if (o.userData.gap !== undefined) assert.ok(o.userData.gap > .98, `${w.id} runs through another wire: ${o.userData.gap}`); }
-  if (pr == KADRAN) for (const f of KFIT) { const x = new T3.Box3(); f.on.forEach(i => x.expandByObject(m.it.find(o => o.userData.id == i))); x.expandByScalar(.6); for (const k of f.legs) assert.ok(x.containsPoint(new T3.Vector3(KX(KH[k][0]), 0, KZ(KH[k][1]))), f.id + ' ' + k); }
+  if (pr.solder) for (const k in pr.AT) { const [id] = k.split('.'), x = new T3.Box3().setFromObject(m.it.find(o => o.userData.id == id)).expandByScalar(.6), [px, pz] = pr.mm(k), y = pr.cast[id].f.seat ? (x.min.y + x.max.y) / 2 : 0; assert.ok(x.containsPoint(new T3.Vector3(px, y, pz)), k + ' has its part'); }
 }));
 test('resistor bands match the value', () => { for (const [id, ohm] of [['r220', 220], ['r1000', 1000], ['r10000', 10000], ['r220000', 220000]]) { const c = P[id].m3[1]; assert.equal((c[0] * 100 + c[1] * 10 + c[2]) * 10 ** c[3], ohm); } });
 const texts = () => { const l = [], add = (id, t) => t && l.push([id, String(t).replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, '$1')]); each((pr, v) => { add(v, pr.goal); add(v, pr.saved); steps(pr).forEach(s => { add(v + ' ' + s.t, s.t + '.'); add(v + ' ' + s.t, s.b); (s.res || []).forEach(x => add(v + ' ' + s.t + ' ' + x[0], x[2])); }); pr.wires().forEach(w => add(w.id, w.why)); pr.checks().forEach(c => { add(c[1], c[1] + '.'); add(c[1], c[2]); }); pr.help().forEach(h => add(h[0], h[1])); (pr.variants || []).forEach(x => add(x.id, x.say)); });
@@ -163,7 +122,7 @@ const own = (plan, o, f) => { ST.wire = { [plan]: o }; try { return f(); } final
 test('a wire takes the colour that the person chose, in the list, the steps, the help and the model', () => {
   own('timer', { s7: 'Brown' }, () => { const w = TIMER.wires().find(w => w.id == 's7'); assert.equal(w.c, COLOURS.Brown); assert.equal(w.plan, COLOURS.Green); assert.equal(steps(TIMER).find(s => s.wire == 's7').c, COLOURS.Brown); assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the brown wire out of A0/); });
   assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the green wire out of A0/);
-  own('kadran', { g_sGND: 'Orange', [KADRAN.wires().find(w => w.bare).id]: 'Red' }, () => { const W = KADRAN.wires(); assert.equal(W.find(w => w.id == 'g_sGND').c, COLOURS.Orange); assert.notEqual(W.find(w => w.bare).c, COLOURS.Red, 'a bare leg has no colour'); });
+  own('kadran', { 'g-screen.GND': 'Orange', [KADRAN.wires().find(w => w.bare).id]: 'Red' }, () => { const W = KADRAN.wires(); assert.equal(W.find(w => w.id == 'g-screen.GND').c, COLOURS.Orange); assert.notEqual(W.find(w => w.bare).c, COLOURS.Red, 'a bare leg has no colour'); });
   own('timer', { s7: 'no such colour' }, () => assert.equal(TIMER.wires().find(w => w.id == 's7').c, COLOURS.Green));
 });
 test('a red ground wire or a black power wire is a warning, never a Stop', () => {

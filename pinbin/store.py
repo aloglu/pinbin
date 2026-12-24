@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from .kinds import SOLDERED, Invalid, check
+from .kinds import Invalid, check
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS changes (
@@ -131,8 +131,6 @@ class Store:
             base, free = readable(name) or id, None
             for n in itertools.count(1):
                 path = base if n == 1 else f"{base}-{n}"
-                if kind == "project" and path in SOLDERED:
-                    continue
                 owner = has.get((kind, path))
                 if owner == id:
                     break
@@ -371,7 +369,7 @@ class Store:
     def _linked(self, kind, data):
         if kind == "buy" and self._head(data["part"])["kind"] != "part":
             raise Invalid(f"{data['part']} is not a part")
-        if kind == "build" and data["project"] not in SOLDERED and self._head(data["project"])["kind"] != "project":
+        if kind == "build" and self._head(data["project"])["kind"] != "project":
             raise Invalid(f"{data['project']} is not a project")
         if kind == "project":
             for p in {o.get("part") for o in data["with"].values() if isinstance(o, dict)} if isinstance(data["with"], dict) else ():
@@ -402,7 +400,7 @@ class Store:
             uses = [x["id"] for x in self.all()["buy"] if x["part"] == id]
             if uses:
                 raise Conflict(f"It is on the To Buy list. Remove {', '.join(uses)} first.")
-            uses = [x["name"] for x in self.all()["project"] if any(o["part"] == id for o in x["with"].values())]
+            uses = [x["name"] for x in self.all()["project"] if id in (x["board"], x.get("wire")) or any(o["part"] == id for o in x["with"].values())]
             if uses:
                 raise Conflict(f"{', '.join(uses)} uses it")
         if r["kind"] == "project" and any(b["project"] == id and b["state"] != "apart" for b in self.all()["build"]):

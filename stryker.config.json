@@ -5,9 +5,12 @@
   "commandRunner": { "command": "npm run test:js" },
   "mutate": [
     "pinbin/node/planner.js",
+    "pinbin/node/solder-data.js",
+    "pinbin/node/solder-planner.js",
     "pinbin/static/js/engine/clearance.js",
     "pinbin/static/js/engine/fit.js",
     "pinbin/static/js/engine/project.js",
+    "pinbin/static/js/engine/solder-project.js",
     "pinbin/static/js/engine/solder.js"
   ],
   "coverageAnalysis": "off",

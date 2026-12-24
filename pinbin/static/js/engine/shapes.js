@@ -2,7 +2,7 @@
 // say: how a sentence names it, when the name in the list does not fit there.
 // m3 is the model: ['own'] has its own function, and ['res', bands] is a resistor with these colours.
 // m3d says how exact the model is. two: it opens on both sides. face: the side that shows the most. undrawn: a side without details, because there is no photo of it yet.
-export const PHOTO3 = ["From your photos", "Your photos gave the shape, the colours and the place of each part. A maker’s sheet gave the outside size. The heights are estimates, because the photos look straight down."], SHAPE3 = ["Typical shape", "A typical shape, not a measurement of your copy."], GUIDE3 = ["From your guide", "The size and the place come from your Kadran guide. Pinbin has not measured your copy."];
+export const PHOTO3 = ["From your photos", "Your photos gave the shape, the colours and the place of each part. A maker’s sheet gave the outside size. The heights are estimates, because the photos look straight down."], SHAPE3 = ["Typical shape", "A typical shape, not a measurement of your copy."], GUIDE3 = ["From a guide", "The size comes from a guide for building with this part. Pinbin has not measured your copy."];
 export const SIZE3 = ["From its size", "Its name gives the outside size. The rest is a typical shape, not a measurement of your copy."], SHEET3 = ["From a maker’s sheet", "A maker’s sheet gave the size. Nobody has measured your copy."];
 const MINI3 = ["From a maker’s sheet", "The sheet of a board with 170 holes gave the size. The holes and the groove follow the shop photo."];
 const CAP3 = ["From your photos", "Your photos gave the shape and the colours. The shop gave the width and the height, and they agree with the photos."], BOARD3 = ["From the shop photo", "The size is in its name. The number of holes was counted on the shop photo that you confirmed."], SHEETPHOTO3 = ["From a maker’s sheet", "A maker’s sheet of the same type gave the sizes. The rest follows the photo that you confirmed."];
@@ -32,16 +32,13 @@ export const SHAPES = {
   aht: { m3: ['own'], m3d: GUIDE3, face: 'right', undrawn: 'left' },
   r220000: { m3: ['res', [2, 2, 0, 3, 1]], m3d: SHAPE3 },
   c104: { m3: ['own'], m3d: GUIDE3, face: 'left' },
-  c47: { m3: ['ely', '47 µF 25 V', 5, 7], m3d: ['From your guide', 'Your Kadran guide gives the size of 5 × 7 mm. The rest is a typical shape.'] },
+  c47: { m3: ['ely', '47 µF 25 V', 5, 7], m3d: ['From a guide', 'A guide for building with this part gives the size of 5 × 7 mm. The rest is a typical shape.'] },
   lipo: { m3: ['own'], m3d: PHOTO3 },
   slide: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape. A maker’s page of the same type gave the size.'] },
   jst: { m3: ['own'], m3d: SHEET3 },
-  sock7: { m3: ['own'], m3d: GUIDE3 },
   pb: { m3: ['own'], m3d: GUIDE3 },
-  thin: { m3: ['own'], m3d: SHAPE3 },
   spacer: { m3: ['own'], m3d: GUIDE3 },
   tape: { m3: ['own'], m3d: ['From the shop photo', 'The photo gave the shape and the colours. The width of 20 mm is in its name. The ring has the usual size of 76 mm.'] },
-  post: { m3: ['own'], m3d: GUIDE3 },
   // ---- Parts in parts/pico2.js and parts/modules.js
   pico2: { say: 'Pico 2', m3: ['own'], m3d: ['From your photos', 'The maker’s drawing gave the size of the board and the place of each hole. Two photos gave everything else. The heights of the small parts are estimates.'] },
   seg4: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape, the words on its side and the lines on its back. The maker’s sheet of the 5461AS gave the sizes and the job of each leg.'] },

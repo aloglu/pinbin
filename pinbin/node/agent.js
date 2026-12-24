@@ -4,21 +4,13 @@ import { P, PLAN, RESULT, cap0, colourOf, needsOf, slug, takenSay } from '../sta
 import { plain } from '../static/js/text.js';
 import { LCD } from '../static/js/engine/parts/boards.js';
 import { FIT, KNOWS, fitOf, takeFits } from '../static/js/engine/fit.js';
-import { make, needOf, withHello } from '../static/js/engine/project.js';
-import { NOW, buildOf, drafts, isDone, projects, stateOf, syncBuilds } from '../static/js/projects.js';
+import { needOf, withHello } from '../static/js/engine/project.js';
+import { isBoard } from '../static/js/engine/solder-fit.js';
+import { NOW, buildOf, drafts, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
+import { ST } from '../static/js/state.js';
+import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
 import { planner } from './planner.js';
-
-const KEY = /^[a-z][a-z0-9]{0,11}$/, NET = /^[A-Za-z_]\w{0,23}$/;
-export const LEG = /^\w{1,10}$/;
-const isO = v => !!v && typeof v == 'object' && !Array.isArray(v), isT = (v, n = 330) => typeof v == 'string' && !!v.trim() && v.length <= n, isN = (v, a, b) => typeof v == 'number' && v >= a && v <= b;
-
-function asker(where) { // Collects messages. ask(true or false, message)
-  const bad = [], ask = (ok, say) => { if (!ok) bad.push(`${where}: ${say}`); return !!ok; };
-  ask.bad = bad;
-  ask.only = (o, l, at = '') => { for (const k in o) ask(l.includes(k), `${at}${k} is not a field. Use: ${l.join(', ')}`); };
-  ask.results = (l, at) => ask(l === undefined || Array.isArray(l) && l.length && l.length <= 5 && l.every(r => Array.isArray(r) && r.length == 3 && isT(r[0], 30) && ['', 'ok', 'stop'].includes(r[1]) && isT(r[2], 90)), `${at}res must be a list such as [["Keeps beeping", "ok", "It works."]]. The second word is "ok", "stop" or "". The first text has at most 30 characters, and the last one 90`);
-  return ask;
-}
+import { wrongSolder } from './solder-data.js';
 
 const FIT_FIELDS = ['like', 'ohm', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'volts', 'io', 'gives', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open'];
 export function wrongFit(id, own) { // The field fit of a part record
@@ -60,7 +52,7 @@ export function wrongFit(id, own) { // The field fit of a part record
 const RESERVED = ['uno', 'bread', 'usb', 'lcdon', 'me', 'flat', 'side', 'pin', 'at', 'colour'];
 export function wrongData(d) { // The data of a project, before the planner sees it
   const ask = asker(d.name || d.id), t = d.with;
-  ask(d.board == 'uno', 'Pinbin can plan only for the Arduino Uno (board: "uno") on one half-size breadboard. Other boards, solder and batteries are not possible yet');
+  ask(d.board == 'uno', 'Pinbin can plan only for the Arduino Uno (board: "uno") on one half-size breadboard. Other boards and batteries are not possible yet');
   if (!ask(Object.keys(t).length > 0 && Object.keys(t).length <= 20, 'with must hold 1 to 20 things')) return ask.bad;
   ask(Array.isArray(d.stages) && d.stages.length && d.stages.length <= 4 && d.stages.every(isO), 'stages must be a list with 1 to 4 stages'); if (ask.bad.length) return ask.bad;
   for (const [id, o] of Object.entries(t)) {
@@ -86,7 +78,7 @@ export function wrongData(d) { // The data of a project, before the planner sees
   });
   ask(d.help === undefined || Array.isArray(d.help) && d.help.every(h => Array.isArray(h) && isT(h[0], 70) && isT(h[1], 420) && Array.isArray(h[2]) && h[2].every(x => known.includes(x) || nets.has(x))), 'help must be a list of [problem, what to do, [things and connections to look at]]');
   ask(d.checks === undefined || Array.isArray(d.checks) && d.checks.every(c => Array.isArray(c) && ['check', 'stop', 'none'].includes(c[0]) && isT(c[1], 60) && isT(c[2]) && Array.isArray(c[3]) && c[3].every(x => known.includes(x)) && c.length == 4), 'checks must be a list of ["check", title, text, [things]]');
-  ask(/void\s+setup\s*\(/.test(d.code) && /void\s+loop\s*\(/.test(d.code), 'code must be a whole Arduino program with setup and loop');
+  if (!ask(typeof d.code == 'string' && /void\s+setup\s*\(/.test(d.code) && /void\s+loop\s*\(/.test(d.code), 'code must be a whole Arduino program with setup and loop')) return ask.bad;
   // Pinbin chooses the pins and writes their numbers into the program. A number anywhere else would then be wrong.
   const bare = /\b(?:pinMode|digitalWrite|digitalRead|analogWrite|analogRead|attachInterrupt|tone|noTone|pulseIn|shiftOut|attach)\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)?A?\d+\b/.exec(d.code), define = [...nets].find(n => NET.test(n) && new RegExp(`#define\\s+${n}\\b`).test(d.code));
   ask(!bare, `the program uses a pin number in “${bare?.[0]}”. Use the name of the connection, and give it its number once: const byte LIGHT = 9;`);
@@ -116,17 +108,30 @@ export function layoutOf(d, start, stay) { // The old layout if it is still righ
 }
 const HUB_NET = n => !!n.hub;
 
+// A board for solder keeps its layout. Pinbin can check one, but it cannot plan a new one yet
+function solderLayout(d) {
+  if (!d.plan) return { wrong: [`${d.name}: Pinbin cannot plan a new board for solder yet. Use board: "uno" and a breadboard`] };
+  const l = planOf(d, d.plan).wrong();
+  return l.length ? { wrong: [`${d.name}: this change needs another layout, and Pinbin cannot plan a board for solder yet. ${l.slice(0, 6).join('. ')}`] } : { plan: d.plan, kept: true };
+}
+const stepsOf = pr => pr.steps().flatMap(g => g[1]);
+function eachVariant(pr, f) { // Everything of a project, once for each variant
+  const was = ST.v[pr.id], out = (pr.variants || [{}]).map(v => { ST.v[pr.id] = v.id; return f(); });
+  if (was === undefined) delete ST.v[pr.id]; else ST.v[pr.id] = was;
+  return out;
+}
+
 export function checkOne(before, d, stay) {
-  const fits = Object.values(P).filter(p => p.fit && Object.values(d.with).some(o => o.part == p.id)).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : wrongData(d);
+  const solder = isBoard(d.board), fits = Object.values(P).filter(p => p.fit && Object.values(d.with).some(o => o.part == p.id)).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : solder ? wrongSolder(d) : wrongData(d);
   if (wrong.length) return { wrong };
   try {
-    const L = layoutOf(d, d.plan, stay); if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. Use fewer or smaller parts, or change the connections.`] };
-    const pr = make(d, L.plan, d.code), steps = pr.steps().flatMap(g => g[1]), names = steps.map(s => slug(s.t)), twice = names.filter((n, i) => names.indexOf(n) < i), stop = pr.checks().filter(c => c[0] == 'stop');
-    pr.help();
-    if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${twice.join(', ')}. Give the things different names.`] };
-    if (stop.length) return { wrong: stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(' Do not build this. Tell your agent.', '')}`) };
-    let old = []; try { const q = before && make(before, before.plan, before.code); old = q ? q.steps().flatMap(g => g[1]).map(s => slug(s.t)) : []; } catch { /* The old one had no steps */ }
-    return { steps: names, old, check: pr.checks().filter(c => c[0] == 'check').map(c => c[1]), ...L.kept ? {} : { plan: L.plan } };
+    const L = solder ? solderLayout(d) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. Use fewer or smaller parts, or change the connections.`] };
+    const pr = planOf(d, L.plan), all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
+    const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
+    if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
+    if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(' Do not build this. Tell your agent.', '')}`)) };
+    let old = []; try { const q = before && planOf(before, before.plan); old = q ? titles(eachVariant(q, () => stepsOf(q).map(s => slug(s.t))).flat()) : []; } catch { /* The old one had no steps */ }
+    return { steps: titles(all.flatMap(v => v.steps)), old, check: titles(checks.filter(c => c[0] == 'check').map(c => c[1])), ...L.kept ? {} : { plan: L.plan } };
   } catch (e) { return { wrong: [`${d.name}: ${e.message}`] }; }
 }
 export function checkAll(before, after, ids, fits, stay) {

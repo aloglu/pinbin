@@ -300,18 +300,18 @@ PROJECT = {"do": "create", "kind": "project", "id": "night", "data": NIGHT}
 
 def test_a_project_holds_on_to_its_parts(s):
     do(s, LAMP)
-    for bad in ({**NIGHT, "with": {"led": {"part": "none"}}}, {k: v for k, v in NIGHT.items() if k != "code"}, {**NIGHT, "with": {}}, {**NIGHT, "with": ["lamp"]},
+    for bad in ({**NIGHT, "with": {"led": {"part": "none"}}}, {k: v for k, v in NIGHT.items() if k != "stages"}, {**NIGHT, "with": {}}, {**NIGHT, "with": ["lamp"]},
                 {**NIGHT, "with": {"led": {}}}, {**NIGHT, "nets": "x"}, {**NIGHT, "nets": {"a": [[[[[[[[[1]]]]]]]]]}}, {**NIGHT, "help": ["x" * 13000]}, {**NIGHT, "nets": {"__proto__": 1}}):
         with pytest.raises((Invalid, Missing)):
             do(s, {**PROJECT, "data": bad})
     do(s, PROJECT)
     with pytest.raises(Conflict, match="Night light uses it"):
         do(s, {"do": "remove", "id": "lamp", "rev": 1})
-    with pytest.raises(Missing):  # A build needs a project, and Kadran is one in Pinbin's own files
+    with pytest.raises(Missing):  # A build needs a project
         do(s, {**BUILD, "data": {"project": "other", "state": "building"}})
     with pytest.raises(Invalid, match="not a project"):
         do(s, {**BUILD, "data": {"project": "lamp", "state": "building"}})
-    do(s, BUILD, {**BUILD, "id": "build-kadran-1", "data": {"project": "kadran", "state": "building"}})
+    do(s, BUILD)
     with pytest.raises(Conflict, match="took it apart"):
         do(s, {"do": "remove", "id": "night", "rev": 1})
     do(s, edit("build-night-1", 1, state="apart"), {"do": "remove", "id": "night", "rev": 1}, {"do": "remove", "id": "lamp", "rev": 1})

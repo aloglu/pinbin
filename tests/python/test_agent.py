@@ -165,7 +165,7 @@ def test_a_new_project_with_a_new_part(web):
     # One undo takes back all of it, also the layout that Pinbin added
     last = json.loads(good(web, "history", limit=1))
     assert not change(web, {"do": "undo", "change": last["id"]})[1]
-    assert [p["id"] for p in web.get("/api/workshop").json()["project"]] == ["night", "timer"]
+    assert [p["id"] for p in web.get("/api/workshop").json()["project"]] == ["night", "timer", "kadran"]
 
 
 def test_the_picture_always_matches_the_desk(web):
@@ -209,8 +209,25 @@ def test_a_part_that_a_project_uses(web):
     assert bad and "legs must be a list" in text
     text, bad = change(web, {"do": "edit", "id": "ledy", "rev": 1, "set": {"place": "Drawer 3"}})
     assert not bad and "layout" not in text
-    text, bad = change(web, {"do": "create", "kind": "project", "id": "kadran", "data": NIGHT})
-    assert bad and "own files" in text
+
+
+def test_a_project_on_a_board_for_solder(web):
+    """Its words can change. Its layout stays, because Pinbin cannot plan another one yet."""
+    r = now(web, "project", "kadran")
+    text, bad = change(web, {"do": "edit", "id": "kadran", "rev": 1, "set": {"goal": "A clock for the desk."}})
+    assert not bad and "kadran" in text and now(web, "project", "kadran") == {**r, "rev": 2, "goal": "A clock for the desk."}
+    parts = copy.deepcopy(r["with"])
+    parts["xiao"]["legs"]["D7"], parts["xiao"]["legs"]["D9"] = "KNOB_DT", "KNOB_CLK"
+    text, bad = change(web, {"do": "edit", "id": "kadran", "rev": 2, "set": {"with": parts}})
+    assert bad and "cannot plan a board for solder yet" in text and now(web, "project", "kadran")["rev"] == 2
+    data = {k: v for k, v in r.items() if k not in ("id", "rev", "path", "plan")}
+    text, bad = change(web, {"do": "create", "kind": "project", "id": "clock", "data": {**data, "name": "Clock"}})
+    assert bad and "cannot plan a new board for solder yet" in text
+    for id in ("pb", "wire-30", "slide"):  # The board, the wire, and a part of it
+        text, bad = change(web, {"do": "remove", "id": id, "rev": 1})
+        assert bad and "Kadran uses it" in text, id
+    text, bad = change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"code": ""}})
+    assert bad and "setup and loop" in text
 
 
 def test_the_page_uses_the_same_rules(web):

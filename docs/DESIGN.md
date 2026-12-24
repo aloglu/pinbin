@@ -39,6 +39,7 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - **The import** read the old data once, and it is gone. The owner's records and the rewritten texts are outside the repository, in `~/.local/share/pinbin-next/`.
 - **On a phone, a message lies on the picture.** At the bottom it covered the field that comes next. The browser test found this.
 - **It replaced the old Pinbin at the same address.** The owner left that choice to the agent. One set of records cannot drift apart, and the owner has nothing to set up. Until the later stages, the old projects, glossary, bench, guest links and MCP are not available.
+- **Live since 24 December 2026** as `pinbin:data`: Bench, second round, the plain structure of the files, the backup file and Kadran as data. To go back, use `compose.once.yaml`. The older version has Kadran in its own files and also finds the new record of it, so remove that record first.
 - **Deployment:** on the server, `~/apps/pinbin/compose.yaml` runs an image that is built there: `docker build -t pinbin:<name> .`, then `docker compose up -d`. The images `pinbin:stage1` and `pinbin:stage2` stay for going back. The records are in `data/`, with daily copies in `data/backups/`. **To go back:** `docker compose -f compose.old.yaml up -d` starts the old image with the old data in `pinbin-data/`. Changes made in the new Pinbin do not go back with it.
 - **To run it:** `PINBIN_OPEN=1 PINBIN_DATA=<folder> python -m uvicorn pinbin.server:create_app --factory`. For a fictional workshop, first run `python -m tests.sample <folder> projects draft`. `tests/run_all.sh` runs all tests.
 
@@ -56,7 +57,7 @@ This file holds the current direction, the look, the rules and the decisions. Th
 
 - **Five tools, one of them writes.** `guide`, `look`, `read`, `change` and `history`, in [mcp.py](../pinbin/mcp.py). `change` calls the same function as the page, so an agent’s change stands in the same history and can be undone. The history says “Your agent”. The old Pinbin had about 60 tools.
 - **Try first.** With `try`, nothing is saved, and the agent reads the steps, wires, pins and checks as the person would. A change after its try needs no second search.
-- **A project is a record now.** Night light and Knob timer became records with their layouts. Kadran stays in a file, because its steps still need code. An agent can read it, but not change it.
+- **A project is a record now.** Night light and Knob timer became records with their layouts. Kadran followed on 24 December: [how a project for solder is made](#solder-project).
 - **The server runs the page’s own code in Node** ([worker.js](../pinbin/node/worker.js), [agent.js](../pinbin/node/agent.js)). So the agent, the page and the checks cannot disagree. Only Pinbin writes a layout. A search takes about 3 to 20 seconds.
 - **Pinbin refuses, with the reason in words:** missing or wrong data, a layout with a mistake, and every **Stop**. A project that lies on the desk keeps its layout and its done steps, so that the picture matches the desk. These rules are in [work.py](../pinbin/work.py).
 - **A part record can say how the part fits:** the field `fit` has its legs, size, power and limits, from the maker’s page. Then any project can use it. Pinbin draws it as a grey block until it has a model. A part that says “details not checked” gives a **Check first** in each project that uses it.
@@ -254,7 +255,7 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 **Kadran's program knows the knob and the air sensor.** It is on the local branch `knob-and-air` of the owner's electronics repository (commit `454e56d`, not pushed). A turn changes the face or moves through SETUP. A press works like the old button. A new face, Air, shows the time, temperature, humidity and pressure. Without the new parts, the clock works as before. It compiles for the XIAO with both screen lines, and its tests pass. Nobody has tried it on a real board. Two things to remember:
 
 - The screen program normally takes pin D9. The sketch now starts the bus without it. Do not remove that line.
-- The pins of the knob and the sensor are now fixed in `kadran-board.js`. A new plan must keep them, or the program must change too.
+- The pins of the knob and the sensor are fixed in the data of the project. A new plan must keep them, or the program must change too.
 
 **The board stays 5 × 7 cm.** The owner asked for 4 × 6 cm and then followed the advice against it. On 4 × 6, the battery lies against the solder side, the XIAO is soldered in, and there is no room for a mistake. A small version can come after the 5 × 7 works. It needs a hard plastic sheet over the solder and posts of about 12 mm.
 
@@ -289,15 +290,25 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 <a id="solder-planner"></a>
 **The solder board has its own planner (approved and built on 23 December 2026, not in the app).** The owner said to start with Kadran's solder board. Before that, the drawings of the board and the parts were compared with the owner's photos. They match.
 
-- **How it works.** [solder.js](../pinbin/static/js/engine/solder.js) knows no project. A [data file](../pinbin/static/js/engine/kadran-board.js) says which points there are, what connects to what, which parts may move and which pins may swap. `node solder.mjs kadran [seed] [steps] [milliseconds] [file]` wrote the plan in the same file (the script is in commit `63421cb`). It tries many layouts with straight lines first. Then it gives each wire a real way with bends.
+- **How it works.** [solder-planner.js](../pinbin/node/solder-planner.js) knows no project. The input says which points there are, what connects to what, which parts may move and which pins may swap. The input for Kadran and the script that ran the planner are in commit `63421cb`. It tries many layouts with straight lines first. Then it gives each wire a real way with bends.
 - **Never allowed:** a wire over any solder point that is not its own, a third wire on a point, a wire over the edge or a post, a missing or wrong connection. A mistake shows **Stop** as the first check. **Avoided:** crossings, length and bends.
 - **A capacitor must be wired directly to the part that it helps.** The first results had few crossings, but the capacitor of the screen was 25 cm of wire away from the screen. There it does nothing. The data now names such pairs (`together`). A low number of crossings does not prove a good plan.
 - **Result.** V2 has 10 crossings instead of 57, and the variant has 10 instead of 50. No rule is broken. No search reached zero, because the pins of the screen and the XIAO have different orders. The result depends on the seed and the time: from 10 to 20. The saved plan is seed 319 with 200 seconds.
 - **Both variants share every wire but one.** RST goes to D0 in V2, and to 3.3 V in the variant. So the owner can change one into the other later.
 - **Pins.** The pins of the screen, the button and the battery measurement stay as the desk test and the program use them. No program uses the pins for turning the knob and for the air sensor yet, so the planner chose among D2, D6, D7 and D9. The knob never gets D6, because the XIAO writes on it when it starts. A check on the page names the new pins.
 - **Words.** The page makes the wires, their order, their names and the hole words from the plan. Each wire starts at a point that already has solder. Left and right swap when the board lies on its face.
-- **Tests.** [solder.test.mjs](../tests/js/solder.test.mjs) measures every wire again with separate code, gives the check each kind of mistake, and plans a small board that is not Kadran.
-- **Limits.** Nobody has soldered this plan. The big parts stay where the guide puts them. The part steps and the 3D scene of Kadran are still written by hand. The next solder project must move them into part records.
+- **Tests.** [solder-project.test.mjs](../tests/js/solder-project.test.mjs) measures every wire again with separate code and gives the check each kind of mistake. [solder.test.mjs](../tests/js/solder.test.mjs) plans a small board that is not Kadran.
+- **Limits.** Nobody has soldered this plan. The big parts stay where the guide puts them.
+
+<a id="solder-project"></a>
+**A project for solder is only data (live since 24 December 2026, the owner has not tried it yet).** Kadran was the last project with its own code: its steps, texts, drawings and 3D scene were written by hand. Now [solder-project.js](../pinbin/static/js/engine/solder-project.js) makes all of it from the record, as `project.js` does for a breadboard.
+
+- **What a part knows** is in [solder-fit.js](../pinbin/static/js/engine/solder-fit.js): its legs, how a sentence names it, how it goes in, and how to test it. Every project shares these records.
+- **What the project says:** parts, connections, the order to solder (`solder`), what each wire is for (`wiring`), beep tests (`tests`), variants, and what comes after the soldering (`stages`). A text names a place as `{at slide.1}`, so it follows the layout.
+- **The safe order is not in the data.** Pinbin always makes it: tests without power, parts, ground, signals, power wires, beep tests, USB, and the battery last. The server refuses a battery in an earlier stage.
+- **Nothing on the page was meant to change.** The old and the new Kadran were compared for both variants: every step, text, wire, check and help line, every flat drawing pixel by pixel, and the size of every 3D part. The few differences are small: in the variant with D0 free, “Pins next to each other” now comes after the test of the restart pin, and the check “Plus and minus do not touch” lights every ground and power wire.
+- **An agent can change the words of such a project.** A change that needs another layout is refused, for every variant. Pinbin cannot plan a new board for solder yet. The planner exists, but it does not know yet which parts may move or where nothing may go. **Ask the owner before this is built.**
+- **Kadran belongs to the owner's workshop, not to Pinbin.** It comes into the live Pinbin once, as a normal new record. Do this right after the update, because the new version does not bring Kadran with it. Its build record stays. A new workshop starts with Night light and Knob timer. The copy in `tests/projects/kadran/` is for the tests.
 
 **One foundation for every project (approved and built on 23 December 2026, not in the app).** The owner asked if the planner works for any project or only for the timer. The honest answer was: the planner did, but its list, the texts and the 3D scene were written by hand. The owner approved this order: sizes and pins with the parts, then steps, texts and scene from the plan, then a new project with nothing prepared by hand. Kadran’s solder board comes after that.
 
@@ -311,7 +322,7 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 - **The long lines were wrong.** The board model mirrored them. On the owner’s boards, both sides have the same order: with a in front and 1 on the left, − is behind + on both sides. A shop photo and a photo of the owner’s big board show it. Both projects still have the right connections, because every wire names a line by its sign. Night light keeps the holes that the owner used. The step “Turn the breadboard” now says to follow the signs on the real board if they differ. The lesson: never draw a common part from memory, and compare it with a photo first.
 - **Parts in use (asked for and built on 23 December 2026).** A built project keeps its parts, and `DESK` in the part data lists builds that are not a project. A project that needs more than is free says so next to Start, in Parts and in Checks. Pinbin says nothing when the number that the owner has is not exact or when parts are ordered. The owner took Knob timer apart, so its parts are free again.
 - **Proof 3, only in the tests.** Two buttons, two LEDs and a part with only a size. It found a real gap: the planner expected every project to use the + line. A part without a drawing appears as a plain block of its true size.
-- **Limits.** One Arduino Uno, one half-size breadboard, 5 V, and two stages (such as “Add the sound”). It does not add up the power of a whole project. The part steps and the 3D scene of Kadran are still written by hand. The dictionary examples still belong to Knob timer.
+- **Limits.** One Arduino Uno, one half-size breadboard, 5 V, and two stages (such as “Add the sound”). It does not add up the power of a whole project. The dictionary examples still belong to Knob timer.
 
 **Open questions.** What shows at a glance where a wire goes? Is a view that moves by itself helpful or annoying? Do both plans read well with busy hands? Should Done marks sync between devices?
 
@@ -359,7 +370,7 @@ Bench is the only layout. The owner chose it on 24 December 2026 and asked for a
 
 The owner said on 23 December 2026 that Pinbin performs well on the phone, but has “serious design issues” there: the model’s buttons were cut off in Safari, a warning stood under the picture in place of the description, a message with Undo stood at the top and went away too soon, there were gaps, and the steps list was much too small to scroll.
 
-**Two trials of new pages were rejected** (branch `calm-pages`, artifact [Pinbin, new pages](https://claude.ai/artifact/LBC5CCg6TErxPBnzPSH3C2)). The owner hates the second one and does not want it repaired. Each comment was fixed on its own, without one idea for the whole. The result had panels that floated at fixed widths, empty space under the picture, uneven gaps, and a label inside a button (“4 to check”).
+**Two trials of new pages were rejected** (the branch `calm-pages` is deleted; artifact [Pinbin, new pages](https://claude.ai/artifact/LBC5CCg6TErxPBnzPSH3C2)). The owner hates the second one and does not want it repaired. Each comment was fixed on its own, without one idea for the whole. The result had panels that floated at fixed widths, empty space under the picture, uneven gaps, and a label inside a button (“4 to check”).
 
 **What the owner said still counts:**
 
@@ -440,6 +451,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-24 | Remove and Delete ask inside the page, and taking a build apart does not ask | A window asks first, everywhere | Owner’s request: anything that takes work away asks first, always in the same way | The earlier texts are in `readProject()` and `read()` before this change |
 | 2026-12-24 | The old app, the demos and the plan from before the rebuild stay beside the new Pinbin | Only the new Pinbin, in the usual places: `pinbin/static/`, `pinbin/node/`, `pinbin/examples/`, `tests/python`, `tests/js`, `tests/browser`. The page uses JavaScript modules | Owner’s request: keep one, and follow the convention | Commit `63421cb` has all of it |
 | 2026-12-24 | Backups with a schedule and a second place | A backup file only: Download and Restore in [Settings](#settings-and-bench) | The owner: who runs a server takes care of their own data | Add the schedule |
+| 2026-12-24 | Kadran is a file with its own code, and an agent can only read it | Kadran is a record like every other project, and [one maker](#solder-project) builds every project for solder | A project is only data. Code for one project cannot help the next one | Commit `7769a9d` has the code for Kadran |
 
 ## Design principles for every Pinbin screen
 

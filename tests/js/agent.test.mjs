@@ -5,7 +5,7 @@ import { load, sample, text } from './load.mjs';
 
 const { part, project } = sample();
 const page = (more = [], instead) => load({ part: [...part, ...more], project }, { console: { log() {}, warn() {} } }, instead);
-const js = await page(), night = project.find(p => p.id == 'night'), timer = project.find(p => p.id == 'timer'), J = JSON.stringify, say = l => [...l].join('\n');
+const js = await page(), night = project.find(p => p.id == 'night'), timer = project.find(p => p.id == 'timer'), kadran = project.find(p => p.id == 'kadran'), J = JSON.stringify, say = l => [...l].join('\n');
 // A change of the project night, at a path such as with.led.part
 const put = (o, path, v) => { const c = structuredClone(o), keys = path.split('.'), at = keys.slice(0, -1).reduce((x, k) => x[k], c); if (v === undefined) delete at[keys.at(-1)]; else at[keys.at(-1)] = v; return c; };
 const about = (path, v, of = night) => say(js(`wrongData(${J(put(of, path, v))})`));
@@ -27,11 +27,40 @@ test('data of a project: each mistake is named', () => {
     ['with.screen', { ...timer.with.lcd }, /must have the name lcd/], ['nets', { NOTHING: {} }, /nets can give a name/], ['nets.LIGHT', { colour: 'red' }, /nets can give a name/], ['apart', [['led', 'nobody', 5]], /apart must be/], ['screen', ['a', 'b'], /screen must be/],
     ['stages.0.name', '', /needs a name/], ['stages.0.wait', 5, /wait must be text/], ['stages.0.last2', 'x', /last2 is not a field/], ['stages.0.on', ['nobody'], /on must be a list of/], ['stages.0.try', 'x', /try must be a list/], ['stages.0.try.0.t', 'x'.repeat(41), /at most 40/],
     ['stages.0.try.0.b', 'x'.repeat(331), /at most 330/], ['stages.0.try.0.on', ['nobody'], /on must be a list of/], ['stages.0.try.0.res', [['Works', 'yes', 'Good']], /res must be a list/], ['stages.1', { name: 'More' }, /last must say/],
-    ['help', [['a', 'b', ['nobody']]], /help must be/], ['checks', [['maybe', 'a', 'b', []]], /checks must be/], ['code', 'int a;', /setup and loop/],
+    ['help', [['a', 'b', ['nobody']]], /help must be/], ['checks', [['maybe', 'a', 'b', []]], /checks must be/], ['code', 'int a;', /setup and loop/], ['code', undefined, /setup and loop/],
     ['code', night.code.replace('LIGHT, glow', '9, glow'), /uses a pin number in “analogWrite\(9”/], ['code', night.code.replace(/const (byte|int) LIGHT\s*=\s*\d+;/, '#define LIGHT 9'), /not #define/],
     ['code', night.code.replace('void setup', 'const byte FAN = 4;\nvoid setup').replace('pinMode(', 'pinMode(FAN, OUTPUT); pinMode('), /uses the pin FAN, but no leg/],
   ]) assert.match(about(path, v), expect, path);
   assert.equal(about('about', undefined) + about('help', undefined) + about('nets', undefined) + about('apart', undefined) + about('stages.0.try', undefined), '', 'these can be left out');
+});
+
+test('a project on a board for solder: each mistake is named', () => {
+  const v = kadran.variants[0], s = kadran.stages, k = kadran.with, look = (path, val) => say(js(`wrongSolder(${J(put(kadran, path, val))})`)); assert.equal(look('goal', 'A clock.'), '');
+  for (const [path, val, expect] of [
+    ['with', {}, /1 to 40 things/], ['with.k', k.knob, /from 2 to 12/], ['with.knob.colour', 'red', /colour is not a field/], ['with.knob.part', 'uno', /does not know how uno sits/], ['with.knob.part', 'pb', /does not know how pb sits/], ['with.knob.me', 'x'.repeat(41), /me must be text/],
+    ['with.capair.helps', 'nobody', /helps must name another thing/], ['with.capair.helps', 'capair', /helps must name another thing/], ['with.rowup.n', undefined, /n must say how many holes/], ['with.rowup.n', 41, /from 2 to 40/], ['with.knob.n', 2, /n is only for a thing without legs/], ['with.post.n', 0, /from 1 to 20/], ['with.bat.legs', { plus: 'BATP' }, /no legs that you can connect/],
+    ['with.knob.legs', undefined, /legs must say where/], ['with.knob.legs', {}, /legs must say where/], ['with.knob.legs.tip', 'GND', /it has no leg tip/], ['with.knob.legs.CLK', 'a b', /must go to a connection/], ['with.knob.legs.CLK', 5, /must go to a connection/], ['with.xiao.legs.GND', 'BATN', /GND must go to GND/], ['with.xiao.legs.3V3', 'BATP', /3V3 must go to a connection with the name 3V3/], ['with.knob.legs.CLK', 'NEW', /only one leg goes to NEW, KNOB_CLK/],
+    ['with.xiaotwo', { ...k.xiao, plug: undefined }, /only one main board/], ['with.battwo', k.bat, /only one battery/], ['nets.3V3', undefined, /its job must be power/], ['nets.NOTHING', {}, /nets can give/], ['nets.HALF.colour', 'Pink', /nets can give/], ['nets.HALF.job', 'signal', /nets can give/],
+    ['wiring', { 'screen.NO': ['A', 'B'] }, /wiring must give a leg/], ['wiring', { 'screen.SDA': ['A'] }, /wiring must give/], ['wiring', { 'screen.SDA': ['A', 'B', 'Pink'] }, /wiring must give/],
+    ['variants', [v], /2 to 6 variants/], ['variants', [v, v], /same id/], ['variants.0.colour', 'x', /colour is not a field/], ['variants.0.id', 'V 2', /id must be/], ['variants.0.say', '', /needs a name, a title/], ['variants.0.about', 'x'.repeat(121), /about must be text/], ['variants.0.on', ['nobody'], /on must be a list/], ['variants.0.legs', { 'xiao.D0': 'NOTHING' }, /legs must send/], ['variants.0.wiring', { nobody: ['A', 'B'] }, /wiring must give/],
+    ['solder', undefined, /solder must be the list/], ['solder', kadran.solder.slice(1), /solder must also have: r1, r2/], ['solder', [...kadran.solder, { on: ['knob'] }], /same thing two times/], ['solder.0.on', ['r1', 'r2', 'screen'], /xiao, screen go into sockets later|screen, xiao go into sockets later/], ['solder.0.t', 'x'.repeat(51), /t must be text/], ['solder.0.pts', ['nobody'], /pts must be a list of legs/], ['solder.0.x', 1, /x is not a field/],
+    ['tests.0.a', 'nobody', /a and b must be two legs/], ['tests.0.b', kadran.tests[0].a, /a and b must be two legs/], ['tests.0.res', undefined, /res must be "apart"/], ['tests.0.res', [['No beep', 'yes', 'Good']], /res must be a list/], ['tests.0.only', 'v9', /only must be the id of a variant/], ['tests.0.t', '', /needs a title/], ['tests.0.say', 'x'.repeat(121), /say must be text/],
+    ['stages', [], /1 to 4 stages/], ['stages', [s[1]], /two stages or more/], ['stages', [s[1], s[0]], /battery comes in the last stage/], ['stages.0.name', '', /needs a name/], ['stages.0.try', [], /try must be a list/], ['stages.0.wait', 'x', /wait is not a field/], ['stages.0.try.0.b', 'x'.repeat(331), /at most 330/], ['stages.0.try.0.on', ['nobody'], /on must be a list/], ['stages.0.try.0.only', 'v9', /only must be/], ['stages.0.try.0.src', 'nobody', /src must be/], ['stages.0.try.0.side', 'top', /front or back/],
+    ['stages.0.try.0.pts', ['nobody'], /pts must be/], ['stages.0.try.0.lift', ['nobody'], /lift must be/], ['stages.0.try.0.off', 'x', /off must be/], ['stages.0.try.0.res', [['Works', 'yes', 'Good']], /res must be a list/], ['stages.0.try.0.on', ['bat'], /battery comes in the last stage/],
+    ['help', [['a', 'b', ['nobody']]], /help must be/], ['checks', [['maybe', 'a', 'b', []]], /checks must be/], ['checks', [['check', 'a', 'b', ['nobody']]], /on must be a list/], ['checks', [['check', 'a', 'b', [], 'nobody']], /src must be/], ['checks', [['check', 'a', 'b', [], undefined, 'v9']], /src must be|only must be/],
+    ['wire', 'knob', /wire must be the id/], ['sources.guide', ['A', 'not an address', ''], /sources must be/], ['trial.has', { nobody: 1 }, /trial must be/], ['trial.has', { xiao: 0 }, /trial must be/], ['apart', [], /only for a breadboard/], ['screen', ['a', 'b'], /only for a breadboard/], ['code', '', /code must be text/],
+  ]) assert.match(look(path, val), expect, `${path} ${J(val)?.slice(0, 60)}`);
+  for (const path of ['help', 'checks', 'wire', 'trial', 'about', 'variants.0.about', 'nets.HALF', 'wiring']) assert.equal(look(path, undefined), '', path + ' can be left out');
+});
+test('a board for solder keeps its layout, or nothing is saved', () => {
+  const one = (d, before = null) => js(`checkOne(${J(before)}, ${J(d)}, false)`), was = js('ST.v.kadran');
+  const r = one(kadran, kadran); assert.equal(r.wrong, undefined, J(r.wrong)); assert.equal(r.plan, undefined); assert.ok(r.steps.length > 60); assert.deepEqual([...r.old], [...r.steps]); assert.equal(js('ST.v.kadran'), was, 'the chosen variant stays');
+  for (const t of ['screen-restart', 'hold-the-screen-s-restart-pin']) assert.ok(r.steps.includes(t), 'the steps of every variant'); assert.ok(r.check.includes('The program must change first'));
+  assert.match(say(one(put(kadran, 'plan', undefined)).wrong), /cannot plan a new board for solder yet/);
+  const other = structuredClone(kadran); Object.assign(other.with.xiao.legs, { D7: 'KNOB_DT', D9: 'KNOB_CLK' }); assert.match(say(one(other).wrong), /needs another layout, and Pinbin cannot plan a board for solder yet\. .*joined/);
+  assert.match(say(one(put(kadran, 'about', 'Look at {at nobody.1}.')).wrong), /nothing is called nobody\.1/); assert.match(say(one(put(kadran, 'variants.1.about', '{pin NOTHING}')).wrong), /no pin is connected to NOTHING/, 'also in a variant that nobody looks at');
+  assert.match(say(one(put(kadran, 'solder.1.t', 'Two 220 kΩ resistors')).wrong), /two steps have the same title: two-220-k-resistors/); assert.match(say(one(put(kadran, 'checks.0.0', 'stop')).wrong), /Stop\. The battery plug/);
+  assert.match(say(one(put(kadran, 'with.rowup.n', undefined)).wrong), /n must say/);
 });
 
 test('the text screen: every letter has its dots, and other signs are refused', () => {

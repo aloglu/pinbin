@@ -6,7 +6,7 @@ import { FIT, bodyOf, drawnAs, flatWay, holeMm, inTo92, legsAt } from '../fit.js
 import { FAM3 } from './families.js';
 import { EXACT3 } from './xiao-and-power.js';
 import { DESK3 } from './modules.js';
-import { KAD3 } from './kadran.js';
+import { SOLDER3 } from './solder-board.js';
 
 export const P3 = {}; // Where a named contact is in 3D
 // Letters of 5 by 7 dots, as a text screen shows them. Each number is one column, lowest bit at the top.
@@ -143,8 +143,9 @@ export function MORE3(K) {
   const lay = (g, d = 0) => { const o = group(); o.add(g); g.rotation.x = -pi / 2; return o; };
   const pair = (f, e) => { // f and e: a socket at the right and at the left end
      const g = group(); [[0, '#2a6fd0'], [7, '#2f9a4c'], [14, '#d8322b']].forEach(([z, c]) => { const s = (x, d, fe) => { const o = group(g, x, 1.3, z); o.rotation.z = d * pi / 2; bx(o, -1.24, 0, -1.24, 2.48, 14, 2.48, black(), .15, .1); if (!fe) mesh(o, pinGeo(7), gold(), 0, -3, 0); }; s(-40, -1, e); s(40, 1, f); cable(g, [[-26, 1.3, z], [-18, 1.4, z + 1], [-6, 1.2, z - 1.6], [8, 1.2, z + 1.8], [19, 1.4, z], [26, 1.3, z]], .72, pvc(c)); }); return { g, view: [-.3, .75] }; };
+  const board = SOLDER3({ ...K, exact: E3.exact, desk: D3, enc3, sockets });
   return {
-    project: k => { const id = /^project (\S+)/.exec(k)?.[1] || k; return PLAN[id]?.made ? desk(PLAN[id]) : null; }, // The key of a project names its version too, so a new layout gets a new model
+    project: k => { const id = /^project (\S+)/.exec(k)?.[1] || k, pr = PLAN[id]; return pr?.solder ? board.soldered(pr) : pr?.made ? desk(pr) : null; }, // The key of a project names its version too, so a new layout gets a new model
     uno() { const g = group(), u = uno(); u.rotation.y = -pi / 2; u.position.set(53.34, 0, 6.2); g.add(u); return { g, low: 3, pins: PINS.uno.map(p => [p.x, 8.5, p.y]), out: 5, view: [-.42, .6] }; },
     lcd() { const g = group(), s = lcd(null); g.add(s.g); return { g, pins: PINS.lcd.map((p, i) => [-1.2, s.pinY, p.y]), view: [-.28, .55], back: 1 }; },
     btn: () => ({ g: btn(-3.6), view: [-.5, .8] }), enc2() { return this.ec11(); }, ec11: () => { const g = group(), k = enc3(-3.5, 0); k.rotation.y = pi; g.add(k); return { g, view: [-.62, 1.0] }; }, buzz: () => ({ g: buzz(-7.6), view: [-.45, .95] }),
@@ -153,7 +154,7 @@ export function MORE3(K) {
     mm: () => pair(0), mf: () => pair(1),
     link() { const g = group(); [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => { const q = link({ c }, [0, 3, z], [l, 3, z]); g.add(q); }); return { g, view: [-.4, .85] }; },
     usbb() { const g = group(), p = plug(); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, std('#1c1d1f', .55)); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] }; },
-    ...KAD3({ ...K, exact: E3.exact, desk: D3, smds, text, enc3, jumper, link, sockets, sleeve, lay }),
+    ...board.parts,
     ...FAM3({ ...K, sockets, npn, lay, pair }), ...E3, ...D3,
   };
 }

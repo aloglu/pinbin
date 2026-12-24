@@ -1,11 +1,12 @@
 // Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
 // What the person did is a build: a record with the done steps, the colours of the wires, the variant and a state.
 import { ST } from './state.js';
-import { P, PLAN, needsOf, slug } from './engine/core.js';
+import { DESK, P, PLAN, needsOf, slug } from './engine/core.js';
 import { AFTER, BUILD, DRAFTS, PROJECT, VERSION, partOf, take } from './records.js';
 import { takeFits } from './engine/fit.js';
 import { make } from './engine/project.js';
-import { SOLDERED } from './engine/kadran.js';
+import { isBoard } from './engine/solder-fit.js';
+import { makeSolder } from './engine/solder-project.js';
 import { change, hooks, newRef, post, queue, refresh } from './changes.js';
 
 // Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
@@ -20,15 +21,19 @@ function told(pr, k, f) {
 }
 const tellOnce = pr => { for (const k of ['steps', 'wires', 'checks', 'help']) { const f = pr[k].bind(pr); pr[k] = () => told(pr, k, f); } return pr; };
 
+// The plan of a project: on a breadboard, or on a board for solder
+export const planOf = (d, plan = d.plan) => isBoard(d.board) ? makeSolder(d, plan) : make(d, plan, d.code);
+
 const MADE = {}, stateOfDone = pr => Object.defineProperties(tellOnce(pr), { done: { get: () => NOW[pr.id]?.count > 0 }, state: { get: () => stateOf(pr)[1] } }); // done: it has its parts now
 function remake() { // After each change of the records. Only a project that is new or different is made again.
   takeFits();
   for (const id in MADE) if (!PROJECT[id] && !DRAFTS[id]) { delete MADE[id]; delete PLAN[id]; }
+  DESK.splice(0, DESK.length, ...Object.values(PROJECT).filter(d => d.trial).map(d => ({ name: d.trial.name, of: d.id, has: Object.entries(d.trial.has) })));
   for (const d of Object.values(PROJECT)) {
     const sig = JSON.stringify([d.rev, ...Object.values(d.with).map(o => [o.part, P[o.part]?.rev])]);
     if (!d.plan || MADE[d.id] == sig) continue;
     delete PLAN[d.id];
-    try { PLAN[d.id] = stateOfDone(make(d, d.plan, d.code)); PLAN[d.id].key3 = () => `project ${d.id} ${sig}`; } catch (e) { console.warn(e); } // It needs a part that has no record
+    try { PLAN[d.id] = stateOfDone(planOf(d)); PLAN[d.id].key3 = () => `project ${d.id} ${sig} ${ST.v[d.id] || ''}`; } catch (e) { console.warn(e); } // It needs a part that has no record
     MADE[d.id] = sig;
   }
 }
@@ -42,7 +47,7 @@ function remakeDrafts() {
       for (const r of d.parts || []) { if (P[r.id] && !P[r.id].ghost) was[r.id] = P[r.id]; delete P[r.id]; P[r.id] = partOf(r); }
       takeFits();
       delete PLAN[d.id];
-      try { PLAN[d.id] = Object.assign(stateOfDone(make({ ...d.show, id: d.id }, d.show.plan, d.show.code)), { draft: d, key3: () => `project ${d.id} ${d.rev}` }); } catch (e) { console.warn(e); }
+      try { PLAN[d.id] = Object.assign(stateOfDone(planOf({ ...d.show, id: d.id })), { draft: d, key3: () => `project ${d.id} ${d.rev} ${ST.v[d.id] || ''}` }); } catch (e) { console.warn(e); }
       MADE[d.id] = sig;
       for (const r of d.parts || []) { delete P[r.id]; if (was[r.id]) P[r.id] = was[r.id]; }
       takeFits();
@@ -51,12 +56,6 @@ function remakeDrafts() {
   }
 }
 export const drafts = () => Object.values(PLAN).filter(pr => pr.draft);
-for (const [id, board] of Object.entries(SOLDERED)) { // Some parts of these plans have another name in the records
-  const pr = PLAN[id], other = board.need.records || {}, name = k => other[k]?.[0] || k;
-  pr.needs = needsOf(pr).map(([k, n]) => other[k] || [k, n]);
-  pr.part = { ...Object.fromEntries(Object.entries(pr.part).map(([k, v]) => [k, name(v)])), ...Object.fromEntries(Object.keys(other).map(k => [k, name(k)])) };
-  for (const k in other) Object.defineProperty(pr.obj, name(k), { get: () => pr.obj[k], enumerable: true });
-}
 export const recordOf = (pr, i) => pr.part?.[i] || i; // The part record of a thing in the picture
 export const projects = () => Object.values(PLAN).filter(pr => !pr.draft && needsOf(pr).every(([k]) => P[k]));
 export const flatSteps = pr => told(pr, 'flat', () => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))));
@@ -95,7 +94,6 @@ export function stateOf(pr) {
   if (needsOf(pr).some(([k]) => !P[k].own && !P[k].count)) return ['plan', 'Waits for parts'];
   return ['plan', buildsOf(pr.id).some(b => b.state == 'apart') ? 'Taken apart' : 'Not started'];
 }
-for (const id in SOLDERED) stateOfDone(PLAN[id]);
 AFTER.push(remake, remakeDrafts);
 
 // ---- Saving. A mark shows at once. It stays on this device until the server has it.

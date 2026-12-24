@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import __version__
 from .engine import Trouble
-from .kinds import PLACES, SOLDERED, STATES, TYPES, Invalid
+from .kinds import PLACES, STATES, TYPES, Invalid
 from .ste_lint import lint_text
 from .store import Conflict, Missing
 
@@ -125,8 +125,7 @@ class Agent:
                       f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"]],
             "buy": [(f"{b['id']} | {names.get(b['part'], b['part'])} ({b['part']}) | {b['want']} | {b['state']}" + (f" | {b['order']}" if b.get("order") else ""), "") for b in now["buy"]],
             "draft": [(f"{d['id']} | {d['show']['name']} | {d['project']} | {d['say']}", d["show"]["goal"]) for d in now["draft"]],
-            "project": [(f"{p['id']} | {p['name']} | {_state(now, p['id'])} | {p['goal']}", p.get("about", "")) for p in now["project"]]
-            + [(f"{i} | {i.capitalize()} | {_state(now, i)} | In Pinbin’s own files. You can read it, but not change it.", "") for i in SOLDERED],
+            "project": [(f"{p['id']} | {p['name']} | {_state(now, p['id'])} | {p['goal']}", p.get("about", "")) for p in now["project"]],
         }
         titles = {"part": "PARTS: id | name | kind | owned | place", "buy": "TO BUY: id | part | how many | state | order", "project": "PROJECTS: id | name | state | goal",
                   "draft": "DRAFTS: id | name | its project | why. They wait for the person"}
@@ -142,11 +141,8 @@ class Agent:
         have = {r["id"]: (k, r) for k in ("part", "buy", "project", "draft", "build") for r in now[k]}
         out = []
         for id in dict.fromkeys(ids):
-            if id not in have and id not in SOLDERED:
+            if id not in have:
                 raise Missing(f"{id} is not in the workshop. Use look to find an id.")
-            if id in SOLDERED:
-                out.append(self._tell(now, id))
-                continue
             kind, r = have[id]
             body = f"{kind} {id}\n" + _json({k: v for k, v in r.items() if k not in ("plan", "show", "parts", "path")})
             if "path" in r:

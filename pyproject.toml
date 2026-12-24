@@ -13,6 +13,6 @@ skip_empty = true
 
 # Small mistakes on purpose, one at a time. A test must find each one. Run: mutmut run, and then: mutmut results
 [tool.mutmut]
-paths_to_mutate = ["pinbin/kinds.py", "pinbin/store.py", "pinbin/work.py"]
-tests_dir = ["tests/python/"]
+source_paths = ["pinbin/backup.py", "pinbin/kinds.py", "pinbin/store.py", "pinbin/work.py"]
+pytest_add_cli_args_test_selection = ["tests/python/"]
 also_copy = ["pinbin/", "tests/", "package.json"]

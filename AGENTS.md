@@ -4,12 +4,12 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** the second round of Bench and the plain structure of all files are approved, tested and committed. The backup file in Settings is built, and the owner looks at it on the local build. After a yes, run `tests/run_all.sh` and commit. Nothing of this is live or pushed: ask the owner first. The tag `columns` also needs a push. Next: Kadran becomes data like every other project, as its own step.
+**Now (24 December 2026):** everything up to and including the backup file in Settings and Kadran as data is live and pushed, with the owner's yes. The owner has not tried these two yet, so ask how they are when the owner brings it up, and do not call them approved. Next: the owner's other improvements when they come, then Pinbin as an app on the phone, a one-page plan for passkeys, and read-only sharing. Talk about each before you build it.
 
 **State**
 
 - Pinbin runs on the owner’s server with the real records. Parts, shopping list, projects with saved steps and the agent’s side (`/mcp`, with drafts) are live. The [design notes](docs/DESIGN.md#current-direction) say how to deploy and go back.
-- `pinbin/` is the server: Python, FastAPI and SQLite. `pinbin/static/` is the page: plain JavaScript modules, without a framework or a build step. `pinbin/node/` plans a layout and answers the agent with the same code as the page. `pinbin/examples/` has two finished projects, and `pinbin/guide/` has the texts for agents.
+- `pinbin/` is the server: Python, FastAPI and SQLite. `pinbin/static/` is the page: plain JavaScript modules, without a framework or a build step. `pinbin/node/` plans a layout and answers the agent with the same code as the page. `pinbin/examples/` has two finished projects, `tests/projects/` has one on a board for solder for the tests, and `pinbin/guide/` has the texts for agents.
 - The old app, the demos and the earlier plan are gone from `main`. Commit `63421cb` is the last one with them. On the owner's server, the data of the old app is in `~/apps/pinbin/pinbin-data/`. Keep it unchanged.
 - The look is [Plain](docs/DESIGN.md#plain-approved-22-december-2026). The only layout is [Bench](docs/DESIGN.md#settings-and-bench). The notes there also explain the addresses, two parts with the same name, and how to bring back Columns, the archived first layout.
 - A project is only data. Pinbin makes the layout, steps, checks and pictures in `pinbin/static/js/engine/`. Never write code or a layout for one project. Fix the [foundation](docs/DESIGN.md#first-real-projects) or a part record.
@@ -18,7 +18,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 **Do not bring back**
 
 - Folio, Cabinet, Mat, Index, Wall and Page.
-- Both trials of new pages (branch `calm-pages`). Do not merge or repair them. Read [what went wrong and what the owner said](docs/DESIGN.md#feedback-on-the-pages-24-december-2026) before you change a page.
+- Both trials of new pages. Do not build them again. Read [what went wrong and what the owner said](docs/DESIGN.md#feedback-on-the-pages-24-december-2026) before you change a page.
 - The Holes view as a build step, “Use another part instead”, and pages for words.
 
 **Rules from these mistakes**

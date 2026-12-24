@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from . import backup
 from .access import Access
 from .engine import Trouble
-from .kinds import PLACES, SOLDERED, TYPES, Invalid
+from .kinds import PLACES, TYPES, Invalid
 from .mcp import Agent
 from .store import Conflict, Missing, Store
 from .work import Work
@@ -116,8 +116,6 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
 
     def one(kind, path):
         place = PLACES[kind]
-        if kind == "project" and path in SOLDERED:
-            return page()
         now = store.at(kind, path)
         if now is None:
             return page(404)  # The page says it, and shows the list

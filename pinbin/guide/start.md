@@ -31,7 +31,7 @@ The person can get a second board that looks the same and has the same name. Bef
 Only the person knows what is on the desk. Use `count` when they counted, and `add` when something came or went. If they say “some”, set the field `count` to `Some`. It stands in place of the number.
 
 ## What Pinbin cannot do yet
-- It plans projects only for an **Arduino Uno on one half-size breadboard**, with power from USB. No battery, no solder, no motor from the pins of the Arduino, and no other main board.
+- It plans projects only for an **Arduino Uno on one half-size breadboard**, with power from USB. No battery, no motor from the pins of the Arduino, and no other main board. It can show a project on a board for solder, and you can change its words, but Pinbin cannot plan a new one.
 - It does not run or compile a program. If you can compile it yourself, do so. If you cannot, tell the person that nobody has tried it yet.
 - It takes no photos from you. But look at each photo that the person shows you, and say immediately if a better one is needed. The guide “part” says what a good photo shows.
 

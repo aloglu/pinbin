@@ -15,18 +15,15 @@ BUILD = ("building", "built", "apart")
 COLOURS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown", "Purple", "Grey")  # As in static/js/engine/core.js
 
 
-def examples(folder=Path(__file__).parent / "examples"):
-    """Two finished projects, as records: for a new workshop, the tests and the agent. Each folder also opens in the Arduino app."""
-    made = {}
-    for f in (folder / "night_light", folder / "knob_timer"):  # The easy one first
-        data = json.loads((f / "project.json").read_text("utf-8"))
-        made[data["id"]] = {k: v for k, v in data.items() if k not in ("id", "state", "done", "program")} | {
-            "plan": json.loads((f / "layout.json").read_text("utf-8")), "code": (f / f"{f.name}.ino").read_text("utf-8").strip()}
-    return made
+def from_files(folder):
+    """A project that is saved as files: its data, its layout, and its program if it has one. Returns its id and the record."""
+    data, program = json.loads((folder / "project.json").read_text("utf-8")), folder / f"{folder.name}.ino"
+    return data["id"], {k: v for k, v in data.items() if k not in ("id", "state", "done", "program")} | {
+        "plan": json.loads((folder / "layout.json").read_text("utf-8"))} | ({"code": program.read_text("utf-8").strip()} if program.exists() else {})
 
 
-EXAMPLES = examples()
-SOLDERED = ("kadran",)  # A board for solder. Its steps still need code, so it is in static/js/engine/ and not a record
+# Two finished projects, as records: for a new workshop, the tests and the agent. Each folder also opens in the Arduino app. The easy one is first
+EXAMPLES = dict(from_files(Path(__file__).parent / "examples" / f) for f in ("night_light", "knob_timer"))
 
 
 class Invalid(ValueError):
@@ -196,7 +193,15 @@ KINDS = {
         "stages": _tree(20000),
         "help": _tree(12000),
         "checks": _tree(12000),
-        "code": _text(40000, True),
+        "code": _text(40000),  # Not for a board that you solder: its program can be somewhere else
+        # Only for a board that you solder
+        "solder": _tree(12000),  # The parts in the order in which the person solders them
+        "wiring": _tree(12000),  # What each wire is for
+        "tests": _tree(8000),  # Beep tests before power
+        "variants": _tree(8000),
+        "wire": _text(20),  # The part record of the wire
+        "sources": _tree(4000),
+        "trial": _tree(1000),  # An earlier try on the desk that still has some of the parts
         "plan": _tree(60000),  # The layout. Only Pinbin writes it.
     },
     "draft": {  # A change that waits for the person. Only Pinbin writes it, and nothing in it counts until they keep it.
@@ -215,7 +220,7 @@ KINDS = {
     },
 }
 NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state"), "draft": ("project", "actions", "show"),
-          "project": ("name", "goal", "board", "with", "stages", "code")}
+          "project": ("name", "goal", "board", "with", "stages")}
 
 
 def check(kind, data, whole=True):

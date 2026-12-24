@@ -11,13 +11,8 @@ export const SRC = {
   ldr: ['GL5528 sheet', 'https://cdn.sparkfun.com/datasheets/Sensors/LightImaging/SEN-09088.pdf', 'A maker’s sheet for a sensor of the same size. Yours can differ'],
   cap: ['Vishay K series sheet', 'https://www.vishay.com/docs/45171/kseries.pdf', 'Maker’s document'],
   ec11: ['Drawing of this kind of knob', 'https://atta.szlcsc.com/upload/public/pdf/source/20180509/C219777_FD38F9C1C2348B22D67080DC6771B024.pdf', 'It is from the maker Alps. Your knob has the same shape, but it can differ a little'],
-  knob: ['Shop page of your blue knobs', 'https://www.direnc.net/rotary-encoder-switchli', 'Its picture shows the same five legs'],
-  test: ['Your meter test of 13 December 2026', '', 'It counts for the button that you tested'],
-  desk: ['Your test of 22 December 2026', '', 'You pressed the black knob on the breadboard'],
   photo: ['Your photos of 22 December 2026', '', 'They show your own copy'],
-  kad: ['Your Kadran V2 guide', '', 'Pinbin has not checked this again with the makers'],
   xiao: ['XIAO ESP32-S3 page', 'https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/', 'The maker’s page'],
-  gc: ['Screen program parts by Adafruit', 'https://github.com/adafruit/Adafruit_GC9A01A', 'The makers of the program part that talks to the screen'],
 };
 // The sources of a part, as keys of SRC. The demos write the keys in the part. A record of the real Pinbin holds the sources themselves.
 export const srcKeys = o => (o.p.src || []).map((s, i) => typeof s == 'string' ? s : (SRC[`${o.part}/${i}`] = [s.name, s.url || '', s.say || ''], s.url ? `${o.part}/${i}` : 'photo')).filter(k => k != 'photo');

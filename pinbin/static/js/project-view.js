@@ -195,7 +195,7 @@ export function sceneNames(px) { // px: from a 3D point to pixels. Without it, t
   const way = l => 'M' + l.map(p => p.slice(0, 2).map(n2).join(' ')).join('L'), line = (d, c = '') => `<path class="hl ${c}" d="${d}"/><path class="${c}" d="${d}"/>`;
   const ring = (k, r = 1.15) => { // It lies on the board, but it never gets too small to see
     const c = at(k), e = at(k, 1), R = Math.max(r, 6.5 / Math.hypot(e[0] - c[0], e[1] - c[1]));
-    return line(way(Array.from({ length: 20 }, (_, i) => at(k, R * Math.cos(i * Math.PI / 10), R * Math.sin(i * Math.PI / 10)))) + 'Z', k[1] == '.' || !pr.made ? 'dk' : 'lt');
+    return line(way(Array.from({ length: 20 }, (_, i) => at(k, R * Math.cos(i * Math.PI / 10), R * Math.sin(i * Math.PI / 10)))) + 'Z', k[1] == '.' || pr.solder ? 'dk' : 'lt');
   };
   let out = '';
   if (w) {

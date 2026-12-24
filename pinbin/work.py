@@ -11,7 +11,7 @@ import re
 import threading
 
 from .engine import Engine
-from .kinds import SOLDERED, Invalid
+from .kinds import Invalid
 from .store import Conflict, Missing
 
 DRAFT = re.compile(r"draft-\d+")
@@ -105,8 +105,6 @@ class Work:
         before = self.store.all()
         after, effects = self.store.dry(actor, message, actions)
         after["did"] = effects
-        for id in {e["id"] for e in effects if e["kind"] == "project"} & set(SOLDERED):
-            raise Conflict(f"{id} is a project in Pinbin’s own files. Use another id.")
         ids = self._touched(after, effects)
         # Parts with a new fit are checked as well when no project uses them yet
         fits = [e["id"] for e in effects if e["kind"] == "part" and (e["do"] in ("create", "restore") or "fit" in e.get("set", {}))]

@@ -35,7 +35,7 @@ export const haveSay = (p, n) => p.count ? `${n}, ${p.count.toLowerCase()}` : p.
 const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k ? KINDS[w.k] : 'Thin wire'}, ${colourOf(w.c)}`;
 // Where a wire ends: the short name, and a sentence that says where to find it
 function endSay(w, k, pr) {
-  const s = w[k == 'a' ? 'A' : 'B'], bare = x => x.replace(/^(hole|the) /, '').replace(/^[a-z]{3}/, cap0), m = /^(.*?) \((.*)\)$/.exec(s) || pr.made && /^(.*?), (.*)$/.exec(s);
+  const s = w[k == 'a' ? 'A' : 'B'], bare = x => x.replace(/^(hole|the) /, '').replace(/^[a-z]{3}/, cap0), m = /^(.*?) \((.*)\)$/.exec(s) || !pr.solder && /^(.*?), (.*)$/.exec(s);
   if (m) return [bare(m[1]), `${bare(m[1])} is ${m[2]}.`];
   const c = /^the (.* leg of the capacitor) (.*)$/.exec(s);
   return c ? [bare(c[1]), `This capacitor is ${c[2]}.`] : [bare(s), ''];
@@ -124,4 +124,4 @@ export async function copyProgram(pr) {
   getSelection().removeAllRanges(); getSelection().addRange(r);
   toast('The program is selected. Copy it now.');
 }
-const wireRing = (pr, k) => `<i class="ri ${k[1] == '.' || !pr.made ? 'dk' : 'lt'}"></i>`; // The same colour as the ring in the picture
+const wireRing = (pr, k) => `<i class="ri ${k[1] == '.' || pr.solder ? 'dk' : 'lt'}"></i>`; // The same colour as the ring in the picture

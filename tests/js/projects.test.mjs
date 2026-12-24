@@ -164,7 +164,9 @@ test('a project that comes in, changes or goes shows at once', async () => {
   assert.ok([...now({ project: [...project, other] })].some(n => n.startsWith('Second light')));
   assert.ok([...now({ project: [{ ...night, rev: 9, goal: 'Another goal' }] })].some(n => n.endsWith('Another goal')));
   assert.notEqual(d.js('PLAN.night.key3()'), key, 'a new version gets a new 3D model');
-  assert.deepEqual([...now({ project: [] })].map(n => n.split(' ')[0]), ['Kadran']);
+  const desk = () => JSON.parse(d.js('JSON.stringify(DESK)')); assert.deepEqual(desk(), []);
+  now({}); assert.deepEqual(desk().map(t => [t.of, t.has.length]), [['kadran', 5]], 'an earlier try comes from the record of its project');
+  assert.deepEqual([...now({ project: [] })], []);
 });
 
 test('a draft is a whole project, and no other list knows it', async () => {

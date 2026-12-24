@@ -6,9 +6,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from pinbin.kinds import EXAMPLES
+from pinbin.kinds import EXAMPLES, from_files
 from pinbin.store import Store
 
+KADRAN = from_files(Path(__file__).parent / "projects" / "kadran")  # A project on a board for solder
 LED = "A small light. Electricity can go through it one way only: in at the long leg, out at the short leg."
 PARTS = [
     ("uno", 1, {"name": "Arduino Uno, copy", "type": "Boards", "model": "CH340", "what": "A small computer on a board. It runs one program: yours.",
@@ -79,7 +80,7 @@ def fill(folder, projects=False, draft=False):
         s.apply("sample-projects", "import", "Parts for the projects", [a for i, n, t, name in MORE for a in (
             {"do": "create", "kind": "part", "id": i, "data": {"name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
             {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "enc2", "want": 2, "state": "ordered"}},
-            *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in EXAMPLES.items())])
+            *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in [*EXAMPLES.items(), KADRAN])])
     if draft:  # A dimmer night light with a new part. The layout is the known one, because the resistor has the same size.
         show, r470 = json.loads(json.dumps(EXAMPLES["night"])), {"name": "Resistor, 470 Ω", "type": "Small parts", "what": "It holds more electricity back.", "fit": {"ohm": 470}}
         show |= {"name": "Dim light", "goal": "A softer light that comes on when the room gets dark."}
