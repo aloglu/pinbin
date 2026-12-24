@@ -37,7 +37,7 @@ function arrange() {
 function sure(title, text, word, act) {
   const d = $('#ask');
   d.innerHTML = `<h2 id="ask-t">${esc(title)}</h2><p>${esc(text)}</p><form method="dialog"><button class="b" value="">Cancel</button><button class="b k" value="yes">${esc(word)}</button></form>`;
-  d.onclose = () => { if (d.returnValue == 'yes') act(); };
+  d.onclose = () => { const yes = d.returnValue == 'yes'; d.returnValue = ''; if (yes) act(); }; // A slow browser can tell about two closed windows at once. One yes counts once
   d.returnValue = ''; d.showModal();
 }
 

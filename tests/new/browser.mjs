@@ -522,6 +522,10 @@ export const drafts = size => async t => {
     w = await all(); assert.deepEqual([w.draft.length, w.project.some(x => x.id == 'dim'), w.part.some(x => x.id == 'r470')], [1, false, false]);
   });
 
+  await t.test('one yes counts once, also when the browser tells late about a Cancel before it', async () => {
+    assert.equal(await p.evaluate(`let n = 0; const d = document.querySelector('#ask'), ask = word => { sure('A', 'a', 'Delete', () => n++); [...d.querySelectorAll('button')].find(e => e.innerText.trim() == word).click(); }; ask('Cancel'); ask('Delete'); await new Promise(r => setTimeout(r, 300)); return n`), 1);
+  });
+
   await t.test('Delete asks first', async () => {
     await p.go('project-' + ID); await p.tap('[data-does=bin]'); assert.match(await p.text('#ask'), /Delete this draft/); assert.equal((await all()).draft.length, 1);
     await p.tap('#ask button', 'Cancel'); assert.match(await p.text('#read'), /only a draft/);
