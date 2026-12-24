@@ -339,6 +339,33 @@ Bench is the default layout since 24 December 2026 (live as image `pinbin:once`,
 - **In both layouts:** Remove from the list, Delete a draft and I took it apart ask in a window first.
 - **Open:** whether Columns is still needed. Two layouts cost double work and double tests. The agent recommends to remove Columns when the owner is happy with Bench.
 
+### Feedback on the pages (24 December 2026)
+
+The owner said on 23 December 2026 that Pinbin performs well on the phone, but has “serious design issues” there: the model’s buttons were cut off in Safari, a warning stood under the picture in place of the description, a message with Undo stood at the top and went away too soon, there were gaps, and the steps list was much too small to scroll.
+
+**Two trials of new pages were rejected** (branch `calm-pages`, artifact [Pinbin, new pages](https://claude.ai/artifact/LBC5CCg6TErxPBnzPSH3C2)). The owner hates the second one and does not want it repaired. Each comment was fixed on its own, without one idea for the whole. The result had panels that floated at fixed widths, empty space under the picture, uneven gaps, and a label inside a button (“4 to check”).
+
+**What the owner said still counts:**
+
+- The controls of the model do not belong at the bottom.
+- Models are too big on the desktop and too small on the phone.
+- Rows do not show that they open, and fields do not look like fields.
+- The search is tiny, and the pages feel claustrophobic.
+- Messages stand at one place only. Short messages with Undo are fine.
+- “Taken apart” gets no special handling.
+
+**Then came [three ideas](https://claude.ai/artifact/E6o4Re6hoZXSUyCF2iUdLs).** The owner dropped Wall and Page. Picture became [Bench](#settings-and-bench). The source is in `/home/debian/.local/share/pinbin-next/ideas/`.
+
+### Ideas of the owner, not yet specified
+
+- Backups as a part of Settings.
+- A read-only link to one project for a person without access, and read-only access to all of Pinbin.
+- A sign-in with passkeys in place of Cloudflare Access. It comes before sharing. It also needs a new sign-in for agents, because `/mcp` uses Cloudflare today, and a way back in when a passkey is lost.
+- Pinbin as an app on the phone (manifest and icons).
+- More ideas about design.
+
+**Still open:** the owner has not said how the speed work feels on the phone. The agent’s proposal to test Pinbin with five ordinary project requests has no answer. Models for the parts on the owner’s photo list come later: not urgent, do not chase. The knob timer and Night light work on the real desk. Kadran waits for parts, and nobody has soldered it or run its new program yet. The owner cannot build until about 30 December 2026. The [plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV) holds both Kadran variants.
+
 ### Rejected visual directions (22 December 2026)
 
 **Owner's reaction, 22 December 2026: all three are "spectacularly bad".** The owner's reason: too much skeuomorphism. Do not refine them. None is approved. Each shows the same fictional records: finding a part, the HC-SR04 and Raspberry Pi Pico in detail, and the Parking helper plan with a Stop.
