@@ -24,9 +24,9 @@ const KPIC = {
   five: `<rect x="17" y="1" width="10" height="30" rx="3" fill="#e0a52c"/>${HOLE4([4, 10, 16, 22, 28].map(y => [22, y]))}`, minus: LONG4, plus: LONG4,
   gap: `<rect x="1" y="1" width="42" height="30" rx="2" fill="#efece2"/><rect x="1" y="12" width="42" height="8" fill="#cbc6b4"/>${HOLE4([8, 17, 27, 36].flatMap(x => [[x, 6], [x, 26]]))}`,
 };
-export function holesBody(p, i) { // A row keeps the place that the person chose on the board
+export function holesBody(p, i) { // The rows. An open row keeps the place that the person chose on the board
   const l = stripsOf(boardOf(p)), now = l[i]?.k;
-  return `<ul>${KINDS4.filter(([k]) => l.some(s => s.k == k)).map(([k, n, v]) => row('strip', k == now ? i : k == 'five' ? stripStart(boardOf(p)) : l.findIndex(s => s.k == k), n, v, `<span class="l"><svg viewBox="0 0 44 32" aria-hidden="true">${KPIC[k]}</svg></span>`)).join('')}</ul>`;
+  return KINDS4.filter(([k]) => l.some(s => s.k == k)).map(([k, n, v]) => row('strip', k == now ? i : k == 'five' ? stripStart(boardOf(p)) : l.findIndex(s => s.k == k), n, v, `<span class="l"><svg viewBox="0 0 44 32" aria-hidden="true">${KPIC[k]}</svg></span>`)).join('');
 }
 
 export function readStrip(p, i) {

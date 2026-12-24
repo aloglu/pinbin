@@ -38,7 +38,7 @@ export const ohmOf = p => p.m3?.[0] == 'res' ? bandOhm(p.m3[1]) : p.fit?.ohm || 
 export const isResistor = p => ohmOf(p) > 0 || /\bresistors\b/i.test(p.name); // One size, or a box with many
 const ofSize = ohm => Object.values(P).filter(p => !p.ghost && ohmOf(p) && sameOhm(ohmOf(p), ohm)).sort((a, b) => b.owned - a.owned)[0];
 const boxOfAll = () => Object.values(P).find(p => !p.ghost && isResistor(p) && !ohmOf(p) && (p.owned || p.count));
-const ownSay = p => !p.count ? `You own ${p.owned || 'none'}.` : /^(some|about|a few|many|\d)/i.test(p.count) ? `You own ${cap0(p.count).replace(/^./, c => c.toLowerCase())}.` : `${p.count}.`;
+const ownSay = p => p.count ? 'Not counted yet.' : `You own ${p.owned || 'none'}.`;
 
 export function readFind(i) {
   const v = FIND.v, ohm = bandOhm(v), p = ofSize(ohm), box = !p && boxOfAll();
@@ -48,8 +48,8 @@ export function readFind(i) {
       : p ? '' : box ? `It has no page in Pinbin. Look in your ${cap0(box.name).replace(/^./, c => c.toLowerCase())}.` : 'Pinbin has no part of this size.';
   return {
     title: `${val(ohm, 'Ω')}. ${p ? esc(ownSay(p)) : ''}`.replace(/\. $/, ''),
-    text: `${say ? `<p class="fs">${esc(say)}</p>` : ''}${colours}<p><small>Some colours look almost the same. Measure the resistor with your meter before you use it.</small></p>`,
-    does: p || box ? `<button class="b k" data-go="part-${(p || box).id}">Open</button>` : '',
+    text: `${say ? `<p class="fs">${esc(say)}</p>` : ''}<p class="hue-n"><b>Stripe ${i + 1}: ${HUE[v[i]]}</b></p>${colours}<p><small>Some colours look almost the same. Measure the resistor with your meter before you use it.</small></p>`,
+    does: p || box ? `<button class="b k" data-go="part-${(p || box).id}">${p ? 'Open this part' : 'Open this box'}</button>` : '',
   };
 }
 

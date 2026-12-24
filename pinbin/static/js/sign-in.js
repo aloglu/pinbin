@@ -12,7 +12,8 @@ $('in').onclick = e => go(e.target, async () => post('/api/sign-in', { credentia
 $('lost').onclick = code;
 $('new').onsubmit = e => {
   e.preventDefault();
-  go(e.submitter || e.target.querySelector('.b'), async () => { const { value } = $('code'); await post('/api/passkeys', { code: value, credential: await makePasskey(await post('/api/passkeys/ask', { code: value })), name: deviceName() }); });
+  go(e.submitter || e.target.querySelector('.b'), async () => { const { value } = $('code'); await post('/api/passkeys', { code: value, credential: await makePasskey(await post('/api/passkeys/ask', { code: value })), name: $('name').value.trim() || deviceName() }); });
 };
+$('name').value = deviceName();
 if (document.body.dataset.new !== undefined) code();
 if (!canPasskey()) say('This browser cannot use passkeys. Open Pinbin with another browser, or at an address with https.');

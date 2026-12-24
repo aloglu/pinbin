@@ -11,11 +11,11 @@ import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
-import { copyMcp, newAgent, newPasskey, removeAgent, removePasskey, signOut, takeKeys } from './keys.js';
+import { copyMcp, newPasskey, removeAgent, removePasskey, renamePasskey, signOut, takeKeys } from './keys.js';
 import { sendList, share, takeLinks } from './share.js';
 import { nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
-import { DOES, arrive, count, goInside, inProject, news, pick, saveCount, saveField, typing } from './actions.js';
+import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing } from './actions.js';
 import { paint } from './page.js';
 import './gestures.js';
 
@@ -45,7 +45,9 @@ document.addEventListener('click', e => {
     return goTo(to);
   }
   if (homeScreen() && e.target.closest('[data-backup]')) { e.preventDefault(); return shareBackup(); }
-  const b = e.target.closest('button,[data-k],[data-w]'); if (!b) return;
+  const b = e.target.closest('button,[data-k],[data-w]');
+  if (ST.pal && !e.target.closest('.pal') && b?.dataset.pal === undefined) { ST.pal = false; $('#rows .pal')?.remove(); $('#rows [data-pal]')?.setAttribute('aria-expanded', 'false'); } // A press beside the colours closes them, and still does what it does. A new painting would take its button away
+  if (!b) return;
   if (b.closest('#rows')) ST.hold = [nameIt(b), b.getBoundingClientRect().top]; // The control stays under the finger, also when something above it closes
   const d = b.dataset, pr = planNow();
   if (pr && inProject(pr, b, d)) return;
@@ -54,9 +56,9 @@ document.addEventListener('click', e => {
   else if (d.set) setTo(d.set, d.to);
   else if (d.restore !== undefined) chooseBackup();
   else if (d.passkey) removePasskey(d.passkey);
+  else if (d.rename) renamePasskey(d.rename);
   else if (d.agent) removeAgent(d.agent);
   else if (d.newPasskey !== undefined) newPasskey();
-  else if (d.newAgent !== undefined) newAgent();
   else if (d.copyMcp !== undefined) copyMcp(b);
   else if (d.signOut !== undefined) signOut();
   else if (d.home !== undefined) { ST.home = true; if (ST.entry.step !== undefined) goBack(); else { ST.sel = ST.term = null; ST.home = false; paint(); } }
@@ -66,10 +68,10 @@ document.addEventListener('click', e => {
   else if (d.bands) { findCount(+d.bands); found(); }
   else if (d.around !== undefined) { FIND.v.reverse(); found(); }
   else if (d.add) { count(d.of, n => n + +d.add); paint(); }
-  else if (d.all) { const l = onList().filter(x => x.state == 'ordered' && orderOf(x) == d.all).map(x => x.id); arrive(l, `Arrived: ${d.all}`); }
+  else if (d.all) { const l = onList().filter(x => x.state == 'ordered' && orderOf(x) == d.all).map(x => x.id); allArrived(l, d.all); }
   else if (d.unword !== undefined) { ST.term = null; paint(); }
   else if (d.word) tapWord(b);
-  else if (d.k) pick(d.k, d.i);
+  else if (d.k) { pick(d.k, d.i); if (d.k == 'edit' && e.detail) { const f = $('#rows .un [data-f]'); if (f && !f.value) f.focus({ preventScroll: true }); } } // An empty field is ready for the text. A key that only walks along the rows does not go into it
   else if (d.nav) pick(ST.sel[0], ST.sel[1] + +d.nav);
   else if (d.tab) { ST.tab[key(ST.cur)] = d.tab; ST.sel = null; paint(); }
   else if (d.mode) setMode(d.mode);
@@ -112,7 +114,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.key == '/' && !ST.guest) { e.preventDefault(); openSearch(); }
-  if (e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (ST.entry.step === undefined && ST.cur[0] != 'find' && !['strip'].includes(ST.sel?.[0]) && ST.sel) { ST.sel = null; paint(); } else goBack(); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
+  if (e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (ST.entry.step === undefined && ST.cur[0] != 'find' && ST.sel) { ST.sel = null; paint(); } else goBack(); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
   if (stepNow() && !view.contains(t) && /^Arrow(Left|Right)$/.test(e.key)) $(`#rows [data-nav="${e.key == 'ArrowLeft' ? -1 : 1}"]`)?.click();
   if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) {
     e.preventDefault();

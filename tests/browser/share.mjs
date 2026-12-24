@@ -72,7 +72,7 @@ export const sharing = size => async t => {
 
   await t.test('a visitor sees one part, without counts and places', async () => {
     for (const id of ['uno', 'bread', 'box', 'kadran']) await fetch(`${url}/api/links/${id}`, { method: 'POST' });
-    await visit('uno'); assert.deepEqual(await seen('#rows [data-f], #rows [data-does], #rows .go'), []); assert.deepEqual(await seen('.tabs button'), ['Pins']);
+    await visit('uno'); assert.deepEqual(await seen('#rows [data-f], #rows [data-does], #rows .go'), []); assert.deepEqual(await seen('#rows h3'), ['About this part']); assert.deepEqual(await seen('.tabs button'), ['Pins', 'Sources']);
     assert.match(await p.text('#rows'), /Power in/); await p.tap('#rows [data-k=pin]'); await p.is(`document.querySelector('.un')`);
     await visit('bread'); await p.is('is3()', 'the 3D model'); assert.deepEqual(await seen('.tabs button'), []);
     await visit('box'); assert.deepEqual(await seen('.tabs button'), []);

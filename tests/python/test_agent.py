@@ -115,7 +115,7 @@ def test_the_agent_hears_the_same_state_as_the_person(web):
 
 def test_look_and_read(web):
     everything = good(web, "look")
-    for x in ("PARTS", "TO BUY", "PROJECTS", "ledr | Red LED, 5 mm | Lights and sound | 5 | Drawer 2", "ledy | Yellow LED, 5 mm | Lights and sound | Some | Drawer 2 | on the To Buy list: ordered",
+    for x in ("PARTS", "TO BUY", "PROJECTS", "ledr | Red LED, 5 mm | Lights and sound | 5 | Drawer 2", "ledy | Yellow LED, 5 mm | Lights and sound | Not counted | Drawer 2 | on the To Buy list: ordered",
               "aht | Air sensor | Sensors | 0 | details not checked", "night | Night light | not started", "kadran |"):
         assert x in everything, x
     red = good(web, "look", find="red led")

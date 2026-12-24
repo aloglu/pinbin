@@ -76,6 +76,7 @@ export function arrive(ids, message) {
   const done = l.length > 1 ? `${l.length} parts arrived. Pinbin counted them.` : `${P[part].name}: ${l[0].want} more.`;
   return change(message, () => ids.map(id => BUY[id]).filter(b => b && b.state != 'arrived').flatMap(b => [{ do: 'edit', id: b.id, rev: b.rev, set: { state: 'arrived' } }, { do: 'add', id: b.part, more: b.want }]), done).then(s => s == 200 && leave(part));
 }
+export const allArrived = (ids, order) => sure('All arrived', `Pinbin adds all ${ids.length} parts of ${order} to your counts. If one is missing, choose Cancel and mark each part on its own page.`, 'All arrived', () => arrive(ids, `Arrived: ${order}`), true);
 export function leave(part) { // The open row of To Buy is gone, so show the part
   if (route() || !/^buy-/.test(ST.here) && ST.cur && itemOf(ST.cur)) return;
   closed('to-buy', 'part-' + part);
@@ -89,8 +90,8 @@ const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk
 export function pick(k, i) {
   if (rowOpen() && ST.sel[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
   if (onPage()) ST.leaving ||= look0();
-  ST.shut = false; ST.term = null; ST.pal = false; ST.sel = [k, k == 'obj' ? i : +i];
-  if (k == 'pin' && ST.cur[0] != 'find') ST.tab[key(ST.cur)] = tabsOf(partNow()).find(t => /^(Pins|Legs)$/.test(t));
+  ST.shut = false; ST.term = null; ST.pal = false; ST.sel = [k, k == 'obj' || k == 'edit' ? i : +i];
+  if (k == 'pin' && ST.cur[0] != 'find') ST.tab[key(ST.cur)] = tabsOf(partNow()).find(t => /^(Pins|Legs)$/.test(t)); // Also after a press on the picture
   if (TAB_OF[k]) ST.tab[key(ST.cur)] = TAB_OF[k];
   if (k == 'step') ST.at[ST.cur[1]] = +i;
   paint();

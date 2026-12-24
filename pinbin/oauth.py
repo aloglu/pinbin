@@ -107,7 +107,7 @@ class OAuth:
         if not _place(to) or not any(_same(to, p) for p in places):
             raise Refused("The agent did not register the place where the answer goes. Pinbin does not send it.")
         if q.get("response_type") != "code" or q.get("code_challenge_method") != "S256" or not re.fullmatch(r"[\w-]{43}", q.get("code_challenge", ""), re.ASCII):
-            raise Refused("This agent asks in a way that Pinbin does not accept. Make a key by hand for it, in Settings.")
+            raise Refused("This agent asks in a way that Pinbin does not accept.")
         self._for_here(q, lambda: Refused("This agent asks for something that is not this Pinbin."))
         web = WEB.fullmatch(to)
         return {"name": name, "site": web[1] if web else "", "to": to, "client": q["client_id"], "sent": q.get("redirect_uri"), "challenge": q["code_challenge"], "state": q.get("state")}

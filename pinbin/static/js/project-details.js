@@ -31,7 +31,7 @@ export const leftOver = pr => { // Wires of another variant that are already on 
 };
 
 // ---- Words
-export const haveSay = (p, n) => ST.guest ? n : p.count ? `${n}, ${p.count.toLowerCase()}` : p.own ? `${n} of ${p.own}` : p.ord ? `${p.ord} ordered` : 'None'; // 2 of 5: the project needs 2, and there are 5
+export const haveSay = (p, n) => ST.guest ? n : p.count ? `${n}, not counted` : p.own ? `${n} of ${p.own}` : p.ord ? `${p.ord} ordered` : 'None'; // 2 of 5: the project needs 2, and there are 5
 const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k ? KINDS[w.k] : 'Thin wire'}, ${colourOf(w.c)}`;
 // Where a wire ends: the short name, and a sentence that says where to find it
 function endSay(w, k, pr) {
@@ -48,10 +48,10 @@ const resultRows = s => (s.res || []).map(([n, k, t]) => `<p class="rs"><b>${esc
 export const block = c => `--on:${inkOn(c)};--w:${c == BLACK ? `light-dark(${c},#454c53)` : c == WHITE ? `light-dark(#d2d6d4,${c})` : c}`;
 function wireSay(pr, w, why, open) {
   const E = [endSay(w, 'a', pr), endSay(w, 'b', pr)], find = E.map(e => e[1]).filter(Boolean).join(' '), warn = misled(w);
-  const take = w.bare || pr.draft || ST.guest ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>`;
-  const colours = `<p class="cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</p>`;
+  const colours = `<span class="pal cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</span>`;
+  const take = w.bare || pr.draft || ST.guest ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>${open ? colours : ''}`;
   const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colourOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
-  return { take, text: `<p class="ends"><b>${wireRing(pr, w.a)}${esc(units(E[0][0]))}</b><b>${wireRing(pr, w.b)}${esc(units(E[1][0]))}</b></p>${open && !w.bare ? colours : reason}` };
+  return { take, text: `<p class="ends"><b>${wireRing(pr, w.a)}${esc(units(E[0][0]))}</b><b>${wireRing(pr, w.b)}${esc(units(E[1][0]))}</b></p>${reason}` };
 }
 export function recolour(pr, w, name) {
   want(pr.id, { wires: { [w.id]: COLOURS[name] == w.plan ? null : name } }, `Wire colour: ${w.t}`);
@@ -76,12 +76,18 @@ export function readProject(pr, k, i) {
   }
   if (k == 'obj') {
     const p = P[recordOf(pr, i)], need = needsOf(pr).find(x => x[0] == p.id)?.[1], short = need && !p.count && p.own < need, listed = short && waiting(p.id, 'buy').length;
-    const have = p.count ? `Your records say: ${p.count[0].toLowerCase() + p.count.slice(1)}.` : `You have ${p.own || 'none'}.`, coming = p.ord ? ` ${p.ord} ${p.ord == 1 ? 'is' : 'are'} on the way.` : '';
+    const have = p.count ? 'You did not count yours yet.' : `You have ${p.own || 'none'}.`, coming = p.ord ? ` ${p.ord} ${p.ord == 1 ? 'is' : 'are'} on the way.` : '';
     return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}.${ST.guest ? '' : ` ${esc(have)}${coming}`}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: p.ghost || ST.guest ? '' : `${short && !p.ord && !listed ? button('want', 'Put on the To Buy list') : ''}<button class="b k" data-does="open">Open part</button>` };
   }
   const late = takenSay(pr);
-  if (pr.draft) return { text: `${pr.saved ? `<p>${txt(pr.saved)}</p>` : ''}<p>This is only a draft. Nothing is saved yet.${esc(alsoSay(pr.draft))}</p>${late ? `<p>${lab('check')} ${esc(late)}</p>` : ''}`, does: `${button('bin', 'Delete')}<button class="b" data-start>Show the steps</button>${button('accept', 'Keep', 1)}` };
+  if (pr.draft) return { text: `${pr.saved ? `<p>${txt(pr.saved)}</p>` : ''}<p>This is only a draft. Nothing is saved yet.${esc(alsoSay(pr.draft))}</p>${late ? `<p>${lab('check')} ${esc(late)}</p>` : ''}`, does: `${button('bin', 'Delete', 0, 1)}<button class="b" data-start>Show the steps</button>${button('accept', 'Keep', 1)}` };
   return { text: late ? `<p>${lab('check')} ${esc(late)}</p>` : `<p>${txt(pr.saved)}</p>`, does: `${n.count ? button('apart', 'I took it apart') : ''}<button class="b k" data-start>${n.next < 0 || ST.guest ? 'Show the steps' : n.count ? `Go on with step ${n.next + 1}` : 'Start'}</button>` };
+}
+
+// The bar of all steps. With a mouse, each piece says which step it is, and a press opens it: see gestures.js. On a phone the pieces are too small for a finger, so there it only shows how far the person is.
+export function barsOf(pr, now = -1) { // Every group of steps starts after a wider gap. The buttons and the list of steps do the same for the keyboard
+  let n = 0;
+  return `<div class="bars" aria-hidden="true">${pr.steps().map(([, l]) => `<span style="flex:${l.length}">${l.map(s => `<i data-bar="${n}" class="${n++ == now ? 'n ' : ''}${isDone(pr.id, s) ? 'o' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
 }
 
 export const tally = pr => {

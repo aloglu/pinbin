@@ -43,7 +43,7 @@ const history = p => p.js(`ST.cur = ['part', 'led']; ST.tab['part-led'] = 'Histo
 
 test('the history asks again after a failure', async () => {
   let up = false; const p = await page(() => up ? [200, [change(1)]] : [500, {}]);
-  await history(p); assert.equal(p.js('HIST.failed'), true); assert.match(p.js(`body('History')`), /does not answer/);
+  await history(p); assert.equal(p.js('HIST.failed'), true); assert.match(p.js(`pastRows(P.led)`), /does not answer/);
   up = true; await history(p); assert.equal(p.js('HIST.failed'), false); assert.equal(p.js('HIST.rows.length'), 1); assert.equal(p.sent.length, 2);
   await history(p); assert.equal(p.sent.length, 2, 'and not when it has the newest rows');
 });
@@ -73,8 +73,8 @@ test('an old link that is no address does not stop the page', async () => {
 });
 
 test('typed text gives way when the server has it', async () => {
-  const p = await page(() => [204]), note = text => p.js(`take(${JSON.stringify(all(p.js('VERSION') + 1, { part: [{ ...led, note: text }] }))}); ST.cur = ['part', 'led']; field('note', 'Note', '', 1)`);
-  p.js(`DRAFT['part-led.note'] = 'Mine'`); assert.match(note('Old'), /Not saved yet.*>Mine</); assert.doesNotMatch(note('Mine'), /Not saved yet/);
+  const p = await page(() => [204]), note = text => p.js(`take(${JSON.stringify(all(p.js('VERSION') + 1, { part: [{ ...led, note: text }] }))}); ST.cur = ['part', 'led']; editRow('note') + read(['edit', 'note']).text`);
+  p.js(`DRAFT['part-led.note'] = 'Mine'`); assert.match(note('Old'), /Not saved yet[^]*>Mine</); assert.doesNotMatch(note('Mine'), /Not saved yet/);
   assert.match(note('From the phone'), />From the phone</);
 });
 

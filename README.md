@@ -64,7 +64,7 @@ claude mcp add --transport http pinbin https://pinbin.example.com/mcp
 claude mcp login pinbin
 ```
 
-Settings lists your agents, and there you can remove one. Some programs cannot open a page. For them, choose **Make a key by hand**, and send the key in the header `Authorization`. An agent can only use `/mcp`.
+Settings lists your agents, and there you can remove one. An agent can only use `/mcp`, and it must know OAuth, as the standard asks.
 
 ## Share a project or a part
 

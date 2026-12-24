@@ -11,7 +11,7 @@ import { rowOpen, rowSay } from './details.js';
 // ---- One row, used for everything
 const eq = (k, i) => ST.sel && ST.sel[0] == k && ST.sel[1] == i;
 export const row = (k, i, name, val = '', lead = '') => {
-  const on = !!eq(k, i), opens = !['step', 'strip'].includes(k) && ST.cur[0] != 'find'; // A row opens and shows its explanation
+  const on = !!eq(k, i), opens = k != 'step' && ST.cur[0] != 'find'; // A row opens and shows its explanation
   return `<li><button class="r" data-k="${k}" data-i="${i}" ${opens ? `aria-expanded="${on}"` : `aria-pressed="${on}"`}>${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</button>${opens && on && rowOpen() ? rowSay() : ''}</li>`;
 };
 export const link = (h, name, val = '', lead = '') => `<a class="r" href="${urlOf(h)}" data-page="${h}">${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</a>`;
@@ -29,5 +29,5 @@ const twins = p => p.model && Object.values(P).some(x => x != p && x.name.toLowe
 export const called = p => units(esc(p.name)) + (twins(p) ? `<small class="md">${esc(p.model)}</small>` : '');
 export const partRow = p => rowTo('part-' + p.id, () => called(p), () => esc(countSay(p)), () => pic(p));
 export const buyRow = b => rowTo('buy-' + b.id, () => called(P[b.part]), () => b.want, () => pic(P[b.part]));
-export const button = (does, t, main) => `<button class="b ${main ? 'k' : ''}" data-does="${does}">${t}</button>`;
+export const button = (does, t, main, bad) => `<button class="b ${main ? 'k' : bad ? 'bad' : ''}" data-does="${does}">${t}</button>`;
 export const goRow = (h, name, val1) => `<li><a class="r go" href="${urlOf(h)}" data-page="${h}"><span class="n">${name}</span><span class="v">${val1}</span></a></li>`;

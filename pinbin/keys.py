@@ -148,6 +148,11 @@ class Keys:
             self._db.execute("INSERT INTO passkeys VALUES (?, ?, ?, ?, ?, ?)", (id, new.credential_public_key, new.sign_count, _name(name), now, now))
         return id
 
+    def rename(self, id, name):
+        with self._lock:
+            if not self._db.execute("UPDATE passkeys SET name = ? WHERE id = ?", (_name(name), id)).rowcount:
+                raise Missing("This passkey is gone already.")
+
     def remove(self, id):
         """Every device that signed in with this passkey is out too."""
         with self._lock:
@@ -204,19 +209,12 @@ class Keys:
             if use:
                 self._db.execute("DELETE FROM code")
 
-    # ---- Agents. The person makes a key by hand, or allows an agent that asks: see oauth.py. An agent that asked has tokens, and a hash that belongs to no key
-
-    def new_agent(self, name):
-        """A new key. The person sees it once."""
-        key, now = AGENT + secrets.token_urlsafe(32), int(time.time())
-        with self._lock:
-            self._db.execute("INSERT INTO agents (hash, name, made, used) VALUES (?, ?, ?, 0)", (hashed(key), _name(name), now))
-        return key
+    # ---- Agents that the person allowed: see oauth.py
 
     def agent(self, key):
         """Is this the key of an agent?"""
-        now, h = int(time.time()), hashed(key)
-        row = self._one("SELECT id, used FROM agents WHERE hash = ? OR id = (SELECT agent FROM tokens WHERE hash = ? AND NOT refresh AND until > ?)", h, h, now)
+        now = int(time.time())
+        row = self._one("SELECT a.id, a.used FROM agents a JOIN tokens t ON t.agent = a.id WHERE t.hash = ? AND NOT t.refresh AND t.until > ?", hashed(key), now)
         if row and row[1] < now - MINUTE:
             with self._lock:
                 self._db.execute("UPDATE agents SET used = ? WHERE id = ?", (now, row[0]))
@@ -231,6 +229,7 @@ class Keys:
     def allow_agent(self, name, site, client):
         """site: the website that got the answer, or nothing for a program on the person's device"""
         with self._lock:
+            # The column hash is from the first day, when the person could make a key by hand. Now it only needs something that is not there yet
             id = self._db.execute("INSERT INTO agents (hash, name, made, used) VALUES (?, ?, ?, 0)", (secrets.token_hex(32), name, int(time.time()))).lastrowid
             self._db.execute("INSERT INTO allowed VALUES (?, ?, ?)", (id, hashed(client), site))
         return id
@@ -265,9 +264,9 @@ class Keys:
     def all(self, here=None):
         """here: the passkey that this device used"""
         with self._lock:  # An agent that did not ask for new keys in time cannot come back, so it goes from the list
-            self._db.execute("DELETE FROM agents WHERE id IN (SELECT agent FROM allowed) AND id NOT IN (SELECT agent FROM tokens WHERE until > ?)", (int(time.time()),))
+            self._db.execute("DELETE FROM agents WHERE id NOT IN (SELECT agent FROM tokens WHERE until > ?)", (int(time.time()),))
             return {"passkeys": [{"id": i, "name": n, "used": u, "here": i == here} for i, n, u in self._db.execute("SELECT id, name, used FROM passkeys ORDER BY made, rowid")],
-                    "agents": [{"id": i, "name": n, "used": u, "site": s} for i, n, u, s in self._db.execute("SELECT id, name, used, site FROM agents LEFT JOIN allowed ON agent = id ORDER BY id")]}
+                    "agents": [{"id": i, "name": n, "used": u, "site": s} for i, n, u, s in self._db.execute("SELECT id, name, used, site FROM agents JOIN allowed ON agent = id ORDER BY id")]}
 
 
 def _name(v):

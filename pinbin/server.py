@@ -127,16 +127,16 @@ def sign_in(app, keys):
     def all_keys(request: Request):
         return JSONResponse(keys.all(request.state.passkey), headers={"Cache-Control": "no-store"})
 
+    @app.patch("/api/passkeys/{id}")
+    async def rename(id: str, request: Request):
+        name, = await fields(request, "name")
+        keys.rename(id, name)
+        return keys.all(request.state.passkey)
+
     @app.delete("/api/passkeys/{id}")
     def remove(id: str, request: Request):
         keys.remove(id)
         return keys.all(request.state.passkey)
-
-    @app.post("/api/agents")
-    async def new_agent(request: Request):
-        name, = await fields(request, "name")
-        key = keys.new_agent(name)
-        return JSONResponse({"key": key, **keys.all(request.state.passkey)}, headers={"Cache-Control": "no-store"})
 
     @app.delete("/api/agents/{id}")
     def remove_agent(id: int, request: Request):

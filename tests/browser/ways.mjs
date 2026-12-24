@@ -171,7 +171,7 @@ export const rowsOpen = size => async t => {
 
   await t.test('the tabs stay where they are, also when the next one is short', async () => {
     await start('part-uno'); await p.evaluate(`document.querySelector('#rows .tabs').scrollIntoView({ block: 'center', behavior: 'instant' }); return 1`); await still();
-    const y = await place('#rows .tabs'); for (const tab of ['Similar', 'History', 'Pins']) { await press(`[data-tab=${tab}]`); assert.equal(await place('#rows .tabs'), y, tab); }
+    const y = await place('#rows .tabs'); for (const tab of ['Similar', 'Sources', 'History', 'Pins']) { await press(`[data-tab=${tab}]`); assert.equal(await place('#rows .tabs'), y, tab); }
   });
 
   await t.test('the colours of a wire open in place', async () => {

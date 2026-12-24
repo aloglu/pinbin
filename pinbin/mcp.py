@@ -120,7 +120,7 @@ class Agent:
         many = Counter(p["name"].casefold() for p in now["part"])  # The same name twice: the model tells them apart
         coming = {b["part"]: b["state"] for b in now["buy"]}
         rows = {
-            "part": [(f"{p['id']} | {p['name']}{', ' + p['model'] if many[p['name'].casefold()] > 1 and p.get('model') else ''} | {p['type']} | {p.get('count') or p['owned']}" + (f" | {p['place']}" if p.get("place") else "")
+            "part": [(f"{p['id']} | {p['name']}{', ' + p['model'] if many[p['name'].casefold()] > 1 and p.get('model') else ''} | {p['type']} | {'Not counted' if p.get('count') else p['owned']}" + (f" | {p['place']}" if p.get("place") else "")
                       + (" | details not checked" if p.get("unsure") else "") + (f" | on the To Buy list: {coming[p['id']]}" if p["id"] in coming else ""),
                       f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"]],
             "buy": [(f"{b['id']} | {names.get(b['part'], b['part'])} ({b['part']}) | {b['want']} | {b['state']}" + (f" | {b['order']}" if b.get("order") else ""), "") for b in now["buy"]],

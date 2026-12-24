@@ -20,10 +20,19 @@ const found = q => [...js(`search(${JSON.stringify(q)})`)];
 test('the count says what is there, then what is on its way', () => {
   const says = id => js(`countSay(P['${id}'])`);
   assert.equal(says('res'), '20 owned');
-  assert.equal(says('kit'), 'About 100');
+  assert.equal(says('kit'), 'Not counted');
   assert.equal(says('aht'), '3 ordered');
   assert.equal(says('cap'), 'To buy');
   assert.equal(says('fan'), 'None'); // It arrived, and then somebody counted none
+});
+
+test('similar parts are the same kind of thing', () => {
+  const kin = (name, names) => [...js(`similarTo({ id: 'me', name: ${JSON.stringify(name)}, type: 'A' }, ${JSON.stringify(names.map((n, i) => ({ id: 'x' + i, name: n, type: 'A' })).concat({ id: 'me', name, type: 'A' }, { id: 'far', name, type: 'B' }))}).map(x => x.name)`)];
+  assert.deepEqual(kin('Red LED, 5 mm', ['Buzzer', 'Yellow LED, 5 mm', 'Box of LEDs, 118 pieces']), ['Box of LEDs, 118 pieces', 'Yellow LED, 5 mm', 'Buzzer']); // The same kind first
+  const eight = ['Brush', 'Meter', 'Solder', 'Stand', 'Tweezers', 'Cutter', 'Mat', 'Iron'];
+  assert.equal(kin('Pump', eight).length, 8);
+  assert.deepEqual(kin('Pump', [...eight, 'Glue']), []); // Too many other things
+  assert.deepEqual(kin('Pump', [...eight, 'Small pump']), ['Small pump']);
 });
 
 test('search looks at the name first, then the other fields', () => {

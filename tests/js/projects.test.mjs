@@ -157,7 +157,7 @@ test('the parts of a project say how many there are', async () => {
   const d = await device(server()), say = (id, n) => d.js(`haveSay(P['${id}'], ${n})`);
   assert.equal(say('btn', 1), '1 of 4');
   assert.equal(say('enc2', 1), '2 ordered');
-  assert.equal(say('ledy', 1), '1, some');
+  assert.equal(say('ledy', 1), '1, not counted');
   assert.equal(say('pb', 1), 'None');
 });
 

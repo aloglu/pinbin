@@ -48,7 +48,7 @@ export async function share() {
   const show = () => {
     const url = linkOf(id), word = phone() ? 'Send link' : 'Copy link';
     d.innerHTML = `<h2 id="ask-t">Share ${esc(name)}</h2><p>Anyone with the link can look at this ${kind}. They cannot change anything, and they do not see your other parts and projects.</p>${
-      url ? `<input id="share-link" aria-label="Link" readonly value="${esc(url)}">` : ''}<form method="dialog">${url ? '<button class="b off" value="stop">Stop sharing</button>' : ''}<button class="b" value="">Close</button><button class="b k" type="button" data-send autofocus>${word}</button></form>`;
+      url ? `<input id="share-link" aria-label="Link" readonly value="${esc(url)}">` : ''}<form method="dialog">${url ? '<button class="b bad off" value="stop">Stop sharing</button>' : ''}<button class="b" value="">Close</button><button class="b k" type="button" data-send autofocus>${word}</button></form>`;
     $('[data-send]', d).onclick = async e => {
       if (!linkOf(id)) { e.target.disabled = true; if (!await ask(`/api/links/${id}`, 'POST')) return d.close(); show(); }
       if (d.open) send(name, linkOf(id), $('[data-send]', d));

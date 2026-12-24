@@ -28,6 +28,8 @@
   --sub: light-dark(#575757, #b0b0ad);
   --line: light-dark(#d6d6d4, #3a3a39);
   --edge: light-dark(#767674, #7d7d7a);
+  --bad: light-dark(#b8101a, #ff9a94); /* What takes something away */
+  --bad-fill: light-dark(#c8101c, #c8202b);
   --focus: light-dark(#0050d8, #8ab4ff);
   --floor: var(--view); /* Under a 3D model */
   --bar: 56px;
@@ -142,12 +144,18 @@ ul {
   border: 1px solid var(--edge);
   background: var(--deep);
   box-shadow: 0 6px 24px light-dark(#0002, #0008);
+  container-type: inline-size;
+  --side: 22px;
 }
 .sc {
   flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+/* A scrollbar comes when a row opens and the words get longer. It takes its width from the empty space at the side, so no word moves */
+#rows .sc :is(.r, .in, .step, .un, .g, .do, .none0, h3, .acts.end) {
+  padding-right: calc(var(--side) - 100cqw + 100%);
 }
 .sq {
   display: grid;
@@ -221,7 +229,7 @@ ul {
 /* The search stands over the bar. Nothing else moves. */
 .find {
   position: absolute;
-  inset: 5px 11px 5px 12px;
+  inset: 6px 12px;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -234,9 +242,12 @@ ul {
 #bar:has(.find:not([hidden])) > :not(.find) {
   visibility: hidden;
 }
-.find:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 1px var(--focus);
+.find:focus-within { /* One border and no shadow: a screen with a scale of 125 % draws a border with whole pixels, but not a shadow */
+  padding-left: 11px;
+  border: 2px solid var(--focus);
+}
+.find:focus-within #clr {
+  margin-right: -1px;
 }
 .find > svg {
   flex: none;
@@ -286,7 +297,7 @@ ul {
 }
 #open h1 {
   flex: 1;
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1.15;
 }
 
@@ -317,8 +328,37 @@ a.r:not(.go) {
   font-size: 16px;
   text-align: right;
 }
+/* The details have three sizes of text: the name of the page, the headings of the groups, and everything else. Each row has one height. */
+#rows .r {
+  min-height: 48px;
+  padding-block: 4px;
+  font-size: 17px;
+}
+#rows .r .n {
+  min-width: min-content; /* Never narrower than its longest word */
+}
 #rows .r .v {
-  max-width: 40%;
+  flex-shrink: 1;
+  max-width: 50%;
+  font-size: 17px;
+}
+#rows a.r {
+  height: auto;
+}
+#rows a.r .n {
+  color: var(--act); /* It leads to another page */
+}
+#rows a.r :is(.l, .th) {
+  width: 44px;
+  height: 36px;
+}
+#rows [data-k='edit'] .v {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#rows [data-k='edit'][aria-expanded='true'] .v {
+  display: none; /* It stands in the field right below */
 }
 .r .v:has(> i) {
   display: flex;
@@ -369,6 +409,7 @@ a.r .th {
   color: var(--sub);
   font-size: 15px;
   font-weight: 400;
+  letter-spacing: 0;
 }
 @media (hover: hover) {
   a.r:not([aria-current='true']):hover,
@@ -382,46 +423,83 @@ a.r .th {
   background: var(--pick);
   box-shadow: inset 5px 0 var(--act);
 }
-.r[aria-current='true'] .n,
-.r[aria-pressed='true'] .n {
-  -webkit-text-stroke: 0.045em currentColor; /* Bold, but each letter is as wide as before. So no word goes to another line, and nothing moves */
-}
 .r[aria-pressed='true'] .num {
   color: var(--act);
 }
 .r:not([aria-pressed='true']):has(.num .ok) .n {
   color: var(--sub);
 }
+.acts.end {
+  margin: 0;
+  padding: 20px 22px 24px;
+}
+/* The colours of a resistor, small, in its row */
+.r .strs {
+  display: flex;
+  gap: 3px;
+}
+.r .v .strs i {
+  width: 9px;
+  height: 24px;
+}
+#rows .un:has(> .wide) {
+  padding: 0;
+}
+.wide { /* Rows inside an open row, as wide as the others */
+  border-top: 1px solid var(--line);
+}
+/* Where the facts come from */
+.srcs li > * {
+  position: relative;
+  display: grid;
+  padding: 11px 52px 12px 22px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  font-size: 17px;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.srcs a b {
+  color: var(--act);
+}
+.srcs b {
+  font-weight: 400;
+}
+.srcs svg {
+  position: absolute;
+  top: 14px;
+  right: calc(var(--side) - 100cqw + 100%);
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--act);
+  stroke-width: 2;
+}
 .act .n {
   color: var(--act);
   font-weight: 600;
 }
-/* An arrow shows that a row opens */
-#rows :is([aria-expanded], .go)::after {
+/* An arrow has one meaning: this row opens here. A row that leads to another page is blue */
+#rows .r[aria-expanded]::after {
   content: '';
   flex: none;
   width: 9px;
   height: 9px;
   margin: 0 4px 5px 0;
-  border: solid var(--act);
-  border-width: 0 2.4px 2.4px 0;
+  border: solid var(--sub);
+  border-width: 0 2px 2px 0;
   rotate: 45deg;
 }
-#rows .go::after {
-  margin-bottom: 0;
-  rotate: -45deg;
-}
-#rows [aria-expanded='true']::after {
+#rows .r[aria-expanded='true']::after {
   margin-bottom: -5px;
   rotate: 225deg;
 }
 #rows .r[aria-expanded='true'] {
   border-bottom-color: transparent;
   background: var(--view);
-  -webkit-text-stroke: 0.045em currentColor;
 }
 #rows [data-k='wire'][aria-expanded='true'] .v {
-  display: none; /* Both ends stand right below */
+  visibility: hidden; /* Both ends stand right below. The space stays, so the name does not move */
 }
 #ls ul {
   position: relative;
@@ -470,6 +548,9 @@ a.r .th {
 .none0 {
   padding: 16px 22px;
 }
+.none0.soon { /* Usually the answer is quicker than this word */
+  animation: come 0.2s 0.6s backwards;
+}
 #ls :is(.none0, .set, .key) {
   position: static;
   height: auto;
@@ -480,12 +561,13 @@ a.r .th {
   z-index: 1;
   display: flex;
   justify-content: space-between;
-  padding: 14px 22px 5px;
+  align-items: baseline;
+  padding: 16px 22px 6px;
   border-bottom: 1px solid var(--line);
   background: var(--deep);
-  color: var(--sub);
-  font-size: 16px;
-  line-height: 1.25;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 .g span {
   font-size: 15px;
@@ -560,6 +642,7 @@ a.r .th {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--ink);
+  font-size: 17px;
   font-weight: 600;
 }
 a.b {
@@ -571,6 +654,15 @@ a.b {
 .b.k {
   border-color: var(--fill);
   background: var(--fill);
+  color: #fff;
+}
+.b.bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+#ask .b.bad[value='yes'] {
+  border-color: var(--bad-fill);
+  background: var(--bad-fill);
   color: #fff;
 }
 .b.did {
@@ -611,7 +703,7 @@ a.t {
   display: flex;
   flex: none;
   height: 52px;
-  margin-top: 8px;
+  margin-top: 16px;
   padding: 0 12px;
   border-bottom: 1px solid var(--line);
 }
@@ -629,7 +721,7 @@ a.t {
 /* The words */
 .top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: start;
   flex: none;
   padding: 14px 22px 10px;
@@ -638,10 +730,13 @@ a.t {
   font-size: 23px;
   line-height: 1.2;
 }
-.top [data-share] {
-  margin: -8px -11px -8px 0;
+.top :is([data-share], .cart) {
+  margin-block: -8px;
 }
-#app [data-share].on {
+.top [data-share] {
+  margin-right: -11px;
+}
+#app :is([data-share], .cart).on {
   color: var(--act);
 }
 .top [data-back] {
@@ -659,7 +754,10 @@ a.t {
 .in,
 .step {
   padding: 4px 22px 20px;
-  font-size: 18px;
+  font-size: 17px;
+}
+.in:has(+ h3) {
+  padding-bottom: 0;
 }
 .un {
   padding: 2px 22px 20px;
@@ -667,15 +765,8 @@ a.t {
   background: var(--view);
   font-size: 17px;
 }
-.un .word,
-.src0 {
-  padding: 16px 22px 24px;
-}
-.say {
-  font-size: 20px;
-}
 #rows h2 {
-  font-size: 24px;
+  font-size: 20px;
   line-height: 1.2;
 }
 #rows h2 .s {
@@ -684,12 +775,15 @@ a.t {
 }
 #rows h3 {
   margin: 0;
-  padding: 14px 22px 8px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  color: var(--sub);
-  font-size: 16px;
-  font-weight: 400;
+  padding: 28px 22px 6px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#rows ul > li:last-child > .r[aria-expanded='false'],
+#rows ul > li:last-child > a.r,
+#rows ul > li:last-child.r {
+  border-bottom: 0;
 }
 #rows small {
   color: var(--sub);
@@ -714,15 +808,8 @@ a.t {
 .acts:empty {
   display: none;
 }
-.acts .b {
-  min-height: 48px;
-}
 .in .acts .k {
-  flex: 1 0 auto;
   order: -1;
-  min-height: 56px;
-  font-size: 18px;
-  text-align: center;
 }
 .now {
   display: flex;
@@ -770,8 +857,8 @@ a.t {
 }
 
 /* Fields */
-.fd input,
-.fd textarea,
+.un > input,
+.un > textarea,
 .ct input,
 #f-size {
   height: 44px;
@@ -780,61 +867,53 @@ a.t {
   border-radius: 0;
   background: var(--bg);
 }
-.fd input:focus,
-.fd textarea:focus,
+.un > input:focus,
+.un > textarea:focus,
 .ct input:focus,
 #f-size:focus {
   outline: 3px solid var(--focus);
   outline-offset: -1px;
 }
-.fd ::placeholder,
+.un > ::placeholder,
 .ct input::placeholder {
   color: var(--sub);
   opacity: 1;
   font-weight: 400;
 }
-.r.fd {
-  padding-block: 8px;
-}
-.fd input {
-  flex: 0 1 62%;
-}
-.fd input::-webkit-calendar-picker-indicator {
-  display: none !important;
-}
-.fd.long {
-  display: block;
-}
-.fd.long textarea {
+.un > :is(input, textarea) {
   display: block;
   width: 100%;
+}
+.un > input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+.un > textarea {
   height: auto;
-  min-height: 48px;
-  margin-top: 6px;
+  min-height: 112px;
   padding: 10px 12px;
   line-height: 1.4;
   overflow: hidden;
   resize: none;
 }
 .uns {
-  margin-left: 8px;
   color: light-dark(#8a5200, #f2b63a);
   font-size: 15px;
 }
-.ct {
+.ct { /* A number: one field, with less and more at its ends */
   display: flex;
-  align-items: center;
-  margin: 0 -8px 0 0;
+  border: 1px solid var(--edge);
+  background: var(--bg);
 }
 .ct input {
-  width: 56px;
+  flex: 1;
   padding: 0;
-  font-size: 19px;
-  font-weight: 700;
+  border: 0;
+  background: none;
   text-align: center;
 }
-.ct .sq {
-  color: var(--act);
+.ct .sq svg {
+  width: 18px;
+  height: 18px;
 }
 #f-size {
   width: 130px;
@@ -865,16 +944,20 @@ a.t {
 }
 .bars {
   display: flex;
-  gap: 3px;
+  gap: 5px;
   margin: 2px 0 16px;
 }
+.bars span {
+  display: flex;
+  gap: 1px;
+}
 .in .bars {
-  margin: 14px 0 0;
+  margin: 6px 0 0;
 }
 .bars i {
   flex: 1;
   height: 8px;
-  background: var(--line);
+  background: light-dark(#c4c4c1, #4c4c4a);
 }
 .bars .o {
   background: var(--ok);
@@ -882,15 +965,58 @@ a.t {
 .bars .n {
   background: var(--act);
 }
+.how {
+  margin-top: 14px;
+  color: var(--sub);
+  font-size: 16px;
+}
+@media (hover: hover) and (pointer: fine) { /* With a mouse, each piece opens its step */
+  .bars {
+    align-items: center;
+    height: 44px;
+    margin-block: -4px 6px;
+    cursor: pointer;
+  }
+  .in .bars {
+    margin-block: -4px 0;
+  }
+  .bars i {
+    height: 20px;
+  }
+  .bars .at0 {
+    margin-inline: -1px;
+    scale: 1 1.6;
+  }
+}
+#tip { /* Which step stands under the mouse */
+  position: fixed;
+  z-index: 8;
+  max-width: 280px;
+  padding: 7px 12px 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 16px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+#tip.o {
+  background: #17733a;
+  color: #fff;
+}
+#tip.n {
+  background: var(--fill);
+  color: #fff;
+}
+#tip small {
+  display: block;
+  font-size: 15px;
+}
 .step {
   min-height: 330px;
 }
 #rows .step h2 {
   font-size: 28px;
   line-height: 1.15;
-}
-.step .tx {
-  font-size: 19px;
 }
 .do {
   position: sticky;
@@ -907,8 +1033,7 @@ a.t {
 }
 .do .b {
   flex: 1;
-  min-height: 60px;
-  font-size: 20px;
+  min-height: 48px;
   text-align: center;
 }
 .do .st + .b {
@@ -917,6 +1042,7 @@ a.t {
 
 /* A wire: which one, where it goes, why */
 .take {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -931,7 +1057,7 @@ a.t {
   border: 1px solid light-dark(#0007, #fffb);
   border-radius: 6px;
 }
-.take button {
+.take > button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -939,18 +1065,18 @@ a.t {
   margin: -6px 0;
   text-align: left;
 }
-#rows .take button::after {
+#rows .take > button::after {
   display: none;
 }
 /* A colour block: flat colour. Hover and press only change its shade, towards the colour of its arrow. */
-.take button i,
+.take > button i,
 .cs i {
   border: 0;
   border-radius: 3px;
   background: var(--w);
   transition: background-color 0.15s;
 }
-.take button i {
+.take > button i {
   display: grid;
   place-items: center;
   width: 44px;
@@ -1005,11 +1131,19 @@ a.t {
 .why {
   color: var(--sub);
 }
-.cs {
+.cs { /* It hangs below the button that opens it, over the words. So nothing moves */
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline: -8px;
+  z-index: 3;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
-  margin: 10px -4px 0;
+  padding: 8px;
+  border: 1px solid var(--edge);
+  background: var(--deep);
+  box-shadow: 0 6px 24px light-dark(#0002, #0008);
+  scroll-margin-bottom: 90px;
 }
 .cs button {
   min-height: 52px;
@@ -1018,8 +1152,9 @@ a.t {
   line-height: 1.2;
   text-align: center;
 }
-.cs i {
+.take .cs i {
   display: block;
+  width: auto;
   height: 24px;
   margin-bottom: 3px;
 }
@@ -1092,8 +1227,8 @@ a.t {
   color: var(--act);
   font-weight: 700;
 }
-.fs + .hues {
-  margin-top: 6px;
+.hue-n {
+  margin: 12px 0 4px;
 }
 .fr #rows .v {
   color: var(--ink);
@@ -1179,10 +1314,6 @@ a.t {
   margin-right: auto;
   padding: 0;
   border-color: transparent;
-  color: var(--act);
-}
-#ask form:has(input) {
-  flex-wrap: wrap;
 }
 #ask form {
   display: flex;
@@ -1242,6 +1373,9 @@ a.t {
 }
 #zoom {
   margin-left: 16px;
+}
+#mode[hidden] + #zoom { /* With one picture only, + starts where the word 3D starts on other pages */
+  margin-left: -6px;
 }
 :is(#tool, #sides) button {
   min-width: 44px;
@@ -1576,6 +1710,14 @@ a.t {
 .door .b:disabled {
   opacity: 0.6;
 }
+.door .words {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.door .words,
+.door #code {
+  margin-bottom: 16px;
+}
 .door #lost {
   min-height: 44px;
   margin-top: 12px;
@@ -1624,15 +1766,29 @@ a.t {
   overflow-wrap: anywhere;
   user-select: all;
 }
-.key small,
-.act small {
-  font-weight: 400;
+.key small {
   display: block;
   color: var(--sub);
   font-size: 15px;
 }
 .key .b {
   flex: none;
+}
+.key .sq {
+  margin-right: -12px;
+  color: var(--act);
+}
+#ask form:has(label) {
+  flex-wrap: wrap;
+}
+#ask label {
+  flex: 0 0 100%;
+  margin: 14px 0 -6px;
+  font-weight: 600;
+}
+#ask label + input {
+  flex: 0 0 100%;
+  margin-bottom: 8px;
 }
 .no-link main {
   width: min(560px, 100%);
@@ -1684,6 +1840,7 @@ a.t {
     grid-area: 1 / 2 / 3 / 3;
   }
   #rows {
+    --side: 16px;
     grid-area: 2 / 1;
     place-self: stretch;
     width: auto;
@@ -1708,7 +1865,8 @@ a.t {
     padding: 0 8px;
     font-size: 16px;
   }
-  #zoom {
+  #tool #mode + #zoom {
+    order: 1;
     margin-left: auto;
   }
   #undrawn {
@@ -1719,7 +1877,8 @@ a.t {
   .in,
   .step,
   .un,
-  .src0,
+  .srcs li > *,
+  .acts.end,
   .g,
   .none0,
   .opt,
@@ -1728,6 +1887,9 @@ a.t {
   #rows h3,
   #ls h3 {
     padding-inline: 16px;
+  }
+  .srcs li > * {
+    padding-right: 48px;
   }
   .hues i {
     height: 24px;
@@ -1781,7 +1943,7 @@ a.t {
     overflow: visible;
   }
   .step {
-    min-height: calc(100cqh - var(--bar) - 71px - clamp(270px, 45cqh, 560px)); /* So Done is always at the bottom of the screen */
+    min-height: calc(100cqh - var(--bar) - 67px - clamp(270px, 45cqh, 560px)); /* So Done is always at the bottom of the screen */
     padding-bottom: 12px;
     font-size: 16px;
   }
@@ -1798,16 +1960,19 @@ a.t {
   .step .bars {
     margin-bottom: 10px;
   }
+  .cs {
+    scroll-margin-bottom: 8px;
+  }
+  .take {
+    scroll-margin-top: 8px;
+  }
   #rows:has(.step) {
     padding-top: 0;
   }
   .do {
-    height: 71px;
+    height: 67px;
     padding-block: 8px 10px;
     border-top: 1px solid var(--line);
-  }
-  .do .b {
-    min-height: 52px;
   }
 }
 @container pg (max-width: 899px) {
@@ -1829,7 +1994,7 @@ a.t {
 /* What stays at the top must not cover a row that the page scrolls to */
 @media (max-width: 899px) and (orientation: portrait) {
   #pg:has(#app.item) {
-    scroll-padding: var(--bar) 0 71px;
+    scroll-padding: var(--bar) 0 67px;
   }
   #pg:has(#app.on) {
     scroll-padding-top: calc(var(--bar) + clamp(270px, 45svh, 560px));

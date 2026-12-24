@@ -24,6 +24,8 @@
         <pre class="code" tabindex="0">docker compose exec pinbin python -m pinbin.code</pre>
         <label for="code">Code</label>
         <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="0000 0000" />
+        <label for="name">Name of the passkey</label>
+        <input id="name" class="words" maxlength="40" autocomplete="off" />
         <button class="b k">Make a passkey</button>
         <p class="sub">This device then opens Pinbin with your face, your finger or its own code. Pinbin has no password.</p>
       </form>

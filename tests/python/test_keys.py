@@ -12,10 +12,9 @@ import struct
 import time
 
 import cbor2
-import jwt
 import pytest
 from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
 from pinbin import keys as module
@@ -249,6 +248,19 @@ def test_a_removed_passkey_is_out_at_once(app, tmp_path):
         assert c.delete(f"/api/passkeys/{b64(d.id)}").status_code == 404
 
 
+def test_a_passkey_gets_another_name(app, tmp_path):
+    with browser(app) as c, browser(app) as stranger:
+        d = first(c, tmp_path)
+        at = f"/api/passkeys/{b64(d.id)}"
+        assert stranger.patch(at, json={"name": "Mine"}).status_code == 401
+        assert c.patch(at, json={"name": "Mine"}, headers={"Origin": "https://other.example"}).status_code == 403
+        for bad in ({}, {"name": ""}, {"name": "  "}, {"name": 5}, {"name": "x" * 41}, {"name": "Mine", "used": 0}):
+            assert c.patch(at, json=bad).status_code == 422
+        assert [k["name"] for k in c.get("/api/keys").json()["passkeys"]] == ["Phone"]
+        assert [k["name"] for k in c.patch(at, json={"name": "  My \n phone "}).json()["passkeys"]] == ["My phone"]
+        assert c.patch("/api/passkeys/nobody", json={"name": "Mine"}).status_code == 404
+
+
 def test_a_session_ends(app, tmp_path, monkeypatch):
     with browser(app) as c, browser(app) as other:
         d = first(c, tmp_path)
@@ -262,58 +274,13 @@ def test_a_session_ends(app, tmp_path, monkeypatch):
             assert other.get("/api/workshop").status_code == status, day
 
 
-def test_agents(app, tmp_path):
-    ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
-    with browser(app) as c, browser(app) as agent:
-        first(c, tmp_path)
-        r = c.post("/api/agents", json={"name": " My  agent "}).json()
-        key, one = r["key"], r["agents"][0]
-        assert one["name"] == "My agent" and one["used"] == 0 and "key" not in c.get("/api/keys").json() and key.encode() not in (tmp_path / "access.db").read_bytes()
-        head = {"authorization": f"Bearer {key}"}
-        assert agent.post("/mcp", json=ping, headers=head).status_code == 200 and c.get("/api/keys").json()["agents"][0]["used"] > 0
-        for bad in ({}, {"authorization": key}, {"authorization": f"Basic {key}"}, {"authorization": f"Bearer {key}x"}, {"authorization": "Bearer "}, {"cookie": f"__Host-pinbin={key}"}):
-            assert agent.post("/mcp", json=ping, headers=bad).status_code == 401, bad
-        assert c.post("/mcp", json=ping).status_code == 401  # A page in the browser is no agent
-        for path in ("/", "/api/workshop", "/api/backup", "/api/keys", "/photos/x"):  # The key opens nothing else
-            assert agent.get(path, headers=head).status_code == 401, path
-        assert agent.post("/api/agents", json={"name": "x"}, headers=head).status_code == 401
-        assert c.delete(f"/api/agents/{one['id']}").json()["agents"] == [] and c.delete(f"/api/agents/{one['id']}").status_code == 404
-        assert agent.post("/mcp", json=ping, headers=head).status_code == 401
-
-
-def test_when_a_key_was_used(app, tmp_path, monkeypatch):
-    """Settings shows it. An agent asks often, so Pinbin saves the time once in a minute."""
+def test_when_a_passkey_was_used(app, tmp_path, monkeypatch):
     start = int(time.time()) + 1000
     with browser(app) as c:
         d = first(c, tmp_path)
-        key = c.post("/api/agents", json={"name": "x"}).json()["key"]
-        for later, want in ((0, 0), (59, 0), (61, 61), (100, 61), (200, 200)):
-            monkeypatch.setattr(module.time, "time", lambda: start + later)
-            c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers={"authorization": f"Bearer {key}"})
-            assert c.get("/api/keys").json()["agents"][0]["used"] == start + want, later
+        monkeypatch.setattr(module.time, "time", lambda: start)
         sign_in(c, d)
-        assert c.get("/api/keys").json()["passkeys"] == [{"id": b64(d.id), "name": "Phone", "used": start + 200, "here": True}]
-
-
-def test_both_locks(tmp_path, monkeypatch):
-    """Cloudflare Access and passkeys together: a person needs both, and an agent needs one"""
-    good = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda self, t: type("K", (), {"key": good.public_key()}))
-    proof = {"cf-access-jwt-assertion": jwt.encode({"aud": "a", "iss": "https://t.example", "exp": time.time() + 60}, good, "RS256"), "accept": "text/html"}
-    ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
-    app = create_app(tmp_path, "https://t.example", "a", URL)
-    with browser(app) as c, browser(app) as out:
-        assert out.get("/").status_code == 401 and "<html" not in out.get("/", headers={"accept": "text/html"}).text and out.post("/api/sign-in/ask").status_code == 401
-        c.headers.update(proof)
-        assert "<body data-new" in c.get("/").text
-        first(c, tmp_path)
-        assert c.get("/").status_code == 200
-        out.cookies = c.cookies
-        assert out.get("/api/workshop").status_code == 401  # A session alone is not enough
-        out.cookies.clear()
-        key = c.post("/api/agents", json={"name": "x"}).json()["key"]
-        assert out.post("/mcp", json=ping).status_code == 401
-        assert out.post("/mcp", json=ping, headers=proof).status_code == 200 and out.post("/mcp", json=ping, headers={"authorization": f"Bearer {key}"}).status_code == 200
+        assert c.get("/api/keys").json() == {"passkeys": [{"id": b64(d.id), "name": "Phone", "used": start, "here": True}], "agents": []}
 
 
 def test_the_keys_are_not_in_a_backup_and_a_restore_keeps_them(app, tmp_path):

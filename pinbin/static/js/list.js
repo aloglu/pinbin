@@ -4,7 +4,7 @@ import { svgOf } from './engine/drawing.js';
 import { P, val } from './engine/core.js';
 import { byName, onList, orderOf, search } from './records.js';
 import { esc } from './text.js';
-import { $, $$ } from './dom.js';
+import { $, $$, bolden } from './dom.js';
 import { FINDER, findFor, ohmOf } from './resistor.js';
 import { inList, key, onPage, pageOf, setQ } from './router.js';
 import { buyRow, headRow, link, partRow } from './rows.js';
@@ -47,7 +47,7 @@ export function list(reset) {
   if (reset) $('#ls').scrollTop = 0;
   if (n) return rowsIn();
   ST.drawnRows = 'none';
-  el.innerHTML = ST.list == 'settings' && !ST.q.trim() ? settingsBody() : `<li class="none0">${ST.q.trim() ? `Nothing matches “${esc(ST.q)}”.` : ST.list == 'to-buy' ? 'Nothing to buy. To add something, open a part and press “Put on the To Buy list”.' : ST.list == 'projects' ? 'There are no projects yet.' : 'There are no parts yet. Your agent can add them.'}</li>`;
+  el.innerHTML = ST.list == 'settings' && !ST.q.trim() ? settingsBody() : `<li class="none0">${ST.q.trim() ? `Nothing matches “${esc(ST.q)}”.` : ST.list == 'to-buy' ? 'Nothing to buy. To add something, open a part and press the cart next to its name.' : ST.list == 'projects' ? 'There are no projects yet.' : 'There are no parts yet. Your agent can add them.'}</li>`;
 }
 
 export function rowsIn(keep) { // keep: a row that must exist, for the keyboard
@@ -59,7 +59,7 @@ export function rowsIn(keep) { // keep: a row that must exist, for the keyboard
   const ns = Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
   if (LS[f] && !ns.includes(f)) ns.push(f);
   $('#ls ul').innerHTML = ns.map(i => `<li data-n="${i}" style="top:${i * ROWH - UP}px" aria-setsize="${LS.length}" aria-posinset="${i + 1}">${LS[i]()}</li>`).join('');
-  $(`#ls [data-page="${CSS.escape(now)}"]`)?.setAttribute('aria-current', 'true');
+  $(`#ls [data-page="${CSS.escape(now)}"]`)?.setAttribute('aria-current', 'true'); bolden(el);
   if (LS[f]) $(`#ls li[data-n="${f}"] a`)?.focus({ preventScroll: true });
 }
 

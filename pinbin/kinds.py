@@ -174,7 +174,7 @@ KINDS = {
         "place": _text(60),
         "fit": _tree(12000),  # Its legs, size and limits. A project needs them to use the part.
         "note": _text(2000),
-        "count": _text(40),  # Words instead of a number, while nobody has counted: "Some"
+        "count": _text(40),  # From the old Pinbin: words instead of a number, such as "Some". They only mean that nobody has counted yet. New ones are not needed
     },
     "buy": {
         "part": _text(80, True),

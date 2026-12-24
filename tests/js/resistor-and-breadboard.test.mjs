@@ -49,8 +49,8 @@ test('it names the part that the person owns, and says when there is none', () =
   const said = ohm => get(`(FIND.typed = null, FIND.v = bandsFor(${ohm}, 5), readFind(0))`), clean = t => t.replaceAll('\u00a0', ' ');
   assert.equal(clean(said(220).title), '220 Ω. You own 9.'); assert.match(said(220).does, /data-go="part-r220"/);
   assert.equal(clean(said(470).title), '470 Ω. You own none.');
-  assert.equal(clean(said(4700).title), '4.7 kΩ. You own some.');
-  assert.equal(clean(said(33).title), '33 Ω. Maybe in your box.');
+  assert.equal(clean(said(4700).title), '4.7 kΩ. Not counted yet.');
+  assert.equal(clean(said(33).title), '33 Ω. Not counted yet.');
   const none = said(560); assert.equal(clean(none.title), '560 Ω'); assert.match(none.text, /Look in your box of resistors, 600 pieces\./); assert.match(none.does, /part-kit/);
   assert.match(get('(FIND.v = [2, 3, 0, 0, 1], findHue(1, 3), readFind(0).text)'), /not a usual size/); // 230 Ω is in no usual row of sizes
   assert.match(get('(FIND.v = [2, 2, 0, 0, 1], FIND.typed = "22x", readFind(0).text)'), /cannot read this size/);

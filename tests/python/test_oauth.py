@@ -3,9 +3,12 @@
 import hashlib
 import json
 import re
+import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from test_keys import URL, alone, app, b64, browser, first  # noqa: F401
 
 from pinbin import oauth as module
@@ -226,7 +229,6 @@ def test_new_keys_for_old_ones(two, clock):
 def test_an_agent_that_stays_away(two, clock):
     c, agent = two
     client, a = connected(c, agent)
-    c.post("/api/agents", json={"name": "By hand"})
     clock[0] += 89 * 86400
     c.cookies.clear()  # The session has its own end. See test_keys.py
     a = renew(agent, client, a["refresh_token"]).json()
@@ -239,9 +241,9 @@ def test_an_agent_that_stays_away(two, clock):
 def test_the_list_forgets_an_agent_that_cannot_come_back(app, tmp_path, clock):  # noqa: F811
     from pinbin.keys import Keys
     k = Keys(tmp_path / "access.db", URL)
-    k.new_agent("By hand")
+    k.save_tokens(k.allow_agent("Old", "", "o"), "x", 3600, "y", 80 * 86400)
     k.save_tokens(k.allow_agent("Claude", "claude.ai", "c"), "a", 3600, "r", 90 * 86400)
-    for later, want in ((0, ["By hand", "Claude"]), (90 * 86400 - 1, ["By hand", "Claude"]), (1, ["By hand"])):
+    for later, want in ((0, ["Old", "Claude"]), (80 * 86400 - 1, ["Old", "Claude"]), (1, ["Claude"]), (10 * 86400 - 1, ["Claude"]), (1, [])):
         clock[0] += later
         assert [a["name"] for a in k.all()["agents"]] == want
 
@@ -270,3 +272,46 @@ def test_two_agents_have_their_own_keys(two):
     assert len({x[k] for x in (a, b, a2, b2) for k in ("access_token", "refresh_token")}) == 8 and len(agents(c)) == 2
     c.delete(f"/api/agents/{c.get('/api/keys').json()['agents'][0]['id']}")
     assert mcp(agent, a2["access_token"]) == 401 and mcp(agent, b2["access_token"]) == 200
+
+
+def test_what_opens_mcp(two):
+    c, agent = two
+    key = connected(c, agent)[1]["access_token"]
+    for bad in ({}, {"authorization": key}, {"authorization": f"Basic {key}"}, {"authorization": f"Bearer {key}x"}, {"authorization": "Bearer "}, {"cookie": f"__Host-pinbin={key}"}):
+        assert agent.post("/mcp", json=PING, headers=bad).status_code == 401, bad
+    assert c.post("/mcp", json=PING).status_code == 401  # A page in the browser is no agent
+    assert c.post("/api/agents", json={"name": "x"}).status_code == 404  # Nobody makes a key by hand anymore
+    one = c.get("/api/keys").json()["agents"][0]["id"]
+    assert c.delete(f"/api/agents/{one}").status_code == 200 and c.delete(f"/api/agents/{one}").status_code == 404
+
+
+def test_when_an_agent_came(two, clock):
+    """Settings shows it. An agent asks often, so Pinbin saves the time once in a minute."""
+    c, agent = two
+    start = clock[0]
+    key = connected(c, agent)[1]["access_token"]
+    for later, want in ((0, 0), (59, 0), (61, 61), (100, 61), (200, 200)):
+        clock[0] = start + later
+        assert mcp(agent, key) == 200
+        assert c.get("/api/keys").json()["agents"] == [{"id": 1, "name": "Claude", "used": start + want, "site": "claude.ai"}], later
+
+
+def test_both_locks(tmp_path, monkeypatch):
+    """Cloudflare Access and passkeys together: a person needs both, and an agent needs one"""
+    good = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda self, t: type("K", (), {"key": good.public_key()}))
+    proof = {"cf-access-jwt-assertion": jwt.encode({"aud": "a", "iss": "https://t.example", "exp": time.time() + 60}, good, "RS256"), "accept": "text/html"}
+    ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    app = create_app(tmp_path, "https://t.example", "a", URL)
+    with browser(app) as c, browser(app) as out:
+        assert out.get("/").status_code == 401 and "<html" not in out.get("/", headers={"accept": "text/html"}).text and out.post("/api/sign-in/ask").status_code == 401
+        c.headers.update(proof)
+        assert "<body data-new" in c.get("/").text
+        first(c, tmp_path)
+        assert c.get("/").status_code == 200
+        out.cookies = c.cookies
+        assert out.get("/api/workshop").status_code == 401  # A session alone is not enough
+        out.cookies.clear()
+        key = connected(c, out)[1]["access_token"]  # The agent does not know Cloudflare
+        assert out.post("/mcp", json=ping).status_code == 401
+        assert out.post("/mcp", json=ping, headers=proof).status_code == 200 and out.post("/mcp", json=ping, headers={"authorization": f"Bearer {key}"}).status_code == 200

@@ -5,7 +5,6 @@ import { DRAFTS, PROJECT } from './records.js';
 import { esc } from './text.js';
 import { $, small, stacked } from './dom.js';
 import { FIND } from './resistor.js';
-import { boardOf, stripStart } from './breadboard.js';
 import { DRAFT_OF, syncBuilds } from './projects.js';
 import { LIST_OF, entry, isList, itemOf, key, partNow, route, setQ, settle, swap, urlOf } from './router.js';
 import { called } from './rows.js';
@@ -47,12 +46,11 @@ function draw1(resized) {
   if (fresh) { Object.assign(ST, { term: null, sel: ST.returned?.sel || null, pal: false }); }
   else if (ST.returned) Object.assign(ST, { term: null, sel: ST.returned.sel, pal: false });
   ST.painted = now;
-  const pr = ST.cur[0] == 'project' && it, tab = tabNow();
+  const pr = ST.cur[0] == 'project' && it;
   $('#app').classList.toggle('fr', ST.cur[0] == 'find');
-  if (ST.cur[0] == 'find') { if (ST.sel?.[0] != 'pin') ST.sel = ['pin', 0]; ST.sel[1] = Math.min(ST.sel[1], FIND.v.length - 1); } // One stripe is always chosen, and on the page of a breadboard one strip
-  else if (tab == 'Holes' && ST.sel?.[0] != 'strip') ST.sel = ['strip', stripStart(boardOf(p))];
-  showHoles(tab == 'Holes');
+  if (ST.cur[0] == 'find') { if (ST.sel?.[0] != 'pin') ST.sel = ['pin', 0]; ST.sel[1] = Math.min(ST.sel[1], FIND.v.length - 1); } // One stripe is always chosen
+  showHoles(ST.sel?.[0] == 'strip');
   drawDetails(p, pr, name, fresh, ST.returned?.top); ST.returned = null;
   if (pr) showProject(pr, fresh || resized == 'model' && !VIEW.moved); else showPart(p, fresh || resized == 'model' && !VIEW.moved);
-  if (tab == 'History') past(p.id);
+  if (tabNow() == 'History') past(p.id);
 }

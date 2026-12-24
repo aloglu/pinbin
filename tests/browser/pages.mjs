@@ -19,15 +19,15 @@ export const use = size => async t => {
   await t.test('the list shows every group, and a part opens', async () => {
     await p.go('');
     assert.deepEqual((await p.all('#ls h3')).slice(0, 3), ['Boards', 'Screens', 'Lights and sound']);
-    assert.match((await p.all('#ls a')).find(x => /Yellow LED/.test(x)), /Some/);
+    assert.match((await p.all('#ls a')).find(x => /Yellow LED/.test(x)), /Not counted/);
     assert.match((await p.all('#ls a')).find(x => /Air sensor/.test(x)), /1 ordered/);
     await p.tap('#ls a[data-page="part-lcd"]');
     await p.is(`document.querySelector('h1')?.innerText.replaceAll('\\u00a0', ' ') == 'Text screen, 16 × 2'`);
-    assert.equal(await p.evaluate(`return document.querySelector('#f-place').value`), 'Blue box');
+    assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place\s+Blue box/);
   });
 
   await t.test('a new count is saved, and Undo takes it back', async () => {
-    await p.go('part-ledr');
+    await p.go('part-ledr'); assert.match(await p.text('#rows [data-k=edit][data-i=owned]'), /Owned\s+5/); await p.tap('#rows [data-k=edit][data-i=owned]');
     await p.evaluate(`for (let i = 0; i < 2; i++) document.querySelector('[data-add="1"][data-of=owned]').click(); return 1`); // In one moment, so a slow computer does not make two changes of it. Other tests really press this button
     assert.equal(await p.evaluate(`return document.querySelector('#f-owned').value`), '7'); // At once, before it is saved
     await p.toast(/Red LED, 5 mm: 7 owned/); await saved('ledr', 'owned', 7);
@@ -35,22 +35,22 @@ export const use = size => async t => {
     await p.is(`document.querySelector('#f-owned').value == '5'`);
   });
 
-  await t.test('typing a count replaces words such as Some', async () => {
-    await p.go('part-ledy');
+  await t.test('a part that nobody counted gets its number', async () => {
+    await p.go('part-ledy'); assert.match(await p.text('#rows [data-k=edit][data-i=owned]'), /Not counted/); await p.tap('#rows [data-k=edit][data-i=owned]'); assert.equal(await p.evaluate(`return document.querySelector('#f-owned').value`), '');
     await p.write('#f-owned', '12'); await p.key('Enter');
     await saved('ledy', 'owned', 12);
     assert.equal((await p.now())('ledy').count, undefined);
   });
 
   await t.test('a count never goes below zero', async () => {
-    await p.go('part-lcd');
+    await p.go('part-lcd'); await p.tap('#rows [data-k=edit][data-i=owned]');
     await p.tap('[data-add="-1"][data-of=owned]'); await saved('lcd', 'owned', 0);
     assert.equal(await p.evaluate(`return document.querySelector('[data-add="-1"][data-of=owned]').disabled`), true);
     await p.tap('[data-add="1"][data-of=owned]'); await saved('lcd', 'owned', 1);
   });
 
   await t.test('a press counts when the page draws itself again under the finger', async () => {
-    await p.go('part-lcd');
+    await p.go('part-lcd'); await p.tap('#rows [data-k=edit][data-i=owned]');
     const press = async (sel, during) => { // Press, do something, and let go
       const [x, y] = await p.evaluate(`const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
       const hand = down => phone ? p.send('Input.dispatchTouchEvent', { type: down ? 'touchStart' : 'touchEnd', touchPoints: down ? [{ x, y }] : [] })
@@ -67,13 +67,13 @@ export const use = size => async t => {
 
   await t.test('leaving a part right after a press still saves the count', async () => {
     await p.go('part-box'); assert.equal(await p.evaluate(`return document.querySelector('#zoom').checkVisibility()`), false); // There is no picture of this part
-    await p.tap('[data-add="1"][data-of=owned]');
+    await p.tap('#rows [data-k=edit][data-i=owned]'); await p.tap('[data-add="1"][data-of=owned]');
     await p.evaluate(`goTo('part-uno'); return 1`); await saved('box', 'owned', 2);
     assert.equal(await p.evaluate(`return document.querySelector('#zoom').checkVisibility()`), true);
   });
 
   await t.test('− right after + , while + is still on its way, takes one away', async () => { // The owner saw 0 instead of 1
-    await p.go('part-box'); const n = (await p.now())('box').owned, shows = x => p.evaluate(`return document.querySelector('#f-owned').value`).then(v => assert.equal(v, String(x)));
+    await p.go('part-box'); await p.tap('#rows [data-k=edit][data-i=owned]'); const n = (await p.now())('box').owned, shows = x => p.evaluate(`return document.querySelector('#f-owned').value`).then(v => assert.equal(v, String(x)));
     await p.evaluate(`const f = window.fetch; window.HOLD1 = new Promise(r => { window.LET = r; }); window.fetch = async (...a) => { if (/changes/.test(a[0])) await HOLD1; return f(...a); }; return 1`);
     await p.tap('[data-add="1"][data-of=owned]'); await p.is('!ST.pend'); await shows(n + 1); await p.tap('[data-add="-1"][data-of=owned]'); await shows(n); await p.evaluate('LET(); return 1');
     await p.is(`!ST.pend && !Object.keys(SENT).length`); await saved('box', 'owned', n); await shows(n);
@@ -93,65 +93,108 @@ export const use = size => async t => {
   });
 
   await t.test('move a part and write a note', async () => {
-    await p.go('part-uno');
+    await p.go('part-uno'); const field = f => p.tap(`#rows [data-k=edit][data-i=${f}]`);
+    await field('place'); assert.equal(await p.evaluate(`return document.activeElement.id`), 'f-place'); // Ready for the text
     await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/); await saved('uno', 'place', 'Drawer 9');
+    assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place/); await field('note'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Drawer 9/); assert.equal(await p.evaluate(`return !!document.querySelector('#f-place')`), false); // One row is open at a time
     await p.write('#f-note', 'The cable is loose'); await p.evaluate(`document.activeElement.blur(); return 1`); await p.toast(/Note saved/); await saved('uno', 'note', 'The cable is loose');
-    await p.write('#f-place', ''); await p.evaluate(`document.activeElement.blur(); return 1`); await p.toast(/Place cleared/); await saved('uno', 'place', undefined);
+    await field('place'); await p.write('#f-place', ''); await p.evaluate(`document.activeElement.blur(); return 1`); await p.toast(/Place cleared/); await saved('uno', 'place', undefined); await field('place'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /None/);
+    await field('note'); await p.write('#f-note', 'Half a word'); await field('place'); await saved('uno', 'note', 'Half a word'); // Another row opens, and the text is saved
   });
 
   await t.test('two devices: nothing is lost, and the person decides', async () => {
     await p.go('part-charger');
     const rev = async () => (await p.now())('charger').rev;
     await p.other({ do: 'edit', id: 'charger', rev: await rev(), set: { note: 'From the tablet' } });
-    await p.write('#f-note', 'From this device'); await p.evaluate(`document.activeElement.blur(); return 1`);
+    await p.tap('#rows [data-k=edit][data-i=note]'); await p.write('#f-note', 'From this device'); await p.evaluate(`document.activeElement.blur(); return 1`);
     await p.toast(/changed on another device: “From the tablet”/);
     assert.equal((await p.now())('charger').note, 'From the tablet');
     assert.equal(await p.evaluate(`return document.querySelector('#f-note').value`), 'From this device'); // The typed text is still there
-    assert.match(await p.text('#rows .uns'), /Not saved yet/);
+    await p.tap('#rows [data-k=edit][data-i=note]'); assert.match(await p.text('#rows .uns'), /Not saved yet/); // Also when the row is closed
     await p.tap('#toast button', 'Save mine'); await saved('charger', 'note', 'From this device');
     // A change to another field does not disturb anything
     await p.other({ do: 'edit', id: 'charger', rev: await rev(), set: { place: 'Shelf' } });
-    await p.write('#f-note', 'Second note'); await p.evaluate(`document.activeElement.blur(); return 1`); await saved('charger', 'note', 'Second note');
+    await p.tap('#rows [data-k=edit][data-i=note]'); await p.write('#f-note', 'Second note'); await p.evaluate(`document.activeElement.blur(); return 1`); await saved('charger', 'note', 'Second note');
     assert.equal((await p.now())('charger').place, 'Shelf');
   });
 
   await t.test('history shows each change, and Undo works there too', async () => {
-    await p.go('part-charger');
-    await p.tap('#rows .tabs button', 'History');
+    await p.go('part-charger'); await p.tap('#rows [data-tab=History]');
     await p.is(`document.querySelectorAll('#rows [data-k=past]').length >= 4`);
     assert.match((await p.all('#rows [data-k=past]'))[0], /Note: From this device → Second note/);
     await p.tap('#rows [data-k=past]'); await p.is(`/You, .*Changed the note/.test(document.querySelector('#rows .un')?.innerText)`);
     await p.tap('#rows .un button', 'Undo'); await saved('charger', 'note', 'From this device');
     await p.is(`document.querySelectorAll('#rows [data-k=past]')[1]?.innerText.includes('Undone')`);
-    await p.tap('#rows li:last-child [data-k=past]'); await wait(80);
+    await p.evaluate(`[...document.querySelectorAll('#rows [data-k=past]')].at(-1).click(); return 1`); await wait(80);
     assert.equal((await p.all('#rows .un button')).length, 0); // The import made the part, so there is nothing to undo here
   });
 
   await t.test('pins of a part without a drawing come from its record', async () => {
     await p.go('part-charger');
-    await p.tap('#rows .tabs button', 'Pins'); await p.tap('#rows [data-k=pin][data-i="1"]');
+    await p.tap('#rows [data-tab=Pins]'); await p.tap('#rows [data-k=pin][data-i="1"]');
     assert.match(await p.text('#rows [data-k=pin][data-i="1"]'), /B-\s+Battery minus/); assert.match(await p.text('#rows .un'), /Connect this one first/);
     assert.equal(await p.evaluate(`return document.querySelector('#photo').naturalWidth`), 400);
   });
 
   await t.test('from a part to To Buy and back', async () => {
     await p.go('part-box');
-    await p.tap('#rows [data-does=want]'); await p.toast(/Clear box is on your To Buy list/);
-    await p.is(`document.querySelector('#rows a[data-page^="buy-"]')`); assert.equal(await p.text('#rows [data-does=want]'), null); await p.tap('#rows a[data-page^="buy-"]');
+    await p.tap('.cart'); await p.toast(/Clear box is on your To Buy list/);
+    await p.is(`document.querySelector('#rows a[data-page^="buy-"]')`); await p.is(`document.querySelector('.cart.on')`); await p.tap('.cart');
     await p.is(`/^To buy: 1/.test(document.querySelector('#rows h2')?.innerText)`);
     assert.match(await p.evaluate(`return document.querySelector('[data-back]').getAttribute('aria-label')`), /Clear box/);
-    await p.tap('[data-add="1"][data-of=want]'); await wait(1100);
+    await p.tap('#rows [data-k=edit][data-i=want]'); await p.tap('[data-add="1"][data-of=want]'); await wait(1100);
     await p.tap('#rows button', 'Ordered'); await p.toast(/Marked as ordered/);
-    await p.write('#f-order', 'Red shop'); await p.key('Enter'); await p.toast(/Order saved/);
+    await p.tap('#rows [data-k=edit][data-i=order]'); await p.write('#f-order', 'Red shop'); await p.key('Enter'); await p.toast(/Order saved/);
     await p.tap('#rows button', 'Arrived'); await p.toast(/Clear box: 2 more/); await saved('box', 'owned', 4);
     await p.is(`!/^buy-/.test(ST.here)`);
     await p.tap('#toast button', 'Undo'); await saved('box', 'owned', 2);
   });
 
-  await t.test('a whole order arrives with one press', async () => {
+  if (size != 'desktop') await t.test('a part with only a photo has its buttons at the same place', async () => {
+    const at = async h => { await p.go(h); return p.evaluate(`return Math.round(document.querySelector('#reset').getBoundingClientRect().right)`); }; assert.equal(await at('part-charger'), await at('part-uno'));
+  });
+  if (size == 'desktop') await t.test('a part with only a photo: its first button starts where the names of the pictures start', async () => {
+    const left = q => p.evaluate(`const e = document.querySelector(${J(q)}), r = document.createRange(); r.selectNodeContents(e); return (e.matches('path') ? e : r).getBoundingClientRect().x`);
+    await p.go('part-uno'); const word = await left('#mode [data-mode="3d"]');
+    await p.go('part-charger'); assert.equal(await p.evaluate(`return document.querySelector('#mode').checkVisibility()`), false); assert.ok(Math.abs(await left('#zoom path') - word) < 3);
+  });
+
+  await t.test('sources', async () => {
+    await p.go('part-uno'); await p.tap('#rows [data-tab=Sources]'); const l = await p.all('#rows .srcs li'); assert.equal(l.length, await p.evaluate(`return P.uno.src.length`)); assert.ok(l.length); assert.ok(await p.evaluate(`return !!document.querySelector('#rows [data-k=m3d]')`));
+    assert.equal(await p.evaluate(`return [...document.querySelectorAll('#rows .srcs a')].every(a => a.target == '_blank' && a.rel == 'noopener' && a.querySelector('small').innerText == new URL(a.href).hostname.replace(/^www\\./, ''))`), true);
+  });
+
+  await t.test('what the person has comes first, and the rest has tabs', async () => {
+    const heads = () => p.all('#rows h3'), tabs = () => p.all('#rows .tabs button');
+    await p.go('part-uno'); assert.deepEqual(await heads(), ['In your workshop', 'About this part']); const l = await tabs(); assert.deepEqual(l.slice(0, 3), ['Pins', 'Sources', 'History']);
+    await p.go('part-ledr'); assert.deepEqual(await tabs(), ['Legs', 'Sources', 'History', 'Similar']); await p.tap('[data-tab=Similar]'); await p.is(`document.querySelector('#rows .sc a.r[data-page="part-ledy"]')`);
+  });
+
+  await t.test('one size for the words, one height for the rows, and one meaning for the arrow', async () => {
+    for (const h of ['part-uno', 'part-lcd', 'part-c104', 'part-ledr', 'part-charger', 'buy-buy-4']) {
+      await p.go(h); await p.is(`document.querySelector('#rows .r')`);
+      const r = await p.evaluate(`const R = [...document.querySelectorAll('#rows .r')], css = (e, k, s) => getComputedStyle(e, s)[k];
+        return { text: [...new Set(R.flatMap(e => [...e.querySelectorAll('.n,.v')]).map(e => css(e, 'fontSize')))], heads: [...new Set([...document.querySelectorAll('#rows h3')].map(e => css(e, 'fontSize')))], low: Math.min(...R.map(e => e.offsetHeight)), high: Math.max(...R.filter(e => e.querySelector('.n').offsetHeight < 30).map(e => e.offsetHeight)),
+          arrows: R.filter(e => css(e, 'content', '::after') != 'none').every(e => e.hasAttribute('aria-expanded')), opens: R.filter(e => e.hasAttribute('aria-expanded')).every(e => css(e, 'content', '::after') != 'none') }`);
+      assert.deepEqual(r.text, ['17px'], h); assert.ok(r.heads.length <= 1, h); assert.ok(r.low >= 48 && r.high <= 53, `${h}: ${r.low} to ${r.high}`); assert.deepEqual([r.arrows, r.opens], [true, true], h);
+    }
+  });
+
+  await t.test('no word moves when a row opens, also when a scrollbar comes', async () => {
+    await p.go('part-ledr'); await p.is(`document.fonts.status == 'loaded'`);
+    const r = await p.evaluate(`const R = document.querySelector('#rows'), last = () => [...document.querySelectorAll('#rows [data-k=pin]')].at(-1), sc = () => document.querySelector('#rows .sc');
+      if (!${phone}) R.style.maxHeight = R.offsetHeight + 'px'; // Full to the last row, so the next word needs a scrollbar
+      const words = () => [...document.querySelectorAll('#rows .sc > ul > li > .r')].flatMap(e => [...e.querySelectorAll('.n,.v')]).filter(e => e.offsetWidth).map(e => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); return [e.textContent, b.left, b.right]; });
+      const a = words(), w = sc().clientWidth, name = last().querySelector('.n'), thin = getComputedStyle(name).fontWeight; last().click(); const b = words(), open = last().querySelector('.n'), bar = w - sc().clientWidth;
+      R.style.maxHeight = ''; return { far: Math.max(...a.flatMap((x, i) => [Math.abs(x[1] - b[i][1]), Math.abs(x[2] - b[i][2])])), same: a.length == b.length, thin, thick: getComputedStyle(open).fontWeight, bar }`);
+    assert.ok(r.same && r.far < .1, J(r)); assert.deepEqual([r.thin, r.thick], ['400', '600']); if (!phone) assert.ok(r.bar > 0, 'a scrollbar came'); // Real bold letters
+  });
+
+  await t.test('a whole order arrives after a yes', async () => {
     await p.go('to-buy');
     assert.ok((await p.all('#ls h3 span')).includes('Blue shop'));
-    await p.tap('[data-all="Blue shop"]'); await p.toast(/2 parts arrived/);
+    await p.tap('[data-all="Blue shop"]'); await p.is(`document.querySelector('#ask').open`); assert.match(await p.text('#ask'), /all 2 parts of Blue shop/); await p.tap('#ask button', 'Cancel'); await wait(150); assert.equal((await p.now())('aht').owned, 0);
+    await p.tap('[data-all="Blue shop"]'); await p.tap('#ask button', 'All arrived'); await p.toast(/2 parts arrived/);
     await saved('aht', 'owned', 1); await saved('c104', 'owned', 23);
     assert.ok(!(await p.all('#ls h3 span')).includes('Blue shop'));
     await p.tap('#toast button', 'Undo'); await saved('aht', 'owned', 0); await saved('c104', 'owned', 3);
@@ -188,7 +231,7 @@ export const use = size => async t => {
   await t.test('only the search button opens the search', async () => { // The owner found that a press on the name of a page, or beside the arrow, opened it
     await p.go('part-uno'); const b = await p.evaluate(`const r = document.querySelector('#bar').getBoundingClientRect(), s = document.querySelector('#seek').getBoundingClientRect(); return [r.left, r.width, r.top + r.height / 2, s.left]`);
     for (let x = b[0] + 4; x < b[3] - 1; x += 24) {
-      const hit = await p.evaluate(`const e = document.elementFromPoint(${x}, ${b[2]}); if (e.closest('a, [data-share]')) return ''; e.click(); return e.closest('#bar') ? 'bar' : 'other'`);
+      const hit = await p.evaluate(`const e = document.elementFromPoint(${x}, ${b[2]}); if (e.closest('a, [data-share], .cart')) return ''; e.click(); return e.closest('#bar') ? 'bar' : 'other'`);
       if (hit) assert.equal(await p.evaluate(`return document.querySelector('#find').checkVisibility()`), false, `at ${x}`);
     }
   });
@@ -198,7 +241,7 @@ export const use = size => async t => {
     const v = await p.evaluate('return VERSION');
     await p.other({ do: 'add', id: 'c104', more: 40 });
     await p.evaluate(`document.dispatchEvent(new Event('visibilitychange')); return 1`);
-    await p.is(`VERSION > ${v} && document.querySelector('#f-owned').value == '43'`);
+    await p.is(`VERSION > ${v} && /Owned\\s+43/.test(document.querySelector('#rows [data-k=edit][data-i=owned]').innerText)`);
   });
 
   if (!phone) await t.test('the keyboard is enough', async () => {
@@ -206,19 +249,19 @@ export const use = size => async t => {
     await p.key('/'); assert.equal(await p.evaluate(`return document.activeElement.id`), 'find');
     await p.key('ArrowDown'); await p.key('ArrowDown'); await p.key('ArrowDown'); await p.key('Enter');
     await p.is(`document.querySelector('h1')?.innerText.replaceAll('\\u00a0', ' ') == 'Red LED, 5 mm'`); // It passes the headings between the groups
-    await p.evaluate(`document.querySelector('#f-owned').focus(); return 1`); await p.key('ArrowUp'); await p.key('Enter'); await saved('ledr', 'owned', 6);
+    await p.evaluate(`document.querySelector('#rows [data-k=edit][data-i=owned]').focus(); return 1`); await p.key('Enter'); await p.evaluate(`document.querySelector('#f-owned').focus(); return 1`); await p.key('ArrowUp'); await p.key('Enter'); await saved('ledr', 'owned', 6);
   });
 
   await t.test('after an update of Pinbin, an open page loads again with the next step, and keeps a fresh count', async () => {
     await p.go('part-ledr'); const own = (await p.now())('ledr').owned;
     await p.evaluate(`window.old = 1; news(); return line`); assert.equal(await p.evaluate(`return document.querySelector('script[type=module]').src.includes('/' + ST.served + '/')`), true);
-    await p.tap('[data-add="1"][data-of=owned]'); await p.evaluate(`ST.served = 'v-another'; goTo('part-c104'); return 1`);
+    await p.tap('#rows [data-k=edit][data-i=owned]'); await p.tap('[data-add="1"][data-of=owned]'); await p.evaluate(`ST.served = 'v-another'; goTo('part-c104'); return 1`);
     await p.is(`!window.old && document.readyState == 'complete' && window.READY && document.querySelector('h1') && ST.here == 'part-c104'`, 'a new page');
     assert.equal((await p.now())('ledr').owned, own + 1);
   });
 
   await t.test('no connection: the page says so, and Try again saves it', async () => {
-    await p.go('part-screw-5');
+    await p.go('part-screw-5'); await p.tap('#rows [data-k=edit][data-i=owned]');
     const net = offline => p.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await net(true);
     await p.tap('[data-add="1"][data-of=owned]'); await p.toast(/Not saved. Pinbin does not answer/);
@@ -231,9 +274,9 @@ export const use = size => async t => {
 // Every screen, checked for things such as small letters, weak colours, controls that are covered and text that is cut off
 const SEARCH = w => `openSearch(); const f = document.querySelector('#find'); f.value = '${w}'; f.dispatchEvent(new Event('input'))`, TAB = t => `document.querySelector('[data-tab=${t}]').click()`;
 const SCREENS = {
-  parts: [['list', ''], ['settings', 'settings'], ['a board', 'part-uno'], ['details away', 'part-uno', `const b = document.querySelector('#fold'); if (b.checkVisibility()) b.click()`], ['pin', 'part-uno', `pick('pin', 4)`], ['fact', 'part-uno', `pick('fact', 0)`], ['similar', 'part-uno', TAB('Similar')], ['history', 'part-uno', TAB('History')], ['flat', 'part-uno', `setMode('flat')`],
-    ['four pins', 'part-finder'], ['long model', 'part-pins-15'], ['legs', 'part-ledr'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['holes', 'part-bread', TAB('Holes')], ['long line', 'part-bread', `ST.tab['part-bread'] = 'Holes'; pick('strip', 63)`], ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'],
-    ['to buy', 'to-buy'], ['a row to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'], ['remove', 'buy-buy-4', `DOES.remove()`], ['search', '', `openSearch()`], ['found', 'part-uno', SEARCH('light')], ['nothing found', '', SEARCH('zebra')], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]],
+  parts: [['list', ''], ['settings', 'settings'], ['a board', 'part-uno'], ['details away', 'part-uno', `const b = document.querySelector('#fold'); if (b.checkVisibility()) b.click()`], ['pin', 'part-uno', `pick('pin', 4)`], ['fact', 'part-uno', `pick('fact', 0)`], ['sources', 'part-uno', TAB('Sources')], ['similar', 'part-ledr', TAB('Similar')], ['history', 'part-uno', TAB('History')], ['flat', 'part-uno', `setMode('flat')`],
+    ['four pins', 'part-finder'], ['long model', 'part-pins-15'], ['legs', 'part-ledr'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['holes', 'part-bread', `document.querySelector('#rows [data-k=strip]').click()`], ['long line', 'part-bread', `pick('strip', 63)`], ['a note', 'part-uno', `pick('edit', 'note')`], ['a count', 'part-uno', `pick('edit', 'owned')`], ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'],
+    ['to buy', 'to-buy'], ['a row to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'], ['remove', 'buy-buy-4', `DOES.remove()`], ['an order arrives', 'to-buy', `document.querySelector('[data-all]').click()`], ['search', '', `openSearch()`], ['found', 'part-uno', SEARCH('light')], ['nothing found', '', SEARCH('zebra')], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]],
   projects: [['projects', 'projects'], ['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `DOES.bin()`], ['project', 'project-night'], ['kadran', 'project-kadran'], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],
     ['test step', 'project-night', `pick('step', 2)`], ['part step', 'project-timer', `pick('step', 4)`], ['wire step', 'project-timer', `pick('step', 13)`], ['solder step', 'project-kadran', `pick('step', 7)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`], ['a word', 'project-night', `pick('step', 14); document.querySelector('#rows .w').click()`],
     ['wire', 'project-kadran', `pick('wire', 3)`], ['part of a project', 'project-timer', `pick('obj', 'ec11')`], ['a part from a project', 'project-night', `pick('obj', 'ldr'); DOES.open()`], ['checks', 'project-kadran', `pick('chk', 0)`], ['help', 'project-night', `pick('help', 0)`], ['program', 'project-night', TAB('Program')],
@@ -307,8 +350,19 @@ export const projectSteps = size => async t => {
     await until(x => x.done.length == 4, 'saved later');
   });
 
+  if (!phone) await t.test('each piece of the bar says its step, and a press opens it', async () => {
+    const mouse = async (n, press) => { const [x, y] = await p.evaluate(`const b = document.querySelector('#rows [data-bar="${n}"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]`); for (const type of ['mouseMoved', ...press ? ['mousePressed', 'mouseReleased'] : []]) await p.send('Input.dispatchMouseEvent', { type, x, y, button: press ? 'left' : 'none', clickCount: press ? 1 : 0 }); await wait(80); };
+    const tip = () => p.evaluate(`const e = document.querySelector('#tip'); return e.hidden ? '' : e.className + '|' + e.innerText.replace(/\\s+/g, ' ')`), title = n => p.evaluate(`return units(flatSteps(PLAN.night)[${n}].t).replace(/\\s+/g, ' ')`);
+    await mouse(1); assert.equal(await tip(), `o|Step 2 ${await title(1)} Done`); await mouse(9); assert.equal(await tip(), `|Step 10 ${await title(9)} Not done yet`);
+    const here = await p.evaluate('return ST.sel[1]'); await mouse(here); assert.match(await tip(), /^n\|.*You are here/);
+    await mouse(9, true); await step(10); assert.equal(await tip(), ''); await mouse(here, true); await step(here + 1);
+    await p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 300 }); assert.equal(await tip(), '');
+  });
+
   await t.test('the colour of a wire', async () => {
     await p.tap('[data-home]'); await p.tap('#rows .tabs button', 'Wires'); await p.tap('#rows [data-k=wire][data-i="0"]');
+    await p.tap('[data-pal]'); const y = `document.querySelector('[data-pal]').getBoundingClientRect().bottom`; assert.ok(await p.evaluate(`const b = document.querySelector('#rows .cs').getBoundingClientRect(); return b.top >= ${y} && b.top - ${y} < 20`)); // It hangs right below its button
+    await p.tap('#rows [data-k=wire][data-i="1"]'); await p.is(`ST.sel[1] == 1 && !document.querySelector('#rows .cs')`); await p.tap('#rows [data-k=wire][data-i="0"]'); // One press closes the colours and opens the next wire
     await p.tap('[data-pal]'); await p.tap('#rows .cs button', 'Purple');
     await until(b => Object.values(b.wires || {}).join() == 'Purple', 'the colour is saved');
     assert.match(await p.text('#rows .take'), /purple/);
@@ -322,7 +376,11 @@ export const projectSteps = size => async t => {
     if (phone) { await p.go('projects'); }
     await p.is(`/Built[\\s\\S]*Night light\\s+Built/.test(document.querySelector('#ls').innerText)`);
     await p.go('project-timer'); assert.match(await p.text('#rows .in'), /Check first\s+Night light has your only Arduino Uno/);
-    await p.go('part-uno'); assert.match((await p.all('#rows a[data-page^="project-"]')).join('|'), /Night light\s+has 1 now/);
+    const used = () => p.all('#rows a[data-page^="project-"]');
+    await p.go('part-uno'); assert.match(await p.text('#rows [data-k=used]'), /Projects\s+[2-9]/); assert.deepEqual(await used(), []); // More than one project: they stand in a row that opens
+    await p.tap('#rows [data-k=used]'); assert.match((await used()).join('|'), /Night light\s+has 1/); assert.match((await used()).join('|'), /Knob timer\s+needs 1/);
+    await p.tap('#rows .un a[data-page="project-night"]'); await p.is(`ST.here == 'project-night'`); await p.tap('[data-back]'); await p.is(`ST.here == 'part-uno' && !!document.querySelector('#rows .un a')`); // And Back shows the open row again
+    const one = await p.evaluate(`return Object.keys(P).find(id => usesOf(id).length == 1 && !DESK.some(d => d.has.some(h => h[0] == id)))`); await p.go('part-' + one); assert.equal((await used()).length, 1); assert.match((await used())[0], /^(In|Needed for) /);
   });
 
   await t.test('taking it apart frees the parts, and Undo brings the build back', async () => {
@@ -359,7 +417,7 @@ export const projectPages = size => async t => {
   });
 
   await t.test('a part leads to the projects that need it', async () => {
-    await p.go('part-btn'); await p.tap('#rows a[data-page^="project-"]'); await p.is(`/^project-/.test(ST.painted)`); await p.tap('[data-back]'); await p.is(`ST.painted == 'part-btn'`);
+    await p.go('part-btn'); if (await p.evaluate(`return !!document.querySelector('#rows [data-k=used]')`)) await p.tap('#rows [data-k=used]'); await p.tap('#rows a[data-page^="project-"]'); await p.is(`/^project-/.test(ST.painted)`); await p.tap('[data-back]'); await p.is(`ST.painted == 'part-btn'`);
   });
 
   await t.test('a part that is missing goes to To Buy', async () => {
@@ -398,6 +456,12 @@ export const projectPages = size => async t => {
     assert.equal(await p.evaluate(`return getSelection().toString().includes('void setup()')`), true);
   });
 
+  await t.test('the name of a wire keeps its place when the row opens, and has room for its longest word', async () => {
+    await p.go('project-night'); await p.evaluate(`document.querySelector('[data-tab=Wires]').click(); return 1`); await p.is(`document.querySelectorAll('#rows [data-k=wire]').length > 3`);
+    const r = await p.evaluate(`const at = () => [...document.querySelectorAll('#rows [data-k=wire] .n')].slice(0, 3).map(e => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(), y = e.closest('ul').getBoundingClientRect().top; return [b.left, b.right, b.top - y, b.bottom - y]; }); // A phone may scroll to the picture
+      const a = at(); pick('wire', 2); const b = at(); return { far: Math.max(...a.flatMap((x, i) => x.map((v, j) => Math.abs(v - b[i][j])))), tight: [...document.querySelectorAll('#rows .r .n')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent) }`);
+    assert.ok(r.far < .5, J(r)); assert.deepEqual(r.tight, []);
+  });
   quiet(p);
 };
 
@@ -439,8 +503,7 @@ export const fromAgent = size => async t => {
         for (const [k, i] of await p.evaluate(`return [...document.querySelectorAll('#rows [data-k]')].map(e => [e.dataset.k, e.dataset.i])`)) { await p.evaluate(`document.querySelector('#rows [data-k=${k}][data-i="${i}"]')?.click(); return 1`); await clean(`${h} ${k} ${i}`); }
       }
     }
-    await p.go('part-sonar'); assert.match((await p.all('[data-tab]')).join(), /History/);
-    await p.evaluate(`[...document.querySelectorAll('[data-tab]')].find(b => b.innerText == 'History').click(); return 1`); await p.is(`document.querySelector('#rows [data-k=past]')`); await p.evaluate(`document.querySelector('#rows [data-k=past]').click(); return 1`);
+    await p.go('part-sonar'); await p.tap('#rows [data-tab=History]'); await p.is(`document.querySelector('#rows [data-k=past]')`); await p.evaluate(`document.querySelector('#rows [data-k=past]').click(); return 1`);
     assert.match(await p.text('#rows .un'), /Your agent/); await clean('history');
   });
 
@@ -578,7 +641,7 @@ export const family = size => async t => {
   });
 
   await t.test('the pins of the distance sensor explain themselves', async () => {
-    await p.go('part-finder'); await p.tap('#rows .tabs button', 'Pins'); await p.evaluate(`[...document.querySelectorAll('#rows [data-k=pin]')].find(e => /^Echo/.test(e.innerText)).click(); return 1`); assert.match(await p.text('#rows .un'), /3\.3 V/);
+    await p.go('part-finder'); await p.evaluate(`[...document.querySelectorAll('#rows [data-k=pin]')].find(e => /^Echo/.test(e.innerText)).click(); return 1`); assert.match(await p.text('#rows .un'), /3\.3 V/);
   });
   quiet(p);
 };
@@ -638,7 +701,7 @@ export const exact = size => async t => { // The parts that are copied from phot
 export const tools = size => async t => { // Find a resistor, and the holes of a breadboard
   const p = await open(await server(t, 'projects'), PROFILE[size], true), phone = size != 'desktop';
   t.after(async () => { await saveCoverage(p); await p.close(); });
-  const title = async () => (await p.text('#rows h2')).trim(), stripes = () => p.evaluate(`return FIND.v.map(c => HUE[c]).join(' ')`), ready = () => p.waitFor('M3?.cur?.ready && !view.classList.contains("soon")', 'the 3D model', 25000);
+  const title = async () => (await p.evaluate(`return (document.querySelector('#rows h2') || document.querySelector('#rows .un b')).innerText.replaceAll('\\u00a0', ' ')`)).trim(), stripes = () => p.evaluate(`return FIND.v.map(c => HUE[c]).join(' ')`), ready = () => p.waitFor('M3?.cur?.ready && !view.classList.contains("soon")', 'the 3D model', 25000);
   const tapAt = async (x, y) => { if (phone) for (const type of ['touchStart', 'touchEnd']) await p.send('Input.dispatchTouchEvent', { type, touchPoints: type == 'touchStart' ? [{ x, y }] : [] }); else for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await wait(200); };
   const names = () => p.evaluate(`const v = view.getBoundingClientRect(), b = document.querySelector('#tool').getBoundingClientRect(); return [...view.querySelectorAll('.pin text')].filter(e => e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent.replaceAll('\\u00a0', ' '), l: r.left, r: r.right, in: r.left >= v.left && r.right <= v.right && r.bottom <= v.bottom && (r.right <= b.left || r.top >= b.bottom) }; }).sort((a, b) => a.l - b.l)`);
   const settles = async f => { for (let i = 0; ; i++) { try { return await f(); } catch (e) { if (i == 50) throw e; } await wait(100); } }; // A slow computer draws the picture a little later
@@ -648,7 +711,7 @@ export const tools = size => async t => { // Find a resistor, and the holes of a
     await p.go(''); await p.find('4k7'); await wait(100);
     assert.match((await p.all('#ls a'))[0], /Find a resistor\s*4\.7 kΩ/);
     await p.find('220 ohm'); await wait(100); const l = await p.all('#ls a'); assert.match(l[0], /Resistor, 220 Ω/); assert.match(l[1], /Find a resistor/); // The part itself comes first
-    await p.go('part-r220'); await p.tap('[data-go="find-resistor-220"]'); await wait(150);
+    await p.go('part-r220'); await p.tap('#rows a[data-page="find-resistor-220"]'); await wait(150);
     assert.equal(await title(), '220 Ω. You own 9.'); assert.equal(await stripes(), 'Red Red Black Black Brown');
     await p.tap('[data-back]'); await wait(150); assert.equal(await p.evaluate('return ST.here'), 'part-r220');
     await p.go('find-resistor-10000'); await p.tap('#rows [data-go]'); await wait(150); assert.equal(await p.evaluate('return ST.here'), 'part-r10000');
@@ -690,7 +753,7 @@ export const tools = size => async t => { // Find a resistor, and the holes of a
   });
 
   await t.test('Holes shows the metal, and a press on any hole shows its strip', async () => {
-    await p.go('part-bread'); await ready(); await p.tap('[data-tab=Holes]'); await wait(200);
+    await p.go('part-bread'); await ready(); await p.tap('#rows [data-k=strip]'); await wait(200);
     assert.equal(await p.evaluate('return VIEW.mode'), 'flat'); assert.match(await title(), /a10 to e10/); assert.equal(await p.evaluate(`return document.querySelectorAll('#flat .mt1').length + ',' + document.querySelectorAll('#flat .mt0').length`), '1,63');
     const at = async (k, flat) => p.evaluate(`const v = view.getBoundingClientRect(), [x, y] = hole('${k}'); ${flat ? `const m = document.querySelector('#flat .mt1').getScreenCTM(), q = new DOMPoint(x, y).matrixTransform(m); return [q.x, q.y]` : `const c = M3.V(x, 8.5, y).project(M3.camera); return [v.x + (c.x + 1) / 2 * v.width, v.y + (1 - c.y) / 2 * v.height]`}`);
     await tapAt(...await at('h22', true)); await says(/f22 to j22/);
@@ -699,9 +762,9 @@ export const tools = size => async t => { // Find a resistor, and the holes of a
   });
 
   await t.test('leaving Holes brings the old picture back', async () => {
-    await p.go('part-bread'); await ready(); await p.tap('[data-tab=Holes]'); await p.tap('[data-tab=Similar]'); await wait(200);
+    await p.go('part-bread'); await ready(); await p.tap('#rows [data-k=strip]'); await p.is(`VIEW.mode == 'flat'`); await p.tap('#rows [data-k=strip]'); await wait(200); // The same row closes it
     assert.equal(await p.evaluate('return VIEW.mode'), '3d'); assert.equal(await p.evaluate(`return [...document.querySelectorAll('.mt1')].filter(e => e.checkVisibility()).length`), 0);
-    await p.tap('[data-tab=Holes]'); await p.evaluate(`goTo('part-uno'); return 1`); await wait(300); assert.equal(await p.evaluate('return VIEW.mode'), '3d');
+    await p.tap('#rows [data-k=strip]'); await p.evaluate(`goTo('part-uno'); return 1`); await wait(300); assert.equal(await p.evaluate('return VIEW.mode'), '3d');
     await p.go('part-uno'); assert.ok(!(await p.all('#rows .tabs button')).includes('Holes'));
   });
   quiet(p);
@@ -763,7 +826,7 @@ export const benchPages = size => async t => {
     if (phone) assert.ok(await p.evaluate(`const m = document.querySelector('#view').getBoundingClientRect(), r = document.querySelector('#rows .un').getBoundingClientRect(); return m.top >= 0 && r.top >= m.bottom && r.top < innerHeight`)); // The picture and the explanation are both on the screen
     await p.tap('#rows [data-k=pin][data-i="3"]'); await p.is(`!document.querySelector('#rows .un')`); // The same row closes it
     await p.tap('[data-tab=Similar]'); await p.is(`document.querySelector('#rows a[data-page="part-xiao"]')`); await p.tap('[data-tab=History]'); await p.is(`document.querySelector('#rows [data-k=past]')`);
-    await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/);
+    await p.tap('#rows [data-k=edit][data-i=place]'); await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/);
     if (phone) { await p.tap('#open [data-back]'); await p.is(`ST.here == 'parts' && document.querySelector('#ls').checkVisibility()`); } assert.equal(await shown('#open'), false);
   });
 
@@ -792,7 +855,7 @@ export const benchPages = size => async t => {
   await t.test('To Buy, a resistor and the holes', async () => {
     await p.go('buy-buy-4'); await p.tap('#rows [data-does=remove]'); await p.tap('#ask button', 'Cancel'); await p.tap('#rows a.go'); await p.is(`ST.here == 'part-screw-3'`); await p.tap('[data-back]'); await p.is(`ST.here == 'buy-buy-4'`);
     await p.go('find-resistor-220'); assert.match(await p.text('#rows h2'), /^220/); await p.tap('[data-hue="3"]'); await p.is(`/^320/.test(document.querySelector('#rows h2').innerText)`);
-    await p.go('part-bread'); await p.tap('[data-tab=Holes]'); await p.is(`[...document.querySelectorAll('#rows h2')].some(e => /a10 to e10/.test(e.innerText))`);
+    await p.go('part-bread'); await p.tap('#rows [data-k=strip]'); await p.is(`/a10 to e10/.test(document.querySelector('#rows .un')?.innerText)`);
   });
 
   await t.test('no name in the picture hides behind the details or behind the zoom buttons', async () => {
