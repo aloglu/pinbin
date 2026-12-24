@@ -61,7 +61,7 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - **The server runs the page’s own code in Node** ([worker.js](../pinbin/node/worker.js), [agent.js](../pinbin/node/agent.js)). So the agent, the page and the checks cannot disagree. Only Pinbin writes a layout. A search takes about 3 to 20 seconds.
 - **Pinbin refuses, with the reason in words:** missing or wrong data, a layout with a mistake, and every **Stop**. A project that lies on the desk keeps its layout and its done steps, so that the picture matches the desk. These rules are in [work.py](../pinbin/work.py).
 - **A part record can say how the part fits:** the field `fit` has its legs, size, power and limits, from the maker’s page. Then any project can use it. Pinbin draws it as a grey block until it has a model. A part that says “details not checked” gives a **Check first** in each project that uses it.
-- **New checks:** the power that a part takes, a 3.3 V part on a 5 V pin, 400 mA for everything together, and 200 mA for all pins together. The program must name its pins, because Pinbin chooses them.
+- **New checks:** the power that a part takes, a 3.3 V part on a 5 V pin, 400 mA for everything together, 200 mA for all pins together, and what one pin gives to everything on it. A pin gives power if the program sets it with `pinMode`, `analogWrite`, `tone` or a servo. The program must name its pins, because Pinbin chooses them.
 - **The words of the agent** get hints from the plain language check and the list of hard words. They do not stop a change. Text from an agent never becomes a part of the page, and a browser test proves it.
 - **An open page shows an agent’s change** within 15 seconds, and an open project within 5.
 - **Limits, on purpose:** only an Arduino Uno on one half-size breadboard with USB power. No photos from the agent. Pinbin does not compile a program.
@@ -95,6 +95,13 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - **Not measured:** the owner’s own phone, and its connection. This server has no graphics chip, so the time that the chip itself needs is unknown.
 
 Left for later: price comparison, calculators, a full glossary, models for more parts. There are no Look up pages. The old records stay unchanged on the server.
+
+**Audit of the code, 24 December 2026.** Nothing that the owner sees changed on purpose. The commits say what was wrong.
+
+- **A project on the desk is safe in every way in:** also Undo, Keep, a new version of a part, and two changes at the same moment look again if the layout and the done steps stay.
+- **Text that a person types is compared with what the field said when the typing began,** not with the newest record. Otherwise a change from another device is lost without a word.
+- **`pinbin/node/solder-planner.js` is not connected.** Only tests use it. Connect it when the agent may plan a new board for solder, or remove it.
+- **A new layout takes 8 to 20 seconds.** Two searches at the same time would halve that, but they take two processors.
 
 **Models, 23 December 2026.** The workshop has 145 parts, and 113 of them had no model. 51 of those had no picture at all. 44 now have a 3D model and a flat drawing, and 30 of these had no picture before. They need nothing from the owner, because their shape is standard: pin and socket rows, breadboards, capacitors, diodes, transistors, screws, posts, button caps, magnets, a battery, a small button, a chip, socket-to-socket wires and the distance sensor.
 
@@ -340,7 +347,7 @@ Bench is the only layout. The owner chose it on 24 December 2026 and asked for a
 - **Search** is a button beside Settings. It opens a field over the whole bar, at once and without an animation. Nothing else moves. The field never lies behind a name or an arrow, so a press on those cannot open it. ×, Escape or going away with nothing typed closes it. The key `/` opens it.
 - **To Buy** is the name of the shopping list. The records still call it `buy`.
 - **Settings** has the colours. The choice is for one device only (`pinbin/static/js/settings.js`).
-- **A backup** is one ZIP file with `pinbin.db` and `photos/` ([backup.py](../pinbin/backup.py)). Restore has two steps. Pinbin reads the file, checks everything in it and says what is in it. Only after a yes does it take the place of all records, in one transaction. The number of the newest change goes up, so every open page sees the restore. What was there stays in `data/backups/before-restore-….zip`, the last five. The agent has no tool for it.
+- **A backup** is one ZIP file with `pinbin.db` and `photos/` ([backup.py](../pinbin/backup.py)). Restore has two steps. Pinbin reads the file, checks everything in it and says what is in it. Only after a yes does it take the place of all records, in one transaction. The number of the newest change goes up, so every open page sees the restore. What was there stays in `data/backups/before-restore-….zip`, the last five. If a photo cannot be written, the old photos and records come back together. The agent has no tool for it.
 - **The page appears in one piece.** The bar is part of `index.html`, and nothing shows before everything has its place. While the 3D models load, the picture stays empty. A flat drawing comes first only when the person chose Flat, or when the browser cannot show 3D.
 - **A ring shows only for the keyboard.** After a press or after Back, nothing looks chosen unless it is open.
 
@@ -362,6 +369,7 @@ Bench is the only layout. The owner chose it on 24 December 2026 and asked for a
 4. **A row stays under the finger** when it opens or closes, also when another row closes above it. Pinbin scrolls only when the explanation would be off the screen. It never pulls a person back who scrolled away.
 5. On a phone, the picture stays at the top only for something that is in it: a pin, a wire, a part, a hole or a step.
 6. **Test the way, not only the screen.** `tests/browser/ways.mjs` goes through Pinbin as a person does, on three sizes. It also presses anything in any order and then goes back to the start. It loads pages and looks at every picture that the browser draws. Add each new page to it.
+7. **The browser tests do not paint the 3D picture.** Without a graphics chip, the paint took most of their time. `open(url, profile, true)` has the whole model, its names and its presses, but no paint. A test that measures or looks at the picture asks for `'painted'`. If somebody stops a test run, its servers and browsers stop too.
 
 - Rows that open have an arrow, fields have a border, each pin says what it does on a large picture, and the rings in the picture have the same colours in the words. Done stays at the bottom of a phone screen. A message always comes at the bottom.
 - Remove from the list, Delete a draft and I took it apart ask in a window first.
