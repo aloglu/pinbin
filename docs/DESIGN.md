@@ -450,7 +450,7 @@ You open the address and confirm with your face, your finger or the code of the 
 - **What is open without a sign-in** ([access.py](../pinbin/access.py)): the page for the sign-in, the files of the page, `/share/` and `/healthz`. A page without a sign-in answers with 401 and the page for the sign-in, at the same address. So the address that the person wanted opens afterwards.
 - **Both locks.** With Cloudflare Access and `PINBIN_URL`, a person needs both. An agent needs one of them.
 
-**The change on the live Pinbin.** Since 24 December 2026, `PINBIN_URL` is set, and the two settings of Cloudflare Access are still there. To go back: `compose.share.yaml` on the server. When each device and the agent work, the owner switches Access off, and the two settings go. To go back, switch it on again. Not known yet: if a passkey works in the app on the home screen of an iPhone. Try it while Access is still on.
+**The change on the live Pinbin.** Since 24 December 2026, `PINBIN_URL` is set, and the two settings of Cloudflare Access are still there. To go back: `compose.share.yaml` on the server. When each device and the agent work, the owner switches Access off, and the two settings go. To go back, switch it on again. A passkey also works in the app on the home screen of the owner’s phone.
 
 **The trade-off.** Today Cloudflare stops strangers before they reach Pinbin. Later, Pinbin does this alone, so a mistake in our code counts more. Cloudflare Access therefore stays as an option in `.env`.
 
