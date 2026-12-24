@@ -29,8 +29,9 @@ async function look(file) {
   }));
 }
 
+let i = null; // The field stays here while the person chooses. Otherwise the browser can throw it away, and then the file goes nowhere
 export function chooseBackup() {
-  const i = document.createElement('input');
+  i = document.createElement('input');
   i.type = 'file'; i.accept = '.zip,application/zip';
   i.onchange = () => { if (i.files[0]) look(i.files[0]); };
   i.click();

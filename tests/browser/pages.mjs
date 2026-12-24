@@ -713,7 +713,7 @@ export const benchPages = size => async t => {
     await p.go('settings'); const file = new Uint8Array(await (await fetch(p.url + await p.evaluate(`return document.querySelector('a[download]').getAttribute('href')`))).arrayBuffer());
     const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-file-')); t.after(() => rmSync(dir, { recursive: true })); const good = path.join(dir, 'good.zip'), bad = path.join(dir, 'bad.zip'); writeFileSync(good, file); writeFileSync(bad, 'no backup');
     const was = (await p.now())('ledr').owned; await p.other({ do: 'add', id: 'ledr', more: 5 }); await p.send('Page.setInterceptFileChooserDialog', { enabled: true });
-    const choose = async f => { const asked = new Promise(r => p.on('Page.fileChooserOpened', r)); await p.tap('[data-restore]'); await p.send('DOM.setFileInputFiles', { files: [f], backendNodeId: (await asked).backendNodeId }); };
+    const choose = async f => { const asked = new Promise(r => p.on('Page.fileChooserOpened', r)); await p.tap('[data-restore]'); const { backendNodeId } = await asked; await p.send('HeapProfiler.collectGarbage'); await p.send('DOM.setFileInputFiles', { files: [f], backendNodeId }); }; // To choose a file takes a while, and the browser cleans its memory in the meantime
     await choose(bad); await p.toast(/Not restored\. This is not a backup of Pinbin/);
     await choose(good); await p.is(`document.querySelector('#ask').open`); assert.match(await p.text('#ask p'), /^The file is from \d+ \w+ \d{4}, with 78 parts, 3 projects and 1 photo\. It takes the place of everything/);
     await p.tap('#ask button', 'Cancel'); await wait(200); assert.equal((await p.now())('ledr').owned, was + 5);
