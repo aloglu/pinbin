@@ -358,3 +358,66 @@ def test_what_cannot_be_a_draft(web):
             assert "Pinbin writes drafts itself" in change(web, a, **more)[0]
     assert "keep needs" in change(web, {"do": "keep", "id": "draft-9"})[0]
     assert web.get("/api/workshop").json()["draft"] == []
+
+
+def night_on_the_desk(web, state="building"):
+    web.app.state.store.apply(f"desk-ref-{next(REF)}", "owner", "Started", [{"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": state, "done": ["unplug-everything"]}}])
+
+
+def test_the_person_starts_to_build_while_pinbin_plans(web, monkeypatch):
+    """A search takes many seconds. A step that the person marks in this time must count: the new layout would not match the desk."""
+    work, before = web.app.state.work, now(web, "project", "night")
+    real, asked = work.engine.ask, []
+
+    def ask(job):
+        asked.append(job["stay"])
+        said = real(job)
+        if len(asked) == 1:  # The planner found another layout, and at this moment the person marks a step
+            said["projects"]["night"]["plan"] = {**before["plan"], "score": 1}
+            night_on_the_desk(web)
+        return said
+    monkeypatch.setattr(work.engine, "ask", ask)
+    text, bad = change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A small light."}})
+    after = now(web, "project", "night")
+    assert not bad and "The layout stays" in text and asked == [[], ["night"]]
+    assert after["plan"] == before["plan"] and after["goal"] == "A small light."
+
+
+def test_an_undo_never_moves_what_is_on_the_desk(web):
+    store, night = web.app.state.store, now(web, "project", "night")
+    n = store.apply("other-layout", "agent", "Test", [{"do": "edit", "id": "night", "rev": 1, "set": {"plan": {**night["plan"], "score": 1}}}])["change"]
+    night_on_the_desk(web)
+    text, bad = change(web, {"do": "undo", "change": n})
+    assert bad and "needs another layout" in text and now(web, "project", "night")["plan"]["score"] == 1
+
+
+def test_a_part_never_changes_the_title_of_a_done_step(web):
+    """The title of a step can come from a part record. Then a change of the part would lose the mark."""
+    part = {"do": "create", "kind": "part", "id": "sensor2", "data": {"name": "Light sensor, big", "type": "Sensors", "fit": {"like": "ldr", "test": {
+        "t": "Test the big sensor", "legs": ["1", "2"], "b": "Touch both wires with the meter.", "res": [["Keeps beeping", "ok", "It works."]]}}}}
+    data = copy.deepcopy(NIGHT)
+    next(o for o in data["with"].values() if o["part"] == "ldr")["part"] = "sensor2"
+    text, bad = change(web, part, {"do": "edit", "id": "night", "rev": 1, "set": {"with": data["with"]}})
+    assert not bad and "The layout stays" in text, text
+    assert "test-the-big-sensor" in good(web, "read", ids=["night"])
+    web.app.state.store.apply("desk-ref-title", "owner", "Started", [{"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": "building", "done": ["test-the-big-sensor"]}}])
+    fit = copy.deepcopy(part["data"]["fit"])
+    fit["test"]["t"] = "Look at the sensor"
+    text, bad = change(web, {"do": "edit", "id": "sensor2", "rev": 1, "set": {"fit": fit}})
+    assert bad and "test-the-big-sensor" in text
+
+
+def test_a_part_and_its_legs_in_two_actions(web):
+    """The checks of a new part cannot be passed by with a second action."""
+    text, bad = change(web, {"do": "create", "kind": "part", "id": "odd", "data": {"name": "Odd", "type": "Sensors"}}, {"do": "edit", "id": "odd", "rev": 1, "set": {"fit": {"legs": []}}})
+    assert bad and "legs must be a list" in text
+
+
+def test_the_answer_to_a_draft_got_lost(web, monkeypatch):
+    """The agent sends it again. In the meantime, the person deleted the draft."""
+    edit = {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A light."}}
+    assert not change(web, edit, ref="draft-lost-1", draft=True)[1]
+    d = web.get("/api/workshop").json()["draft"][0]
+    assert not change(web, {"do": "remove", "id": d["id"], "rev": 1})[1]
+    text, bad = change(web, edit, ref="draft-lost-1", draft=True)
+    assert not bad and "saved before" in text and "made a mistake" not in text

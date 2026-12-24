@@ -8,5 +8,5 @@ import { checkAll, tell } from './agent.js';
 const EMPTY = { version: 1, part: [], buy: [], project: [], build: [] };
 const job = JSON.parse(readFileSync(0, 'utf8'));
 console.log = console.warn = console.error = () => {}; // Only the answer goes to standard output
-take({ ...EMPTY, ...job.do == 'tell' ? job.workshop : { ...job.after, project: [] } });
+if (job.do == 'tell') take({ ...EMPTY, ...job.workshop });
 process.stdout.write(JSON.stringify(job.do == 'tell' ? tell(job.project) : checkAll(job.before, job.after, job.projects, job.fits, job.stay)));

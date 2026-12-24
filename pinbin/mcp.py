@@ -165,7 +165,9 @@ class Agent:
             self.before_change()
             done = self.work.draft(ref, "agent", message, actions)
             id, now = done["id"], self.store.all()
-            path = next(d["path"] for d in now["draft"] if d["id"] == id)
+            path = next((d["path"] for d in now["draft"] if d["id"] == id), None)
+            if not path:  # The answer to the first request got lost, and the person was faster than the second one
+                return f"This was saved before, as change {done['change']}. The person has kept or deleted {id} since then."
             return (f"Draft {id} waits for the person. Nothing else has changed. Give them this link: {site}/drafts/{path}\n"
                     f"They press Keep or Delete there, or they tell you what to change.\n\n{self._tell(now, id)}{tail}")
         if dry:
