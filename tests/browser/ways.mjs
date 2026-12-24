@@ -244,7 +244,7 @@ export const arriving = size => async t => {
       const box = s => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height].map(Math.round).join(' '); };
       const look = () => { const a = document.querySelector('#app'); if (a && a.checkVisibility({ visibilityProperty: true, opacityProperty: true })) { const s = JSON.stringify({ bar: box('#bar'), seek: box('#seek'), view: box('#view'), rows: box('#rows'), flat: !!document.querySelector('#flat')?.innerHTML }); if (SEEN.at(-1) != s) SEEN.push(s); } requestAnimationFrame(look); }; look(); }` });
     for (const h of ['/parts/arduino-uno-copy', '/projects/night-light', '/parts', '/settings']) {
-      await p.send('Page.navigate', { url: url + h }); await p.is(`document.readyState == 'complete' && window.READY && ST.painted && (stacked() && !route() || is3())`, h); await new Promise(r => setTimeout(r, 400));
+      await p.send('Page.navigate', { url: url + h }); await p.is(`document.readyState == 'complete' && window.READY && ST.painted && SEEN.length && (stacked() && !route() || is3())`, h); /* SEEN: a slow computer can need a moment for its first picture */ await new Promise(r => setTimeout(r, 400));
       const [l, shift] = await p.evaluate(`return [SEEN.map(x => JSON.parse(x)), SHIFT]`); assert.equal(l.length, 1, `${h}: ${JSON.stringify(l)}`); assert.equal(l[0].flat, false, h); assert.ok(shift < .001, `${h}: ${shift}`);
     }
     await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });

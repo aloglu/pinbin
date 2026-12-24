@@ -139,6 +139,30 @@ def test_wrong_files_change_nothing(web, tmp_path):
     assert now(web) == was and not list((web.folder / "waiting").iterdir()) and not list((web.folder / "backups").glob("before*"))
 
 
+def test_a_real_backup_with_one_thing_wrong(web, tmp_path):  # Everything else in it is right, so only one look can find it
+    was, good = now(web), zipfile.ZipFile(io.BytesIO(web.get("/api/backup").content)).read("pinbin.db")
+
+    def changed(*steps):
+        f = tmp_path / "changed.db"
+        f.write_bytes(good)
+        c = sqlite3.connect(f, isolation_level=None)
+        for sql in steps:
+            c.execute(sql)
+        c.close()
+        return packed(**{"pinbin.db": f.read_bytes(), "photos/sample.png": b"x"})
+
+    assert web.post("/api/restore", content=changed()).status_code == 200  # The way to make them is right
+    for name, steps in {
+        "a trigger": ["CREATE TRIGGER t AFTER INSERT ON stock BEGIN DELETE FROM records; END"],
+        "an index that does not match": ["PRAGMA writable_schema = ON", "UPDATE sqlite_master SET sql = replace(sql, 'versions(change)', 'versions(rev)') WHERE name = 'versions_change'"],
+        "a loose end": ["INSERT INTO versions VALUES ('nobody', 1, 1, 1, '{}')"],
+        "a name that is a number": ["UPDATE versions SET data = json_set(data, '$.name', 5) WHERE record = 'uno'"],
+    }.items():
+        r = web.post("/api/restore", content=changed(*steps))
+        assert r.status_code == 422 and "backup" in r.json()["detail"], f"{name}: {r.status_code} {r.text}"
+    assert now(web) == was
+
+
 def test_only_a_file_that_was_looked_at(web):
     file = web.get("/api/backup").content
     first, second = (web.post("/api/restore", content=file).json()["id"] for _ in range(2))

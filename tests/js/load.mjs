@@ -28,7 +28,7 @@ export async function load(workshop = {}, globals = {}, instead = {}) {
   const context = vm.createContext({ console, setTimeout, clearTimeout, structuredClone, crypto, AbortSignal, URL, document: nothing, ...mistake, ...globals }), modules = new Map();
   const get = url => {
     if (!source.has(url)) source.set(url, readFileSync(new URL(url), 'utf8'));
-    if (!modules.has(url)) modules.set(url, new vm.SourceTextModule(instead[url.split('/pinbin/').at(-1)] ?? source.get(url), { context, identifier: url }));
+    if (!modules.has(url)) modules.set(url, new vm.SourceTextModule(instead[url.slice(new URL('pinbin/', ROOT).href.length)] ?? source.get(url), { context, identifier: url }));
     return modules.get(url);
   };
   let files;
