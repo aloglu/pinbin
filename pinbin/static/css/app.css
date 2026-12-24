@@ -65,7 +65,8 @@ body {
 }
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
   color: inherit;
 }
@@ -859,6 +860,7 @@ a.t {
 /* Fields */
 .un > input,
 .un > textarea,
+.pick select,
 .ct input,
 #f-size {
   height: 44px;
@@ -869,6 +871,7 @@ a.t {
 }
 .un > input:focus,
 .un > textarea:focus,
+.pick select:focus,
 .ct input:focus,
 #f-size:focus {
   outline: 3px solid var(--focus);
@@ -880,12 +883,67 @@ a.t {
   opacity: 1;
   font-weight: 400;
 }
-.un > :is(input, textarea) {
+.un > :is(input, textarea),
+.pick select {
   display: block;
   width: 100%;
 }
-.un > input::-webkit-calendar-picker-indicator {
-  display: none !important;
+.pick {
+  position: relative;
+}
+.pick select {
+  padding-right: 40px;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+.pick option {
+  background: var(--bg);
+}
+.pick::after { /* The arrow of a list */
+  content: '';
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--sub);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  pointer-events: none;
+}
+/* A note, as the person wrote it */
+.nt {
+  overflow-wrap: anywhere;
+}
+.nt > * {
+  margin: 0;
+}
+.nt > * + * {
+  margin-top: 10px;
+}
+.nt > h4 + * {
+  margin-top: 2px;
+}
+.un .hint {
+  margin-top: 6px;
+}
+.nt h4 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.nt :is(ul, ol) {
+  padding-left: 22px;
+  list-style: disc;
+}
+.nt ol {
+  list-style: decimal;
+}
+.nt i {
+  font-style: italic;
+}
+.nt a.t {
+  padding: 0;
+  margin: 0;
 }
 .un > textarea {
   height: auto;
@@ -1248,6 +1306,9 @@ a.t {
   height: auto;
   min-height: 52px;
 }
+.set [data-place]:not(.act) .n {
+  color: var(--act);
+}
 .set h2 + p {
   padding-block: 0 12px;
   border-bottom: 1px solid var(--line);
@@ -1309,6 +1370,73 @@ a.t {
   border-radius: 0;
   background: var(--bg);
   text-overflow: ellipsis;
+}
+#ask .place { /* A place and the parts in it. The list takes the space that is left, so the buttons are always on the screen */
+  display: grid;
+  grid-template: repeat(4, auto) minmax(97px, 1fr) auto auto / minmax(0, 1fr);
+  gap: 0;
+  max-height: calc(100dvh - 130px);
+}
+#ask .place > label {
+  margin: 14px 0 6px;
+}
+#ask .place > input {
+  margin: 0;
+}
+#ask .place ::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+.place ul {
+  max-height: 337px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--edge);
+  border-top: 0;
+}
+#ask .place li label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  line-height: 1.25;
+  cursor: pointer;
+}
+#ask .place li input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--act);
+}
+.place .n {
+  flex: 1;
+}
+.place .v {
+  max-width: 40%;
+  color: var(--sub);
+  text-align: right;
+}
+#ask .place .how {
+  margin: 10px 0 14px;
+}
+#ask .place .acts {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  margin: 0;
+}
+#ask .b:disabled {
+  border-color: var(--line);
+  background: var(--deep);
+  color: var(--sub);
+  cursor: default;
+}
+#ask .place .b.bad {
+  margin-right: auto;
 }
 #ask .b.off {
   margin-right: auto;

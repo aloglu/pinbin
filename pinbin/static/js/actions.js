@@ -2,7 +2,7 @@
 import { DRAFT, FROM, HIST, SENT, ST } from './state.js';
 import { P, PLAN } from './engine/core.js';
 import { BUY, FIELD } from './records.js';
-import { small, sure, toast } from './dom.js';
+import { $, small, sure, toast } from './dom.js';
 import { change, newRef, queue, refresh, undo } from './changes.js';
 import { NOW, flatSteps, isDone, recordOf, saveWaiting, setDone, takeApart, want } from './projects.js';
 import { goBack, goTo, itemOf, keepAt, key, look0, onPage, partNow, route, swap } from './router.js';
@@ -10,6 +10,7 @@ import { planNow, tapScene, wireNow } from './project-view.js';
 import { clamp } from './part-view.js';
 import { copyProgram, recolour } from './project-details.js';
 import { draftKey, rowOpen, tabsOf } from './details.js';
+import { placeFor } from './places.js';
 import { paint } from './page.js';
 
 // ---- What a person can change
@@ -41,8 +42,8 @@ export function typing(f, text) {
   DRAFT[k] = text;
 }
 export function saveField(e) {
-  const [kind, id] = ST.cur, f = e.dataset.f, k = draftKey(f), val = e.value.trim(), rec = () => (kind == 'part' ? P : BUY)[id];
-  if (val == (rec()[f] || '')) { delete DRAFT[k]; return; }
+  const [kind, id] = ST.cur, f = e.dataset.f, k = draftKey(f), rec = () => (kind == 'part' ? P : BUY)[id], val = f == 'place' ? placeFor(rec(), e.value.trim()) : e.value.trim();
+  if (val == (rec()[f] || '') || !val && ST.write == k && f == 'place') { delete DRAFT[k]; return; } // An empty name is no new place
   if (DRAFT[k] === undefined) FROM[k] = asIs(rec(), f);
   if (val == FROM[k].was) { delete DRAFT[k]; return paint(); } // The person changed nothing, but another device did
   DRAFT[k] = val;
@@ -59,7 +60,14 @@ export function saveField(e) {
   save();
 }
 
+export function write(f) { // The field takes the place of the text, or of the list of places
+  ST.write = draftKey(f); paint();
+  const e = $('#f-' + f); e.focus({ preventScroll: true }); e.setSelectionRange(e.value.length, e.value.length);
+}
+export function written() { if (ST.write && draftKey(document.activeElement?.dataset?.f) != ST.write) { ST.write = ''; paint(); } } // The person left the field
+
 export const DOES = {
+  write() { write('note'); },
   want() { const id = 'buy-' + newRef().slice(4, 16), part = ST.cur[0] == 'project' ? recordOf(PLAN[ST.cur[1]], ST.sel[1]) : ST.cur[1]; change('Added to To Buy', () => [{ do: 'create', kind: 'buy', id, data: { part, want: 1, state: 'buy' } }], `${P[part].name} is on your To Buy list.`); },
   ordered() { const id = ST.cur[1]; change('Ordered', () => [{ do: 'edit', id, rev: BUY[id].rev, set: { state: 'ordered' } }], 'Marked as ordered.'); },
   arrived() { saveCount(); arrive([ST.cur[1]], 'Arrived'); },
@@ -90,7 +98,7 @@ const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk
 export function pick(k, i) {
   if (rowOpen() && ST.sel[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
   if (onPage()) ST.leaving ||= look0();
-  ST.shut = false; ST.term = null; ST.pal = false; ST.sel = [k, k == 'obj' || k == 'edit' ? i : +i];
+  ST.shut = false; ST.term = null; ST.pal = false; ST.write = ''; ST.sel = [k, k == 'obj' || k == 'edit' ? i : +i];
   if (k == 'pin' && ST.cur[0] != 'find') ST.tab[key(ST.cur)] = tabsOf(partNow()).find(t => /^(Pins|Legs)$/.test(t)); // Also after a press on the picture
   if (TAB_OF[k]) ST.tab[key(ST.cur)] = TAB_OF[k];
   if (k == 'step') ST.at[ST.cur[1]] = +i;

@@ -1,6 +1,7 @@
 // The records of the workshop, as the server has them. P holds the parts, BUY the list To Buy, PROJECT the projects, DRAFTS the changes that wait for a yes, and BUILD what the person built or is building.
 import { P, cut } from './engine/core.js';
 import { SHAPES } from './engine/shapes.js';
+import { unmarked } from './markdown.js';
 
 export const AFTER = []; // Later files add what must follow after new records
 export const BUY = {}, BUILD = {}, PROJECT = {}, DRAFTS = {};
@@ -42,7 +43,7 @@ export function countSay(p) {
 const FIELDS = [['name', 8], ['more', 6], ['type', 4], ['place', 4], ['say', 1]];
 const wordsOf = p => ({
   id: p.id, name: cut(p.name), more: cut(p.model || ''), type: cut(p.type), place: cut(p.place || ''),
-  say: cut([p.what.replace(/\[\[([^\]|]+\|)?|\]\]/g, ''), p.note || ''].join(' ')),
+  say: cut([p.what.replace(/\[\[([^\]|]+\|)?|\]\]/g, ''), unmarked(p.note || '')].join(' ')),
 });
 
 export function search(q, index = INDEX) {
@@ -82,7 +83,7 @@ const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building:
 export function didSay(d) {
   if (d.do == 'count') return `${d.was} → ${d.now} owned`;
   if (d.do != 'edit') return { create: { buy: 'On the To Buy list', build: 'Started' }[d.kind] || 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
-  const short = v => typeof v == 'number' || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : v;
+  const short = v => typeof v == 'number' || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : k == 'note' && v ? unmarked(v) : v;
   return Object.entries(d.set).map(([k, [was, now]]) =>
-    now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${was} → ${now}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${now}`).join(', ');
+    now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${say(k, was)} → ${say(k, now)}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${say(k, now)}`).join(', ');
 }

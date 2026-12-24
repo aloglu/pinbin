@@ -92,14 +92,45 @@ export const use = size => async t => {
     await p.evaluate(`ST.models = WAS; setMode('3d'); return 1`);
   });
 
-  await t.test('move a part and write a note', async () => {
-    await p.go('part-uno'); const field = f => p.tap(`#rows [data-k=edit][data-i=${f}]`);
-    await field('place'); assert.equal(await p.evaluate(`return document.activeElement.id`), 'f-place'); // Ready for the text
-    await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/); await saved('uno', 'place', 'Drawer 9');
-    assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place/); await field('note'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Drawer 9/); assert.equal(await p.evaluate(`return !!document.querySelector('#f-place')`), false); // One row is open at a time
-    await p.write('#f-note', 'The cable is loose'); await p.evaluate(`document.activeElement.blur(); return 1`); await p.toast(/Note saved/); await saved('uno', 'note', 'The cable is loose');
-    await field('place'); await p.write('#f-place', ''); await p.evaluate(`document.activeElement.blur(); return 1`); await p.toast(/Place cleared/); await saved('uno', 'place', undefined); await field('place'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /None/);
-    await field('note'); await p.write('#f-note', 'Half a word'); await field('place'); await saved('uno', 'note', 'Half a word'); // Another row opens, and the text is saved
+  const field = f => p.tap(`#rows [data-k=edit][data-i=${f}]`), leave = () => p.evaluate(`document.activeElement.blur(); return 1`);
+  const choose = v => p.evaluate(`const s = document.querySelector('#f-place'); s.focus(); s.value = ${J(v)}; for (const e of ['input', 'change']) s.dispatchEvent(new Event(e, { bubbles: true })); return 1`), options = () => p.all('#f-place option');
+  await t.test('choose the place of a part from a list, or write a new one', async () => {
+    await p.go('part-uno'); await field('place'); assert.deepEqual(await options(), ['None', 'Blue box', 'Drawer 2', 'New place…']);
+    await choose('Drawer 2'); await p.toast(/Place: Drawer 2/); await saved('uno', 'place', 'Drawer 2');
+    await choose(' new'); assert.deepEqual(await p.evaluate(`const e = document.activeElement; return [e.id, e.tagName, e.value]`), ['f-place', 'INPUT', '']); // Ready for the name
+    await p.key('Enter'); await p.is(`document.querySelector('#f-place').tagName == 'SELECT'`); assert.equal(await p.evaluate(`return document.querySelector('#f-place').value`), 'Drawer 2'); // No name, so nothing changes
+    await choose(' new'); await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/); await saved('uno', 'place', 'Drawer 9');
+    await p.is(`document.querySelector('#f-place').value == 'Drawer 9'`); assert.deepEqual(await options(), ['None', 'Blue box', 'Drawer 2', 'Drawer 9', 'New place…']);
+    await choose(' new'); await p.write('#f-place', 'blue BOX'); await p.key('Enter'); await saved('uno', 'place', 'Blue box'); // The same place, not a second one
+    assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place/); await field('note'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Blue box/); assert.equal(await p.evaluate(`return !!document.querySelector('#f-place')`), false); // One row is open at a time
+    await field('place'); await choose(''); await p.toast(/Place cleared/); await saved('uno', 'place', undefined); await field('place'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /None/);
+  });
+
+  await t.test('a note shows bold words, lists and links, and Edit brings its field back', async () => {
+    await p.go('part-uno'); await field('note'); assert.equal(await p.evaluate(`return document.activeElement.id`), 'f-note'); // Empty, so ready for the text
+    await p.write('#f-note', '# Loose cable\nIt is **very** loose. See [the shop](https://shop.example/x).\n- red: plus'); await leave(); await p.toast(/Note saved/); await p.is(`document.querySelector('#rows .nt')`);
+    assert.deepEqual(await p.evaluate(`const n = document.querySelector('#rows .nt'), a = n.querySelector('a'); return [n.querySelector('h4').innerText, n.querySelector('b').innerText, n.querySelector('li').innerText, a.href, a.target, !!document.querySelector('#f-note')]`), ['Loose cable', 'very', 'red: plus', 'https://shop.example/x', '_blank', false]);
+    await p.tap('#rows .un button', 'Edit'); assert.deepEqual(await p.evaluate(`const e = document.activeElement; return [e.id, e.selectionStart == e.value.length, e.value.startsWith('# Loose cable')]`), ['f-note', true, true]);
+    await leave(); await p.is(`document.querySelector('#rows .nt')`); // Nothing changed
+    await p.tap('#rows .un button', 'Edit'); await p.write('#f-note', 'Half a word'); await field('place'); await saved('uno', 'note', 'Half a word'); assert.match(await p.text('#rows [data-k=edit][data-i=note]'), /Half a word/); // Another row opens, and the text is saved
+    await field('note'); assert.equal(await p.text('#rows .nt'), 'Half a word'); await p.tap('#rows .un button', 'Edit'); await p.write('#f-note', ''); await leave(); await saved('uno', 'note', undefined); await p.is(`document.querySelector('#f-note')`); // An empty note is a field again
+    await p.write('#f-note', '<img src=x onerror="window.BAD = 1">'); await leave(); await p.is(`document.querySelector('#rows .nt')`); assert.deepEqual(await p.evaluate(`return [window.BAD, document.querySelectorAll('#rows .nt img').length]`), [undefined, 0].map(x => x ?? null)); await p.tap('#toast button', 'Undo'); await saved('uno', 'note', undefined);
+  });
+
+  await t.test('places in Settings: a new one, another name, other parts, and gone', async () => {
+    const at = async () => Object.fromEntries((await p.all('.set [data-place]')).slice(0, -1).map(x => x.split(/\n+/))), box = id => p.tap(`#ask [data-id="${id}"] label`), save = () => p.tap('#ask button', 'Save');
+    await p.go('settings'); const first = await at(); assert.deepEqual(first, { 'Blue box': '1 part', 'Drawer 2': '2 parts' });
+    await p.tap('.set [data-place=""]'); await p.is(`document.querySelector('#ask').open`); assert.equal(await p.evaluate(`return document.activeElement.id + document.querySelector('#ask [value=yes]').disabled`), 'ask-ntrue'); // Without a part there is no place
+    await p.write('#ask-n', 'Tool wall'); await p.write('#ask-f', 'screw 12'); assert.deepEqual(await p.all('#ask li:not([hidden])'), ['Screw, 12 mm']); await box('screw-12');
+    await p.write('#ask-f', 'zebra'); assert.deepEqual(await p.all('#ask li:not([hidden])'), ['No part has this name.']);
+    await p.write('#ask-f', 'clear box'); await box('box'); assert.match(await p.text('#ask .how'), /2 parts chosen/); await save(); await p.toast(/Tool wall is saved/); assert.deepEqual(await at(), { ...first, 'Tool wall': '2 parts' });
+    assert.ok(await p.evaluate(`document.querySelector('[data-place="Drawer 2"]').click(); const d = document.querySelector('#ask'), b = d.querySelector('[value=yes]').getBoundingClientRect(); return b.bottom < d.getBoundingClientRect().bottom && d.scrollHeight <= d.clientHeight`), 'the buttons are on the screen, and only the list scrolls');
+    assert.deepEqual((await p.all('#ask li:has(:checked)')).sort(), ['Red LED, 5 mm', 'Yellow LED, 5 mm']);
+    await box('ledy'); await p.write('#ask-n', 'Light drawer'); await p.key('Enter'); await p.toast(/Light drawer is saved/); assert.deepEqual(await at(), { 'Blue box': '1 part', 'Light drawer': '1 part', 'Tool wall': '2 parts' }); await saved('ledy', 'place', undefined);
+    await p.tap('#toast button', 'Undo'); await saved('ledy', 'place', 'Drawer 2'); await saved('ledr', 'place', 'Drawer 2'); // One Undo for all of it
+    await p.tap('[data-place="Tool wall"]'); await p.write('#ask-n', 'drawer 2'); await save(); assert.match(await p.text('#ask'), /Put both together/); await p.tap('#ask button', 'Cancel'); await wait(100); await saved('box', 'place', 'Tool wall');
+    await p.tap('[data-place="Tool wall"]'); await p.tap('#ask button', 'Remove'); assert.match(await p.text('#ask'), /2 parts will have no place/); await p.tap('#ask button', 'Remove'); await p.toast(/Tool wall is removed/); assert.deepEqual(await at(), first); await saved('box', 'place', undefined);
+    await p.tap('[data-place="Blue box"]'); await p.tap('#ask button', 'Cancel'); await wait(80); assert.deepEqual(await at(), first);
   });
 
   await t.test('two devices: nothing is lost, and the person decides', async () => {
@@ -114,7 +145,7 @@ export const use = size => async t => {
     await p.tap('#toast button', 'Save mine'); await saved('charger', 'note', 'From this device');
     // A change to another field does not disturb anything
     await p.other({ do: 'edit', id: 'charger', rev: await rev(), set: { place: 'Shelf' } });
-    await p.tap('#rows [data-k=edit][data-i=note]'); await p.write('#f-note', 'Second note'); await p.evaluate(`document.activeElement.blur(); return 1`); await saved('charger', 'note', 'Second note');
+    await p.tap('#rows [data-k=edit][data-i=note]'); await p.tap('#rows .un button', 'Edit'); await p.write('#f-note', 'Second note'); await p.evaluate(`document.activeElement.blur(); return 1`); await saved('charger', 'note', 'Second note');
     assert.equal((await p.now())('charger').place, 'Shelf');
   });
 
@@ -275,7 +306,7 @@ export const use = size => async t => {
 const SEARCH = w => `openSearch(); const f = document.querySelector('#find'); f.value = '${w}'; f.dispatchEvent(new Event('input'))`, TAB = t => `document.querySelector('[data-tab=${t}]').click()`;
 const SCREENS = {
   parts: [['list', ''], ['settings', 'settings'], ['a board', 'part-uno'], ['details away', 'part-uno', `const b = document.querySelector('#fold'); if (b.checkVisibility()) b.click()`], ['pin', 'part-uno', `pick('pin', 4)`], ['fact', 'part-uno', `pick('fact', 0)`], ['sources', 'part-uno', TAB('Sources')], ['similar', 'part-ledr', TAB('Similar')], ['history', 'part-uno', TAB('History')], ['flat', 'part-uno', `setMode('flat')`],
-    ['four pins', 'part-finder'], ['long model', 'part-pins-15'], ['legs', 'part-ledr'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['holes', 'part-bread', `document.querySelector('#rows [data-k=strip]').click()`], ['long line', 'part-bread', `pick('strip', 63)`], ['a note', 'part-uno', `pick('edit', 'note')`], ['a count', 'part-uno', `pick('edit', 'owned')`], ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'],
+    ['four pins', 'part-finder'], ['long model', 'part-pins-15'], ['legs', 'part-ledr'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['holes', 'part-bread', `document.querySelector('#rows [data-k=strip]').click()`], ['long line', 'part-bread', `pick('strip', 63)`], ['a note', 'part-uno', `pick('edit', 'note')`], ['a note to read', 'part-uno', `P.uno.note = '# Loose\\n**Red** and *black*, [shop](https://a.example)\\n- one\\n\\nhttps://a.example/' + 'long/'.repeat(20); pick('edit', 'note')`], ['a place', 'part-lcd', `pick('edit', 'place')`], ['a new place', 'part-lcd', `pick('edit', 'place'); write('place')`], ['places', 'settings', `openPlace('Drawer 2')`], ['no place yet', 'settings', `openPlace('')`], ['a count', 'part-uno', `pick('edit', 'owned')`], ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'],
     ['to buy', 'to-buy'], ['a row to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'], ['remove', 'buy-buy-4', `DOES.remove()`], ['an order arrives', 'to-buy', `document.querySelector('[data-all]').click()`], ['search', '', `openSearch()`], ['found', 'part-uno', SEARCH('light')], ['nothing found', '', SEARCH('zebra')], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]],
   projects: [['projects', 'projects'], ['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `DOES.bin()`], ['project', 'project-night'], ['kadran', 'project-kadran'], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],
     ['test step', 'project-night', `pick('step', 2)`], ['part step', 'project-timer', `pick('step', 4)`], ['wire step', 'project-timer', `pick('step', 13)`], ['solder step', 'project-kadran', `pick('step', 7)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`], ['a word', 'project-night', `pick('step', 14); document.querySelector('#rows .w').click()`],
@@ -826,7 +857,7 @@ export const benchPages = size => async t => {
     if (phone) assert.ok(await p.evaluate(`const m = document.querySelector('#view').getBoundingClientRect(), r = document.querySelector('#rows .un').getBoundingClientRect(); return m.top >= 0 && r.top >= m.bottom && r.top < innerHeight`)); // The picture and the explanation are both on the screen
     await p.tap('#rows [data-k=pin][data-i="3"]'); await p.is(`!document.querySelector('#rows .un')`); // The same row closes it
     await p.tap('[data-tab=Similar]'); await p.is(`document.querySelector('#rows a[data-page="part-xiao"]')`); await p.tap('[data-tab=History]'); await p.is(`document.querySelector('#rows [data-k=past]')`);
-    await p.tap('#rows [data-k=edit][data-i=place]'); await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/);
+    await p.tap('#rows [data-k=edit][data-i=place]'); await p.evaluate(`const s = document.querySelector('#f-place'); s.value = ' new'; s.dispatchEvent(new Event('change', { bubbles: true })); return 1`); await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/);
     if (phone) { await p.tap('#open [data-back]'); await p.is(`ST.here == 'parts' && document.querySelector('#ls').checkVisibility()`); } assert.equal(await shown('#open'), false);
   });
 

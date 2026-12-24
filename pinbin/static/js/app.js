@@ -13,9 +13,10 @@ import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
 import { copyMcp, newPasskey, removeAgent, removePasskey, renamePasskey, signOut, takeKeys } from './keys.js';
 import { sendList, share, takeLinks } from './share.js';
-import { nameIt, tapWord } from './details.js';
+import { NEW, nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
-import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing } from './actions.js';
+import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing, write, written } from './actions.js';
+import { openPlace } from './places.js';
 import { paint } from './page.js';
 import './gestures.js';
 
@@ -54,6 +55,7 @@ document.addEventListener('click', e => {
   if (d.share !== undefined) share();
   else if (d.sendList !== undefined) sendList();
   else if (d.set) setTo(d.set, d.to);
+  else if (d.place !== undefined) openPlace(d.place);
   else if (d.restore !== undefined) chooseBackup();
   else if (d.passkey) removePasskey(d.passkey);
   else if (d.rename) renamePasskey(d.rename);
@@ -71,7 +73,7 @@ document.addEventListener('click', e => {
   else if (d.all) { const l = onList().filter(x => x.state == 'ordered' && orderOf(x) == d.all).map(x => x.id); allArrived(l, d.all); }
   else if (d.unword !== undefined) { ST.term = null; paint(); }
   else if (d.word) tapWord(b);
-  else if (d.k) { pick(d.k, d.i); if (d.k == 'edit' && e.detail) { const f = $('#rows .un [data-f]'); if (f && !f.value) f.focus({ preventScroll: true }); } } // An empty field is ready for the text. A key that only walks along the rows does not go into it
+  else if (d.k) { pick(d.k, d.i); if (d.k == 'edit' && e.detail) { const f = $('#rows .un [data-f]'); if (f && !f.value && f.tagName != 'SELECT') f.focus({ preventScroll: true }); } } // An empty field is ready for the text. A key that only walks along the rows does not go into it
   else if (d.nav) pick(ST.sel[0], ST.sel[1] + +d.nav);
   else if (d.tab) { ST.tab[key(ST.cur)] = d.tab; ST.sel = null; paint(); }
   else if (d.mode) setMode(d.mode);
@@ -89,7 +91,7 @@ $('#ls').addEventListener('scroll', () => { if (!$('#ls').clientHeight) return; 
 const found = typed => { FIND.typed = typed ?? null; ST.here = findHash(); history.replaceState(entry(), '', urlOf(ST.here)); paint(); }; // The address follows, so a new load of the page shows the same resistor
 $('#rows').addEventListener('input', e => {
   if (e.target.dataset.size !== undefined) { const t = e.target.value, ohm = ohmsOf(t); if (ohm) findSize(ohm); return found(t); }
-  const f = e.target.dataset.f; if (!f) return;
+  const f = e.target.dataset.f; if (!f || e.target.tagName == 'SELECT') return;
   if (/owned|want/.test(f)) { const n = e.target.value.replace(/\D/g, ''); if (n != e.target.value) e.target.value = n; if (n !== '') { count(f, () => +n); clearTimeout(ST.pend.timer); } return; }
   typing(f, e.target.value);
   if (e.target.tagName == 'TEXTAREA') grow(e.target);
@@ -98,7 +100,8 @@ $('#rows').addEventListener('input', e => {
 const sizeDone = () => { if (FIND.typed !== null) found(); };
 $('#rows').addEventListener('focusout', e => { if (e.target.dataset.size !== undefined && !ST.redraw) setTimeout(sizeDone); }); // First the next control gets the focus
 $('#rows').addEventListener('keydown', e => { if (e.target.dataset.size !== undefined && e.key == 'Enter') sizeDone(); });
-$('#rows').addEventListener('change', e => { const f = e.target.dataset.f; if (/owned|want/.test(f)) { if (ST.pend) saveCount(); else paint(); } else if (f) saveField(e.target); });
+$('#rows').addEventListener('change', e => { const f = e.target.dataset.f; if (/owned|want/.test(f)) { if (ST.pend) saveCount(); else paint(); } else if (e.target.value == NEW) write(f); else if (f) saveField(e.target); });
+$('#rows').addEventListener('focusout', () => { if (ST.write && !ST.redraw) setTimeout(written); });
 addEventListener('keydown', e => {
   const t = e.target;
   if (t.id == 'find') {

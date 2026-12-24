@@ -11,6 +11,7 @@ export const ST = {
   sel: null, // The chosen row: [kind, number]
   term: null, // The word that is explained
   tab: {}, // The open tab of each page
+  write: '', // The field that the person writes in. Before that, a note shows its text and a place shows the list of places
   pend: null, // A count that is still changing: { f, id, base, now }
   // Projects
   pal: false, side: 0, // The colours of a wire are open, and the board is turned over

@@ -16,6 +16,7 @@ import { button, goRow, num, partRow, row } from './rows.js';
 import { clamp, pinsOf } from './part-view.js';
 import { PROJECT_TABS, barsOf, projectBody, readProject, stateRow, tally } from './project-details.js';
 import { shareButton } from './share.js';
+import { firstLine, markdown } from './markdown.js';
 import { paint } from './page.js';
 
 // Empty space around the picture on a large screen, so a small part does not fill all of it
@@ -131,7 +132,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
   const p = partNow(), [k, i] = sel || [], b = ST.cur[0] == 'buy' && BUY[ST.cur[1]];
   if (ST.cur[0] == 'project') return readProject(PLAN[ST.cur[1]], k, i);
   if (ST.cur[0] == 'find') return readFind(i);
-  if (k == 'edit') return { text: NUMBERS[i] ? stepper(i) : field(i, ...FIELDS[i]) };
+  if (k == 'edit') return NUMBERS[i] ? { text: stepper(i) } : field(i, ...FIELDS[i]);
   if (k == 'strip') { const s = readStrip(p, i); return { title: s.title, text: `<p><b>${s.title}.</b></p>${s.text}` }; }
   if (k == 'pin') { const l = pinsOf(p), q = l[i], use = p.look ? pinUse(p.look, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>' }; }
   if (k == 'fact') { const f = p.facts[i]; return { title: `${esc(f.name)}: ${esc(units(f.value))}`, text: `${f.say ? `<p>${txt(f.say)}</p>` : ''}${srcSay(p, f.src)}` }; }
@@ -168,15 +169,19 @@ function stepper(f) { // One field, with less and more at its ends
   return `<div class="ct"><button class="sq" data-add="-1" data-of="${f}" aria-label="One less" ${v === '' || v <= least ? 'disabled' : ''}>${I.m}</button><input id="f-${f}" data-f="${f}" aria-label="${label}" inputmode="numeric" autocomplete="off" value="${v}" ${v === '' ? 'placeholder="?"' : ''}><button class="sq" data-add="1" data-of="${f}" aria-label="One more">${I.p}</button></div>`;
 }
 const countRow = f => row('edit', f, NUMBERS[f][0], numberNow(f) === '' ? 'Not counted' : String(numberNow(f)));
-function field(f, label, hint, long) {
+export const NEW = ' new'; // No place starts with a space
+function field(f, label, hint) {
   const saved = itemOf(ST.cur)[f] || '', k = draftKey(f); if (DRAFT[k] === saved) delete DRAFT[k]; // It is saved, so a later change from another device must show
-  const v = DRAFT[k] ?? saved, at = `id="f-${f}" data-f="${f}" aria-label="${label}" placeholder="${hint}" autocomplete="off"`;
-  return long ? `<textarea ${at} rows="4" maxlength="2000">${esc(v)}</textarea>` : `<input ${at} maxlength="60" value="${esc(v)}" ${f == 'place' ? 'list="places"' : ''}>`;
+  const v = DRAFT[k] ?? saved, name = `id="f-${f}" data-f="${f}" aria-label="${label}"`, at = `${name} placeholder="${hint}" autocomplete="off"`;
+  if (f == 'note') return saved && ST.write != k && DRAFT[k] === undefined ? { text: `<div class="nt">${markdown(saved)}</div>`, does: button('write', 'Edit') }
+    : { text: `<textarea ${at} rows="4" maxlength="2000">${esc(v)}</textarea><p class="hint"><small>**bold** &nbsp; *italic* &nbsp; # heading &nbsp; - list &nbsp; [name](link)</small></p>` };
+  if (f == 'place' && places().length && ST.write != k) return { text: `<div class="pick"><select ${name}><option value="">None</option>${[...new Set([...places(), v])].filter(Boolean).map(t => `<option value="${esc(t)}"${t == v ? ' selected' : ''}>${esc(t)}</option>`).join('')}<option value="${NEW}">New place…</option></select></div>` };
+  return { text: `<input ${at} maxlength="60" value="${esc(ST.write == k ? DRAFT[k] ?? '' : v)}">` }; // A new place starts with an empty field
 }
-const FIELDS = { place: ['Place', 'For example: blue box'], note: ['Note', 'Write a note', 1], order: ['Order', 'Shop or parcel'], price: ['Price', 'With its currency'] };
+const FIELDS = { place: ['Place', 'For example: blue box'], note: ['Note', 'Write a note'], order: ['Order', 'Shop or parcel'], price: ['Price', 'With its currency'] };
 export const editRow = f => { // What the person wrote stands in its row. The row opens, and its field stands in it
   const saved = itemOf(ST.cur)[f] || '', d = DRAFT[draftKey(f)];
-  return row('edit', f, FIELDS[f][0], d !== undefined && d.trim() != saved ? '<span class="uns">Not saved yet</span>' : esc(saved) || 'None');
+  return row('edit', f, FIELDS[f][0], d !== undefined && d.trim() != saved ? '<span class="uns">Not saved yet</span>' : esc(f == 'note' ? firstLine(saved) : saved) || 'None');
 };
 
 const siteOf = link => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch { return 'Link'; } }; // An old record can have a link that is no address
@@ -206,8 +211,7 @@ function usedRow(p) { // One project stands in the list. More of them stand toge
 function groupsOf(p) { // Above the tabs: what the person has and where it is, then what the part is
   const own = !ST.guest;
   const facts = (p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('') + (own && isResistor(p) ? ohmOf(p) ? goRow('find-resistor-' + ohmOf(p), 'Stripes', stripesOf(p)) : goRow('find-resistor', 'Find a resistor by its stripes', '') : '');
-  return `${own ? group('In your workshop', `${countRow('owned')}${usedRow(p)}${buysOf(p).map(x => goRow('buy-' + x.id, esc(stateSay(x)), x.want)).join('')}${editRow('place')}${editRow('note')}`) : ''}${group('About this part', facts)}
-    ${own ? `<datalist id="places">${places().map(t => `<option value="${esc(t)}">`).join('')}</datalist>` : ''}`;
+  return `${own ? group('In your workshop', `${countRow('owned')}${usedRow(p)}${buysOf(p).map(x => goRow('buy-' + x.id, esc(stateSay(x)), x.want)).join('')}${editRow('place')}${editRow('note')}`) : ''}${group('About this part', facts)}`;
 }
 
 export async function past(id) { // History comes from the server when somebody looks at it
