@@ -9,12 +9,20 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 export PYTHON="${PYTHON:-python3}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/pinbin-tests.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+JOB=
+# When somebody stops this script, the tests that run stop too
+trap '[ -z "$JOB" ] || kill -- "-$JOB" 2> /dev/null || true; rm -rf "$WORK"' EXIT
 export COVERAGE_FILE="$WORK/.coverage"
 mkdir "$WORK/js"
 step() { printf '\n=== %s ===\n' "$1"; }
 # Shows the last lines when all is well, and everything when a test fails
-quiet() { "$@" > "$WORK/log" 2>&1 && tail -n 8 "$WORK/log" || { cat "$WORK/log"; exit 1; }; }
+quiet() {
+  local ok=0
+  set -m; "$@" > "$WORK/log" 2>&1 < /dev/null & JOB=$!; set +m # With a process group of its own
+  wait "$JOB" || ok=$?
+  JOB=
+  if [ "$ok" = 0 ]; then tail -n 8 "$WORK/log"; else cat "$WORK/log"; exit 1; fi
+}
 
 step "Python"
 "$PYTHON" -m coverage run -m pytest -q

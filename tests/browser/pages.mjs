@@ -506,7 +506,7 @@ export const drafts = size => async t => {
 
 // The model must stay light, also on a phone. These numbers are counted, not timed, so a slow computer gives the same answer.
 export const light = size => async t => {
-  const p = await open(await server(t, 'projects'), PROFILE[size], true);
+  const p = await open(await server(t, 'projects'), PROFILE[size], 'painted');
   t.after(async () => { await saveCoverage(p); await p.close(); });
   const there = () => p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
   const pieces = `(() => { let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; }); return n; })()`;
@@ -544,7 +544,7 @@ export const light = size => async t => {
 
 // Every model of a family, next to its flat drawing: the same size from above, inside the picture, and quick to draw
 export const family = size => async t => {
-  const p = await open(await server(t), PROFILE[size], true);
+  const p = await open(await server(t), PROFILE[size], size == 'desktop' ? 'painted' : true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
   await p.go('part-finder'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
 
@@ -569,7 +569,7 @@ export const family = size => async t => {
 
 const DESK = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10']; // From pico2.js and desk.js
 export const exact = size => async t => { // The parts that are copied from photos
-  const p = await open(await server(t, 'projects'), PROFILE[size], true);
+  const p = await open(await server(t, 'projects'), PROFILE[size], size == 'desktop' ? 'painted' : true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
   await p.go('part-xiao'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
   const ray = (from, to) => `new THREE.Raycaster(new THREE.Vector3(${from}), new THREE.Vector3(${to}).normalize())`, hits = (id, l) => p.evaluate(`const m = M3.make('${id}').g; m.updateMatrixWorld(true); return [${l}].map(r => { const h = r.intersectObject(m, true)[0]; return h ? [h.point.x, h.point.y, h.point.z].map(v => +v.toFixed(2)) : null; })`);

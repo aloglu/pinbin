@@ -51,6 +51,16 @@ export const PROFILES = [
   },
 ];
 
+// A test run that somebody kills cannot stop its servers and browsers any more. So each one gets a guard: a small process that waits
+// until the pipe from this process closes. Then it stops the program and deletes its folder. After a normal end, the guard goes first.
+export function guard(proc, folder) {
+  const g = spawn('sh', ['-c', 'read _; kill -9 "$1"; sleep 1; rm -rf "$2"', 'guard', String(proc.pid), folder], { stdio: ['pipe', 'ignore', 'ignore'], detached: true });
+  g.unref(); g.stdin.unref(); g.stdin.on('error', () => {});
+  const off = () => g.kill('SIGKILL');
+  proc.once('exit', off); // Its number can belong to another program later
+  return off;
+}
+
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
     const res = spawnSync('which', [bin], { encoding: 'utf8' });
@@ -77,7 +87,7 @@ export async function launchBrowser(more = []) {
     ...more,
     'about:blank',
   ];
-  const proc = spawn(chromeBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(chromeBin, args, { stdio: ['ignore', 'pipe', 'pipe'] }), unguard = guard(proc, userDataDir);
 
   const wsUrl = await new Promise((resolve, reject) => {
     let stderr = '';
@@ -171,6 +181,7 @@ export async function launchBrowser(more = []) {
   };
 
   const close = async () => {
+    unguard();
     try {
       ws.close();
     } catch {}

@@ -9,7 +9,7 @@ const [look, out, ...photos] = process.argv.slice(2), after = [], W = 640, H = 5
 if (!look || !out) { console.error('Usage: node tests/browser/model-sheet.mjs LOOK OUT.png [PHOTO…]'); process.exit(2); }
 const VIEWS = { 'from above': [0, .02], 'from below': [0, 3.12], 'USB or top edge': [Math.PI, 1.25], 'bottom edge': [0, 1.25], 'left corner': [-.7, .95], 'right corner': [.7, .95], 'low, from the left': [-1.57, 1.4], 'below, corner': [.7, 2.2] };
 try {
-  const p = await open(await server({ after: f => after.push(f) }), 'desktop', true), pics = photos.map(f => [path.basename(f), `data:image/${/png$/i.test(f) ? 'png' : 'jpeg'};base64,${readFileSync(f, 'base64')}`]);
+  const p = await open(await server({ after: f => after.push(f) }), 'desktop', 'painted'), pics = photos.map(f => [path.basename(f), `data:image/${/png$/i.test(f) ? 'png' : 'jpeg'};base64,${readFileSync(f, 'base64')}`]);
   after.push(() => p.close());
   if (process.env.DARK) await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await p.go('part-uno'); await p.is('M3?.cur?.ready', 'the models');

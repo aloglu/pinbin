@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { applyProfile, launchBrowser, PROFILES, saveCoverage } from './cdp.mjs';
+import { applyProfile, guard, launchBrowser, PROFILES, saveCoverage } from './cdp.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..'), PY = process.env.PYTHON || 'python3';
 const COVER = process.env.PINBIN_COVERAGE_DIR ? ['-m', 'coverage', 'run'] : [];
@@ -16,8 +16,8 @@ export const wait = ms => new Promise(r => setTimeout(r, ms));
 export async function server(t, ...what) {
   const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-page-')), port = await free(), url = `http://127.0.0.1:${port}`;
   execFileSync(PY, ['-m', 'tests.sample', dir, ...what], { cwd: ROOT });
-  const c = spawn(PY, [...COVER, '-m', 'uvicorn', 'pinbin.server:create_app', '--factory', '--host', '127.0.0.1', '--port', port], { cwd: ROOT, env: { ...process.env, PINBIN_OPEN: '1', PINBIN_DATA: dir }, stdio: ['ignore', 'ignore', 'pipe'] });
-  t.after(async () => { const gone = new Promise(r => c.once('exit', r)); c.kill('SIGTERM'); await gone; rmSync(dir, { recursive: true, force: true }); });
+  const c = spawn(PY, [...COVER, '-m', 'uvicorn', 'pinbin.server:create_app', '--factory', '--host', '127.0.0.1', '--port', port], { cwd: ROOT, env: { ...process.env, PINBIN_OPEN: '1', PINBIN_DATA: dir }, stdio: ['ignore', 'ignore', 'pipe'] }), unguard = guard(c, dir);
+  t.after(async () => { unguard(); const gone = new Promise(r => c.once('exit', r)); c.kill('SIGTERM'); await gone; rmSync(dir, { recursive: true, force: true }); });
   let log = ''; c.stderr.on('data', d => log += d);
   for (let i = 0; i < 400; i++) { try { if ((await fetch(url + '/healthz')).ok) return url; } catch { /* not yet */ } await wait(100); }
   throw new Error('The server did not start.\n' + log);
@@ -30,15 +30,22 @@ const NAMES = `if (location.protocol != 'about:') document.addEventListener('DOM
   window.THREE = await import(document.querySelector('link[href*="/vendor/three"]').href).catch(() => null); // Most tests run without it
   window.READY = true;
 });`;
+// Without a graphics card, to paint the 3D picture takes most of the time of a test. The scene, its size, the names and the presses do not need the paint.
+const NO_PAINT = `import { WebGLRenderer as Real } from './three.module.min.js?real'; export * from './three.module.min.js?real';
+export class WebGLRenderer extends Real { constructor(o) { super(o); this.render = () => {}; this.compileAsync = async scene => scene; } }`;
 export const PAGE_READY = `document.readyState == 'complete' && window.READY && ST.painted`;
 
 const J = JSON.stringify;
-export async function open(url, profile, models) {
-  const c = await launchBrowser(['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), errors = [];
+export async function open(url, profile, models) { // models: nothing for a page without 3D, true for all of it except the paint, 'painted' for all of it
+  const c = await launchBrowser(models ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), errors = [];
   c.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
   c.on('Runtime.consoleAPICalled', p => p.type == 'error' && errors.push(p.args.map(a => a.value ?? a.description).join(' ')));
   c.on('Network.responseReceived', p => p.response.status >= 400 && p.response.status != 409 && errors.push(`${p.response.status} ${p.response.url}`));
   if (!models) await c.send('Network.setBlockedURLs', { urls: ['*three.module.min.js'] }); // The page must work without them too, and it is much faster
+  if (models === true) {
+    c.on('Fetch.requestPaused', r => c.send(...r.request.url.endsWith('?real') ? ['Fetch.continueRequest', { requestId: r.requestId }] : ['Fetch.fulfillRequest', { requestId: r.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }], body: Buffer.from(NO_PAINT).toString('base64') }]).catch(() => {})); // The page can be gone already
+    await c.send('Fetch.enable', { patterns: [{ urlPattern: '*/three.module.min.js*' }] });
+  }
   await c.send('Page.addScriptToEvaluateOnNewDocument', { source: NAMES });
   const { touch } = PROFILES.find(p => p.name == profile);
   await applyProfile(c, PROFILES.find(p => p.name == profile));
