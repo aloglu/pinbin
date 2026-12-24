@@ -392,6 +392,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-24 | One layout for everybody | Two layouts, chosen in Settings: Columns (default) and Bench | The owner wants to see the idea in use before a choice | Remove `bench.js`, `bench.css` and the choice in Settings |
 | 2026-12-24 | Columns is the default, and in Bench the details replace the list | Bench is the default. The list stays, and the details stand in a window over the picture | Owner’s request after the first try: the navigation was bad | Change the order in `PREFS`. The earlier Bench is commit `89712ea` |
 | 2026-12-24 | Remove and Delete ask inside the page, and taking a build apart does not ask | A window asks first, everywhere | Owner’s request: anything that takes work away asks first, always in the same way | The earlier texts are in `readProject()` and `read()` before this change |
+| 2026-12-24 | Ask before each push, and run all tests on the VPS | Agents push finished work without asking. GitHub runs all tests, and the VPS runs only the tests of the changed part | Owner’s request: the VPS is the one home for the work, and heavy work must not slow it down. The repository stays public | Restore both rules in `AGENTS.md` |
 
 ## MCP-first workflow (approved)
 
