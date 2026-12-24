@@ -1,0 +1,72 @@
+"""Links that show one part or one project to somebody without access. They can only look.
+
+What a visitor gets is a list of what they may see, and never a list of what to hide. So a new field stays private until somebody adds it here.
+The links are not in the workshop's own file. A backup in the wrong hands then opens nothing, and a restore never brings back a link that was stopped.
+"""
+
+import secrets
+import sqlite3
+import threading
+from datetime import datetime, timezone
+
+from .kinds import KINDS
+from .store import Missing
+
+PART = ("id", "name", "type", "model", "what", "care", "check", "unsure", "facts", "pins", "src", "look", "fit")
+IN_PROJECT = ("id", "name", "type", "model", "what", "look", "fit")  # A part of a shared project: only what its picture, steps and checks need
+PROJECT = ("id", "name", "goal", "about", "board", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
+           "solder", "wiring", "tests", "variants", "wire", "sources", "plan")
+
+
+def shown(now, id):
+    """What the page needs to show this one record: ("part" or "project", the workshop as a visitor sees it), or None. now: what Store.all() gives."""
+    parts = {p["id"]: p for p in now["part"]}
+    out = {"version": 0, **{k: [] for k in KINDS}}
+    if id in parts:
+        return "part", {**out, "part": [_only(PART, parts[id])]}
+    project = next((p for p in now["project"] if p["id"] == id), None)
+    need = needs(project) if project else ()
+    if not project or not set(need) <= set(parts):  # Without all of its parts, a project has no picture and no steps
+        return None
+    return "project", {**out, "project": [_only(PROJECT, project)], "part": [_only(IN_PROJECT, parts[i]) for i in need]}
+
+
+def _only(fields, record):
+    return {k: record[k] for k in fields if k in record}
+
+
+def needs(project):
+    """Every part that a project uses. A breadboard, its wires and the USB cable are not in the project's own list."""
+    l = [project["board"], *(o["part"] for o in project["with"].values()), *([project["wire"]] if "wire" in project else [])]
+    if "solder" not in project:
+        l += ["bread", "usbb", *(w["k"] for w in project.get("plan", {}).get("wires", []))]
+    return list(dict.fromkeys(l))
+
+
+class Links:
+    def __init__(self, path):
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db.execute("CREATE TABLE IF NOT EXISTS links (record TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, at TEXT NOT NULL)")
+
+    def all(self):
+        """The key of each shared record."""
+        with self._lock:
+            return dict(self._db.execute("SELECT record, key FROM links"))
+
+    def record(self, key):
+        with self._lock:
+            row = self._db.execute("SELECT record FROM links WHERE key = ?", (key,)).fetchone()
+            return row and row[0]
+
+    def start(self, now, id):
+        """A second start gives the same link."""
+        if not shown(now, id):
+            raise Missing("Pinbin can share only parts and projects that are in it")
+        with self._lock:
+            self._db.execute("INSERT OR IGNORE INTO links VALUES (?, ?, ?)",
+                             (id, secrets.token_urlsafe(16), datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+
+    def stop(self, id):
+        with self._lock:
+            self._db.execute("DELETE FROM links WHERE record = ?", (id,))

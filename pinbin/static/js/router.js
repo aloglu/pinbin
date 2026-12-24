@@ -23,6 +23,7 @@ export const route = () => { const r = pageOf(ST.here); return r && itemOf(r) ? 
 export const key = r => r.join('-');
 export const nameOf = h => { const [k, id] = pageOf(h) || []; return k == 'find' ? FINDER.name : k == 'part' ? P[id]?.name : k == 'project' ? PLAN[id]?.name : k ? 'To Buy' : 'the list'; };
 export function urlOf(h) {
+  if (ST.guest) return location.pathname;
   const [k, id] = pageOf(h) || [];
   if (!k) return '/' + (h || 'parts');
   if (k == 'find') return '/find-a-resistor' + h.replace(/^find-resistor-?/, '/').replace(/\/$/, '');
@@ -30,6 +31,7 @@ export function urlOf(h) {
   return `/${place}/${PLACES[place]()[id]?.path || id}`;
 }
 export function keyOf(path) { // The other way around. Nothing: there is no such page
+  if (ST.guest) return ST.guest;
   const [, place, name] = /^\/([^/]*)\/?(.*)$/.exec(path) || [], all = PLACES[place]?.();
   if (!place) return 'parts';
   if (place == 'find-a-resistor') return 'find-resistor' + (name && '-' + name);
@@ -87,14 +89,14 @@ export function settle() { // After each painting. A step is a place of its own,
   ST.leaving = null; PLACE = whereNow();
 }
 export function swap(h) { ST.here = h; history.replaceState(entry(), '', urlOf(h)); ST.returned = { sel: null, top: 0 }; openFind(h); paint(); } // Another page in the same place, for a page that is gone
-const backTo = () => ST.entry.step !== undefined ? key(ST.cur) : ST.entry.from || (small() ? ST.list : ''); // Where the arrow and Escape lead
+const backTo = () => ST.entry.step !== undefined ? key(ST.cur) : ST.entry.from || (small() && !ST.guest ? ST.list : ''); // Where the arrow and Escape lead
 export function goBack() {
   const t = backTo(), list = isList(t), i = ST.entry.way.findLastIndex(x => list ? isList(x) : x == t);
   if (!t || Date.now() - ST.going < 600) return; // The browser needs a moment. A second press must not go farther
   if (i >= 0) { ST.going = Date.now(); return history.go(i - ST.entry.way.length); }
   if (ST.entry.step !== undefined) { ST.sel = ST.term = null; paint(); } else swap(t.split('/')[0]);
 }
-export const backLink = (inside = '') => { const t = backTo(), h = t.split('/')[0]; return `<a class="sq" data-back href="${urlOf(h)}" aria-label="Back to ${isList(h) ? 'the list' : esc(ST.entry.step !== undefined ? 'all steps' : nameOf(h))}">${I.l}${inside}</a>`; };
+export const backLink = (inside = '') => { const t = backTo(), h = t.split('/')[0]; return t && `<a class="sq" data-back href="${urlOf(h)}" aria-label="Back to ${isList(h) ? 'the list' : esc(ST.entry.step !== undefined ? 'all steps' : nameOf(h))}">${I.l}${inside}</a>`; };
 export const inList = now => LS.findIndex(f => f.to == now);
 const MINE = /\/static\/(v-\w+)\//.exec(import.meta.url)?.[1]; // The version of Pinbin that this page came from
 export function went() { // The address changed

@@ -62,6 +62,7 @@ export const usesOf = part => projects().map(pr => [pr, needsOf(pr).find(n => n[
 // ---- The build as it is now: what the server has, and what this device has not saved yet
 export const WANT = (() => { try { return JSON.parse(localStorage.getItem('pinbin-want')) || {}; } catch { return {}; } })();
 export const NOW = {};
+export const forgetWants = () => { for (const id in WANT) delete WANT[id]; }; // The owner can open their own link, in a browser that has marks of theirs
 let synced = '', silent = false; // silent: Pinbin did not answer, and the page said so already
 
 const buildsOf = id => Object.values(BUILD).filter(b => b.project == id);
@@ -101,6 +102,7 @@ export function want(id, patch, say) { // patch: { done: { step: true or false }
   const w = WANT[id] ||= {};
   for (const k of ['done', 'wires']) if (patch[k]) w[k] = { ...w[k], ...patch[k] };
   if (patch.variant) w.variant = patch.variant;
+  if (ST.guest) return null; // A visitor can look at the other variant, but nobody saves that
   w.say = say;
   keepWant();
   return saveBuild(id);
@@ -138,7 +140,7 @@ function saveBuild(id) {
   };
   return queue(job);
 }
-export const saveWaiting = () => Object.keys(WANT).forEach(id => PLAN[id] ? saveBuild(id) : delete WANT[id]);
+export const saveWaiting = () => !ST.guest && Object.keys(WANT).forEach(id => PLAN[id] ? saveBuild(id) : delete WANT[id]);
 
 export const setDone = (pr, s, yes) => want(pr.id, { done: { [slug(s.t)]: yes } }, (yes ? 'Done: ' : 'Not done: ') + s.t);
 export function takeApart(pr) {

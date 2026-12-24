@@ -1,4 +1,6 @@
-"""Who can come in. Cloudflare Access checks the person first, and Pinbin checks the proof that it sends along."""
+"""Who can come in. Cloudflare Access checks the person first, and Pinbin checks the proof that it sends along.
+
+Two things are open to everybody: /healthz, which says only a number, and /share/, where a visitor with a link can look at one part or project."""
 
 import asyncio
 from urllib.parse import urlparse
@@ -39,7 +41,8 @@ class Access(BaseHTTPMiddleware):
                           options={"require": ["exp", "aud", "iss"]})
 
     async def refuse(self, request: Request):
-        if request.url.path == "/healthz":
+        path = request.scope["path"]  # Not request.url, because the sender chooses a part of that
+        if path == "/healthz" or path.startswith("/share/") and request.method in ("GET", "HEAD"):
             return None
         if self.keys:
             token = request.headers.get("cf-access-jwt-assertion", "")

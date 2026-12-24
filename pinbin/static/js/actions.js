@@ -116,4 +116,4 @@ export function inProject(pr, b, d) { // The presses that only a project has
   return true;
 }
 export function goInside(h) { saveCount(); ST.leaving = look0(); ST.opened = true; goTo(h); } // From one page to another
-export const news = () => { saveWaiting(); queue(() => refresh()); };
+export const news = () => { if (ST.guest) return; saveWaiting(); queue(() => refresh()); };

@@ -188,7 +188,7 @@ export const use = size => async t => {
   await t.test('only the search button opens the search', async () => { // The owner found that a press on the name of a page, or beside the arrow, opened it
     await p.go('part-uno'); const b = await p.evaluate(`const r = document.querySelector('#bar').getBoundingClientRect(), s = document.querySelector('#seek').getBoundingClientRect(); return [r.left, r.width, r.top + r.height / 2, s.left]`);
     for (let x = b[0] + 4; x < b[3] - 1; x += 24) {
-      const hit = await p.evaluate(`const e = document.elementFromPoint(${x}, ${b[2]}); if (e.closest('a')) return ''; e.click(); return e.closest('#bar') ? 'bar' : 'other'`);
+      const hit = await p.evaluate(`const e = document.elementFromPoint(${x}, ${b[2]}); if (e.closest('a, [data-share]')) return ''; e.click(); return e.closest('#bar') ? 'bar' : 'other'`);
       if (hit) assert.equal(await p.evaluate(`return document.querySelector('#find').checkVisibility()`), false, `at ${x}`);
     }
   });

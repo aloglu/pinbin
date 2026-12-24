@@ -14,6 +14,7 @@ import { backLink, itemOf, key, nameOf, partNow } from './router.js';
 import { button, goRow, num, partRow, row } from './rows.js';
 import { clamp, pinsOf } from './part-view.js';
 import { PROJECT_TABS, projectBody, readProject, stateRow, tally } from './project-details.js';
+import { shareButton } from './share.js';
 import { paint } from './page.js';
 
 // Empty space around the picture on a large screen, so a small part does not fill all of it
@@ -21,7 +22,7 @@ export const air = (W, H, pins = 0) => { const k = pins > 14 ? .4 : 1; return W 
 
 // ---- The column of the details
 export let ROOM = 0; // Beside the list, the details stand in a window over the picture. SHUT: the person put it away. ROOM: how much of the picture it covers
-const detailsHead = name => small() ? '' : `<header class="top">${ST.entry.from ? backLink(`<span>${esc(nameOf(ST.entry.from.split('/')[0]))}</span>`) : ''}<h1>${name}</h1></header>`;
+const detailsHead = name => small() ? '' : `<header class="top">${ST.entry.from ? backLink(`<span>${esc(nameOf(ST.entry.from.split('/')[0]))}</span>`) : ''}<h1>${name}</h1>${shareButton()}</header>`;
 export const rowOpen = () => ['fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
 export function rowSay() {
   const { take = '', text, does = '' } = read();
@@ -32,17 +33,17 @@ function stepBody(pr) { // One step: what to take, where it goes, and Done
   const S = flatSteps(pr), i = ST.sel[1], s = S[i], r = read(), d = isDone(pr.id, s), bars = S.map((x, j) => `<i class="${j == i ? 'n' : isDone(pr.id, x) ? 'o' : ''}"></i>`).join(''), next1 = S.slice(i + 1, i + 5);
   return `<div class="step"><div class="at"><button class="sq" data-nav="-1" aria-label="Previous step" ${i ? '' : 'disabled'}>${I.l}</button><span>Step ${i + 1} of ${S.length}</span><button class="sq" data-nav="1" aria-label="Next step" ${i < S.length - 1 ? '' : 'disabled'}>${I.r}</button><button class="all" data-home>${pr.draft ? 'All of the draft' : 'All steps'}</button></div>
     <div class="bars" aria-hidden="true">${bars}</div><h2>${esc(units(s.t))}</h2>${r.take ? `<div class="take">${r.take}</div>` : ''}<div class="tx">${r.text}</div>${r.does ? `<p class="acts">${r.does}</p>` : ''}</div>
-    <p class="do">${pr.draft ? button('decide', 'Decide') : `${d ? `<span class="st ok">${I.ok}You did this step</span>` : ''}<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`}</p>
+    <p class="do">${pr.draft ? button('decide', 'Decide') : ST.guest ? i < S.length - 1 ? '<button class="b k" data-nav="1">Next step</button>' : '<button class="b" data-home>All steps</button>' : `${d ? `<span class="st ok">${I.ok}You did this step</span>` : ''}<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`}</p>
     ${next1.length ? `<h3>Next</h3><ul>${next1.map((x, j) => row('step', i + 1 + j, esc(units(x.t)), x.c ? `<i style="background:${x.c}"></i>` : '', num(isDone(pr.id, x) ? I.ok : i + 2 + j))).join('')}</ul>` : ''}`;
 }
 
 function detailsBody(p, pr, name) {
   const up = detailsHead(name), ts = tabsOf(p), tab = tabNow();
   if (pr && ST.sel?.[0] == 'step') return up + stepBody(pr);
-  const strip = ts.length > 1 ? `<div class="tabs">${ts.map(t => `<button data-tab="${t}" data-bold="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : '';
+  const strip = ts.length > 1 || ST.guest && ts[0] ? `<div class="tabs">${ts.map(t => `<button data-tab="${t}" data-bold="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : '';
   if (pr) {
     const r = ST.sel?.[0] == 'var' ? read() : readProject(pr), n = NOW[pr.id], some = !pr.draft && n.count && n.count < n.of;
-    return `${up}<div class="in"><p class="say">${pr.draft ? '<b>Draft.</b> ' : ''}${esc(pr.goal)}</p>${pr.draft ? '' : `<p class="now">${stateRow(pr)}${tally(pr) && `<button data-checks title="Show the checks">${tally(pr)}</button>`}</p>`}${pr.variants ? `<div class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" data-bold="${esc(v.name)}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</div>` : ''}<div class="tx">${r.text}</div>${some ? `<div class="bars" role="img" aria-label="${n.count} of ${n.of} steps done">${flatSteps(pr).map(s => `<i class="${isDone(pr.id, s) ? 'o' : ''}"></i>`).join('')}</div>` : ''}<p class="acts">${readProject(pr).does}</p></div>${strip}${projectBody(pr, tab)}`;
+    return `${up}<div class="in"><p class="say">${pr.draft ? '<b>Draft.</b> ' : ''}${esc(pr.goal)}</p>${pr.draft ? '' : `<p class="now">${ST.guest ? '' : stateRow(pr)}${tally(pr) && `<button data-checks title="Show the checks">${tally(pr)}</button>`}</p>`}${pr.variants ? `<div class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" data-bold="${esc(v.name)}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</div>` : ''}<div class="tx">${r.text}</div>${some ? `<div class="bars" role="img" aria-label="${n.count} of ${n.of} steps done">${flatSteps(pr).map(s => `<i class="${isDone(pr.id, s) ? 'o' : ''}"></i>`).join('')}</div>` : ''}<p class="acts">${readProject(pr).does}</p></div>${strip}${projectBody(pr, tab)}`;
   }
   if (ST.cur[0] == 'find') { const r = read(); return `${up}<div class="in"><h2>${r.title}</h2><div class="tx">${r.text}</div>${r.does ? `<p class="acts">${r.does}</p>` : ''}</div>${findBody()}`; }
   if (ST.cur[0] == 'buy') {
@@ -56,7 +57,7 @@ function detailsBody(p, pr, name) {
 const srcLine = p => p.src?.length ? `<p class="src0"><small>From ${p.src.map(s => s.url ? `<a class="t" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)).join(', ')}.</small></p>` : '';
 // On a phone, the name of the open page stands in place of the lists, with the arrow back before it
 export function titleBar(name) {
-  const o = $('#open'), html = name && small() ? `${backLink()}<h1>${name}</h1>` : '';
+  const o = $('#open'), html = name && small() ? `${backLink()}<h1>${name}</h1>${shareButton()}` : '';
   if (o.innerHTML != html) o.innerHTML = html;
   o.hidden = !html;
 }
@@ -144,7 +145,7 @@ export function read() {
 }
 
 // ---- The details
-export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' ? [''] : [...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], 'Similar', ...boardOf(p) ? ['Holes'] : [], 'History'];
+export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' || ST.guest && !pinsOf(p).length ? [''] : [...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], ...ST.guest ? [] : ['Similar', ...boardOf(p) ? ['Holes'] : [], 'History']];
 export const pinNow = () => ST.sel?.[0] == 'pin' ? ST.sel[1] : -1;
 export const tabNow = () => { const l = tabsOf(partNow()), t = ST.tab[key(ST.cur)]; return l.includes(t) ? t : l[0]; };
 export const draftKey = f => key(ST.cur) + '.' + f;
@@ -175,12 +176,14 @@ export function body(tab) {
   return `<ul>${pinsOf(p).map((q, i) => row('pin', i, esc(q.name), esc(q.role || ''), tab == 'Legs' ? num(i + 1) : '')).join('')}</ul>`;
 }
 function detailRows(p) {
+  const facts = (p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('');
+  if (ST.guest) return `<ul>${facts}</ul>`;
   const buys = buysOf(p);
   return `<ul>${stepper('owned', 'Owned', p.count && !p.owned ? '' : p.owned, 0, p.count)}
     ${buys.map(x => goRow('buy-' + x.id, esc(stateSay(x)), x.want)).join('')}
     ${usesOf(p.id).map(([pr, n]) => goRow('project-' + pr.id, esc(pr.name), pr.done ? `has ${n} now` : `needs ${n}`)).join('')}${DESK.flatMap(d => d.has.filter(h => h[0] == p.id).map(h => `<li class="r"><span class="n">${esc(cap0(d.name.replace('the ', '')))}</span><span class="v">has ${h[1]} now</span></li>`)).join('')}
     ${field('place', 'Place', 'For example: blue box')}${field('note', 'Note', 'Write a note', 1)}
-    ${(p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('')}
+    ${facts}
     ${isResistor(p) ? `<li><button class="r act" data-go="find-resistor${ohmOf(p) ? '-' + ohmOf(p) : ''}"><span class="n">${ohmOf(p) ? 'See its stripes' : 'Find a resistor by its stripes'}</span></button></li>` : ''}${p.look && p.m3d ? row('m3d', 0, '3D model', p.m3d[0]) : ''}${buys.some(x => x.state == 'buy') ? '' : `<li><button class="r act" data-does="want"><span class="n">Put on the To Buy list</span></button></li>`}</ul>
     <datalist id="places">${places().map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
 }

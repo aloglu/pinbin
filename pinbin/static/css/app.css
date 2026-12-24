@@ -281,6 +281,9 @@ ul {
   height: auto;
   color: var(--act);
 }
+#open h1:first-child {
+  padding-left: 10px;
+}
 #open h1 {
   flex: 1;
   font-size: 19px;
@@ -625,6 +628,9 @@ a.t {
 
 /* The words */
 .top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   flex: none;
   padding: 14px 22px 10px;
 }
@@ -632,7 +638,15 @@ a.t {
   font-size: 23px;
   line-height: 1.2;
 }
+.top [data-share] {
+  margin: -8px -11px -8px 0;
+}
+#app [data-share].on {
+  color: var(--act);
+}
 .top [data-back] {
+  grid-column: 1 / -1;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1151,6 +1165,22 @@ a.t {
   margin: 8px 0 20px;
   font-size: 17px;
 }
+#share-link {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 20px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--bg);
+  text-overflow: ellipsis;
+}
+#ask .b.off {
+  margin-right: auto;
+  padding: 0;
+  border-color: transparent;
+  color: var(--act);
+}
 #ask form {
   display: flex;
   justify-content: flex-end;
@@ -1158,7 +1188,8 @@ a.t {
 }
 #ask .b {
   min-height: 48px;
-  padding: 0 20px;
+  padding: 0 clamp(14px, 4.6vw, 20px);
+  white-space: nowrap;
 }
 #toast {
   position: fixed;
@@ -1502,6 +1533,33 @@ a.t {
 .mt1.no {
   fill: #0a55c4;
   fill-opacity: 0.12;
+}
+
+/* Somebody opened a shared link: only the picture and the words. No lists, no search, no settings */
+.guest :is(#lists, #ls, #seek, .gear) {
+  display: none;
+}
+@container pg (min-width: 900px) {
+  #app.guest {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guest #list {
+    display: none;
+  }
+  .guest :is(#main, #rows) {
+    grid-column: 1;
+  }
+}
+.no-link main {
+  width: min(560px, 100%);
+  margin: 12vh auto 0;
+  padding: 24px;
+  font-size: 18px;
+}
+.no-link h1 {
+  margin-bottom: 8px;
+  font-size: 26px;
+  line-height: 1.2;
 }
 
 /* A small window on a computer */

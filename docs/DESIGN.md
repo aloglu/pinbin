@@ -419,16 +419,22 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 
 <a id="sharing-idea"></a>
 
-#### Sharing a project or a part (approved on 24 December 2026, nothing built yet)
+#### Sharing a project or a part (built on 24 December 2026, the owner approved it on the local build)
 
 **The owner’s answer:** links for projects and for parts, and everything is read-only. A link to the To Buy list can come later. Read-only access to all of Pinbin comes with passkeys.
 
-- **Share** stands at the top of each project and each part. A window says who can see what, and sends the link. After that it also has **Stop sharing**, and then the link no longer works.
-- **The other person** sees the project page: picture, steps, wires, parts, checks and program, always the newest version. They can go through the steps, and nothing is saved in Pinbin.
-- **They never get** other parts and projects, counts, places, notes, photos, history or the state of the build. The server leaves these out. To hide them on the page is not enough.
-- **Cloudflare Access** needs one rule that leaves the address of shared links open, with the files of the page under the same address.
+- **Share** stands next to the name of each project and each part. It is blue while a link exists. The window says who can see what. **Send link** opens the list of apps on a phone, and **Copy link** copies it on a computer. **Stop sharing** asks first. A later link is always a new one.
+- **A visitor** sees the same page as the owner, without lists, search and settings ([share.js](../pinbin/static/js/share.js), `ST.guest`). They can go through the steps and look at both variants. Nothing is saved. A new load of the page shows the newest version.
+- **The server decides what leaves Pinbin** ([share.py](../pinbin/share.py)). It has a list of the fields that a visitor may see, so a new field stays private until somebody adds it there. Private are: other parts and projects, counts, places, notes, photos, history, wire colours and the state of the build. A shared project brings its parts with their name, model, description, drawing and legs only.
+- **A warning about the owner’s copy** (`check`) comes along with a shared part. It can matter for safety. Its words speak to the owner, so “your chip” means the owner’s chip.
+- **The links are in `data/access.db`**, not in the records and not in the backup file. A restore never brings back a link that was stopped. Nobody can guess a link: it has 128 random bits. An agent has no tool for links.
+- **Everything under `/share/` is open to everybody**, with the files of the page under `/share/static/`. Everything else still needs the sign-in ([access.py](../pinbin/access.py)). Never put anything else under `/share/`.
+- **Cloudflare Access** needs one public path. In [Zero Trust](https://one.dash.cloudflare.com/): **Access controls**, **Applications**, the menu of Pinbin, **Edit**, **Destinations**, **Manage public paths**, add `/share/*`, **Apply** and **Save** ([their page](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)). Without it, a visitor sees the sign-in. The owner will not add this path, because Access goes away when the passkeys work. Until then, their links open only for people who can sign in.
+- **To Buy, a proposal (nothing built):** the owner is not sure how a shared list would look. The agent tried a page: some names and numbers, mostly without pictures. A page and a public link are too much for this. Better: **Send list** puts the rows that are not ordered yet into a message, as plain text: the number, the name, the model and the shop link.
 
-#### Passkeys: a proposal (24 December 2026, not approved, nothing built)
+#### Passkeys: a proposal (24 December 2026, nothing built)
+
+**The owner’s decision, 24 December 2026:** Pinbin gets passkeys, and then the owner turns Cloudflare Access off. They have not said anything about the details below. Access must stay on until the passkeys work on each device and for the agent: without it, today’s Pinbin refuses everybody.
 
 **What changes.** Pinbin gets its own sign-in. You open the address and confirm with your face, your finger or the code of the device. There is no password. Then Pinbin also works for people without Cloudflare Access. It still needs an address with `https://`, for example from a tunnel.
 

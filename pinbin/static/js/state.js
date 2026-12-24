@@ -5,6 +5,7 @@ export const ST = {
   cur: null, // The page in the picture and the details: [kind, id]
   painted: '', // The page that is on the screen now
   list: 'parts', q: '', // The open list, and the words in the search
+  guest: '', // The page that somebody opened with a shared link, such as project-night. They can only look, and nothing else exists for them
   types: [], // The groups of parts, in their order
   // What is chosen on it
   sel: null, // The chosen row: [kind, number]

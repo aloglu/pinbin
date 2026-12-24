@@ -45,6 +45,10 @@ Without a sign-in and without `PINBIN_OPEN=1`, Pinbin does not start.
 
 Pinbin speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, for example <http://localhost:8080/mcp>. Add this address to your agent as an MCP server of the type HTTP. Pinbin tells the agent how to work with it.
 
+## Share a project or a part
+
+Each part and each project has **Share**. It makes a link for somebody without access. They see only this one, and they cannot change anything. With Cloudflare Access, make the path `/share/*` public first ([how](docs/DESIGN.md#sharing-idea)). The links are in `data/access.db`, and not in the backup file.
+
 ## Backups
 
 Settings has **Download a backup** and **Restore from a file**. The file has all records with their history, and the photos. It is an ordinary ZIP file. Before a restore, Pinbin shows what is in the file and asks. It also keeps a copy of what it replaces, in `data/backups`.

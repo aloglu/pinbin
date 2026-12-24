@@ -5,12 +5,13 @@ import { $, $$, grow, small, toast } from './dom.js';
 import { M3, boot3, stopModels } from './engine/models/index.js';
 import { FIND, findCount, findHash, findHue, findSize, ohmsOf, openFind } from './resistor.js';
 import { hooks } from './changes.js';
-import { saveWaiting } from './projects.js';
+import { forgetWants, saveWaiting } from './projects.js';
 import { entry, goBack, goTo, isList, itemOf, keepAt, key, keyOf, look0, onPage, pageOf, route, setQ, urlOf, went } from './router.js';
 import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
+import { share, takeLinks } from './share.js';
 import { nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
 import { DOES, arrive, count, goInside, inProject, news, pick, saveCount, saveField, typing } from './actions.js';
@@ -47,7 +48,8 @@ document.addEventListener('click', e => {
   if (b.closest('#rows')) ST.hold = [nameIt(b), b.getBoundingClientRect().top]; // The control stays under the finger, also when something above it closes
   const d = b.dataset, pr = planNow();
   if (pr && inProject(pr, b, d)) return;
-  if (d.set) setTo(d.set, d.to);
+  if (d.share !== undefined) share();
+  else if (d.set) setTo(d.set, d.to);
   else if (d.restore !== undefined) chooseBackup();
   else if (d.home !== undefined) { ST.home = true; if (ST.entry.step !== undefined) goBack(); else { ST.sel = ST.term = null; ST.home = false; paint(); } }
   else if (d.does) DOES[d.does]();
@@ -101,7 +103,7 @@ addEventListener('keydown', e => {
     if (/owned|want/.test(t.dataset.f) && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); count(t.dataset.f, n => n + (e.key == 'ArrowUp' ? 1 : -1)); paint(); }
     return;
   }
-  if (e.key == '/') { e.preventDefault(); openSearch(); }
+  if (e.key == '/' && !ST.guest) { e.preventDefault(); openSearch(); }
   if (e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (ST.entry.step === undefined && ST.cur[0] != 'find' && !['strip'].includes(ST.sel?.[0]) && ST.sel) { ST.sel = null; paint(); } else goBack(); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
   if (stepNow() && !view.contains(t) && /^Arrow(Left|Right)$/.test(e.key)) $(`#rows [data-nav="${e.key == 'ArrowLeft' ? -1 : 1}"]`)?.click();
   if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) {
@@ -130,9 +132,11 @@ setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && ro
 hooks.paint = paint; hooks.toast = toast;
 { // Everything that came with the page
   const first = JSON.parse($('#workshop').textContent);
-  ST.types = first.types; take(first);
+  ST.types = first.types; ST.guest = first.guest || ''; takeLinks(first.links); take(first);
+  if (ST.guest) { forgetWants(); $('#app').classList.add('guest'); }
 }
-{ // Which page is this? Links from before 24 December 2026 look like /#part-uno
+if (ST.guest) ST.here = ST.guest;
+else { // Which page is this? Links from before 24 December 2026 look like /#part-uno
   const old = /^#(parts|projects|shopping|settings|(?:part|project|buy|find)-.+)$/.exec(location.hash)?.[1], h = old ? old.replace('shopping', 'to-buy') : keyOf(location.pathname);
   ST.here = isList(h) || itemOf(pageOf(h)) ? h : 'parts';
   const draft = /^project-(draft-\d+)$/.exec(old)?.[1];

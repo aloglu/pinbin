@@ -17,8 +17,9 @@ import { KEEP, firstPage, list, rowsIn, searching, showInList } from './list.js'
 export function paint(resized) {
   if (ST.held) { if (ST.owed != 'model') ST.owed = resized || 'later'; return; }
   ST.owed = '';
-  draw1(resized); settle();
+  draw1(resized); settle(); titleBar(title); // Last, because the arrow leads out of the step that is open now
 }
+let title = '';
 function draw1(resized) {
   syncBuilds();
   const gone = /^project-(draft-\d+)$/.exec(ST.here)?.[1], kept = gone && !DRAFTS[gone] && DRAFT_OF[gone];
@@ -37,7 +38,7 @@ function draw1(resized) {
   ST.reveal = false;
   rowsIn();
   $('#app').classList.toggle('empty', !ST.cur);
-  const name = ST.cur && (ST.cur[0] == 'project' ? esc(PLAN[ST.cur[1]].name) : called(partNow())); titleBar(r && name);
+  const name = ST.cur && (ST.cur[0] == 'project' ? esc(PLAN[ST.cur[1]].name) : called(partNow())); title = r && name;
   document.title = r ? `${r[0] == 'project' ? PLAN[r[1]].name : partNow().name} · Pinbin` : 'Pinbin';
   $('#app').classList.toggle('shut', ST.shut);
   if (!ST.cur || stacked() && !r) { ST.painted ||= 'list'; ST.returned = null; return; }

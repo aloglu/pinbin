@@ -1,6 +1,7 @@
 """The web server: one page, one address to read the workshop, one to change it, and one for the agent."""
 
 import hashlib
+import html
 import json
 import os
 import re
@@ -22,6 +23,7 @@ from .access import Access
 from .engine import Trouble
 from .kinds import PLACES, TYPES, Invalid
 from .mcp import Agent
+from .share import Links, shown
 from .store import Conflict, Missing, Store
 from .work import Work
 
@@ -89,6 +91,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     ready, alone = {}, threading.Lock()  # The one backup that waits for a yes, by its id. Two requests never touch it, or the photos, at the same time
     store = Store(folder / "pinbin.db")
     store.backup(folder / "backups")
+    links = Links(folder / "access.db")
 
     work = Work(store)
     agent = Agent(store, work, lambda: store.backup(folder / "backups"))
@@ -108,10 +111,13 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     def health():
         return {"version": store.version()}
 
+    def started(now, at="/static/"):
+        """The page with everything in it, so it never shows an empty list first. at: where its files are."""
+        now = json.dumps({**now, "types": TYPES}, ensure_ascii=False).replace("<", "\\u003c")  # Nothing in a record can end the script early
+        return (STATIC / "index.html").read_text().replace('"/static/', f'"{at}{edition()}/').replace("{}", now, 1)
+
     def page(status=200):
-        now = json.dumps({**store.all(), "types": TYPES}, ensure_ascii=False).replace("<", "\\u003c")  # Nothing in a record can end the script early
-        text = (STATIC / "index.html").read_text().replace('"/static/', f'"/static/{edition()}/').replace("{}", now, 1)  # The page starts with everything in it, so it never shows an empty list first
-        return Response(text, status, media_type="text/html", headers={"Cache-Control": "no-store"})
+        return Response(started({**store.all(), "links": links.all()}), status, media_type="text/html", headers={"Cache-Control": "no-store"})
 
     # The page finds out itself what to show at its address. The server only knows the addresses that exist.
     @app.get("/")
@@ -152,6 +158,38 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     def workshop(since: int = -1):
         head = {"X-Pinbin": edition(), "Cache-Control": "no-store"}  # An open page sees here that Pinbin itself is new
         return Response(status_code=204, headers=head) if since == store.version() else JSONResponse(store.all(), headers=head)
+
+    # Only the page offers these too: the person decides who can see what
+    @app.get("/api/links")
+    def all_links():
+        return JSONResponse(links.all(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/links/{id}")
+    def start_link(id: str):
+        links.start(store.all(), id)
+        return links.all()
+
+    @app.delete("/api/links/{id}")
+    def stop_link(id: str):
+        links.stop(id)
+        return links.all()
+
+    # Everything under /share is open to everybody. See access.py. So nothing but this may stand there
+    @app.get("/share/{key}")
+    def visit(key: str):
+        head = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"}
+        now = store.all()
+        found = shown(now, links.record(key))
+        if not found:
+            text = (STATIC / "no-link.html").read_text().replace('"/static/', f'"/share/static/{edition()}/')
+            return Response(text, 404, media_type="text/html", headers=head)
+        kind, only = found
+        one = only[kind][0]
+        text = started({**only, "guest": f"{kind}-{one['id']}"}, "/share/static/")
+        name, about = (html.escape(re.sub(r"\[\[(?:[^\]|]+\|)?([^\]]+)\]\]", r"\1", t)) for t in (one["name"], one.get("goal") or one.get("what", "")))
+        # A chat shows these words next to the link
+        text = text.replace("<title>Pinbin</title>", f'<title>{name} · Pinbin</title><meta property="og:title" content="{name}" /><meta property="og:description" content="{about}" />', 1)
+        return Response(re.sub(r'\s*<link rel="manifest"[^>]*>', "", text), media_type="text/html", headers=head)
 
     @app.get("/api/history")
     def history(record: str | None = None, before: int | None = Query(None, le=1 << 60), limit: int = Query(50, ge=1, le=200)):
@@ -232,4 +270,5 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
 
     app.mount("/photos", StaticFiles(directory=photos), "photos")
     app.mount("/static", Files(directory=STATIC), "static")
+    app.mount("/share/static", Files(directory=STATIC), "shared-static")
     return app

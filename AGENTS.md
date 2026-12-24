@@ -4,7 +4,7 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the [audit of the code](docs/DESIGN.md#code-audit), the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. The [electrical checks for solder projects](docs/DESIGN.md#solder-electricity) are live too, and the owner approved them. Next: [links that share a project or a part](docs/DESIGN.md#sharing-idea), read-only. The owner approved both, and this order, on 24 December 2026. After that: passkeys, together with read-only access to all of Pinbin. The owner's other improvements come in between when they arrive.
+**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the [audit of the code](docs/DESIGN.md#code-audit), the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. The [electrical checks for solder projects](docs/DESIGN.md#solder-electricity) are live too, and the owner approved them. [Links that share a project or a part](docs/DESIGN.md#sharing-idea) are live too, and the owner approved them. Until Cloudflare Access is off, they open only for people who can sign in. Next: passkeys. The owner decided that they take the place of Cloudflare Access, which stays on until they work. Read-only access to all of Pinbin comes with them. The owner's other improvements come in between when they arrive.
 
 **State**
 
@@ -28,7 +28,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 - Test phones at 390 × 664 too, the size inside Safari.
 - Anything that takes work away asks first.
 
-**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), in this order unless the owner changes it: sharing, passkeys ([a proposal](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified)). Talk about them before you build. The records and photos are on one disk only, so the owner should download a backup now and then.
+**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), in this order unless the owner changes it: passkeys ([a proposal](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified)), a way to send the To Buy list. Talk about them before you build. The owner takes care of backups. Do not remind them.
 
 **History:** commit `81bbe6f` holds the longer version of this section. Commit `30a8600` holds the plan before the handover. The [decision log](docs/DESIGN.md#decision-log) says how to reverse each change.
 

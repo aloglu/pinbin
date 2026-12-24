@@ -31,7 +31,7 @@ export const leftOver = pr => { // Wires of another variant that are already on 
 };
 
 // ---- Words
-export const haveSay = (p, n) => p.count ? `${n}, ${p.count.toLowerCase()}` : p.own ? `${n} of ${p.own}` : p.ord ? `${p.ord} ordered` : 'None'; // 2 of 5: the project needs 2, and there are 5
+export const haveSay = (p, n) => ST.guest ? n : p.count ? `${n}, ${p.count.toLowerCase()}` : p.own ? `${n} of ${p.own}` : p.ord ? `${p.ord} ordered` : 'None'; // 2 of 5: the project needs 2, and there are 5
 const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k ? KINDS[w.k] : 'Thin wire'}, ${colourOf(w.c)}`;
 // Where a wire ends: the short name, and a sentence that says where to find it
 function endSay(w, k, pr) {
@@ -48,7 +48,7 @@ const resultRows = s => (s.res || []).map(([n, k, t]) => `<p class="rs"><b>${esc
 export const block = c => `--on:${inkOn(c)};--w:${c == BLACK ? `light-dark(${c},#454c53)` : c == WHITE ? `light-dark(#d2d6d4,${c})` : c}`;
 function wireSay(pr, w, why, open) {
   const E = [endSay(w, 'a', pr), endSay(w, 'b', pr)], find = E.map(e => e[1]).filter(Boolean).join(' '), warn = misled(w);
-  const take = w.bare || pr.draft ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>`;
+  const take = w.bare || pr.draft || ST.guest ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>`;
   const colours = `<p class="cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</p>`;
   const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colourOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
   return { take, text: `<p class="ends"><b>${wireRing(pr, w.a)}${esc(units(E[0][0]))}</b><b>${wireRing(pr, w.b)}${esc(units(E[1][0]))}</b></p>${open && !w.bare ? colours : reason}` };
@@ -64,7 +64,7 @@ export function readProject(pr, k, i) {
   const n = NOW[pr.id];
   if (k == 'step') {
     const S = flatSteps(pr), s = S[i], w = s.wire && wireNow(), title = `${i + 1}. ${esc(units(s.t)).replace('+ to −', '+\u00a0to\u00a0−')}`;
-    const more = s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>` : /^look-size-/.test(s.go?.[0]) ? `<button class="b" data-go="${s.go[0].replace('look-size', 'find-resistor')}">See its stripes</button>` : '';
+    const more = s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>` : /^look-size-/.test(s.go?.[0]) && !ST.guest ? `<button class="b" data-go="${s.go[0].replace('look-size', 'find-resistor')}">See its stripes</button>` : '';
     return { title, ...w ? wireSay(pr, w, s.why, ST.pal) : { text: `<p>${txt(s.b)}</p>${resultRows(s)}${refLine(s.src)}` }, does: more };
   }
   if (k == 'wire') { const W = pr.wires(), w = W[i]; return { title: esc(units(w.t)), ...wireSay(pr, w, w.why, ST.pal) }; }
@@ -77,11 +77,11 @@ export function readProject(pr, k, i) {
   if (k == 'obj') {
     const p = P[recordOf(pr, i)], need = needsOf(pr).find(x => x[0] == p.id)?.[1], short = need && !p.count && p.own < need, listed = short && waiting(p.id, 'buy').length;
     const have = p.count ? `Your records say: ${p.count[0].toLowerCase() + p.count.slice(1)}.` : `You have ${p.own || 'none'}.`, coming = p.ord ? ` ${p.ord} ${p.ord == 1 ? 'is' : 'are'} on the way.` : '';
-    return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}. ${esc(have)}${coming}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: p.ghost ? '' : `${short && !p.ord && !listed ? button('want', 'Put on the To Buy list') : ''}<button class="b k" data-does="open">Open part</button>` };
+    return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}.${ST.guest ? '' : ` ${esc(have)}${coming}`}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: p.ghost || ST.guest ? '' : `${short && !p.ord && !listed ? button('want', 'Put on the To Buy list') : ''}<button class="b k" data-does="open">Open part</button>` };
   }
   const late = takenSay(pr);
   if (pr.draft) return { text: `${pr.saved ? `<p>${txt(pr.saved)}</p>` : ''}<p>This is only a draft. Nothing is saved yet.${esc(alsoSay(pr.draft))}</p>${late ? `<p>${lab('check')} ${esc(late)}</p>` : ''}`, does: `${button('bin', 'Delete')}<button class="b" data-start>Show the steps</button>${button('accept', 'Keep', 1)}` };
-  return { text: late ? `<p>${lab('check')} ${esc(late)}</p>` : `<p>${txt(pr.saved)}</p>`, does: `${n.count ? button('apart', 'I took it apart') : ''}<button class="b k" data-start>${n.next < 0 ? 'Show the steps' : n.count ? `Go on with step ${n.next + 1}` : 'Start'}</button>` };
+  return { text: late ? `<p>${lab('check')} ${esc(late)}</p>` : `<p>${txt(pr.saved)}</p>`, does: `${n.count ? button('apart', 'I took it apart') : ''}<button class="b k" data-start>${n.next < 0 || ST.guest ? 'Show the steps' : n.count ? `Go on with step ${n.next + 1}` : 'Start'}</button>` };
 }
 
 export const tally = pr => {
@@ -95,7 +95,7 @@ export function projectBody(pr, tab) {
     let n = 0;
     return `<ul>${pr.steps().map(([g, l]) => {
       const k = l.filter(s => isDone(pr.id, s)).length;
-      return head(g, pr.draft ? '' : k == l.length ? `<b class="st ok">${I.ok}Done</b>` : `${k} of ${l.length}`) + l.map(s => { const kind = KINDS[W[s.wire]?.k]; return row('step', n++, esc(units(s.t)), s.c ? `${kind ? `<span>${kind}</span>` : ''}<i style="background:${s.c}"></i>` : '', num(isDone(pr.id, s) ? I.ok : n)); }).join('');
+      return head(g, pr.draft || ST.guest ? '' : k == l.length ? `<b class="st ok">${I.ok}Done</b>` : `${k} of ${l.length}`) + l.map(s => { const kind = KINDS[W[s.wire]?.k]; return row('step', n++, esc(units(s.t)), s.c ? `${kind ? `<span>${kind}</span>` : ''}<i style="background:${s.c}"></i>` : '', num(isDone(pr.id, s) ? I.ok : n)); }).join('');
     }).join('')}</ul>`;
   }
   if (tab == 'Wires') return `<ul>${pr.wires().map((w, i) => row('wire', i, esc(units(w.t)), esc(`${endName(pr, w.a)} to ${endName(pr, w.b)}`), num(`<i style="background:${w.c}"></i>`))).join('')}</ul>`;
