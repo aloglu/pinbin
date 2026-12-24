@@ -443,7 +443,7 @@ class Store:
     def _undo(self, n, *, change):
         if type(change) is not int:
             raise Invalid("change must be the number of a change")
-        if change == n or not self._db.execute("SELECT 1 FROM changes WHERE id = ?", (change,)).fetchone():
+        if not 0 < change < n or not self._db.execute("SELECT 1 FROM changes WHERE id = ?", (change,)).fetchone():
             raise Missing(f"There is no change {change}")
         if self._db.execute("SELECT undoes FROM changes WHERE id = ?", (n,)).fetchone()[0]:
             raise Invalid("One change can undo only one other change")
@@ -458,12 +458,14 @@ class Store:
 
     def _take_back(self, n, e):
         if e["do"] == "remove":
-            return self._restore(n, id=e["id"])
+            self._restore(n, id=e["id"])
+            return
         r = self._head(e["id"])
         if e["do"] in ("create", "restore"):
             if r["data"] != self._version(e["id"], e["rev"])["data"] or r["kind"] == "part" and self._owned(e["id"]):
                 raise Conflict(f"{e['id']} was used after this change, so Pinbin keeps it")
-            return self._remove(n, id=e["id"], rev=r["rev"])
+            self._remove(n, id=e["id"], rev=r["rev"])
+            return
         now = json.loads(r["data"])
         late = [k for k, (_, new) in e["set"].items() if now.get(k) != new]
         if late:

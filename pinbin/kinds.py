@@ -68,8 +68,12 @@ def _yes_no(v):
 def _url(v):
     v = _text(1000)(v)
     if v:
-        u = urlparse(v)
-        if u.scheme not in ("http", "https") or not u.netloc:
+        try:
+            u = urlparse(v)
+            good = u.scheme in ("http", "https") and u.hostname and not re.search(r"[\s<>^|%\\]", u.netloc) and (u.port or 1)  # The page reads the name of the shop from it
+        except ValueError:  # Such as https://[a
+            good = False
+        if not good:
             raise Invalid("must be a web address that starts with https://")
     return v
 
@@ -117,7 +121,7 @@ def _tree(most, deepest=8):
             return deep and all(isinstance(k, str) and len(k) <= 40 and k != "__proto__" for k in v) and all(plain(x, deep - 1) for x in v.values())
         if isinstance(v, list):
             return deep and all(plain(x, deep - 1) for x in v)
-        return v is None or type(v) in (str, int, bool) or type(v) is float and abs(v) < 1e9
+        return v is None or type(v) in (str, bool) or type(v) in (int, float) and abs(v) < 1e9
 
     def rule(v):
         if not isinstance(v, (dict, list)) or not plain(v, deepest):
@@ -225,7 +229,7 @@ NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": (
 
 def check(kind, data, whole=True):
     """The data as it is saved. Empty values are left out, so that 'nothing there' has one form."""
-    if kind not in KINDS:
+    if not isinstance(kind, str) or kind not in KINDS:
         raise Invalid(f"{kind!r} is not a kind of record. Use: {', '.join(KINDS)}")
     out = _fields(data, KINDS[kind])
     if not whole:

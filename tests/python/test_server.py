@@ -51,6 +51,27 @@ def test_errors_say_why(web):
         assert web.post("/api/changes", content=raw).status_code == 422
 
 
+def test_input_that_nobody_can_save_gets_an_answer(web):
+    """Each of these was once an error of the server, and the page then tried it again for ever."""
+    part = {"name": "Lamp", "type": "Tools"}
+    row = {"part": "lamp", "want": 1, "state": "buy"}
+    assert send(web, {**LAMP, "data": part}).status_code == 200
+    for i, (status, a) in enumerate((
+        (422, {"do": "create", "kind": ["part"], "id": "a", "data": part}), (422, {"do": "create", "kind": "part", "id": "a", "data": {**part, "name": "Half \ud83d"}}),
+        (404, {"do": "undo", "change": 10**30}), (404, {"do": "undo", "change": -1}), (422, {"do": "undo", "change": True}),
+        (422, {"do": "create", "kind": "part", "id": "a", "data": {**part, "name": "A", "fit": {"ohm": 10**400}}}),
+        (422, {"do": "create", "kind": "part", "id": "a", "data": {**part, "name": "A", "fit": {"ohm": -5}}}),
+        (422, {"do": "create", "kind": "part", "id": "a", "data": {**part, "name": "A", "fit": {"ohm": 0.5}}}),
+        *((422, {"do": "create", "kind": "buy", "id": "b", "data": {**row, "link": link}}) for link in ("https://[abc", "https://a b.com", "https://:80", "https://a.com:99999", "https://a<b.com", "https://a%zz.com")),
+        *((200, {"do": "create", "kind": "buy", "id": f"b{n}", "data": {**row, "link": link}}) for n, link in enumerate(("https://shop.example:8443/a?b=c d", "https://müller.example/ä", "http://192.168.1.2/"))),
+    )):
+        r = web.post("/api/changes", content=json.dumps({"ref": f"web-ref-x{i}", "message": "Test", "actions": [a]}))
+        assert r.status_code == status and (status == 200 or len(r.json()["detail"]) > 10), (a, r.text)
+    deep = b"[" * 100_000
+    assert web.post("/api/changes", content=deep).status_code == 422 and web.post("/mcp", content=deep).status_code == 400
+    assert web.get(f"/api/history?before={10**30}").status_code == 422 and web.get(f"/api/workshop?since={10**30}").status_code == 200
+
+
 def test_the_page_starts_with_the_workshop_in_it(web):
     bad = "</script><script>alert(1)</script><!--"
     send(web, {**LAMP, "data": {**LAMP["data"], "note": bad}})

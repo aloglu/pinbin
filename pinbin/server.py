@@ -38,8 +38,10 @@ async def sent(request):
         if len(raw) > BIGGEST:
             raise Invalid("This is too big")
     try:
-        return json.loads(raw)
-    except ValueError:
+        body = json.loads(raw)
+        json.dumps(body, ensure_ascii=False).encode()  # Half of a sign, such as \ud800, is no text. Nothing could save it
+        return body
+    except (ValueError, RecursionError):
         raise Invalid("This is not JSON") from None
 
 
@@ -146,7 +148,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
         return Response(status_code=204, headers=head) if since == store.version() else JSONResponse(store.all(), headers=head)
 
     @app.get("/api/history")
-    def history(record: str | None = None, before: int | None = None, limit: int = Query(50, ge=1, le=200)):
+    def history(record: str | None = None, before: int | None = Query(None, le=1 << 60), limit: int = Query(50, ge=1, le=200)):
         return store.history(record, limit, before)
 
     @app.post("/api/changes")
