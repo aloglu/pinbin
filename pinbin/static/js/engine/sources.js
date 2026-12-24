@@ -12,6 +12,12 @@ export const SRC = {
   cap: ['Vishay K series sheet', 'https://www.vishay.com/docs/45171/kseries.pdf', 'Maker’s document'],
   ec11: ['Drawing of this kind of knob', 'https://atta.szlcsc.com/upload/public/pdf/source/20180509/C219777_FD38F9C1C2348B22D67080DC6771B024.pdf', 'It is from the maker Alps. Your knob has the same shape, but it can differ a little'],
   photo: ['Your photos of 22 December 2026', '', 'They show your own copy'],
+  esp: ['ESP32-S3 sheet, pages 64 to 66', 'https://documentation.espressif.com/esp32-s3_datasheet_en.pdf', 'The maker of the chip on the XIAO'],
+  xiaoc: ['Circuit drawing of the XIAO ESP32-S3', 'https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/XIAO_ESP32S3_SCH_v1.2.pdf', 'The maker’s drawing. It is for version 1.2, and yours can differ'],
+  gc9: ['GC9A01 sheet, page 183', 'https://files.waveshare.com/upload/5/5e/GC9A01A.pdf', 'It is for the chip in the screen, not for your whole board'],
+  round: ['Page for a similar round screen', 'https://www.waveshare.com/wiki/1.28inch_LCD_Module', 'Another maker’s screen with the same chip'],
+  aht20: ['AHT20 sheet, page 3', 'https://asairsensors.com/wp-content/uploads/2021/09/Data-Sheet-AHT20-Humidity-and-Temperature-Sensor-ASAIR-V1.0.03.pdf', 'The maker of one chip on the sensor board'],
+  bmp280: ['BMP280 sheet, page 7', 'https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf', 'The maker of the other chip on the sensor board'],
   xiao: ['XIAO ESP32-S3 page', 'https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/', 'The maker’s page'],
 };
 // The sources of a part, as keys of SRC. The demos write the keys in the part. A record of the real Pinbin holds the sources themselves.

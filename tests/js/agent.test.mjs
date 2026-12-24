@@ -52,6 +52,24 @@ test('a project on a board for solder: each mistake is named', () => {
   ]) assert.match(look(path, val), expect, `${path} ${J(val)?.slice(0, 60)}`);
   for (const path of ['help', 'checks', 'wire', 'trial', 'about', 'variants.0.about', 'nets.HALF', 'wiring']) assert.equal(look(path, undefined), '', path + ' can be left out');
 });
+test('a project on a board for solder: one wrong thing between right ones, and texts that are too long', () => {
+  const s = kadran.stages, x = n => 'x'.repeat(n), look = (path, val) => say(js(`wrongSolder(${J(put(kadran, path, val))})`)), more = (l, v) => [...l, v];
+  for (const [path, val, expect] of [
+    ['stages.0.try.0.on', ['xiao', 'bat'], /battery comes in the last stage/], ['stages', [s[0], { ...s[1], name: 'Too early' }, s[0]], /battery comes in the last stage/], ['stages', more(s, 5), /1 to 4 stages/], ['stages.0.try', more(s[0].try, 5), /try must be a list/], ['stages.0.try.0.pts', ['knob.CLK', 'nobody'], /pts must be/], ['stages.0.try.0.lift', ['xiao', 'nobody'], /lift must be/], ['stages.0.try.0.on', ['xiao', 'nobody'], /on must be a list/], ['stages.0.try.0.src', 'guide nobody', /src must be/],
+    ['solder', more(kadran.solder, 5), /solder must be the list/], ['solder.0.pts', ['r1.1', 'nobody'], /pts must be a list of legs/], ['solder.0.b', x(331), /b must be text/], ['tests', 'x', /list of beep tests/], ['tests', more(kadran.tests, 5), /list of beep tests/],
+    ['wiring', { ...kadran.wiring, 'screen.NO': ['A', 'B'] }, /wiring must give/], ['wiring', { 'air capair nobody': ['A', 'B'] }, /wiring must give/], ['nets.HALF.name', 5, /nets can give/], ['nets.HALF.what', 'x', /nets can give/], ['nets', undefined, /job must be power/],
+    ['variants', more(kadran.variants, 5), /2 to 6 variants/], ['variants.0.name', '', /needs a name, a title/], ['variants.0.title', x(61), /needs a name, a title/], ['variants.0.legs', { 'xiao.D0': null, nobody: null }, /legs must send/],
+    ['help', [...kadran.help, ['a', 'b', ['nobody']]], /help must be/], ['help', [['', 'b', ['xiao']]], /help must be/], ['help', [['a', '', ['xiao']]], /help must be/], ['help', [['a', 'b', ['xiao', 'nobody']]], /help must be/], ['checks', [...kadran.checks, ['maybe', 'a', 'b', []]], /checks must be/], ['checks', [['check', 'a', 'b', [], 'guide', 'v9']], /only must be the id/],
+    ['sources.guide', ['A', 'javascript:alert("http://a")', ''], /sources must be/], ['sources.guide', ['A', 'http://a b', ''], /sources must be/], ['sources.guide', [x(81), '', ''], /sources must be/], ['sources.guide', ['A', '', 5], /sources must be/], ['sources.guide', ['A', '', x(161)], /sources must be/], ['trial.name', '', /trial must be/], ['trial.has', { xiao: 1, nobody: 1 }, /trial must be/], ['trial.has', 5, /trial must be/],
+    ...[['for', 61], ['by', 81], ['tag', 21], ['test', 331]].map(([k, n]) => [`with.knob.${k}`, x(n), RegExp(`${k} must be text`)]),
+  ]) assert.match(look(path, val), expect, `${path} ${J(val)?.slice(0, 60)}`);
+  for (const [path, val] of [['sources.guide', ['A', 'http://a', x(160)]], ['with.knob.tag', x(20)], ['tests', undefined]]) assert.equal(look(path, val), '', path);
+});
+test('a board for solder: the battery has a socket, and there are only a few switches', () => {
+  const look = f => { const d = structuredClone(kadran); f(d.with); return say(js(`wrongSolder(${J(d)})`)); }; assert.equal(look(() => {}), '');
+  assert.match(look(t => { delete t.bat.plug; }), /with\.bat: plug must name the socket for the battery/); assert.match(look(t => { t.bat.plug = 'air'; }), /with\.bat: plug must name a socket with the legs plus and minus/); assert.match(look(t => { t.xiao.plug = 'tape'; }), /with\.xiao: plug must name a socket with the legs/);
+  const more = n => t => { for (let i = 0; i < n; i++) t['more' + i] = { part: 'slide', legs: { 2: 'BATP', 3: 'ON' } }; }; assert.match(look(more(4)), /at most 4 switches fit/); assert.doesNotMatch(look(more(3)), /switches/);
+});
 test('a board for solder keeps its layout, or nothing is saved', () => {
   const one = d => js(`checkOne(${J(d)}, false)`), was = js('ST.v.kadran');
   const r = one(kadran); assert.equal(r.wrong, undefined, J(r.wrong)); assert.equal(r.plan, undefined); assert.ok(r.steps.length > 60); assert.equal(js('ST.v.kadran'), was, 'the chosen variant stays');

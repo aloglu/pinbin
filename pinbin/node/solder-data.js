@@ -31,6 +31,10 @@ export function wrongSolder(d) {
   if (ask.bad.length) return ask.bad;
   ask(nets.GND, 'something must go to GND'); ask(Object.values(t).filter(o => padsOf(o.part).supply).length < 2, 'only one main board fits');
   ask(Object.values(t).filter(o => padsOf(o.part).power).length < 2, 'only one battery fits');
+  for (const [id, o] of Object.entries(t)) { // The checks of the electricity follow the battery through these sockets
+    const f = padsOf(o.part), to = o.plug && padsOf(t[o.plug].part).legs?.map(l => l[0]); ask(!f.power || o.plug, `with.${id}: plug must name the socket for the battery`); ask(!o.plug || to?.includes('plus') && to.includes('minus'), `with.${id}: plug must name a socket with the legs plus and minus`);
+  }
+  ask(Object.values(t).filter(o => padsOf(o.part).ways?.some(w => w.at)).length <= 4, 'at most 4 switches fit'); // Each one doubles the ways to check, and more
   const points = Object.keys(t).flatMap(id => (padsOf(t[id].part).legs || []).map(l => `${id}.${l[0]}`)), known = [...Object.keys(t), d.board], alone = Object.keys(nets).filter(n => nets[n].length < 2);
   ask(!alone.length, `only one leg goes to ${alone.join(', ')}. A connection needs two`);
   const on = (l, at) => ask(l === undefined || Array.isArray(l) && l.every(x => known.includes(x) || points.includes(x)), `${at}on must be a list of things, such as knob, or their legs, such as knob.CLK`);

@@ -5,6 +5,7 @@ import { ST } from '../state.js';
 import { BLACK, BLUE, BROWN, COLOURS, GREEN, GREY, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colourChecks } from './core.js';
 import { APART, act, meterStep } from './parts/boards.js';
 import { legsAt } from './fit.js';
+import { solderElectric } from './solder-electric.js';
 import { PLAIN, padsOf } from './solder-fit.js';
 import { SRC } from './sources.js';
 import { softPath, solderCheck } from './solder.js';
@@ -144,11 +145,12 @@ export function makeSolder(data, plan) {
     ...(data.variants && { variants: data.variants.map(v => ({ ...v, get on() { return things(v.on); } })) }), wires, steps, show, wrong, legSay, from, mm, judge,
     point: k => { const [x, y] = mm(k); return [ST.side ? 2 * box[0] + box[2] - x : x, y]; }, path: w => softPath(w.path), // The way of a wire on the back, as points in millimetres. 3D and flat use the same one
     checks() {
-      const W = pr.wires(), J = judge(W);
-      return colourChecks(pr, [...stops(W, J), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(J.bad.length ? [] : [
+      const W = pr.wires(), J = judge(W), E = solderElectric({ all, cast, netOf: k => netOf(k), legSay }), kind = k => E.filter(c => c[0] == k).map(c => c.with(3, c[3].flatMap(q => q.includes('.') ? W.filter(w => [w.a, w.b].includes(q)).map(w => w.id) : [q]))), wrong = J.bad.length || kind('stop').length;
+      const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong ? [] : [
         ['none', 'No wire covers a point that you need', 'Pinbin measured the way of every wire. No solder point gets more than two wires.', null],
-        ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', W.filter(w => w.job != 's').map(w => w.id)],
-      ])]);
+        ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', W.filter(w => w.job != 's').map(w => w.id)], ...kind('none'),
+      ])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]);
+      return colourChecks(pr, l.sort((a, b) => rank(a) - rank(b))); // The sort keeps the order inside each kind
     },
     help: () => (data.help || []).map(([t, b, on]) => [t, fill(b), things(on)]),
     seenFromBack: () => !!ST.side, flat: (on, gone) => flatBoard(pr, on, gone),

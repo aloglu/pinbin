@@ -130,7 +130,7 @@ export function checkOne(d, stay) {
     const pr = planOf(d, L.plan), all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
     const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
     if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
-    if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(' Do not build this. Tell your agent.', '')}`)) };
+    if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(/ Do not (build this\. Tell your agent|solder\. Your agent must correct the plan first)\.$/, '')}`)) };
     return { steps: titles(all.flatMap(v => v.steps)), check: titles(checks.filter(c => c[0] == 'check').map(c => c[1])), ...L.kept ? {} : { plan: L.plan } };
   } catch (e) { return { wrong: [`${d.name}: ${e.message}`] }; }
 }

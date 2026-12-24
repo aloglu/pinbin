@@ -375,6 +375,8 @@ export const projectPages = size => async t => {
     await p.tap('[data-v=d0]'); await p.is(`document.querySelector('[data-v=d0]').ariaPressed == 'true'`);
     assert.notEqual(await wires(), a);
     await p.go('project-kadran'); assert.equal(await p.evaluate('return ST.v.kadran'), 'd0');
+    const [first, d5] = await p.evaluate(`const C = PLAN.kadran.checks(); pick('chk', C.findIndex(c => /^Pin D5/.test(c[1]))); return [C.findIndex(c => c[0] == 'none'), C.findIndex(c => /^Pin D5/.test(c[1]))]`); assert.ok(d5 >= first); // The checks of the electricity
+    await p.is(`/2\\.1\\sV at most[\\s\\S]*can measure up to 2\\.9\\sV/.test(document.body.innerText)`);
   });
 
   await t.test('flat, closer, farther, and Reset', async () => {

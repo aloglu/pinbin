@@ -55,6 +55,8 @@ Pinbin can show a project with `"board": "pb"`, but it **cannot plan a new one y
 
 `solder` is the order of the parts, and `wiring` says what each wire is for. `tests` are beep tests before power, and `stages` say what comes after that. The battery always comes in the last stage. In a text, use `{at slide.1}` for a hole, `{pin KNOB_CLK}` for a pin and `{way c47.plus c47.minus}` for the way from one leg to the other. Never write a hole or a pin yourself.
 
+Pinbin follows the electricity through such a project, for every variant, every position of a switch and each button. It gives a Stop for a shortcut, a battery the wrong way around, too much voltage at a part or a pin, too much current from a pin or from the 3.3 V pin, and a leg without a wire. It does not know the program, the plug of a real battery, or how the person soldered. Say so.
+
 ## A complete example
 ```json
 {EXAMPLE}

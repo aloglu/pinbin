@@ -39,7 +39,8 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - **The import** read the old data once, and it is gone. The owner's records and the rewritten texts are outside the repository, in `~/.local/share/pinbin-next/`.
 - **On a phone, a message lies on the picture.** At the bottom it covered the field that comes next. The browser test found this.
 - **It replaced the old Pinbin at the same address.** The owner left that choice to the agent. One set of records cannot drift apart, and the owner has nothing to set up. Until the later stages, the old projects, glossary, bench, guest links and MCP are not available.
-- **Live since 24 December 2026** as `pinbin:audit`: Bench, second round, the plain structure of the files, the backup file, Kadran as data, the app on the phone and the audit of the code. To go back, use `compose.app.yaml` (without the audit), `compose.data.yaml` (also without the app) or `compose.once.yaml` (without everything in this list). The older version has Kadran in its own files and also finds the new record of it, so remove that record first.
+- **Live since the evening of 24 December 2026** as `pinbin:solder`: the electrical checks for solder, and models that move again. Do not go back to `pinbin:audit`, `pinbin:app` or `pinbin:data` if you can avoid it: no model moves there. To go back, use `compose.audit.yaml`.
+- **Before that,** as `pinbin:audit`: Bench, second round, the plain structure of the files, the backup file, Kadran as data, the app on the phone and the audit of the code. To go back, use `compose.app.yaml` (without the audit), `compose.data.yaml` (also without the app) or `compose.once.yaml` (without everything in this list). The older version has Kadran in its own files and also finds the new record of it, so remove that record first.
 - **Deployment:** on the server, `~/apps/pinbin/compose.yaml` runs an image that is built there: `docker build -t pinbin:<name> .`, then `docker compose up -d`. The images `pinbin:stage1` and `pinbin:stage2` stay for going back. The records are in `data/`, with daily copies in `data/backups/`. **To go back:** `docker compose -f compose.old.yaml up -d` starts the old image with the old data in `pinbin-data/`. Changes made in the new Pinbin do not go back with it.
 - **To run it:** `PINBIN_OPEN=1 PINBIN_DATA=<folder> python -m uvicorn pinbin.server:create_app --factory`. For a fictional workshop, first run `python -m tests.sample <folder> projects draft`. `tests/run_all.sh` runs all tests.
 
@@ -104,7 +105,8 @@ Left for later: price comparison, calculators, a full glossary, models for more 
 - **Text that a person types is compared with what the field said when the typing began,** not with the newest record. Otherwise a change from another device is lost without a word.
 - **What one pin gives and what it takes never add up,** because the pin is either high or low.
 - **Mutation tests of the JavaScript did nothing** since the page became modules: the tests run them in a world of their own, and no mistake was ever on. `tests/js/load.mjs` passes it on now. If all mistakes survive, look there first.
-- **Open:** projects for solder have no electrical checks yet. This is the most important gap.
+- Projects for solder had no electrical checks. This was the most important gap. [They have them now](#solder-electricity).
+- **For some hours, no model could be moved, also on the live Pinbin.** When the files got their new structure (`7769a9d`), the code for fingers and mouse got a file of its own, `gestures.js`, and nothing imported it. The owner found it. Every test called the functions behind the gestures, and none used a hand. Now `tests/browser/hands.mjs` drags, pinches and taps, and `test_the_page_uses_every_module` finds a file that nothing uses. **The lesson:** after moving code, use the page as a person does.
 - **`pinbin/node/solder-planner.js` is not connected.** Only tests use it. Connect it when the agent may plan a new board for solder, or remove it.
 - **A new layout takes 8 to 20 seconds.** Two searches at the same time would halve that, but they take two processors.
 
@@ -322,6 +324,15 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 - **An agent can change the words of such a project.** A change that needs another layout is refused, for every variant. Pinbin cannot plan a new board for solder yet. The planner exists, but it does not know yet which parts may move or where nothing may go. **Ask the owner before this is built.**
 - **Kadran belongs to the owner's workshop, not to Pinbin.** It comes into the live Pinbin once, as a normal new record. Do this right after the update, because the new version does not bring Kadran with it. Its build record stays. A new workshop starts with Night light and Knob timer. The copy in `tests/projects/kadran/` is for the tests.
 
+<a id="solder-electricity"></a>
+**The electricity of a project for solder (approved, built and live since 24 December 2026).** [solder-electric.js](../pinbin/static/js/engine/solder-electric.js) works out the voltage at each point, for every variant, every position of the switches, and with each button pressed alone and all together. It counts with a full battery (4.2 V) and an empty one (3.0 V). It looks at the connections. Whether the wires make these connections is an older check.
+
+- **Stop** for: plus on minus, two sources of power on one wire, a battery the wrong way around or without a way back, a part or a pin with too much or too little voltage, a part without ground or power, a capacitor the wrong way around, a resistor that gets too hot, too much from a pin or from the 3.3 V pin, and a leg without a wire. **Check first** for: a pin that cannot measure what it gets, a pin on plus or ground, two pins on one connection, a part that works only with USB, and a part without numbers.
+- **The numbers are in `solder-fit.js`,** and their sheets in `sources.js`. A new part for solder must bring its own.
+- **When two sources differ, the lower limit counts.** Seeed’s page says 700 mA for the 3.3 V pin. Seeed’s circuit drawing says 600 mA in all, and the chip can take 340 mA of that. So 260 mA are left. The air sensor has two chips, and the BMP280 takes only 3.6 V. Some of these boards lower the voltage and some do not, so 3.6 V counts.
+- **Not covered:** the program, the plug of a real battery, the soldering, and the short high current when power comes on. The number for the round screen comes from a similar one.
+- **Before a part that works with 5 V comes in,** its signals to the XIAO need a check. All parts for solder work with 3.3 V today.
+
 **One foundation for every project (approved and built on 23 December 2026, not in the app).** The owner asked if the planner works for any project or only for the timer. The honest answer was: the planner did, but its list, the texts and the 3D scene were written by hand. The owner approved this order: sizes and pins with the parts, then steps, texts and scene from the plan, then a new project with nothing prepared by hand. Kadran’s solder board comes after that.
 
 - **A project is data only:** a [JSON file](../pinbin/examples/night_light/project.json) with the parts, what connects to what, the try-out steps and special help, plus a program and a layout. An agent sends this. It holds no place, hole, wire text or drawing.
@@ -408,13 +419,14 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 
 <a id="sharing-idea"></a>
 
-#### Sharing one project: the idea (24 December 2026, waits for a yes, nothing built)
+#### Sharing a project or a part (approved on 24 December 2026, nothing built yet)
 
-- **Share** stands at the top of each project. A window says who can see what, and sends the link. After that it also has **Stop sharing**, and then the link no longer works.
+**The owner’s answer:** links for projects and for parts, and everything is read-only. A link to the To Buy list can come later. Read-only access to all of Pinbin comes with passkeys.
+
+- **Share** stands at the top of each project and each part. A window says who can see what, and sends the link. After that it also has **Stop sharing**, and then the link no longer works.
 - **The other person** sees the project page: picture, steps, wires, parts, checks and program, always the newest version. They can go through the steps, and nothing is saved in Pinbin.
 - **They never get** other parts and projects, counts, places, notes, photos, history or the state of the build. The server leaves these out. To hide them on the page is not enough.
 - **Cloudflare Access** needs one rule that leaves the address of shared links open, with the files of the page under the same address.
-- Read-only access to all of Pinbin comes with passkeys.
 
 #### Passkeys: a proposal (24 December 2026, not approved, nothing built)
 
@@ -431,7 +443,7 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 
 **The trade-off.** Today Cloudflare stops strangers before they reach Pinbin. Later, Pinbin does this alone, so a mistake in our code counts more. Cloudflare Access therefore stays as an option in `.env`. A shared link does not need passkeys: Access can leave one address open. So sharing can also come first.
 
-**The order:** sharing first. The owner left this to the agent on 24 December 2026.
+**The order (the owner agreed on 24 December 2026):** the electrical checks for solder, then sharing, then passkeys.
 
 **Still open:** the owner has not said how the speed work feels on the phone. The agent’s proposal to test Pinbin with five ordinary project requests has no answer. Models for the parts on the owner’s photo list come later: not urgent, do not chase. The knob timer and Night light work on the real desk. Kadran waits for parts, and nobody has soldered it or run its new program yet. The owner cannot build until about 30 December 2026. The [plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV) holds both Kadran variants.
 

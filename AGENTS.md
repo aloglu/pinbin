@@ -4,7 +4,7 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the [audit of the code](docs/DESIGN.md#code-audit), the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. Next: the owner's other improvements when they come, then read-only sharing. The owner left the order to the agent, and sharing does not need passkeys. The owner has seen [the idea](docs/DESIGN.md#sharing-idea) and has not answered yet. Do not build it before a yes.
+**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the [audit of the code](docs/DESIGN.md#code-audit), the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. The [electrical checks for solder projects](docs/DESIGN.md#solder-electricity) are live too, and the owner approved them. Next: [links that share a project or a part](docs/DESIGN.md#sharing-idea), read-only. The owner approved both, and this order, on 24 December 2026. After that: passkeys, together with read-only access to all of Pinbin. The owner's other improvements come in between when they arrive.
 
 **State**
 
@@ -24,7 +24,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 **Rules from these mistakes**
 
 - Do not overreact to a comment. Find one idea for the whole page first.
-- Test every way between screens, not only the screens. Also load each page again and look at every moment until it is ready. Follow the [rules for Back](docs/DESIGN.md#settings-and-bench).
+- Test every way between screens, not only the screens. Test with a real drag, pinch and tap too, not only the functions behind them. Also load each page again and look at every moment until it is ready. Follow the [rules for Back](docs/DESIGN.md#settings-and-bench).
 - Test phones at 390 × 664 too, the size inside Safari.
 - Anything that takes work away asks first.
 
