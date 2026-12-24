@@ -20,6 +20,8 @@ export function castOf(data) {
 }
 // What a pin must be able to do follows from the program.
 export const says = (program, net, f) => new RegExp(`\\b${f}\\s*\\(\\s*(?:digitalPinToInterrupt\\s*\\(\\s*)?${net}\\b`).test(program);
+// The program without the words in comments and texts. Each sign keeps its place
+const bare = program => program.replace(/(\x22|\x27)(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
 const isPin = (program, net) => new RegExp(`\\b${net}\\s*=\\s*A?\\d+\\s*;`).test(program);
 const jobOf = (program, net) => says(program, net, 'attachInterrupt') ? 'notice' : says(program, net, 'analogRead') ? 'measure' : says(program, net, 'analogWrite') ? 'dim' : 'any';
 
@@ -49,9 +51,10 @@ export function glowsOf(data, program) { // Which pin lights each LED, and wheth
   return cast.filter(o => o.f.hello).map(o => { const a = over(o.legs.plus), b = over(o.legs.minus), pin = l => l.find(n => !HUB[n] && isPin(program, n)); return { o, pin: b.includes('GND') ? pin(a) : a.includes('5V') ? pin(b) : undefined, high: b.includes('GND') }; });
 }
 export function withHello(data, program) {
-  const l = [...new Map(glowsOf(data, program).filter(g => g.pin).map(g => [g.pin, g])).values()], at = /void\s+setup\s*\(\s*(?:void)?\s*\)\s*\{[^\n]*\n/; if (!l.length || !at.test(program)) return { program, glows: [] };
+  const l = [...new Map(glowsOf(data, program).filter(g => g.pin).map(g => [g.pin, g])).values()], at = /(void\s+setup\s*\(\s*(?:void)?\s*\)\s*\{)([^\n]*)\n/.exec(bare(program)); if (!l.length || !at) return { program, glows: [] };
   const code = ['  // Pinbin adds this light test: two blinks when the program starts.', ...l.map(g => `  pinMode(${g.pin}, OUTPUT); for (byte i = 0; i < 4; i++) { digitalWrite(${g.pin}, i % 2 ? ${g.high ? 'LOW : HIGH' : 'HIGH : LOW'}); delay(300); }`), ''].join('\n');
-  return { program: program.replace(at, m => m + code), glows: glowsOf(data, program).filter(g => g.pin) };
+  const closed = at[2].split('}').length > at[2].split('{').length, to = at.index + (closed ? at[1] : at[0]).length; // All of setup can stand on one line
+  return { program: program.slice(0, to) + (closed ? '\n' : '') + code + program.slice(to), glows: glowsOf(data, program).filter(g => g.pin) };
 }
 
 export function make(data, plan, code = '') {
@@ -156,8 +159,10 @@ export function make(data, plan, code = '') {
 }
 
 // ---- Electricity. Follow every way from plus or from a pin that gives power to minus, and add up what is in between. This does not use the planner.
+// A pin gives power after pinMode(…, OUTPUT). In the program of the Arduino Uno, analogWrite and tone also do this, and so does a servo: servo.attach(pin).
 export function electric(pr) {
-  const { data, cast, program } = pr, B = FIT[data.board], V = B.volts, parts = Object.values(cast), L = [], out = n => new RegExp(`pinMode\\s*\\(\\s*${n}\\s*,\\s*OUTPUT`).test(program), ma = i => `${+i.toPrecision(2)} mA`, stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]);
+  const { data, cast } = pr, program = bare(pr.program), B = FIT[data.board], V = B.volts, parts = Object.values(cast), L = [], mode = (n, m) => new RegExp(`\\b(?:pinMode|attach)\\s*\\(\\s*${n}\\s*,\\s*${m}`).test(program),
+    out = n => mode(n, 'OUTPUT') || says(program, n, '(?:analogWrite|tone)') || /\bServo\b/.test(program) && says(program, n, 'attach') && !mode(n, 'INPUT'), ma = i => `${+i.toPrecision(2)} mA`, stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]);
   const nets = [...new Set(parts.flatMap(o => Object.values(o.legs)))], pins = nets.filter(n => !HUB[n] && isPin(program, n)), outs = pins.filter(out), edges = parts.flatMap(o => (o.f.ways || []).filter(w => o.legs[w.from] && o.legs[w.to]).flatMap(w => [{ ...w, o, a: o.legs[w.from], b: o.legs[w.to] }, ...(w.one ? [] : [{ ...w, o, a: o.legs[w.to], b: o.legs[w.from] }])])), ways = [];
   const walk = (src, at, path, seen) => { for (const e of edges) { if (e.a != at || seen.includes(e.b) || path.some(p => p.o == e.o)) continue; const q = [...path, e]; if (e.b == 'GND' || outs.includes(e.b)) ways.push([src, q, e.b]); else if (e.b != '5V') walk(src, e.b, q, [...seen, e.b]); } }; for (const s of ['5V', ...outs]) walk(s, s, [], [s]);
   const facts = ways.map(([src, q, end]) => { const ohm = q.reduce((s, e) => s + (e.ohm || 0), 0), left = V - q.reduce((s, e) => s + (e.v || 0), 0), own = q.filter(e => e.ma).map(e => e.ma); return { src, q, end, ohm, pin: src != '5V' || end != 'GND', i: own.length ? Math.max(...own) : left <= 0 ? 0 : ohm ? left / ohm * 1000 : Infinity, ids: q.map(e => e.o.id) }; }), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
@@ -165,7 +170,13 @@ export function electric(pr) {
     const led = f.q.find(e => e.max), load = f.q.find(e => e.ma), gate = f.q.find(e => e.gate);
     if (f.i == Infinity) once('short' + f.ids.join(), () => led ? stop(`${cap0(led.o.me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${led.o.me}.`, f.ids) : gate ? stop(`${cap0(gate.o.me)} has no resistor`, `Far too much can go from the pin into ${gate.o.me}. Both can break.`, f.ids) : stop('Plus can touch minus', `${f.q.some(e => e.press) ? `When you use ${f.q.find(e => e.press).o.me}, plus` : 'Plus'} goes straight to minus. Wires can get very hot.`, f.ids));
     else if (led && f.i > led.max) once('led' + led.o.id, () => stop(`Too much goes through ${led.o.me}`, `About ${ma(f.i)} goes through ${led.o.me}. It can take ${led.max} mA. It needs a resistor with more Ω.`, f.ids));
-    else if (f.pin && f.i > B.pinMax) once('pin' + f.ids.join(), () => stop(`${cap0((load || f.q[0]).o.me)} needs more than a pin can give`, `It needs about ${ma(f.i)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids));
+    else if (f.pin && f.i > B.pinMax) once('pin' + f.ids.join(), () => (said.add('pin ' + f.src).add('pin ' + f.end), stop(`${cap0((load || f.q[0]).o.me)} needs more than a pin can give`, `It needs about ${ma(f.i)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids)));
+  }
+  for (const s of outs) { // Everything on one pin
+    if (said.has('pin ' + s)) continue;
+    const most = {}; for (const f of facts) for (const [p, e] of [[f.src, f.q[0]], [f.end, f.q.at(-1)]]) if (p == s && isFinite(f.i)) most[e.o.id] = Math.max(most[e.o.id] || 0, f.i);
+    const i = Object.values(most).reduce((a, v) => a + v, 0), on = [...new Set(facts.filter(f => f.src == s || f.end == s).flatMap(f => f.ids))], load = on.map(id => cast[id]).filter(o => o.f.ways.some(w => w.max || w.ma)).map(o => o.me);
+    if (i > B.pinMax && Object.keys(most).length > 1) stop(`${cap0(listOf(load.length ? load : on.map(id => cast[id].me)))} need more than a pin can give`, `They are on the same pin. Together they need about ${ma(i)}, and a pin of ${B.me} can give ${B.pinMax} mA. Each needs its own pin, or a transistor in between.`, on);
   }
   { // Many small things together. USB 2.0 gives a device 500 mA at most, and the board needs some of that itself. ATmega328P sheet: 200 mA for all pins together.
     const sum = l => { const most = {}; for (const f of l) most[f.src + f.q[0].o.id] = Math.max(most[f.src + f.q[0].o.id] || 0, f.i); return Object.values(most).reduce((s, v) => s + (isFinite(v) ? v : 0), 0); }, all = sum(facts), own = sum(facts.filter(f => f.src != '5V')), on = [...new Set(facts.flatMap(f => f.ids))];

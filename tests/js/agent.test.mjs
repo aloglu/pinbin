@@ -136,6 +136,14 @@ test('all pins together, and a part that gets its power from a pin', () => {
   assert.doesNotMatch(power({ s: { part: 'bus', legs: { 1: 'READ', 2: 'GND' } } }, []), /sends too much/);
 });
 
+test('two lights on one pin need a Stop, although each one alone is fine', () => { // 13.6 mA each. A pin of the Uno R3 is made for 20 mA (docs.arduino.cc/hardware/uno-rev3)
+  const pair = (one, two, minus = 'GND', plus = 'ON') => power({ r1: { part: one, legs: { 1: plus, 2: 'a' } }, l1: { part: 'ledr', legs: { plus: 'a', minus } }, r2: { part: two, legs: { 1: plus, 2: 'b' } }, l2: { part: 'ledr', legs: { plus: 'b', minus } } }, ['ON']);
+  assert.equal(pair('r220', 'r220'), 'LED 1 and LED 2 need more than a pin can give'); assert.match(pair('r220', 'r220', 'ON', '5V'), /need more than a pin can give/, 'also when the pin takes it in');
+  assert.equal(pair('r220', 'r1000'), '', '13.6 and 3 mA'); assert.equal(pair('r220', 'r220', 'GND', '5V'), '', 'the + line can give more');
+  const one = power({ r: { part: 'r220', legs: { 1: 'ON', 2: 'a' } }, l1: { part: 'ledr', legs: { plus: 'a', minus: 'GND' } }, l2: { part: 'ledr', legs: { plus: 'a', minus: 'GND' } } }, ['ON']); assert.equal(one, '', 'one resistor for both limits both');
+  assert.equal(power({ b: { part: 'buzz', legs: { plus: 'ON', minus: 'GND' } }, r: { part: 'r220', legs: { 1: 'ON', 2: 'a' } }, l: { part: 'ledr', legs: { plus: 'a', minus: 'GND' } } }, ['ON']), 'The buzzer needs more than a pin can give', 'one sentence is enough');
+});
+
 test('a layout stays only if it is still right', () => {
   const kept = (change, d = night) => { const c = structuredClone(d); change(c.plan, c); return !js(`checkOne(${J(c)}, true)`).moved; }, end = (p, slot, to) => { const w = p.wires.find(w => w.slot == slot); w[w.a[1] == '.' ? 'a' : 'b'] = to; };
   assert.ok(kept(() => {}));
