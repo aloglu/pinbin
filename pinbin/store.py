@@ -18,6 +18,7 @@ import threading
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from .kinds import SOLDERED, Invalid, check
 
@@ -40,6 +41,13 @@ CREATE INDEX IF NOT EXISTS stock_change ON stock(change);
 CREATE INDEX IF NOT EXISTS changes_undoes ON changes(undoes);
 PRAGMA user_version = 1;
 """
+TABLES = {  # Each one after the ones that it names
+    "changes": "id, ref, actor, message, at, body, undoes",
+    "records": "id, kind, rev",
+    "versions": "record, rev, change, gone, data",
+    "stock": "id, part, change, delta",
+    "addresses": "kind, path, record",
+}
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 REF = re.compile(r"[A-Za-z0-9._:-]{8,80}")
 
@@ -64,6 +72,10 @@ def readable(name):
 
 def _dump(v):
     return json.dumps(v, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class Store:
@@ -218,11 +230,43 @@ class Store:
                 return None
             part = to.with_suffix(".part")
             part.unlink(missing_ok=True)
-            self._db.execute("VACUUM INTO ?", (str(part),))
+            self.copy(part)
             part.replace(to)
         for old in sorted(folder.glob("pinbin-????-??-??.db"))[:-keep]:
             old.unlink()
         return to
+
+    def still(self):
+        """with store.still(): nobody else can change anything"""
+        return self._lock
+
+    def copy(self, to):
+        """All records with their history, as one file."""
+        with self._lock:
+            self._db.execute("VACUUM INTO ?", (str(to),))
+
+    def replace(self, file):
+        """Puts the records of another file, with their history, in place of all records. It works completely, or not at all."""
+        with self._lock:
+            n = self.version()
+            self._db.execute("ATTACH ? AS new", (str(file),))
+            try:
+                self._db.execute("BEGIN IMMEDIATE")
+                try:
+                    self._db.execute("PRAGMA defer_foreign_keys = ON")
+                    for t in reversed(TABLES):
+                        self._db.execute(f"DELETE FROM main.{t}")
+                    for t, fields in TABLES.items():
+                        self._db.execute(f"INSERT INTO main.{t} ({fields}) SELECT {fields} FROM new.{t} ORDER BY rowid")
+                    # The number of the newest change only goes up, so every open page sees that something is new
+                    self._db.execute("INSERT INTO changes (id, ref, actor, message, at, body) VALUES (?, ?, 'owner', 'Restored from a file', ?, '[]')",
+                                     (max(n, self.version()) + 1, f"restore-{uuid4().hex}", _now()))
+                    self._db.execute("COMMIT")
+                except BaseException:
+                    self._db.execute("ROLLBACK")
+                    raise
+            finally:
+                self._db.execute("DETACH new")
 
     # ---- Writing
 
@@ -272,9 +316,8 @@ class Store:
                 raise
 
     def _change(self, ref, actor, message, body, actions):
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         n = self._db.execute("INSERT INTO changes (ref, actor, message, at, body) VALUES (?, ?, ?, ?, ?)",
-                             (ref, actor, message, now, body)).lastrowid
+                             (ref, actor, message, _now(), body)).lastrowid
         for i, a in enumerate(actions, 1):
             self._act(n, a, i)
         self._addresses()

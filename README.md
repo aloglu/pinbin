@@ -40,7 +40,9 @@ Pinbin speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `
 
 ## Backups
 
-Everything that you put in is in the folder `data`: the records in `pinbin.db`, and the pictures in `photos`. To make a copy by yourself, stop Pinbin and copy the whole folder.
+Settings has **Download a backup** and **Restore from a file**. The file has all records with their history, and the photos. It is an ordinary ZIP file. Before a restore, Pinbin shows what is in the file and asks. It also keeps a copy of what it replaces, in `data/backups`.
+
+If you want a program to make copies by itself, let it copy the whole folder `data`. Stop Pinbin first.
 
 ## Change it
 

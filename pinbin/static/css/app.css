@@ -1096,6 +1096,14 @@ a.t {
   padding: 16px 22px;
   color: var(--sub);
 }
+.set :is(a, button).r {
+  height: auto;
+  min-height: 52px;
+}
+.set h2 + p {
+  padding-block: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
 .opt {
   display: flex;
   align-items: center;

@@ -4,7 +4,7 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** the second round of Bench and the plain structure of all files are approved, tested and committed. They are not live and not pushed: ask the owner first. The tag `columns` also needs a push. Next: the backup file in Settings (approved). Then Kadran becomes data like every other project, as its own step.
+**Now (24 December 2026):** the second round of Bench and the plain structure of all files are approved, tested and committed. The backup file in Settings is built, and the owner looks at it on the local build. After a yes, run `tests/run_all.sh` and commit. Nothing of this is live or pushed: ask the owner first. The tag `columns` also needs a push. Next: Kadran becomes data like every other project, as its own step.
 
 **State**
 
@@ -28,7 +28,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 - Test phones at 390 × 664 too, the size inside Safari.
 - Anything that takes work away asks first.
 
-**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), such as backups, sharing, passkeys and an app for the phone. Talk about them before you build. Until backups exist, the records and photos are on one disk only.
+**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), in this order unless the owner changes it: an app for the phone, passkeys, sharing. Talk about them before you build. The records and photos are on one disk only, so the owner should download a backup now and then.
 
 **History:** commit `81bbe6f` holds the longer version of this section. Commit `30a8600` holds the plan before the handover. The [decision log](docs/DESIGN.md#decision-log) says how to reverse each change.
 

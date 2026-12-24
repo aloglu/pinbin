@@ -4,13 +4,19 @@ import hashlib
 import json
 import os
 import re
+import shutil
+from datetime import date
 from pathlib import Path
+from tempfile import mkdtemp
+from uuid import uuid4
 
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from . import backup
 from .access import Access
 from .engine import Trouble
 from .kinds import PLACES, SOLDERED, TYPES, Invalid
@@ -68,6 +74,9 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
         raise RuntimeError("Nothing protects this Pinbin. Set CF_TEAM_DOMAIN and CF_POLICY_AUD, or PINBIN_OPEN=1 on a computer that only you can reach.")
     photos = folder / "photos"
     photos.mkdir(parents=True, exist_ok=True)
+    waiting = folder / "waiting"  # Backups on their way in or out. Nothing in it is older than this start
+    shutil.rmtree(waiting, ignore_errors=True)
+    waiting.mkdir()
     store = Store(folder / "pinbin.db")
     store.backup(folder / "backups")
 
@@ -151,6 +160,43 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
             done = work.change(body["ref"], "owner", body["message"], body["actions"])
             return {"change": done["change"], "again": done["again"], "workshop": store.all()}
         return await run_in_threadpool(save)  # A new layout takes a while, and the page must still answer
+
+    # Only the page offers these three. The agent has no tool for them.
+    @app.get("/api/backup")
+    def download():
+        file = waiting / f"{uuid4().hex}.zip"
+        backup.save(store, photos, file)
+        return FileResponse(file, filename=f"pinbin-{date.today()}.zip", headers={"Cache-Control": "no-store"}, background=BackgroundTask(file.unlink))
+
+    @app.post("/api/restore")
+    async def look(request: Request):
+        """Takes a backup, and says what is in it. Nothing changes yet."""
+        to = Path(mkdtemp(dir=waiting))
+        try:
+            size = 0
+            with open(to / "sent.zip", "wb") as f:
+                async for some in request.stream():
+                    size += len(some)
+                    if size > shutil.disk_usage(to).free // 2:
+                        raise Invalid("There is not enough space for this backup.")
+                    await run_in_threadpool(f.write, some)
+            found = await run_in_threadpool(backup.unpack, to / "sent.zip", to)
+        except BaseException:
+            shutil.rmtree(to)
+            raise
+        for old in waiting.iterdir():  # Only the newest one waits for an answer
+            if old.is_dir() and old != to:
+                shutil.rmtree(old, ignore_errors=True)
+        return {"id": to.name, **found}
+
+    @app.post("/api/restore/{id}")
+    def restore(id: str):
+        new = next((d for d in waiting.iterdir() if d.is_dir() and d.name == id), None)
+        if not new:
+            raise Missing("Pinbin does not have this file any more. Choose it again.")
+        backup.restore(store, photos, new, folder / "backups")
+        shutil.rmtree(new)
+        return store.all()
 
     @app.post("/mcp")
     async def mcp(request: Request):

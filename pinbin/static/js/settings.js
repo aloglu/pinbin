@@ -2,13 +2,14 @@
 import { M3 } from './engine/models/index.js';
 import { is3 } from './part-view.js';
 import { list } from './list.js';
+import { backupBody } from './backup.js';
 
 const KEY = 'pinbin-settings';
 const CHOICES = { theme: [['device', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']] }; // The first one is what everybody gets
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(); // In a private window there may be none
 export const PREF = Object.fromEntries(Object.entries(CHOICES).map(([k, l]) => [k, l.some(([v]) => v == saved[k]) ? saved[k] : l[0][0]]));
 
-export const settingsBody = () => `<li class="set"><h2 id="set-theme">Colours</h2><div role="radiogroup" aria-labelledby="set-theme">${CHOICES.theme.map(([v, n]) => `<button class="opt" role="radio" aria-checked="${PREF.theme == v}" data-set="theme" data-to="${v}">${n}</button>`).join('')}</div><p>This setting is for this device only. Your phone and your computer can have different ones.</p></li>`;
+export const settingsBody = () => `<li class="set"><h2 id="set-theme">Colours</h2><div role="radiogroup" aria-labelledby="set-theme">${CHOICES.theme.map(([v, n]) => `<button class="opt" role="radio" aria-checked="${PREF.theme == v}" data-set="theme" data-to="${v}">${n}</button>`).join('')}</div><p>This setting is for this device only. Your phone and your computer can have different ones.</p></li>${backupBody}`;
 
 export function setTo(k, v) {
   if (!CHOICES[k]?.some(([x]) => x == v)) return;

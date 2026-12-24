@@ -1,5 +1,8 @@
 // What a person does on each page of Pinbin, and what must happen.
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { auditPage } from './audit.mjs';
 import { saveCoverage } from './cdp.mjs';
 import { open, PAGE_READY, quiet, server, wait } from './open.mjs';
@@ -704,6 +707,17 @@ export const benchPages = size => async t => {
       await p.evaluate(`localStorage.setItem('pinbin-settings', ${J(old)})`); await p.go(''); assert.equal(await p.evaluate(`return PREF.theme`), now);
     }
     await p.evaluate(`localStorage.removeItem('pinbin-settings')`);
+  });
+
+  await t.test('a backup: download it, change something, and restore it', async () => {
+    await p.go('settings'); const file = new Uint8Array(await (await fetch(p.url + await p.evaluate(`return document.querySelector('a[download]').getAttribute('href')`))).arrayBuffer());
+    const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-file-')); t.after(() => rmSync(dir, { recursive: true })); const good = path.join(dir, 'good.zip'), bad = path.join(dir, 'bad.zip'); writeFileSync(good, file); writeFileSync(bad, 'no backup');
+    const was = (await p.now())('ledr').owned; await p.other({ do: 'add', id: 'ledr', more: 5 }); await p.send('Page.setInterceptFileChooserDialog', { enabled: true });
+    const choose = async f => { const asked = new Promise(r => p.on('Page.fileChooserOpened', r)); await p.tap('[data-restore]'); await p.send('DOM.setFileInputFiles', { files: [f], backendNodeId: (await asked).backendNodeId }); };
+    await choose(bad); await p.toast(/Not restored\. This is not a backup of Pinbin/);
+    await choose(good); await p.is(`document.querySelector('#ask').open`); assert.match(await p.text('#ask p'), /^The file is from \d+ \w+ \d{4}, with 78 parts, 2 projects and 1 photo\. It takes the place of everything/);
+    await p.tap('#ask button', 'Cancel'); await wait(200); assert.equal((await p.now())('ledr').owned, was + 5);
+    await choose(good); await p.is(`document.querySelector('#ask').open`); await p.tap('#ask button', 'Restore'); await p.toast(/Restored from the file/); assert.equal((await p.now())('ledr').owned, was); assert.equal(await p.evaluate('return P.ledr.own'), was);
   });
 
   await t.test('a part: its name, its pins, and back to the list', async () => {

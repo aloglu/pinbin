@@ -44,7 +44,7 @@ export async function open(url, profile, models) {
   await applyProfile(c, PROFILES.find(p => p.name == profile));
   if (profile == 'mobile-portrait') await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 664, deviceScaleFactor: 2, mobile: true }); // As high as a page inside Safari on an iPhone
   const p = {
-    ...c, errors,
+    ...c, errors, url,
     go: async h => { // part-uno, or an address such as /parts/arduino-uno-copy
        await saveCoverage(c); await c.send('Page.navigate', { url: 'about:blank' }); await c.send('Page.navigate', { url: h.startsWith('/') || /^(projects|to-buy|settings)$/.test(h) ? url + '/' + h.replace(/^\//, '') : `${url}/#${h}` }); await c.waitFor(PAGE_READY, 'the page'); await wait(150); },
     is: (js, what = js) => c.waitFor(js, what, 20000),
@@ -71,4 +71,4 @@ export async function open(url, profile, models) {
   return p;
 }
 
-export const quiet = p => assert.deepEqual(p.errors.filter(e => !/ERR_INTERNET_DISCONNECTED|not-here-yet/.test(e)), []); // Two things that a test does on purpose
+export const quiet = p => assert.deepEqual(p.errors.filter(e => !/ERR_INTERNET_DISCONNECTED|not-here-yet|422 .*api.restore$/.test(e)), []); // Things that a test does on purpose

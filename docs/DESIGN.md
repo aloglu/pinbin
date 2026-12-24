@@ -329,6 +329,7 @@ Bench is the only layout. The owner chose it on 24 December 2026 and asked for a
 - **Search** is a button beside Settings. It opens a field over the whole bar, at once and without an animation. Nothing else moves. The field never lies behind a name or an arrow, so a press on those cannot open it. ×, Escape or going away with nothing typed closes it. The key `/` opens it.
 - **To Buy** is the name of the shopping list. The records still call it `buy`.
 - **Settings** has the colours. The choice is for one device only (`pinbin/static/js/settings.js`).
+- **A backup** is one ZIP file with `pinbin.db` and `photos/` ([backup.py](../pinbin/backup.py)). Restore has two steps. Pinbin reads the file, checks everything in it and says what is in it. Only after a yes does it take the place of all records, in one transaction. The number of the newest change goes up, so every open page sees the restore. What was there stays in `data/backups/before-restore-….zip`, the last five. The agent has no tool for it.
 - **The page appears in one piece.** The bar is part of `index.html`, and nothing shows before everything has its place. While the 3D models load, the picture stays empty. A flat drawing comes first only when the person chose Flat, or when the browser cannot show 3D.
 - **A ring shows only for the keyboard.** After a press or after Back, nothing looks chosen unless it is open.
 
@@ -373,7 +374,6 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 
 ### Ideas of the owner, not yet specified
 
-- Backups as a part of Settings.
 - A read-only link to one project for a person without access, and read-only access to all of Pinbin.
 - A sign-in with passkeys in place of Cloudflare Access. It comes before sharing. It also needs a new sign-in for agents, because `/mcp` uses Cloudflare today, and a way back in when a passkey is lost.
 - Pinbin as an app on the phone (manifest and icons).
@@ -439,7 +439,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-24 | Shopping | To Buy | Owner's request | Change `LISTS` and the texts |
 | 2026-12-24 | Remove and Delete ask inside the page, and taking a build apart does not ask | A window asks first, everywhere | Owner’s request: anything that takes work away asks first, always in the same way | The earlier texts are in `readProject()` and `read()` before this change |
 | 2026-12-24 | The old app, the demos and the plan from before the rebuild stay beside the new Pinbin | Only the new Pinbin, in the usual places: `pinbin/static/`, `pinbin/node/`, `pinbin/examples/`, `tests/python`, `tests/js`, `tests/browser`. The page uses JavaScript modules | Owner’s request: keep one, and follow the convention | Commit `63421cb` has all of it |
-| 2026-12-24 | Backups with a schedule and a second place | A backup file only: Download and Restore in Settings, not built yet | The owner: who runs a server takes care of their own data | Add the schedule |
+| 2026-12-24 | Backups with a schedule and a second place | A backup file only: Download and Restore in [Settings](#settings-and-bench) | The owner: who runs a server takes care of their own data | Add the schedule |
 
 ## Design principles for every Pinbin screen
 

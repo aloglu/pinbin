@@ -1,0 +1,171 @@
+"""The backup file: what goes into it, what comes back, and what Pinbin refuses."""
+
+import io
+import json
+import sqlite3
+import zipfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+from pinbin import backup
+from pinbin.server import create_app
+from pinbin.store import SCHEMA, Store
+from tests.sample import fill
+
+
+@pytest.fixture
+def web(tmp_path, monkeypatch):
+    monkeypatch.setenv("PINBIN_OPEN", "1")
+    fill(tmp_path, True, True)
+    with TestClient(create_app(tmp_path)) as c:
+        c.folder = tmp_path
+        yield c
+
+
+def now(web):
+    all_ = web.get("/api/workshop").json()
+    return all_.pop("version"), all_
+
+
+def add(web, more, ref="add-12345"):
+    assert web.post("/api/changes", json={"ref": ref, "message": "More", "actions": [{"do": "add", "id": "ledr", "more": more}]}).status_code == 200
+
+
+def restore(web, content):
+    r = web.post("/api/restore", content=content)
+    assert r.status_code == 200, r.text
+    return r.json(), web.post(f"/api/restore/{r.json()['id']}")
+
+
+def packed(**files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return out.getvalue()
+
+
+def database(tmp_path, *more):
+    f = tmp_path / "made.db"
+    f.unlink(missing_ok=True)
+    c = sqlite3.connect(f)
+    c.executescript(SCHEMA)
+    for sql in more:
+        c.execute(sql)
+    c.commit()
+    c.close()
+    return f.read_bytes()
+
+
+def test_everything_comes_back(web):
+    version, was = now(web)
+    past = web.get("/api/history").json()
+    r = web.get("/api/backup")
+    assert r.headers["content-type"] == "application/zip" and r.headers["cache-control"] == "no-store" and 'filename="pinbin-20' in r.headers["content-disposition"]
+    assert zipfile.ZipFile(io.BytesIO(r.content)).namelist() == ["pinbin.db", "photos/sample.png"]
+    photo = web.folder / "photos" / "sample.png"
+    picture = photo.read_bytes()
+
+    add(web, 3)
+    photo.write_bytes(b"another")
+    (web.folder / "photos" / "later.png").write_bytes(b"later")
+    found, done = restore(web, r.content)
+    assert (found["part"], found["project"], found["photos"]) == (len(was["part"]), len(was["project"]), 1) and found["at"].startswith("20")
+    after, is_ = now(web)
+    assert is_ == was and photo.read_bytes() == picture and [f.name for f in photo.parent.iterdir()] == ["sample.png"]
+    assert {k: v for k, v in done.json().items() if k != "version"} == was
+    assert after == version + 2, "The number goes up, so that every open page sees the change"
+    now_past = web.get("/api/history").json()
+    assert now_past[0]["message"] == "Restored from a file" and now_past[1:] == past
+    assert not list((web.folder / "waiting").iterdir())
+    add(web, 1, "after-12345")  # Life goes on
+
+
+def test_what_was_there_stays_in_a_copy(web):
+    file = web.get("/api/backup").content
+    for i in range(backup.KEEP + 2):
+        add(web, 1, f"number-{i}-of-many")
+        restore(web, file)
+    copies = sorted((web.folder / "backups").glob("before-restore-*.zip"), key=lambda f: f.stat().st_mtime)
+    assert len(copies) == backup.KEEP
+    owned = next(p["owned"] for p in now(web)[1]["part"] if p["id"] == "ledr")
+    restore(web, copies[-1].read_bytes())
+    assert next(p["owned"] for p in now(web)[1]["part"] if p["id"] == "ledr") == owned + 1
+
+
+def test_a_backup_of_a_new_pinbin_with_a_higher_number(web, tmp_path):
+    file = web.get("/api/backup").content
+    empty = tmp_path / "empty"
+    with TestClient(create_app(empty)) as c:
+        assert now(c)[0] == 0
+        _, done = restore(c, file)
+        assert done.json()["version"] == now(web)[0] + 1 and now(c)[1] == now(web)[1]
+
+
+def test_nobody_can_undo_a_restore_by_accident(web):
+    _, done = restore(web, web.get("/api/backup").content)
+    r = web.post("/api/changes", json={"ref": "undo-12345", "message": "Undo", "actions": [{"do": "undo", "change": done.json()["version"]}]})
+    assert r.status_code == 422 and "changes nothing" in r.json()["detail"]
+
+
+def test_wrong_files_change_nothing(web, tmp_path):
+    was, good = now(web), web.get("/api/backup").content
+    db = zipfile.ZipFile(io.BytesIO(good)).read("pinbin.db")
+    broken = bytearray(good)
+    broken[len(broken) // 3] ^= 255
+    bad = {
+        "empty": b"", "text": b"hello", "cut off": good[:-200], "one wrong byte": bytes(broken), "no records": packed(**{"photos/a.png": b"x"}),
+        "a path out of the folder": packed(**{"pinbin.db": db, "photos/../../a.png": b"x"}), "another file": packed(**{"pinbin.db": db, "run.sh": b"x"}),
+        "not a database": packed(**{"pinbin.db": b"x" * 5000}), "nothing in it": packed(**{"pinbin.db": database(tmp_path)}),
+        "another database": packed(**{"pinbin.db": database(tmp_path, "CREATE TABLE cats (name TEXT)")}),
+        "a trigger": packed(**{"pinbin.db": database(tmp_path, "CREATE TRIGGER t AFTER INSERT ON stock BEGIN DELETE FROM records; END")}),
+        "a loose end": packed(**{"pinbin.db": database(tmp_path, "INSERT INTO versions VALUES ('gone', 1, 1, 0, '{}')")}),
+        "no JSON": packed(**{"pinbin.db": database(tmp_path, "INSERT INTO changes VALUES (1, 'r', 'owner', 'm', '2026', '[]', NULL)",
+                                                   "INSERT INTO records VALUES ('a', 'part', 1)", "INSERT INTO versions VALUES ('a', 1, 1, 0, 'no')")}),
+        "an unknown kind": packed(**{"pinbin.db": database(tmp_path, "INSERT INTO changes VALUES (1, 'r', 'owner', 'm', '2026', '[]', NULL)",
+                                                           "INSERT INTO records VALUES ('a', 'cat', 1)", "INSERT INTO versions VALUES ('a', 1, 1, 0, '{}')")}),
+    }
+    for name, content in bad.items():
+        r = web.post("/api/restore", content=content)
+        assert r.status_code == 422 and "backup" in r.json()["detail"], f"{name}: {r.status_code} {r.text}"
+    newer = web.post("/api/restore", content=packed(**{"pinbin.db": database(tmp_path, "PRAGMA user_version = 2")}))
+    assert newer.status_code == 422 and "newer Pinbin" in newer.json()["detail"]
+    assert now(web) == was and not list((web.folder / "waiting").iterdir()) and not list((web.folder / "backups").glob("before*"))
+
+
+def test_only_a_file_that_was_looked_at(web):
+    file = web.get("/api/backup").content
+    first, second = (web.post("/api/restore", content=file).json()["id"] for _ in range(2))
+    assert web.post(f"/api/restore/{first}").status_code == 404  # Only the newest one waits
+    assert web.post(f"/api/restore/{second}").status_code == 200
+    for id_ in (second, "nothing", "..", "%2e%2e", "%2e%2e%2fphotos"):
+        assert web.post(f"/api/restore/{id_}").status_code in (404, 405)
+    assert web.post("/api/restore", content=file, headers={"Origin": "https://other.example"}).status_code == 403
+
+
+def test_too_big(web, monkeypatch):
+    file = web.get("/api/backup").content
+    monkeypatch.setattr(backup, "MOST", 1000)
+    r = web.post("/api/restore", content=file)
+    assert r.status_code == 422 and "not enough space" in r.json()["detail"]
+
+
+def test_a_failure_in_the_middle_changes_nothing(web, tmp_path):
+    was = now(web)
+    store = web.app.state.store
+    file = tmp_path / "other.db"
+    Store(file).close()
+    c = sqlite3.connect(file)
+    c.execute("DROP TABLE addresses")  # The last table, so all others are replaced already
+    c.commit()
+    c.close()
+    with pytest.raises(sqlite3.OperationalError):
+        store.replace(file)
+    assert now(web) == was
+    add(web, 1)
+
+
+def test_the_agent_has_no_tool_for_it(web):
+    r = web.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers={"Accept": "application/json"})
+    assert "Restore from a file" not in json.dumps(r.json()) and {t["name"] for t in r.json()["result"]["tools"]} == {"guide", "look", "read", "change", "history"}
