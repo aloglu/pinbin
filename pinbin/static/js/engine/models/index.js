@@ -1,9 +1,9 @@
 // Realistic 3D models, in millimetres. x and z are the drawing’s x and y. y is the height.
 // Pins and holes come from PINS and hole(), so flat and 3D cannot disagree.
 import { BREADS, PITCH } from '../drawing.js';
-import { P, PINS } from '../core.js';
+import { PINS } from '../core.js';
 import { SHAPES } from '../shapes.js';
-import { BANDX, HUEC, bandsFor, numOf } from '../resistors.js';
+import { BANDX, HUEC, bandsFor } from '../resistors.js';
 import { MORE3 } from './boards.js';
 
 export let M3 = null; // The models, or nothing: this browser cannot show them
@@ -78,34 +78,6 @@ export const models = T => {
     return { g, pins: PINS.sonar.map(p => [p.x, -t - 1.25, 24.8]), view: [-.42, .78] };
   }
 
-  // ---- Raspberry Pi Pico with header pins. The board’s underside is at y 0.
-  function pico() {
-    const g = group(), o = 1.3, t = 1, s = new T.Shape(), Y = i => 1.37 + i * 2.54; // Half holes along both long edges
-    s.moveTo(.6, 0); s.lineTo(20.4, 0); s.absarc(20.4, .6, .6, -pi / 2, 0); for (let i = 0; i < 20; i++) s.absarc(21, Y(i), .42, -pi / 2, pi / 2, true); s.lineTo(21, 50.4); s.absarc(20.4, 50.4, .6, 0, pi / 2); s.lineTo(.6, 51); s.absarc(.6, 50.4, .6, pi / 2, pi); for (let i = 19; i >= 0; i--) s.absarc(0, Y(i), .42, pi / 2, -pi / 2, true); s.lineTo(0, .6); s.absarc(.6, .6, .6, pi, 1.5 * pi);
-    const mt = [[4.8, 2], [16.2, 2], [4.8, 49], [16.2, 49]]; mt.forEach(p => holeAt(s, ...p, 1.05)); const b = group(g, 0, 0, o); mesh(b, plate(s, t), mask('#0b5a2c'));
-    const side = f => Array.from({ length: 20 }, (_, i) => f(Y(i))).flat(), at = side(z => [[1.61, 0, z], [19.39, 0, z]]);
-    const pd = once('picopad', () => { const q = new T.Shape(); q.moveTo(-1.6, -.8); q.lineTo(0, -.8); q.absarc(0, 0, .8, -pi / 2, pi / 2); q.lineTo(-1.6, .8); q.lineTo(-1.6, .43); q.absarc(-1.61, 0, .43, pi / 2, -pi / 2, true); return plate(q, .04); });
-    const rt = once('picopadr', () => { const e = pd.clone(); e.rotateY(pi); return e; }); for (const y of [t, -.04]) { many(b, pd, gold(), side(z => [[1.61, y, z]])); many(b, rt, gold(), side(z => [[19.39, y, z]])); }
-    const half = l => once('half' + l, () => new T.CylinderGeometry(.42, .42, t, 12, 1, true, l ? 0 : pi, pi)); const gb = std('#d9a848', .35, 1, { side: T.DoubleSide }); many(b, half(1), gb, side(z => [[0, t / 2, z]])); many(b, half(0), gb, side(z => [[21, t / 2, z]]));
-    mt.forEach(p => many(b, ring(1.75, 1.05), gold(), [[p[0], t, p[1]], [p[0], -.035, p[1]]]));
-    print(b, 21, 51, t + .012, k => {
-      k.strokeStyle = '#1b7a42'; k.lineWidth = .22; k.lineJoin = k.lineCap = 'round'; const w = (...p) => { k.beginPath(); k.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) k.lineTo(p[i], p[i + 1]); k.stroke(); };
-      for (let i = 0; i < 6; i++) { w(2.6, Y(i + 6), 4.2, Y(i + 6), 5.4 + i * .1, 21.6 + i * .85, 7, 21.6 + i * .85); w(18.4, Y(i + 6), 16.8, Y(i + 6), 15.6 - i * .1, 21.6 + i * .85, 14, 21.6 + i * .85); } for (let i = 0; i < 6; i++) { w(2.6, Y(i + 13), 4 + i * .35, Y(i + 13), 8 + i * .9, 29 + i * .3, 8 + i * .9, 27.6); w(18.4, Y(i + 13), 17 - i * .35, Y(i + 13), 13 - i * .3, 30 + i * .4, 13 - i * .25, 27.6); } w(9.6, 5, 9.6, 12, 9.2, 20); w(10.4, 5, 10.4, 12, 10, 20);
-      ink(k, 10.5, 39.4, 1.75, 'Raspberry Pi'); ink(k, 10.5, 41.7, 1.75, 'Pico ©2020'); ink(k, 6.6, 15.9, 1.05, 'BOOTSEL'); ink(k, 5.3, 8.4, 1, 'LED'); ink(k, 10.5, 47.4, 1, 'DEBUG'); k.save(); k.translate(3.3, 1.9); ink(k, 0, 0, 1.2, '1'); k.restore(); k.strokeStyle = '#f4f4f0'; k.lineWidth = .15; k.strokeRect(6.6, 20.2, 7.8, 7.8); k.strokeRect(6.4, .3, 8.2, 5);
-    }, 30);
-    // USB socket: a folded steel shell with an open mouth
-    { const u = group(b, 10.5, t, -1.3), q = round(-3.85, 0, 7.7, 2.75, .55), h = round(-3.55, .3, 7.1, 2.15, .4, new T.Path()); q.holes.push(h); const e = new T.ExtrudeGeometry(q, { depth: 5.6, bevelEnabled: false, curveSegments: 8 }); mesh(u, e, steel()); bx(u, -3.5, .3, 2.6, 7, 2.1, .3, std('#0d0e0f', .8), .05, .03); bx(u, -1.9, 1.35, .5, 3.8, .55, 2.4, std('#101112', .6), .05, .05); many(u, new T.BoxGeometry(.28, .06, 1.8), gold(), [-1.3, -.65, 0, .65, 1.3].map(x => [x, 1.33, 1.4])); [-4.5, 3.8].forEach(x => { bx(u, x, 0, 1.5, .7, .5, 1.3, steel(), .1, .06); bx(u, x, 0, 4, .7, .5, 1.3, steel(), .1, .06); }); for (const x of [-2.6, 1.9]) bx(u, x, 2.755, 1.5, .7, .02, 1.9, std('#34373a', .8), .02, .004); }
-    { bx(b, 4.75, t, 9.7, 3.6, 1.5, 4.4, std('#d9dbdc', .3, 1), .2, .12); bx(b, 5.25, t + 1.5, 10.5, 2.6, .55, 2.8, std('#f7f6f1', .45), .5, .14); } // BOOTSEL button
-    { bx(b, 7, t + .02, 20.6, 7, .85, 7, epoxy(), .1, .07); print(group(b, 7, 0, 20.6), 7, 7, t + .885, k => { ink(k, 3.5, 3.1, 1.25, 'RP2-B2', '#b4b7b9', 400); ink(k, 3.5, 4.7, .95, '20/47', '#b4b7b9', 400); k.fillStyle = '#0c0d0e'; k.beginPath(); k.arc(1, 6, .32, 0, 7); k.fill(); }, 60); const p = Array.from({ length: 14 }, (_, i) => 21.5 + i * .4); many(b, new T.BoxGeometry(.5, .12, .2), solder(), p.flatMap(z => [[6.95, t + .06, z], [14.05, t + .06, z]])); many(b, new T.BoxGeometry(.2, .12, .5), solder(), p.flatMap(z => [[z - 13.6, t + .06, 20.55], [z - 13.6, t + .06, 27.65]])); }
-    bx(b, 11.6, t, 13.4, 3, .7, 3, epoxy(), .08, .06); bx(b, 12.2, t, 9.4, 3, 1.4, 2.6, std('#3a3c3f', .6), .3, .15); bx(b, 9, t, 31, 3.2, .35, 2.5, std('#cfc7b2', .5), .2, .05); bx(b, 9.15, t + .3, 31.15, 2.9, .45, 2.2, steel(), .3, .08); bx(b, 15.2, t, 21.2, 2, .6, 3, epoxy(), .08, .05);
-    { const y = std('#f3f7d2', .3); bx(b, 4.6, t, 6.3, 1.6, .55, .8, y, .08, .06); }
-    [[4.4, 17.6], [4.4, 19], [15.4, 17], [15.4, 18.4], [15.4, 25.6], [15.4, 27], [4.4, 25], [4.4, 26.4], [4.4, 29], [13.6, 6.6], [13.6, 7.9], [16.4, 9.6], [16.4, 11], [16.4, 12.4], [8.8, 18.4], [11, 18.4], [6.4, 31.4], [6.4, 32.8], [13.2, 31.4]].forEach((p, i) => smd(b, p[0], t, p[1], 1.15, .62, i % 3 ? '#a78257' : '#1f2022', .5));
-    many(b, ring(.85, .45), gold(), [7.96, 10.5, 13.04].map(x => [x, t, 49.1]));
-    for (const x of [1.61, 19.39]) for (let i = 0; i < 20; i++) bx(b, x - 1.25, -2.54, Y(i) - 1.265, 2.5, 2.52, 2.53, black(), .4, .1); // Header strips
-    many(b, pinGeo(11.6), gold(), at.map(p => [p[0], -3.6, p[2]])); many(b, joint(.74), solder(), at.map(p => [p[0], t + .03, p[2]]));
-    return { g, low: 9.4, pins: PINS.pico.map(p => [p.x, t + 1.1, p.y]), view: [-.5, .62] };
-  }
-
   // ---- Breadboard. The top is at y 8.5 and every hole has real depth.
   const TOP = 8.5;
   function bread(o = BREADS.half, colour = '#f3f1ea') { // o: one of BREADS in ../parts/families.js
@@ -150,25 +122,17 @@ export const models = T => {
   const dip3 = (n, name) => { const g = group(), l = n / 2 * 2.54 - .5, w = 6.35; bx(g, 0, 0, 0, w, 3.3, l, epoxy(), .12, .25); const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(1.05, 0); s.lineTo(1.2, -5.6); s.lineTo(.95, -5.6); s.lineTo(.8, -.25); s.lineTo(0, -.25); const e = new T.ExtrudeGeometry(s, { depth: .5, bevelEnabled: false }); e.translate(0, 0, -.25); const f = e.clone(); f.rotateY(pi); const z = Array.from({ length: n / 2 }, (_, i) => l / 2 + (i - (n / 2 - 1) / 2) * 2.54); many(g, e, tin(), z.map(q => [w - .1, 1.7, q])); many(g, f, tin(), z.map(q => [.1, 1.7, q])); print(g, w, l, 3.31, k => { k.fillStyle = '#0d0e0f'; k.beginPath(); k.arc(w / 2, 0, 1, 0, 7); k.fill(); k.beginPath(); k.arc(1.1, 1.3, .4, 0, 7); k.fill(); k.translate(w / 2, l / 2); k.rotate(-pi / 2); ink(k, 0, .6, Math.min(1.7, l / name.length * 1.3), name, '#b4b7b9', 400); }, 40); return { g, low: 3.9, view: [-.55, .8] }; };
   const ely3 = (name, d, h) => { const g = group(), u = group(g); const sl = std('#1d2c55', .35), p = [[d / 2 - .5, 0], [d / 2 - .1, .3], [d / 2, .7], [d / 2, 1.5], [d / 2 - .3, 1.9], [d / 2 - .3, 2.1], [d / 2, 2.5], [d / 2, h - .5], [d / 2 - .4, h]]; lathe(u, p, sl); cyl(u, 0, h - .3, 0, d / 2 - .4, .25, alu()); cyl(u, 0, 0, 0, d / 2 - .5, .3, black()); const s = mesh(u, new T.CylinderGeometry(d / 2 + .015, d / 2 + .015, h - 3.1, 24, 1, true, pi / 2 - .45, .9), std('#cdd4e4', .4), 0, 2.6 + (h - 3.1) / 2, 0); s.castShadow = false; { const l = h - 3.4, w = d * .78, t = print(u, l, w, 0, k => ink(k, l / 2, w / 2 + .55, Math.min(1.75, l / name.length * 1.55), name, '#dfe4ef', 500), 50), e = new T.CylinderGeometry(d / 2 + .012, d / 2 + .012, l, 24, 1, true, -.78, 1.56), q = e.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, q.getY(i), 1 - q.getX(i)); t.geometry.dispose(); t.geometry = e; t.rotation.set(0, 0, 0); t.position.set(0, 2.4 + l / 2, 0); } lead(u, [[-d / 5, .2, 0], [-d / 5, -16, 0]]); lead(u, [[d / 5, .2, 0], [d / 5, -13.5, 0]]); u.rotation.x = -pi / 2; return { g, low: d / 2, view: [.62, .8] }; };
 
-  // Small ceramic capacitor. The number is on its round face.
   const dropAll = g => { while (g.children.length) { const o = g.children[0]; g.remove(o); o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) { m.geometry.dispose(); m.material.map?.dispose(); } }); } };
-  function cer3(code) {
-    const g = group(), u = group(g), face = group(u), m = phy('#d98a2c', .38, { clearcoat: .5, clearcoatRoughness: .3 }); mesh(u, new T.SphereGeometry(1, 48, 32), m, 0, 0, 0).scale.set(3.4, 3.4, 1.45);
-    for (const x of [-1.27, 1.27]) { lathe(u, [[.3, -4.4], [.42, -4.1], [.62, -3.4], [.8, -2.6], [.5, -2]], m, x, 0, 0, 20); lead(u, [[x, -3, 0], [x, -14, 0]], tin(), .25); } u.rotation.x = -pi / 2;
-    const set = t => { dropAll(face); const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const k = c.getContext('2d'); k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = '#3d2206'; k.font = "700 250px Arial, 'Liberation Sans', sans-serif"; const n = String(t).length; [...String(t)].forEach((d, i) => k.fillText(d, 512 + (i - (n - 1) / 2) * 178, 264));
-      const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; const a = mesh(face, new T.SphereGeometry(1.004, 48, 24, pi / 2 - .95, 1.9, pi / 2 - .5, 1), new T.MeshStandardMaterial({ map: x, transparent: true, roughness: .9, envMapIntensity: .4 }), 0, 0, 0); a.scale.set(3.4, 3.4, 1.45); a.castShadow = false; };
-    const o = { g, low: 1.45, focus: [-3.5, -1.4, -3.5, 3.5, 1.45, 4.4], view: [-.12, .5] }; o.set = t => { set(t); o.pins = [0, 1, 2].map(i => { const x = (i - (String(t).length - 1) / 2) * 1.12; return [x, 1.45 * Math.sqrt(1 - x * x / 11.6), .9]; }); }; o.set(code); return o;
-  }
   // One resistor from close by. Its bands change.
   function bands3(v) {
     const g = group(), u = group(g), m = { g, low: 1.15, focus: [-3.3, -1.1, -1.1, 3.3, 1.1, 1.1], view: [0, .3] }; lead(g, [[-15, 0, 0], [15, 0, 0]]);
     m.set = c => { dropAll(u); resBody(u, c, 0, 0, 0); m.pins = BANDX[c.length].map(b => [(b[0] + b[1]) / 2, 0, 1.1]); }; m.set(v); return m;
   }
   // The parts and the projects of the other files here
-  const own3 = MORE3({ T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, abs, pvc, vert, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, join, joint, ring, holeAt, TOP, bread, lead, resBody, resistor3, ledTop, led3, cer3, dropAll });
+  const own3 = MORE3({ T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, abs, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, join, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll });
   const colour = id => /^led([rgybwo])/.exec(id)?.[1];
-  const m3Of = id => (SHAPES[id] || P[id])?.m3;
-  const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || own3.family?.(m3Of(id)) || (id == 'bands' ? bands3(d) : /^cer/.test(id) ? { ...cer3(numOf(P[id])), pins: null } : id == 'sonar' ? sonar() : id == 'pico' ? pico() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' || /^r\d+$/.test(id) ? resistor3(m3Of(id)?.[1] || +id.slice(1)) : m3Of(id)?.[0] == 'led' || colour(id) ? led3(m3Of(id)?.[1] || colour(id), m3Of(id)?.[2]) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : id == 'ely' ? ely3('100 µF', 6.3, 11) : null);
+  const m3Of = id => SHAPES[id]?.m3;
+  const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || own3.family?.(m3Of(id)) || (id == 'bands' ? bands3(d) : id == 'sonar' ? sonar() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' ? resistor3(m3Of(id)[1]) : colour(id) ? led3(colour(id)) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : null);
 
   // ---- Fewer pieces to draw. Meshes of one thing with the same material become one mesh. The originals stay, out of sight: a tap, the flat sides and another wire colour use them.
   const MANY = 3000, JOIN = ['position', 'normal', 'uv', 'color']; // MANY: copies of a shape with more corners than this together stay as they are
@@ -290,7 +254,6 @@ export const models = T => {
   const near = (x, y, d) => { let n = -1; (cur.pins || []).forEach((p, i) => { const q = px(V(...p)), e = Math.hypot(q[0] - x, q[1] - y); if (e < d) { d = e; n = i; } }); return n; };
   // The same thing seen from the other side, turned over like a page. The far edge stays at the top.
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
-  const save = () => cur?.moved && !face ? { ...eye, at: eye.at.clone() } : null, load = v => { anim = null; Object.assign(eye, v, { at: v.at.clone() }); cur.moved = 1; cam.updateProjectionMatrix(); draw3(); };
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { T, recolour, sees, look, eye, under, over2, save, load, plane, TOP, near, show, start, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
+  return { T, recolour, sees, look, eye, under, over2, plane, TOP, near, show, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
 };

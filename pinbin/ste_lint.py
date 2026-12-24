@@ -1,6 +1,6 @@
 """Plain-language check for ASD-STE100 Simplified Technical English (STE) style.
 
-The check only gives advice (style_warnings). It never blocks a write and never decides anything about
+The check only gives advice. It never blocks a write and never decides anything about
 safety. It covers the STE rules that a program can find with few false alarms:
 
 - long sentences: more than 20 words in an instruction, more than 25 words in a description,
@@ -11,15 +11,10 @@ safety. It covers the STE rules that a program can find with few false alarms:
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable
+from typing import Iterable
 
 MAX_WORDS_INSTRUCTION = 20
 MAX_WORDS_DESCRIPTION = 25
-
-# Text fields of MCP writes, and whether they hold instructions or descriptions.
-INSTRUCTION_FIELDS = {"title", "body", "text", "rule_of_thumb", "action", "fix"}
-DESCRIPTION_FIELDS = {"notes", "project_notes", "why_needed", "what_it_does", "description", "summary", "subtitle", "note"}
-TEXT_FIELDS = INSTRUCTION_FIELDS | DESCRIPTION_FIELDS
 
 # Units and symbols that a reader of a datasheet sees everywhere (not abbreviations to explain).
 COMMON_UNITS = {
@@ -83,20 +78,6 @@ def word_count(sentence: str) -> int:
     return len(_WORD_RE.findall(sentence))
 
 
-def explained_abbreviations(glossary: Iterable[dict[str, Any]]) -> set[str]:
-    """Abbreviations that the glossary explains: from term names and keywords."""
-    found: set[str] = set()
-    for term in glossary:
-        for tok in re.findall(r"[A-Z][A-Z0-9]{1,7}", str(term.get("term") or "")):
-            found.add(tok)
-        # Every keyword names a word the term explains ("sda", "vcc"); case does not matter.
-        for kw in str(term.get("keywords") or "").split(","):
-            kw = kw.strip()
-            if re.fullmatch(r"[A-Za-z0-9]{2,8}", kw):
-                found.add(kw.upper())
-    return found
-
-
 def lint_text(text: str, kind: str = "description", known_abbr: Iterable[str] = ()) -> list[dict[str, str]]:
     """Return STE warnings for one text. kind: 'instruction' or 'description'."""
     if not isinstance(text, str) or not text.strip():
@@ -132,23 +113,4 @@ def lint_text(text: str, kind: str = "description", known_abbr: Iterable[str] = 
             seen_abbr.add(base)
             out.append({"rule": "abbreviation", "sentence": short,
                         "fix": f"Explain '{base}' the first time you use it, for example '{base} (what it means)', or add a glossary term for it."})
-    return out
-
-
-def lint_fields(args: Any, known_abbr: Iterable[str] = (), path: str = "") -> list[dict[str, str]]:
-    """Check every text field (by field name) in an MCP write, also inside lists and objects."""
-    known = set(known_abbr)
-    out: list[dict[str, str]] = []
-    if isinstance(args, dict):
-        for k, v in args.items():
-            p = f"{path}.{k}" if path else str(k)
-            if isinstance(v, str) and k in TEXT_FIELDS:
-                kind = "instruction" if k in INSTRUCTION_FIELDS else "description"
-                for w in lint_text(v, kind, known):
-                    out.append({"field": p, **w})
-            elif isinstance(v, (dict, list)) and k not in ("electrical_facts", "code_source", "specs"):
-                out.extend(lint_fields(v, known, p))
-    elif isinstance(args, list):
-        for i, v in enumerate(args[:200]):
-            out.extend(lint_fields(v, known, f"{path}[{i}]"))
     return out

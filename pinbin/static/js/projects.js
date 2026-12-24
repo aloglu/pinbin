@@ -9,8 +9,6 @@ import { isBoard } from './engine/solder-fit.js';
 import { makeSolder } from './engine/solder-project.js';
 import { change, hooks, newRef, post, queue, refresh, signIn } from './changes.js';
 
-// Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
-// What the person did is a build: a record with the done steps, the colours of the wires, the variant and a state.
 // The steps, wires and checks of a project stay the same until a record, a colour, the variant or the side changes. The picture asks for them many times in a second.
 const TOLD = new WeakMap();
 function told(pr, k, f) {
@@ -121,7 +119,7 @@ function buildActions(id, again) {
   syncBuilds();
   const b = buildOf(id), n = NOW[id], same = (x, y) => JSON.stringify(x) == JSON.stringify(y), sorted = o => Object.fromEntries(Object.entries(o || {}).sort());
   const data = { state: n.count == n.of ? 'built' : 'building', done: [...n.done].sort(), wires: sorted(ST.wire[id]), ...n.variant && { variant: n.variant } };
-  if (!b) return [{ do: 'create', kind: 'build', id: `build-${id}-${buildsOf(id).length + 1}${again ? '-' + newRef().slice(4, 10) : ''}`, data: { project: id, ...data } }];
+  if (!b) return [{ do: 'create', kind: 'build', id: `build-${id.slice(0, 48)}-${buildsOf(id).length + 1}${again ? '-' + newRef().slice(4, 10) : ''}`, data: { project: id, ...data } }];
   const set = Object.fromEntries(Object.entries(data).filter(([k, v]) => !same(v, k == 'done' ? b.done || [] : k == 'wires' ? sorted(b.wires) : b[k])));
   return Object.keys(set).length ? [{ do: 'edit', id: b.id, rev: b.rev, set }] : [];
 }

@@ -59,8 +59,9 @@ export function search(q, index = INDEX) {
   return hits.sort((a, b) => b[0] - a[0]).map(h => h[1]);
 }
 
-export const byName = (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true });
-export const places = () => [...new Set(Object.values(P).map(p => p.place).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+const ORDER = new Intl.Collator('en', { numeric: true }).compare; // Much faster than localeCompare, which makes a new one for every pair
+export const byName = (a, b) => ORDER(a.name, b.name);
+export const places = () => [...new Set(Object.values(P).map(p => p.place).filter(Boolean))].sort(ORDER);
 
 // ---- What a change did, in words
 export const FIELD = {

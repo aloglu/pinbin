@@ -25,17 +25,26 @@ class Work:
 
     def change(self, ref, actor, message, actions):
         """Save. Returns what the store returns, and what became of each project."""
-        if self.store.known(ref):
-            return {**self.store.apply(ref, actor, message, actions), "projects": {}}
-        if isinstance(actions, list) and len(actions) == 1 and isinstance(actions[0], dict) and actions[0].get("do") == "keep":
-            with self._one:
-                return self._keep(ref, actor, message, actions)
-        _not_a_draft(actions)
-        if not self._deep(actions):
-            return {**self.store.apply(ref, actor, message, actions), "projects": {}}
-        with self._one:
-            _, more, told = self._look(actor, message, actions)
-            return {**self.store.apply(ref, actor, message, actions, more), "projects": told}
+        keep = isinstance(actions, list) and len(actions) == 1 and isinstance(actions[0], dict) and actions[0].get("do") == "keep"
+        if not self.store.known(ref):
+            if not keep:
+                _not_a_draft(actions)
+            if keep or self._deep(actions):
+                with self._one:
+                    if not self.store.known(ref):  # The same request can come again while the first one still plans
+                        return self._settled(lambda: self._keep(actor, message, actions) if keep else (actions, *self._look(actor, message, actions)[1:]),
+                                             lambda do, more, told: {**self.store.apply(ref, actor, message, do, more, asked=actions), "projects": told})
+        return {**self.store.apply(ref, actor, message, actions), "projects": {}}
+
+    def _settled(self, look, save):
+        """A search can take a minute, and the person goes on in this time. So look again if anything changed, and save only what fits the newest records.
+        The engine remembers its answers, so the second look is quick unless something changed that matters to it."""
+        while True:
+            version = self.store.version()
+            found = look()
+            with self.store.still():
+                if self.store.version() == version:
+                    return save(*found)
 
     def dry(self, actor, message, actions):
         """The same, but nothing is saved. Returns the workshop as it would be, what the actions do, and the projects."""
@@ -47,11 +56,8 @@ class Work:
     def draft(self, ref, actor, message, actions):
         """Save what these actions would do as a draft. A draft for the same project gets the new version. Returns also its id and the workshop with it."""
         asked = {"draft": actions}
-        if self.store.known(ref):
-            done = self.store.apply(ref, actor, message, [{}], asked=asked)
-            return {**done, "id": next(c for c in self.store.history(limit=1, before=done["change"] + 1))["did"][0]["id"], "projects": {}}
-        _not_a_draft(actions)
-        with self._one:
+
+        def look():
             now = self.store.all()
             target = _target(actions, {p["id"] for p in now["project"]})
             old = next((d for d in now["draft"] if d["project"] == target), None)
@@ -62,10 +68,17 @@ class Work:
                     "parts": [{k: v for k, v in p.items() if k != "path"} for p in after["part"] if p["id"] in changed]}
             id = old["id"] if old else f"draft-{now['version'] + 1}"
             save = {"do": "edit", "id": id, "rev": old["rev"], "set": data} if old else {"do": "create", "kind": "draft", "id": id, "data": data}
-            return {**self.store.apply(ref, actor, message, [save], asked=asked), "id": id, "projects": told}
+            return save, id, told
 
-    def _keep(self, ref, actor, message, asked):
-        """The person keeps a draft: exactly what they saw becomes one change, or nothing does."""
+        with self._one:
+            if self.store.known(ref):
+                done = self.store.apply(ref, actor, message, [{}], asked=asked)
+                return {**done, "id": self.store.history(limit=1, before=done["change"] + 1)[0]["did"][0]["id"], "projects": {}}
+            _not_a_draft(actions)
+            return self._settled(look, lambda save, id, told: {**self.store.apply(ref, actor, message, [save], asked=asked), "id": id, "projects": told})
+
+    def _keep(self, actor, message, asked):
+        """The person keeps a draft: exactly what they saw becomes one change, or nothing does. Returns the actions, those that Pinbin adds, and the projects."""
         a = asked[0]
         if set(a) != {"do", "id", "rev"}:
             raise Invalid("keep needs these fields: id, rev")
@@ -78,7 +91,7 @@ class Work:
         if told.get(d["project"], {}).get("layout") == "new":
             raise Conflict("A part or the project changed since this draft, and its layout is no longer right. Ask your agent for a new draft.")
         more.append({"do": "remove", "id": d["id"], "rev": d["rev"]})
-        return {**self.store.apply(ref, actor, message, d["actions"], more, asked=asked), "projects": told}
+        return d["actions"], more, told
 
     def _deep(self, actions):
         """Can these actions change a project? A count, a shopping row or a mark on a step cannot."""
@@ -90,7 +103,7 @@ class Work:
                 continue
             if a.get("do") in ("undo", "restore") or a.get("do") == "create" and a.get("kind") == "project":
                 return True
-            if a.get("do") == "edit" and isinstance(a.get("id"), str) and kinds.get(a["id"]) in ("part", "project"):
+            if a.get("do") == "edit" and isinstance(a.get("id"), str) and kinds.get(a["id"], "part") in ("part", "project"):  # A new record can come from an action before this one
                 return True
             if a.get("do") == "create" and a.get("kind") == "part" and isinstance(a.get("data"), dict) and "fit" in a["data"]:
                 return True
@@ -112,7 +125,7 @@ class Work:
         if not ids and not fits:
             return after, [], {}
         desk = {b["project"] for b in after["build"] if _on_the_desk(b)}  # These are on the real desk now
-        saved = {p["id"]: p.get("plan") for p in after["project"]}
+        saved, was = ({p["id"]: p.get("plan") for p in w["project"]} for w in (after, before))
         for p in after["project"]:
             if (start or {}).get(p["id"]):
                 p["plan"] = start[p["id"]]
@@ -126,9 +139,9 @@ class Work:
             self._keep_the_desk(after, p, new)
             if "plan" in new:
                 p["plan"] = new["plan"]
+            if id in desk and p["plan"] != was.get(id, p["plan"]):  # Also when an undo brings back an earlier layout
+                raise _other_layout(p)
             if p["plan"] != saved[id]:
-                if id in desk:
-                    raise _other_layout(p)
                 more.append({"do": "edit", "id": id, "rev": p["rev"], "set": {"plan": p["plan"]}})
             told[id] = {"layout": "new" if "plan" in new else "kept", "steps": len(new["steps"]), "check": new["check"]}
         return after, more, told

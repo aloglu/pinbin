@@ -9,12 +9,12 @@ import { PADS, padsOf } from './solder-fit.js';
 const LEGS = '#a9aeb3', WHITE_BOX = '#f2f1ec', centre = o => (o.span || 0) * PITCH / 2;
 export const SCREEN = { x: 3 * PITCH, y: 1.45 - 26 }; // The middle of the round screen, from its first pin
 const grid = (b, r) => `<path d="${seq(b.cols, c => seq(b.rows, i => `M${n2((c + 1 - (b.cols + 1) / 2) * PITCH - r)} ${n2((i + 1 - (b.rows + 1) / 2) * PITCH)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 -${2 * r} 0`))}"`;
-export const boardTop = b => R(-b.size[0] / 2, -b.size[1] / 2, ...b.size, '#116247', .5, 'class="ol"') + b.posts.map(p => C(p[0], p[1], .95, 'var(--floor,#ccc)')).join('') + `${grid(b, .85)} fill="#c9cbcc"/>${grid(b, .4)} fill="#1c2b26"/>`;
+const boardTop = b => R(-b.size[0] / 2, -b.size[1] / 2, ...b.size, '#116247', .5, 'class="ol"') + b.posts.map(p => C(p[0], p[1], .95, 'var(--floor,#ccc)')).join('') + `${grid(b, .85)} fill="#c9cbcc"/>${grid(b, .4)} fill="#1c2b26"/>`;
 const resistorTop = (bands, l) => L(`M0 0H${n2(l)}`, LEGS, .55) + `<g transform="translate(${n2(l / 2)} 0)">${res5(bands)}</g>`;
 const roundTop = () => `<path d="M-11.5 15.12V26H11.5V15.12A19 19 0 1 0 -11.5 15.12Z" fill="#0f4a86" class="ol"/>` + C(0, 0, 17.9, '#0a0b0d', 'class="ol"') + C(0, 0, 16.2, '#101725') + T(0, 2.6, 8, '10:09', '#f4f4f0', 'font-weight="600"') + [-10.1, 10.1].map(x => mount(x, 20.6, 1.1)).join('') + `<path d="M-8.5 17.2H8.5L7.4 20.6H-7.4Z" fill="#15110e" class="ol"/>`
   + marksF(PADS.round.legs.flatMap(([p], i) => silk(p, (i - 3) * PITCH + .45, 22.1, .9, -90))) + PADS.round.legs.map((p, i) => C((i - 3) * PITCH, 24.55, .8, '#d7dadd')).join('');
 
-export const SOLDER_TOPS = {
+const SOLDER_TOPS = {
   res: (o, at) => resistorTop(o.p.m3[1], at.span * PITCH),
   c104: (o, at) => R(centre(at) - 1.7, -.9, 3.4, 1.8, '#eab628', .7, 'class="ol"'),
   c47: () => `<g transform="translate(${PITCH / 2} 0)">${C(0, 0, 2.5, '#232836', 'class="ol"')}${R(1.43, -1.4, .7, 2.8, '#d8dce2', .2)}</g>`,

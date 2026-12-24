@@ -3,6 +3,9 @@ import { suite, test } from 'node:test';
 import * as pages from './pages.mjs';
 import * as ways from './ways.mjs';
 
+const parent = process.ppid;
+setInterval(() => process.ppid == parent || process.exit(1), 1000).unref(); // When somebody kills the test run, this process stops too, and the guards in cdp.mjs clean up
+
 const BOTH = ['desktop', 'phone'], ALL = [...BOTH, 'sideways'];
 const TESTS = [
   ['parts and the list', pages.use, BOTH],

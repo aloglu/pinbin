@@ -11,7 +11,7 @@ import { SOLDER3 } from './solder-board.js';
 export const P3 = {}; // Where a named contact is in 3D
 // Letters of 5 by 7 dots, as a text screen shows them. Each number is one column, lowest bit at the top.
 export function MORE3(K) {
-  const { T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll } = K;
+  const { T, pi, std, mask, gold, tin, alu, steel, solder, black, epoxy, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll } = K;
   const SC = { c: '#8f7a66', r: '#1f2022', l: '#f3f1e4', q: '#1f2022' };
   const smds = (g, l, y = 0) => l.forEach(([x, z, w, h, k]) => { if (w > h) return smd(g, x, y, z, w, h, SC[k], k == 'c' ? .75 : .5); const o = group(g, x + w, y, z); o.rotation.y = -pi / 2; smd(o, 0, 0, 0, h, w, SC[k], k == 'c' ? .75 : .5); });
   const text = (k, l) => marksC(k, l.flatMap(([x, y, t, r, s = 1.35]) => silk(t, x, y, s * .74, r)));

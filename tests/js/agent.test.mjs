@@ -13,7 +13,7 @@ const about = (path, v, of = night) => say(js(`wrongData(${J(put(of, path, v))})
 test('the two examples have nothing wrong, and their layouts stay', () => {
   for (const d of [night, timer]) {
     assert.equal(say(js(`wrongData(${J(d)})`)), '');
-    const r = js(`checkOne(null, ${J(d)}, false)`);
+    const r = js(`checkOne(${J(d)}, false)`);
     assert.equal(r.wrong, undefined, J(r.wrong)); assert.equal(r.plan, undefined); assert.ok(r.steps.length > 20);
   }
 });
@@ -53,14 +53,28 @@ test('a project on a board for solder: each mistake is named', () => {
   for (const path of ['help', 'checks', 'wire', 'trial', 'about', 'variants.0.about', 'nets.HALF', 'wiring']) assert.equal(look(path, undefined), '', path + ' can be left out');
 });
 test('a board for solder keeps its layout, or nothing is saved', () => {
-  const one = (d, before = null) => js(`checkOne(${J(before)}, ${J(d)}, false)`), was = js('ST.v.kadran');
-  const r = one(kadran, kadran); assert.equal(r.wrong, undefined, J(r.wrong)); assert.equal(r.plan, undefined); assert.ok(r.steps.length > 60); assert.deepEqual([...r.old], [...r.steps]); assert.equal(js('ST.v.kadran'), was, 'the chosen variant stays');
+  const one = d => js(`checkOne(${J(d)}, false)`), was = js('ST.v.kadran');
+  const r = one(kadran); assert.equal(r.wrong, undefined, J(r.wrong)); assert.equal(r.plan, undefined); assert.ok(r.steps.length > 60); assert.equal(js('ST.v.kadran'), was, 'the chosen variant stays');
   for (const t of ['screen-restart', 'hold-the-screen-s-restart-pin']) assert.ok(r.steps.includes(t), 'the steps of every variant'); assert.ok(r.check.includes('The program must change first'));
   assert.match(say(one(put(kadran, 'plan', undefined)).wrong), /cannot plan a new board for solder yet/);
   const other = structuredClone(kadran); Object.assign(other.with.xiao.legs, { D7: 'KNOB_DT', D9: 'KNOB_CLK' }); assert.match(say(one(other).wrong), /needs another layout, and Pinbin cannot plan a board for solder yet\. .*joined/);
   assert.match(say(one(put(kadran, 'about', 'Look at {at nobody.1}.')).wrong), /nothing is called nobody\.1/); assert.match(say(one(put(kadran, 'variants.1.about', '{pin NOTHING}')).wrong), /no pin is connected to NOTHING/, 'also in a variant that nobody looks at');
   assert.match(say(one(put(kadran, 'solder.1.t', 'Two 220 kΩ resistors')).wrong), /two steps have the same title: two-220-k-resistors/); assert.match(say(one(put(kadran, 'checks.0.0', 'stop')).wrong), /Stop\. The battery plug/);
   assert.match(say(one(put(kadran, 'with.rowup.n', undefined)).wrong), /n must say/);
+});
+
+test('the steps before a change get the parts of that time, and those after it the new parts', async () => {
+  const one = await page(), led = part.find(p => p.id == 'ledr'), of = fit => ({ part: [...part, { ...led, id: 'lamp', name: 'Lamp', fit: { like: 'led', ...fit } }], project: [put(night, 'with.led.part', 'lamp'), kadran] });
+  const test = t => ({ test: { t, legs: ['plus', 'minus'], b: 'Touch both legs.', res: [['It lights', 'ok', 'Good.'], ['Nothing', 'stop', 'Turn it.']] } });
+  const r = one(`checkAll(${J(of(test('Test the lamp')))}, ${J(of(test('Look at the lamp')))}, ['night', 'kadran'], ['lamp'], [])`), { night: n, kadran: k } = r.projects;
+  assert.equal(say(r.wrong) + (n.wrong || '') + (k.wrong || ''), ''); assert.deepEqual([...k.old], [...k.steps]);
+  assert.ok(n.old.includes('test-the-lamp') && !n.old.includes('look-at-the-lamp')); assert.ok(n.steps.includes('look-at-the-lamp') && !n.steps.includes('test-the-lamp'));
+  assert.deepEqual([...one(`checkAll({ part: [], project: [] }, ${J({ part, project: [night] })}, ['night'], [], [])`).projects.night.old], [], 'a new project had no steps');
+});
+
+test('a resistor with an impossible value gets an answer, and no endless search', async () => {
+  const one = await page();
+  for (const ohm of [-5, 0, 0.5, 1e8]) assert.match(say(one(`checkAll({ part: [], project: [] }, ${J({ part: [...part, { ...part[0], id: 'odd', fit: { ohm } }], project: [] })}, [], ['odd'], [])`).wrong), /ohm must be a number from 1/, String(ohm));
 });
 
 test('the text screen: every letter has its dots, and other signs are refused', () => {
@@ -78,7 +92,7 @@ test('the text screen: every letter has its dots, and other signs are refused', 
 
 test('a project with only what it must have still gets all its pages', () => {
   const small = { ...night, about: undefined, help: undefined, nets: undefined, apart: undefined, stages: [{ name: 'First try' }] };
-  const r = js(`checkOne(null, ${J(small)}, false)`);
+  const r = js(`checkOne(${J(small)}, false)`);
   assert.equal(r.wrong, undefined, J(r.wrong));
 });
 
@@ -122,8 +136,17 @@ test('all pins together, and a part that gets its power from a pin', () => {
   assert.doesNotMatch(power({ s: { part: 'bus', legs: { 1: 'READ', 2: 'GND' } } }, []), /sends too much/);
 });
 
+test('two lights on one pin need a Stop, although each one alone is fine', () => { // 13.6 mA each. A pin of the Uno R3 is made for 20 mA (docs.arduino.cc/hardware/uno-rev3)
+  const pair = (one, two, minus = 'GND', plus = 'ON') => power({ r1: { part: one, legs: { 1: plus, 2: 'a' } }, l1: { part: 'ledr', legs: { plus: 'a', minus } }, r2: { part: two, legs: { 1: plus, 2: 'b' } }, l2: { part: 'ledr', legs: { plus: 'b', minus } } }, ['ON']);
+  assert.equal(pair('r220', 'r220'), 'LED 1 and LED 2 need more than a pin can give'); assert.match(pair('r220', 'r220', 'ON', '5V'), /need more than a pin can give/, 'also when the pin takes it in');
+  assert.equal(pair('r220', 'r1000'), '', '13.6 and 3 mA'); assert.equal(pair('r220', 'r220', 'GND', '5V'), '', 'the + line can give more');
+  const one = power({ r: { part: 'r220', legs: { 1: 'ON', 2: 'a' } }, l1: { part: 'ledr', legs: { plus: 'a', minus: 'GND' } }, l2: { part: 'ledr', legs: { plus: 'a', minus: 'GND' } } }, ['ON']); assert.equal(one, '', 'one resistor for both limits both');
+  const turns = power({ r1: { part: 'r220', legs: { 1: 'ON', 2: 'a' } }, l1: { part: 'ledr', legs: { plus: 'a', minus: 'GND' } }, r2: { part: 'r220', legs: { 1: '5V', 2: 'b' } }, l2: { part: 'ledr', legs: { plus: 'b', minus: 'ON' } } }, ['ON']); assert.equal(turns, '', 'one is on when the pin is high, and the other when it is low');
+  assert.equal(power({ b: { part: 'buzz', legs: { plus: 'ON', minus: 'GND' } }, r: { part: 'r220', legs: { 1: 'ON', 2: 'a' } }, l: { part: 'ledr', legs: { plus: 'a', minus: 'GND' } } }, ['ON']), 'The buzzer needs more than a pin can give', 'one sentence is enough');
+});
+
 test('a layout stays only if it is still right', () => {
-  const kept = (change, d = night) => { const c = structuredClone(d); change(c.plan, c); return !js(`checkOne(null, ${J(c)}, true)`).moved; }, end = (p, slot, to) => { const w = p.wires.find(w => w.slot == slot); w[w.a[1] == '.' ? 'a' : 'b'] = to; };
+  const kept = (change, d = night) => { const c = structuredClone(d); change(c.plan, c); return !js(`checkOne(${J(c)}, true)`).moved; }, end = (p, slot, to) => { const w = p.wires.find(w => w.slot == slot); w[w.a[1] == '.' ? 'a' : 'b'] = to; };
   assert.ok(kept(() => {}));
   assert.ok(!kept(p => p.wires.pop())); assert.ok(!kept(p => { p.place.btn.x = 40; })); assert.ok(!kept(p => { delete p.place.btn; })); assert.ok(!kept(p => { p.wires[0].net = 'GONE'; }));
   const free = js(`['U.4', 'U.7', 'U.8'].find(k => !PLAN.night.plan.wires.some(w => w.a == k || w.b == k))`), slot = night.plan.wires.find(w => w.net == 'LIGHT').slot;
@@ -132,12 +155,12 @@ test('a layout stays only if it is still right', () => {
 
 test('a Stop, two equal titles and a missing layout are refused', async () => {
   const m = await page([{ id: 'r50', rev: 1, owned: 1, name: 'Resistor, 50 Ω', type: 'Small parts', fit: { ohm: 50 } }]), weak = structuredClone(night); weak.with.r220.part = 'r50';
-  assert.match(say(m(`checkOne(null, ${J(weak)}, false)`).wrong), /Stop\. Too much goes through the LED/);
+  assert.match(say(m(`checkOne(${J(weak)}, false)`).wrong), /Stop\. Too much goes through the LED/);
   const same = structuredClone(night); same.stages[0].try[1].t = same.stages[0].try[0].t;
-  assert.match(say(js(`checkOne(null, ${J(same)}, false)`).wrong), /two steps have the same title: cover-the-sensor/);
+  assert.match(say(js(`checkOne(${J(same)}, false)`).wrong), /two steps have the same title: cover-the-sensor/);
   const full = structuredClone(night); delete full.plan;
   const none = await page([], { 'node/planner.js': `export const planner = () => ({ search: () => ({ judge: { score: 9, bad: [['joins', 'x', 'A', 'B']] } }) });` });
-  assert.match(say(none(`checkOne(null, ${J(full)}, false)`).wrong), /found no layout\. A and B touch\./);
+  assert.match(say(none(`checkOne(${J(full)}, false)`).wrong), /found no layout\. A and B touch\./);
 });
 
 test('a module that drives a wire itself keeps the pin steady', async () => {

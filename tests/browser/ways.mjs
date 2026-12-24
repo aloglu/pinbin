@@ -206,7 +206,7 @@ export const wander = (size, seed) => async t => {
 
 // ---- Addresses, a new load of the page, and the ring of the keyboard
 export const arriving = size => async t => {
-  const url = await server(t, 'projects', 'draft'), p = await open(url, { desktop: 'desktop', phone: 'mobile-portrait' }[size], true), phone = size != 'desktop', path = () => p.evaluate(`return location.pathname + location.hash`);
+  const url = await server(t, 'projects', 'draft'), p = await open(url, { desktop: 'desktop', phone: 'mobile-portrait' }[size], 'painted'), phone = size != 'desktop', path = () => p.evaluate(`return location.pathname + location.hash`);
   t.after(async () => { await saveCoverage(p); await p.close(); });
 
   await t.test('each page has an address with its name, and links from before still work', async () => {

@@ -11,7 +11,7 @@ import { ROOM, air, pinNow } from './details.js';
 
 const stripeNames = xs => { const big = !small(); return spread(xs, FIND.v.map((c, i) => bandSay(FIND.v, i).length * (big ? 11.5 : 9.5) + (big ? 14 : 9)), 2, view.clientWidth - 2 - room()); };// The picture of a part: a 3D model, a flat drawing of each side, or a photo. All of them keep the chosen pin.
 // The moves of the picture are here too, for parts and for projects. The picture of a project itself is in project-view.js.
-export const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', dome: '#f4f5f4', blk: '#2b2e31' };
+export const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c4043', blk: '#2b2e31' };
 
 export const view = $('#view'), SIDES = ['top', 'bottom', 'front', 'back', 'left', 'right'];
 export const VIEW = { mode: '3d', face: 'top', turned: false, x: 0, y: 0, k: 1, moved: false }; // x, y and k: where the flat picture is, and how big

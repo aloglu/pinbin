@@ -12,7 +12,7 @@ function server(build = []) {
   s.fetch = async (url, o) => {
     if (s.off) throw new Error('No connection');
     if (s.out) return s.out;
-    if (!o.body) return url.endsWith('=' + s.version) ? { ok: false, status: 204 } : { ok: true, status: 200, json: async () => now() };
+    if (!o?.body) return url.endsWith('=' + s.version) ? { ok: false, status: 204 } : { ok: true, status: 200, json: async () => now() };
     const body = JSON.parse(o.body), no = (status, detail) => ({ ok: false, status, json: async () => ({ detail }) });
     if (s.refuse) return no(422, s.refuse);
     for (const a of body.actions) {
@@ -217,4 +217,10 @@ test('steps and wires are made once, and again when something changes', async ()
   assert.deepEqual([d.js('PLAN.night.wires() == W0'), d.js('PLAN.night.wires().find(w => w.id == ID).c == COLOURS.Purple'), same()], [false, true, true]);
   d.js("globalThis.K0 = PLAN.kadran.steps(); ST.v.kadran = PLAN.kadran.variants[1].id"); assert.equal(d.js('PLAN.kadran.steps() == K0'), false);
   assert.throws(() => d.js('PLAN.night.steps().push(1)'), /extensible|read only|frozen/); // Everybody gets the same list, so nobody may change it
+});
+
+test('the marks of a project with a long id arrive too', async () => {
+  const long = 'a-very-long-id-' + 'x'.repeat(49), s = server(); s.project = [{ ...project.find(p => p.id == 'night'), id: long }];
+  const d = await device(s); await d.js(`setDone(PLAN['${long}'], flatSteps(PLAN['${long}'])[0], true)`);
+  assert.equal(long.length, 64); assert.equal(s.build.length, 1); assert.match(s.build[0].id, /^[a-z0-9][a-z0-9-]{1,63}$/); assert.equal(s.build[0].project, long);
 });

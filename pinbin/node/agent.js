@@ -6,6 +6,7 @@ import { LCD } from '../static/js/engine/parts/boards.js';
 import { FIT, KNOWS, fitOf, takeFits } from '../static/js/engine/fit.js';
 import { needOf, withHello } from '../static/js/engine/project.js';
 import { isBoard } from '../static/js/engine/solder-fit.js';
+import { take } from '../static/js/records.js';
 import { NOW, buildOf, drafts, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
 import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
@@ -121,7 +122,7 @@ function eachVariant(pr, f) { // Everything of a project, once for each variant
   return out;
 }
 
-export function checkOne(before, d, stay) {
+export function checkOne(d, stay) {
   const solder = isBoard(d.board), fits = Object.values(P).filter(p => p.fit && Object.values(d.with).some(o => o.part == p.id)).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : solder ? wrongSolder(d) : wrongData(d);
   if (wrong.length) return { wrong };
   try {
@@ -130,14 +131,18 @@ export function checkOne(before, d, stay) {
     const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
     if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
     if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(' Do not build this. Tell your agent.', '')}`)) };
-    let old = []; try { const q = before && planOf(before, before.plan); old = q ? titles(eachVariant(q, () => stepsOf(q).map(s => slug(s.t))).flat()) : []; } catch { /* The old one had no steps */ }
-    return { steps: titles(all.flatMap(v => v.steps)), old, check: titles(checks.filter(c => c[0] == 'check').map(c => c[1])), ...L.kept ? {} : { plan: L.plan } };
+    return { steps: titles(all.flatMap(v => v.steps)), check: titles(checks.filter(c => c[0] == 'check').map(c => c[1])), ...L.kept ? {} : { plan: L.plan } };
   } catch (e) { return { wrong: [`${d.name}: ${e.message}`] }; }
 }
+function titlesOf(d) { // The steps of a project as it is now, with the parts of now
+  try { const pr = d && planOf(d, d.plan); return pr ? [...new Set(eachVariant(pr, () => stepsOf(pr).map(s => slug(s.t))).flat())] : []; } catch { return []; } // It has no steps
+}
 export function checkAll(before, after, ids, fits, stay) {
-  takeFits();
+  const from = (w, id) => w.project.find(p => p.id == id), use = w => { take({ version: 1, buy: [], build: [], part: w.part, project: [] }); takeFits(); };
+  use(before); const old = ids.map(id => titlesOf(from(before, id))); // First, because a part gives its name and its words to the steps
+  use(after);
   const wrong = fits.flatMap(id => wrongFit(id, P[id].fit));
-  return { wrong, projects: Object.fromEntries(ids.map(id => [id, wrong.length ? { wrong } : checkOne(before.project.find(p => p.id == id), after.project.find(p => p.id == id), stay.includes(id))])) };
+  return { wrong, projects: Object.fromEntries(ids.map((id, i) => [id, wrong.length ? { wrong } : { ...checkOne(from(after, id), stay.includes(id)), old: old[i] }])) };
 }
 
 // ---- Everything that the page says about a project, as plain text

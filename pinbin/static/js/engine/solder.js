@@ -22,7 +22,7 @@ export function solderCheck(need) {
   }
   return { XY, half, parted, judge };
 }
-export function traced(W, nets) { // Follows the wires from point to point, and compares the result with the connections that the project asks for
+function traced(W, nets) { // Follows the wires from point to point, and compares the result with the connections that the project asks for
   const up = {}, f = k => up[k] === undefined ? k : up[k] = f(up[k]), bad = [], home = {}, all = new Set(Object.values(nets).flat()); for (const w of W) { const [a, b] = [f(w.a), f(w.b)]; if (a != b) up[a] = b; else bad.push(['too many wires', w.b, w.a + '-' + w.b]); for (const k of [w.a, w.b]) if (!all.has(k)) bad.push(['not in the plan', k, w.a + '-' + w.b]); }
   for (const n in nets) { const r = [...new Set(nets[n].map(f))]; if (r.length > 1) bad.push(['not joined', nets[n].find(k => f(k) != r[0]), n]); for (const g of r) { if (home[g] && home[g] != n) bad.push(['joined by mistake', n, home[g]]); home[g] ||= n; } } return bad;
 }

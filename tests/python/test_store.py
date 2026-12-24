@@ -450,3 +450,39 @@ def test_the_model_tells_two_parts_with_one_name_apart(s):
     make(s, id="lamp", name="Lamp")
     with pytest.raises(Invalid):
         make(s, id="lamp-2", name="Lamp")
+
+
+def test_an_edit_and_an_undo_never_lead_to_a_part_that_is_gone(s):
+    do(s, LAMP, {**LAMP, "id": "lamp2", "data": {**LAMP["data"], "name": "Blue LED"}})
+    do(s, {"do": "create", "kind": "buy", "id": "b", "data": {"part": "lamp", "want": 1, "state": "buy"}})
+    with pytest.raises(Missing, match="nothing"):
+        do(s, edit("b", 1, part="nothing"))
+    n = do(s, edit("b", 1, part="lamp2"))
+    do(s, {"do": "remove", "id": "lamp", "rev": 1})
+    with pytest.raises((Conflict, Missing), match="lamp"):
+        do(s, undo(n))
+    assert s.all()["buy"][0]["part"] == "lamp2"
+
+
+def test_a_new_name_cannot_belong_to_another_part(s):
+    do(s, LAMP, {**LAMP, "id": "lamp2", "data": {**LAMP["data"], "name": "Blue LED"}})
+    with pytest.raises(Invalid, match="same name"):
+        do(s, edit("lamp2", 1, name="Red LED"))
+    do(s, edit("lamp2", 1, name="Red LED", model="X1"))  # The model tells them apart
+    with pytest.raises(Invalid, match="same name"):
+        do(s, edit("lamp2", 2, model=""))
+    do(s, edit("lamp2", 2, note="Its own name is no problem"))
+
+
+def test_the_largest_counts(s):
+    do(s, LAMP, {"do": "add", "id": "lamp", "more": 99999}, {"do": "add", "id": "lamp", "more": -99999})
+    do(s, {"do": "count", "id": "lamp", "was": 0, "now": 99999})
+    assert part(s)["owned"] == 99999
+    for a in ({"do": "add", "id": "lamp", "more": 100000}, {"do": "add", "id": "lamp", "more": -100000}, {"do": "count", "id": "lamp", "was": 99999, "now": 100000}):
+        with pytest.raises(Invalid):
+            do(s, a)
+
+
+def test_the_history_of_one_record_leaves_the_others_out(s):
+    do(s, LAMP, {**LAMP, "id": "lamp2", "data": {**LAMP["data"], "name": "Blue LED"}})
+    assert [d["id"] for d in s.history("lamp2")[0]["did"]] == ["lamp2"] and len(s.history()[0]["did"]) == 2

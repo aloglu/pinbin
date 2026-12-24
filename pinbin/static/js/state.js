@@ -30,5 +30,6 @@ export const ST = {
   served: null, // The version of Pinbin that answers now
 };
 export const DRAFT = {}; // Text that is typed but not saved yet
+export const FROM = {}; // What the field said when the person started to type, so that a change from another device in the meantime is never lost
 export const SENT = {}; // Counts that are on their way to the server. Until it answers, the record still has the old number
 export const HIST = { id: '', version: -1, rows: null, failed: false };

@@ -119,8 +119,8 @@ def test_look_and_read(web):
               "aht | Air sensor | Sensors | 0 | details not checked", "night | Night light | not started", "kadran |"):
         assert x in everything, x
     red = good(web, "look", find="red led")
-    assert "ledr" in red and "ledy" not in red.split("SHOPPING")[0] and "PROJECTS" not in red
-    assert "SHOPPING" not in good(web, "look", kind="project") and "Nothing in the workshop" in good(web, "look", find="submarine")
+    assert "ledr" in red and "ledy" not in red.split("TO BUY")[0] and "PROJECTS" not in red
+    assert "TO BUY" not in good(web, "look", kind="project") and "Nothing in the workshop" in good(web, "look", find="submarine")
     text = good(web, "read", ids=["ledy", "buy-1", "night", "kadran"])
     assert '"rev": 1' in text and "Used in: Night light (night)" in text and "1. [ ] Unplug everything (unplug-everything)" in text and "## Pins that Pinbin chose" in text and "# Kadran (kadran)" in text
     assert '"plan"' not in text and "void setup()" in text
@@ -369,3 +369,117 @@ def test_what_cannot_be_a_draft(web):
             assert "Pinbin writes drafts itself" in change(web, a, **more)[0]
     assert "keep needs" in change(web, {"do": "keep", "id": "draft-9"})[0]
     assert web.get("/api/workshop").json()["draft"] == []
+
+
+def night_on_the_desk(web, state="building"):
+    web.app.state.store.apply(f"desk-ref-{next(REF)}", "owner", "Started", [{"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": state, "done": ["unplug-everything"]}}])
+
+
+def test_the_person_starts_to_build_while_pinbin_plans(web, monkeypatch):
+    """A search takes many seconds. A step that the person marks in this time must count: the new layout would not match the desk."""
+    work, before = web.app.state.work, now(web, "project", "night")
+    real, asked = work.engine.ask, []
+
+    def ask(job):
+        asked.append(job["stay"])
+        said = real(job)
+        if len(asked) == 1:  # The planner found another layout, and at this moment the person marks a step
+            said["projects"]["night"]["plan"] = {**before["plan"], "score": 1}
+            night_on_the_desk(web)
+        return said
+    monkeypatch.setattr(work.engine, "ask", ask)
+    text, bad = change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A small light."}})
+    after = now(web, "project", "night")
+    assert not bad and "The layout stays" in text and asked == [[], ["night"]]
+    assert after["plan"] == before["plan"] and after["goal"] == "A small light."
+
+
+def test_an_undo_never_moves_what_is_on_the_desk(web):
+    store, night = web.app.state.store, now(web, "project", "night")
+    n = store.apply("other-layout", "agent", "Test", [{"do": "edit", "id": "night", "rev": 1, "set": {"plan": {**night["plan"], "score": 1}}}])["change"]
+    night_on_the_desk(web)
+    text, bad = change(web, {"do": "undo", "change": n})
+    assert bad and "needs another layout" in text and now(web, "project", "night")["plan"]["score"] == 1
+
+
+def test_a_part_never_changes_the_title_of_a_done_step(web):
+    """The title of a step can come from a part record. Then a change of the part would lose the mark."""
+    part = {"do": "create", "kind": "part", "id": "sensor2", "data": {"name": "Light sensor, big", "type": "Sensors", "fit": {"like": "ldr", "test": {
+        "t": "Test the big sensor", "legs": ["1", "2"], "b": "Touch both wires with the meter.", "res": [["Keeps beeping", "ok", "It works."]]}}}}
+    data = copy.deepcopy(NIGHT)
+    next(o for o in data["with"].values() if o["part"] == "ldr")["part"] = "sensor2"
+    text, bad = change(web, part, {"do": "edit", "id": "night", "rev": 1, "set": {"with": data["with"]}})
+    assert not bad and "The layout stays" in text, text
+    assert "test-the-big-sensor" in good(web, "read", ids=["night"])
+    web.app.state.store.apply("desk-ref-title", "owner", "Started", [{"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": "building", "done": ["test-the-big-sensor"]}}])
+    fit = copy.deepcopy(part["data"]["fit"])
+    fit["test"]["t"] = "Look at the sensor"
+    text, bad = change(web, {"do": "edit", "id": "sensor2", "rev": 1, "set": {"fit": fit}})
+    assert bad and "test-the-big-sensor" in text
+
+
+def test_a_part_and_its_legs_in_two_actions(web):
+    """The checks of a new part cannot be passed by with a second action."""
+    text, bad = change(web, {"do": "create", "kind": "part", "id": "odd", "data": {"name": "Odd", "type": "Sensors"}}, {"do": "edit", "id": "odd", "rev": 1, "set": {"fit": {"legs": []}}})
+    assert bad and "legs must be a list" in text
+
+
+def test_the_answer_to_a_draft_got_lost(web, monkeypatch):
+    """The agent sends it again. In the meantime, the person deleted the draft."""
+    edit = {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A light."}}
+    assert not change(web, edit, ref="draft-lost-1", draft=True)[1]
+    d = web.get("/api/workshop").json()["draft"][0]
+    assert not change(web, {"do": "remove", "id": d["id"], "rev": 1})[1]
+    text, bad = change(web, edit, ref="draft-lost-1", draft=True)
+    assert not bad and "saved before" in text and "made a mistake" not in text
+
+
+def test_a_project_that_is_taken_apart_is_not_on_the_desk(web):
+    store, night = web.app.state.store, now(web, "project", "night")
+    n = store.apply("other-layout", "agent", "Test", [{"do": "edit", "id": "night", "rev": 1, "set": {"plan": {**night["plan"], "score": 1}}}])["change"]
+    night_on_the_desk(web, "apart")
+    text, bad = change(web, {"do": "undo", "change": n})
+    assert not bad and now(web, "project", "night")["plan"] == night["plan"], text
+
+
+def test_only_the_build_of_the_same_project_counts(web):
+    part = {"do": "create", "kind": "part", "id": "sensor2", "data": {"name": "Light sensor, big", "type": "Sensors", "fit": {"like": "ldr", "test": {
+        "t": "Test the big sensor", "legs": ["1", "2"], "b": "Touch both wires with the meter.", "res": [["Keeps beeping", "ok", "It works."]]}}}}
+    data = copy.deepcopy(NIGHT)
+    next(o for o in data["with"].values() if o["part"] == "ldr")["part"] = "sensor2"
+    assert not change(web, part, {"do": "edit", "id": "night", "rev": 1, "set": {"with": data["with"]}})[1]
+
+    def title(rev, t):
+        fit = copy.deepcopy(part["data"]["fit"])
+        fit["test"]["t"] = t
+        return change(web, {"do": "edit", "id": "sensor2", "rev": rev, "set": {"fit": fit}})
+
+    def build(id, project, step):
+        web.app.state.store.apply(f"desk-{id}", "owner", "Started", [{"do": "create", "kind": "build", "id": id, "data": {"project": project, "state": "building", "done": [step]}}])
+    build("build-timer-1", "timer", "test-the-big-sensor")
+    assert not title(1, "Look at the sensor")[1]  # The timer has nothing to do with it
+    build("build-night-1", "night", "look-at-the-sensor")
+    text, bad = title(2, "Test it")
+    assert bad and "look-at-the-sensor" in text  # Also when the build of another project stands before it
+
+
+def test_a_draft_whose_layout_is_no_longer_right_cannot_be_kept(web, monkeypatch):
+    assert not change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A light."}}, draft=True)[1]
+    d, work = web.get("/api/workshop").json()["draft"][0], web.app.state.work
+    real = work.engine.ask
+
+    def ask(job):
+        said = real(job)
+        said["projects"]["night"]["plan"] = {**d["show"]["plan"], "score": 1}  # The planner had to look for another one
+        return said
+    monkeypatch.setattr(work.engine, "ask", ask)
+    text, bad = change(web, {"do": "keep", "id": d["id"], "rev": 1})
+    assert bad and "new draft" in text and now(web, "project", "night")["rev"] == 1
+
+
+def test_a_repeated_draft_gives_its_own_link_and_not_the_newest_one(web):
+    def goal(project, ref):
+        return change(web, {"do": "edit", "id": project, "rev": 1, "set": {"goal": "A test."}}, ref=ref, draft=True)
+    first, second = goal("night", "draft-one-1")[0], goal("timer", "draft-two-1")[0]
+    again, bad = goal("night", "draft-one-1")
+    assert not bad and again.splitlines()[0] == first.splitlines()[0] != second.splitlines()[0]

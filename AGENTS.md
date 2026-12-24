@@ -4,7 +4,7 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. Next: the owner's other improvements when they come, then read-only sharing. The owner left the order to the agent, and sharing does not need passkeys. Show the idea first and wait for a yes.
+**Now (24 December 2026):** Pinbin is live up to commit `05438a5`, as the image `pinbin:app`. The [audit of the code](docs/DESIGN.md#code-audit) is on `main`, tested, but not live and not pushed: ask the owner first. Live are also the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. Next: the owner's other improvements when they come, then read-only sharing. The owner left the order to the agent, and sharing does not need passkeys. The owner has seen [the idea](docs/DESIGN.md#sharing-idea) and has not answered yet. Do not build it before a yes.
 
 **State**
 

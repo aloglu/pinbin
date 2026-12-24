@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { auditPage } from './audit.mjs';
 import { saveCoverage } from './cdp.mjs';
-import { open, PAGE_READY, quiet, server, wait } from './open.mjs';
+import { NO_PAINT_FOR, open, quiet, server, wait } from './open.mjs';
 
 const J = JSON.stringify;
 const PROFILE = { desktop: 'desktop', phone: 'mobile-portrait', sideways: 'mobile-landscape' };
@@ -520,7 +520,7 @@ export const drafts = size => async t => {
 
 // The model must stay light, also on a phone. These numbers are counted, not timed, so a slow computer gives the same answer.
 export const light = size => async t => {
-  const p = await open(await server(t, 'projects'), PROFILE[size], true);
+  const p = await open(await server(t, 'projects'), PROFILE[size], 'painted');
   t.after(async () => { await saveCoverage(p); await p.close(); });
   const there = () => p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
   const pieces = `(() => { let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; }); return n; })()`;
@@ -547,7 +547,7 @@ export const light = size => async t => {
 
   await t.test('a tap, another colour and the flat sides still work', async () => {
     const wire = await p.evaluate(`pick('wire', 3); M3.render(); return PLAN.timer.wires()[3].id`), it = `M3.cur.it.find(o => o.userData.id == ${J(wire)})`;
-    const seen = await p.evaluate(`const v = document.querySelector('#view'), l = new Set(); for (let x = 5; x < v.clientWidth - 70; x += 9) for (let y = 5; y < v.clientHeight; y += 9) l.add(M3.at(x, y)?.id); return [...l]`); assert.ok(seen.includes(wire), seen.join());
+    const seen = await p.evaluate(`const v = document.querySelector('#view'), l = new Set(), g = v.clientWidth < 500 ? 5 : 9; for (let x = 5; x < v.clientWidth - 70; x += g) for (let y = 5; y < v.clientHeight; y += g) l.add(M3.at(x, y)?.id); return [...l]`); assert.ok(seen.includes(wire), seen.join());
     await p.evaluate(`document.querySelector('[data-pal]').click(); document.querySelector('[data-c=Purple]').click(); return 1`); await wait(300);
     assert.equal(await p.evaluate(`let n = 0; ${it}.traverseVisible(a => { if (a.material == ${it}.userData.paint(COLOURS.Purple)) n++; }); return n`), 1); assert.equal(await p.evaluate(`return PLAN.timer.wires()[3].c == COLOURS.Purple`), true);
     await p.evaluate(`setMode('flat'); setSide('front'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) > 250); assert.equal(await p.evaluate(`return M3.cur.it.every(o => o.userData.packs.every(a => !a.visible))`), true);
@@ -558,7 +558,7 @@ export const light = size => async t => {
 
 // Every model of a family, next to its flat drawing: the same size from above, inside the picture, and quick to draw
 export const family = size => async t => {
-  const p = await open(await server(t), PROFILE[size], true);
+  const p = await open(await server(t), PROFILE[size], size == 'desktop' ? 'painted' : true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
   await p.go('part-finder'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
 
@@ -583,7 +583,7 @@ export const family = size => async t => {
 
 const DESK = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10']; // From pico2.js and desk.js
 export const exact = size => async t => { // The parts that are copied from photos
-  const p = await open(await server(t, 'projects'), PROFILE[size], true);
+  const p = await open(await server(t, 'projects'), PROFILE[size], size == 'desktop' ? 'painted' : true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
   await p.go('part-xiao'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
   const ray = (from, to) => `new THREE.Raycaster(new THREE.Vector3(${from}), new THREE.Vector3(${to}).normalize())`, hits = (id, l) => p.evaluate(`const m = M3.make('${id}').g; m.updateMatrixWorld(true); return [${l}].map(r => { const h = r.intersectObject(m, true)[0]; return h ? [h.point.x, h.point.y, h.point.z].map(v => +v.toFixed(2)) : null; })`);
@@ -727,7 +727,7 @@ export const benchPages = size => async t => {
     await p.go('settings'); const file = new Uint8Array(await (await fetch(p.url + await p.evaluate(`return document.querySelector('a[download]').getAttribute('href')`))).arrayBuffer());
     const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-file-')); t.after(() => rmSync(dir, { recursive: true })); const good = path.join(dir, 'good.zip'), bad = path.join(dir, 'bad.zip'); writeFileSync(good, file); writeFileSync(bad, 'no backup');
     const was = (await p.now())('ledr').owned; await p.other({ do: 'add', id: 'ledr', more: 5 }); await p.send('Page.setInterceptFileChooserDialog', { enabled: true });
-    const choose = async f => { const asked = new Promise(r => p.on('Page.fileChooserOpened', r)); await p.tap('[data-restore]'); await p.send('DOM.setFileInputFiles', { files: [f], backendNodeId: (await asked).backendNodeId }); };
+    const choose = async f => { const asked = new Promise(r => p.on('Page.fileChooserOpened', r)); await p.tap('[data-restore]'); const { backendNodeId } = await asked; await p.send('HeapProfiler.collectGarbage'); await p.send('DOM.setFileInputFiles', { files: [f], backendNodeId }); }; // To choose a file takes a while, and the browser cleans its memory in the meantime
     await choose(bad); await p.toast(/Not restored\. This is not a backup of Pinbin/);
     await choose(good); await p.is(`document.querySelector('#ask').open`); assert.match(await p.text('#ask p'), /^The file is from \d+ \w+ \d{4}, with 78 parts, 3 projects and 1 photo\. It takes the place of everything/);
     await p.tap('#ask button', 'Cancel'); await wait(200); assert.equal((await p.now())('ledr').owned, was + 5);
@@ -746,12 +746,12 @@ export const benchPages = size => async t => {
 
   await t.test('signed out: the message has a button, and the page comes back', async () => {
     await p.go('part-ledr'); // Like Cloudflare Access: every request goes to another website
-    p.on('Fetch.requestPaused', e => p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 302, responseHeaders: [{ name: 'Location', value: 'https://sign-in.invalid/' }] }).catch(() => {}));
-    await p.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
+    p.on('Fetch.requestPaused', e => e.request.url.includes('/api/') && p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 302, responseHeaders: [{ name: 'Location', value: 'https://sign-in.invalid/' }] }).catch(() => {}));
+    await p.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }, NO_PAINT_FOR] });
     await p.evaluate(`refresh()`); await p.toast(/You are signed out/);
    
     await p.evaluate(`change('Counted', () => [{ do: 'add', id: 'ledr', more: 1 }], 'x')`); await p.toast(/Not saved\. You are signed out/);
-    await p.send('Fetch.disable'); await p.evaluate(`window.OLD = true`); await p.tap('#toast button', 'Sign in'); await p.is(`!window.OLD && document.readyState == 'complete' && window.READY && ST.painted`);
+    await p.send('Fetch.enable', { patterns: [NO_PAINT_FOR] }); await p.evaluate(`window.OLD = true`); await p.tap('#toast button', 'Sign in'); await p.is(`!window.OLD && document.readyState == 'complete' && window.READY && ST.painted`);
   });
 
   await t.test('a part: its name, its pins, and back to the list', async () => {

@@ -56,10 +56,10 @@ function resistorFit(ohm) { // Any resistor with wire legs
 }
 for (const [id, ohm] of [['r220', 220], ['r1000', 1000], ['r10000', 10000]]) FIT[id] = resistorFit(ohm);
 // The record of a part can bring its own numbers and words, in its field fit. ohm: any resistor. like: a part that Pinbin knows, and the other fields replace its fields.
-export const KNOWS = Object.keys(FIT), fitOf = ({ like, ohm, ...own }) => ({ ...(ohm ? resistorFit(ohm) : FIT[like] || {}), ...own });
+export const KNOWS = Object.keys(FIT), hasBands = ohm => ohm >= 1 && ohm <= 1e7, fitOf = ({ like, ohm, ...own }) => ({ ...(hasBands(ohm) ? resistorFit(ohm) : FIT[like] || {}), ...own });
 // A part with its own record gets a drawing only if that drawing has the same body. Otherwise the picture would lie about its size.
 export const drawnAs = o => { const k = o.p.look, f = FIT[k] || /^led[ryg]$/.test(k) && FIT.led; return o.p.fit && f && JSON.stringify([f.body, f.legs]) == JSON.stringify([o.f.body, o.f.legs]) ? k : o.part; };
-export const takeFits = () => { for (const id in FIT) if (!KNOWS.includes(id) && !FIT[id].mark) delete FIT[id]; for (const p of Object.values(P)) if (p.fit && !KNOWS.includes(p.id) && !FIT[p.id]?.mark) { FIT[p.id] = fitOf(p.fit); if (p.fit.ohm && !p.m3) p.m3 = ['res', bandsFor(p.fit.ohm, 5)]; } };
+export const takeFits = () => { for (const id in FIT) if (!KNOWS.includes(id) && !FIT[id].mark) delete FIT[id]; for (const p of Object.values(P)) if (p.fit && !KNOWS.includes(p.id) && !FIT[p.id]?.mark) { FIT[p.id] = fitOf(p.fit); if (hasBands(p.fit.ohm) && !p.m3) p.m3 = ['res', bandsFor(p.fit.ohm, 5)]; } };
 // ---- Loose boards. Each has one letter for its contacts, and pins at fixed places. A board can move on the desk.
 Object.assign(FIT.uno = {}, {
   job: 'Arduino', me: 'the Arduino', mark: 'U', at: UNO.at, size: [UNO.w, UNO.h], pin: UNO.pin, high: [5.2, 8.5], room: [12, 0, 6, 0], slide: [-40, 0, -60, 20], // room: free space on the left, back, right and front

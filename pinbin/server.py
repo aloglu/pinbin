@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import threading
 from datetime import date
 from pathlib import Path
 from tempfile import mkdtemp
@@ -37,8 +38,10 @@ async def sent(request):
         if len(raw) > BIGGEST:
             raise Invalid("This is too big")
     try:
-        return json.loads(raw)
-    except ValueError:
+        body = json.loads(raw)
+        json.dumps(body, ensure_ascii=False).encode()  # Half of a sign, such as \ud800, is no text. Nothing could save it
+        return body
+    except (ValueError, RecursionError):
         raise Invalid("This is not JSON") from None
 
 
@@ -49,8 +52,14 @@ def address(request):
 
 def edition():
     """A name for exactly these files of the page. It changes when one of them changes."""
-    files = sorted((str(f.relative_to(STATIC)), f.stat().st_size, f.stat().st_mtime_ns) for f in STATIC.rglob("*") if f.is_file())
-    return "v-" + hashlib.sha256(json.dumps(files).encode()).hexdigest()[:12]
+    files, folders = [], [str(STATIC)]
+    for folder in folders:  # The list grows while the loop goes on. Every request asks for this name, so it must be quick
+        for f in os.scandir(folder):
+            if f.is_dir():
+                folders.append(f.path)
+            else:
+                files.append((f.path, f.stat().st_size, f.stat().st_mtime_ns))
+    return "v-" + hashlib.sha256(json.dumps(sorted(files)).encode()).hexdigest()[:12]
 
 
 class Files(StaticFiles):
@@ -77,6 +86,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     waiting = folder / "waiting"  # Backups on their way in or out. Nothing in it is older than this start
     shutil.rmtree(waiting, ignore_errors=True)
     waiting.mkdir()
+    ready, alone = {}, threading.Lock()  # The one backup that waits for a yes, by its id. Two requests never touch it, or the photos, at the same time
     store = Store(folder / "pinbin.db")
     store.backup(folder / "backups")
 
@@ -144,7 +154,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
         return Response(status_code=204, headers=head) if since == store.version() else JSONResponse(store.all(), headers=head)
 
     @app.get("/api/history")
-    def history(record: str | None = None, before: int | None = None, limit: int = Query(50, ge=1, le=200)):
+    def history(record: str | None = None, before: int | None = Query(None, le=1 << 60), limit: int = Query(50, ge=1, le=200)):
         return store.history(record, limit, before)
 
     @app.post("/api/changes")
@@ -163,8 +173,16 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     @app.get("/api/backup")
     def download():
         file = waiting / f"{uuid4().hex}.zip"
-        backup.save(store, photos, file)
+        with alone:
+            backup.save(store, photos, file)
         return FileResponse(file, filename=f"pinbin-{date.today()}.zip", headers={"Cache-Control": "no-store"}, background=BackgroundTask(file.unlink))
+
+    def waits(new):  # Only the newest one
+        with alone:
+            for old in ready.values():
+                shutil.rmtree(old, ignore_errors=True)
+            ready.clear()
+            ready[new.name] = new
 
     @app.post("/api/restore")
     async def look(request: Request):
@@ -182,18 +200,19 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
         except BaseException:
             shutil.rmtree(to)
             raise
-        for old in waiting.iterdir():  # Only the newest one waits for an answer
-            if old.is_dir() and old != to:
-                shutil.rmtree(old, ignore_errors=True)
+        await run_in_threadpool(waits, to)
         return {"id": to.name, **found}
 
     @app.post("/api/restore/{id}")
     def restore(id: str):
-        new = next((d for d in waiting.iterdir() if d.is_dir() and d.name == id), None)
-        if not new:
-            raise Missing("Pinbin does not have this file any more. Choose it again.")
-        backup.restore(store, photos, new, folder / "backups")
-        shutil.rmtree(new)
+        with alone:
+            new = ready.pop(id, None)
+            if not new:
+                raise Missing("Pinbin does not have this file any more. Choose it again.")
+            try:
+                backup.restore(store, photos, new, folder / "backups")
+            finally:
+                shutil.rmtree(new, ignore_errors=True)
         return store.all()
 
     @app.post("/mcp")
