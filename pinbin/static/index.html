@@ -5,7 +5,12 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Pinbin</title>
+    <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="/static/icon.svg" />
+    <!-- Pinbin on the home screen of a phone. The browser asks for the manifest without the sign-in, unless crossorigin says otherwise -->
+    <link rel="manifest" href="/static/app.webmanifest" crossorigin="use-credentials" />
+    <!-- Safari never sends the sign-in with this icon, so it is inside the page. It is icons/icon-180.png -->
+    <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0BAMAAADP4xsBAAAAMFBMVEX////+/v/9/v77/P7h6/ievOg+edASW8YNV8ULVsQLVcQKVcQJVcQDUMIATMEAScAiMXuoAAABh0lEQVR42u3aPUoDQRjG8Q1L+uAN3GC/RLyBBwgKllqZSnsLtTWSwlbYxAt4gYxaK0HrSJpYiVgkVoJN/MjOJLsTkIwZBrPh/5QP7I+3G2be9a6dxYOGhoaGhoaGhobOIn1ejRPprZDtqQ0tuv04Hb1uyLYXWdD1isyehohbVbcs6LOyF2enlm6b77LNf9jQG6XgJ6VJujhsiytWdDkcjhdO0v6w9fPQ0NDQ0P9KV8c5VvT2QTWVk2dFvySdGX3TH+dpNHW3n0pvNPUg6e5N6Ku7ShJFb1W07Co6VR1eGtCi7c2Q/ciIDpIU5IdLgZZl2eZSlSHtcGpo6AWmA6PM2dT+ulHCv9M5/yiafoETj2FhFrr+MDWtGWmHU0NDQ0NDQ0NDQ0NDQ0Nn/XLn8CLNowU09GLTWXzQd7g8cbjycbmoYikIDQ0NnT16czXOJC3bNbupnf1011CHqn5ei7aqOxa0ePuK86rXF7L9jCzo0Qlc09vm72etOW0TaGhoaGhoaGho6PmkvwGc5MOXmlwHtQAAAABJRU5ErkJggg==" />
     <link rel="preload" href="/static/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/static/css/app.css" />
     <script src="/static/js/theme.js"></script>

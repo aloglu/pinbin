@@ -11,7 +11,8 @@ function server(build = []) {
   const now = () => ({ version: s.version, part: s.part, buy, project: s.project, draft: s.draft || [], build: structuredClone(s.build) });
   s.fetch = async (url, o) => {
     if (s.off) throw new Error('No connection');
-    if (!o) return url.endsWith('=' + s.version) ? { ok: false, status: 204 } : { ok: true, status: 200, json: async () => now() };
+    if (s.out) return s.out;
+    if (!o.body) return url.endsWith('=' + s.version) ? { ok: false, status: 204 } : { ok: true, status: 200, json: async () => now() };
     const body = JSON.parse(o.body), no = (status, detail) => ({ ok: false, status, json: async () => ({ detail }) });
     if (s.refuse) return no(422, s.refuse);
     for (const a of body.actions) {
@@ -86,6 +87,18 @@ test('without a connection the marks stay on the device, also after a new start'
   assert.match(again.state('night'), /^Step 3/);
   s.off = false; await again.news();
   assert.equal(s.build[0].done.length, 2); assert.equal(again.kept['pinbin-want'], '{}');
+});
+
+test('signed out: the marks stay on the device, and the message has a button', async () => {
+  for (const out of [{ type: 'opaqueredirect', status: 0 }, { status: 401, json: async () => ({ detail: 'Sign in.' }) }]) {
+    const s = server(), d = await device(s);
+    s.out = out;
+    await d.done('night', 0); await d.done('night', 1);
+    assert.match(d.state('night'), /^Step 3/);
+    assert.equal(d.said().length, 1); assert.match(d.said()[0], /signed out/);
+    s.out = null; await (await device(s, d.kept)).news();
+    assert.equal(s.build[0].done.length, 2);
+  }
 });
 
 test('a refused mark goes away, and the page says why', async () => {

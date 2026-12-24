@@ -84,6 +84,14 @@ export const use = size => async t => {
     assert.equal(await p.evaluate(`const i = document.querySelector('#photo'); showPart({ id: 'x', name: 'x', photo: 'not-here-yet.jpg' }, true); return i.complete && i.naturalWidth`) || 0, 0);
   });
 
+  await t.test('the words about a model that is on its way never lie over a photo or a flat drawing', async () => {
+    const words = () => p.evaluate(`return document.querySelector('#wait').checkVisibility()`), coming = h => p.evaluate(`window.WAS ??= ST.models; ST.models = 'coming'; setMode('3d'); goTo('${h}'); paint(); return 1`);
+    await p.go('part-uno');
+    await coming('part-uno'); assert.equal(await words(), true); await p.evaluate(`setMode('flat'); return 1`); assert.equal(await words(), false);
+    await coming('part-uno'); assert.equal(await words(), true); await p.evaluate(`goTo('part-charger'); paint(); return 1`); await p.is(`!document.querySelector('#photo').hidden`); assert.equal(await words(), false);
+    await p.evaluate(`ST.models = WAS; setMode('3d'); return 1`);
+  });
+
   await t.test('move a part and write a note', async () => {
     await p.go('part-uno');
     await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/); await saved('uno', 'place', 'Drawer 9');
@@ -333,6 +341,12 @@ export const projectPages = size => async t => {
   const { p } = await projectPage(t, size);
 
   await p.go('');
+  await t.test('the words about a model that is on its way never lie over the flat drawing', async () => {
+    await p.go('project-night'); const words = () => p.evaluate(`return document.querySelector('#wait').checkVisibility()`), was = await p.evaluate(`return ST.models`);
+    await p.evaluate(`ST.models = 'coming'; setMode('3d'); return 1`); assert.equal(await words(), true); await p.evaluate(`setMode('flat'); return 1`); assert.equal(await words(), false);
+    await p.evaluate(`ST.models = '${was}'; setMode('3d'); return 1`);
+  });
+
   await t.test('every row of every tab explains itself', async () => {
     for (const id of ['night', 'timer', 'kadran']) {
       await p.evaluate(`goTo('project-${id}'); return 1`); await p.is(`ST.painted == 'project-${id}'`);
@@ -718,6 +732,26 @@ export const benchPages = size => async t => {
     await choose(good); await p.is(`document.querySelector('#ask').open`); assert.match(await p.text('#ask p'), /^The file is from \d+ \w+ \d{4}, with 78 parts, 3 projects and 1 photo\. It takes the place of everything/);
     await p.tap('#ask button', 'Cancel'); await wait(200); assert.equal((await p.now())('ledr').owned, was + 5);
     await choose(good); await p.is(`document.querySelector('#ask').open`); await p.tap('#ask button', 'Restore'); await p.toast(/Restored from the file/); assert.equal((await p.now())('ledr').owned, was); assert.equal(await p.evaluate('return P.ledr.own'), was);
+  });
+
+  await t.test('on the home screen of a phone: the bar has the colour of Pinbin, and the backup goes to the share sheet', async () => {
+    const got = await p.send('Page.getAppManifest'); assert.deepEqual(got.errors, []); assert.match(got.data, /"standalone"/); assert.deepEqual((await p.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+    const bar = () => p.evaluate(`return document.querySelector('meta[name=theme-color]').content`), body = () => p.evaluate(`const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\\d+/g); return '#' + [r, g, b].map(n => (+n).toString(16).padStart(2, '0')).join('')`);
+    await p.go('settings'); for (const to of ['dark', 'light']) { await p.tap(`[data-to=${to}]`); assert.equal(await bar(), await body()); } await p.tap('[data-to=device]');
+    await p.evaluate(`Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); navigator.canShare = () => true; navigator.share = async d => { window.SHARED = d.files[0]; }`);
+    await p.tap('[data-backup]'); await p.toast(/The backup is ready/); await p.tap('#toast button', 'Save'); await p.is(`window.SHARED`);
+    assert.match(await p.evaluate(`return SHARED.name`), /^pinbin.*\.zip$/); assert.equal(await p.evaluate(`return String.fromCharCode(...new Uint8Array(await SHARED.slice(0, 2).arrayBuffer()))`), 'PK');
+    await p.evaluate(`navigator.canShare = () => false`); await p.tap('[data-backup]'); await p.toast(/cannot save the file here/);
+  });
+
+  await t.test('signed out: the message has a button, and the page comes back', async () => {
+    await p.go('part-ledr'); // Like Cloudflare Access: every request goes to another website
+    p.on('Fetch.requestPaused', e => p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 302, responseHeaders: [{ name: 'Location', value: 'https://sign-in.invalid/' }] }).catch(() => {}));
+    await p.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
+    await p.evaluate(`refresh()`); await p.toast(/You are signed out/);
+   
+    await p.evaluate(`change('Counted', () => [{ do: 'add', id: 'ledr', more: 1 }], 'x')`); await p.toast(/Not saved\. You are signed out/);
+    await p.send('Fetch.disable'); await p.evaluate(`window.OLD = true`); await p.tap('#toast button', 'Sign in'); await p.is(`!window.OLD && document.readyState == 'complete' && window.READY && ST.painted`);
   });
 
   await t.test('a part: its name, its pins, and back to the list', async () => {

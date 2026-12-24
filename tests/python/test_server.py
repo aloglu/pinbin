@@ -1,9 +1,12 @@
 """The web server: who may come in, what it answers, and that the page starts complete."""
 
+import base64
 import json
 import re
 import shutil
+import struct
 import time
+from urllib.parse import urljoin
 
 import jwt
 import pytest
@@ -65,6 +68,24 @@ def test_the_page_names_every_module(web):
     names = set(re.findall(r'<link rel="modulepreload" href="/static/v-\w+/(js/[^"]+)"', web.get("/").text))
     files = {str(f.relative_to(server.STATIC)) for f in (server.STATIC / "js").rglob("*.js")}
     assert names == files - {"js/app.js", "js/theme.js"}  # These two have a script tag
+
+
+def test_pinbin_on_the_home_screen(web):
+    """The phone needs a manifest and icons. Safari asks for its icon without the sign-in, so that one is inside the page."""
+    page = web.get("/").text
+    at = re.search(r'<link rel="manifest" href="([^"]+)" crossorigin="use-credentials"', page)[1]
+    r = web.get(at)
+    assert r.headers["content-type"] == "application/manifest+json"
+    m = r.json()
+    assert m["display"] == "standalone" and m["start_url"] == m["scope"] == "/"
+    sizes = []
+    for i in m["icons"]:
+        png = web.get(urljoin(at, i["src"])).content
+        assert png[:8] == b"\x89PNG\r\n\x1a\n" and "x".join(str(n) for n in struct.unpack(">II", png[16:24])) == i["sizes"]
+        sizes.append((i["sizes"], i.get("purpose", "any")))
+    assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} == set(sizes)
+    inside = base64.b64decode(re.search(r'<link rel="apple-touch-icon" href="data:image/png;base64,([^"]+)"', page)[1])
+    assert inside == (server.STATIC / "icons" / "icon-180.png").read_bytes() and struct.unpack(">II", inside[16:24]) == (180, 180)
 
 
 def test_files(web, tmp_path):

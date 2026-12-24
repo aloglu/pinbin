@@ -4,13 +4,21 @@ import { VERSION, take } from './records.js';
 
 export const hooks = { paint() {}, toast() {} }; // The page puts its own functions here. The server and the tests work without a page
 export const newRef = () => 'web-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+
+// The sign-in ends after some time. Then Cloudflare sends each request to its own page, or Pinbin says 401. A new load of the page brings the sign-in.
+// Pinbin on the home screen of a phone has no button for that, so the message has one.
+export const signedOut = r => r.type == 'opaqueredirect' || r.status == 401;
+export const signIn = msg => hooks.toast(msg, () => location.reload(), 'Sign in');
+let told = false; // One message is enough until somebody signs in
+
 const pause = ms => new Promise(done => setTimeout(done, ms));
 export let line = Promise.resolve();
 
 export async function post(body, tries = 3) {
   for (let n = 1; ; n++) { // The reference stays the same, so a change that already arrived does not count twice
     try {
-      const r = await fetch('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 });
+      const r = await fetch('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, redirect: 'manual', keepalive: body.length < 60000 });
+      if (signedOut(r)) return [0, { out: true }]; // Nothing arrived, so nothing is lost
       if (r.status < 500) return [r.status, await r.json()];
     } catch { /* No connection */ }
     if (n == tries) return [0, {}];
@@ -38,7 +46,8 @@ async function send(body, done) {
   } else if (status) {
     await refresh(true);
     hooks.toast(`Not saved. ${got.detail || 'Pinbin did not accept this.'}`);
-  } else hooks.toast('Not saved. Pinbin does not answer.', () => { queue(() => send(body, done)); }, 'Try again');
+  } else if (got.out) signIn('Not saved. You are signed out.');
+  else hooks.toast('Not saved. Pinbin does not answer.', () => { queue(() => send(body, done)); }, 'Try again');
   hooks.paint();
   return status;
 }
@@ -48,9 +57,10 @@ export const undo = n => change('Undo', () => [{ do: 'undo', change: n }], 'Undo
 // Another device, or later an agent, can change the workshop too.
 export async function refresh(quiet) {
   try {
-    const r = await fetch('/api/workshop?since=' + VERSION);
+    const r = await fetch('/api/workshop?since=' + VERSION, { redirect: 'manual' });
     ST.served = r.headers?.get('X-Pinbin') || ST.served;
-    if (r.status == 401) return hooks.toast('You are signed out. Load the page again.');
+    if (signedOut(r)) { if (!told) signIn('You are signed out.'); told = true; return; }
+    told = false;
     if (r.status != 200) return;
     const now = await r.json();
     if (now.version < VERSION) return;

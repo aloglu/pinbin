@@ -4,17 +4,17 @@ import assert from 'node:assert/strict';
 import { load } from './load.mjs';
 
 async function page(answers) { // answers: for each request, a status with a body, or an Error for no connection
-  const sent = [], said = [], painted = [];
+  const sent = [], said = [], painted = [], loads = [];
   const fetch = async (url, o) => {
-    sent.push({ url, body: o?.body && JSON.parse(o.body) });
+    sent.push({ url, redirect: o?.redirect, body: o?.body && JSON.parse(o.body) });
     const a = answers.shift();
     if (!a) throw new Error('No connection');
-    return { ok: a[0] == 200, status: a[0], json: async () => a[1] };
+    return { type: a[0] ? 'basic' : 'opaqueredirect', ok: a[0] == 200, status: a[0], json: async () => a[1] };
   };
   const js = await load({ part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned: 2 }] },
-    { fetch, setTimeout: f => setTimeout(f, 0) });
+    { fetch, setTimeout: f => setTimeout(f, 0), location: { reload: () => loads.push(1) } });
   js('hooks').toast = (msg, act, word) => said.push({ msg, act, word }); js('hooks').paint = () => painted.push(1);
-  return { js, sent, said, painted };
+  return { js, sent, said, painted, loads };
 }
 const now = (version, owned) => ({ version, part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned }], buy: [], project: [], build: [] });
 const ok = (n, owned, again = false) => [200, { change: n, again, workshop: now(n, owned) }];
@@ -81,6 +81,26 @@ test('looking for news: nothing new, older news, newer news, signed out, no conn
   assert.match(p.said[0].msg, /signed out/);
   await p.js('refresh()');
   assert.equal(p.said.length, 1);
+});
+
+test('signed out: nothing is sent twice, and Sign in loads the page again', async () => {
+  for (const out of [[0], [401, { detail: 'Sign in.' }]]) { // The page of Cloudflare, or the answer of Pinbin
+    const p = await page([out]);
+    assert.equal(await p.js(add), 0);
+    assert.equal(p.sent.length, 1); assert.equal(p.sent[0].redirect, 'manual');
+    assert.equal(p.js('P.led.own'), 2);
+    assert.equal(p.said[0].msg, 'Not saved. You are signed out.'); assert.equal(p.said[0].word, 'Sign in');
+    p.said[0].act();
+    assert.equal(p.loads.length, 1);
+  }
+});
+
+test('the page says once that you are signed out, and again after you were signed in', async () => {
+  const p = await page([[0], [0], [204], [0]]);
+  await p.js('refresh()'); await p.js('refresh()');
+  assert.equal(p.said.length, 1); assert.equal(p.said[0].word, 'Sign in'); assert.equal(p.sent[0].redirect, 'manual');
+  await p.js('refresh()'); await p.js('refresh()');
+  assert.equal(p.said.length, 2);
 });
 
 test('history: the rows, or null when Pinbin does not answer', async () => {

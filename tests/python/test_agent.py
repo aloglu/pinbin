@@ -102,6 +102,17 @@ def test_the_guides(web):
     assert example == {k: v for k, v in EXAMPLES["night"].items() if k != "plan"}
 
 
+def test_the_agent_hears_the_same_state_as_the_person(web):
+    def state(n, **data):
+        good(web, "change", ref=f"state-{n:04}", message="A build", actions=[{"do": "create", "kind": "build", "id": f"b{n}", "data": {"project": "night", **data}}])
+        return next(x for x in good(web, "look", kind="project").splitlines() if x.startswith("night")).split(" | ")[2]
+    assert state(1, state="building", done=[]) == "not started"
+    assert state(2, state="apart", done=["unplug-everything"]) == "taken apart"
+    assert state(3, state="building", done=[]) == "taken apart"  # A new build without a done step
+    assert state(4, state="building", done=["unplug-everything"]) == "in progress"
+    assert state(5, state="built", done=[]) == "built"
+
+
 def test_look_and_read(web):
     everything = good(web, "look")
     for x in ("PARTS", "TO BUY", "PROJECTS", "ledr | Red LED, 5 mm | Lights and sound | 5 | Drawer 2", "ledy | Yellow LED, 5 mm | Lights and sound | Some | Drawer 2 | on the To Buy list: ordered",

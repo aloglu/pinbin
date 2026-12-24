@@ -39,7 +39,7 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - **The import** read the old data once, and it is gone. The owner's records and the rewritten texts are outside the repository, in `~/.local/share/pinbin-next/`.
 - **On a phone, a message lies on the picture.** At the bottom it covered the field that comes next. The browser test found this.
 - **It replaced the old Pinbin at the same address.** The owner left that choice to the agent. One set of records cannot drift apart, and the owner has nothing to set up. Until the later stages, the old projects, glossary, bench, guest links and MCP are not available.
-- **Live since 24 December 2026** as `pinbin:data`: Bench, second round, the plain structure of the files, the backup file and Kadran as data. To go back, use `compose.once.yaml`. The older version has Kadran in its own files and also finds the new record of it, so remove that record first.
+- **Live since 24 December 2026** as `pinbin:app`: Bench, second round, the plain structure of the files, the backup file, Kadran as data and the app on the phone. To go back, use `compose.data.yaml` (without the app) or `compose.once.yaml` (without everything in this list). The older version has Kadran in its own files and also finds the new record of it, so remove that record first.
 - **Deployment:** on the server, `~/apps/pinbin/compose.yaml` runs an image that is built there: `docker build -t pinbin:<name> .`, then `docker compose up -d`. The images `pinbin:stage1` and `pinbin:stage2` stay for going back. The records are in `data/`, with daily copies in `data/backups/`. **To go back:** `docker compose -f compose.old.yaml up -d` starts the old image with the old data in `pinbin-data/`. Changes made in the new Pinbin do not go back with it.
 - **To run it:** `PINBIN_OPEN=1 PINBIN_DATA=<folder> python -m uvicorn pinbin.server:create_app --factory`. For a fictional workshop, first run `python -m tests.sample <folder> projects draft`. `tests/run_all.sh` runs all tests.
 
@@ -341,6 +341,10 @@ Bench is the only layout. The owner chose it on 24 December 2026 and asked for a
 - **To Buy** is the name of the shopping list. The records still call it `buy`.
 - **Settings** has the colours. The choice is for one device only (`pinbin/static/js/settings.js`).
 - **A backup** is one ZIP file with `pinbin.db` and `photos/` ([backup.py](../pinbin/backup.py)). Restore has two steps. Pinbin reads the file, checks everything in it and says what is in it. Only after a yes does it take the place of all records, in one transaction. The number of the newest change goes up, so every open page sees the restore. What was there stays in `data/backups/before-restore-….zip`, the last five. The agent has no tool for it.
+- **An app on the phone** (live since 24 December 2026, not tried by the owner yet). [app.webmanifest](../pinbin/static/app.webmanifest) and the icons are enough: there is no service worker, and nothing works without a connection. It could not be tested on a real iPhone here. Three things to know:
+  - The browser asks for a manifest without the sign-in, so `crossorigin="use-credentials"` stays. Safari never sends the sign-in with `apple-touch-icon`, so this icon is inside the page. A test compares it with `icons/icon-180.png`.
+  - An app on an iPhone has its own sign-in, and no button to load the page again. So each message about a lost sign-in has **Sign in**. Cloudflare Access answers with a redirect, and Pinbin with 401. Both mean signed out.
+  - An app on an iPhone opens a download without a way back ([WebKit bug 290847](https://bugs.webkit.org/show_bug.cgi?id=290847)). There, the backup goes through the share sheet.
 - **The page appears in one piece.** The bar is part of `index.html`, and nothing shows before everything has its place. While the 3D models load, the picture stays empty. A flat drawing comes first only when the person chose Flat, or when the browser cannot show 3D.
 - **A ring shows only for the keyboard.** After a press or after Back, nothing looks chosen unless it is open.
 
@@ -386,9 +390,25 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 ### Ideas of the owner, not yet specified
 
 - A read-only link to one project for a person without access, and read-only access to all of Pinbin.
-- A sign-in with passkeys in place of Cloudflare Access. It comes before sharing. It also needs a new sign-in for agents, because `/mcp` uses Cloudflare today, and a way back in when a passkey is lost.
-- Pinbin as an app on the phone (manifest and icons).
+- A sign-in with passkeys in place of Cloudflare Access. It also needs a new sign-in for agents, because `/mcp` uses Cloudflare today, and a way back in when a passkey is lost.
 - More ideas about design.
+
+#### Passkeys: a proposal (24 December 2026, not approved, nothing built)
+
+**What changes.** Pinbin gets its own sign-in. You open the address and confirm with your face, your finger or the code of the device. There is no password. Then Pinbin also works for people without Cloudflare Access. It still needs an address with `https://`, for example from a tunnel.
+
+- **The first passkey.** A command on the server gives a code that works once, for ten minutes: `docker compose exec pinbin python -m pinbin.access code`. The page asks for this code, and then makes the passkey. So a stranger who finds a new Pinbin first cannot take it.
+- **More devices.** A passkey usually comes along to your other devices by itself, for example with iCloud. Settings lists the passkeys, adds one and removes one. The last one cannot be removed.
+- **A lost passkey.** The same command gives a new code. Whoever has the server has Pinbin. There is no way back by email.
+- **Agents.** Settings makes a key for an agent and shows it once. The agent sends it as `Authorization: Bearer …`. Claude accepts such a key [for a connector](https://claude.com/docs/connectors/custom/remote-mcp#authenticate-with-request-headers). An agent that knows only OAuth cannot connect. OAuth can come later if somebody needs it.
+- **Not in the backup.** Passkeys, agent keys and open sessions go into a file of their own, `data/access.db`. A backup in wrong hands then opens nothing, and a restore changes nobody's sign-in.
+- **Checks.** [`webauthn`](https://pypi.org/project/webauthn/) checks the passkeys. We do not write this part ourselves. Agent keys and sessions are saved only as hashes. After ten wrong codes, the code is gone.
+
+**The change on the live Pinbin.** First both together: Cloudflare Access stays in front, and Pinbin asks for a passkey too. When each device and the agent work, the owner switches Access off. To go back, switch it on again.
+
+**The trade-off.** Today Cloudflare stops strangers before they reach Pinbin. Later, Pinbin does this alone, so a mistake in our code counts more. Cloudflare Access therefore stays as an option in `.env`. A shared link does not need passkeys: Access can leave one address open. So sharing can also come first.
+
+**The order:** sharing first. The owner left this to the agent on 24 December 2026.
 
 **Still open:** the owner has not said how the speed work feels on the phone. The agent’s proposal to test Pinbin with five ordinary project requests has no answer. Models for the parts on the owner’s photo list come later: not urgent, do not chase. The knob timer and Night light work on the real desk. Kadran waits for parts, and nobody has soldered it or run its new program yet. The owner cannot build until about 30 December 2026. The [plan page](https://claude.ai/artifact/DtRXncYrR6bLd2iLFk3mnV) holds both Kadran variants.
 
@@ -451,6 +471,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-24 | Remove and Delete ask inside the page, and taking a build apart does not ask | A window asks first, everywhere | Owner’s request: anything that takes work away asks first, always in the same way | The earlier texts are in `readProject()` and `read()` before this change |
 | 2026-12-24 | The old app, the demos and the plan from before the rebuild stay beside the new Pinbin | Only the new Pinbin, in the usual places: `pinbin/static/`, `pinbin/node/`, `pinbin/examples/`, `tests/python`, `tests/js`, `tests/browser`. The page uses JavaScript modules | Owner’s request: keep one, and follow the convention | Commit `63421cb` has all of it |
 | 2026-12-24 | Backups with a schedule and a second place | A backup file only: Download and Restore in [Settings](#settings-and-bench) | The owner: who runs a server takes care of their own data | Add the schedule |
+| 2026-12-24 | Pinbin only in a browser tab | Also [an app on the phone](#settings-and-bench), without work offline | The owner's idea. Records without a connection could be old, and marks already wait on the device | Remove the manifest and the icons |
 | 2026-12-24 | Kadran is a file with its own code, and an agent can only read it | Kadran is a record like every other project, and [one maker](#solder-project) builds every project for solder | A project is only data. Code for one project cannot help the next one | Commit `7769a9d` has the code for Kadran |
 
 ## Design principles for every Pinbin screen

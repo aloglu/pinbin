@@ -4,7 +4,7 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** everything up to and including the backup file in Settings and Kadran as data is live and pushed, with the owner's yes. The owner has not tried these two yet, so ask how they are when the owner brings it up, and do not call them approved. Next: the owner's other improvements when they come, then Pinbin as an app on the phone, a one-page plan for passkeys, and read-only sharing. Talk about each before you build it.
+**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. Next: the owner's other improvements when they come, then read-only sharing. The owner left the order to the agent, and sharing does not need passkeys. Show the idea first and wait for a yes.
 
 **State**
 
@@ -28,7 +28,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 - Test phones at 390 × 664 too, the size inside Safari.
 - Anything that takes work away asks first.
 
-**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), in this order unless the owner changes it: an app for the phone, passkeys, sharing. Talk about them before you build. The records and photos are on one disk only, so the owner should download a backup now and then.
+**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), in this order unless the owner changes it: sharing, passkeys ([a proposal](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified)). Talk about them before you build. The records and photos are on one disk only, so the owner should download a backup now and then.
 
 **History:** commit `81bbe6f` holds the longer version of this section. Commit `30a8600` holds the plan before the handover. The [decision log](docs/DESIGN.md#decision-log) says how to reverse each change.
 

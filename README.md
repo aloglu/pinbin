@@ -22,6 +22,13 @@ docker compose up -d --build
 
 Open <http://localhost:8080>. To update later: `git pull`, and then the last command again.
 
+## On your phone
+
+Pinbin can be an app on the home screen. This needs an address with `https://`.
+
+- **iPhone:** open Pinbin in Safari. Tap **Share**, and then **Add to Home Screen**. The app asks you to sign in once more.
+- **Android:** open Pinbin in Chrome. Tap the menu, and then **Add to Home screen**.
+
 ## Settings
 
 They are in the file `.env`.

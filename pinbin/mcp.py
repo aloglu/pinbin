@@ -212,9 +212,14 @@ def _short(v):
 
 
 def _state(now, project):
-    states = [b["state"] for b in now["build"] if b["project"] == project]
-    open = [s for s in states if s != "apart"]
-    return {"building": "in progress", "built": "built"}[open[-1]] if open else "taken apart" if states else "not started"
+    """The same words as on the page, where a build without a done step is not a start yet."""
+    builds = [b for b in now["build"] if b["project"] == project]
+    open = [b for b in builds if b["state"] != "apart"][-1:]
+    if open and open[0]["state"] == "built":
+        return "built"
+    if open and open[0].get("done"):
+        return "in progress"
+    return "taken apart" if any(b["state"] == "apart" for b in builds) else "not started"
 
 
 def _example():

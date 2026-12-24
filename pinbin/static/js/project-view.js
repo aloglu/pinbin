@@ -127,6 +127,7 @@ export function showProject(pr, fresh) {
     if (!d3) stopModels();
   }
   view.classList.toggle('d3', d3);
+  if (!d3) view.classList.remove('soon');
   $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (d3 && !from ? '3d' : 'flat')));
   view.setAttribute('aria-label', `${pr.name}. ${d3 && !from ? '3D model. Arrow keys turn it.' : `Flat drawing, ${VIEW.face}.`} Plus and minus change the size.`);
   if (two && moved && !flat) { const s = sideNow(pr); if (s !== null) ST.side = +s; else if (d3 && M3.cur.moved) ST.side = +M3.under(); }

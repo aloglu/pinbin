@@ -77,6 +77,7 @@ export function showPart(p, fresh) {
     if (!d3) stopModels();
   }
   view.classList.toggle('d3', d3);
+  if (!d3) view.classList.remove('soon'); // A model that was on its way is not needed any more
   const what = { '3d': d3 ? '3D model. Arrow keys turn it.' : 'Drawing.', flat: `Flat drawing, ${VIEW.face}.`, photo: 'Photo.', '': 'No picture yet.' }[mode];
   view.setAttribute('aria-label', `${p.name}. ${what}${mode ? ' Plus and minus change the size.' : ''}`);
   if (!W || !H || !mode) { $('#over').innerHTML = ''; return; }

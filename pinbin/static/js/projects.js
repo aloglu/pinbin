@@ -7,7 +7,7 @@ import { takeFits } from './engine/fit.js';
 import { make } from './engine/project.js';
 import { isBoard } from './engine/solder-fit.js';
 import { makeSolder } from './engine/solder-project.js';
-import { change, hooks, newRef, post, queue, refresh } from './changes.js';
+import { change, hooks, newRef, post, queue, refresh, signIn } from './changes.js';
 
 // Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
 // What the person did is a build: a record with the done steps, the colours of the wires, the variant and a state.
@@ -134,7 +134,7 @@ function saveBuild(id) {
       const [status, got] = await post(JSON.stringify({ ref: newRef(), message: sent.say, actions }));
       if (status == 200) { silent = false; forget(id, sent); take(got.workshop); return hooks.paint(); }
       if (status == 409) { await refresh(true); continue; }
-      if (!status) { if (!silent) hooks.toast('Pinbin does not answer. Your marks stay on this device, and Pinbin saves them later. If it takes long, load the page again.'); silent = true; return; }
+      if (!status) { if (!silent && got.out) signIn('You are signed out. Your marks stay on this device, and Pinbin saves them after you sign in.'); else if (!silent) hooks.toast('Pinbin does not answer. Your marks stay on this device, and Pinbin saves them later. If it takes long, load the page again.'); silent = true; return; }
       delete WANT[id]; keepWant(); hooks.toast(`Not saved. ${got.detail || 'Pinbin did not accept this.'}`); return hooks.paint();
     }
   };

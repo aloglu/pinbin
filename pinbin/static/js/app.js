@@ -9,7 +9,7 @@ import { saveWaiting } from './projects.js';
 import { entry, goBack, goTo, isList, itemOf, keepAt, key, keyOf, look0, onPage, pageOf, route, setQ, urlOf, went } from './router.js';
 import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
-import { chooseBackup } from './backup.js';
+import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
 import { draftKey, nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
@@ -41,6 +41,7 @@ document.addEventListener('click', e => {
     ST.leaving = look0();
     return goTo(to);
   }
+  if (homeScreen() && e.target.closest('[data-backup]')) { e.preventDefault(); return shareBackup(); }
   const b = e.target.closest('button,[data-k],[data-w]'); if (!b) return;
   if (b.closest('#rows')) ST.hold = [nameIt(b), b.getBoundingClientRect().top]; // The control stays under the finger, also when something above it closes
   const d = b.dataset, pr = planNow();
