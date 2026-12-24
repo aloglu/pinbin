@@ -19,7 +19,7 @@ from .store import Conflict, Missing, Store
 from .work import Work
 
 HERE = Path(__file__).parent
-WEB = HERE / "web"
+STATIC = HERE / "static"
 BIGGEST = 1_000_000  # Bytes in one change
 
 
@@ -43,12 +43,12 @@ def address(request):
 
 def edition():
     """A name for exactly these files of the page. It changes when one of them changes."""
-    files = sorted((str(f.relative_to(WEB)), f.stat().st_size, f.stat().st_mtime_ns) for f in WEB.rglob("*") if f.is_file())
+    files = sorted((str(f.relative_to(STATIC)), f.stat().st_size, f.stat().st_mtime_ns) for f in STATIC.rglob("*") if f.is_file())
     return "v-" + hashlib.sha256(json.dumps(files).encode()).hexdigest()[:12]
 
 
 class Files(StaticFiles):
-    """Each version of Pinbin has its files at its own address, /web/v-…/. So a new page never gets an old file, whatever a browser
+    """Each version of Pinbin has its files at its own address, /static/v-…/. So a new page never gets an old file, whatever a browser
     or a server on the way keeps. On 23 December 2026 one kept them for hours, although Pinbin said no-cache, and the page stayed empty."""
 
     async def get_response(self, path, scope):
@@ -73,7 +73,6 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
 
     work = Work(store)
     agent = Agent(store, work, lambda: store.backup(folder / "backups"))
-    solder = f"const SOLDERED = {json.dumps(SOLDERED, ensure_ascii=False)};"
     app = FastAPI(title="Pinbin", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.work = store, work
     app.add_middleware(Access, team=team, aud=aud)
@@ -91,7 +90,8 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
         return {"version": store.version()}
 
     def page(status=200):
-        text = (WEB / "index.html").read_text().replace('"/web/', f'"/web/{edition()}/')
+        now = json.dumps({**store.all(), "types": TYPES}, ensure_ascii=False).replace("<", "\\u003c")  # Nothing in a record can end the script early
+        text = (STATIC / "index.html").read_text().replace('"/static/', f'"/static/{edition()}/').replace("{}", now, 1)  # The page starts with everything in it, so it never shows an empty list first
         return Response(text, status, media_type="text/html", headers={"Cache-Control": "no-store"})
 
     # The page finds out itself what to show at its address. The server only knows the addresses that exist.
@@ -131,11 +131,6 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     def a_row(path: str):
         return one("buy", path)
 
-    @app.get("/workshop.js")
-    def first():  # The page starts with everything in it, so it never shows an empty list first
-        now = json.dumps({**store.all(), "types": TYPES}, ensure_ascii=False)
-        return Response(f"const WORKSHOP = {now};\n{solder}", media_type="text/javascript", headers={"Cache-Control": "no-store"})
-
     @app.get("/api/workshop")
     def workshop(since: int = -1):
         head = {"X-Pinbin": edition(), "Cache-Control": "no-store"}  # An open page sees here that Pinbin itself is new
@@ -173,5 +168,5 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
         return Response(status_code=405, headers={"Allow": "POST"})
 
     app.mount("/photos", StaticFiles(directory=photos), "photos")
-    app.mount("/web", Files(directory=WEB), "web")
+    app.mount("/static", Files(directory=STATIC), "static")
     return app

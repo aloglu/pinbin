@@ -1,0 +1,256 @@
+// The picture of a project: its 3D model or its flat drawing, with rings and names at the chosen place.
+// Pinbin shows the chosen holes, wire or part from close by. If the person moves the view, it stays there until they press Reset.
+import { ST } from './state.js';
+import { n2 } from './engine/drawing.js';
+import { P, PLAN, cap0, needsOf } from './engine/core.js';
+import { esc } from './text.js';
+import { $, $$, small } from './dom.js';
+import { P3 } from './engine/models/boards.js';
+import { M3, stopModels } from './engine/models/index.js';
+import { flatSteps, recordOf } from './projects.js';
+import { LEFT0, SIDES, VIEW, clamp, empty, is3, isFlat, room, settleFlat, soon, tools, view } from './part-view.js';
+import { air } from './details.js';
+import { pick } from './actions.js';
+
+const LIFT = 14, LEAST = 50; // Millimetres: how high a part hangs above its holes, and how much height stays in view
+const BIG = ['uno', 'bread', 'lcd', 'lcdon', 'pb', 'usb']; // Too big to come close to
+let aimed = '', chosen0 = ''; // What the view was made for, and what was chosen then
+
+export const planNow = () => ST.cur?.[0] == 'project' ? PLAN[ST.cur[1]] : null;
+export const stepNow = () => { const pr = planNow(); return pr && ST.sel?.[0] == 'step' ? flatSteps(pr)[ST.sel[1]] : null; };
+export function wireNow() {
+  const pr = planNow(), [k, i] = ST.sel || [];
+  if (!pr) return null;
+  const id = k == 'wire' ? pr.wires()[i]?.id : k == 'step' ? flatSteps(pr)[i]?.wire : null;
+  return id ? pr.wires().find(w => w.id == id) : null;
+}
+export const endName = (pr, k) => pr.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' : k.replace(/^[UL]\./, ''));
+
+function goneAt(pr, i) { // What is not there yet at this step. Unplugging takes the cable away again.
+  const S = flatSteps(pr), all = new Set(S.flatMap(s => s.on)), now = new Set(pr.base);
+  for (const s of S.slice(0, i + 1)) { if (/^Unplug/.test(s.t)) now.delete('usb'); (s.off || []).forEach(x => now.delete(x)); s.on.forEach(x => now.add(x)); }
+  return [...all].filter(x => !now.has(x));
+}
+const withBoards = (pr, ids) => ids.flatMap(id => { const w = pr.wires().find(x => x.id == id); return w ? [id, ...[w.a, w.b].flatMap(k => k[1] == '.' && pr.loose?.[k[0]] || [])] : [id]; });
+function litNow() { // [what stays clear, or null for everything; what is not there yet]
+  const pr = planNow(), [k, i] = ST.sel || [];
+  if (!pr) return [null, []];
+  if (k == 'wire') return [withBoards(pr, [pr.wires()[i].id]), []];
+  if (k == 'obj') return [pr.obj?.[i] || [i], []];
+  if (k == 'chk') return [pr.checks()[i][3], []];
+  if (k == 'help') return [pr.help()[i][2], []];
+  if (k == 'var') return [pr.variants.find(v => v.id == ST.v[pr.id]).on, []];
+  if (k == 'step') { const s = flatSteps(pr)[i]; return [s.on.length ? s.wire ? withBoards(pr, s.on) : s.on : s.pts ? [] : null, goneAt(pr, i)]; }
+  return [null, []];
+}
+const screenOn = () => { const [k, i] = ST.sel || []; return k == 'step' ? !goneAt(planNow(), i).includes('usb') : !k || k == 'obj' && i == 'lcd'; }; // The screen is dark until the cable is in
+const sideNow = pr => { // Which side the chosen thing is on. null: it does not matter
+  const [k, i] = ST.sel || [], w = wireNow();
+  if (w) return w.under ?? null;
+  if (k == 'step') return flatSteps(pr)[i].under ?? null;
+  const l = ['obj', 'chk', 'help', 'var'].includes(k) && litNow()[0];
+  return l?.length ? l.every(id => pr.wires().find(x => x.id == id)?.under) : null;
+};
+
+// ---- Where the view goes
+function nearNow(pr) { // The contacts and the things to look at
+  const w = wireNow(), s = stepNow(), l = litNow()[0] || [], few = l.filter(id => !BIG.includes(id));
+  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && /^(lcd|uno)$/.test(l[0]) ? l : [] };
+}
+const focusNow = pr => { const { pts, ids } = nearNow(pr); return pts.length ? pts.map(k => M3.V(...P3[pr.id](k))) : ids.map(M3.mid).filter(Boolean); };
+function aim(pr) {
+  const { pts, from, ids } = nearNow(pr), [a, p] = stepNow()?.lift ? [-.3, .98] : M3.cur.view, look = ST.side ? [Math.PI - a, Math.PI - p] : [a, p], ps = [];
+  if (!pts.length && !ids.length) return { view: look, min: 0 };
+  for (const k of [...pts, ...from]) { const [x, y, z] = P3[pr.id](k); for (const d of [-6, 6]) ps.push(M3.V(x + d, y, z), M3.V(x, y, z + d)); }
+  const b = new M3.T.Box3();
+  M3.cur.it.filter(o => o.visible && ids.includes(o.userData.id)).forEach(o => b.expandByObject(o));
+  if (!b.isEmpty()) for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) ps.push(M3.V(x, y, z));
+  return { ps, view: look, min: LEAST * (small() ? 1 : 1.5), pad: (small() ? [22, 22, 22, 46] : [60, 56, 60, 64]).map((v, i) => i == 2 ? v + room() : v) };
+}
+function flatPoint(pr, k, dx = 0, dy = 0) { // Where a contact is in the flat drawing, in pixels
+  const [a, b, w, h] = pr.box, W = view.clientWidth - room(), H = view.clientHeight, s = Math.min(W / w, H / h), [x, y] = pr.point(k);
+  return [VIEW.x + VIEW.k * ((W - w * s) / 2 + (x + dx - a) * s), VIEW.y + VIEW.k * ((H - h * s) / 2 + (y + dy - b) * s)];
+}
+function flatBox(pr) { // The same things in the flat drawing: [left, top, right, bottom] in pixels, before it gets bigger
+  const { pts, from, ids } = nearNow(pr), o = view.getBoundingClientRect(), q = [...pts, ...from].flatMap(k => [flatPoint(pr, k, -6, -6), flatPoint(pr, k, 6, 6)]);
+  for (const e of $$('#flat [data-w],#flat [data-k=obj]')) {
+    const b = ids.includes(e.dataset.w || e.dataset.i) && e.getBoundingClientRect();
+    if (b?.width) q.push([b.left - o.left, b.top - o.top], [b.right - o.left, b.bottom - o.top]);
+  }
+  if (!q.length) return null;
+  const x = q.map(p => (p[0] - VIEW.x) / VIEW.k), y = q.map(p => (p[1] - VIEW.y) / VIEW.k);
+  return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
+}
+const flatSees = pr => nearNow(pr).pts.every(k => { const [x, y] = flatPoint(pr, k); return x > 8 && x < view.clientWidth - 8 - room() && y > 8 && y < view.clientHeight - 8; });
+function flatAim(pr) {
+  const W = view.clientWidth, H = view.clientHeight;
+  settleFlat();
+  const b = flatBox(pr);
+  if (!b) Object.assign(VIEW, { x: 0, y: 0, k: 1 });
+  else {
+    const most = H / Math.min((W - room()) / pr.box[2], H / pr.box[3]) / LEAST, k = clamp(Math.min((W - 50 - room()) / (b[2] - b[0]), (H - 80) / (b[3] - b[1]), most), 1, 8);
+    Object.assign(VIEW, { k, x: (W - room()) / 2 - (b[0] + b[2]) / 2 * k, y: H / 2 - (b[1] + b[3]) / 2 * k });
+  }
+  settleFlat();
+}
+
+// ---- Showing it
+// fresh: true for a new page, 'turn' when only the side changed, 'side' for another way of looking
+export function showProject(pr, fresh) {
+  ST.shown = pr;
+  const flat = isFlat(), chosen = JSON.stringify([ST.cur, ST.sel, ST.v]), moved = chosen != chosen0, two = !!pr.two;
+  chosen0 = chosen;
+  if (fresh === true) { Object.assign(VIEW, { x: 0, y: 0, k: 1, moved: false, turned: false, face: 'top' }); ST.side = 0; }
+  if (moved && flat) { // A side view hides holes, so a new choice shows the top or the bottom again
+    const s = sideNow(pr);
+    if (s !== null) VIEW.face = s ? 'bottom' : 'top'; else if (VIEW.face != 'bottom' || !two) VIEW.face = 'top';
+    ST.side = +(VIEW.face == 'bottom');
+  }
+  $$('#mode button').forEach(b => { b.hidden = b.dataset.mode == 'photo'; });
+  $('#mode').hidden = ST.models == 'none'; $('#tool').hidden = false; $('#blank').hidden = $('#photo').hidden = $('#undrawn').hidden = true;
+  $('#flat').hidden = false; view.classList.remove('ph');
+  $('#sides').hidden = !flat || ST.models == 'none';
+  if (flat) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" data-bold="${cap0(s)}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');
+  $('#turn').hidden = !two || flat && ST.models != 'none';
+  const W = view.clientWidth, H = view.clientHeight;
+  if (!W || !H) return;
+
+  const from = flat && !(VIEW.face == 'top' || VIEW.face == 'bottom' && two) ? VIEW.face : null;
+  if (ST.models == 'coming' && (!flat || from)) { chosen0 = ''; return empty(); }
+  let d3 = !!M3 && (!flat || !!from);
+  if (d3 && soon(pr, pr.key3?.() || pr.id, () => showProject(pr, fresh || !VIEW.moved))) { chosen0 = ''; return; }
+  if (d3) {
+    let [on, gone] = litNow();
+    if (pr.screen) { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
+    const up = stepNow()?.lift;
+    d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, up: up && { on: up, by: LIFT }, over: sceneNames, pad: (small() ? [4, 6, 0, 6] : [16, 20, 10, 16]).map((v, i) => (i == 2 ? v + room() : v) + air(W - room(), H)[i] / 2) });
+    if (!d3) stopModels();
+  }
+  view.classList.toggle('d3', d3);
+  $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == (d3 && !from ? '3d' : 'flat')));
+  view.setAttribute('aria-label', `${pr.name}. ${d3 && !from ? '3D model. Arrow keys turn it.' : `Flat drawing, ${VIEW.face}.`} Plus and minus change the size.`);
+  if (two && moved && !flat) { const s = sideNow(pr); if (s !== null) ST.side = +s; else if (d3 && M3.cur.moved) ST.side = +M3.under(); }
+  if (!d3) {
+    const [on, gone] = litNow();
+    ST.drawnFlat = pr;
+    $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:${room()}px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, wireNow()?.id, screenOn() ? pr.screen : null)}</svg>`;
+    if (moved && VIEW.moved && !flatSees(pr)) VIEW.moved = false;
+    return VIEW.moved ? settleFlat() : flatAim(pr);
+  }
+  const c = M3.cur;
+  if (c.moved) { // Never leave the chosen thing outside the picture
+    if (!from && two && !!ST.side != M3.under()) M3.over2();
+    const f = focusNow(pr);
+    if (moved && f.length && !M3.sees(f, 1)) c.moved = 0;
+  }
+  const sig = JSON.stringify([chosen, ST.side, from, W, H]), w = aim(pr);
+  if (sig != aimed || !c.want) M3.look(w, !fresh || fresh == 'turn'); else c.want = w;
+  aimed = sig;
+}
+
+// ---- Rings and names
+function nameTag(x, y, t, o = {}) { // A name with a line to its point. o.dir: to the left (-1) or right (1). o.low: below the point
+  const w = t.length * 8.6 + 16, W = view.clientWidth, by = o.low ? Math.min(view.clientHeight - 32, y + 22) : Math.max(4, y - 44), l0 = LEFT0, bx = clamp(x - w / 2 + (o.dir || 0) * (w / 2 + 14), l0, Math.max(l0, W - w - 6 - room()));
+  const line = `M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(o.low ? by : by + 28)}`;
+  return `<g class="tag"><path class="hl" d="${line}"/><path d="${line}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`;
+}
+// Names of many holes. The front row has its names below. A row behind it has them at the side, or above in the flat drawing, so that no line crosses a hole.
+function nameTags(q, n, flat, side) { // side: 1 or -1 puts the names of a column of holes on one side
+  const W = view.clientWidth, H = view.clientHeight, o = q.map((p, i) => ({ x: p[0], y: p[1], t: n[i], w: n[i].length * 8.6 + 14 }));
+  const low = Math.max(...o.map(p => p.y)), left = Math.min(...o.map(p => p.x)), right = Math.max(...o.map(p => p.x));
+  let s = '';
+  const put = (p, x, y, ex, ey) => {
+    y = clamp(y, 4, H - 32); x = clamp(x, LEFT0, Math.max(LEFT0, W - 6 - room() - p.w));
+    const d = `M${n2(p.x)} ${n2(p.y)}L${n2(ex)} ${n2(ey)}`;
+    s += `<g class="tag"><path class="hl" d="${d}"/><path d="${d}"/><rect x="${n2(x)}" y="${n2(y)}" width="${n2(p.w)}" height="28"/><text x="${n2(x + p.w / 2)}" y="${n2(y + 19.5)}" text-anchor="middle">${esc(p.t)}</text></g>`;
+  };
+  const spread = (l, at, size, gap) => { // Next to each other, as close to their points as they fit
+    let e = -1e9;
+    for (const p of l) { p.at = Math.max(p[at] - size(p) / 2, e); e = p.at + size(p) + gap; }
+    const d = l.reduce((a, p) => a + p.at + size(p) / 2 - p[at], 0) / l.length;
+    for (const p of l) p.at -= d;
+  };
+  const row = (l, y, ey) => { l.sort((a, b) => a.x - b.x); spread(l, 'x', p => p.w, 6); const more = l.length ? Math.max(0, LEFT0 - l[0].at) : 0; for (const p of l) p.at += more; for (const p of l) put(p, p.at, y, p.at + p.w / 2, ey); };
+  const stack = (l, toLeft) => {
+    const top = Math.min(...l.map(p => p.y)) - 14;
+    l.sort((a, b) => side ? a.y - b.y : toLeft ? a.x - b.x : b.x - a.x);
+    if (side) spread(l, 'y', () => 28, 4);
+    l.forEach((p, i) => { const y = clamp(side ? p.at : top + i * 34, 4, H - 32), x = toLeft ? Math.max(LEFT0, left - 34 - p.w) : Math.min(W - 6 - room() - p.w, right + 34); put(p, x, y, toLeft ? x + p.w : x, y + 14); });
+  };
+  if (side) { stack(o, side < 0); return s; }
+  const back = o.filter(p => low - p.y > 34), top = Math.min(...back.map(p => p.y));
+  row(o.filter(p => low - p.y <= 34), low + 26, low + 28);
+  if (!back.length) return s;
+  if (flat) row(back, top - 54, top - 28);
+  else if (right - left > 120) { const m = (left + right) / 2, l = back.filter(p => p.x < m), r = back.filter(p => p.x >= m); if (l.length) stack(l, true); if (r.length) stack(r, false); }
+  else stack(back, left > 38 + Math.max(...back.map(p => p.w)));
+  return s;
+}
+
+export function sceneNames(px) { // px: from a 3D point to pixels. Without it, the flat drawing is on.
+  const pr = planNow();
+  if (!pr) return;
+  const w = wireNow(), s = stepNow(), W = view.clientWidth, H = view.clientHeight;
+  const at = px ? (k, dx = 0, dz = 0, dy = 0) => { const [x, y, z] = P3[pr.id](k); return px(M3.V(x + dx, y + dy, z + dz)); } : (k, dx, dz) => flatPoint(pr, k, dx, dz);
+  const way = l => 'M' + l.map(p => p.slice(0, 2).map(n2).join(' ')).join('L'), line = (d, c = '') => `<path class="hl ${c}" d="${d}"/><path class="${c}" d="${d}"/>`;
+  const ring = (k, r = 1.15) => { // It lies on the board, but it never gets too small to see
+    const c = at(k), e = at(k, 1), R = Math.max(r, 6.5 / Math.hypot(e[0] - c[0], e[1] - c[1]));
+    return line(way(Array.from({ length: 20 }, (_, i) => at(k, R * Math.cos(i * Math.PI / 10), R * Math.sin(i * Math.PI / 10)))) + 'Z', k[1] == '.' || !pr.made ? 'dk' : 'lt');
+  };
+  let out = '';
+  if (w) {
+    const a = at(w.a), b = at(w.b), d = a[0] < b[0] ? -1 : 1, r = w.k && w.k != 'link' ? 1.9 : 1.25;
+    out = nameTag(a[0], a[1], endName(pr, w.a), { dir: d }) + nameTag(b[0], b[1], endName(pr, w.b), { dir: -d }) + `<g class="rg">${ring(w.a, r)}${ring(w.b, r)}</g>`;
+  } else if (s?.pts) {
+    const up = !!s.lift, q = s.pts.map(k => at(k)), n = s.pts.map(k => endName(pr, k)), c = s.path, under = px ? M3.under() : ST.side;
+    const xs = q.map(p => p[0]), ys = q.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs), tall = Math.max(...ys) - Math.min(...ys), pair = q.length == 2;
+    const column = up && wide < 60 && wide < tall && (pair || wide < 30) && (tall < 90 || !pair), side = Math.max(...xs) > W - 190 || c?.dc < 0 ? -1 : 1;
+    const dir = i => !pair || !(wide < 130 || px && c?.dr < 0) ? 0 : q[i][0] < q[1 - i][0] || q[i][0] == q[1 - i][0] && i == 0 ? -1 : 1;
+    const names = new Set(n).size < n.length ? '' : column ? nameTags(q, n, !px, side) : q.length > 2 ? nameTags(q, n, !px) : q.map((p, i) => nameTag(p[0], p[1], n[i], { low: up && (px || !(c?.dr < 0)), dir: dir(i) })).join('');
+    let count = '', say = '';
+    if (c && !under) { // Count along the rows from a hole that is easy to find
+      const [fc, fr] = c.from, tr = c.to[1], holes = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [fc, fr + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [fc + (i + 1) * Math.sign(c.dc), tr])].map(h => at(h));
+      const words1 = [c.dr && `${Math.abs(c.dr)} ${c.dr < 0 ? 'up' : 'down'}`, c.dc && `${Math.abs(c.dc)} ${c.dc < 0 ? 'left' : 'right'}`].filter(Boolean).join(', '), p = holes[Math.round(Math.abs(c.dr || c.dc) / 2)];
+      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, y = clamp(p[1] + (c.dr ? -12 : names ? -38 : 14), 4, H - 26), x = clamp(p[0] + dx, LEFT0, W - tw - 6 - room());
+      count = line(way(holes), 'th') + holes.slice(0, -1).map((h, i) => `<circle cx="${n2(h[0])}" cy="${n2(h[1])}" r="${i ? 3.2 : 5.5}"/>`).join('');
+      say = `<g class="tag"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(tw)}" height="24"/><text x="${n2(x + tw / 2)}" y="${n2(y + 17)}" text-anchor="middle">${words1}</text></g>`;
+    }
+    if (up && px) count += s.pts.map(k => { const a = at(k, 0, 0, LIFT - (s.dip || 3.2)), b = at(k); return line(way([a, b]), 'th') + `<circle cx="${n2(b[0])}" cy="${n2(b[1])}" r="2.6"/>`; }).join('');
+    out = names + `<g class="rg">${count}${s.pts.map(k => ring(k)).join('')}</g>` + say;
+  }
+  $('#over').innerHTML = out;
+  tools();
+}
+
+// ---- Moving it, and going back
+const homeSide = () => { const pr = planNow(); return pr ? +(sideNow(pr) ?? 0) : 0; };
+export const sceneAtHome = () => { const pr = planNow(); return (isFlat() && !$('#sides').hidden ? VIEW.face == (homeSide() ? 'bottom' : 'top') : !pr.two || !!ST.side == !!homeSide()) && !(is3() ? M3.cur.moved : VIEW.moved); }; // Is this the view that Pinbin chose?
+// Reset goes back to the view that Pinbin chose for the open step or thing
+export function resetScene() { if (!sceneAtHome()) refocus(); }
+function refocus() {
+  const pr = planNow();
+  ST.side = homeSide();
+  Object.assign(VIEW, { face: ST.side ? 'bottom' : 'top', moved: false });
+  if (isFlat()) showProject(pr, 'side');
+  if (!is3()) { Object.assign(VIEW, { x: 0, y: 0, k: 1 }); return showProject(pr, 'turn'); }
+  M3.cur.moved = 0; M3.look(aim(pr), true);
+}
+export function turnScene() {
+  const pr = planNow();
+  if (!is3()) { ST.side = +!ST.side; return showProject(pr, 'turn'); }
+  if (!M3.cur.moved) { ST.side = +!ST.side; M3.look(aim(pr), true); } else { M3.over2(); ST.side = +M3.under(); }
+}
+export function sceneMode(m) {
+  const pr = planNow();
+  if (pr.two && is3() && !isFlat()) ST.side = +M3.under();
+  VIEW.mode = m;
+  if (isFlat()) VIEW.face = pr.two && ST.side ? 'bottom' : 'top';
+  showProject(pr, 'side');
+}
+export function sceneSide(s) { VIEW.face = s; ST.side = +(s == 'bottom'); VIEW.moved = false; showProject(planNow(), 'turn'); }
+export function tapScene(k, id) {
+  const pr = planNow();
+  if (k == 'wire') return pick('wire', pr.wires().findIndex(w => w.id == id));
+  const o = recordOf(pr, id);
+  if (P[o]) pick('obj', needsOf(pr).some(n => n[0] == o) ? o : id);
+}

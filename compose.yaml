@@ -1,0 +1,16 @@
+services:
+  pinbin:
+    build: .
+    image: pinbin
+    restart: unless-stopped
+    user: "${PINBIN_USER:-1000:1000}" # The owner of the folder data
+    ports: ["127.0.0.1:8080:8080"] # Only this computer can reach it
+    volumes: ["./data:/data"]
+    environment:
+      CF_TEAM_DOMAIN: ${CF_TEAM_DOMAIN:-}
+      CF_POLICY_AUD: ${CF_POLICY_AUD:-}
+      PINBIN_OPEN: ${PINBIN_OPEN:-}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

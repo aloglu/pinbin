@@ -10,11 +10,10 @@ import traceback
 from collections import Counter
 from pathlib import Path
 
-from app.ste_lint import lint_text
-
 from . import __version__
 from .engine import Trouble
 from .kinds import PLACES, SOLDERED, STATES, TYPES, Invalid
+from .ste_lint import lint_text
 from .store import Conflict, Missing
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")

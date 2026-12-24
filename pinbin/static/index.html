@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Pinbin</title>
+    <link rel="icon" href="/static/icon.svg" />
+    <link rel="preload" href="/static/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/static/css/app.css" />
+    <script src="/static/js/theme.js"></script>
+    <script type="module" src="/static/js/app.js"></script>
+    <link rel="modulepreload" href="/static/js/actions.js" />
+    <link rel="modulepreload" href="/static/js/breadboard.js" />
+    <link rel="modulepreload" href="/static/js/changes.js" />
+    <link rel="modulepreload" href="/static/js/details.js" />
+    <link rel="modulepreload" href="/static/js/dom.js" />
+    <link rel="modulepreload" href="/static/js/engine/clearance.js" />
+    <link rel="modulepreload" href="/static/js/engine/core.js" />
+    <link rel="modulepreload" href="/static/js/engine/drawing.js" />
+    <link rel="modulepreload" href="/static/js/engine/fit.js" />
+    <link rel="modulepreload" href="/static/js/engine/kadran-board.js" />
+    <link rel="modulepreload" href="/static/js/engine/kadran.js" />
+    <link rel="modulepreload" href="/static/js/engine/models/boards.js" />
+    <link rel="modulepreload" href="/static/js/engine/models/families.js" />
+    <link rel="modulepreload" href="/static/js/engine/models/index.js" />
+    <link rel="modulepreload" href="/static/js/engine/models/kadran.js" />
+    <link rel="modulepreload" href="/static/js/engine/models/modules.js" />
+    <link rel="modulepreload" href="/static/js/engine/models/xiao-and-power.js" />
+    <link rel="modulepreload" href="/static/js/engine/parts/boards.js" />
+    <link rel="modulepreload" href="/static/js/engine/parts/families.js" />
+    <link rel="modulepreload" href="/static/js/engine/parts/modules.js" />
+    <link rel="modulepreload" href="/static/js/engine/parts/pico2.js" />
+    <link rel="modulepreload" href="/static/js/engine/parts/xiao-and-power.js" />
+    <link rel="modulepreload" href="/static/js/engine/project-drawing.js" />
+    <link rel="modulepreload" href="/static/js/engine/project.js" />
+    <link rel="modulepreload" href="/static/js/engine/resistors.js" />
+    <link rel="modulepreload" href="/static/js/engine/shapes.js" />
+    <link rel="modulepreload" href="/static/js/engine/solder.js" />
+    <link rel="modulepreload" href="/static/js/engine/sources.js" />
+    <link rel="modulepreload" href="/static/js/gestures.js" />
+    <link rel="modulepreload" href="/static/js/list.js" />
+    <link rel="modulepreload" href="/static/js/page.js" />
+    <link rel="modulepreload" href="/static/js/part-view.js" />
+    <link rel="modulepreload" href="/static/js/project-details.js" />
+    <link rel="modulepreload" href="/static/js/project-view.js" />
+    <link rel="modulepreload" href="/static/js/projects.js" />
+    <link rel="modulepreload" href="/static/js/records.js" />
+    <link rel="modulepreload" href="/static/js/resistor.js" />
+    <link rel="modulepreload" href="/static/js/router.js" />
+    <link rel="modulepreload" href="/static/js/rows.js" />
+    <link rel="modulepreload" href="/static/js/settings.js" />
+    <link rel="modulepreload" href="/static/js/state.js" />
+    <link rel="modulepreload" href="/static/js/text.js" />
+    <link rel="modulepreload" href="/static/vendor/three.module.min.js" fetchpriority="low" />
+  </head>
+  <body>
+    <div id="pg">
+      <div id="app">
+        <nav id="list" aria-label="Everything">
+          <div id="bar">
+            <div id="lists">
+              <a href="/parts" data-page="parts" data-bold="Parts">Parts</a><a href="/projects" data-page="projects" data-bold="Projects">Projects</a><a href="/to-buy" data-page="to-buy" data-bold="To Buy">To Buy</a>
+            </div>
+            <div id="open" hidden></div>
+            <button class="sq" id="seek" aria-label="Search" title="Search" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg>
+            </button>
+            <a class="sq gear" href="/settings" data-page="settings" aria-label="Settings" title="Settings"
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg
+            ></a>
+            <label class="find" hidden
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg
+              ><input id="find" type="search" placeholder="Name, place or word" aria-label="Find a part or a project by its name, its place or a word" autocomplete="off" /><span id="hits" role="status"></span
+              ><button class="sq" id="clr" aria-label="Close the search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button
+            ></label>
+          </div>
+          <div class="sc" id="ls"><ul></ul></div>
+        </nav>
+        <main id="main">
+          <div id="tool">
+            <div id="mode">
+              <button data-mode="3d" data-bold="3D">3D</button><button data-mode="flat" data-bold="Flat">Flat</button><button data-mode="photo" data-bold="Photo">Photo</button>
+            </div>
+            <div id="zoom">
+              <button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+              <button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+              <button id="reset" aria-label="Reset. Show everything again">Reset</button>
+            </div>
+            <button id="turn" aria-label="Turn it over">Turn</button>
+            <button id="fold" aria-pressed="true" data-bold="Details">Details</button>
+          </div>
+          <div id="sides" role="group" aria-label="Side" hidden></div>
+          <div id="view" tabindex="0" role="group">
+            <div id="flat"></div>
+            <img id="photo" alt="" hidden />
+            <p id="blank" hidden>There is no picture of this part yet.</p>
+            <p id="wait">The 3D model comes in a moment.</p>
+            <svg id="over" aria-hidden="true"></svg>
+            <p id="undrawn" hidden>This side is not drawn in detail yet.</p>
+          </div>
+        </main>
+        <section id="rows" aria-label="Details"></section>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="ask" aria-labelledby="ask-t"></dialog>
+    <script type="application/json" id="workshop">{}</script>
+  </body>
+</html>

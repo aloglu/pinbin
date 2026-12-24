@@ -1,0 +1,156 @@
+"""The web server: who may come in, what it answers, and that the page starts complete."""
+
+import json
+import re
+import shutil
+import time
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from pinbin import server
+from pinbin.server import create_app
+
+LAMP = {"do": "create", "kind": "part", "id": "lamp", "data": {"name": "Red</script>\u2028LED", "type": "Lights and sound"}}
+TEAM = "https://team.example"
+
+
+@pytest.fixture
+def web(tmp_path, monkeypatch):
+    monkeypatch.setenv("PINBIN_OPEN", "1")
+    with TestClient(create_app(tmp_path, "", "")) as c:
+        yield c
+
+
+def send(c, *actions, ref="web-ref-0001", **k):
+    return c.post("/api/changes", json={"ref": ref, "message": "Test", "actions": list(actions)}, **k)
+
+
+def test_change_and_read(web, tmp_path):
+    r = send(web, LAMP)
+    assert r.status_code == 200 and r.json()["change"] == 1 and r.json()["workshop"]["part"][0]["id"] == "lamp"
+    assert web.get("/api/workshop").json()["version"] == 1
+    assert web.get("/api/workshop?since=1").status_code == 204 and web.get("/api/workshop?since=0").status_code == 200
+    h = web.get("/api/history?record=lamp").json()
+    assert h[0]["actor"] == "owner" and web.get("/api/history?limit=0").status_code == 422
+    assert web.get("/healthz").json() == {"version": 1}
+    assert len(list((tmp_path / "backups").iterdir())) == 0  # The copy of today is made before the next change
+    assert send(web, LAMP).json()["again"] is True
+    send(web, {"do": "add", "id": "lamp", "more": 1}, ref="web-ref-0002")
+    assert len(list((tmp_path / "backups").iterdir())) == 1
+
+
+def test_errors_say_why(web):
+    send(web, LAMP)
+    for status, a in ((409, LAMP), (404, {"do": "add", "id": "none", "more": 1}), (422, {"do": "add", "id": "lamp", "more": "1"})):
+        r = send(web, a, ref=f"web-ref-e{status}")
+        assert r.status_code == status and len(r.json()["detail"]) > 10
+    for raw in (b"{", b"[]", b'{"ref":"12345678"}', b'"' + b"x" * 1_000_001 + b'"'):
+        assert web.post("/api/changes", content=raw).status_code == 422
+
+
+def test_the_page_starts_with_the_workshop_in_it(web):
+    bad = "</script><script>alert(1)</script><!--"
+    send(web, {**LAMP, "data": {**LAMP["data"], "note": bad}})
+    r = web.get("/")
+    assert r.status_code == 200 and "script-src 'self'" in r.headers["content-security-policy"] and bad not in r.text
+    d = json.loads(re.search(r'<script type="application/json" id="workshop">(.*?)</script>', r.text, re.S)[1])
+    assert d["build"] == [] and d["part"][0]["name"] == LAMP["data"]["name"] and d["part"][0]["note"] == bad and "Sensors" in d["types"]
+
+
+def test_the_page_names_every_module(web):
+    """The browser gets all modules at once, and not one after the other."""
+    names = set(re.findall(r'<link rel="modulepreload" href="/static/v-\w+/(js/[^"]+)"', web.get("/").text))
+    files = {str(f.relative_to(server.STATIC)) for f in (server.STATIC / "js").rglob("*.js")}
+    assert names == files - {"js/app.js", "js/theme.js"}  # These two have a script tag
+
+
+def test_files(web, tmp_path):
+    (tmp_path / "photos" / "a.webp").write_bytes(b"x")
+    assert web.get("/photos/a.webp").content == b"x"
+    for p in ("/photos/../pinbin.db", "/photos/%2e%2e/pinbin.db", "/static/../server.py", "/static/%2e%2e/server.py", "/pinbin.db"):
+        assert web.get(p).status_code == 404, p
+
+
+def test_a_new_pinbin_never_gets_an_old_file(web, tmp_path, monkeypatch):
+    """A browser or a server on the way can keep a file. So the page names exactly the files that belong to it."""
+    copy = tmp_path / "static"
+    shutil.copytree(server.STATIC, copy)
+    monkeypatch.setattr(server, "STATIC", copy)
+    with TestClient(create_app(tmp_path)) as c:
+        def names():
+            r = c.get("/")
+            assert r.headers["cache-control"] == "no-store"
+            return re.findall(r'(?:src|href)="(/static/[^"]+)"', r.text)
+        old = names()
+        assert len(old) > 20 and all(re.match(r"/static/v-[0-9a-f]{12}/\w", n) for n in old)
+        for n in old:
+            r = c.get(n)
+            assert r.status_code == 200 and "immutable" in r.headers["cache-control"], n
+        v = old[0].split("/")[2]
+        for since in (-1, c.get("/healthz").json()["version"]):
+            assert c.get(f"/api/workshop?since={since}").headers["x-pinbin"] == v
+        (copy / "js" / "page.js").write_text("// Another version")
+        new = names()
+        assert not set(old) & set(new) and c.get("/api/workshop").headers["x-pinbin"] == new[0].split("/")[2]
+        # A page that was open before still gets its files, but nobody keeps them under the old name
+        assert c.get(next(n for n in old if n.endswith("/page.js"))).headers["cache-control"] == "no-store"
+        for n in ("/static/js/page.js", new[0] + "x", f"/static/{v}/../server.py"):
+            assert "immutable" not in c.get(n).headers.get("cache-control", ""), n
+
+
+def test_another_website_cannot_change_anything(web):
+    for h in ({"sec-fetch-site": "cross-site"}, {"sec-fetch-site": "same-site"}, {"origin": "https://bad.example"}, {"origin": "null"}):
+        assert send(web, LAMP, headers=h).status_code == 403, h
+    assert send(web, LAMP, headers={"sec-fetch-site": "same-origin", "origin": "http://testserver"}).status_code == 200
+
+
+def test_it_does_not_start_open_by_mistake(tmp_path, monkeypatch):
+    monkeypatch.delenv("PINBIN_OPEN", raising=False)
+    for team, aud in (("", ""), (TEAM, ""), ("", "x"), ("http://team.example", "x")):
+        with pytest.raises(RuntimeError):
+            create_app(tmp_path, team, aud)
+
+
+def test_only_with_a_good_proof(tmp_path, monkeypatch):
+    monkeypatch.delenv("PINBIN_OPEN", raising=False)
+    good, bad = (rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(2))
+    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda self, t: type("K", (), {"key": good.public_key()}))
+    claims = {"aud": "pinbin", "iss": TEAM, "exp": time.time() + 60}
+
+    def proof(key=good, **c):
+        return {"cf-access-jwt-assertion": jwt.encode({k: v for k, v in {**claims, **c}.items() if v}, key, "RS256")}
+
+    with TestClient(create_app(tmp_path, TEAM + "/", "pinbin")) as c:
+        assert c.get("/healthz").status_code == 200
+        assert c.get("/api/workshop", headers=proof()).status_code == 200
+        assert send(c, LAMP, headers=proof()).status_code == 200
+        none = {"cf-access-jwt-assertion": jwt.encode(claims, None, "none")}
+        for h in ({}, none, proof(bad), proof(aud="other"), proof(iss="https://x"), proof(exp=time.time() - 9), proof(exp=None), {"cf-access-jwt-assertion": "x"}):
+            for path in ("/", "/api/workshop", "/photos/a.webp", "/static/index.html"):
+                assert c.get(path, headers=h).status_code == 401
+            assert send(c, LAMP, headers=h).status_code == 401
+            assert c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers=h).status_code == 401
+        assert send(c, LAMP, headers={**proof(), "origin": "https://bad.example"}).status_code == 403
+
+
+def test_each_page_has_its_own_address(web):
+    send(web, {"do": "create", "kind": "part", "id": "uno", "data": {"name": "Arduino Uno", "type": "Boards"}})
+    for a in ("/", "/parts", "/projects", "/to-buy", "/settings", "/find-a-resistor", "/find-a-resistor/4700", "/parts/arduino-uno"):
+        r = web.get(a)
+        assert r.status_code == 200 and "<title>Pinbin</title>" in r.text and r.headers["cache-control"] == "no-store", a
+    for a in ("/parts/nothing", "/projects/arduino-uno", "/drafts/draft-1", "/to-buy/arduino-uno"):  # The page still comes, and it says that there is nothing here
+        r = web.get(a)
+        assert r.status_code == 404 and "<title>Pinbin</title>" in r.text, a
+    assert web.get("/nothing").status_code == 404 and "Not Found" in web.get("/nothing").text
+
+
+def test_an_old_address_leads_to_the_new_one(web):
+    send(web, {"do": "create", "kind": "part", "id": "uno", "data": {"name": "Arduino Uno", "type": "Boards"}})
+    send(web, {"do": "edit", "id": "uno", "rev": 1, "set": {"name": "Uno, blue"}}, ref="web-ref-0002")
+    for a in ("/parts/arduino-uno", "/parts/uno"):
+        r = web.get(a, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == "/parts/uno-blue"
+    assert web.get("/parts/uno-blue", follow_redirects=False).status_code == 200

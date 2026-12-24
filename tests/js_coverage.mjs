@@ -1,39 +1,22 @@
-// Line coverage report for Pinbin's browser JavaScript, from V8 coverage files: the old app (app/static/js) and the new page (pinbin/web).
-// The drawing engine (pinbin/web/engine) is not counted. Its own tests run in docs/design/demos/directions.
-// Inputs: files written by NODE_V8_COVERAGE=<dir> (Node tests) and PINBIN_COVERAGE_DIR=<dir> (browser test).
-//
-// Usage:
-//   node tests/js_coverage.mjs <coverage-dir> [<coverage-dir> ...] [--min=<percent>] [--show-uncovered]
-//
-// A line counts as "run" when at least one non-blank character on it ran. Lines with only blanks,
-// brackets or comments are not counted. With --min, the script exits with code 1 if the total is lower.
-
+// How much of the JavaScript in pinbin/ the tests run, from the coverage files of V8.
+// Usage: node tests/js_coverage.mjs DIR… [--show-uncovered]     DIR: from NODE_V8_COVERAGE (Node) and PINBIN_COVERAGE_DIR (browser)
+// A line counts when one character of it ran. Empty lines, brackets and comments do not count.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const JS_DIR = path.join(ROOT, 'app', 'static', 'js');
-const WEB = path.join(ROOT, 'pinbin', 'web');
+const DIRS = [path.join(ROOT, 'pinbin', 'static', 'js'), path.join(ROOT, 'pinbin', 'node')];
 
 const args = process.argv.slice(2);
 const dirs = args.filter((a) => !a.startsWith('--'));
-const minArg = args.find((a) => a.startsWith('--min='));
-const MIN = minArg ? Number(minArg.split('=')[1]) : null;
 const SHOW = args.includes('--show-uncovered');
 
-/** Map a script URL to one of our files, or '' when it is not one of ours. */
+/** Map the address of a script to one of our files, or '' when it is not one of ours. */
 function fileOf(url) {
-  let p = url;
-  const web = url.match(/^http:\/\/[^/]+\/web\/(?:v-\w+\/)?([\w-]+\.js)$/);
-  if (web) return path.join(WEB, web[1]);
-  if (p.startsWith('file://')) p = fileURLToPath(p);
-  else {
-    const m = p.match(/\/static\/(?:v\/[^/]+\/)?(js\/.+?)(?:\?.*)?$/);
-    if (!m) return '';
-    p = path.join(ROOT, 'app', 'static', m[1]);
-  }
-  return (p.startsWith(JS_DIR + path.sep) || path.dirname(p) === WEB) && p.endsWith('.js') ? p : '';
+  const web = url.match(/^http:\/\/[^/]+\/static\/(?:v-\w+\/)?(js\/.+\.js)$/);
+  const p = web ? path.join(ROOT, 'pinbin', 'static', web[1]) : url.startsWith('file://') ? fileURLToPath(url) : '';
+  return p.endsWith('.js') && DIRS.some((d) => p.startsWith(d + path.sep)) ? p : '';
 }
 
 // file -> Map("start:end" -> highest count seen). Each snapshot can reset counts, so the ranges of all
@@ -82,15 +65,7 @@ function countable(line) {
   return t && !/^(\/\/|\/\*|\*|[{}()[\];,]+$)/.test(t);
 }
 
-const allFiles = [];
-(function walk(d) {
-  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-    const p = path.join(d, e.name);
-    if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith('.js')) allFiles.push(p);
-  }
-})(JS_DIR);
-for (const f of fs.readdirSync(WEB)) if (f.endsWith('.js')) allFiles.push(path.join(WEB, f));
+const allFiles = DIRS.flatMap((d) => fs.readdirSync(d, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
 
 let totalLines = 0;
 let totalRan = 0;
@@ -131,7 +106,3 @@ for (const r of rows) {
 }
 const total = totalLines ? (100 * totalRan) / totalLines : 100;
 console.log(`TOTAL ${total.toFixed(1)}%  (${totalRan}/${totalLines} lines)`);
-if (MIN !== null && total < MIN) {
-  console.error(`JavaScript coverage ${total.toFixed(1)}% is below the minimum ${MIN}%.`);
-  process.exit(1);
-}

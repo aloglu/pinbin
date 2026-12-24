@@ -8,7 +8,7 @@ import threading
 from collections import OrderedDict
 from pathlib import Path
 
-WORKER = Path(__file__).parent / "worker.mjs"
+WORKER = Path(__file__).parent / "node" / "worker.js"
 LONGEST = 75  # Seconds. Cloudflare waits 100.
 
 

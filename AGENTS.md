@@ -4,14 +4,15 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** the second round of Bench is approved, tested and committed. It is not live and not pushed: ask the owner first. The tag `columns` also needs a push. Next, both approved: one plain structure for all files, without the old app and the demos. Then a backup file, with Download and Restore in Settings.
+**Now (24 December 2026):** the second round of Bench and the plain structure of all files are approved, tested and committed. They are not live and not pushed: ask the owner first. The tag `columns` also needs a push. Next: the backup file in Settings (approved). Then Kadran becomes data like every other project, as its own step.
 
 **State**
 
-- `pinbin/` is the live Pinbin, on the owner’s server with the real records. Parts, shopping list, projects with saved steps and the agent’s side (`/mcp`, with drafts) are live. The [design notes](docs/DESIGN.md#current-direction) say how to deploy and go back.
-- `app/` is the old, stopped app. Ignore its structure and interface. Keep its data unchanged.
+- Pinbin runs on the owner’s server with the real records. Parts, shopping list, projects with saved steps and the agent’s side (`/mcp`, with drafts) are live. The [design notes](docs/DESIGN.md#current-direction) say how to deploy and go back.
+- `pinbin/` is the server: Python, FastAPI and SQLite. `pinbin/static/` is the page: plain JavaScript modules, without a framework or a build step. `pinbin/node/` plans a layout and answers the agent with the same code as the page. `pinbin/examples/` has two finished projects, and `pinbin/guide/` has the texts for agents.
+- The old app, the demos and the earlier plan are gone from `main`. Commit `63421cb` is the last one with them. On the owner's server, the data of the old app is in `~/apps/pinbin/pinbin-data/`. Keep it unchanged.
 - The look is [Plain](docs/DESIGN.md#plain-approved-22-december-2026). The only layout is [Bench](docs/DESIGN.md#settings-and-bench). The notes there also explain the addresses, two parts with the same name, and how to bring back Columns, the archived first layout.
-- A project is only data. Pinbin makes the layout, steps, checks and pictures in `pinbin/web/engine/`. Never write code or a layout for one project. Fix the [foundation](docs/DESIGN.md#first-real-projects) or a part record.
+- A project is only data. Pinbin makes the layout, steps, checks and pictures in `pinbin/static/js/engine/`. Never write code or a layout for one project. Fix the [foundation](docs/DESIGN.md#first-real-projects) or a part record.
 - We are building Pinbin now. The projects in it matter only when they help with that. Do not ask for decisions about them, and do not give building advice unless asked.
 
 **Do not bring back**
@@ -33,7 +34,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 
 ## How to work with the owner
 
-- **No generic models.** The owner rejected one on 23 December 2026. Judge the photos before you start, and ask at once for a better one. Compare every side with the photos (`tests/new/model-sheet.mjs`) before a commit. Follow [How a model is made](docs/DESIGN.md#how-a-model-is-made).
+- **No generic models.** The owner rejected one on 23 December 2026. Judge the photos before you start, and ask at once for a better one. Compare every side with the photos (`tests/browser/model-sheet.mjs`) before a commit. Follow [How a model is made](docs/DESIGN.md#how-a-model-is-made).
 - **Keep model controls inside their viewer.** Leave room for part names and board markings.
 - Model physical contacts, pins, leads and sockets in one coordinate system. Wire ends reference defined contacts. Flag misalignment and hole conflicts. Never snap a wire to a nearby hole to hide an error. Reconstruct geometry and SVG artwork from evidence. Use photos for comparison. Mark estimates and missing details.
 - Across Pinbin, assume hands may be busy. Give models, diagrams and lists the available space while keeping text easy to read. Keep controls and the current view in place when content changes. Minimize scrolling, extra actions and text. Show essential warnings where they matter.
@@ -65,7 +66,7 @@ The owner decides. Their chosen AI agent makes most workshop changes through the
 
 Design MCP operations before implementing each workspace. Require a message and a stable reference for each change. Preserve earlier records when reverting. Protect against accidental deletion, duplicate submissions and conflicting edits. Test with different agents.
 
-Design the application around these goals. The old app sets no requirements for the rebuild. Reuse engineering where helpful, especially verification, MCP tools, safety checks, and drawing code. Protect the owner's workshop records. After defining the structure, test it with new projects, parts and different agents.
+Design the application around these goals. Protect the owner's workshop records. Test the structure with new projects, parts and different agents.
 
 ## Trust, Target User & Hardware Safety
 
@@ -84,10 +85,10 @@ Design the application around these goals. The old app sets no requirements for 
 
 ## Testing
 
-- **Test everything you implement:** Each new or changed feature needs automatic tests in the same change: Python tests for server code, Node tests for pure JavaScript modules, and checks in `tests/test_ui_browser.mjs` for each new or changed screen part (on desktop and phone sizes).
+- **Test everything you implement:** Each new or changed feature needs automatic tests in the same change: Python tests in `tests/python/` for the server, Node tests in `tests/js/` for JavaScript that needs no browser, and checks in `tests/browser/` for each new or changed part of a screen (on a desktop and a phone).
 - **Expected values come from sources:** Take expected electrical values from datasheets or official pages, never from the current output of the code.
-- **UI audit:** `tests/test_ui_audit.mjs` must pass for every screen. Add each new screen or panel to its list. Do not add a finding to `tests/ui_audit_known.json` to make the test pass; that file is only for findings that wait for an owner decision, with a reason.
+- **UI audit:** each screen must pass the audit in `tests/browser/audit.mjs`. Add each new screen or panel to `SCREENS` in `tests/browser/pages.mjs`. Do not add an exception to make it pass.
 - **Look at the screen:** Before you report a UI change as done, look at it in a real browser on desktop and phone sizes.
-- **Mutation tests for safety code:** After a change to safety code (wiring checks, safety rules, build guide, board data, code checker), run `npm run mutation:js` and `mutmut run`. Add tests until no logic error survives. A changed message text that survives is acceptable only if no test can see it.
-- **Plain English in fixed texts:** Every new fixed text that a user reads (glossary starter terms, build guide tips, rule warnings, panel texts) must pass the STE check (`app/ste_lint.py`). `tests/test_ste_lint.py` checks them. To change a starter glossary text, add the old text to `GLOSSARY_CORRECTIONS`, so existing installations update too. Passing the check is not enough: also follow the [description rules](docs/DESIGN.md#plain-approved-22-december-2026). The owner found texts that passed it hard to understand.
+- **Mutation tests for safety code:** After a change to safety code (the planner, the checks of a project, the limits of parts, saving), run `npm run mutation:js` and `mutmut run`. Add tests until no logic error survives. A changed message text that survives is acceptable only if no test can see it.
+- **Plain English in fixed texts:** every fixed text in the page must pass the check in `pinbin/ste_lint.py`. `tests/python/test_ste_lint.py` finds the texts by itself. Passing the check is not enough: also follow the [description rules](docs/DESIGN.md#plain-approved-22-december-2026). The owner found texts that passed it hard to understand.
 - **Run all tests:** After the owner approves a change on the local build, run `tests/run_all.sh`. It must pass before the commit. If coverage went up, run `tests/run_all.sh --raise-min`. Never lower `tests/coverage_min.json`.

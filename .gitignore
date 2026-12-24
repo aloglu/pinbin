@@ -16,8 +16,4 @@ node_modules/
 mutants/
 reports/
 .stryker-tmp/
-
-# Local Kadran previews contain private source photos. Publish Public.html only.
-/docs/design/demos/kadran-independent/Pinbin.html
-/docs/design/demos/wiring-folio-review/Pinbin.html
-/docs/design/demos/sharing-folio/Pinbin.html
+.pytest_cache/

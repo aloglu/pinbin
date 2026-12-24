@@ -1,3 +1,3 @@
-"""Pinbin: a personal electronics workshop. This is the rebuild. The old app is in app/."""
+"""Pinbin: a workshop for one person who is new to electronics."""
 
 __version__ = "0.3"

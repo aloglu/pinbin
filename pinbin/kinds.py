@@ -12,29 +12,21 @@ TYPES = (
 PLACES = {"part": "parts", "project": "projects", "draft": "drafts", "buy": "to-buy"}  # The first word in the address of each page
 STATES = ("buy", "ordered", "arrived")
 BUILD = ("building", "built", "apart")
-COLOURS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown", "Purple", "Grey")  # As in web/engine/core.js
+COLOURS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown", "Purple", "Grey")  # As in static/js/engine/core.js
 
 
-def plans(folder=Path(__file__).parent / "projects"):
-    """The projects in Pinbin's own files. Two are examples of a project record, for a new workshop, the tests and the agent.
-    The other kind is a board for solder. Its steps still need code, so it stays a file."""
-    def read(name):
-        f = folder / name
-        return json.loads(f.read_text("utf-8")) if f.is_file() else None
-    made, solder = {}, {}
-    for f in sorted(folder.glob("*.json")):
-        id, _, rest = f.name.partition(".")
-        if rest == "json":
-            data = read(f.name)
-            made[id] = {k: v for k, v in data.items() if k not in ("id", "state", "done", "program")} | {
-                "plan": read(f"{id}.desk.json") or read(f"{id}.plan.json"),  # A layout from the desk wins over a planned one
-                "code": (folder / data["program"] / f"{data['program']}.ino").read_text("utf-8").strip()}
-        elif rest == "board.json":
-            solder[id] = {"need": read(f.name), "plan": read(f"{id}.plan.json")}
-    return made, solder
+def examples(folder=Path(__file__).parent / "examples"):
+    """Two finished projects, as records: for a new workshop, the tests and the agent. Each folder also opens in the Arduino app."""
+    made = {}
+    for f in (folder / "night_light", folder / "knob_timer"):  # The easy one first
+        data = json.loads((f / "project.json").read_text("utf-8"))
+        made[data["id"]] = {k: v for k, v in data.items() if k not in ("id", "state", "done", "program")} | {
+            "plan": json.loads((f / "layout.json").read_text("utf-8")), "code": (f / f"{f.name}.ino").read_text("utf-8").strip()}
+    return made
 
 
-EXAMPLES, SOLDERED = plans()
+EXAMPLES = examples()
+SOLDERED = ("kadran",)  # A board for solder. Its steps still need code, so it is in static/js/engine/ and not a record
 
 
 class Invalid(ValueError):

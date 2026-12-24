@@ -1,0 +1,18 @@
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider"
+
+[tool.coverage.run]
+source = ["pinbin"]
+parallel = true
+sigterm = true # The browser tests stop their servers with SIGTERM
+
+[tool.coverage.report]
+skip_empty = true
+
+# Small mistakes on purpose, one at a time. A test must find each one. Run: mutmut run, and then: mutmut results
+[tool.mutmut]
+paths_to_mutate = ["pinbin/kinds.py", "pinbin/store.py", "pinbin/work.py"]
+tests_dir = ["tests/python/"]
+also_copy = ["pinbin/", "tests/", "package.json"]

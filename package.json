@@ -1,9 +1,10 @@
 {
-  "name": "pinbin-dev-tools",
+  "name": "pinbin",
   "private": true,
-  "description": "Test tools only (mutation testing). Pinbin itself needs no Node packages.",
   "type": "module",
   "scripts": {
+    "test:js": "node --experimental-vm-modules --no-warnings --test tests/js/*.test.mjs",
+    "test:browser": "node --test tests/browser/browser.test.mjs",
     "mutation:js": "stryker run"
   },
   "devDependencies": {

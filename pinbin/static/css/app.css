@@ -1,0 +1,1706 @@
+/* The look of Pinbin. There is one layout: the list, the picture, and the details in a window on the picture. On a phone, a page takes the place of the list. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-weight: 200 800;
+  font-display: block;
+  src: url(../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-weight: 200 800;
+  font-display: block;
+  src: url(../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+:root {
+  color-scheme: light dark;
+  --act: light-dark(#0a55c4, #8fbaff);
+  --fill: light-dark(#0a55c4, #2b69d6);
+  --pick: light-dark(#dce9fc, #1c3354);
+  --ok: light-dark(#17733a, #63d08c);
+  --wait: light-dark(#d08a00, #f2b63a);
+  --band: light-dark(#f4f4f2, #212121);
+  --bg: light-dark(#fff, #151515);
+  --deep: light-dark(#fff, #121212);
+  --view: light-dark(#ebebe9, #1f1f1e);
+  --ink: light-dark(#161616, #f0f0ee);
+  --sub: light-dark(#575757, #b0b0ad);
+  --line: light-dark(#d6d6d4, #3a3a39);
+  --edge: light-dark(#767674, #7d7d7a);
+  --focus: light-dark(#0050d8, #8ab4ff);
+  --floor: var(--view); /* Under a 3D model */
+  --bar: 56px;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  margin: 0;
+  background: var(--deep);
+  color: var(--ink);
+  font:
+    400 16px/1.4 'Atkinson Hyperlegible Next',
+    'Atkinson Hyperlegible',
+    Verdana,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+[hidden] {
+  display: none !important;
+}
+/* Where the keyboard is. The page sets data-keys while somebody uses it, so a tap or a way back leaves no ring behind. */
+:focus {
+  outline: 0;
+}
+[data-keys] :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+/* The page */
+#pg {
+  container: pg/size;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+#app {
+  display: grid;
+  grid-template: minmax(0, 1fr) / clamp(332px, 24cqw, 440px) minmax(0, 1fr);
+  height: 100cqh;
+}
+#app:not(.ready),
+.empty :is(#main, #rows) {
+  visibility: hidden;
+}
+:is(#app.shut, #app.empty) #rows {
+  display: none;
+}
+#list,
+#rows,
+#main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#list {
+  grid-area: 1 / 1;
+  background: var(--deep);
+}
+#main {
+  grid-area: 1 / 2;
+  background: var(--view);
+}
+/* The details: a window that floats over the picture, with the same space on each side. It is as high as its words. */
+#rows {
+  grid-area: 1 / 2;
+  place-self: start end;
+  z-index: 2;
+  width: clamp(310px, 27cqw, 460px);
+  max-height: calc(100% - var(--bar) - 32px);
+  margin: calc(var(--bar) + 16px) 16px 16px 0;
+  border: 1px solid var(--edge);
+  background: var(--deep);
+  box-shadow: 0 6px 24px light-dark(#0002, #0008);
+}
+.sc {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sq {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.sq:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.sq svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: square;
+}
+
+/* The bar above the list: the lists, the search and the settings. On a phone, the name of an open page takes the place of the lists. */
+#bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--bar);
+  padding: 0 11px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+#lists {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  margin-bottom: -1px;
+}
+#bar a,
+#bar .sq {
+  color: var(--sub);
+  text-decoration: none;
+}
+#lists a {
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+  font-size: 17px;
+}
+#bar [aria-current='true'] {
+  color: var(--ink);
+}
+/* The chosen name is bold. It has room for the bold letters from the start, so nothing moves */
+[data-bold] {
+  display: grid;
+  place-content: center;
+}
+[data-bold]::after {
+  content: attr(data-bold) / '';
+  height: 0;
+  overflow: hidden;
+  font-weight: 700;
+  visibility: hidden;
+}
+#lists [aria-current='true'] {
+  font-weight: 700;
+  box-shadow: inset 0 -3px var(--act);
+}
+.gear[aria-current='true'] {
+  box-shadow: 0 6px var(--deep), 0 9px var(--act);
+}
+/* The search stands over the bar. Nothing else moves. */
+.find {
+  position: absolute;
+  inset: 5px 11px 5px 12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 12px;
+  border: 1px solid var(--edge);
+  background: var(--deep);
+  font-size: 18px;
+}
+#bar:has(.find:not([hidden])) > :not(.find) {
+  visibility: hidden;
+}
+.find:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.find > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--sub);
+  stroke-width: 2;
+}
+.find input {
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+[data-keys] .find input:focus-visible {
+  outline: 0;
+}
+.find input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+.find input::-webkit-search-cancel-button {
+  display: none;
+}
+#hits {
+  flex: none;
+  color: var(--sub);
+  font-size: 15px;
+}
+#open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+}
+#open [data-back] {
+  align-self: stretch;
+  height: auto;
+  color: var(--act);
+}
+#open h1 {
+  flex: 1;
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+/* One row, used for everything. The list draws only the rows in view, so there every row has one height. */
+.r {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 5px 22px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  font-size: 18px;
+  line-height: 1.25;
+  text-decoration: none;
+}
+a.r:not(.go) {
+  height: 64px;
+}
+.r .n {
+  flex: 1;
+}
+.r .v {
+  flex: none;
+  max-width: 62%;
+  color: var(--sub);
+  font-size: 16px;
+  text-align: right;
+}
+#rows .r .v {
+  max-width: 40%;
+}
+.r .v:has(> i) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.r .v i {
+  display: block;
+  width: 22px;
+  height: 8px;
+  border: 1px solid light-dark(#0005, #fff8);
+}
+.r .l {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 32px;
+}
+.r .l.num {
+  justify-items: start;
+  width: 24px;
+  height: auto;
+  color: var(--sub);
+  font-weight: 600;
+}
+.r .l i {
+  width: 24px;
+  height: 8px;
+  border: 1px solid light-dark(#0005, #fff8);
+}
+a.r .l,
+a.r .th {
+  width: 68px;
+  height: 48px;
+}
+/* Photos come from shops and have a white floor */
+.l .th {
+  width: 44px;
+  height: 36px;
+  padding: 1px;
+  object-fit: contain;
+  border-radius: 3px;
+  background: #fff;
+}
+.md { /* The model, when two parts have the same name */
+  display: block;
+  color: var(--sub);
+  font-size: 15px;
+  font-weight: 400;
+}
+@media (hover: hover) {
+  a.r:not([aria-current='true']):hover,
+  button.r:not([aria-pressed='true']):hover,
+  .opt:hover {
+    background: var(--view);
+  }
+}
+.r[aria-current='true'],
+.r[aria-pressed='true'] {
+  background: var(--pick);
+  box-shadow: inset 5px 0 var(--act);
+}
+.r[aria-current='true'] .n,
+.r[aria-pressed='true'] .n {
+  -webkit-text-stroke: 0.045em currentColor; /* Bold, but each letter is as wide as before. So no word goes to another line, and nothing moves */
+}
+.r[aria-pressed='true'] .num {
+  color: var(--act);
+}
+.r:not([aria-pressed='true']):has(.num .ok) .n {
+  color: var(--sub);
+}
+.act .n {
+  color: var(--act);
+  font-weight: 600;
+}
+/* An arrow shows that a row opens */
+#rows :is([aria-expanded], .go)::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 5px 0;
+  border: solid var(--act);
+  border-width: 0 2.4px 2.4px 0;
+  rotate: 45deg;
+}
+#rows .go::after {
+  margin-bottom: 0;
+  rotate: -45deg;
+}
+#rows [aria-expanded='true']::after {
+  margin-bottom: -5px;
+  rotate: 225deg;
+}
+#rows .r[aria-expanded='true'] {
+  border-bottom-color: transparent;
+  background: var(--view);
+  -webkit-text-stroke: 0.045em currentColor;
+}
+#rows [data-k='wire'][aria-expanded='true'] .v {
+  display: none; /* Both ends stand right below */
+}
+#ls ul {
+  position: relative;
+}
+#ls li {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 64px;
+}
+#ls .n {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.15;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+#ls h3 {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px;
+  height: 64px;
+  margin: 0;
+  padding: 0 22px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+#ls h3 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ls h3 button {
+  flex: none;
+  height: 44px;
+  margin: 0 -16px -8px 0;
+  padding: 15px 16px 5px;
+  color: var(--act);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.none0 {
+  padding: 16px 22px;
+}
+#ls :is(.none0, .set) {
+  position: static;
+  height: auto;
+}
+.g {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 22px 5px;
+  border-bottom: 1px solid var(--line);
+  background: var(--deep);
+  color: var(--sub);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.g span {
+  font-size: 15px;
+}
+
+/* Results and states */
+.s {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.s.stop {
+  background: #c8101c;
+  color: #fff;
+}
+.s.good {
+  background: #17733a;
+  color: #fff;
+}
+.s.check {
+  background: #ffcc1f;
+  color: #161616;
+}
+.s.none {
+  box-shadow: inset 0 0 0 1px currentColor;
+  font-weight: 400;
+}
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.st.ok,
+.g span .st {
+  color: var(--ok);
+}
+.st.wait {
+  color: var(--sub);
+  font-weight: 400;
+}
+.st i,
+.r .v .st i {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--wait);
+}
+.ok:is(svg) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--ok);
+  fill: none;
+  stroke: light-dark(#fff, #10241a);
+  stroke-width: 3.2;
+}
+.st .ok:is(svg) {
+  width: 17px;
+  height: 17px;
+}
+
+/* Buttons and links */
+.b {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  font-weight: 600;
+}
+a.b {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+.b.k {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: #fff;
+}
+.b.did {
+  border-color: #17733a;
+  background: #17733a;
+  color: #fff;
+}
+a.t {
+  padding: 7px 0;
+  margin: -7px 0;
+  color: var(--act);
+  text-underline-offset: 3px;
+}
+.w {
+  padding: 7px 2px;
+  margin: -7px -2px;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--act);
+  text-underline-offset: 3px;
+}
+.sg {
+  min-height: 46px;
+  padding: 0 12px;
+}
+.sg + .sg {
+  margin-left: -1px;
+}
+.sg[aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--act);
+  font-weight: 700;
+}
+.sgs {
+  display: flex;
+}
+.tabs {
+  display: flex;
+  flex: none;
+  height: 52px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  padding: 0 10px;
+  color: var(--sub);
+  font-size: 17px;
+}
+.tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: inset 0 -3px var(--act);
+}
+
+/* The words */
+.top {
+  flex: none;
+  padding: 14px 22px 10px;
+}
+.top h1 {
+  font-size: 23px;
+  line-height: 1.2;
+}
+.top [data-back] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  margin: -8px 0 0 -8px;
+  color: var(--act);
+  font-size: 17px;
+  text-decoration: none;
+}
+.in,
+.step {
+  padding: 4px 22px 20px;
+  font-size: 18px;
+}
+.un {
+  padding: 2px 22px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--view);
+  font-size: 17px;
+}
+.un .word,
+.src0 {
+  padding: 16px 22px 24px;
+}
+.say {
+  font-size: 20px;
+}
+#rows h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+#rows h2 .s {
+  margin-right: 8px;
+  vertical-align: 3px;
+}
+#rows h3 {
+  margin: 0;
+  padding: 14px 22px 8px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 16px;
+  font-weight: 400;
+}
+#rows small {
+  color: var(--sub);
+  font-size: 15px;
+}
+.tx,
+:is(.tx, .un) p + p {
+  margin-top: 8px;
+}
+.care {
+  margin-top: 12px;
+  padding: 1px 0 1px 14px;
+  border-left: 4px solid #ffcc1f;
+  font-size: 17px;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.acts:empty {
+  display: none;
+}
+.acts .b {
+  min-height: 48px;
+}
+.in .acts .k {
+  flex: 1 0 auto;
+  order: -1;
+  min-height: 56px;
+  font-size: 18px;
+  text-align: center;
+}
+.now {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+.now button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.pv {
+  margin: 14px 0 4px;
+}
+.pv .sg {
+  flex: 1;
+  text-align: center;
+}
+.wd { /* What an underlined word means */
+  position: relative;
+  margin-top: 8px;
+  padding: 10px 52px 10px 14px;
+  border: 1px solid var(--act);
+  scroll-margin-bottom: 90px;
+  color: var(--ink);
+  font-size: 17px;
+}
+.wd .sq {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.rs { /* What a test shows, and what that means */
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 0 12px;
+  font-size: 17px;
+}
+.rs .s {
+  margin-right: 8px;
+  padding: 0 5px;
+  font-style: normal;
+}
+
+/* Fields */
+.fd input,
+.fd textarea,
+.ct input,
+#f-size {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--bg);
+}
+.fd input:focus,
+.fd textarea:focus,
+.ct input:focus,
+#f-size:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: -1px;
+}
+.fd ::placeholder,
+.ct input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+  font-weight: 400;
+}
+.r.fd {
+  padding-block: 8px;
+}
+.fd input {
+  flex: 0 1 62%;
+}
+.fd input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+.fd.long {
+  display: block;
+}
+.fd.long textarea {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  resize: none;
+}
+.uns {
+  margin-left: 8px;
+  color: light-dark(#8a5200, #f2b63a);
+  font-size: 15px;
+}
+.ct {
+  display: flex;
+  align-items: center;
+  margin: 0 -8px 0 0;
+}
+.ct input {
+  width: 56px;
+  padding: 0;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+}
+.ct .sq {
+  color: var(--act);
+}
+#f-size {
+  width: 130px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* One step */
+.at {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--sub);
+}
+.at .sq {
+  width: 48px;
+  height: 48px;
+  color: var(--act);
+}
+.at .sq:first-child {
+  margin-left: -14px;
+}
+.at .all {
+  min-height: 48px;
+  margin-left: auto;
+  color: var(--act);
+}
+.bars {
+  display: flex;
+  gap: 3px;
+  margin: 2px 0 16px;
+}
+.in .bars {
+  margin: 14px 0 0;
+}
+.bars i {
+  flex: 1;
+  height: 8px;
+  background: var(--line);
+}
+.bars .o {
+  background: var(--ok);
+}
+.bars .n {
+  background: var(--act);
+}
+.step {
+  min-height: 330px;
+}
+#rows .step h2 {
+  font-size: 28px;
+  line-height: 1.15;
+}
+.step .tx {
+  font-size: 19px;
+}
+.do {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px 16px;
+  background: var(--deep);
+}
+.do .st {
+  font-size: 17px;
+}
+.do .b {
+  flex: 1;
+  min-height: 60px;
+  font-size: 20px;
+  text-align: center;
+}
+.do .st + .b {
+  flex: none;
+}
+
+/* A wire: which one, where it goes, why */
+.take {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.take i {
+  flex: none;
+  width: 44px;
+  height: 12px;
+  border: 1px solid light-dark(#0007, #fffb);
+  border-radius: 6px;
+}
+.take button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: -6px 0;
+  text-align: left;
+}
+#rows .take button::after {
+  display: none;
+}
+/* A colour block: flat colour. Hover and press only change its shade, towards the colour of its arrow. */
+.take button i,
+.cs i {
+  border: 0;
+  border-radius: 3px;
+  background: var(--w);
+  transition: background-color 0.15s;
+}
+.take button i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 24px;
+}
+.take svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 2.5;
+  transition: transform 0.15s;
+}
+.take [aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  :is(.take, .cs) button:hover i {
+    background: color-mix(in oklab, var(--w) 78%, var(--on));
+  }
+}
+:is(.take, .cs) button:active i {
+  background: color-mix(in oklab, var(--w) 60%, var(--on));
+  transition: none;
+}
+.ends {
+  display: grid;
+  gap: 4px;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.un .ends {
+  margin-top: 8px;
+  font-size: 19px;
+}
+.ends b {
+  display: flex;
+  gap: 10px;
+}
+.ri { /* The same rings as in the picture */
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 5px;
+  border: 3.5px solid #d4006a;
+  border-radius: 50%;
+}
+.ri.dk {
+  border-color: #3df2ff;
+  box-shadow: 0 0 0 1px light-dark(#001a1f, #0000);
+}
+.why {
+  color: var(--sub);
+}
+.cs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 10px -4px 0;
+}
+.cs button {
+  min-height: 52px;
+  padding: 4px;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+}
+.cs i {
+  display: block;
+  height: 24px;
+  margin-bottom: 3px;
+}
+.cs button[aria-pressed='true'] {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px var(--act);
+}
+
+/* The program */
+.code {
+  margin: 0;
+  padding: 12px 16px;
+  font: 14px/1.5 ui-monospace, Consolas, Menlo, monospace;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 2;
+}
+.code i {
+  color: var(--ok);
+  font-style: normal;
+}
+.cp {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--deep);
+}
+.cp .b {
+  display: block;
+  width: 100%;
+  height: 48px;
+  text-align: center;
+}
+
+/* Find a resistor */
+.hues {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.hues button {
+  padding: 5px 0 3px;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+}
+.hues i {
+  display: block;
+  height: 28px;
+  margin: 0 5px 3px;
+}
+.hues i,
+.dot {
+  border: 1px solid light-dark(#0005, #fff8);
+}
+.dot {
+  flex: none;
+  width: 30px;
+  height: 20px;
+}
+.hues button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.hues button[aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--act);
+  font-weight: 700;
+}
+.fs + .hues {
+  margin-top: 6px;
+}
+.fr #rows .v {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Settings */
+.set h2 {
+  padding: 18px 22px 6px;
+  font-size: 18px;
+}
+.set p {
+  padding: 16px 22px;
+  color: var(--sub);
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.opt:first-child {
+  border-top: 1px solid var(--line);
+}
+.opt::before {
+  content: '';
+  box-sizing: border-box;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--sub);
+  border-radius: 50%;
+}
+.opt[aria-checked='true'] {
+  font-weight: 700;
+}
+.opt[aria-checked='true']::before {
+  border-color: var(--act);
+  background: radial-gradient(var(--act) 5px, #0000 5.5px);
+}
+
+/* A question before something is lost, and a message */
+#ask {
+  width: min(440px, calc(100vw - 32px));
+  padding: 22px 24px 24px;
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+}
+#ask::backdrop {
+  background: #0009;
+}
+#ask h2 {
+  font-size: 22px;
+  line-height: 1.25;
+}
+#ask p {
+  margin: 8px 0 20px;
+  font-size: 17px;
+}
+#ask form {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+#ask .b {
+  min-height: 48px;
+  padding: 0 20px;
+}
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 9;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  min-height: 50px;
+  padding: 0 6px 0 16px;
+  background: var(--ink);
+  color: var(--bg);
+  --focus: light-dark(#8ab4ff, #0050d8);
+}
+#toast button {
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+#toast span {
+  padding-block: 8px;
+}
+
+/* The buttons of the picture stand above it. The sides of the flat drawing have a row of their own. */
+#tool,
+#sides {
+  display: flex;
+  flex: none;
+  padding: 0 14px;
+}
+#tool {
+  height: var(--bar);
+}
+#sides {
+  flex-wrap: wrap;
+  margin-right: var(--room, 0);
+}
+#mode,
+#zoom {
+  display: flex;
+}
+#zoom {
+  margin-left: 16px;
+}
+:is(#tool, #sides) button {
+  min-width: 44px;
+  height: 100%;
+  padding: 0 10px;
+  color: var(--sub);
+  font-size: 17px;
+  text-align: center;
+}
+#sides button {
+  height: 44px;
+}
+:is(#tool, #sides) button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: inset 0 -3px var(--act);
+}
+#tool [aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+#fold {
+  margin-left: auto;
+}
+#view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--view);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+#view:active {
+  cursor: grabbing;
+}
+#view.ph {
+  background: #fff;
+}
+#view canvas,
+#flat,
+#flat svg,
+#over {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#view:not(.d3) canvas,
+#view.soon canvas,
+#view.d3:not(.soon) #flat {
+  display: none;
+}
+#view canvas {
+  animation: come 0.15s;
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+#flat svg {
+  transform-origin: 0 0;
+}
+#over {
+  pointer-events: none;
+}
+#photo {
+  position: absolute;
+  inset: 0;
+  width: calc(100% - var(--room, 0px));
+  height: 100%;
+  padding: 24px;
+  object-fit: contain;
+  transform-origin: 0 0;
+  background: #fff;
+  pointer-events: none;
+}
+#blank,
+#wait {
+  position: absolute;
+  inset: calc(50% - 1em) var(--room, 0) auto 0;
+  padding: 0 16px;
+  color: var(--sub);
+  text-align: center;
+}
+#view:not(.soon) #wait {
+  display: none;
+}
+#wait { /* Only when it takes longer than usual */
+  animation: come 0.3s 1.5s backwards;
+}
+#undrawn {
+  position: absolute;
+  top: 8px;
+  left: 24px;
+  color: var(--sub);
+  font-size: 15px;
+  pointer-events: none;
+}
+/* Flat drawings: true shape and colour, no light or shadow */
+.art {
+  display: block;
+}
+.art text {
+  font-family: inherit;
+}
+.l .art {
+  width: 100%;
+  height: 100%;
+}
+.silk {
+  pointer-events: none;
+}
+.sh,
+.sh2,
+.gl,
+.art [stroke-opacity],
+.art [fill='#fff'][opacity],
+.art [stroke='#fff'][opacity] {
+  display: none;
+}
+.art .ol {
+  stroke: light-dark(#000a, #fff6);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.dim {
+  opacity: 0.13;
+}
+.half {
+  opacity: 0.7;
+}
+.gone,
+.halo {
+  display: none;
+}
+.hit {
+  fill: none;
+  stroke: #000;
+  stroke-width: 5;
+  opacity: 0;
+  pointer-events: stroke;
+}
+.wire,
+.oct,
+.pin,
+.spot {
+  cursor: pointer;
+}
+.wire path[stroke='#000']:not(.hit) {
+  stroke: light-dark(#000, #a3a3a0);
+}
+#flat :is(.tap, .hz) {
+  fill: #000;
+  opacity: 0;
+  cursor: pointer;
+}
+/* Names of pins and things */
+.pin path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.pin circle {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.pin text {
+  fill: var(--ink);
+  font-size: 14px;
+}
+.pin .bx {
+  fill: var(--view);
+}
+.pin.on .bx,
+.pin.on circle {
+  fill: var(--ink);
+}
+.pin.on text {
+  fill: var(--bg);
+  font-weight: 700;
+}
+#over:has(.ro) .pin text {
+  font-size: 15px;
+  font-weight: 700;
+}
+#over .ro {
+  fill: var(--sub);
+  font-size: 15px;
+  font-weight: 400;
+}
+.fr .pin :is(circle, .bx) {
+  opacity: 0;
+}
+.fr .pin path {
+  stroke-width: 1.5;
+}
+.fr .pin text {
+  fill: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+.fr .pin.on path {
+  stroke: var(--act);
+  stroke-width: 3;
+}
+.fr .pin.on text {
+  fill: var(--act);
+}
+.tag path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.tag .hl {
+  stroke: var(--bg);
+  stroke-width: 4;
+}
+.tag circle {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.tag rect {
+  fill: var(--ink);
+}
+.tag text {
+  fill: var(--bg);
+  font-size: 15px;
+  font-weight: 700;
+}
+.tag.stop rect {
+  fill: #c8101c;
+}
+.tag.stop text {
+  fill: #fff;
+}
+.tag.stop path {
+  stroke: #c8101c;
+  stroke-width: 2;
+}
+/* A ring around each hole, a line down from the part above it, and a dotted way for counting */
+.rg path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.rg .hl {
+  stroke: var(--bg);
+  stroke-width: 6;
+}
+.rg circle {
+  fill: var(--ink);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+.rg .th {
+  stroke-width: 1.5;
+}
+.rg .th.hl {
+  stroke-width: 4;
+}
+.rg .lt {
+  stroke: #d4006a;
+  stroke-width: 3.5;
+}
+.rg .lt.hl {
+  stroke: #fff;
+  stroke-width: 0;
+}
+.rg .dk {
+  stroke: #3df2ff;
+  stroke-width: 3.5;
+}
+.rg .dk.hl {
+  stroke: #001a1fb0;
+  stroke-width: 7;
+}
+.rg .dt {
+  stroke-width: 5;
+  stroke-dasharray: 0 9;
+  stroke-linecap: round;
+}
+.rg .dt.hl {
+  stroke-width: 8.5;
+}
+/* The metal in a breadboard */
+.mt0 {
+  fill: #c9a45a;
+  opacity: 0.38;
+}
+.mt1 {
+  fill: #e0a52c;
+  stroke: #0a55c4;
+  stroke-width: 0.55;
+}
+#over .mt1 {
+  stroke-width: 2;
+}
+.mt1.no {
+  fill: #0a55c4;
+  fill-opacity: 0.12;
+}
+
+/* A small window on a computer */
+@container pg (max-width: 1250px) {
+  .at .sq {
+    width: 44px;
+  }
+  .r {
+    gap: 12px;
+  }
+  #ls a.r .l,
+  #ls a.r .th {
+    width: 52px;
+  }
+  :is(#tool, #sides) button {
+    min-width: 40px;
+    padding: 0 7px;
+    font-size: 16px;
+  }
+}
+/* On a phone, a page takes the place of the list. Its name stands in the bar. */
+@container pg (max-width: 899px) {
+  #app {
+    grid-template: auto minmax(0, 1fr) / 44cqw minmax(0, 1fr);
+  }
+  #app.item:not(.q) #ls,
+  #app.item:not(.q) .gear,
+  #app.item #lists,
+  #app:not(.item) #rows,
+  #app.q #rows,
+  #fold {
+    display: none;
+  }
+  :is(#app:not(.item), #app.q) #list {
+    grid-row: 1 / 3;
+  }
+  #main {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  #rows {
+    grid-area: 2 / 1;
+    place-self: stretch;
+    width: auto;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  #bar {
+    padding: 0 6px;
+  }
+  .find {
+    inset-inline: 6px;
+  }
+  :is(#tool, #sides) {
+    height: 44px;
+    margin: 0;
+    padding: 0 6px;
+  }
+  :is(#tool, #sides) button {
+    height: 44px;
+    padding: 0 8px;
+    font-size: 16px;
+  }
+  #zoom {
+    margin-left: auto;
+  }
+  #undrawn {
+    top: 8px;
+    left: 14px;
+  }
+  .r,
+  .in,
+  .step,
+  .un,
+  .src0,
+  .g,
+  .none0,
+  .opt,
+  .do,
+  .set :is(h2, p),
+  #rows h3,
+  #ls h3 {
+    padding-inline: 16px;
+  }
+  .hues i {
+    height: 24px;
+  }
+  .fr .pin text {
+    font-size: 17px;
+  }
+  #photo {
+    padding: 8px;
+  }
+}
+/* A phone: first the picture, then the words. The whole page moves, and the picture stays when something is chosen that is in it. */
+@container pg (max-width: 899px) and (orientation: portrait) {
+  #app {
+    display: flex;
+    flex-direction: column;
+  }
+  #app.item:not(.q) {
+    height: auto;
+    min-height: 100cqh;
+  }
+  #app:not(.item) #main,
+  #app.q #main {
+    display: none;
+  }
+  #list {
+    flex: 1;
+  }
+  #app.item:not(.q) #list {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    flex: none;
+  }
+  #main {
+    flex: none;
+    height: clamp(270px, 45cqh, 560px);
+  }
+  #app.on #main {
+    position: sticky;
+    top: var(--bar);
+    z-index: 3;
+  }
+  #rows {
+    flex: 1;
+    padding-top: 10px;
+  }
+  #rows .sc {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  .step {
+    min-height: calc(100cqh - var(--bar) - 71px - clamp(270px, 45cqh, 560px)); /* So Done is always at the bottom of the screen */
+    padding-bottom: 12px;
+    font-size: 16px;
+  }
+  .step .tx,
+  .step .take {
+    font-size: 17px;
+  }
+  .step .take {
+    margin-top: 8px;
+  }
+  .step .ends {
+    font-size: 19px;
+  }
+  .step .bars {
+    margin-bottom: 10px;
+  }
+  #rows:has(.step) {
+    padding-top: 0;
+  }
+  .do {
+    height: 71px;
+    padding-block: 8px 10px;
+    border-top: 1px solid var(--line);
+  }
+  .do .b {
+    min-height: 52px;
+  }
+}
+@container pg (max-width: 899px) {
+  #rows .step h2 {
+    font-size: 23px;
+  }
+}
+/* A phone on its side has the picture beside the words, as a large screen has */
+@container pg (max-width: 899px) and (orientation: landscape) {
+  .step {
+    min-height: 0;
+  }
+}
+@media (max-width: 899px) {
+  #toast { /* Above Done */
+    bottom: 84px;
+  }
+}
+/* What stays at the top must not cover a row that the page scrolls to */
+@media (max-width: 899px) and (orientation: portrait) {
+  #pg:has(#app.item) {
+    scroll-padding: var(--bar) 0 71px;
+  }
+  #pg:has(#app.on) {
+    scroll-padding-top: calc(var(--bar) + clamp(270px, 45svh, 560px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

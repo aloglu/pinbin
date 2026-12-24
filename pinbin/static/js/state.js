@@ -1,0 +1,34 @@
+// What the page shows now. Every part of the page reads and changes this one object.
+export const ST = {
+  // The page that is open
+  here: 'parts', // The key of what the address shows, such as parts or part-uno
+  cur: null, // The page in the picture and the details: [kind, id]
+  painted: '', // The page that is on the screen now
+  list: 'parts', q: '', // The open list, and the words in the search
+  types: [], // The groups of parts, in their order
+  // What is chosen on it
+  sel: null, // The chosen row: [kind, number]
+  term: null, // The word that is explained
+  tab: {}, // The open tab of each page
+  pend: null, // A count that is still changing: { f, id, base, now }
+  // Projects
+  pal: false, side: 0, // The colours of a wire are open, and the board is turned over
+  v: {}, wire: {}, at: {}, // The variant, the wire colours and the last step of each project
+  // The list
+  drawnRows: '', listTop: null, // The rows that are drawn, and where the list must stand after the next painting
+  seeking: false, pageTop: 0, // The search is open, and how far the person had scrolled on a phone before the results took the place of the page
+  // The details
+  shut: false, // The person put the window with the details away
+  hold: null, glide: null, redraw: false, // The control that the person pressed and its place, where the page is moving to, and whether the details are drawn at this moment
+  // The picture
+  models: 'coming', // The 3D models come after the page. here, or none: this browser cannot show them
+  shown: null, drawnFlat: null, // The part or project in the picture, and in the flat drawing
+  // A press goes down and then up. Until the person lets go, a painting waits in owed
+  held: false, owed: '',
+  // The way back. router.js explains these
+  entry: { n: 0, way: [], from: '', root: '' }, opened: false, returned: null, leaving: null, going: 0, home: false, reveal: false,
+  served: null, // The version of Pinbin that answers now
+};
+export const DRAFT = {}; // Text that is typed but not saved yet
+export const SENT = {}; // Counts that are on their way to the server. Until it answers, the record still has the old number
+export const HIST = { id: '', version: -1, rows: null, failed: false };
