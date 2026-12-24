@@ -1,7 +1,6 @@
 // Colours, words and small helpers that everything else uses.
 import { ST } from '../state.js';
 
-// Colours, words and small helpers that everything else uses.
 export const BLACK = '#22262a', RED = '#d8322b', BLUE = '#2a6fd0', YEL = '#f0b81c', GREEN = '#2f9a4c', WHITE = '#e9ebea', ORANGE = '#ef8b22', PURPLE = '#7d43a8', BROWN = '#8b5a2b', GREY = '#8e949e';
 // The person can use a wire of any colour. A plan suggests one. The page, the pictures and the texts all take the colour from here, so they always say what is on the desk.
 // Black or white, whichever is easier to see on this colour.

@@ -34,7 +34,7 @@ export function saveCount() {
   });
 }
 
-export const SAID = { place: 'Moved', note: 'Changed the note', order: 'Changed the order', price: 'Changed the price' };
+const SAID = { place: 'Moved', note: 'Changed the note', order: 'Changed the order', price: 'Changed the price' };
 export function saveField(e) {
   const [kind, id] = ST.cur, f = e.dataset.f, k = draftKey(f), val = e.value.trim(), rec = () => (kind == 'part' ? P : BUY)[id], base = rec()[f] || '', rev = rec().rev;
   if (val == base) { delete DRAFT[k]; return; }

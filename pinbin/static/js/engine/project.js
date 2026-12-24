@@ -136,7 +136,7 @@ export function make(data, plan, code = '') {
   };
   // ---- Checks: what is wrong stands first, then what needs a look, then what is right and why
   const pr = {
-    made: 1, id: data.id, name: data.name, state: data.state, done: data.done, goal: data.goal, saved: data.about || '', fam: data.id, screen: data.screen, data, plan, need, cast: all, loose: Object.fromEntries(Object.values(boards).map(o => [o.f.mark, o.id])),
+    made: 1, id: data.id, name: data.name, goal: data.goal, saved: data.about || '', screen: data.screen, data, plan, need, cast: all, loose: Object.fromEntries(Object.values(boards).map(o => [o.f.mark, o.id])),
     program: code.replace(/\b(\w+)(\s*=\s*)(A?\d+)(\s*;)/g, (t, n, a, v, z) => plan.pin?.[n] ? n + a + pinOf(n) + z : t), wires, steps, point, seats: Object.entries(LEG).map(([l, k]) => [l.split('.')[0], k]), LEG, wiresOf, moved,
     show: k => k[1] == '.' ? show(k) : '', base: ['bread', B.id, ...loose.map(o => o.id)], part: { usb: 'usbb', lcdon: 'lcd', ...Object.fromEntries(cast.map(o => [o.id, o.part])) },
     bodies: () => [...shapes.map(([o, s]) => s.w ? { id: o.id, p: [s.x, s.y], w: s.w, h: s.h } : { id: o.id, a: s.a, b: s.b, r: s.r }), ...pr.wires().filter(w => w.k == 'link').map(w => ({ id: w.id, wire: 1, a: hole(w.a), b: hole(w.b), r: .62 }))],
@@ -185,7 +185,7 @@ export function electric(pr) {
   }
   for (const o of parts) {
     for (const [n] of o.f.legs || []) if (!o.legs[n] && !o.f.free?.includes(n)) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where leg ${n} goes.`, [o.id]);
-    if (o.f.needs && o.f.needs != V || o.f.top && o.f.top < V) stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs || o.f.top} V.`, [o.id]);
+    if (o.f.needs && o.f.needs != V) stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs} V.`, [o.id]);
     if (o.f.volts && Object.values(o.legs).some(n => n == '5V' || outs.includes(n)) && (V < o.f.volts[0] || V > o.f.volts[1])) stop(`${cap0(o.me)} does not fit ${V} V`, `It gets ${V} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
     if (o.f.io && o.f.io < V - .3 && Object.values(o.legs).some(n => outs.includes(n) || B.same.some(s => s[0] == n && !HUB[n]))) stop(`${cap0(B.me)} sends too much to ${o.me}`, `Its signal pins can take ${o.f.io} V, and ${B.me} sends ${V} V. It needs a part in between that lowers this.`, [o.id]);
     if (!o.f.mark && !o.f.ways?.length) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);

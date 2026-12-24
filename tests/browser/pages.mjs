@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { auditPage } from './audit.mjs';
 import { saveCoverage } from './cdp.mjs';
-import { open, PAGE_READY, quiet, server, wait } from './open.mjs';
+import { open, quiet, server, wait } from './open.mjs';
 
 const J = JSON.stringify;
 const PROFILE = { desktop: 'desktop', phone: 'mobile-portrait', sideways: 'mobile-landscape' };

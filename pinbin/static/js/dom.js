@@ -1,7 +1,6 @@
 // Short names for the page's elements, messages, and a question before something is lost.
 import { esc } from './text.js';
 
-// Shared behaviour
 export const $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)];
 let toastT; export function toast(msg, undo, word = 'Undo') { let t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${word}</button>` : ''}`; t.hidden = false; if (undo) $('button', t).onclick = () => { undo(); t.hidden = true; }; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undo ? 15000 : 6000); }// Settings, questions before something is lost, and the details: all words about the open page stand in one column.
 // On a large screen the list stays, and the details stand in a window over the picture. On a phone, a page takes the place of the list.

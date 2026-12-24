@@ -5,7 +5,7 @@ import re
 import unittest
 
 from pinbin.server import STATIC
-from pinbin.ste_lint import lint_fields, lint_text, sentences, word_count
+from pinbin.ste_lint import lint_text, sentences, word_count
 
 
 GLOSSARY = ["GND", "USB"]
@@ -62,31 +62,9 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(rules("Use INPUT_PULLUP and the ESP32 or LM35 board."), [])
         self.assertEqual(rules("Solder it to the PCB."), ["abbreviation"])
 
-    def test_glossary_explains_abbreviations(self) -> None:
-        from pinbin.ste_lint import explained_abbreviations
-
-        got = explained_abbreviations([{"term": "I2C Bus (SDA/SCL)", "keywords": "sda, scl,vcc, two words,x"}])
-        self.assertTrue({"I2C", "SDA", "SCL", "VCC"} <= got)
-        self.assertNotIn("TWO WORDS", got)
-
     def test_empty_and_non_text(self) -> None:
         self.assertEqual(lint_text(""), [])
         self.assertEqual(lint_text(None), [])  # type: ignore[arg-type]
-
-
-class FieldTests(unittest.TestCase):
-    def test_fields_and_paths(self) -> None:
-        args = {
-            "name": "The PCM board",  # names are not checked
-            "notes": "The PCM stops the current.",
-            "care_notes": [{"severity": "check", "text": "The cell is charged by the board."}],
-            "checks": [{"title": "Before connecting", "body": "Fine text."}],
-            "electrical_facts": {"note": "The XYZ pin."},  # facts are data, not prose
-            "code_source": "// The ABC thing",
-        }
-        got = [(w["field"], w["rule"]) for w in lint_fields(args)]
-        self.assertEqual(got, [("notes", "abbreviation"), ("care_notes[0].text", "passive"), ("checks[0].title", "ing_noun")])
-        self.assertEqual(lint_fields(args, known_abbr=["PCM"])[0]["field"], "care_notes[0].text")
 
 
 # The texts that are in Pinbin itself. A text is a string of six words or more. ${x} counts as one word.

@@ -12,7 +12,6 @@ export const mount = (x, y, r = 1.4) => C(x, y, r + .5, '#e7d9a8', 'opacity=".75
 export const chip = (x, y, w, h, pins = 0) => (pins ? seq(pins, i => R(x - .7, y + (i + .5) * h / pins - .15, w + 1.4, .3, '#c9cdd1')) : '') + R(x, y, w, h, 'url(#blk)', .25) + C(x + .7, y + .7, .28, '#5c6165');
 const smd = (x, y, w = 1.6, h = .8, f = '#b89b72') => R(x, y, w, h, '#d7dadd', .1) + R(x + w * .22, y, w * .56, h, f);
 export const pinDown = (x, y, l = 6) => R(x - .32, y, .64, l, '#a4aab0', .15, 'class="ol"') + R(x - .2, y, .18, l, '#eef0f1');
-export const strip = (x, y, n, v) => v ? R(x - 1.27, y - 1.27, 2.54, n * 2.54, '#1d1f21', .3) : R(x - 1.27, y - 1.27, n * 2.54, 2.54, '#1d1f21', .3);
 export const BAND = ['#16110f', '#7a4021', '#d42a22', '#f07f1b', '#f5cf23', '#2f9a44', '#2a5fc4', '#7d43a8', '#83878b', '#f3f3f0'];
 
 export function resistor(ohm) {

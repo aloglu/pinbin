@@ -14,7 +14,7 @@ const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GREY], ORDER = [
 const JOB = { ground: 'g', power: 'p' }, holes = (n, w) => `${n} ${n == 1 ? 'hole' : 'holes'} ${w}`, SIDES = [['left', 'right'], ['upper', 'lower']];
 
 // The parts of a project, with what Pinbin knows about how they sit on the board. First the ones that you solder, in that order.
-export function solderCast(data) {
+function solderCast(data) {
   const first = (data.solder || []).flatMap(s => s.on), rank = id => first.includes(id) ? first.indexOf(id) : 99;
   return Object.fromEntries(Object.entries(data.with).sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : 1)).map(([id, o]) => {
     const p = P[o.part], f = padsOf(o.part);
@@ -140,7 +140,7 @@ export function makeSolder(data, plan) {
   obj[data.board] = [data.board]; needs[data.board] = 1;
   if (data.wire) { needs[data.wire] = 1; Object.defineProperty(obj, data.wire, { get: () => pr.wires().filter(w => !w.bare).map(w => w.id), enumerable: true }); }
   const [bw, bh] = board.size, box = [-bw / 2 - 9, -bh / 2 - 4, bw + 24, bh + 8], pr = {
-    made: 1, solder: 1, two: 1, id: data.id, name: data.name, goal: data.goal, get saved() { return fill(data.about || ''); }, fam: data.id, data, plan, cast, board, box, base: [data.board], obj, needs: Object.entries(needs), part: Object.fromEntries(all.map(o => [o.id, o.part])), AT, rowsOf, loose: {},
+    made: 1, solder: 1, two: 1, id: data.id, name: data.name, goal: data.goal, get saved() { return fill(data.about || ''); }, data, plan, cast, board, box, base: [data.board], obj, needs: Object.entries(needs), part: Object.fromEntries(all.map(o => [o.id, o.part])), AT, rowsOf, loose: {},
     ...(data.variants && { variants: data.variants.map(v => ({ ...v, get on() { return things(v.on); } })) }), wires, steps, show, wrong, legSay, from, mm, judge,
     point: k => { const [x, y] = mm(k); return [ST.side ? 2 * box[0] + box[2] - x : x, y]; }, path: w => softPath(w.path), // The way of a wire on the back, as points in millimetres. 3D and flat use the same one
     checks() {

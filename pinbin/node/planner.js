@@ -24,7 +24,7 @@ export function planner(need) {
   function judge(L) { // Everything that is wrong with a layout, and a score. Lower is better.
     const D = L.desk || {}, at = k => { if (!off(k)) return hole(k); const p = spotOf(k), d = D[k[0]]; return d ? [p[0] + d[0], p[1] + d[1]] : p; }; // desk: how far each loose board moved
     const pathOf = w => { const a = at(w.a), b = at(w.b), d = off(w.a) && D[w.a[0]] || [0, 0], l = need.path?.(w, [a[0] - d[0], a[1] - d[1]], [b[0] - d[0], b[1] - d[1]]); return l ? l.map(p => [p[0] + d[0], p[1] + d[1]]) : [a, b]; }; // The line of the wire as the picture draws it
-    const bad = [], S = {}, legs = [], bodies = [], own = {}, put = (k, net, who) => { const s = strip(k); if (own[s] && own[s][0] != net) bad.push(['joins', s, own[s][1], who]); own[s] ||= [net, who]; };
+    const bad = [], legs = [], bodies = [], own = {}, put = (k, net, who) => { const s = strip(k); if (own[s] && own[s][0] != net) bad.push(['joins', s, own[s][1], who]); own[s] ||= [net, who]; };
     for (const id of ids) { const p = L.place[id]; for (const [n, x, y] of legsOf(id, p)) { const k = ROW_AT[y] + x; legs.push([id, k, hole(k)]); put(k, parts[id].net[n] || `${id}.${n}`, id); } for (const o of shapes(id, p)) bodies.push([id, o]); }
     const W = L.wires.map(w => ({ ...w, pts: pathOf(w), st: need.nets[w.net].stage || w.st || 0, ph: need.nets[w.net].kind == 'gnd' ? 0 : need.nets[w.net].kind == 'pow' ? 2 : 1 })); W.forEach((w, i) => { w.i = i; });
     const seen = {}; for (const [id, k] of [...legs, ...W.flatMap(w => [[w.slot, w.a], [w.slot, w.b]])]) { if (seen[k]) bad.push(['same place', k, seen[k], id]); seen[k] = id; }

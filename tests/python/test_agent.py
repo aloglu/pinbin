@@ -108,8 +108,8 @@ def test_look_and_read(web):
               "aht | Air sensor | Sensors | 0 | details not checked", "night | Night light | not started", "kadran |"):
         assert x in everything, x
     red = good(web, "look", find="red led")
-    assert "ledr" in red and "ledy" not in red.split("SHOPPING")[0] and "PROJECTS" not in red
-    assert "SHOPPING" not in good(web, "look", kind="project") and "Nothing in the workshop" in good(web, "look", find="submarine")
+    assert "ledr" in red and "ledy" not in red.split("TO BUY")[0] and "PROJECTS" not in red
+    assert "TO BUY" not in good(web, "look", kind="project") and "Nothing in the workshop" in good(web, "look", find="submarine")
     text = good(web, "read", ids=["ledy", "buy-1", "night", "kadran"])
     assert '"rev": 1' in text and "Used in: Night light (night)" in text and "1. [ ] Unplug everything (unplug-everything)" in text and "## Pins that Pinbin chose" in text and "# Kadran (kadran)" in text
     assert '"plan"' not in text and "void setup()" in text

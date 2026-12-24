@@ -9,8 +9,6 @@ import { isBoard } from './engine/solder-fit.js';
 import { makeSolder } from './engine/solder-project.js';
 import { change, hooks, newRef, post, queue, refresh } from './changes.js';
 
-// Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
-// What the person did is a build: a record with the done steps, the colours of the wires, the variant and a state.
 // The steps, wires and checks of a project stay the same until a record, a colour, the variant or the side changes. The picture asks for them many times in a second.
 const TOLD = new WeakMap();
 function told(pr, k, f) {

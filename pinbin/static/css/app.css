@@ -21,7 +21,6 @@
   --pick: light-dark(#dce9fc, #1c3354);
   --ok: light-dark(#17733a, #63d08c);
   --wait: light-dark(#d08a00, #f2b63a);
-  --band: light-dark(#f4f4f2, #212121);
   --bg: light-dark(#fff, #151515);
   --deep: light-dark(#fff, #121212);
   --view: light-dark(#ebebe9, #1f1f1e);
@@ -1326,7 +1325,6 @@ a.t {
   pointer-events: none;
 }
 .sh,
-.sh2,
 .gl,
 .art [stroke-opacity],
 .art [fill='#fff'][opacity],
@@ -1345,9 +1343,6 @@ a.t {
   opacity: 0.7;
 }
 .gone,
-.halo {
-  display: none;
-}
 .hit {
   fill: none;
   stroke: #000;
@@ -1356,7 +1351,6 @@ a.t {
   pointer-events: stroke;
 }
 .wire,
-.oct,
 .pin,
 .spot {
   cursor: pointer;
@@ -1490,14 +1484,6 @@ a.t {
 .rg .dk.hl {
   stroke: #001a1fb0;
   stroke-width: 7;
-}
-.rg .dt {
-  stroke-width: 5;
-  stroke-dasharray: 0 9;
-  stroke-linecap: round;
-}
-.rg .dt.hl {
-  stroke-width: 8.5;
 }
 /* The metal in a breadboard */
 .mt0 {
