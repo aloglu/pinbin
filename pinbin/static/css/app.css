@@ -470,7 +470,7 @@ a.r .th {
 .none0 {
   padding: 16px 22px;
 }
-#ls :is(.none0, .set) {
+#ls :is(.none0, .set, .key) {
   position: static;
   height: auto;
 }
@@ -1165,7 +1165,7 @@ a.t {
   margin: 8px 0 20px;
   font-size: 17px;
 }
-#share-link {
+#ask input {
   width: 100%;
   height: 44px;
   margin-bottom: 20px;
@@ -1180,6 +1180,9 @@ a.t {
   padding: 0;
   border-color: transparent;
   color: var(--act);
+}
+#ask form:has(input) {
+  flex-wrap: wrap;
 }
 #ask form {
   display: flex;
@@ -1549,6 +1552,72 @@ a.t {
   .guest :is(#main, #rows) {
     grid-column: 1;
   }
+}
+/* The page for the sign-in */
+.door main {
+  width: min(420px, 100%);
+  margin: 14vh auto 0;
+  padding: 24px;
+  font-size: 18px;
+}
+.door h1 {
+  margin-bottom: 20px;
+  font-size: 32px;
+  line-height: 1.2;
+}
+.door .b {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 16px;
+  font-size: 18px;
+  text-align: center;
+}
+.door .b:disabled {
+  opacity: 0.6;
+}
+.door #lost {
+  min-height: 44px;
+  margin-top: 12px;
+  color: var(--act);
+}
+.door .code {
+  margin: 12px 0 18px;
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+}
+.door label {
+  display: block;
+  font-weight: 600;
+}
+.door input {
+  width: 100%;
+  height: 52px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--bg);
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+.door .sub {
+  margin-top: 16px;
+  color: var(--sub);
+  font-size: 16px;
+}
+#said:not(:empty) {
+  margin-bottom: 16px;
+  padding-left: 14px;
+  border-left: 4px solid #ffcc1f;
+}
+.key small {
+  display: block;
+  color: var(--sub);
+  font-size: 15px;
+}
+.key .b {
+  flex: none;
 }
 .no-link main {
   width: min(560px, 100%);

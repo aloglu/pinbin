@@ -27,6 +27,12 @@ export const sharing = size => async t => {
     assert.equal(await p.evaluate(`return document.querySelector('[data-share]').classList.contains('on')`), true);
   });
 
+  await t.test('the list To Buy goes into a message', async () => {
+    await p.go('to-buy'); await p.evaluate(`window.SENT_TO = []; ${phone ? `navigator.share = async x => { SENT_TO.push(x.text); };` : `Object.defineProperty(navigator, 'clipboard', { value: { writeText: async x => { SENT_TO.push(x); } }, configurable: true });`} paint(); return 1`);
+    await p.tap('#ls h3 button', phone ? 'Send list' : 'Copy list'); await p.is(`SENT_TO.length == 1`); assert.deepEqual(await p.evaluate('return SENT_TO'), ['2 × Screw, 3 mm']);
+    if (!phone) await p.toast(/The list is copied/);
+  });
+
   await t.test('a part has the button too, and a draft, a row to buy and the lists do not', async () => {
     for (const [h, n] of [['part-uno', 1], ['project-draft-1', 0], ['buy-buy-4', 0], ['find-resistor', 0], ['settings', phone ? 0 : 1]]) { await p.go(h); assert.equal((await seen('[data-share]')).length, n, h); }
   });
@@ -90,7 +96,7 @@ export const sharing = size => async t => {
     assert.equal((await links()).night, undefined); assert.equal(await p.evaluate(`return document.querySelector('[data-share]').classList.contains('on')`), false);
     quiet(p);
     const r = await fetch(`${url}/share/${old}`); assert.equal(r.status, 404);
-    await p.send('Page.navigate', { url: `${url}/share/${old}` }); await p.is(`document.querySelector('h1')?.innerText == 'This link does not work'`);
+    await p.send('Page.navigate', { url: `${url}/share/${old}` }); await p.is(`document.querySelector('h1')?.innerText == 'This link does not work' && document.readyState == 'complete'`);
     assert.deepEqual(await p.evaluate(`const b = document.querySelector('p').getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth, getComputedStyle(document.querySelector('h1')).fontFamily.includes('Atkinson')]`), [true, true, true]);
   });
 

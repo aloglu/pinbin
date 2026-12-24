@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Pinbin</title>
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/static/icon.svg" />
+    <link rel="stylesheet" href="/static/css/app.css" />
+    <script src="/static/js/theme.js"></script>
+    <script type="module" src="/static/js/sign-in.js"></script>
+  </head>
+  <body class="door">
+    <main>
+      <h1>Pinbin</h1>
+      <p id="said" role="status"></p>
+      <div id="known">
+        <button class="b k" id="in">Sign in</button>
+        <button class="word" id="lost">Sign in with a code</button>
+      </div>
+      <form id="new" hidden>
+        <p>Run this on the computer that runs Pinbin. It gives you a code.</p>
+        <pre class="code" tabindex="0">docker compose exec pinbin python -m pinbin.code</pre>
+        <label for="code">Code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="0000 0000" />
+        <button class="b k">Make a passkey</button>
+        <p class="sub">This device then opens Pinbin with your face, your finger or its own code. Pinbin has no password.</p>
+      </form>
+    </main>
+  </body>
+</html>

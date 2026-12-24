@@ -7,6 +7,7 @@ services:
     ports: ["127.0.0.1:8080:8080"] # Only this computer can reach it
     volumes: ["./data:/data"]
     environment:
+      PINBIN_URL: ${PINBIN_URL:-}
       CF_TEAM_DOMAIN: ${CF_TEAM_DOMAIN:-}
       CF_POLICY_AUD: ${CF_POLICY_AUD:-}
       PINBIN_OPEN: ${PINBIN_OPEN:-}

@@ -11,7 +11,8 @@ import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
-import { share, takeLinks } from './share.js';
+import { newAgent, newPasskey, removeAgent, removePasskey, signOut, takeKeys } from './keys.js';
+import { sendList, share, takeLinks } from './share.js';
 import { nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
 import { DOES, arrive, count, goInside, inProject, news, pick, saveCount, saveField, typing } from './actions.js';
@@ -49,8 +50,14 @@ document.addEventListener('click', e => {
   const d = b.dataset, pr = planNow();
   if (pr && inProject(pr, b, d)) return;
   if (d.share !== undefined) share();
+  else if (d.sendList !== undefined) sendList();
   else if (d.set) setTo(d.set, d.to);
   else if (d.restore !== undefined) chooseBackup();
+  else if (d.passkey) removePasskey(d.passkey);
+  else if (d.agent) removeAgent(d.agent);
+  else if (d.newPasskey !== undefined) newPasskey();
+  else if (d.newAgent !== undefined) newAgent();
+  else if (d.signOut !== undefined) signOut();
   else if (d.home !== undefined) { ST.home = true; if (ST.entry.step !== undefined) goBack(); else { ST.sel = ST.term = null; ST.home = false; paint(); } }
   else if (d.does) DOES[d.does]();
   else if (d.go) goInside(d.go);
@@ -132,7 +139,7 @@ setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && ro
 hooks.paint = paint; hooks.toast = toast;
 { // Everything that came with the page
   const first = JSON.parse($('#workshop').textContent);
-  ST.types = first.types; ST.guest = first.guest || ''; takeLinks(first.links); take(first);
+  ST.types = first.types; ST.guest = first.guest || ''; takeLinks(first.links); take(first); takeKeys(first.keys);
   if (ST.guest) { forgetWants(); $('#app').classList.add('guest'); }
 }
 if (ST.guest) ST.here = ST.guest;

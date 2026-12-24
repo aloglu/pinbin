@@ -35,7 +35,7 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - **The page starts complete.** The server puts the records and the plans in the first script. There is no build step. The page never shows a spinner for its own records.
 - **The drawing and planning code of the demos is now the engine** in `pinbin/static/js/engine/`. Two finished projects are in `pinbin/examples/`.
 - **Records say what a part is. The engine says how it looks.** `shapes.js` ties a drawing and a 3D model to an id. A part without a drawing shows its photo.
-- **The server refuses to start without protection.** It needs the Cloudflare sign-in, or `PINBIN_OPEN=1` on a computer that only the owner can reach. It keeps one copy of the database for each day with a change.
+- **The server refuses to start without protection.** It needs passkeys (`PINBIN_URL`), the Cloudflare sign-in, or `PINBIN_OPEN=1` on a computer that only the owner can reach. It keeps one copy of the database for each day with a change.
 - **The import** read the old data once, and it is gone. The owner's records and the rewritten texts are outside the repository, in `~/.local/share/pinbin-next/`.
 - **On a phone, a message lies on the picture.** At the bottom it covered the field that comes next. The browser test found this.
 - **It replaced the old Pinbin at the same address.** The owner left that choice to the agent. One set of records cannot drift apart, and the owner has nothing to set up. Until the later stages, the old projects, glossary, bench, guest links and MCP are not available.
@@ -414,8 +414,7 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 
 ### Ideas of the owner, not yet specified
 
-- A read-only link to one project for a person without access, and read-only access to all of Pinbin.
-- A sign-in with passkeys in place of Cloudflare Access. It also needs a new sign-in for agents, because `/mcp` uses Cloudflare today, and a way back in when a passkey is lost.
+- Read-only access to all of Pinbin for another person.
 - More ideas about design.
 
 <a id="sharing-idea"></a>
@@ -431,24 +430,28 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 - **The links are in `data/access.db`**, not in the records and not in the backup file. A restore never brings back a link that was stopped. Nobody can guess a link: it has 128 random bits. An agent has no tool for links.
 - **Everything under `/share/` is open to everybody**, with the files of the page under `/share/static/`. Everything else still needs the sign-in ([access.py](../pinbin/access.py)). Never put anything else under `/share/`.
 - **Cloudflare Access** needs one public path. In [Zero Trust](https://one.dash.cloudflare.com/): **Access controls**, **Applications**, the menu of Pinbin, **Edit**, **Destinations**, **Manage public paths**, add `/share/*`, **Apply** and **Save** ([their page](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)). Without it, a visitor sees the sign-in. The owner will not add this path, because Access goes away when the passkeys work. Until then, their links open only for people who can sign in.
-- **To Buy, a proposal (nothing built):** the owner is not sure how a shared list would look. The agent tried a page: some names and numbers, mostly without pictures. A page and a public link are too much for this. Better: **Send list** puts the rows that are not ordered yet into a message, as plain text: the number, the name, the model and the shop link.
+- **To Buy: Send list** (built on 24 December 2026, the owner said yes on the local build). It puts the rows that are not ordered yet into a message, as plain text: the number, the name, the model and the shop link. No price, note or order. It makes no page and no public link, because some names and numbers do not need them.
 
-#### Passkeys: a proposal (24 December 2026, nothing built)
+<a id="passkeys"></a>
 
-**The owner’s decision, 24 December 2026:** Pinbin gets passkeys, and then the owner turns Cloudflare Access off. They have not said anything about the details below. Access must stay on until the passkeys work on each device and for the agent: without it, today’s Pinbin refuses everybody.
+#### Passkeys (built on 24 December 2026, the owner said yes on the local build)
 
-**What changes.** Pinbin gets its own sign-in. You open the address and confirm with your face, your finger or the code of the device. There is no password. Then Pinbin also works for people without Cloudflare Access. It still needs an address with `https://`, for example from a tunnel.
+**The owner’s decision:** Pinbin gets passkeys, and then the owner turns Cloudflare Access off. They agreed to the plan below. Access stays on until the passkeys work on each device and for the agent.
 
-- **The first passkey.** A command on the server gives a code that works once, for ten minutes: `docker compose exec pinbin python -m pinbin.access code`. The page asks for this code, and then makes the passkey. So a stranger who finds a new Pinbin first cannot take it.
-- **More devices.** A passkey usually comes along to your other devices by itself, for example with iCloud. Settings lists the passkeys, adds one and removes one. The last one cannot be removed.
+You open the address and confirm with your face, your finger or the code of the device. There is no password. So Pinbin also works for people without Cloudflare Access. It needs an address with `https://`, in `PINBIN_URL`. The [README](../README.md#sign-in) has the steps.
+
+- **The first passkey.** `docker compose exec pinbin python -m pinbin.code` gives a code that works once, for ten minutes. After ten wrong codes, it is gone. So a stranger who finds a new Pinbin first cannot take it.
+- **More devices.** A passkey usually comes along to your other devices by itself, for example with iCloud. Settings lists the passkeys, adds one and removes one. The last one stays.
 - **A lost passkey.** The same command gives a new code. Whoever has the server has Pinbin. There is no way back by email.
-- **Agents.** Settings makes a key for an agent and shows it once. The agent sends it as `Authorization: Bearer …`. Claude accepts such a key [for a connector](https://claude.com/docs/connectors/custom/remote-mcp#authenticate-with-request-headers). An agent that knows only OAuth cannot connect. OAuth can come later if somebody needs it.
-- **Not in the backup.** Passkeys, agent keys and open sessions go into a file of their own, `data/access.db`. A backup in wrong hands then opens nothing, and a restore changes nobody's sign-in.
-- **Checks.** [`webauthn`](https://pypi.org/project/webauthn/) checks the passkeys. We do not write this part ourselves. Agent keys and sessions are saved only as hashes. After ten wrong codes, the code is gone.
+- **Agents.** Settings makes a key for an agent and shows it once. The agent sends it as `Authorization: Bearer …`. Claude accepts it [for a connector](https://claude.com/docs/connectors/custom/remote-mcp#authenticate-with-request-headers). The key opens only `/mcp`, so an agent cannot make keys or passkeys. An agent that knows only OAuth cannot connect. OAuth can come later if somebody needs it.
+- **Saved in `data/access.db`** ([keys.py](../pinbin/keys.py)), not in the backup file: a backup in wrong hands opens nothing, and a restore changes nobody’s sign-in. Codes, agent keys and sessions are saved only as hashes. A session ends after 90 days without a visit, and at once when its passkey goes.
+- **Checks.** [`webauthn`](https://pypi.org/project/webauthn/) checks the passkeys. We do not write this part ourselves. Each question of the server counts once, for five minutes, and the device must know the person (`userVerification: required`).
+- **What is open without a sign-in** ([access.py](../pinbin/access.py)): the page for the sign-in, the files of the page, `/share/` and `/healthz`. A page without a sign-in answers with 401 and the page for the sign-in, at the same address. So the address that the person wanted opens afterwards.
+- **Both locks.** With Cloudflare Access and `PINBIN_URL`, a person needs both. An agent needs one of them.
 
-**The change on the live Pinbin.** First both together: Cloudflare Access stays in front, and Pinbin asks for a passkey too. When each device and the agent work, the owner switches Access off. To go back, switch it on again.
+**The change on the live Pinbin.** Set `PINBIN_URL`, and keep the two settings of Cloudflare Access. When each device and the agent work, the owner switches Access off, and the two settings go. To go back, switch it on again. Not known yet: if a passkey works in the app on the home screen of an iPhone. Try it while Access is still on.
 
-**The trade-off.** Today Cloudflare stops strangers before they reach Pinbin. Later, Pinbin does this alone, so a mistake in our code counts more. Cloudflare Access therefore stays as an option in `.env`. A shared link does not need passkeys: Access can leave one address open. So sharing can also come first.
+**The trade-off.** Today Cloudflare stops strangers before they reach Pinbin. Later, Pinbin does this alone, so a mistake in our code counts more. Cloudflare Access therefore stays as an option in `.env`.
 
 **The order (the owner agreed on 24 December 2026):** the electrical checks for solder, then sharing, then passkeys.
 

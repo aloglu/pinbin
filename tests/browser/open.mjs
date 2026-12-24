@@ -13,10 +13,14 @@ const COVER = process.env.PINBIN_COVERAGE_DIR ? ['-m', 'coverage', 'run'] : [];
 const free = () => new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 
-export async function server(t, ...what) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-page-')), port = await free(), url = `http://127.0.0.1:${port}`;
+const FOLDER = new Map();
+export const newCode = url => execFileSync(PY, ['-m', 'pinbin.code'], { cwd: ROOT, env: { ...process.env, PINBIN_DATA: FOLDER.get(url) } }).toString().match(/\d{4} \d{4}/)[0]; // As the person gets it, on the server
+
+export async function server(t, ...what) { // 'keys': only a passkey opens it. A browser takes passkeys at localhost, but not at a number
+  const keys = what[0] == 'keys' && !!what.shift(), dir = mkdtempSync(path.join(tmpdir(), 'pinbin-page-')), port = await free(), url = `http://${keys ? 'localhost' : '127.0.0.1'}:${port}`;
+  FOLDER.set(url, dir);
   execFileSync(PY, ['-m', 'tests.sample', dir, ...what], { cwd: ROOT });
-  const c = spawn(PY, [...COVER, '-m', 'uvicorn', 'pinbin.server:create_app', '--factory', '--host', '127.0.0.1', '--port', port], { cwd: ROOT, env: { ...process.env, PINBIN_OPEN: '1', PINBIN_DATA: dir }, stdio: ['ignore', 'ignore', 'pipe'] }), unguard = guard(c, dir);
+  const c = spawn(PY, [...COVER, '-m', 'uvicorn', 'pinbin.server:create_app', '--factory', '--host', '127.0.0.1', '--port', port], { cwd: ROOT, env: { ...process.env, PINBIN_DATA: dir, ...keys ? { PINBIN_URL: url } : { PINBIN_OPEN: '1' } }, stdio: ['ignore', 'ignore', 'pipe'] }), unguard = guard(c, dir);
   t.after(async () => { unguard(); const gone = new Promise(r => c.once('exit', r)); c.kill('SIGTERM'); await gone; rmSync(dir, { recursive: true, force: true }); });
   let log = ''; c.stderr.on('data', d => log += d);
   for (let i = 0; i < 400; i++) { try { if ((await fetch(url + '/healthz')).ok) return url; } catch { /* not yet */ } await wait(100); }
@@ -26,6 +30,7 @@ export async function server(t, ...what) {
 // The modules of the page keep their names to themselves. This gives each exported name to the window, so a test can use it.
 const NAMES = `if (location.protocol != 'about:') document.addEventListener('DOMContentLoaded', async () => {
   const files = [...document.querySelectorAll('link[rel=modulepreload][href*="/js/"]')].map(l => l.href);
+  if (!files.length) return; // The page for the sign-in
   for (const m of await Promise.all(files.map(f => import(f)))) for (const k of Object.keys(m)) Object.defineProperty(window, k, { get: () => m[k], configurable: true });
   window.THREE = await import(document.querySelector('link[href*="/vendor/three"]').href).catch(() => null); // Most tests run without it
   window.READY = true;

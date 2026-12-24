@@ -10,7 +10,7 @@ let coverageSeq = 0;
 export async function saveCoverage(cdp) {
   if (!COVERAGE_DIR) return;
   const { result } = await cdp.send('Profiler.takePreciseCoverage');
-  const mine = (result || []).filter((r) => r.url.startsWith('http://127.0.0.1'));
+  const mine = (result || []).map((r) => ({ ...r, url: r.url.replace('http://localhost:', 'http://127.0.0.1:') })).filter((r) => r.url.startsWith('http://127.0.0.1'));
   fs.mkdirSync(COVERAGE_DIR, { recursive: true });
   fs.writeFileSync(path.join(COVERAGE_DIR, `browser-${process.pid}-${coverageSeq++}.json`), JSON.stringify({ base: 'http://127.0.0.1', result: mine }));
   return mine;

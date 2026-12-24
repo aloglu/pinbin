@@ -27,3 +27,9 @@ test('the marks of the owner stay out of a shared page, and a visitor saves noth
   assert.equal(run('ST.v.kadran'), second); // They can look at the other variant
   assert.deepEqual(asked, []); assert.equal(kept['pinbin-want'], before);
 });
+
+test('the list To Buy as a message: only what is not ordered yet, and no price, note or order', async () => {
+  const part = (id, name, model) => ({ id, name, model, type: 'Tools' }), row = (id, part, want, state, more) => ({ id, part, want, state, ...more });
+  const run = await load({ part: [part('b', 'Wire, 25 m'), part('a', 'Sensor', 'GY-1'), part('c', 'Brush')], buy: [row('1', 'b', 2, 'buy', { price: '9 €', note: 'secret', order: 'Shop' }), row('2', 'a', 10, 'buy', { link: 'https://shop.example/a?b=1' }), row('3', 'c', 1, 'ordered'), row('4', 'c', 1, 'arrived')] });
+  assert.equal(run('listText()'), '10 × Sensor (GY-1)\nhttps://shop.example/a?b=1\n\n2 × Wire, 25 m');
+});

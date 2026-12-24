@@ -4,6 +4,7 @@ import * as pages from './pages.mjs';
 import * as ways from './ways.mjs';
 import { hands } from './hands.mjs';
 import { sharing } from './share.mjs';
+import { signingIn } from './keys.mjs';
 
 const parent = process.ppid;
 setInterval(() => process.ppid == parent || process.exit(1), 1000).unref(); // When somebody kills the test run, this process stops too, and the guards in cdp.mjs clean up
@@ -22,6 +23,7 @@ const TESTS = [
   ['Settings and the usual ways', pages.benchPages, BOTH],
   ['the picture follows the hand', hands, BOTH],
   ['a link for somebody else', sharing, ALL],
+  ['the sign-in with a passkey', signingIn, BOTH],
   ['ways through Pinbin', ways.ways, ALL],
   ['rows that open', ways.rowsOpen, ALL],
   ['addresses, and loading the page', ways.arriving, BOTH],

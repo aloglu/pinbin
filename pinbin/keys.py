@@ -1,0 +1,239 @@
+"""The sign-in with passkeys, and the keys for agents.
+
+A passkey is a pair of keys. The secret one never leaves the person's device, and Pinbin keeps only the public one. The device signs a
+number that Pinbin made a moment ago, after a look at the face, the finger or the code of the device. The library webauthn checks this.
+Of everything else that opens Pinbin (sessions, keys for agents, the code for the first passkey), only a hash is saved.
+The file access.db is not in the backup, so a backup in the wrong hands opens nothing.
+"""
+
+import hashlib
+import hmac
+import json
+import secrets
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from webauthn import (
+    base64url_to_bytes, generate_authentication_options, generate_registration_options, options_to_json, verify_authentication_response,
+    verify_registration_response,
+)
+from webauthn.helpers import bytes_to_base64url
+from webauthn.helpers.exceptions import WebAuthnException
+from webauthn.helpers.structs import (
+    AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor, ResidentKeyRequirement, UserVerificationRequirement,
+)
+
+from .kinds import Invalid
+from .store import Missing
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS person (id BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, public BLOB NOT NULL, count INTEGER NOT NULL, name TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, passkey TEXT NOT NULL REFERENCES passkeys(id) ON DELETE CASCADE, used INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS agents (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS code (hash TEXT NOT NULL, until INTEGER NOT NULL, wrong INTEGER NOT NULL);
+"""
+MINUTE, DAY = 60, 86400
+ASK = 5 * MINUTE  # How long the person has to answer their device
+CODE = 10 * MINUTE  # How long a code works
+TRIES = 10  # Wrong codes, and then the code is gone
+STAY = 90 * DAY  # A device that did not open Pinbin for this long must sign in again
+AGENT = "pinbin_"  # The start of each key for an agent, so that everybody sees what it is
+
+WRONG_CODE = "This code is wrong or too old. Make a new one on the computer that runs Pinbin."
+
+
+class Refused(Exception):
+    """This does not open Pinbin. The message says why."""
+
+
+def _hash(secret):
+    """Each secret has at least 128 random bits, except the code. The code is gone after ten minutes."""
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+class Keys:
+    def __init__(self, path, url=""):
+        """url: the address of this Pinbin. A passkey belongs to it, and works nowhere else."""
+        self.url, self.host = url, url.split("://")[-1].split(":")[0]
+        self._lock = threading.RLock()
+        Path(path).touch(mode=0o600)
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db.execute("PRAGMA foreign_keys = ON")
+        self._db.executescript(SCHEMA)
+        self._secret, self._used = secrets.token_bytes(32), {}  # For the numbers that a device signs. A new start of Pinbin makes the old ones worthless
+
+    def _one(self, sql, *args):
+        with self._lock:
+            return self._db.execute(sql, args).fetchone()
+
+    # ---- The number that a device signs. It names its own time, so nothing waits in memory, however often a stranger asks
+
+    def _number(self):
+        head = secrets.token_bytes(16) + int(time.time()).to_bytes(8)
+        return head + hmac.digest(self._secret, head, "sha256")
+
+    def _take(self, credential):
+        """The number in an answer, if Pinbin made it a moment ago and nobody used it before."""
+        try:
+            number = base64url_to_bytes(json.loads(base64url_to_bytes(credential["response"]["clientDataJSON"]))["challenge"])
+        except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
+            raise Refused("This is not an answer from a passkey.") from None
+        now = time.time()
+        if not hmac.compare_digest(hmac.digest(self._secret, number[:24], "sha256"), number[24:]) or now - int.from_bytes(number[16:24]) > ASK:
+            raise Refused("This took too long. Try again.")
+        with self._lock:
+            self._used = {n: t for n, t in self._used.items() if now - t < 2 * ASK}
+            if number in self._used:
+                raise Refused("This answer was used before. Try again.")
+            self._used[number] = now
+        return number
+
+    # ---- Passkeys
+
+    def ready(self):
+        """Is there a passkey?"""
+        return bool(self._one("SELECT 1 FROM passkeys"))
+
+    def ask(self):
+        """What the browser needs for a sign-in"""
+        return json.loads(options_to_json(generate_authentication_options(
+            rp_id=self.host, challenge=self._number(), timeout=ASK * 1000, user_verification=UserVerificationRequirement.REQUIRED)))
+
+    def sign_in(self, credential):
+        """Checks the answer of the device, and returns a new session."""
+        number = self._take(credential)
+        row = self._one("SELECT id, public, count FROM passkeys WHERE id = ?", str(credential.get("id")))
+        if not row:
+            raise Refused("Pinbin does not know this passkey. Somebody removed it, or it belongs to another Pinbin.")
+        try:
+            done = verify_authentication_response(
+                credential=credential, expected_challenge=number, expected_rp_id=self.host, expected_origin=self.url,
+                credential_public_key=row[1], credential_current_sign_count=row[2], require_user_verification=True)
+        except (WebAuthnException, ValueError, TypeError, KeyError):
+            raise Refused("Pinbin could not check this passkey. Try again.") from None
+        with self._lock:
+            self._db.execute("UPDATE passkeys SET count = ?, used = ? WHERE id = ?", (done.new_sign_count, int(time.time()), row[0]))
+            return self.start(row[0])
+
+    def ask_new(self):
+        """What the browser needs to make a passkey. A device that has one already says so."""
+        with self._lock:
+            person = self._one("SELECT id FROM person")
+            if not person:
+                person = [secrets.token_bytes(32)]
+                self._db.execute("INSERT INTO person VALUES (?)", person)
+            have = [PublicKeyCredentialDescriptor(id=base64url_to_bytes(i)) for i, in self._db.execute("SELECT id FROM passkeys")]
+        return json.loads(options_to_json(generate_registration_options(
+            rp_id=self.host, rp_name="Pinbin", user_id=person[0], user_name="Pinbin", user_display_name="Pinbin", challenge=self._number(), timeout=ASK * 1000,
+            exclude_credentials=have, authenticator_selection=AuthenticatorSelectionCriteria(
+                resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.REQUIRED))))
+
+    def add(self, credential, name):
+        """Saves a new passkey, and returns its id."""
+        number = self._take(credential)
+        try:
+            new = verify_registration_response(credential=credential, expected_challenge=number, expected_rp_id=self.host, expected_origin=self.url, require_user_verification=True)
+        except (WebAuthnException, ValueError, TypeError, KeyError):
+            raise Refused("Pinbin could not check this passkey. Try again.") from None
+        id, now = bytes_to_base64url(new.credential_id), int(time.time())
+        with self._lock:
+            if self._one("SELECT 1 FROM passkeys WHERE id = ?", id):
+                raise Refused("Pinbin has this passkey already.")
+            self._db.execute("INSERT INTO passkeys VALUES (?, ?, ?, ?, ?, ?)", (id, new.credential_public_key, new.sign_count, _name(name), now, now))
+        return id
+
+    def remove(self, id):
+        """Every device that signed in with this passkey is out too."""
+        with self._lock:
+            if not self._one("SELECT 1 FROM passkeys WHERE id = ?", id):
+                raise Missing("This passkey is gone already.")
+            if self._one("SELECT count(*) FROM passkeys")[0] == 1:
+                raise Invalid("This is your last passkey. Add another one first.")
+            self._db.execute("DELETE FROM passkeys WHERE id = ?", (id,))
+
+    # ---- Sessions: a device that signed in
+
+    def start(self, passkey):
+        """A new session. Only the device gets this secret."""
+        new, now = secrets.token_urlsafe(32), int(time.time())
+        with self._lock:
+            self._db.execute("DELETE FROM sessions WHERE used < ?", (now - STAY,))
+            self._db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (_hash(new), passkey, now))
+        return new
+
+    def session(self, token):
+        """The passkey of an open session, or None."""
+        row, now = self._one("SELECT passkey, used FROM sessions WHERE hash = ?", _hash(token)), int(time.time())
+        if not row or row[1] < now - STAY:
+            return None
+        if row[1] < now - DAY:
+            with self._lock:
+                self._db.execute("UPDATE sessions SET used = ? WHERE hash = ?", (now, _hash(token)))
+        return row[0]
+
+    def sign_out(self, token):
+        with self._lock:
+            self._db.execute("DELETE FROM sessions WHERE hash = ?", (_hash(token),))
+
+    # ---- The code that makes a passkey without a sign-in. Only somebody who has the server can get one
+
+    def new_code(self):
+        code = f"{secrets.randbelow(10 ** 8):08}"
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            self._db.execute("DELETE FROM code")
+            self._db.execute("INSERT INTO code VALUES (?, ?, 0)", (_hash(code), int(time.time()) + CODE))
+            self._db.execute("COMMIT")
+        return code
+
+    def check_code(self, code, use=False):
+        """use: the code is gone after this"""
+        code = "".join(c for c in str(code) if c in "0123456789")
+        with self._lock:
+            row = self._one("SELECT hash, until, wrong FROM code")
+            good = row and row[1] >= time.time() and row[2] < TRIES and hmac.compare_digest(row[0], _hash(code))
+            if not good:
+                self._db.execute("UPDATE code SET wrong = wrong + 1")
+                raise Refused(WRONG_CODE)
+            if use:
+                self._db.execute("DELETE FROM code")
+
+    # ---- Agents
+
+    def new_agent(self, name):
+        """A new key. The person sees it once."""
+        key, now = AGENT + secrets.token_urlsafe(32), int(time.time())
+        with self._lock:
+            self._db.execute("INSERT INTO agents (hash, name, made, used) VALUES (?, ?, ?, 0)", (_hash(key), _name(name), now))
+        return key
+
+    def agent(self, key):
+        """Is this the key of an agent?"""
+        row, now = self._one("SELECT id, used FROM agents WHERE hash = ?", _hash(key)), int(time.time())
+        if row and row[1] < now - MINUTE:
+            with self._lock:
+                self._db.execute("UPDATE agents SET used = ? WHERE id = ?", (now, row[0]))
+        return bool(row)
+
+    def remove_agent(self, id):
+        with self._lock:
+            if not self._db.execute("DELETE FROM agents WHERE id = ?", (id,)).rowcount:
+                raise Missing("This key is gone already.")
+
+    # ---- For the page
+
+    def all(self, here=None):
+        """here: the passkey that this device used"""
+        with self._lock:
+            return {"passkeys": [{"id": i, "name": n, "used": u, "here": i == here} for i, n, u in self._db.execute("SELECT id, name, used FROM passkeys ORDER BY made, rowid")],
+                    "agents": [{"id": i, "name": n, "used": u} for i, n, u in self._db.execute("SELECT id, name, used FROM agents ORDER BY id")]}
+
+
+def _name(v):
+    v = " ".join(v.split()) if isinstance(v, str) else ""
+    if not 1 <= len(v) <= 40:
+        raise Invalid("The name must have 1 to 40 letters.")
+    return v

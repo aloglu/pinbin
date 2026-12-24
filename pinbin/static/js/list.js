@@ -9,6 +9,7 @@ import { FINDER, findFor, ohmOf } from './resistor.js';
 import { inList, key, onPage, pageOf, setQ } from './router.js';
 import { buyRow, headRow, link, partRow } from './rows.js';
 import { settingsBody } from './settings.js';
+import { sendListButton } from './share.js';
 import { findProjects, projectRows } from './project-details.js';
 
 // ---- The list on the left. It draws only the rows in view.
@@ -28,7 +29,7 @@ function rowsFor() {
   const byPart = (a, b) => byName(P[a.part], P[b.part]);
   if (ST.list == 'to-buy') {
     const l = onList(), buy = l.filter(b => b.state == 'buy').sort(byPart), orders = [...new Set(l.filter(b => b.state == 'ordered').map(orderOf))].sort();
-    return [...buy.length ? [headRow('Not ordered yet'), ...buy.map(buyRow)] : [], ...orders.flatMap(o => {
+    return [...buy.length ? [headRow('Not ordered yet', sendListButton()), ...buy.map(buyRow)] : [], ...orders.flatMap(o => {
       const of = l.filter(b => b.state == 'ordered' && orderOf(b) == o).sort(byPart);
       return [headRow(esc(o), of.length > 1 ? `<button data-all="${esc(o)}">All arrived</button>` : ''), ...of.map(buyRow)];
     })];

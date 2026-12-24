@@ -1,4 +1,7 @@
-"""Who can come in. Cloudflare Access checks the person first, and Pinbin checks the proof that it sends along.
+"""Who can come in. There are two locks, and each works alone or together with the other.
+
+- Passkeys: see keys.py. A person has a session in a cookie, and an agent has a key.
+- Cloudflare Access: it checks the person first, and Pinbin checks the proof that it sends along.
 
 Two things are open to everybody: /healthz, which says only a number, and /share/, where a visitor with a link can look at one part or project."""
 
@@ -20,6 +23,14 @@ HEADERS = {
 }
 
 
+BEFORE = ("/api/sign-in/ask", "/api/sign-in", "/api/passkeys/ask", "/api/passkeys")  # What the page for the sign-in needs. The last two want a session or a code
+
+
+def cookie_name(url):
+    """With https, the name itself makes the browser protect it: only this host can set it."""
+    return "__Host-pinbin" if url.startswith("https://") else "pinbin"
+
+
 def other_site(request: Request) -> bool:
     """A different website asks the browser to change something here."""
     if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
@@ -30,28 +41,47 @@ def other_site(request: Request) -> bool:
 
 
 class Access(BaseHTTPMiddleware):
-    def __init__(self, app, team: str, aud: str):
+    """keys: the passkeys of this Pinbin, or nothing. door: answers with the page for the sign-in.
+    With Cloudflare Access and passkeys together, a person needs both. An agent needs one of them, because it can send only one."""
+
+    def __init__(self, app, team: str, aud: str, keys=None, door=None):
         super().__init__(app)
-        self.team, self.aud = team, aud
-        self.keys = jwt.PyJWKClient(f"{team}/cdn-cgi/access/certs", cache_keys=True, lifespan=3600) if team else None
+        self.team, self.aud, self.keys, self.door = team, aud, keys, door
+        self.certs = jwt.PyJWKClient(f"{team}/cdn-cgi/access/certs", cache_keys=True, lifespan=3600) if team else None
 
     def proof(self, token: str) -> dict:
-        key = self.keys.get_signing_key_from_jwt(token).key
+        key = self.certs.get_signing_key_from_jwt(token).key
         return jwt.decode(token, key, algorithms=["RS256"], audience=self.aud, issuer=self.team,
                           options={"require": ["exp", "aud", "iss"]})
 
+    async def cloudflare(self, request: Request) -> bool:
+        try:
+            await asyncio.to_thread(self.proof, request.headers.get("cf-access-jwt-assertion", ""))
+            return True
+        except Exception:  # Any problem with the proof means no
+            return False
+
     async def refuse(self, request: Request):
-        path = request.scope["path"]  # Not request.url, because the sender chooses a part of that
-        if path == "/healthz" or path.startswith("/share/") and request.method in ("GET", "HEAD"):
+        path, look = request.scope["path"], request.method in ("GET", "HEAD")  # Not request.url, because the sender chooses a part of that
+        request.state.passkey = None
+        if path == "/healthz" or path.startswith("/share/") and look:
             return None
-        if self.keys:
-            token = request.headers.get("cf-access-jwt-assertion", "")
-            try:
-                await asyncio.to_thread(self.proof, token)
-            except Exception:  # Any problem with the proof means no
-                return JSONResponse({"detail": "Sign in again. Reload the page."}, 401)
-        if request.method not in ("GET", "HEAD") and other_site(request):
+        if not look and other_site(request):
             return JSONResponse({"detail": "Another website sent this. Pinbin did not save it."}, 403)
+        if path == "/mcp" and self.keys:
+            kind, _, key = request.headers.get("authorization", "").partition(" ")
+            if kind.lower() == "bearer" and self.keys.agent(key.strip()) or self.certs and await self.cloudflare(request):
+                return None
+            return JSONResponse({"detail": "This needs a key for an agent. The person makes one in the settings of Pinbin."}, 401)
+        if self.certs and not await self.cloudflare(request):
+            return JSONResponse({"detail": "Sign in again. Reload the page."}, 401)
+        if self.keys:
+            request.state.passkey = self.keys.session(request.cookies.get(cookie_name(self.keys.url), ""))
+            if request.state.passkey or path in BEFORE and request.method == "POST" or path.startswith("/static/") and look:
+                return None
+            if look and "text/html" in request.headers.get("accept", "") and not path.startswith(("/api/", "/photos/")):
+                return self.door()
+            return JSONResponse({"detail": "Sign in again. Reload the page."}, 401)
         return None
 
     async def dispatch(self, request: Request, call_next):

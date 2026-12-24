@@ -1,6 +1,7 @@
 // A link that shows one part or one project to somebody else. They can only look, and only at this one. The server decides what they get: see share.py.
 import { ST } from './state.js';
 import { P, PLAN } from './engine/core.js';
+import { byName, onList } from './records.js';
 import { signIn, signedOut } from './changes.js';
 import { esc } from './text.js';
 import { $, sure, toast } from './dom.js';
@@ -27,10 +28,19 @@ async function ask(url, method) { // True: LINKS are the newest ones now
 }
 
 // A phone has a list of apps for a link. On a computer, a copy is quicker
-const phone = () => !!navigator.share && matchMedia('(pointer: coarse)').matches;
+export const phone = () => !!navigator.share && matchMedia('(pointer: coarse)').matches;
 async function send(name, url, b) {
   if (phone()) return navigator.share({ title: name, url }).catch(() => {}); // The person closed the list, or the browser wants one more tap
   try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; b.classList.add('did'); } catch { $('#share-link')?.select(); } // The browser does not allow it
+}
+
+// The list To Buy goes into a message as plain text, so nothing becomes public. Only what nobody ordered yet, and without prices and notes
+export const toBuy = () => onList().filter(b => b.state == 'buy').map(b => ({ ...b, p: P[b.part] })).sort((a, b) => byName(a.p, b.p));
+export const listText = () => toBuy().map(({ want, link, p }) => `${want} × ${p.name}${p.model ? ` (${p.model})` : ''}${link ? '\n' + link : ''}`).join('\n\n');
+export const sendListButton = () => `<button data-send-list>${phone() ? 'Send list' : 'Copy list'}</button>`;
+export async function sendList() {
+  if (phone()) return navigator.share({ text: listText() }).catch(() => {}); // The person closed the list of apps
+  try { await navigator.clipboard.writeText(listText()); toast('The list is copied. Paste it into a message.'); } catch { toast('This browser does not let Pinbin copy the list.'); }
 }
 
 export async function share() {

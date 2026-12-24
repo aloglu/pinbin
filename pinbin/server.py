@@ -19,8 +19,9 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from . import backup
-from .access import Access
+from .access import Access, cookie_name
 from .engine import Trouble
+from .keys import Keys, Refused
 from .kinds import PLACES, TYPES, Invalid
 from .mcp import Agent
 from .share import Links, shown
@@ -75,14 +76,87 @@ class Files(StaticFiles):
         return r
 
 
-def create_app(data=None, team=None, aud=None) -> FastAPI:
+def sign_in(app, keys):
+    """The addresses for passkeys. Access lets everybody ask for the first four, so each of them checks by itself."""
+    def stay(answer, token):
+        name = cookie_name(keys.url)
+        answer.set_cookie(name, token, max_age=400 * 86400, path="/", httponly=True, samesite="lax", secure=name.startswith("__Host-"))  # keys.py says when it ends
+        return answer
+
+    async def fields(request, *names):
+        body = await sent(request)
+        if not isinstance(body, dict) or set(body) != set(names):
+            raise Invalid(f"This needs {' and '.join(names)}")
+        return [body[n] for n in names]
+
+    @app.post("/api/sign-in/ask")
+    def ask():
+        return keys.ask()
+
+    @app.post("/api/sign-in")
+    async def finish(request: Request):
+        credential, = await fields(request, "credential")
+        return stay(JSONResponse({}), keys.sign_in(credential))
+
+    # A new passkey needs a session, or a code from the server
+    @app.post("/api/passkeys/ask")
+    async def ask_new(request: Request):
+        code, = await fields(request, "code")
+        if not request.state.passkey:
+            keys.check_code(code)
+        return keys.ask_new()
+
+    @app.post("/api/passkeys")
+    async def add(request: Request):
+        code, credential, name = await fields(request, "code", "credential", "name")
+        here = request.state.passkey
+        if not here:
+            keys.check_code(code, use=True)  # First, so that one code never makes two passkeys
+        id = keys.add(credential, name)
+        if here:
+            return keys.all(here)
+        return stay(JSONResponse({}), keys.start(id))
+
+    @app.get("/api/keys")
+    def all_keys(request: Request):
+        return JSONResponse(keys.all(request.state.passkey), headers={"Cache-Control": "no-store"})
+
+    @app.delete("/api/passkeys/{id}")
+    def remove(id: str, request: Request):
+        keys.remove(id)
+        return keys.all(request.state.passkey)
+
+    @app.post("/api/agents")
+    async def new_agent(request: Request):
+        name, = await fields(request, "name")
+        key = keys.new_agent(name)
+        return JSONResponse({"key": key, **keys.all(request.state.passkey)}, headers={"Cache-Control": "no-store"})
+
+    @app.delete("/api/agents/{id}")
+    def remove_agent(id: int, request: Request):
+        keys.remove_agent(id)
+        return keys.all(request.state.passkey)
+
+    @app.post("/api/sign-out")
+    def sign_out(request: Request):
+        name = cookie_name(keys.url)
+        keys.sign_out(request.cookies.get(name, ""))
+        answer = JSONResponse({})
+        answer.delete_cookie(name, path="/", httponly=True, samesite="lax", secure=name.startswith("__Host-"))
+        return answer
+
+
+def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
     folder = Path(data or os.environ.get("PINBIN_DATA", "/data"))
     team = (os.environ.get("CF_TEAM_DOMAIN", "") if team is None else team).rstrip("/")
     aud = os.environ.get("CF_POLICY_AUD", "") if aud is None else aud
     if bool(team) != bool(aud) or team and not team.startswith("https://"):
         raise RuntimeError("Set both CF_TEAM_DOMAIN (with https://) and CF_POLICY_AUD, or neither.")
-    if not team and os.environ.get("PINBIN_OPEN") != "1":
-        raise RuntimeError("Nothing protects this Pinbin. Set CF_TEAM_DOMAIN and CF_POLICY_AUD, or PINBIN_OPEN=1 on a computer that only you can reach.")
+    url = (os.environ.get("PINBIN_URL", "") if url is None else url).rstrip("/")
+    if url and not re.fullmatch(r"https://[a-z0-9.-]+(:\d+)?|http://localhost(:\d+)?", url):
+        raise RuntimeError("PINBIN_URL must be the address of this Pinbin in small letters, such as https://pinbin.example.com. Passkeys work only with https, or on localhost.")
+    if not team and not url and os.environ.get("PINBIN_OPEN") != "1":
+        raise RuntimeError("Nothing protects this Pinbin. Set PINBIN_URL to its address for a sign-in with passkeys, or PINBIN_OPEN=1 on a computer that only you can reach.")
     photos = folder / "photos"
     photos.mkdir(parents=True, exist_ok=True)
     waiting = folder / "waiting"  # Backups on their way in or out. Nothing in it is older than this start
@@ -91,13 +165,19 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     ready, alone = {}, threading.Lock()  # The one backup that waits for a yes, by its id. Two requests never touch it, or the photos, at the same time
     store = Store(folder / "pinbin.db")
     store.backup(folder / "backups")
+    keys = Keys(folder / "access.db", url) if url else None
     links = Links(folder / "access.db")
 
     work = Work(store)
     agent = Agent(store, work, lambda: store.backup(folder / "backups"))
     app = FastAPI(title="Pinbin", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.work = store, work
-    app.add_middleware(Access, team=team, aud=aud)
+
+    def door():
+        text = (STATIC / "sign-in.html").read_text().replace('"/static/', f'"/static/{edition()}/')
+        return Response(text if keys.ready() else text.replace("<body", "<body data-new", 1), 401, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+    app.add_middleware(Access, team=team, aud=aud, keys=keys, door=door)
 
     def said(status):
         return lambda request, e: JSONResponse({"detail": str(e)}, status)
@@ -106,6 +186,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     app.add_exception_handler(Conflict, said(409))
     app.add_exception_handler(Missing, said(404))
     app.add_exception_handler(Trouble, said(503))
+    app.add_exception_handler(Refused, said(403))
 
     @app.get("/healthz")
     def health():
@@ -117,7 +198,7 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
         return (STATIC / "index.html").read_text().replace('"/static/', f'"{at}{edition()}/').replace("{}", now, 1)
 
     def page(status=200):
-        return Response(started({**store.all(), "links": links.all()}), status, media_type="text/html", headers={"Cache-Control": "no-store"})
+        return Response(started({**store.all(), "links": links.all(), "keys": bool(keys)}), status, media_type="text/html", headers={"Cache-Control": "no-store"})
 
     # The page finds out itself what to show at its address. The server only knows the addresses that exist.
     @app.get("/")
@@ -158,6 +239,9 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     def workshop(since: int = -1):
         head = {"X-Pinbin": edition(), "Cache-Control": "no-store"}  # An open page sees here that Pinbin itself is new
         return Response(status_code=204, headers=head) if since == store.version() else JSONResponse(store.all(), headers=head)
+
+    if keys:
+        sign_in(app, keys)
 
     # Only the page offers these too: the person decides who can see what
     @app.get("/api/links")

@@ -22,6 +22,17 @@ docker compose up -d --build
 
 Open <http://localhost:8080>. To update later: `git pull`, and then the last command again.
 
+## Sign in
+
+On a computer that only you can reach, Pinbin needs no sign-in. On a server, it opens with a passkey: your face, your finger or the code of your device. There is no password.
+
+1. Give Pinbin an address with `https://`, with a program such as [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy) in front of port 8080.
+2. In `.env`, remove `PINBIN_OPEN=1` and set `PINBIN_URL` to this address. Then run `docker compose up -d`.
+3. Run `docker compose exec pinbin python -m pinbin.code`. It gives you a code that works once, for 10 minutes.
+4. Open the address, write the code, and make your passkey.
+
+Settings shows your passkeys, adds one and removes one. If you lose them all, get a new code with the same command.
+
 ## On your phone
 
 Pinbin can be an app on the home screen. This needs an address with `https://`.
@@ -36,7 +47,8 @@ They are in the file `.env`.
 | Name | What it does |
 | --- | --- |
 | `PINBIN_OPEN=1` | There is no sign-in. Use this only on a computer that nobody else can reach. |
-| `CF_TEAM_DOMAIN`, `CF_POLICY_AUD` | [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) does the sign-in. Set both: the address of your team, and the audience tag of the application. Pinbin checks each request. |
+| `PINBIN_URL` | The address of this Pinbin, such as `https://pinbin.example.com`. You sign in with a passkey. |
+| `CF_TEAM_DOMAIN`, `CF_POLICY_AUD` | [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) does the sign-in. Set both: the address of your team, and the audience tag of the application. Pinbin checks each request. With `PINBIN_URL` too, you need both. |
 | `PINBIN_USER` | The user and group that own the folder `data`, such as `1000:1000`. |
 
 Without a sign-in and without `PINBIN_OPEN=1`, Pinbin does not start.
@@ -45,9 +57,17 @@ Without a sign-in and without `PINBIN_OPEN=1`, Pinbin does not start.
 
 Pinbin speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, for example <http://localhost:8080/mcp>. Add this address to your agent as an MCP server of the type HTTP. Pinbin tells the agent how to work with it.
 
+With passkeys, the agent needs a key. Settings makes one, with **Make a key for an agent**. Give your agent the address and the header `Authorization`. In Claude Code:
+
+```bash
+claude mcp add --transport http pinbin https://pinbin.example.com/mcp --header "Authorization: Bearer pinbin_…"
+```
+
+On claude.ai, the header stands under **Request headers** when you add a custom connector. The key opens only `/mcp`. Settings can take it back at any time.
+
 ## Share a project or a part
 
-Each part and each project has **Share**. It makes a link for somebody without access. They see only this one, and they cannot change anything. With Cloudflare Access, make the path `/share/*` public first ([how](docs/DESIGN.md#sharing-idea)). The links are in `data/access.db`, and not in the backup file.
+Each part and each project has **Share**. It makes a link for somebody without access. They see only this one, and they cannot change anything. With Cloudflare Access, make the path `/share/*` public first ([how](docs/DESIGN.md#sharing-idea)). The links, passkeys and keys are in `data/access.db`, and not in the backup file.
 
 ## Backups
 

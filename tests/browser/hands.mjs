@@ -18,9 +18,18 @@ export const hands = size => async t => {
   };
   const two = async (from, to, by = [0, 0]) => { const [x, y, w, h] = await box(), at = i => { const d = (from + (to - from) * i / 8) / 2, c = [x + w / 2 + by[0] * i / 8, y + h / 2 + by[1] * i / 8]; return [[c[0] - d, c[1]], [c[0] + d, c[1]]]; }; await touch('touchStart', at(0)); for (let i = 1; i <= 8; i++) await touch('touchMove', at(i)); await touch('touchEnd', []); await wait(60); };
   const tapAt = async ([x, y]) => { if (phone) { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); } else { await mouse('mousePressed', [x, y]); await mouse('mouseReleased', [x, y]); } await wait(60); };
-  const ready = page => p.go(page).then(() => p.is(`is3() && M3.cur?.ready && !view.classList.contains('soon')`, 'the 3D model')).then(() => p.evaluate(`window.TOUCHED = []; for (const e of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(e, x => TOUCHED.push(e + ' on ' + (x.target.id || x.target.tagName) + ' at ' + [x.clientX, x.clientY].map(Math.round)), true); return 1`)), chosen = () => p.evaluate(`return ST.sel?.join() || ''`), start = () => p.evaluate(`return document.querySelector('#reset').ariaDisabled`), near = (a, b, d = .02) => assert.ok(Math.abs(a - b) < d, `${a} and ${b}`);
+  // Sometimes, on GitHub's computer, Chrome sends no touch at all to a page that it just loaded, only the click after it. No page can change that. So this tries one finger first, and loads the page again if it does not arrive
+  const ready = async page => {
+    for (let i = 0; i < 4; i++) {
+      await load(page); if (!phone) return;
+      const [x, y, w, h] = await box(); await touch('touchStart', [[x + w / 2, y + h / 2]]); await touch('touchCancel', []); await wait(100);
+      if (await p.evaluate(`const n = TOUCHED.length; TOUCHED.length = 0; return n`)) return;
+    }
+    throw Error(`no finger arrives at ${page}`);
+  };
+  const load = page => p.go(page).then(() => p.is(`is3() && M3.cur?.ready && !view.classList.contains('soon')`, 'the 3D model')).then(() => p.evaluate(`window.TOUCHED = []; for (const e of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(e, x => TOUCHED.push(e + ' on ' + (x.target.id || x.target.tagName) + ' at ' + [x.clientX, x.clientY].map(Math.round)), true); return 1`)), chosen = () => p.evaluate(`return ST.sel?.join() || ''`), start = () => p.evaluate(`return document.querySelector('#reset').ariaDisabled`), near = (a, b, d = .02) => assert.ok(Math.abs(a - b) < d, `${a} and ${b}`);
 
-  // On 24 December 2026, two of these failed on GitHub's computer and nowhere else. So a failure says what the page felt
+  // A failure says what the page felt
   const felt = async (ok, what) => { try { await ok(); } catch (e) { throw Error(`${what}: ${e.message} The page felt: ${await p.evaluate(`return TOUCHED.join(', ') || 'nothing'`)}`); } };
   for (const page of ['part-xiao', 'project-night', 'project-kadran']) await t.test(`${page}: a drag turns the model, and Reset brings it back`, async () => {
     await ready(page); const was = await eye(), sel = await chosen(); assert.equal(await start(), 'true');
