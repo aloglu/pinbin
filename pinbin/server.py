@@ -52,8 +52,14 @@ def address(request):
 
 def edition():
     """A name for exactly these files of the page. It changes when one of them changes."""
-    files = sorted((str(f.relative_to(STATIC)), f.stat().st_size, f.stat().st_mtime_ns) for f in STATIC.rglob("*") if f.is_file())
-    return "v-" + hashlib.sha256(json.dumps(files).encode()).hexdigest()[:12]
+    files, folders = [], [str(STATIC)]
+    for folder in folders:  # The list grows while the loop goes on. Every request asks for this name, so it must be quick
+        for f in os.scandir(folder):
+            if f.is_dir():
+                folders.append(f.path)
+            else:
+                files.append((f.path, f.stat().st_size, f.stat().st_mtime_ns))
+    return "v-" + hashlib.sha256(json.dumps(sorted(files)).encode()).hexdigest()[:12]
 
 
 class Files(StaticFiles):

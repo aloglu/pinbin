@@ -102,28 +102,27 @@ class Store:
         """Everything that is in the workshop now, with the version that it belongs to."""
         with self._lock:
             owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
-            paths = self._addresses()
+            rows = self._live()
+            paths = self._addresses(rows)
             out = {"version": self.version(), "part": [], "buy": [], "project": [], "draft": [], "build": []}
-            for r in self._db.execute(
-                "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
-                " WHERE NOT v.gone ORDER BY r.rowid"
-            ):
-                item = {**json.loads(r["data"]), "id": r["id"], "rev": r["rev"]}
-                if r["kind"] == "part":
-                    item["owned"] = owned.get(r["id"], 0)
-                if r["id"] in paths:
-                    item["path"] = paths[r["id"]]
-                out[r["kind"]].append(item)
+            for id, kind, rev, data in rows:
+                item = {**data, "id": id, "rev": rev}
+                if kind == "part":
+                    item["owned"] = owned.get(id, 0)
+                if id in paths:
+                    item["path"] = paths[id]
+                out[kind].append(item)
             return out
 
-    def _addresses(self):
+    def _live(self):
+        """Each record that is there now: id, kind, rev, data."""
+        return [(r["id"], r["kind"], r["rev"], json.loads(r["data"])) for r in self._db.execute(
+            "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE NOT v.gone ORDER BY r.rowid")]
+
+    def _addresses(self, rows=None):
         """The address of each record that has a page. A new record or a new name gets one here.
         An address stays with its record, also after the record got another name. Only the address of something that is gone is free again."""
-        rows = self._db.execute(
-            "SELECT r.id, r.kind, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
-            " WHERE NOT v.gone AND r.kind != 'build' ORDER BY r.rowid").fetchall()
-        live = {r["id"]: (r["kind"], json.loads(r["data"])) for r in rows}
-        live = {id: (k, d) for id, (k, d) in live.items() if d.get("state") != "arrived"}  # Such a row on the list is history
+        live = {id: (kind, data) for id, kind, _, data in rows or self._live() if kind != "build" and data.get("state") != "arrived"}  # Such a row on the list is history
         has = {(a["kind"], a["path"]): a["record"] for a in self._db.execute("SELECT * FROM addresses")}
         out = {}
         for id, (kind, data) in live.items():
