@@ -49,3 +49,7 @@ test('a sensor in the shape of a transistor looks like one in a project, and its
   assert.equal(js(`inTo92(${o(row, [0, 1], ['dip', 8, 'X'])})`), false); assert.equal(js(`inTo92(${o(row.slice(1))})`), false);
   assert.match(js(`TOPS.to92(${o(row, [0, 1])})`), /translate\(2\.54 0\) rotate\(180\)/); assert.match(js(`TOPS.to92(${o(row, [0, -1])})`), /rotate\(0\)/); // The drawing itself has its flat side at the back
 });
+
+test('each flat drawing belongs to a kind of part, so no old drawing stays behind', () => {
+  assert.deepEqual([...js('Object.keys(ART)')].filter(id => id != 'bands' && !of(id)), []);
+});

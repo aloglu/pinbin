@@ -5,7 +5,7 @@ import { PICO2 } from '../parts/pico2.js';
 import { BYJ, COIN, HOLD6, HOLED, KEYS, KNOBCAP, POT, REMOTE, SEG, SG, SLIDER, TILT, dot, gearLine, knobMarks, typedBoard } from '../parts/modules.js';
 
 export function DESK3(K) {
-  const { T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, print, flip, pinGeo, joint, ring, holeAt } = K;
+  const { T, V, pi, std, phy, mask, gold, tin, steel, solder, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, print, flip, pinGeo, ring, holeAt } = K;
   const brass = () => std('#d3a13c', .3, 1), spin = (g, x, z, a) => { const o = group(g, x, 0, z); o.rotation.y = a; return o; }, path = l => l.reduce((s, p, i) => (i ? s.lineTo(...p) : s.moveTo(...p), s), new T.Shape()), tubeOf = (g, pts, r, m, n = 160, k = 12) => mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(q => V(...q)), false, 'centripetal'), n, r, k), m), shiny = c => phy(c, .42, { clearcoat: .3 });
   // A cut-out shape has flat sides. This makes the round ones smooth and keeps the sharp edges.
   const soft = (e, sharp = .8) => {

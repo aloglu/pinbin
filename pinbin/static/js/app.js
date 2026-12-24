@@ -17,7 +17,7 @@ import { DOES, arrive, count, goInside, inProject, news, pick, saveCount, saveFi
 import { paint } from './page.js';
 
 document.addEventListener('keydown', e => { if ((e.key == 'Enter' || e.key == ' ') && e.target.matches?.('g[role=button]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
-document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<linearGradient id="gloss"><stop stop-opacity="0"/></linearGradient><pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
+document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(FLAT).map(([k, c]) => `<linearGradient id="${k}"><stop stop-color="${c}"/></linearGradient>`).join('')}<pattern id="grille" width=".9" height=".9" patternUnits="userSpaceOnUse"><circle cx=".45" cy=".45" r=".2" fill="#17191b"/></pattern></defs></svg>`);
 for (const e of ['pointerdown', 'wheel']) addEventListener(e, () => { ST.glide = null; }, { capture: true, passive: true }); // The person takes over
 
 // ---- Painting

@@ -4,7 +4,7 @@ import { PINS } from '../core.js';
 import { CELL, ROLL, SLIDE, XIAO } from '../parts/xiao-and-power.js';
 
 export function EXACT3(K) {
-  const { T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, mesh, group, round, plate, bx, cyl, lathe, many, tube, print, smd, flip, pinGeo, joint, ring, holeAt } = K;
+  const { T, V, pi, std, phy, mask, gold, tin, steel, solder, black, mesh, group, round, plate, bx, cyl, lathe, many, print, smd, flip, pinGeo, joint, ring, holeAt } = K;
   const shapeOf = (pts, s = new T.Shape()) => { pts.forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); s.closePath(); return s; }, drop = (g, x, y, z, rx, rz, h, m = solder()) => { const a = mesh(g, new T.SphereGeometry(1, 20, 10, 0, 2 * pi, 0, pi / 2), m, x, y, z); a.scale.set(rx, h, rz); return a; };
 
   // USB-C socket. Its opening looks away from the board, to -z. The shell starts at z 0 and is l long.

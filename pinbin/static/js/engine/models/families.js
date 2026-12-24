@@ -3,7 +3,7 @@ import { BREADS, PITCH } from '../drawing.js';
 import { wide } from '../parts/families.js';
 
 export function FAM3(K) {
-  const { T, pi, std, phy, gold, tin, alu, steel, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, cable, print, ink, pinGeo, join, holeAt, lead, sockets, bread, npn, lay, pair } = K;
+  const { T, pi, std, phy, gold, tin, steel, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, cable, print, ink, pinGeo, join, holeAt, lead, sockets, bread, npn, lay, pair } = K;
   const line = n => Array.from({ length: n }, (_, i) => PITCH / 2 + i * PITCH), shape = (g, m, at) => { const e = g.children.at(-1); e.removeFromParent(); return many(g, e.geometry, m, at); }; // The last mesh becomes many copies
   const plastic = c => std(c, .5);
 
