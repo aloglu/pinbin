@@ -430,7 +430,7 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 - **A warning about the owner’s copy** (`check`) comes along with a shared part. It can matter for safety. Its words speak to the owner, so “your chip” means the owner’s chip.
 - **The links are in `data/access.db`**, not in the records and not in the backup file. A restore never brings back a link that was stopped. Nobody can guess a link: it has 128 random bits. An agent has no tool for links.
 - **Everything under `/share/` is open to everybody**, with the files of the page under `/share/static/`. Everything else still needs the sign-in ([access.py](../pinbin/access.py)). Never put anything else under `/share/`.
-- **Cloudflare Access** needs one public path. In [Zero Trust](https://one.dash.cloudflare.com/): **Access controls**, **Applications**, the menu of Pinbin, **Edit**, **Destinations**, **Manage public paths**, add `/share/*`, **Apply** and **Save** ([their page](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)). Without it, a visitor sees the sign-in. The owner will not add this path, because Access goes away when the passkeys work. Until then, their links open only for people who can sign in.
+- **Cloudflare Access** needs one public path. In [Zero Trust](https://one.dash.cloudflare.com/): **Access controls**, **Applications**, the menu of Pinbin, **Edit**, **Destinations**, **Manage public paths**, add `/share/*`, **Apply** and **Save** ([their page](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)). Without it, a visitor sees the sign-in. The live Pinbin has no Access anymore, so its links open for everybody who has one.
 - **To Buy: Send list** (built on 24 December 2026, the owner said yes on the local build). It puts the rows that are not ordered yet into a message, as plain text: the number, the name, the model and the shop link. No price, note or order. It makes no page and no public link, because some names and numbers do not need them.
 
 <a id="passkeys"></a>
@@ -458,11 +458,11 @@ You open the address and confirm with your face, your finger or the code of the 
 - **The page** shows who asks, and the website that gets the answer. The name comes from the agent, so it can be false. The website cannot. Pinbin sends the browser on only after the person pressed a button, also after a mistake.
 - **Keys.** One works for an hour, and a second one gets new ones, for 90 days after its last use. Each second key works once. When an old one comes again after two minutes, somebody has a copy, and the agent loses its access. A code that comes twice does the same.
 - **An agent that did not come for 90 days** goes from the list, because its keys are dead.
-- **Tried** with the real Claude Code on a local copy. claude.ai cannot reach Pinbin like this while Cloudflare Access is on, because Access stops it first.
+- **Tried** with the real Claude Code on a local copy. claude.ai is not tried yet.
 
-**The change on the live Pinbin.** Since 24 December 2026, `PINBIN_URL` is set, and the two settings of Cloudflare Access are still there. To go back: `compose.share.yaml` on the server. When each device and the agent work, the owner switches Access off, and the two settings go. To go back, switch it on again. A passkey also works in the app on the home screen of the owner’s phone.
+**The change on the live Pinbin.** Since 24 December 2026, only passkeys and OAuth protect it. The owner asked to remove Cloudflare Access, so its application is deleted. To go back: make a new application, put its audience tag into `.env`, and use `compose.access.yaml` on the server. A passkey also works in the app on the home screen of the owner’s phone.
 
-**The trade-off.** Today Cloudflare stops strangers before they reach Pinbin. Later, Pinbin does this alone, so a mistake in our code counts more. Cloudflare Access therefore stays as an option in `.env`.
+**The trade-off.** Today Cloudflare stops strangers before they reach Pinbin. Later, Pinbin does this alone, so a mistake in our code counts more. Cloudflare Access therefore stays as an option in `.env`, for others too.
 
 **The order (the owner agreed on 24 December 2026):** the electrical checks for solder, then sharing, then passkeys.
 
