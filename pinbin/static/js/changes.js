@@ -10,7 +10,7 @@ export let line = Promise.resolve();
 export async function post(body, tries = 3) {
   for (let n = 1; ; n++) { // The reference stays the same, so a change that already arrived does not count twice
     try {
-      const r = await fetch('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 });
+      const r = await fetch('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000, signal: AbortSignal.timeout(120000) }); // A phone that changes its network can leave a request without an end, and all others wait for it
       if (r.status < 500) return [r.status, await r.json()];
     } catch { /* No connection */ }
     if (n == tries) return [0, {}];
@@ -48,7 +48,7 @@ export const undo = n => change('Undo', () => [{ do: 'undo', change: n }], 'Undo
 // Another device, or later an agent, can change the workshop too.
 export async function refresh(quiet) {
   try {
-    const r = await fetch('/api/workshop?since=' + VERSION);
+    const r = await fetch('/api/workshop?since=' + VERSION, { signal: AbortSignal.timeout(20000) });
     ST.served = r.headers?.get('X-Pinbin') || ST.served;
     if (r.status == 401) return hooks.toast('You are signed out. Load the page again.');
     if (r.status != 200) return;

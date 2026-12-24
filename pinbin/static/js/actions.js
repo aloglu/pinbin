@@ -17,16 +17,16 @@ export function count(f, value) { // The number changes at once. Pinbin saves it
   const it = itemOf(ST.cur), saved = SENT[f + ST.cur[1]]?.now ?? (f == 'owned' ? it.owned : it.want);
   if (ST.pend && (ST.pend.id != ST.cur[1] || ST.pend.f != f)) saveCount();
   ST.pend ||= { f, id: ST.cur[1], base: saved, now: saved };
-  ST.pend.now = clamp(value(ST.pend.now), f == 'owned' ? 0 : 1, 9999);
+  ST.pend.now = clamp(value(ST.pend.now), f == 'owned' ? 0 : 1, f == 'owned' ? 99999 : 9999);
   clearTimeout(ST.pend.timer); ST.pend.timer = setTimeout(saveCount, 1000);
 }
 export function saveCount() {
   if (!ST.pend) return;
-  const { f, id, base, now, timer } = ST.pend, p = f == 'owned' ? P[id] : P[BUY[id].part];
+  const { f, id, base, now, timer } = ST.pend, p = f == 'owned' ? P[id] : P[BUY[id]?.part];
   clearTimeout(timer); ST.pend = null;
-  if (now == base && !(f == 'owned' && p.count)) return paint();
+  if (!p || now == base && !(f == 'owned' && p.count)) return paint();
   const sent = SENT[f + id] = { now }, job = f == 'owned' ? change('Counted', () => [...now == base ? [] : [{ do: 'count', id, was: base, now }], ...P[id]?.count ? [{ do: 'edit', id, rev: P[id].rev, set: { count: '' } }] : []], `${p.name}: ${now} owned.`)
-    : change('Changed the number to buy', () => [{ do: 'edit', id, rev: BUY[id].rev, set: { want: now } }], `${p.name}: ${now} to buy.`);
+    : change('Changed the number to buy', () => BUY[id] && [{ do: 'edit', id, rev: BUY[id].rev, set: { want: now } }], `${p.name}: ${now} to buy.`);
   job.then(status => {
     if (SENT[f + id] == sent) delete SENT[f + id];
     if (status != 200 && ST.pend?.id == id && ST.pend.f == f) ST.pend.base = (f == 'owned' ? P : BUY)[id]?.[f] ?? ST.pend.base; // It was not saved, so the next change starts from what the server has

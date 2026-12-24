@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const ROOT = new URL('../../', import.meta.url), SERVER = ['node/agent.js'], PAGE = ['static/js/resistor.js', 'static/js/breadboard.js', 'static/js/project-details.js'];
+const ROOT = new URL('../../', import.meta.url), SERVER = ['node/agent.js'], PAGE = ['static/js/resistor.js', 'static/js/breadboard.js', 'static/js/project-details.js', 'static/js/actions.js'];
 const nothing = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }; // A page with nothing on it
 const source = new Map();
 
@@ -23,7 +23,7 @@ print(json.dumps(a))`));
 // instead: other text for a file, such as { 'node/planner.js': '…' }.
 // The answer is a function that runs a piece of code. The code can use everything that the modules export.
 export async function load(workshop = {}, globals = {}, instead = {}) {
-  const context = vm.createContext({ console, setTimeout, clearTimeout, structuredClone, crypto, document: nothing, ...globals }), modules = new Map();
+  const context = vm.createContext({ console, setTimeout, clearTimeout, structuredClone, crypto, AbortSignal, URL, document: nothing, ...globals }), modules = new Map();
   const get = url => {
     if (!source.has(url)) source.set(url, readFileSync(new URL(url), 'utf8'));
     if (!modules.has(url)) modules.set(url, new vm.SourceTextModule(instead[url.split('/pinbin/').at(-1)] ?? source.get(url), { context, identifier: url }));

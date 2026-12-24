@@ -121,7 +121,7 @@ function buildActions(id, again) {
   syncBuilds();
   const b = buildOf(id), n = NOW[id], same = (x, y) => JSON.stringify(x) == JSON.stringify(y), sorted = o => Object.fromEntries(Object.entries(o || {}).sort());
   const data = { state: n.count == n.of ? 'built' : 'building', done: [...n.done].sort(), wires: sorted(ST.wire[id]), ...n.variant && { variant: n.variant } };
-  if (!b) return [{ do: 'create', kind: 'build', id: `build-${id}-${buildsOf(id).length + 1}${again ? '-' + newRef().slice(4, 10) : ''}`, data: { project: id, ...data } }];
+  if (!b) return [{ do: 'create', kind: 'build', id: `build-${id.slice(0, 48)}-${buildsOf(id).length + 1}${again ? '-' + newRef().slice(4, 10) : ''}`, data: { project: id, ...data } }];
   const set = Object.fromEntries(Object.entries(data).filter(([k, v]) => !same(v, k == 'done' ? b.done || [] : k == 'wires' ? sorted(b.wires) : b[k])));
   return Object.keys(set).length ? [{ do: 'edit', id: b.id, rev: b.rev, set }] : [];
 }

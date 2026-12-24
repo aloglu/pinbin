@@ -154,17 +154,19 @@ function stepper(f, label, now, least, hint = '') {
   return `<li class="r"><label class="n" for="f-${f}">${label}</label><span class="ct"><button class="sq" data-add="-1" data-of="${f}" aria-label="One less" ${v !== '' && v <= least || v === '' ? 'disabled' : ''}>${I.m}</button><input id="f-${f}" data-f="${f}" inputmode="numeric" autocomplete="off" value="${v}" ${hint ? `placeholder="${esc(hint)}"` : ''}><button class="sq" data-add="1" data-of="${f}" aria-label="One more">${I.p}</button></span></li>`;
 }
 export function field(f, label, hint, long) {
-  const saved = itemOf(ST.cur)[f] || '', d = DRAFT[draftKey(f)], v = d ?? saved, at = `id="f-${f}" data-f="${f}" placeholder="${hint}" autocomplete="off"`, flag = d !== undefined && d.trim() != saved ? '<span class="uns">Not saved yet</span>' : '';
+  const saved = itemOf(ST.cur)[f] || '', k = draftKey(f); if (DRAFT[k] === saved) delete DRAFT[k]; // It is saved, so a later change from another device must show
+  const d = DRAFT[k], v = d ?? saved, at = `id="f-${f}" data-f="${f}" placeholder="${hint}" autocomplete="off"`, flag = d !== undefined && d.trim() != saved ? '<span class="uns">Not saved yet</span>' : '';
   return `<li class="r fd ${long ? 'long' : ''}"><label class="n" for="f-${f}">${label}${flag}</label>${long ? `<textarea ${at} rows="1" maxlength="2000">${esc(v)}</textarea>` : `<input ${at} maxlength="60" value="${esc(v)}" ${f == 'place' ? 'list="places"' : ''}>`}</li>`;
 }
 
+const siteOf = link => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch { return 'Link'; } }; // An old record can have a link that is no address
 export function body(tab) {
   if (ST.cur[0] == 'project') return projectBody(PLAN[ST.cur[1]], tab);
   const p = partNow(), b = BUY[ST.cur[1]];
   if (ST.cur[0] == 'find') return findBody();
   if (tab == 'Holes') return holesBody(p, ST.sel[1]);
   if (ST.cur[0] == 'buy') {
-    return `<ul>${stepper('want', 'Number', b.want, 1)}${field('order', 'Order', 'Shop or parcel')}${field('price', 'Price', 'With its currency')}${field('note', 'Note', 'Write a note', 1)}${b.link ? `<li><a class="r" href="${esc(b.link)}" target="_blank" rel="noopener"><span class="n">Shop page</span><span class="v">${esc(new URL(b.link).hostname.replace(/^www\./, ''))}</span></a></li>` : ''}${goRow('part-' + p.id, 'Part', esc(countSay(p)))}<li><button class="r act" data-does="remove"><span class="n">Remove from the list</span></button></li></ul>`;
+    return `<ul>${stepper('want', 'Number', b.want, 1)}${field('order', 'Order', 'Shop or parcel')}${field('price', 'Price', 'With its currency')}${field('note', 'Note', 'Write a note', 1)}${b.link ? `<li><a class="r" href="${esc(b.link)}" target="_blank" rel="noopener"><span class="n">Shop page</span><span class="v">${esc(siteOf(b.link))}</span></a></li>` : ''}${goRow('part-' + p.id, 'Part', esc(countSay(p)))}<li><button class="r act" data-does="remove"><span class="n">Remove from the list</span></button></li></ul>`;
   }
   if (tab == 'History') {
     if (HIST.id != p.id || !HIST.rows) return `<p class="none0">${HIST.failed ? 'Pinbin does not answer. Open this again in a moment.' : 'One moment.'}</p>`;
@@ -187,8 +189,10 @@ export async function past(id) { // History comes from the server when somebody 
   if (HIST.id == id && HIST.version == VERSION) return;
   if (HIST.id != id) HIST.rows = null;
   Object.assign(HIST, { id, version: VERSION, failed: false });
-  const rows = await historyOf(id);
-  if (HIST.id != id) return;
+  const now = VERSION, rows = await historyOf(id), here = ST.cur && key(ST.cur) == 'part-' + id && tabNow() == 'History';
+  if (HIST.id != id || HIST.version != now) return; // A newer question is on its way
+  if (rows && here && ST.sel?.[0] == 'past') { const open = HIST.rows?.[ST.sel[1]]?.id, i = rows.findIndex(c => c.id == open); ST.sel = i < 0 ? null : ['past', i]; } // A new change moves the rows down. Undo must stay with the row that is open
   HIST.failed = !rows; if (rows) HIST.rows = rows;
-  if (ST.cur && key(ST.cur) == 'part-' + id && tabNow() == 'History') paint();
+  if (here) paint();
+  if (!rows) HIST.version = -1; // So the next look at it asks again
 }
