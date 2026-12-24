@@ -110,7 +110,7 @@ function showProject(pr, fresh) {
     let [on, gone] = litNow();
     if (pr.screen) { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
     const up = stepNow()?.lift;
-    d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, up: up && { on: up, by: LIFT }, over: sceneNames, pad: (small() ? [4, 6, 0, 6] : [16, 20, 10, 16]).map((v, i) => (i == 2 ? v + room() : v) + (bench() ? benchAir(W, H)[i] / 2 : 0)) });
+    d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, up: up && { on: up, by: LIFT }, over: sceneNames, pad: (small() ? [4, 6, 0, 6] : [16, 20, 10, 16]).map((v, i) => (i == 2 ? v + room() : v) + (bench() ? benchAir(W - room(), H)[i] / 2 : 0)) });
     if (!d3) M3 = null;
   }
   view.classList.toggle('d3', d3);

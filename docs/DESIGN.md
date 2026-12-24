@@ -319,15 +319,25 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 
 ### Settings and Bench
 
-Built and live since 24 December 2026 (image `pinbin:bench`; `compose.find.yaml` goes back). The owner asked for a Settings page, with the current design as the default and the idea “Picture” as an option under another name.
+Bench is the default layout since 24 December 2026. The owner asked for it after a first try. Columns, the first design, stays as an option in Settings.
 
-- **Settings** is the fourth list, next to Parts, Projects and Shopping. So it needs no page of its own, and the rest of the page shows each choice at once. It has Layout and Colours (same as the device, light, dark). The choices are for one device only and stay in its browser (`pinbin/web/prefs.js`). Colours was the agent’s addition, because the owner asked for a light and dark switch in the demo.
-- **Columns** is the first design. **Bench** has one column with all words, and the picture fills the rest. On a phone, the picture stands above the words.
-- **One code for both.** Bench uses the same records, rows, picture and saving. Only `bench.js` (how the words are put together) and `bench.css` are its own. `arrange()` moves two groups of buttons. Do not copy a function for one layout.
-- **What Bench does with the owner’s comments:** the buttons of the picture stand above it and never on it. A small part leaves space around it on a large screen. Rows that open have an arrow, and the explanation opens in the row. Fields have a border. The search is as wide as the column, and holds the name of the open page. Done stays at the bottom of a phone screen. A message always comes at the bottom.
-- **Better than the demo:** on a large picture each pin says what it does. The rings in the picture have the same colours in the words. The picture stays on a phone screen when a row is chosen, and moves away when the person reads a list.
-- **In both layouts:** Remove from the list, Delete a draft and I took it apart now ask in a window first. The owner liked that window in the rejected trial.
-- **Open:** the owner has not yet used Bench. Steps have no small pictures, as the demo had, because Pinbin would have to draw them on the device.
+- **Settings** is the fourth list, next to Parts, Projects and Shopping. It has Layout and Colours (same as the device, light, dark). The choices are for one device only and stay in its browser (`pinbin/web/prefs.js`). A choice of Columns from before this change does not count, because Columns was then only the default.
+- **A large screen:** the list on the left never goes away and never changes by itself. The details stand in a window over the picture. The picture stands in the middle of the free space beside it. The button Details, above the window, puts it away. The next choice brings it back.
+- **A phone:** a page takes the place of the list. An arrow before its name goes back.
+- **One code for both layouts.** Only `bench.js` (how the words are put together) and `bench.css` belong to Bench. `arrange()` moves two groups of buttons. `room()` is the space that the details cover, and every picture must respect it.
+
+**The first try had bad faults, and the owner found them.** The details replaced the list on a large screen. The only way back was a × in the search field or Escape. The list came back with five rows, because Pinbin drew it while it was hidden, and it forgot its place. Every screen had been tested alone, and no way between two screens. So these rules apply from now on, in both layouts:
+
+1. **Back goes to the last place, as the person left it:** the same list, search, scroll position, open row and step. The Back of the browser, the arrow, All steps and Escape all use the same way (`moved()`, `settle()` and `goBack()` in `page.js`).
+2. **A step is a place.** Back leaves the step, not the project. Done and the arrows between steps add no place.
+3. **No press on Back does nothing,** and the arrow on the screen never adds a page.
+4. **A row stays under the finger** when it opens or closes, also when another row closes above it. Pinbin scrolls only when the explanation would be off the screen. It never pulls a person back who scrolled away.
+5. On a phone, the picture stays at the top only for something that is in it: a pin, a wire, a part, a hole or a step.
+6. **Test the way, not only the screen.** `tests/new/ways.mjs` goes through Pinbin as a person does, on three sizes. It also presses anything in any order and then goes back to the start. Add each new page to it.
+
+- **Also in Bench:** rows that open have an arrow, fields have a border, the search is as wide as the list, each pin says what it does on a large picture, and the rings in the picture have the same colours in the words. Done stays at the bottom of a phone screen. A message always comes at the bottom.
+- **In both layouts:** Remove from the list, Delete a draft and I took it apart ask in a window first.
+- **Open:** whether Columns is still needed. Two layouts cost double work and double tests. The agent recommends to remove Columns when the owner is happy with Bench.
 
 ### Rejected visual directions (22 December 2026)
 
@@ -380,6 +390,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-23 | “Use another part instead” comes before Look up | Dropped | The owner asked what it does better than telling the agent. Almost nothing | Build it from the description in commit `8be8ebf` |
 | 2026-12-23 | Look up is the third tab, with pages for words | [Find a resistor and Holes](#find-a-resistor-and-holes), and no tab | Only these two are faster than asking the agent. The owner approved a picture of both | Build the Look up tab from the demo |
 | 2026-12-24 | One layout for everybody | Two layouts, chosen in Settings: Columns (default) and Bench | The owner wants to see the idea in use before a choice | Remove `bench.js`, `bench.css` and the choice in Settings |
+| 2026-12-24 | Columns is the default, and in Bench the details replace the list | Bench is the default. The list stays, and the details stand in a window over the picture | Owner’s request after the first try: the navigation was bad | Change the order in `PREFS`. The earlier Bench is commit `89712ea` |
 | 2026-12-24 | Remove and Delete ask inside the page, and taking a build apart does not ask | A window asks first, everywhere | Owner’s request: anything that takes work away asks first, always in the same way | The earlier texts are in `readProject()` and `read()` before this change |
 
 ## MCP-first workflow (approved)

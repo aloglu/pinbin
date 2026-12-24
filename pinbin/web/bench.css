@@ -3,8 +3,7 @@
   flex: none;
   width: 48px;
 }
-.gear svg,
-.up svg {
+.gear svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -109,7 +108,8 @@
   min-height: 48px;
   padding: 0 20px;
 }
-#open {
+#open,
+#tool #fold {
   display: none;
 }
 
@@ -122,14 +122,12 @@
 [data-layout='bench'] #hd,
 [data-layout='bench'] #read,
 [data-layout='bench'] .find b,
-[data-layout='bench'] #app.item:not(.q) #ls,
-[data-layout='bench'] #app:not(.item) #rows,
-[data-layout='bench'] #app.q #rows {
+[data-layout='bench'] :is(#app.shut, #app.empty) #rows {
   display: none;
 }
 [data-layout='bench'] #app {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / clamp(360px, 27cqw, 500px) minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / clamp(320px, 24cqw, 440px) minmax(0, 1fr);
 }
 [data-layout='bench'] :is(#list, #rows) {
   border: 0;
@@ -138,14 +136,46 @@
 [data-layout='bench'] #list {
   grid-area: 1 / 1;
 }
-[data-layout='bench'] :is(#app:not(.item), #app.q) #list {
-  grid-row: 1 / 3;
-}
-[data-layout='bench'] #rows {
-  grid-area: 2 / 1;
-}
 [data-layout='bench'] #main {
-  grid-area: 1 / 2 / 3 / 3;
+  grid-area: 1 / 2;
+}
+/* The details: a window on the picture, below its buttons. It is as high as its words. */
+[data-layout='bench'] #rows {
+  grid-area: 1 / 2;
+  place-self: start end;
+  z-index: 2;
+  width: clamp(310px, 27cqw, 460px);
+  max-height: calc(100% - 72px);
+  margin: 56px 16px 16px 0;
+  border: 1px solid var(--edge);
+}
+[data-layout='bench'] #rows .top {
+  flex: none;
+  padding: 14px 22px 10px;
+}
+[data-layout='bench'] #rows .top h1 {
+  font-size: 23px;
+  line-height: 1.2;
+}
+[data-layout='bench'] .top [data-back] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  margin: -8px 0 0 -8px;
+  color: var(--act);
+  font-size: 17px;
+  text-decoration: none;
+}
+[data-layout='bench'] #rows .sc {
+  overscroll-behavior: contain;
+}
+[data-layout='bench'] #tool #fold {
+  display: block;
+  margin-left: 14px;
+}
+[data-layout='bench'] :is(#photo, #blank, #undrawn) {
+  right: var(--room);
 }
 
 /* The pages, and the search with the name of the open page in it */
@@ -178,39 +208,11 @@
   border: 1px solid var(--edge);
   font-size: 20px;
 }
-[data-layout='bench'] #app:not(.item) .find {
-  margin-bottom: 0;
-}
 [data-layout='bench'] .find > svg {
   width: 24px;
   height: 24px;
   margin-left: 4px;
 }
-[data-layout='bench'] #open:not([hidden]) {
-  display: flex;
-  align-items: center;
-  height: 60px;
-  margin: -76px 22px 16px;
-  padding: 0 6px 0 48px;
-  pointer-events: none;
-}
-[data-layout='bench'] #open h1 {
-  flex: 1;
-  font-size: 21px;
-  line-height: 1.15;
-  background: var(--deep);
-}
-[data-layout='bench'] #open a {
-  color: inherit;
-  pointer-events: auto;
-}
-[data-layout='bench'] .find:focus-within + #open h1 {
-  visibility: hidden;
-}
-[data-layout='bench'] #app.q #open {
-  display: none;
-}
-
 /* Rows. An arrow shows that a row opens. */
 [data-layout='bench'] :is(#ls li:not(.none0, .set), #ls .r, #ls h3) {
   height: 64px;
@@ -354,19 +356,6 @@
 [data-layout='bench'] .un .word,
 [data-layout='bench'] .src0 {
   padding: 16px 22px 24px;
-}
-[data-layout='bench'] .up {
-  padding: 0 22px 10px;
-}
-[data-layout='bench'] .up > * {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  margin-left: -6px;
-  color: var(--act);
-  font-size: 17px;
-  text-decoration: none;
 }
 .now {
   display: flex;
@@ -651,6 +640,7 @@
   display: flex;
   flex: none;
   width: auto;
+  justify-content: flex-end;
   height: 56px;
   padding: 0 14px;
   border: 0;
@@ -658,6 +648,7 @@
 }
 [data-layout='bench'] #sides {
   height: 44px;
+  justify-content: flex-start;
 }
 [data-layout='bench'] #tool #mode {
   display: flex;
@@ -686,7 +677,86 @@
   opacity: 0.5;
 }
 [data-layout='bench'] #photo {
+  width: calc(100% - var(--room, 0px));
   padding: 24px;
+}
+
+/* A small window on a computer */
+@container pg (max-width: 1250px) {
+  [data-layout='bench'] :is(#ls, #rows) .r {
+    gap: 12px;
+  }
+  [data-layout='bench'] #ls a.r .l,
+  [data-layout='bench'] #ls a.r .th {
+    width: 52px;
+  }
+}
+/* On a phone, a page takes the place of the list. Its name stands in the search field, with the arrow back before it. */
+@container pg (max-width: 899px) {
+  [data-layout='bench'] #app.item:not(.q) #ls,
+  [data-layout='bench'] #app:not(.item) #rows,
+  [data-layout='bench'] #app.q #rows,
+  [data-layout='bench'] #tool #fold {
+    display: none;
+  }
+  [data-layout='bench'] #app {
+    grid-template: auto minmax(0, 1fr) / 44cqw minmax(0, 1fr);
+  }
+  [data-layout='bench'] :is(#app:not(.item), #app.q) #list {
+    grid-row: 1 / 3;
+  }
+  [data-layout='bench'] #main {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  [data-layout='bench'] #rows {
+    grid-area: 2 / 1;
+    place-self: stretch;
+    width: auto;
+    max-height: none;
+    margin: 0;
+    border: 0;
+  }
+  [data-layout='bench'] #open:not([hidden]) {
+    display: flex;
+    align-items: center;
+    padding: 0 12px 0 0;
+    border: 1px solid var(--edge);
+    pointer-events: none;
+    font-size: 18px;
+  }
+  [data-layout='bench'] #open h1 {
+    flex: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    font-size: 18px;
+    line-height: 1.15;
+    background: var(--deep);
+  }
+  [data-layout='bench'] #open [data-back] {
+    align-self: stretch;
+    height: auto;
+    color: var(--act);
+    background: var(--deep);
+    pointer-events: auto;
+  }
+  [data-layout='bench'] #open > svg {
+    align-self: stretch;
+    flex: none;
+    width: 34px;
+    height: auto;
+    padding-left: 10px;
+    fill: none;
+    stroke: var(--sub);
+    stroke-width: 2;
+    background: var(--deep);
+  }
+  [data-layout='bench'] .find:focus-within + #open :is(h1, svg:last-child) {
+    visibility: hidden;
+  }
+  [data-layout='bench'] #app.q #open {
+    display: none;
+  }
 }
 
 /* A phone: first the picture, then the words. The whole page moves, and the picture stays when something is chosen. */
@@ -722,9 +792,6 @@
     height: 52px;
     margin: -58px 12px 6px;
   }
-  [data-layout='bench'] #open h1 {
-    font-size: 18px;
-  }
   [data-layout='bench'] #main {
     display: flex;
     flex: none;
@@ -755,7 +822,7 @@
     padding: 0 8px;
     font-size: 16px;
   }
-  [data-layout='bench'] :is(.in, .step, .un, .up, .src0, .do, #rows h3, .g, .none0, .set h2, .set p, .opt, #ls h3),
+  [data-layout='bench'] :is(.in, .step, .un, .src0, .do, #rows h3, .g, .none0, .set h2, .set p, .opt, #ls h3),
   [data-layout='bench'] :is(#ls, #rows) .r {
     padding-inline: 16px;
   }
@@ -821,9 +888,6 @@
     flex: 1;
     height: auto;
   }
-  [data-layout='bench'] #rows {
-    border: 0;
-  }
   [data-layout='bench'] #rows .sc {
     overflow: auto;
   }
@@ -838,9 +902,6 @@
   [data-layout='bench'] #open:not([hidden]) {
     height: 48px;
     margin: -54px 16px 6px;
-  }
-  [data-layout='bench'] #open h1 {
-    font-size: 18px;
   }
   [data-layout='bench'] .step {
     min-height: 0;

@@ -12,7 +12,7 @@ const pinsOf = p => PINS[p.look] || p.pins || [];
 const modesOf = p => [p.look && '3d', p.look && 'flat', p.photo && 'photo'].filter(Boolean);
 const modeOf = p => { const l = modesOf(p); return l.includes(VIEW.mode) ? VIEW.mode : l[0] || ''; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const room = () => bench() ? 0 : 60; // What the buttons of the picture cover at its right edge. In the Bench layout they stand above it.
+const room = () => bench() ? ROOM : 60; // What covers the picture at its right edge: its buttons, or the details in the Bench layout
 
 // A model that is not made yet takes a moment. The words come first, and the picture follows. A flat drawing of the same thing stays until then.
 let drawnFlat = null, due = null, next = 0;
@@ -59,7 +59,7 @@ function showPart(p, fresh) {
     if (soon(p, p.look, () => showPart(p, fresh || !VIEW.moved))) return;
     const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : p.look == 'lcd' ? [thin ? 66 : 90, 20, thin ? 66 : 90, 20] : PINS[p.look]?.some(q => q.side == 't') ? [30, 60, 74, 60] : n && PINS[p.look][0].side == 'r' ? [16, 14, 136, 34] : n && PINS[p.look][0].side == 'l' ? [84, 14, PINS[p.look].some(q => q.side == 'r') ? 120 : 74, 34] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
     if (d2 && VIEW.face == 'bottom') [pad[0], pad[2]] = [Math.max(16, pad[2] - 58), Math.max(74, pad[0] + 58)]; // Seen from below, left and right change places. The buttons stay at the right
-    if (bench()) { const more = benchAir(W, H, n); pad[2] = Math.max(8, pad[2] - 58); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); }
+    if (bench()) { const more = benchAir(W - room(), H, n); pad[2] = Math.max(8, pad[2] - 58) + room(); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); if (roles() && n > 8) { pad[0] += 60; pad[2] += 60; } }
     d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad, data: p.data });
     if (!d3) M3 = null;
     else if (fresh) M3.cur.moved = 0;
@@ -75,7 +75,7 @@ const legsUnder = look => { const l = PINS[look] || []; return l[0]?.side == 'b'
 // ---- The flat drawing with its pin names. When space is short, only the chosen pin has a name.
 function figure(p) {
   drawnFlat = p;
-  const W = view.clientWidth, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
+  const all0 = view.clientWidth, cover = bench() ? room() : 0, W = all0 - cover, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
   const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
   const x0 = (W - (bench() ? 0 : !beside ? 44 : W < 500 ? 28 : 0) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
@@ -90,7 +90,7 @@ function figure(p) {
     } else {
       const left = q.side == 'l', e = left ? x0 - 14 : x0 + w * s + 14, few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
       if (near) { // Close together: the names spread out, and their lines bend
-        const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 2 - room() - tw, e + 22);
+        const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 2 - (room() - cover) - tw, e + 22);
         line = `M${x} ${y}H${e}L${k} ${t}`; box = [left ? k - tw : k, t - 14, tw, 28]; text = [k + (left ? -7 : 7), t + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, t - 17, W / 2, 34];
       } else {
       line = `M${x} ${y}H${e}`; box = all ? [left ? e - tw : e, y - Math.min(13, pitch / 2 - 1), tw, Math.min(26, pitch - 2)] : [left ? e - tw : e, y - 13, tw, 26];
@@ -99,12 +99,12 @@ function figure(p) {
     const rect = (c, r) => `<rect class="${c}" x="${n2(r[0])}" y="${n2(r[1])}" width="${n2(r[2])}" height="${n2(r[3])}"/>`;
     return [on, `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}">${all || on ? `<path d="${line}"/>${rect('bx', box)}<text x="${n2(text[0])}" y="${n2(text[1])}" text-anchor="${text[2]}">${esc(q.name)}</text>` : ''}${on || below ? `<circle cx="${n2(x)}" cy="${n2(y)}" r="${clamp(s * .7, 4, 7)}"/>` : ''}${rect('hz', touch)}</g>`];
   };
-  $('#flat').innerHTML = `<svg class="art" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(p.look)}${stripNow() < 0 ? '' : stripsFlat(boardOf(p), stripNow())}</g>${pins.map(one).sort((a, b) => a[0] - b[0]).map(q => q[1]).join('')}</svg>`;
+  $('#flat').innerHTML = `<svg class="art" viewBox="0 0 ${all0} ${H}" role="img" aria-label="${esc(p.name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(p.look)}${stripNow() < 0 ? '' : stripsFlat(boardOf(p), stripNow())}</g>${pins.map(one).sort((a, b) => a[0] - b[0]).map(q => q[1]).join('')}</svg>`;
 }
 
 // ---- Names on the 3D model. px turns a 3D point into pixels.
 const chipW = t => t.length * 8.4 + 14;
-const roles = () => bench() && view.clientWidth > 1000; // On a large picture, each pin also says what it does
+const roles = () => bench() && view.clientWidth - room() > 900; // On a large picture, each pin also says what it does
 const roleBy = (p, left, box) => roles() && p.role ? `<text class="ro" x="${n2(left ? box[0] - 8 : box[0] + box[2] + 8)}" y="${n2(box[1] + box[3] / 2 + 5)}" text-anchor="${left ? 'end' : 'start'}">${esc(p.role)}</text>` : '';
 function named(i, name, on, from, to, box, anchor) {
   HOT.push({ i, x: box[0], y: box[1] - 2, w: box[2], h: box[3] + 4 });
@@ -129,7 +129,7 @@ function eachSide(q, names, chosen, px) { // One pin at each end: the name stand
   return q.map((p, i) => { const w = Math.max(34, chipW(names[i])), left = i == first, x = left ? Math.max(4, a - 18 - w) : Math.min(W - 4 - room() - w, b + 18), y = clamp(p[1] - 15, 4, H - 34); return named(i, names[i], i == chosen, p, [left ? x + w : x, y + 15], [x, y, w, 30]); }).join('');
 }
 function columnBeside(q, names, chosen) { // One name next to each pin
-  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = 34, left = q.reduce((a, p) => a + p[0], 0) / n < W / 2, mid = q.reduce((a, p) => a + p[1], 0) / n;
+  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = 34, left = q.reduce((a, p) => a + p[0], 0) / n < (W - (bench() ? room() : 0)) / 2, mid = q.reduce((a, p) => a + p[1], 0) / n;
   const y0 = Math.max(4, Math.min(H - g * n - 4, mid - g * (n - 1) / 2 - 15)), order = q.map((p, i) => i).sort((a, b) => q[a][1] - q[b][1]);
   return order.map((i, j) => {
     const w = Math.max(46, chipW(names[i])), y = y0 + j * g, x = left ? Math.max(4, Math.min(...q.map(p => p[0])) - 26 - w) : Math.min(W - 4 - room() - w, Math.max(...q.map(p => p[0])) + 26);
@@ -189,7 +189,7 @@ function settleFlat() { // The flat drawing or the photo never leaves the view
   tools();
 }
 const atStart = () => planNow() ? sceneClean() : (is3() ? !M3.cur.moved : !VIEW.moved) && (!isFlat() || VIEW.face == (shown.face || 'top')) && !VIEW.turned;
-const tools = () => { $('#reset').setAttribute('aria-disabled', atStart()); if (planNow()) sceneTools(); };
+const tools = () => { $('#fold').setAttribute('aria-pressed', !SHUT); $('#reset').setAttribute('aria-disabled', atStart()); if (planNow()) sceneTools(); };
 
 function resetView() {
   if (planNow()) return resetScene();
@@ -198,7 +198,7 @@ function resetView() {
   showPart(shown);
   if (is3()) M3.reset(true);
 }
-function zoomBy(f, x = view.clientWidth / 2, y = view.clientHeight / 2) {
+function zoomBy(f, x = (view.clientWidth - (bench() ? room() : 0)) / 2, y = view.clientHeight / 2) {
   if (is3()) return M3.zoom(f, x, y);
   if (!planNow() && !modeOf(shown)) return;
   const k = clamp(VIEW.k / f, 1, 8), r = k / VIEW.k;

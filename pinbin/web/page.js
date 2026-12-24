@@ -23,16 +23,59 @@ const partNow = () => cur && (cur[0] == 'find' ? FINDER : cur[0] == 'part' ? P[c
 const route = () => { const m = /^(find)-(resistor)(?:-|$)/.exec(hash()) || /^(part|buy|project)-(.+)$/.exec(hash()), r = m && [m[1], m[2]]; return r && itemOf(r) ? r : null; };
 const key = r => r.join('-');
 const nameOf = h => { const [, k, id] = /^(part|buy|project|find)-(.+)$/.exec(h) || []; return k == 'find' ? FINDER.name : k == 'part' ? P[id]?.name : k == 'project' ? PLAN[id]?.name : k ? 'Shopping list' : 'the list'; };
-const TRAIL = [], LEFT = {}; // Pages to go back to, after Open, and what was chosen there
-let HERE = '', opened = false, returned = null;
 
-function enter() {
-  const h = hash();
-  if (TRAIL.at(-1) == h) { TRAIL.pop(); returned = LEFT[h]; }
-  else if (opened && /^(part|buy|project|find)-/.test(HERE)) { TRAIL.push(HERE); LEFT[HERE] = { sel: ST.sel, top: scroller()?.scrollTop }; }
-  else if (h != HERE) TRAIL.length = 0;
-  opened = false; HERE = h; openFind(h);
+// ---- Going somewhere, and back
+// A place is what the browser’s Back leads to: a list, a page, or a page with “/step” when one step is open. Each entry of the browser’s history remembers
+// n: its number. way: the places before it. from, root: the page that opened it, and the first page of that row. page: what the details showed beside a list. step: the open step.
+let AT = { n: 0, way: [], from: '', root: '' }, PLACE = '', HERE = '', opened = false, returned = null, LEAVING = null, GOING = 0, HOME = false, SHOW1 = false;
+const LIST_OF = { part: 'parts', find: 'parts', buy: 'shopping', project: 'projects' }, LEFT = {}; // What each entry looked like when the person left it
+const onPage = () => !!cur && (!!route() || !small()), isList = x => !!TABS[x] || x == 'settings';
+const whereNow = () => onPage() ? key(cur) + (bench() && ST.sel?.[0] == 'step' ? '/step' : '') : LIST;
+const lsTop = () => $('#ls').clientHeight ? $('#ls').scrollTop : KEEP[Q ? 'found' : LIST] || 0;
+const look0 = () => ({ sel: ST.sel, top: scroller()?.scrollTop, list: LIST, q: Q, ls: lsTop() });
+const keepAt = () => history.replaceState(AT, '');
+const setQ = q => { Q = q; $('#find').value = q; $('#clr').hidden = !q; };
+
+function moved() { // The address changed, or Back went to another entry of the same page
+  const old = history.state?.way && history.state, r = route(), solo = small();
+  LEFT[AT.n] = LEAVING || look0(); LEAVING = null; GOING = 0;
+  if (old) {
+    const v = LEFT[old.n] || {}, sel = HOME || bench() && v.sel?.[0] == 'step' ? null : v.sel || null;
+    const steps = AT.step !== undefined && old.step === undefined && old.page == AT.page; // Out of a step: the list shows the step where the person was
+    AT = old;
+    returned = { sel: AT.step === undefined ? sel : ['step', AT.step], top: steps ? undefined : v.top };
+    if (!r && AT.page) { const m = /^(find|part|buy|project)-(.+)$/.exec(AT.page); if (m && itemOf([m[1], m[2]])) cur = [m[1], m[2]]; }
+    if (v.list && (solo || v.list != LIST)) { LIST = v.list; setQ(v.q); LSTOP = v.ls; }
+  } else { // A new place
+    const from = r ? opened && !isList(PLACE) ? PLACE : '' : solo ? '' : AT.from;
+    AT = { n: AT.n + 1, way: [...AT.way, PLACE].slice(-60), from, root: from && (AT.root || from.split('/')[0]) };
+    delete LEFT[AT.n];
+    if (r) returned = { sel: null, top: 0 }; else if (!solo && ST.sel?.[0] == 'step') AT.step = ST.sel[1]; // Beside another list, the page stays as it is
+    if (r && solo) setQ('');
+    keepAt();
+  }
+  if (r) SHUT = false;
+  if (r && !old && !opened && !Q && inList(key(r)) < 0) { LIST = LIST_OF[r[0]]; delete KEEP[LIST]; LSTOP = undefined; } // Somebody typed the address
+  SHOW1 = !!r && !old && !opened; opened = HOME = false; HERE = hash(); openFind(HERE);
 }
+function settle() { // After each painting. A step is a place of its own, so Back leaves the step and not the project.
+  const step = onPage() && bench() && ST.sel?.[0] == 'step' ? ST.sel[1] : undefined, page = cur ? key(cur) : '';
+  if (LEAVING && page == AT.page && (step === undefined) != (AT.step === undefined)) {
+    LEFT[AT.n] = LEAVING;
+    AT = { ...AT, n: AT.n + 1, way: [...AT.way, PLACE].slice(-60), page, step }; delete LEFT[AT.n];
+    history.pushState(AT, '');
+  } else if (page != AT.page || step !== AT.step) { AT = { ...AT, page, step }; keepAt(); }
+  LEAVING = null; PLACE = whereNow();
+}
+function swap(h) { history.replaceState(AT, '', '#' + h); returned = { sel: null, top: 0 }; HERE = hash(); openFind(HERE); paint(); } // Another page in the same place, for a page that is gone
+const backTo = () => AT.step !== undefined ? key(cur) : AT.from || (small() ? LIST : ''); // Where the arrow and Escape lead
+function goBack() {
+  const t = backTo(), list = isList(t), i = AT.way.findLastIndex(x => list ? isList(x) : x == t);
+  if (!t || Date.now() - GOING < 600) return; // The browser needs a moment. A second press must not go farther
+  if (i >= 0) { GOING = Date.now(); return history.go(i - AT.way.length); }
+  if (AT.step !== undefined) { ST.sel = ST.term = null; paint(); } else swap(t.split('/')[0]);
+}
+const backLink = (inside = '') => { const t = backTo(), h = t.split('/')[0]; return `<a class="sq" data-back href="#${h}" aria-label="Back to ${isList(h) ? 'the list' : esc(AT.step !== undefined ? 'all steps' : nameOf(h))}">${I.l}${inside}</a>`; };
 
 // ---- One row, used for everything
 const eq = (k, i) => ST.sel && ST.sel[0] == k && ST.sel[1] == i;
@@ -51,10 +94,11 @@ const pic = p => {
 
 // ---- The list on the left. It draws only the rows in view.
 const KEEP = {}, TABS = { parts: 'Parts', projects: 'Projects', shopping: 'Shopping' }, rowH = () => bench() ? 64 : 48; // How high a row is. The styles have the same numbers.
-let LS = [], drawn = '';
+let LS = [], drawn = '', LSTOP = null; // LSTOP: where the list must stand after the next painting
 const headRow = (t, more = '') => () => `<h3><span>${t}</span>${more}</h3>`;
-const partRow = p => () => link('part-' + p.id, units(esc(p.name)), esc(countSay(p)), pic(p));
-const buyRow = b => () => link('buy-' + b.id, units(esc(P[b.part].name)), b.want, pic(P[b.part]));
+const rowTo = (h, ...a) => Object.assign(() => link(h, ...a.map(x => typeof x == 'function' ? x() : x)), { to: h }); // to: the page that it opens
+const partRow = p => rowTo('part-' + p.id, () => units(esc(p.name)), () => esc(countSay(p)), () => pic(p));
+const buyRow = b => rowTo('buy-' + b.id, () => units(esc(P[b.part].name)), () => b.want, () => pic(P[b.part]));
 
 function rowsFor() {
   if (Q.trim()) {
@@ -90,7 +134,7 @@ function list(reset) {
 function rowsIn(keep) { // keep: a row that must exist, for the keyboard
   if (drawn == 'none') return;
   const el = $('#ls'), a = Math.max(0, Math.floor(el.scrollTop / rowH()) - 5), b = Math.min(LS.length, Math.ceil((el.scrollTop + el.clientHeight) / rowH()) + 5);
-  const at = document.activeElement?.closest?.('#ls li'), f = keep ?? (at ? +at.dataset.n : -1), now = TRAIL[0] || (cur && !(stacked() && !route()) ? key(cur) : ''), sig = [a, b, now, f].join();
+  const at = document.activeElement?.closest?.('#ls li'), f = keep ?? (at ? +at.dataset.n : -1), now = onPage() ? inList(key(cur)) < 0 && AT.root || key(cur) : '', sig = [a, b, now, f].join();
   if (sig == drawn) return;
   drawn = sig;
   const ns = Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
@@ -216,30 +260,38 @@ addEventListener('blur', released); // The window itself, not a control in it
 function paint(resized) {
   if (HELD) { if (OWED != 'model') OWED = resized || 'later'; return; }
   OWED = '';
+  draw1(resized); settle();
+}
+function draw1(resized) {
   syncBuilds();
   const gone = /^project-(draft-\d+)$/.exec(hash())?.[1], kept = gone && !DRAFTS[gone] && DRAFT_OF[gone];
-  if (kept && PROJECT[kept]) return location.replace('#project-' + kept); // The draft that was open is a project now
+  if (kept && PROJECT[kept]) return swap('project-' + kept); // The draft that was open is a project now
   const r = route(), h = hash(), was = LIST;
   if (r) cur = r;
   if (cur && !itemOf(cur)) cur = null;
-  if (TABS[h] || h == 'settings') LIST = h; else if (r && (!painted || bench())) LIST = { buy: 'shopping', project: 'projects' }[r[0]] || 'parts';
-  if (was != LIST) { Q = ''; $('#find').value = ''; $('#clr').hidden = true; list(true); $('#ls').scrollTop = KEEP[LIST] || 0; }
-  const keep = $('#ls').scrollTop; list(); $('#ls').scrollTop = keep;
-  if (!cur && !stacked()) cur = firstPage();
+  if (isList(h) || !h) LIST = h || 'parts'; else if (r && (!painted || bench() && small() && !Q)) LIST = LIST_OF[r[0]];
+  if (was != LIST && LSTOP === null) setQ('');
+  const gone1 = !$('#ls').clientHeight, y = LSTOP === undefined ? LSTOP : LSTOP ?? (was != LIST || gone1 ? KEEP[LIST] : $('#ls').scrollTop); LSTOP = null;
+  $('#app').classList.toggle('item', !!r); $('#app').classList.toggle('q', !!Q); // First, because a list that is hidden has no height and gets no rows
+  list(); if (!cur && !stacked()) cur = firstPage();
+  if (y !== undefined) $('#ls').scrollTop = y; else if (cur) showInList(key(cur));
+  if (SHOW1 && !small()) showInList(key(cur)); // Somebody typed the address. After a press in the list, the row is on the screen already
+  SHOW1 = false;
   rowsIn();
-  $('#app').classList.toggle('item', !!r);
   $('#app').classList.toggle('empty', !cur);
   benchName(r, r && (r[0] == 'project' ? PLAN[r[1]].name : partNow().name));
-  if (!cur || stacked() && !r) { painted ||= 'list'; return; }
+  $('#app').classList.toggle('shut', SHUT);
+  if (!cur || stacked() && !r) { painted ||= 'list'; returned = null; return; }
 
   const now = key(cur), fresh = painted != now, p = partNow(), it = itemOf(cur), a = document.activeElement;
-  if (fresh) { Object.assign(ST, { word: null, term: null, sel: returned?.sel || null, pal: false }); if (!painted || painted == 'list') showInList(now); }
+  if (fresh) { Object.assign(ST, { word: null, term: null, sel: returned?.sel || null, pal: false }); }
+  else if (returned) Object.assign(ST, { word: null, term: null, sel: returned.sel, pal: false });
   painted = now;
   const pr = cur[0] == 'project' && it, wn = pr ? tally(pr) : '';
   $('#main').classList.toggle('pr', !!pr);
   $('#app').classList.toggle('fr', cur[0] == 'find');
-  const back = TRAIL.at(-1), tabs = tabsOf(p), tab = tabNow(), find = cur[0] == 'find', say = back ? nameOf(back) : '';
-  if (!bench()) $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? (pr.draft ? '<b>Draft.</b> ' : '') + esc(pr.goal) : find ? 'Hold it with the wider gap on the right.' : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
+  const back = AT.from.split('/')[0], tabs = tabsOf(p), tab = tabNow(), find = cur[0] == 'find', say = back ? nameOf(back) : '';
+  if (!bench()) $('#hd').innerHTML = `<a class="sq ${back ? 'on' : ''}" id="back" data-back href="#${back || LIST}" aria-label="Back to ${say || 'the list'}">${I.l}${back ? `<span>${esc(say)}</span>` : ''}</a><div><h1>${units(esc(pr ? pr.name : p.name))}</h1><p>${pr ? (pr.draft ? '<b>Draft.</b> ' : '') + esc(pr.goal) : find ? 'Hold it with the wider gap on the right.' : cur[0] == 'buy' ? (it.state == 'buy' ? 'On your shopping list' : esc(stateSay(it))) : esc([p.model, p.type].filter(Boolean).join(', '))}</p></div>${pr?.variants ? `<span class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</span>` : ''}${wn ? `<button class="wn" data-checks title="Show the checks">${wn}</button>` : ''}`;
   if (find) { if (ST.sel?.[0] != 'pin') ST.sel = ['pin', 0]; ST.sel[1] = Math.min(ST.sel[1], FIND.v.length - 1); } // One stripe is always chosen, and on the page of a breadboard one strip
   else if (tab == 'Holes' && ST.sel?.[0] != 'strip') ST.sel = ['strip', stripStart(boardOf(p))];
   showHoles(tab == 'Holes');
@@ -273,7 +325,11 @@ function firstPage() {
   const h = LS.map(f => /href="#(part|buy|project)-([^"]+)"/.exec(f())).find(Boolean) || Object.keys(P).slice(0, 1).map(id => ['', 'part', id])[0];
   return h ? [h[1], h[2]] : null;
 }
-function showInList(now) { const n = LS.findIndex(f => f().includes(`href="#${now}"`)); if (n > 6) { $('#ls').scrollTop = (n - 4) * rowH(); rowsIn(); } }
+const inList = now => LS.findIndex(f => f.to == now);
+function showInList(now) { // Only when the row is not on the screen
+  const n = inList(now), e = $('#ls'), y = n * rowH(); if (n < 0 || y >= e.scrollTop && y + rowH() <= e.scrollTop + e.clientHeight) return;
+  e.scrollTop = Math.max(0, y - e.clientHeight / 3); rowsIn();
+}
 const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + 2 + 'px'; };
 
 async function past(id) { // History comes from the server when somebody looks at it
@@ -323,11 +379,11 @@ const DOES = {
   want() { const id = 'buy-' + newRef().slice(4, 16), part = cur[0] == 'project' ? recordOf(PLAN[cur[1]], ST.sel[1]) : cur[1]; change('Added to the shopping list', () => [{ do: 'create', kind: 'buy', id, data: { part, want: 1, state: 'buy' } }], `${P[part].name} is on your shopping list.`); },
   ordered() { const id = cur[1]; change('Ordered', () => [{ do: 'edit', id, rev: BUY[id].rev, set: { state: 'ordered' } }], 'Marked as ordered.'); },
   arrived() { saveCount(); arrive([cur[1]], 'Arrived'); },
-  open() { const [k, i] = ST.sel; opened = true; location.hash = k == 'listed' ? '#buy-' + buysOf(partNow())[i].id : k == 'use' ? '#project-' + usesOf(partNow().id)[i][0].id : k == 'obj' ? '#part-' + recordOf(PLAN[cur[1]], i) : '#part-' + partNow().id; },
+  open() { const [k, i] = ST.sel; LEAVING = look0(); opened = true; location.hash = k == 'listed' ? '#buy-' + buysOf(partNow())[i].id : k == 'use' ? '#project-' + usesOf(partNow().id)[i][0].id : k == 'obj' ? '#part-' + recordOf(PLAN[cur[1]], i) : '#part-' + partNow().id; },
   remove() { const id = cur[1], p = partNow(); sure('Remove from the list', `${p.name} stays in Pinbin. Only the row on the shopping list goes away.`, 'Remove', () => change('Removed from the shopping list', () => [{ do: 'remove', id, rev: BUY[id].rev }], `${p.name} is off the list.`).then(s => s == 200 && leave(p.id))); },
-  decide() { ST.sel = null; paint(); },
+  decide() { if (AT.step !== undefined) { HOME = true; goBack(); } else { ST.sel = null; paint(); } },
   accept() { const { id, rev } = planNow().draft, { name } = planNow(); change(`Kept the draft ${name}`, () => [{ do: 'keep', id, rev }], `${name} is one of your projects now.`); },
-  bin() { const { id, rev } = planNow().draft, { name } = planNow(); sure('Delete this draft', 'Only this plan goes away. Your parts and projects stay as they are.', 'Delete', () => change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && hash() == 'project-' + id) location.replace('#projects'); })); },
+  bin() { const { id, rev } = planNow().draft, { name } = planNow(); sure('Delete this draft', 'Only this plan goes away. Your parts and projects stay as they are.', 'Delete', () => change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && hash() == 'project-' + id) closed('projects'); })); },
   apart() { const pr = PLAN[cur[1]]; sure('I took it apart', `Pinbin clears the steps that you marked in ${pr.name}. Its parts are free for other projects.`, 'Clear the steps', () => takeApart(pr)); },
   undo() { const c = HIST.rows[ST.sel[1]]; ST.sel = null; undo(c.id); },
 };
@@ -338,14 +394,18 @@ function arrive(ids, message) {
 }
 function leave(part) { // The open row of the shopping list is gone, so show the part
   if (route() || !/^buy-/.test(hash()) && cur && itemOf(cur)) return;
-  TRAIL.length = 0; HERE = '';
-  if (stacked()) location.replace('#' + LIST); else location.replace('#part-' + part);
+  closed('shopping', 'part-' + part);
+}
+function closed(l, page) { // The open page is gone: back to its list, or beside the list to another page
+  if (small()) { if (AT.from) { AT = { ...AT, from: '', step: undefined }; keepAt(); } LIST = l; GOING = 0; return goBack(); }
+  AT = { ...AT, from: '', root: '' }; swap(page || l);
 }
 
 const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk: 'Checks', help: 'Checks' };
 function pick(k, i) {
   if (bench() && rowOpen() && ST.sel[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
-  ST.word = ST.term = null; ST.pal = false; ST.sel = [k, k == 'obj' ? i : +i];
+  if (onPage()) LEAVING ||= look0();
+  SHUT = false; ST.word = ST.term = null; ST.pal = false; ST.sel = [k, k == 'obj' ? i : +i];
   if (k == 'pin' && cur[0] != 'find') ST.tab[key(cur)] = (bench() ? benchTabs : tabsOf)(partNow()).find(t => /^(Pins|Legs)$/.test(t));
   if (TAB_OF[k]) ST.tab[key(cur)] = TAB_OF[k];
   if (k == 'step') ST.at[cur[1]] = +i;
@@ -374,14 +434,23 @@ function inProject(pr, b, d) { // The presses that only a project has
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
-  if (a) { opened = false; saveCount(); return; }
+  if (a) {
+    saveCount();
+    if (a.dataset.back !== undefined && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); return goBack(); }
+    const to = a.hash.slice(1);
+    if (to == LIST && !(small() && route())) return e.preventDefault(); // This list is open already. Another entry would make one press on Back do nothing
+    if (onPage() && to == key(cur)) { e.preventDefault(); SHUT = false; if (small()) { setQ(''); $('#find').blur(); } if (AT.step !== undefined) { HOME = true; goBack(); } else paint('size'); return; } // This page too
+    opened = !!a.closest('#rows'); LEAVING = look0();
+    return;
+  }
   const b = e.target.closest('button,[data-k],[data-w]'); if (!b) return;
+  if (b.closest('#rows')) HOLD = [nameIt(b), b.getBoundingClientRect().top]; // The control stays under the finger, also when something above it closes
   const d = b.dataset, pr = planNow();
   if (pr && inProject(pr, b, d)) return;
   if (d.set) setTo(d.set, d.to);
-  else if (d.home !== undefined) { ST.sel = ST.term = null; paint(); }
+  else if (d.home !== undefined) { HOME = true; if (AT.step !== undefined) goBack(); else { ST.sel = ST.term = null; HOME = false; paint(); } }
   else if (d.does) DOES[d.does]();
-  else if (d.go) { saveCount(); opened = true; location.hash = d.go; }
+  else if (d.go) { saveCount(); LEAVING = look0(); opened = true; location.hash = d.go; }
   else if (d.hue) { const [, i] = ST.sel; findHue(i, +d.hue); ST.sel = ['pin', Math.min(i + 1, FIND.v.length - 1)]; found(); } // The next stripe is ready for its colour
   else if (d.bands) { findCount(+d.bands); found(); }
   else if (d.around !== undefined) { FIND.v.reverse(); found(); }
@@ -398,11 +467,12 @@ document.addEventListener('click', e => {
   else if (d.z) zoomBy(+d.z);
   else if (b.id == 'turn') turnOver();
   else if (b.id == 'reset') resetView();
-  else if (b.id == 'clr') { $('#find').value = Q = ''; b.hidden = true; list(true); $('#find').focus(); }
+  else if (b.id == 'clr') { setQ(''); list(); $('#ls').scrollTop = KEEP[LIST] || 0; rowsIn(); $('#find').focus(); }
+  else if (b.id == 'fold') { SHUT = !SHUT; paint('model'); }
 });
 $('#find').addEventListener('input', e => { Q = e.target.value; $('#clr').hidden = !Q; list(true); });
-$('#ls').addEventListener('scroll', () => { KEEP[LIST] = $('#ls').scrollTop; rowsIn(); }, { passive: true });
-const found = typed => { FIND.typed = typed ?? null; history.replaceState(null, '', '#' + findHash()); HERE = hash(); paint(); }; // The address follows, so a new load of the page shows the same resistor
+$('#ls').addEventListener('scroll', () => { if (!$('#ls').clientHeight) return; KEEP[Q ? 'found' : LIST] = $('#ls').scrollTop; rowsIn(); }, { passive: true });
+const found = typed => { FIND.typed = typed ?? null; history.replaceState(AT, '', '#' + findHash()); HERE = hash(); paint(); }; // The address follows, so a new load of the page shows the same resistor
 $('#rows').addEventListener('input', e => {
   if (e.target.dataset.size !== undefined) { const t = e.target.value, ohm = ohmsOf(t); if (ohm) findSize(ohm); return found(t); }
   const f = e.target.dataset.f; if (!f) return;
@@ -429,8 +499,8 @@ addEventListener('keydown', e => {
     if (/owned|want/.test(t.dataset.f) && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); count(t.dataset.f, n => n + (e.key == 'ArrowUp' ? 1 : -1)); paint(); }
     return;
   }
-  if (e.key == '/') { e.preventDefault(); if (!bench() && small() && route()) location.hash = '#' + LIST; $('#find').focus(); }
-  if (bench() && e.key == 'Escape' && route() && !$('#ask').open) { if (ST.sel) { ST.sel = null; paint(); } else location.hash = LIST; return; }
+  if (e.key == '/') { e.preventDefault(); if (!bench() && small() && route()) goBack(); $('#find').focus(); }
+  if (bench() && e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (AT.step === undefined && cur[0] != 'find' && !['strip'].includes(ST.sel?.[0]) && ST.sel) { ST.sel = null; paint(); } else goBack(); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
   if (bench() && stepNow() && !view.contains(t) && /^Arrow(Left|Right)$/.test(e.key)) $(`#rows [data-nav="${e.key == 'ArrowLeft' ? -1 : 1}"]`)?.click();
   if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) {
     e.preventDefault();
@@ -442,10 +512,10 @@ addEventListener('keydown', e => {
 });
 const FILES = document.currentScript.src.replace(/[^/]*$/, ''), MINE = /\/web\/(v-\w+)\//.exec(FILES)?.[1];
 addEventListener('hashchange', () => {
-  if (served && served != MINE) { saveCount(); line.then(() => location.reload()); return; } // Pinbin itself is new, and this page is old. The person goes somewhere else now, so a new page loses nothing
+  if (served && served != MINE) { saveCount(); if (!history.state) { AT = { n: AT.n + 1, way: [...AT.way, PLACE].slice(-60), from: '', root: '' }; keepAt(); } line.then(() => location.reload()); return; } // Pinbin itself is new, and this page is old. The person goes somewhere else now, so a new page loses nothing
   if (!$('#toast button')) $('#toast').hidden = true;
-  const from = painted; enter();
-  if (bench() && Q && route()) { $('#find').value = Q = ''; $('#clr').hidden = true; $('#find').blur(); }
+  const from = painted; moved();
+  if (small() && route()) $('#find').blur();
   paint();
   if (stacked()) { if (!route()) $(`#ls [href="#${CSS.escape(from)}"]`)?.focus({ preventScroll: true }); if (!bench() || !route()) $('#pg').scrollTo(0, 0); }
 });
@@ -461,7 +531,14 @@ const news = () => { saveWaiting(); line = line.then(() => refresh()); };
 let ticks = 0;
 setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && route())) news(); }, 5000);
 
-arrange(); HERE = hash(); openFind(HERE); paint(); saveWaiting();
+addEventListener('popstate', () => { if (hash() == HERE && history.state?.way && history.state.n != AT.n) { moved(); paint(); } }); // Back inside one page: from a step to the project. For another address, hashchange comes too
+
+arrange(); HERE = hash(); openFind(HERE);
+if (history.state?.way) { // The same place after a new load of the page
+  AT = history.state; if (AT.step !== undefined) returned = { sel: ['step', AT.step] };
+  const m = !route() && /^(find|part|buy|project)-(.+)$/.exec(AT.page || ''); if (m && itemOf([m[1], m[2]])) cur = [m[1], m[2]];
+}
+paint(); keepAt(); saveWaiting();
 { // The page works at once. The 3D models come a moment later.
   const s = document.createElement('script');
   s.src = FILES + 'engine/three.min.js';

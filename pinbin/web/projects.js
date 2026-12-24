@@ -234,7 +234,7 @@ function projectBody(pr, tab) {
 // ---- The list
 const PROJECT_GROUPS = [['draft', 'Drafts'], ['building', 'In progress'], ['built', 'Built'], ['plan', 'Plans']];
 const stateRow = pr => { const [k, t] = stateOf(pr); return `<span class="st ${k == 'built' ? 'ok' : 'wait'}">${k == 'built' ? I.ok : k == 'building' ? '<i></i>' : ''}${t}</span>`; };
-const projectRow = pr => () => link('project-' + pr.id, `<b>${esc(pr.name)}</b>`, stateRow(pr));
+const projectRow = pr => rowTo('project-' + pr.id, () => `<b>${esc(pr.name)}</b>`, () => stateRow(pr));
 const projectRows = () => PROJECT_GROUPS.flatMap(([k, t]) => { const l = [...drafts(), ...projects()].filter(pr => stateOf(pr)[0] == k).sort(byName); return l.length ? [headRow(t), ...l.map(projectRow)] : []; });
 const findProjects = q => search(q, [...drafts(), ...projects()].map(pr => ({ id: pr.id, name: cut(pr.name), more: ['project'], type: [], place: [], say: cut(pr.goal) }))).map(id => projectRow(PLAN[id]));
 
