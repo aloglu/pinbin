@@ -9,6 +9,7 @@ TYPES = (
     "Boards", "Screens", "Lights and sound", "Buttons and knobs", "Sensors", "Motors", "Small parts", "Power",
     "Wires and sockets", "Boards to build on", "Screws and covers", "Tools",
 )
+PLACES = {"part": "parts", "project": "projects", "draft": "drafts", "buy": "to-buy"}  # The first word in the address of each page
 STATES = ("buy", "ordered", "arrived")
 BUILD = ("building", "built", "apart")
 COLOURS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown", "Purple", "Grey")  # As in web/engine/core.js

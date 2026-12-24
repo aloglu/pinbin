@@ -319,25 +319,40 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 
 ### Settings and Bench
 
-Bench is the default layout since 24 December 2026 (live as image `pinbin:once`, commit `f721815`; `compose.ways.yaml` goes back to the version without the fix for a double yes, `compose.bench.yaml` to the old navigation). The owner asked for it after a first try. Columns, the first design, stays as an option in Settings.
+Bench is the only layout. The owner chose it on 24 December 2026 and asked for a second round, which is described here. The live Pinbin still runs the first round, the image `pinbin:once`.
 
-- **Settings** is the fourth list, next to Parts, Projects and Shopping. It has Layout and Colours (same as the device, light, dark). The choices are for one device only and stay in its browser (`pinbin/web/prefs.js`). A choice of Columns from before this change does not count, because Columns was then only the default.
-- **A large screen:** the list on the left never goes away and never changes by itself. The details stand in a window over the picture. The picture stands in the middle of the free space beside it. The button Details, above the window, puts it away. The next choice brings it back.
+- **A large screen:** the list on the left never goes away and never changes by itself. The details stand in a window that floats over the picture, with the same space on each side. The picture stands in the middle of the free space beside it. The button Details, above the window, puts it away. The next choice brings it back.
 - **A phone:** a page takes the place of the list. An arrow before its name goes back.
-- **One code for both layouts.** Only `bench.js` (how the words are put together) and `bench.css` belong to Bench. `arrange()` moves two groups of buttons. `room()` is the space that the details cover, and every picture must respect it.
+- **The buttons of the picture:** they stand in one row above it, and nothing lies on the picture. Closer, farther and Reset are one group, next to the kinds of picture. On a phone the group is at the right. The sides have a row of their own below. `room()` is the space that the details cover.
+- **Each 3D model keeps its view** when the person opens something else and comes back. Reset is active whenever the view is not the first one.
+- **What is chosen is bold, and nothing moves.** Buttons have space for the bold letters from the start (`data-bold`). Rows get thicker letters of the same width.
+- **Search** is a button beside Settings. It opens a field over the whole bar, at once and without an animation. Nothing else moves. The field never lies behind a name or an arrow, so a press on those cannot open it. ×, Escape or going away with nothing typed closes it. The key `/` opens it.
+- **To Buy** is the name of the shopping list. The records still call it `buy`.
+- **Settings** has the colours. The choice is for one device only (`pinbin/web/prefs.js`).
+- **The page appears in one piece.** The bar is part of `index.html`, and nothing shows before everything has its place. While the 3D models load, the picture stays empty. A flat drawing comes first only when the person chose Flat, or when the browser cannot show 3D.
+- **A ring shows only for the keyboard.** After a press or after Back, nothing looks chosen unless it is open.
 
-**The first try had bad faults, and the owner found them.** The details replaced the list on a large screen. The only way back was a × in the search field or Escape. The list came back with five rows, because Pinbin drew it while it was hidden, and it forgot its place. Every screen had been tested alone, and no way between two screens. So these rules apply from now on, in both layouts:
+**Addresses.** Each page has an address with its name: `/parts/arduino-uno-copy`, `/projects/night-light`, `/drafts/…`, `/to-buy/…`.
+
+- The server makes the address from the name and keeps it in the table `addresses`. The id of a record never changes, and the page uses the id inside.
+- After a new name, the old address still leads to the record. An address that nothing uses any more is free again.
+- Two records with the same name get `-2`, `-3` and so on.
+- **The same part again** is a bigger count. **A part with the same name and something important that is different** is a record of its own, and `model` says the difference. Pinbin refuses two parts with the same name and the same `model`. The model stands below the name only when two parts share a name.
+- Links such as `/#part-uno` still work.
+
+**Columns, the first layout, is archived.** The git tag `columns` is the last version with both layouts, and the image `pinbin:columns` runs it with the same records. To bring it back, take `bench()`, `arrange()`, `records.css` and the choice in Settings from that tag.
+
+**The first try of Bench had bad faults, and the owner found them.** The details replaced the list on a large screen, and the list came back in the wrong place. Every screen had been tested alone, and no way between two screens. So these rules apply:
 
 1. **Back goes to the last place, as the person left it:** the same list, search, scroll position, open row and step. The Back of the browser, the arrow, All steps and Escape all use the same way (`moved()`, `settle()` and `goBack()` in `page.js`).
 2. **A step is a place.** Back leaves the step, not the project. Done and the arrows between steps add no place.
 3. **No press on Back does nothing,** and the arrow on the screen never adds a page.
 4. **A row stays under the finger** when it opens or closes, also when another row closes above it. Pinbin scrolls only when the explanation would be off the screen. It never pulls a person back who scrolled away.
 5. On a phone, the picture stays at the top only for something that is in it: a pin, a wire, a part, a hole or a step.
-6. **Test the way, not only the screen.** `tests/new/ways.mjs` goes through Pinbin as a person does, on three sizes. It also presses anything in any order and then goes back to the start. Add each new page to it.
+6. **Test the way, not only the screen.** `tests/new/ways.mjs` goes through Pinbin as a person does, on three sizes. It also presses anything in any order and then goes back to the start. It loads pages and looks at every picture that the browser draws. Add each new page to it.
 
-- **Also in Bench:** rows that open have an arrow, fields have a border, the search is as wide as the list, each pin says what it does on a large picture, and the rings in the picture have the same colours in the words. Done stays at the bottom of a phone screen. A message always comes at the bottom.
-- **In both layouts:** Remove from the list, Delete a draft and I took it apart ask in a window first.
-- **Open:** whether Columns is still needed. Two layouts cost double work and double tests. The agent recommends to remove Columns when the owner is happy with Bench.
+- Rows that open have an arrow, fields have a border, each pin says what it does on a large picture, and the rings in the picture have the same colours in the words. Done stays at the bottom of a phone screen. A message always comes at the bottom.
+- Remove from the list, Delete a draft and I took it apart ask in a window first.
 
 ### Feedback on the pages (24 December 2026)
 
@@ -418,6 +433,10 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-23 | Look up is the third tab, with pages for words | [Find a resistor and Holes](#find-a-resistor-and-holes), and no tab | Only these two are faster than asking the agent. The owner approved a picture of both | Build the Look up tab from the demo |
 | 2026-12-24 | One layout for everybody | Two layouts, chosen in Settings: Columns (default) and Bench | The owner wants to see the idea in use before a choice | Remove `bench.js`, `bench.css` and the choice in Settings |
 | 2026-12-24 | Columns is the default, and in Bench the details replace the list | Bench is the default. The list stays, and the details stand in a window over the picture | Owner’s request after the first try: the navigation was bad | Change the order in `PREFS`. The earlier Bench is commit `89712ea` |
+| 2026-12-24 | Two layouts, chosen in Settings | Bench only. Columns is archived | Owner's request. Two layouts cost double work | Tag `columns`, see [Settings and Bench](#settings-and-bench) |
+| 2026-12-24 | The search field stands in the bar and shares its place with the name on a phone | A button opens the field over the whole bar | The owner opened it by accident with the arrow back | Put the field back into the bar |
+| 2026-12-24 | Addresses such as `#part-uno` | Addresses with names, such as `/parts/arduino-uno-copy` | Owner's request | Tag `columns`. The table `addresses` can stay |
+| 2026-12-24 | Shopping | To Buy | Owner's request | Change `LISTS` and the texts |
 | 2026-12-24 | Remove and Delete ask inside the page, and taking a build apart does not ask | A window asks first, everywhere | Owner’s request: anything that takes work away asks first, always in the same way | The earlier texts are in `readProject()` and `read()` before this change |
 
 ## MCP-first workflow (approved)

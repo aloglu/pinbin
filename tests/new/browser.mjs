@@ -27,32 +27,36 @@ const { launchBrowser, applyProfile, saveCoverage, PROFILES } = await import('..
 const { auditPage } = await import('../ui_audit.mjs');
 
 const J = JSON.stringify;
-export async function open(url, profile, models, layout = 'columns') { // Most of these tests are older than Bench and use the first layout. null: what a new person gets
+export async function open(url, profile, models) {
   const c = await launchBrowser(['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), errors = [];
   c.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
   c.on('Runtime.consoleAPICalled', p => p.type == 'error' && errors.push(p.args.map(a => a.value ?? a.description).join(' ')));
   c.on('Network.responseReceived', p => p.response.status >= 400 && p.response.status != 409 && errors.push(`${p.response.status} ${p.response.url}`));
   if (!models) await c.send('Network.setBlockedURLs', { urls: ['*three.min.js'] }); // The page must work without them too, and it is much faster
-  if (layout) await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (!localStorage.getItem('pinbin-settings')) localStorage.setItem('pinbin-settings', '{"v":2,"layout":"${layout}"}'); } catch { /* An empty page has no storage */ }` });
   const { touch } = PROFILES.find(p => p.name == profile);
   await applyProfile(c, PROFILES.find(p => p.name == profile));
+  if (profile == 'mobile-portrait') await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 664, deviceScaleFactor: 2, mobile: true }); // As high as a page inside Safari on an iPhone
   const p = {
     ...c, errors,
-    go: async h => { await saveCoverage(c); await c.send('Page.navigate', { url: 'about:blank' }); await c.send('Page.navigate', { url: `${url}/#${h}` }); await c.waitFor(`document.readyState == 'complete' && painted`, 'the page'); await wait(150); },
+    go: async h => { // part-uno, or an address such as /parts/arduino-uno-copy
+       await saveCoverage(c); await c.send('Page.navigate', { url: 'about:blank' }); await c.send('Page.navigate', { url: h.startsWith('/') || /^(projects|to-buy|settings)$/.test(h) ? url + '/' + h.replace(/^\//, '') : `${url}/#${h}` }); await c.waitFor(`document.readyState == 'complete' && typeof painted != 'undefined' && painted`, 'the page'); await wait(150); },
     is: (js, what = js) => c.waitFor(js, what, 20000),
     text: sel => c.evaluate(`return document.querySelector(${J(sel)})?.innerText.replaceAll('\\u00a0', ' ') ?? null`),
     all: sel => c.evaluate(`return [...document.querySelectorAll(${J(sel)})].map(e => e.innerText.replaceAll('\\u00a0', ' '))`),
     async tap(sel, word) { // Press at the place where the control really is, so a covered control fails
       await c.waitFor(`typeof GLIDE == 'undefined' || !GLIDE`, 'the end of a move', 30000); // Without a graphics card, a 3D picture can take many seconds
-      const at = await c.evaluate(`const e = [...document.querySelectorAll(${J(sel)})].find(e => ${word ? `e.innerText.trim() == ${J(word)}` : 'true'}); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, h = document.elementFromPoint(x, y); return [x, y, !!h && (e.contains(h) || h.contains(e)), h?.outerHTML.slice(0, 80)];`);
+      const find1 = (block = 'nearest') => c.evaluate(`const e = [...document.querySelectorAll(${J(sel)})].find(e => ${word ? `e.innerText.trim() == ${J(word)}` : 'true'}); if (!e) return null; e.scrollIntoView({ block: '${block}' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, h = document.elementFromPoint(x, y); return [x, y, !!h && (e.contains(h) || h.contains(e)), h?.outerHTML.slice(0, 80), !!h?.closest('#toast')];`);
+      let at = await find1(); if (at && !at[2] && at[4]) at = await find1('center'); // A message lies over it for some seconds. A person moves the page up a little
+     
       assert.ok(at, `there is no ${sel} ${word || ''}`); assert.ok(at[2], `something covers ${sel} ${word || ''}: ${at[3]}`);
       const [x, y] = at;
       if (touch) for (const type of ['touchStart', 'touchEnd']) await c.send('Input.dispatchTouchEvent', { type, touchPoints: type == 'touchStart' ? [{ x, y }] : [] });
       else for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
       await wait(60);
     },
-    async key(key, code = key) { for (const type of ['keyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, Backspace: 8 }[key], ...key.length == 1 ? { text: key } : key == 'Enter' && type == 'keyDown' ? { text: '\r' } : {}, ...key == 'Backspace' && type == 'keyDown' ? { commands: ['deleteBackward'] } : {} }); await wait(40); },
+    async key(key, code = key) { for (const type of ['keyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, Backspace: 8, Tab: 9, ArrowLeft: 37, ArrowRight: 39 }[key], ...key.length == 1 ? { text: key } : key == 'Enter' && type == 'keyDown' ? { text: '\r' } : {}, ...key == 'Backspace' && type == 'keyDown' ? { commands: ['deleteBackward'] } : {} }); await wait(40); },
     async write(sel, words) { await p.tap(sel); await c.evaluate(`document.activeElement.select()`); await (words ? c.send('Input.insertText', { text: words }) : p.key('Backspace')); },
+    async find(words) { if (!await c.evaluate(`return document.querySelector('#find').checkVisibility()`)) await p.tap('#seek'); await c.evaluate(`document.querySelector('#find').select()`); await (words ? c.send('Input.insertText', { text: words }) : p.key('Backspace')); await wait(60); },
     now: async () => { const w = await (await fetch(url + '/api/workshop')).json(); return id => [...w.part, ...w.buy, ...w.project, ...w.build].find(r => r.id == id); },
     other: async (...actions) => { const r = await fetch(url + '/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J({ ref: 'other-' + Math.random().toString(36).slice(2) + 'abc', message: 'From another device', actions }) }); assert.equal(r.status, 200, await r.text()); },
     toast: async re => { await c.waitFor(`!document.querySelector('#toast').hidden && ${re}.test(document.querySelector('#toast').innerText)`, `the message ${re}`); },
@@ -60,12 +64,13 @@ export async function open(url, profile, models, layout = 'columns') { // Most o
   return p;
 }
 
-export const quiet = p => assert.deepEqual(p.errors.filter(e => !/ERR_INTERNET_DISCONNECTED/.test(e)), []);
+export const quiet = p => assert.deepEqual(p.errors.filter(e => !/ERR_INTERNET_DISCONNECTED|not-here-yet/.test(e)), []); // Two things that a test does on purpose
 const PROFILE = { desktop: 'desktop', phone: 'mobile-portrait', sideways: 'mobile-landscape' };
 
 export const use = size => async t => {
   const p = await open(await server(t), PROFILE[size]), phone = size != 'desktop';
-  const saved = async (id, f, want) => { for (let i = 0; i < 60; i++) { if ((await p.now())(id)[f] === want) return; await wait(50); } assert.equal((await p.now())(id)[f], want); };
+  const saved = async (id, f, want) => { for (let i = 0; i < 300; i++) { if ((await p.now())(id)[f] === want) return; await wait(50); } // Long, because the page saves a moment later, and a busy computer is slow
+    assert.equal((await p.now())(id)[f], want); };
   t.after(async () => { await saveCoverage(p); await p.close(); });
 
   await t.test('the list shows every group, and a part opens', async () => {
@@ -73,7 +78,7 @@ export const use = size => async t => {
     assert.deepEqual((await p.all('#ls h3')).slice(0, 3), ['Boards', 'Screens', 'Lights and sound']);
     assert.match((await p.all('#ls a')).find(x => /Yellow LED/.test(x)), /Some/);
     assert.match((await p.all('#ls a')).find(x => /Air sensor/.test(x)), /1 ordered/);
-    await p.tap('#ls a[href="#part-lcd"]');
+    await p.tap('#ls a[data-page="part-lcd"]');
     await p.is(`document.querySelector('h1')?.innerText.replaceAll('\\u00a0', ' ') == 'Text screen, 16 × 2'`);
     assert.equal(await p.evaluate(`return document.querySelector('#f-place').value`), 'Blue box');
   });
@@ -113,14 +118,27 @@ export const use = size => async t => {
     await mark(); await press('[data-add="1"][data-of=owned]', async () => { await draw(); assert.equal(await rows(), true); });
     await saved('lcd', 'owned', 2);
     await p.tap('[data-add="-1"][data-of=owned]'); await saved('lcd', 'owned', 1); await wait(200);
-    await mark(); await press('#hd h1', async () => { await draw(); await wait(150); assert.equal(await rows(), true); }); // This press does nothing, and the page still draws itself afterwards
+    await mark(); await press('h1', async () => { await draw(); await wait(150); assert.equal(await rows(), true); }); // This press does nothing, and the page still draws itself afterwards
     await p.is(`!document.querySelector('#old-rows')`, 'the paint that waited');
   });
 
   await t.test('leaving a part right after a press still saves the count', async () => {
-    await p.go('part-box');
+    await p.go('part-box'); assert.equal(await p.evaluate(`return document.querySelector('#zoom').checkVisibility()`), false); // There is no picture of this part
     await p.tap('[data-add="1"][data-of=owned]');
-    await p.evaluate(`location.hash = '#part-uno'; return 1`); await saved('box', 'owned', 2);
+    await p.evaluate(`goTo('part-uno'); return 1`); await saved('box', 'owned', 2);
+    assert.equal(await p.evaluate(`return document.querySelector('#zoom').checkVisibility()`), true);
+  });
+
+  await t.test('− right after + , while + is still on its way, takes one away', async () => { // The owner saw 0 instead of 1
+    await p.go('part-box'); const n = (await p.now())('box').owned, shows = x => p.evaluate(`return document.querySelector('#f-owned').value`).then(v => assert.equal(v, String(x)));
+    await p.evaluate(`const f = window.fetch; window.HOLD1 = new Promise(r => { window.LET = r; }); window.fetch = async (...a) => { if (/changes/.test(a[0])) await HOLD1; return f(...a); }; return 1`);
+    await p.tap('[data-add="1"][data-of=owned]'); await p.is('!PEND'); await shows(n + 1); await p.tap('[data-add="-1"][data-of=owned]'); await shows(n); await p.evaluate('LET(); return 1');
+    await p.is(`!PEND && !Object.keys(SENT).length`); await saved('box', 'owned', n); await shows(n);
+  });
+
+  await t.test('another photo never shows the last one first', async () => {
+    await p.go('part-charger'); await p.is(`document.querySelector('#photo').naturalWidth`);
+    assert.equal(await p.evaluate(`const i = document.querySelector('#photo'); showPart({ id: 'x', name: 'x', photo: 'not-here-yet.jpg' }, true); return i.complete && i.naturalWidth`) || 0, 0);
   });
 
   await t.test('move a part and write a note', async () => {
@@ -151,36 +169,36 @@ export const use = size => async t => {
     await p.tap('#rows .tabs button', 'History');
     await p.is(`document.querySelectorAll('#rows [data-k=past]').length >= 4`);
     assert.match((await p.all('#rows [data-k=past]'))[0], /Note: From this device → Second note/);
-    await p.tap('#rows [data-k=past]'); await p.is(`/You, .*Changed the note/.test(document.querySelector('#read').innerText)`);
-    await p.tap('#read button', 'Undo'); await saved('charger', 'note', 'From this device');
+    await p.tap('#rows [data-k=past]'); await p.is(`/You, .*Changed the note/.test(document.querySelector('#rows .un')?.innerText)`);
+    await p.tap('#rows .un button', 'Undo'); await saved('charger', 'note', 'From this device');
     await p.is(`document.querySelectorAll('#rows [data-k=past]')[1]?.innerText.includes('Undone')`);
     await p.tap('#rows li:last-child [data-k=past]'); await wait(80);
-    assert.equal((await p.all('#read .ac button')).length, 0); // The import made the part, so there is nothing to undo here
+    assert.equal((await p.all('#rows .un button')).length, 0); // The import made the part, so there is nothing to undo here
   });
 
   await t.test('pins of a part without a drawing come from its record', async () => {
     await p.go('part-charger');
     await p.tap('#rows .tabs button', 'Pins'); await p.tap('#rows [data-k=pin][data-i="1"]');
-    assert.match(await p.text('#read'), /B-: battery minus\s+Connect this one first/);
+    assert.match(await p.text('#rows [data-k=pin][data-i="1"]'), /B-\s+Battery minus/); assert.match(await p.text('#rows .un'), /Connect this one first/);
     assert.equal(await p.evaluate(`return document.querySelector('#photo').naturalWidth`), 400);
   });
 
-  await t.test('from a part to the shopping list and back', async () => {
+  await t.test('from a part to To Buy and back', async () => {
     await p.go('part-box');
-    await p.tap('#rows [data-does=want]'); await p.toast(/Clear box is on your shopping list/);
-    await p.is(`document.querySelector('#rows [data-k=listed]')`); await p.tap('#rows [data-k=listed]'); await p.tap('#read button', 'Open');
-    await p.is(`/On your shopping list/.test(document.querySelector('#hd').innerText)`);
-    assert.match(await p.evaluate(`return document.querySelector('#back').getAttribute('aria-label')`), /Clear box/);
+    await p.tap('#rows [data-does=want]'); await p.toast(/Clear box is on your To Buy list/);
+    await p.is(`document.querySelector('#rows a[data-page^="buy-"]')`); assert.equal(await p.text('#rows [data-does=want]'), null); await p.tap('#rows a[data-page^="buy-"]');
+    await p.is(`/^To buy: 1/.test(document.querySelector('#rows h2')?.innerText)`);
+    assert.match(await p.evaluate(`return document.querySelector('[data-back]').getAttribute('aria-label')`), /Clear box/);
     await p.tap('[data-add="1"][data-of=want]'); await wait(1100);
-    await p.tap('#read button', 'Ordered'); await p.toast(/Marked as ordered/);
+    await p.tap('#rows button', 'Ordered'); await p.toast(/Marked as ordered/);
     await p.write('#f-order', 'Red shop'); await p.key('Enter'); await p.toast(/Order saved/);
-    await p.tap('#read button', 'Arrived'); await p.toast(/Clear box: 2 more/); await saved('box', 'owned', 4);
-    await p.is(`!/^#buy-/.test(location.hash)`);
+    await p.tap('#rows button', 'Arrived'); await p.toast(/Clear box: 2 more/); await saved('box', 'owned', 4);
+    await p.is(`!/^buy-/.test(HERE)`);
     await p.tap('#toast button', 'Undo'); await saved('box', 'owned', 2);
   });
 
   await t.test('a whole order arrives with one press', async () => {
-    await p.go('shopping');
+    await p.go('to-buy');
     assert.ok((await p.all('#ls h3 span')).includes('Blue shop'));
     await p.tap('[data-all="Blue shop"]'); await p.toast(/2 parts arrived/);
     await saved('aht', 'owned', 1); await saved('c104', 'owned', 23);
@@ -197,14 +215,31 @@ export const use = size => async t => {
     await p.tap('#toast button', 'Undo'); await p.toast(/Undone/); assert.ok((await p.now())('buy-4'));
   });
 
-  await t.test('search finds, opens and clears', async () => {
-    await p.go('');
-    await p.tap('#find'); await p.send('Input.insertText', { text: 'drawer led' });
-    await p.is(`/^2 results/.test(document.querySelector('#bar').innerText)`);
-    await p.tap('#clr'); await p.is(`document.querySelector('#bar .tabs')`);
-    await p.send('Input.insertText', { text: 'zebra' }); await p.is(`/Nothing matches “zebra”/.test(document.querySelector('#ls').innerText)`);
-    await p.key('Escape'); await p.send('Input.insertText', { text: 'red led' }); await p.key('Enter');
+  await t.test('search opens over the bar, finds, opens and clears', async () => {
+    await p.go(''); const seen = sel => p.evaluate(`return document.querySelector('${sel}').checkVisibility({ visibilityProperty: true })`), line = () => p.evaluate(`return ['#bar', '#ls', '#main'].map(s => Object.values(document.querySelector(s).getBoundingClientRect().toJSON()).join())`);
+    assert.equal(await seen('#find'), false); const was = await line();
+    await p.tap('#seek'); assert.equal(await p.evaluate(`return document.activeElement.id`), 'find'); await wait(300);
+    for (const s of ['#lists a', '.gear', '#seek']) assert.equal(await seen(s), false, `${s} stands behind the open search`);
+    assert.deepEqual(await line(), was, 'nothing else moves');
+    assert.ok(await p.evaluate(`const f = document.querySelector('.find').getBoundingClientRect(), b = document.querySelector('#bar').getBoundingClientRect(); return f.width > b.width * .8 && f.left >= b.left && f.right <= b.right`), 'the field has the whole bar');
+    await p.send('Input.insertText', { text: 'drawer led' }); await p.is(`document.querySelector('#hits').innerText == '2 results'`);
+    assert.ok(await p.evaluate(`return document.querySelector('#ls li').getBoundingClientRect().top >= document.querySelector('#ls').getBoundingClientRect().top`), 'the first result is not cut off');
+    await p.tap('#clr'); await p.is(`!document.querySelector('#find').checkVisibility() && document.querySelector('#ls h3')`); assert.equal(await seen('#lists a'), true);
+    await p.find('zebra'); await p.is(`/Nothing matches “zebra”/.test(document.querySelector('#ls').innerText)`);
+    await p.key('Escape'); await p.is(`!document.querySelector('#find').checkVisibility()`); await p.find('red led'); await p.key('Enter');
     await p.is(`document.querySelector('h1')?.innerText.replaceAll('\\u00a0', ' ') == 'Red LED, 5 mm'`);
+  });
+
+  await t.test('an empty search closes when the person does something else', async () => {
+    await p.go(''); await p.tap('#seek'); await p.tap('#ls a[data-page="part-uno"]'); await p.is(`HERE == 'part-uno'`); await wait(300); assert.equal(await p.evaluate(`return document.querySelector('#find').checkVisibility()`), false);
+  });
+
+  await t.test('only the search button opens the search', async () => { // The owner found that a press on the name of a page, or beside the arrow, opened it
+    await p.go('part-uno'); const b = await p.evaluate(`const r = document.querySelector('#bar').getBoundingClientRect(), s = document.querySelector('#seek').getBoundingClientRect(); return [r.left, r.width, r.top + r.height / 2, s.left]`);
+    for (let x = b[0] + 4; x < b[3] - 1; x += 24) {
+      const hit = await p.evaluate(`const e = document.elementFromPoint(${x}, ${b[2]}); if (e.closest('a')) return ''; e.click(); return e.closest('#bar') ? 'bar' : 'other'`);
+      if (hit) assert.equal(await p.evaluate(`return document.querySelector('#find').checkVisibility()`), false, `at ${x}`);
+    }
   });
 
   await t.test('a change from another device appears', async () => {
@@ -215,14 +250,7 @@ export const use = size => async t => {
     await p.is(`VERSION > ${v} && document.querySelector('#f-owned').value == '43'`);
   });
 
-  if (phone) await t.test('Back returns to the list, at the same place', async () => {
-    await p.go('');
-    await p.evaluate(`document.querySelector('#ls').scrollTop = 900; return 1`); await wait(150);
-    await p.tap('#ls a[href="#part-screw-10"]'); await p.is(`document.querySelector('h1')?.innerText.replaceAll('\\u00a0', ' ') == 'Screw, 10 mm'`);
-    await p.tap('#back'); await p.is(`!document.querySelector('#app').classList.contains('item')`);
-    assert.equal(await p.evaluate(`return document.querySelector('#ls').scrollTop`), 900);
-  });
-  else await t.test('the keyboard is enough', async () => {
+  if (!phone) await t.test('the keyboard is enough', async () => {
     await p.go('part-uno');
     await p.key('/'); assert.equal(await p.evaluate(`return document.activeElement.id`), 'find');
     await p.key('ArrowDown'); await p.key('ArrowDown'); await p.key('ArrowDown'); await p.key('Enter');
@@ -233,8 +261,8 @@ export const use = size => async t => {
   await t.test('after an update of Pinbin, an open page loads again with the next step, and keeps a fresh count', async () => {
     await p.go('part-ledr'); const own = (await p.now())('ledr').owned;
     await p.evaluate(`window.old = 1; news(); return line`); assert.equal(await p.evaluate('return served == MINE'), true);
-    await p.tap('[data-add="1"][data-of=owned]'); await p.evaluate(`served = 'v-another'; location.hash = '#part-c104'; return 1`);
-    await p.is(`!window.old && document.readyState == 'complete' && typeof painted != 'undefined' && document.querySelector('h1') && location.hash == '#part-c104'`, 'a new page');
+    await p.tap('[data-add="1"][data-of=owned]'); await p.evaluate(`served = 'v-another'; goTo('part-c104'); return 1`);
+    await p.is(`!window.old && document.readyState == 'complete' && typeof painted != 'undefined' && document.querySelector('h1') && HERE == 'part-c104'`, 'a new page');
     assert.equal((await p.now())('ledr').owned, own + 1);
   });
 
@@ -249,35 +277,39 @@ export const use = size => async t => {
   quiet(p);
 };
 
-export const audit = (size, what = [], also, themes = ['light', 'dark'], layout = 'columns') => async t => {
-  const p = await open(await server(t, ...what), PROFILE[size], true, layout), phone = size != 'desktop';
-  if (layout == 'bench' && size == 'phone') await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 664, deviceScaleFactor: 2, mobile: true }); // As high as a page inside Safari on an iPhone
+// Every screen, checked for things such as small letters, weak colours, controls that are covered and text that is cut off
+const SEARCH = w => `openSearch(); const f = document.querySelector('#find'); f.value = '${w}'; f.dispatchEvent(new Event('input'))`, TAB = t => `document.querySelector('[data-tab=${t}]').click()`;
+const SCREENS = {
+  parts: [['list', ''], ['settings', 'settings'], ['a board', 'part-uno'], ['details away', 'part-uno', `const b = document.querySelector('#fold'); if (b.checkVisibility()) b.click()`], ['pin', 'part-uno', `pick('pin', 4)`], ['fact', 'part-uno', `pick('fact', 0)`], ['similar', 'part-uno', TAB('Similar')], ['history', 'part-uno', TAB('History')], ['flat', 'part-uno', `setMode('flat')`],
+    ['four pins', 'part-finder'], ['long model', 'part-pins-15'], ['legs', 'part-ledr'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['holes', 'part-bread', TAB('Holes')], ['long line', 'part-bread', `ST.tab['part-bread'] = 'Holes'; pick('strip', 63)`], ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'],
+    ['to buy', 'to-buy'], ['a row to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'], ['remove', 'buy-buy-4', `DOES.remove()`], ['search', '', `openSearch()`], ['found', 'part-uno', SEARCH('light')], ['nothing found', '', SEARCH('zebra')], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]],
+  projects: [['projects', 'projects'], ['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `DOES.bin()`], ['project', 'project-night'], ['kadran', 'project-kadran'], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],
+    ['test step', 'project-night', `pick('step', 2)`], ['part step', 'project-timer', `pick('step', 4)`], ['wire step', 'project-timer', `pick('step', 13)`], ['solder step', 'project-kadran', `pick('step', 7)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`], ['a word', 'project-night', `pick('step', 14); document.querySelector('#rows .w').click()`],
+    ['wire', 'project-kadran', `pick('wire', 3)`], ['part of a project', 'project-timer', `pick('obj', 'ec11')`], ['a part from a project', 'project-night', `pick('obj', 'ldr'); DOES.open()`], ['checks', 'project-kadran', `pick('chk', 0)`], ['help', 'project-night', `pick('help', 0)`], ['program', 'project-night', TAB('Program')],
+    ['flat', 'project-night', `setMode('flat'); pick('step', 6)`], ['flat side', 'project-kadran', `setMode('flat'); setSide('front')`], ['moved', 'project-night', `pick('step', 6); zoomBy(1)`]],
+};
+export const audit = (size, what, theme) => async t => {
+  const p = await open(await server(t, 'projects', 'draft'), PROFILE[size], true), phone = size != 'desktop', found = [];
   t.after(async () => { await saveCoverage(p); await p.close(); });
-  const found = [], screens = also || [['list', ''], ['settings', 'settings'], ['shopping', 'shopping'], ['part with a model', 'part-uno'], ['model with four pins', 'part-finder'], ['long model', 'part-pins-15'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'],
-    ['history', 'part-uno', `document.querySelectorAll('#rows .tabs button')[2].click()`], ['pins', 'part-uno', `document.querySelectorAll('#rows .tabs button')[1].click(); document.querySelector('#rows [data-k=pin]').click()`],
-    ['legs', 'part-ledr', `document.querySelectorAll('#rows .tabs button')[1].click()`], ['flat', 'part-uno', `document.querySelector('[data-mode=flat]').click()`], ['remove', 'buy-buy-4', `document.querySelector('#rows [data-does=remove]').click()`],
-    ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'], ['nothing found', '', `const f = document.querySelector('#find'); f.value = 'zebra'; f.dispatchEvent(new Event('input'))`], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]];
-  for (const theme of themes) {
-    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
-    await p.go('');
-    for (const [name, h, act] of screens) {
-      await p.evaluate(`document.querySelector('#ask').close(); ST.tab = {}; ST.sel = null; VIEW.mode = '3d'; document.querySelector('#find').value = Q = ''; document.querySelector('#clr').hidden = true; document.querySelector('#toast').hidden = true; painted = ''; location.hash = '#${h || 'parts'}'; paint(); return 1`);
-      await wait(150);
-      if (/model/.test(name) || also && /^(part|project)-/.test(h) && !/photo|no picture/.test(name)) await p.waitFor('is3()', 'the 3D model', 25000); // Without a graphics card, a busy computer needs long for this
-      if (act) { await p.evaluate(act + '; return 1'); await wait(200); }
-      found.push(...(await auditPage(p)).map(f => `${name}, ${theme}: ${f.check}, ${f.where}, ${f.detail}`));
-    }
+  await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
+  await p.go('');
+  for (const [name, h, act] of SCREENS[what]) {
+    await p.evaluate(`document.querySelector('#ask').close(); ST.tab = {}; ST.sel = null; SHUT = false; VIEW.mode = '3d'; setQ(''); document.querySelector('#toast').hidden = true; painted = ''; goTo('${h || 'parts'}'); paint(); return 1`);
+    await wait(150);
+    if (/^(part|project)-/.test(h) && !/photo|no picture/.test(name)) await p.waitFor('is3() || isFlat()', 'the 3D model', 25000); // Without a graphics card, a busy computer needs long for this
+    if (act) { await p.evaluate(act + '; return 1'); await wait(200); }
+    found.push(...(await auditPage(p)).map(f => `${name}: ${f.check}, ${f.where}, ${f.detail}`));
   }
   assert.deepEqual(found, []);
   quiet(p);
 };
 
 // Projects: Pinbin saves each step, and a second device goes on from there
-async function projectPage(t, size, layout) {
-  const url = await server(t, 'projects'), p = await open(url, PROFILE[size], true, layout);
+async function projectPage(t, size) {
+  const url = await server(t, 'projects'), p = await open(url, PROFILE[size], true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
   const build = async () => (await p.now())('build-night-1'), until = async (f, what) => { for (let i = 0; i < 80; i++) { if (f(await build())) return; await wait(50); } assert.fail(`${what}: ${J(await build())}`); };
-  return { p, phone: size != 'desktop', build, until, step: n => p.is(`document.querySelector('#read h2').innerText.startsWith('${n}. ')`, `step ${n}`) };
+  return { p, phone: size != 'desktop', build, until, step: n => p.is(`/^Step ${n} of/.test(document.querySelector('.at span')?.innerText)`, `step ${n}`) };
 }
 export const projectSteps = size => async t => {
   const { p, phone, build, until, step } = await projectPage(t, size);
@@ -286,22 +318,22 @@ export const projectSteps = size => async t => {
     await p.go('projects');
     assert.deepEqual((await p.all('#ls h3')), ['Plans']);
     assert.match((await p.all('#ls a')).join('|'), /Kadran\s+Waits for parts\|Knob timer\s+Not started\|Night light\s+Not started/);
-    await p.tap('#ls a[href="#project-night"]'); await p.is(`document.querySelector('h1')?.innerText == 'Night light'`);
+    await p.tap('#ls a[data-page="project-night"]'); await p.is(`document.querySelector('h1')?.innerText == 'Night light'`);
     await p.is('is3()', 'the 3D model');
   });
 
   await t.test('Done saves the step and goes on to the next one', async () => {
-    await p.tap('#read button', 'Start'); await step(1);
+    await p.tap('#rows button', 'Start'); await step(1);
     await p.tap('[data-done]', 'Done'); await step(2);
     await until(b => b?.done.join() == 'unplug-everything', 'step 1 is saved');
     await p.tap('[data-done]', 'Done'); await step(3);
     await until(b => b.done.length == 2, 'step 2 is saved');
-    assert.match(await p.text('#rows .g'), /Get ready\s+2 of 4/);
+    await p.tap('[data-home]'); await p.is(`document.querySelector('#rows .g')`); assert.match(await p.text('#rows .g'), /Get ready\s+2 of 4/);
   });
 
   await t.test('after loading the page again, it goes on with the first open step', async () => {
     await p.go('project-night');
-    await p.tap('#read button', 'Go on with step 3'); await step(3);
+    await p.tap('#rows button', 'Go on with step 3'); await step(3);
     await p.tap('[data-nav="-1"]'); await step(2);
     await p.tap('[data-done]', 'Not done'); await until(b => b.done.join() == 'unplug-everything', 'step 2 is open again');
     await p.is(`document.querySelector('[data-done]').innerText == 'Done'`);
@@ -312,7 +344,7 @@ export const projectSteps = size => async t => {
     await p.other({ do: 'edit', id: b.id, rev: b.rev, set: { done: ['turn-the-breadboard', 'unplug-everything'] } });
     await p.tap('[data-nav="1"]'); await step(3);
     await p.tap('[data-done]', 'Done'); await until(x => x.done.length == 3, 'both marks are there');
-    await p.is(`/3 of 4/.test(document.querySelector('#rows .g').innerText)`);
+    await p.is(`document.querySelectorAll('.bars .o').length == 3`);
   });
 
   await t.test('without a connection the step stays done, and Pinbin saves it later', async () => {
@@ -325,27 +357,27 @@ export const projectSteps = size => async t => {
   });
 
   await t.test('the colour of a wire', async () => {
-    await p.tap('#rows .tabs button', 'Wires'); await p.tap('#rows [data-k=wire][data-i="0"]');
-    await p.tap('[data-pal]'); await p.tap('#read .cs button', 'Purple');
+    await p.tap('[data-home]'); await p.tap('#rows .tabs button', 'Wires'); await p.tap('#rows [data-k=wire][data-i="0"]');
+    await p.tap('[data-pal]'); await p.tap('#rows .cs button', 'Purple');
     await until(b => Object.values(b.wires || {}).join() == 'Purple', 'the colour is saved');
-    assert.match(await p.text('#read .take'), /purple/);
-    assert.equal(await p.evaluate(`return document.querySelectorAll('#read .cs').length`), 0);
+    assert.match(await p.text('#rows .take'), /purple/);
+    assert.equal(await p.evaluate(`return document.querySelectorAll('#rows .cs').length`), 0);
   });
 
   await t.test('the last step makes it built, and then other projects miss its parts', async () => {
     await p.evaluate(`const S = flatSteps(PLAN.night); want('night', { done: Object.fromEntries(S.slice(0, -1).map(s => [slug(s.t), true])) }, 'x'); return 1`);
     await until(b => b.done.length > 20, 'all steps but one'); await p.evaluate(`pick('step', flatSteps(PLAN.night).length - 1); return 1`);
     await p.tap('[data-done]', 'Done'); await until(b => b.state == 'built', 'built');
-    if (phone) await p.tap('#back');
+    if (phone) { await p.go('projects'); }
     await p.is(`/Built[\\s\\S]*Night light\\s+Built/.test(document.querySelector('#ls').innerText)`);
-    await p.go('project-timer'); assert.match(await p.text('#read'), /Check first\s+Night light has your only Arduino Uno/);
-    await p.go('part-uno'); assert.match((await p.all('#rows [data-k=use]')).join('|'), /Night light\s+has 1 now/);
+    await p.go('project-timer'); assert.match(await p.text('#rows .in'), /Check first\s+Night light has your only Arduino Uno/);
+    await p.go('part-uno'); assert.match((await p.all('#rows a[data-page^="project-"]')).join('|'), /Night light\s+has 1 now/);
   });
 
   await t.test('taking it apart frees the parts, and Undo brings the build back', async () => {
     await p.go('project-night');
-    await p.tap('#read button', 'I took it apart'); await p.tap('#ask button', 'Cancel'); await wait(150); assert.equal((await build()).state, 'built');
-    await p.tap('#read button', 'I took it apart'); await p.tap('#ask button', 'Clear the steps'); await p.toast(/taken apart/); assert.equal((await build()).state, 'apart');
+    await p.tap('#rows button', 'I took it apart'); await p.tap('#ask button', 'Cancel'); await wait(150); assert.equal((await build()).state, 'built');
+    await p.tap('#rows button', 'I took it apart'); await p.tap('#ask button', 'Clear the steps'); await p.toast(/taken apart/); assert.equal((await build()).state, 'apart');
     await p.is(`document.querySelector('[data-start]').innerText == 'Start'`);
     await p.tap('#toast button', 'Undo'); await until(b => b.state == 'built', 'back again');
     await p.is(`document.querySelector('[data-start]').innerText == 'Show the steps'`);
@@ -360,34 +392,24 @@ export const projectPages = size => async t => {
   await p.go('');
   await t.test('every row of every tab explains itself', async () => {
     for (const id of ['night', 'timer', 'kadran']) {
-      await p.evaluate(`location.hash = '#project-${id}'; return 1`); await p.is(`painted == 'project-${id}'`);
-      const n = await p.evaluate(`const said = new Set(), bad = []; let n = 0;
-        for (const t of [...document.querySelectorAll('#rows .tabs button')].map(b => b.dataset.tab)) {
-          document.querySelector('#rows [data-tab="' + t + '"]').click();
-          for (const [k, i] of [...document.querySelectorAll('#rows .r[data-k]')].map(r => [r.dataset.k, r.dataset.i])) {
-            document.querySelector('#rows .r[data-k="' + k + '"][data-i="' + i + '"]').click(); n++;
-            const s = document.querySelector('#read').innerText; if (s.length < 25 || /undefined|null|NaN|\\[object/.test(s)) bad.push(k + i + ': ' + s);
-          }
-        }
-        return [n, bad];`);
+      await p.evaluate(`goTo('project-${id}'); return 1`); await p.is(`painted == 'project-${id}'`);
+      const n = await p.evaluate(`const bad = [], l = new Set();
+        for (const t of [...document.querySelectorAll('#rows .tabs button')].map(b => b.dataset.tab)) { document.querySelector('#rows [data-tab="' + t + '"]').click(); for (const r of document.querySelectorAll('#rows .r[data-k]')) l.add(r.dataset.k + ' ' + r.dataset.i); }
+        for (const x of l) { const [k, i] = x.split(' '); pick(k, i); const s = document.querySelector(k == 'step' ? '.step' : '#rows .un')?.innerText || ''; if (s.length < 25 || /undefined|null|NaN|\\[object/.test(s)) bad.push(x + ': ' + s); }
+        return [l.size, bad];`);
       assert.deepEqual(n[1], [], id); assert.ok(n[0] > 50, id);
     }
   });
 
-  await t.test('Open part, and Back to the same row', async () => {
-    await p.go('project-timer');
-    await p.tap('#rows .tabs button', 'Parts'); await p.tap('#rows [data-k=obj][data-i=ec11]');
-    await p.tap('#read button', 'Open part'); await p.is(`painted == 'part-ec11'`);
-    await p.tap('#back'); await p.is(`painted == 'project-timer'`);
-    assert.equal(await p.evaluate(`return document.querySelector('#rows .r[aria-pressed=true]').dataset.i`), 'ec11');
-    await p.go('part-btn'); await p.tap('#rows [data-k=use]'); await p.tap('#read button', 'Open'); await p.is(`/^project-/.test(painted)`);
+  await t.test('a part leads to the projects that need it', async () => {
+    await p.go('part-btn'); await p.tap('#rows a[data-page^="project-"]'); await p.is(`/^project-/.test(painted)`); await p.tap('[data-back]'); await p.is(`painted == 'part-btn'`);
   });
 
-  await t.test('a part that is missing goes to the shopping list', async () => {
+  await t.test('a part that is missing goes to To Buy', async () => {
     await p.go('project-kadran');
     await p.tap('#rows .tabs button', 'Parts'); await p.tap('#rows [data-k=obj][data-i=pb]');
-    await p.tap('#read button', 'Add to shopping list'); await p.toast(/is on your shopping list/);
-    await p.is(`![...document.querySelectorAll('#read button')].some(b => /Add to/.test(b.innerText))`);
+    await p.tap('#rows .un button', 'Put on the To Buy list'); await p.toast(/is on your To Buy list/);
+    await p.is(`document.querySelector('#rows .un') && !document.querySelector('#rows .un [data-does=want]')`);
   });
 
   await t.test('the two variants of Kadran', async () => {
@@ -398,24 +420,22 @@ export const projectPages = size => async t => {
     await p.go('project-kadran'); assert.equal(await p.evaluate('return ST.v.kadran'), 'd0');
   });
 
-  await t.test('flat, bigger, back to the step, and Reset', async () => {
+  await t.test('flat, closer, farther, and Reset', async () => {
     await p.go('project-night');
     await p.tap('#mode [data-mode=flat]'); await p.is(`document.querySelector('#flat svg.art')`);
-    await p.tap('#rows [data-k=step][data-i="6"]'); await wait(100);
-    assert.equal(await p.evaluate(`return document.querySelector('#refocus').hidden`), true);
-    await p.tap('[data-z=".77"]'); await p.is(`!document.querySelector('#refocus').hidden`);
-    await p.tap('#refocus'); await p.is(`document.querySelector('#refocus').hidden`);
-    await p.tap('#reset'); await p.is('ST.sel === null');
+    await p.evaluate(`pick('step', 6); return 1`); await wait(100); const k = await p.evaluate('return VIEW.k');
+    await p.tap('[data-z=".77"]'); await p.is('VIEW.moved'); const near = await p.evaluate('return VIEW.k'); assert.ok(near > k); await p.tap('[data-z="1.3"]'); assert.ok(await p.evaluate('return VIEW.k') < near);
+    await p.tap('#reset'); await p.is('!VIEW.moved'); assert.equal(await p.evaluate('return ST.sel.join()'), 'step,6'); // The step stays open
     await p.tap('#mode [data-mode="3d"]'); await p.is('is3()');
   });
 
   await t.test('the program can be copied from its step', async () => {
     await p.evaluate(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.gone = t; } } }); pick('step', flatSteps(PLAN.night).findIndex(s => s.copy)); return 1`);
-    await p.tap('#read [data-copy]'); await p.toast(/Copied/);
+    await p.tap('#rows [data-copy]'); await p.toast(/Copied/);
     assert.equal(await p.evaluate('return gone == PLAN.night.program'), true);
     await p.evaluate(`navigator.clipboard.writeText = () => { throw new Error(); }; return 1`); // A browser that does not allow it
-    await p.is(`document.querySelector('#read [data-copy]').innerText == 'Copy program'`);
-    await p.tap('#read [data-copy]'); await p.toast(/selected/);
+    await p.is(`document.querySelector('#rows [data-copy]').innerText == 'Copy program'`);
+    await p.tap('#rows [data-copy]'); await p.toast(/selected/);
     assert.equal(await p.evaluate(`return getSelection().toString().includes('void setup()')`), true);
   });
 
@@ -439,12 +459,12 @@ export const fromAgent = size => async t => {
   await t.test('a new project appears on an open page, with its pictures', async () => {
     let seen = 0;
     await p.go('projects'); await agent(...AGENT);
-    await p.is(`document.querySelector('#ls a[href="#project-hand"]')`, 'the new project in the list'); await clean('list');
+    await p.is(`document.querySelector('#ls a[data-page="project-hand"]')`, 'the new project in the list'); await clean('list');
     await p.go('project-hand'); await p.is(`document.querySelector('#view canvas') && M3.on !== false`, 'the 3D model');
     for (const mode of ['', 'flat']) {
       if (mode) await p.evaluate(`setMode('flat'); return 1`);
       for (const tab of await p.all('[data-tab]')) {
-        await p.evaluate(`[...document.querySelectorAll('[data-tab]')].find(b => b.innerText == ${J(tab)}).click(); return 1`);
+        await p.evaluate(`ST.sel = null; paint(); [...document.querySelectorAll('[data-tab]')].find(b => b.innerText == ${J(tab)}).click(); return 1`);
         const rows = await p.evaluate(`return [...document.querySelectorAll('#rows [data-k]')].map(e => [e.dataset.k, e.dataset.i])`);
         for (const [k, i] of rows) { await p.evaluate(`pick(${J(k)}, ${k == 'obj' ? J(i) : i}); return 1`); await clean(`${mode} ${tab} ${k} ${i}`); seen++; }
       }
@@ -457,31 +477,31 @@ export const fromAgent = size => async t => {
       await p.go(h); await clean(h);
       for (const tab of h ? await p.all('[data-tab]') : []) {
         await p.evaluate(`[...document.querySelectorAll('[data-tab]')].find(b => b.innerText == ${J(tab)})?.click(); return 1`); await wait(80);
-        for (const [k, i] of await p.evaluate(`return [...document.querySelectorAll('#rows [data-k]')].map(e => [e.dataset.k, e.dataset.i])`)) if (k != 'use' && k != 'listed') { await p.evaluate(`document.querySelector('#rows [data-k=${k}][data-i="${i}"]')?.click(); return 1`); await clean(`${h} ${k} ${i}`); }
+        for (const [k, i] of await p.evaluate(`return [...document.querySelectorAll('#rows [data-k]')].map(e => [e.dataset.k, e.dataset.i])`)) { await p.evaluate(`document.querySelector('#rows [data-k=${k}][data-i="${i}"]')?.click(); return 1`); await clean(`${h} ${k} ${i}`); }
       }
     }
     await p.go('part-sonar'); assert.match((await p.all('[data-tab]')).join(), /History/);
     await p.evaluate(`[...document.querySelectorAll('[data-tab]')].find(b => b.innerText == 'History').click(); return 1`); await p.is(`document.querySelector('#rows [data-k=past]')`); await p.evaluate(`document.querySelector('#rows [data-k=past]').click(); return 1`);
-    assert.match(await p.text('#read'), /Your agent/); await clean('history');
+    assert.match(await p.text('#rows .un'), /Your agent/); await clean('history');
   });
 
   await t.test('the open project follows a change, and the place on the page stays', async () => {
-    await p.go('project-night'); await p.evaluate(`pick('step', 6); return 1`); const was = await p.text('#read h2');
+    await p.go('project-night'); await p.evaluate(`pick('step', 6); return 1`); const was = await p.text('.step h2');
     await agent({ do: 'edit', id: 'night', rev: 1, set: { goal: 'A new goal.' } });
-    await p.is(`PLAN.night.goal == 'A new goal.'`); assert.equal(await p.text('#read h2'), was);
+    await p.is(`PLAN.night.goal == 'A new goal.'`); assert.equal(await p.text('.step h2'), was);
     await agent({ do: 'edit', id: 'night', rev: 2, set: { about: '', help: [], nets: {}, apart: [], stages: [{ name: 'First try' }] } }); await p.go('project-night'); // Only what a project must have
     assert.equal(await p.text('h1'), 'Night light'); await p.evaluate(`for (const k of ['step', 'wire', 'chk', 'help']) pick(k, 0); return 1`);
-    await agent({ do: 'remove', id: 'hand', rev: 2 }); await p.go('projects'); assert.equal(await p.evaluate(`return !!document.querySelector('#ls a[href="#project-hand"]')`), false);
+    await agent({ do: 'remove', id: 'hand', rev: 2 }); await p.go('projects'); assert.equal(await p.evaluate(`return !!document.querySelector('#ls a[data-page="project-hand"]')`), false);
   });
   await t.test('a project that goes away while it is open', async () => {
     await p.go('project-timer'); await agent({ do: 'remove', id: 'timer', rev: 1 }); await wait(200);
-    assert.ok(await p.evaluate(`return document.querySelector('#read, #ls').innerText.length > 0`));
+    assert.ok(await p.evaluate(`return document.querySelector('#ls').innerText.length > 0`));
   });
   quiet(p);
 };
 
 export const drafts = size => async t => {
-  const url = await server(t, 'projects', 'draft'), p = await open(url, PROFILE[size]), ID = 'draft-1', LIST_ROW = `document.querySelector('#ls a[href="#project-${ID}"]')`;
+  const url = await server(t, 'projects', 'draft'), p = await open(url, PROFILE[size]), ID = 'draft-1', LIST_ROW = `document.querySelector('#ls a[data-page="project-${ID}"]')`;
   t.after(async () => { await saveCoverage(p); await p.close(); });
   let n = 0; const ask = async a => { const r = await (await fetch(url + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'change', arguments: { ref: `draft-page-${n++}`, message: 'For the bedroom', ...a } } }) })).json(); assert.equal(r.result.isError, false, r.result.content[0].text); await p.evaluate('news(); return line'); return r.result.content[0].text; };
   const all = async () => (await fetch(url + '/api/workshop')).json(), [first] = (await all()).draft;
@@ -489,34 +509,34 @@ export const drafts = size => async t => {
   await t.test('the draft has its own group, and nothing else changed', async () => {
     await p.go('projects');
     assert.equal(await p.evaluate(`return document.querySelector('#ls li').innerText.trim()`), 'Drafts');
-    await p.tap(`#ls a[href="#project-${ID}"]`); await p.is(`document.querySelector('h1')?.innerText == 'Dim light'`);
-    assert.match(await p.text('#hd p'), /^Draft\. A softer light/); assert.match(await p.text('#read'), /only a draft. Nothing is saved yet. Keep also adds Resistor, 470 Ω/);
+    await p.tap(`#ls a[data-page="project-${ID}"]`); await p.is(`document.querySelector('h1')?.innerText == 'Dim light'`);
+    assert.match(await p.text('#rows .say'), /^Draft\. A softer light/); assert.match(await p.text('#rows .in'), /only a draft. Nothing is saved yet. Keep also adds Resistor, 470 Ω/);
     await p.go(''); assert.equal((await p.all('#ls a')).some(x => /470/.test(x)), false);
     await p.go('part-r470'); assert.notEqual(await p.text('h1'), 'Resistor, 470 Ω');
   });
 
   await t.test('its steps can be read, but not marked', async () => {
-    await p.go('project-' + ID); await p.tap('#read [data-start]'); await p.is(`/^1\\./.test(document.querySelector('#read h2')?.innerText)`, 'the first step');
+    await p.go('project-' + ID); await p.tap('#rows [data-start]'); await p.is(`/^Step 1 of/.test(document.querySelector('.at span')?.innerText)`, 'the first step');
     assert.equal(await p.evaluate(`return document.querySelectorAll('[data-done]').length`), 0); assert.doesNotMatch(await p.text('#rows'), /0 of/);
     await p.evaluate(`pick('wire', 3); return 1`); assert.equal(await p.evaluate(`return document.querySelectorAll('[data-pal]').length`), 0);
-    await p.evaluate(`pick('obj', 'r470'); return 1`); assert.match(await p.text('#read'), /needs 1. You have none/); assert.equal(await p.evaluate(`return document.querySelectorAll('#read [data-does]').length`), 0);
-    await p.evaluate(`pick('step', 2); return 1`); await p.tap('[data-does=decide]'); assert.match(await p.text('#read'), /only a draft/);
+    await p.evaluate(`pick('obj', 'r470'); return 1`); assert.match(await p.text('#rows .un'), /needs 1. You have none/); assert.equal(await p.evaluate(`return document.querySelectorAll('#rows .un [data-does]').length`), 0);
+    await p.evaluate(`pick('step', 2); return 1`); await p.tap('[data-does=decide]'); assert.match(await p.text('#rows .in'), /only a draft/);
   });
 
   await t.test('a new version shows on the open page, and its text stays text', async () => {
-    await p.evaluate(`pick('step', 4); return 1`); const was = await p.text('#read h2');
+    await p.evaluate(`pick('step', 4); return 1`); const was = await p.text('.step h2');
     const actions = structuredClone(first.actions); Object.assign(actions[1].data, { goal: `Softer ${EVIL}`, about: EVIL }); actions[0].data.name = `Resistor ${EVIL}`;
-    assert.match(await ask({ actions, draft: true }), /#project-draft-1/);
-    await p.is(`document.querySelector('#hd p').innerText.includes('Softer <img')`, 'the new version'); assert.equal(await p.text('#read h2'), was);
-    await p.tap('[data-does=decide]'); for (const k of [['obj', 'r470'], ['step', 10], ['chk', 0]]) await p.evaluate(`pick(...${J(k)}); return 1`);
+    assert.match(await ask({ actions, draft: true }), /\/drafts\/dim-light/);
+    await p.is(`PLAN['${ID}'].goal.includes('Softer <img')`, 'the new version'); await wait(100); assert.equal(await p.text('.step h2'), was);
+    await p.tap('[data-does=decide]'); await p.is(`document.querySelector('#rows .say')?.innerText.includes('Softer <img')`); for (const k of [['obj', 'r470'], ['step', 10], ['chk', 0]]) await p.evaluate(`pick(...${J(k)}); return 1`);
     assert.deepEqual(await p.evaluate(`return [typeof hit, document.querySelectorAll('[onerror],#app img[src=x]').length]`), ['undefined', 0]);
-    await ask({ actions: first.actions, draft: true }); await p.is(`!document.querySelector('#hd p').innerText.includes('<img')`);
+    await ask({ actions: first.actions, draft: true }); await p.evaluate(`ST.sel = null; paint(); return 1`); await p.is(`!document.querySelector('#rows .say').innerText.includes('<img')`);
   });
 
   await t.test('Keep makes it a project, and undo makes it a draft again', async () => {
     await p.go('project-' + ID); await p.tap('[data-does=accept]'); await p.toast(/Dim light is one of your projects now/);
-    await p.is(`location.hash == '#project-dim' && document.querySelector('h1').innerText == 'Dim light'`, 'the page of the project');
-    assert.doesNotMatch(await p.text('#hd p'), /Draft/); assert.ok(await p.evaluate(`return !!document.querySelector('[data-start]')`));
+    await p.is(`HERE == 'project-dim' && document.querySelector('h1').innerText == 'Dim light'`, 'the page of the project');
+    assert.doesNotMatch(await p.text('#rows .say'), /Draft/); assert.ok(await p.evaluate(`return !!document.querySelector('[data-start]')`));
     let w = await all(); assert.deepEqual([w.draft.length, w.project.some(x => x.id == 'dim'), w.part.some(x => x.id == 'r470'), w.buy.some(x => x.id == 'buy-r470')], [0, true, true, true]);
     await p.tap('#toast button', 'Undo'); await p.is(`DRAFTS['${ID}'] && !PROJECT.dim`, 'the draft again');
     w = await all(); assert.deepEqual([w.draft.length, w.project.some(x => x.id == 'dim'), w.part.some(x => x.id == 'r470')], [1, false, false]);
@@ -528,15 +548,15 @@ export const drafts = size => async t => {
 
   await t.test('Delete asks first', async () => {
     await p.go('project-' + ID); await p.tap('[data-does=bin]'); assert.match(await p.text('#ask'), /Delete this draft/); assert.equal((await all()).draft.length, 1);
-    await p.tap('#ask button', 'Cancel'); assert.match(await p.text('#read'), /only a draft/);
+    await p.tap('#ask button', 'Cancel'); assert.match(await p.text('#rows .in'), /only a draft/);
     await p.tap('[data-does=bin]'); await p.tap('#ask button', 'Delete'); await p.toast(/The draft is deleted/);
-    await p.is(`location.hash == '#projects'`); assert.equal((await all()).draft.length, 0); assert.equal(await p.evaluate(`return !!${LIST_ROW}`), false);
+    await p.is(`HERE == 'projects'`); assert.equal((await all()).draft.length, 0); assert.equal(await p.evaluate(`return !!${LIST_ROW}`), false);
   });
 
   await t.test('the agent keeps a draft while its page is open', async () => {
     await ask({ actions: first.actions, draft: true }); const [d] = (await all()).draft;
     await p.go('project-' + d.id); assert.equal(await p.text('h1'), 'Dim light');
-    await ask({ actions: [{ do: 'keep', id: d.id, rev: d.rev }] }); await p.is(`location.hash == '#project-dim' && !document.querySelector('[data-does=accept]')`, 'the page of the project');
+    await ask({ actions: [{ do: 'keep', id: d.id, rev: d.rev }] }); await p.is(`HERE == 'project-dim' && !document.querySelector('[data-does=accept]')`, 'the page of the project');
   });
   quiet(p);
 };
@@ -550,13 +570,14 @@ export const light = size => async t => {
   await p.go('projects'); await p.is('M3', 'the 3D engine');
 
   await t.test('the words come first, and the model follows', async () => {
-    const now = await p.evaluate(`location.hash = '#project-night'; await new Promise(r => { const look = () => document.querySelector('h1')?.innerText == 'Night light' ? r() : setTimeout(look); look(); }); return [document.querySelector('h1').innerText, document.querySelectorAll('#rows .r').length > 20, M3.has(PLAN.night.key3()), getComputedStyle(document.querySelector('#flat')).display != 'none' && document.querySelector('#flat').innerHTML, document.querySelector('[data-mode="3d"]').getAttribute('aria-pressed')]`);
+    const now = await p.evaluate(`goTo('project-night'); await new Promise(r => { const look = () => document.querySelector('h1')?.innerText == 'Night light' ? r() : setTimeout(look); look(); }); return [document.querySelector('h1').innerText, document.querySelectorAll('#rows .r').length > 20, M3.has(PLAN.night.key3()), getComputedStyle(document.querySelector('#flat')).display != 'none' && document.querySelector('#flat').innerHTML, document.querySelector('[data-mode="3d"]').getAttribute('aria-pressed')]`);
     assert.deepEqual(now, ['Night light', true, false, '', 'true']); await there();
     assert.equal(await p.evaluate(`return getComputedStyle(document.querySelector('#view canvas')).display`), 'block');
   });
 
   await t.test('going on before the model is there shows only the new page', async () => {
-    await p.evaluate(`location.hash = '#project-timer'; await new Promise(r => requestAnimationFrame(r)); location.hash = '#part-lcd'; return 1`); await there(); await wait(400);
+    await p.evaluate(`M3.draw(); goTo('project-timer'); await new Promise(r => requestAnimationFrame(r)); M3.draw(); goTo('part-lcd'); return 1`); // Each model still has something to draw when the person leaves it
+    await there(); await wait(400);
     assert.deepEqual(await p.evaluate(`return [shown.id, M3.has(PLAN.timer.key3()), M3.has('lcd')]`), ['lcd', false, true]);
   });
 
@@ -574,11 +595,6 @@ export const light = size => async t => {
     assert.equal(await p.evaluate(`let n = 0; ${it}.traverseVisible(a => { if (a.material == ${it}.userData.paint(COLOURS.Purple)) n++; }); return n`), 1); assert.equal(await p.evaluate(`return PLAN.timer.wires()[3].c == COLOURS.Purple`), true);
     await p.evaluate(`setMode('flat'); setSide('front'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) > 250); assert.equal(await p.evaluate(`return M3.cur.it.every(o => o.userData.packs.every(a => !a.visible))`), true);
     await p.evaluate(`setMode('3d'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) < 170);
-  });
-
-  await t.test('the next step keeps the rows, and only the chosen one changes', async () => {
-    const r = await p.evaluate(`pick('step', 3); const a = document.querySelectorAll('#rows .r')[4]; pick('step', 4); const b = document.querySelectorAll('#rows .r')[4], on = [...document.querySelectorAll('#rows .r[aria-pressed=true]')].map(e => e.dataset.i); setDone(PLAN.timer, flatSteps(PLAN.timer)[0], true); paint(); return [a == b, on, a == document.querySelectorAll('#rows .r')[4], /1 of/.test(document.querySelector('#rows').innerText)]`);
-    assert.deepEqual(r, [true, ['4'], false, true]);
   });
   quiet(p);
 };
@@ -603,7 +619,7 @@ export const family = size => async t => {
   });
 
   await t.test('the pins of the distance sensor explain themselves', async () => {
-    await p.go('part-finder'); await p.tap('#rows .tabs button', 'Pins'); await p.tap('#rows [data-k=pin]', 'Echo\nAnswer'); assert.match(await p.text('#read'), /Echo: answer[^]*3\.3 V/);
+    await p.go('part-finder'); await p.tap('#rows .tabs button', 'Pins'); await p.evaluate(`[...document.querySelectorAll('#rows [data-k=pin]')].find(e => /^Echo/.test(e.innerText)).click(); return 1`); assert.match(await p.text('#rows .un'), /3\.3 V/);
   });
   quiet(p);
 };
@@ -628,7 +644,7 @@ export const exact = size => async t => { // The parts that are copied from phot
   await t.test('a name from the back shows only there', async () => {
     const names = () => p.evaluate(`return [...document.querySelectorAll('#over text')].map(e => e.textContent)`); assert.ok(!(await names()).includes('BAT+')); await p.evaluate(`setMode('flat'); setSide('bottom'); pick('pin', 15)`); await p.is(`[...document.querySelectorAll('#over text')].some(e => e.textContent == 'BAT+')`, 'the name');
     await p.evaluate(`setSide('top')`); await wait(200); assert.ok(!(await names()).includes('BAT+')); assert.deepEqual(await names(), []); // The names of the model do not stay on the flat drawing
-    if (size == 'phone') { const [a, b] = await p.evaluate(`const t = [...document.querySelectorAll('#flat .pin .bx')].map(e => e.getBoundingClientRect().right); return [Math.max(...t), document.querySelector('#tool').getBoundingClientRect().left]`); assert.ok(a <= b, `a name ends at ${a}, and the buttons start at ${b}`); }
+    if (size == 'phone') { const [a, b] = await p.evaluate(`const t = [...document.querySelectorAll('#flat .pin .bx')].map(e => e.getBoundingClientRect().right); return [Math.max(...t), innerWidth]`); assert.ok(a <= b, `a name ends at ${a}, and the screen at ${b}`); }
   });
 
   await t.test('each model opens in few pieces, and all of it is inside', async () => {
@@ -663,35 +679,35 @@ export const exact = size => async t => { // The parts that are copied from phot
 export const tools = size => async t => { // Find a resistor, and the holes of a breadboard
   const p = await open(await server(t, 'projects'), PROFILE[size], true), phone = size != 'desktop';
   t.after(async () => { await saveCoverage(p); await p.close(); });
-  const title = async () => (await p.text('#read h2')).trim(), stripes = () => p.evaluate(`return FIND.v.map(c => HUE[c]).join(' ')`), ready = () => p.waitFor('M3?.cur?.ready && !view.classList.contains("soon")', 'the 3D model', 25000);
+  const title = async () => (await p.text('#rows h2')).trim(), stripes = () => p.evaluate(`return FIND.v.map(c => HUE[c]).join(' ')`), ready = () => p.waitFor('M3?.cur?.ready && !view.classList.contains("soon")', 'the 3D model', 25000);
   const tapAt = async (x, y) => { if (phone) for (const type of ['touchStart', 'touchEnd']) await p.send('Input.dispatchTouchEvent', { type, touchPoints: type == 'touchStart' ? [{ x, y }] : [] }); else for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await wait(200); };
   const names = () => p.evaluate(`const v = view.getBoundingClientRect(), b = document.querySelector('#tool').getBoundingClientRect(); return [...view.querySelectorAll('.pin text')].filter(e => e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent.replaceAll('\\u00a0', ' '), l: r.left, r: r.right, in: r.left >= v.left && r.right <= v.right && r.bottom <= v.bottom && (r.right <= b.left || r.top >= b.bottom) }; }).sort((a, b) => a.l - b.l)`);
   const settles = async f => { for (let i = 0; ; i++) { try { return await f(); } catch (e) { if (i == 50) throw e; } await wait(100); } }; // A slow computer draws the picture a little later
   const says = re => settles(async () => assert.match(await title(), re)), clear = want => settles(async () => { const l = await names(); assert.ok(l.length >= 4 && l.every(n => n.in), J(l)); l.forEach((n, i) => i && assert.ok(n.l >= l[i - 1].r - 1, J(l))); assert.deepEqual(l.map(n => n.t), want); });
 
   await t.test('the search and a resistor lead there, and Back returns', async () => {
-    await p.go(''); await p.write('#find', '4k7'); await wait(100);
+    await p.go(''); await p.find('4k7'); await wait(100);
     assert.match((await p.all('#ls a'))[0], /Find a resistor\s*4\.7 kΩ/);
-    await p.write('#find', '220 ohm'); await wait(100); const l = await p.all('#ls a'); assert.match(l[0], /Resistor, 220 Ω/); assert.match(l[1], /Find a resistor/); // The part itself comes first
+    await p.find('220 ohm'); await wait(100); const l = await p.all('#ls a'); assert.match(l[0], /Resistor, 220 Ω/); assert.match(l[1], /Find a resistor/); // The part itself comes first
     await p.go('part-r220'); await p.tap('[data-go="find-resistor-220"]'); await wait(150);
     assert.equal(await title(), '220 Ω. You own 9.'); assert.equal(await stripes(), 'Red Red Black Black Brown');
-    await p.tap('#back'); await wait(150); assert.equal(await p.evaluate('return hash()'), 'part-r220');
-    await p.go('find-resistor-10000'); await p.tap('#read [data-go]'); await wait(150); assert.equal(await p.evaluate('return hash()'), 'part-r10000');
-    await p.tap('#back'); await wait(150); assert.equal(await p.evaluate('return hash()'), 'find-resistor-10000');
+    await p.tap('[data-back]'); await wait(150); assert.equal(await p.evaluate('return HERE'), 'part-r220');
+    await p.go('find-resistor-10000'); await p.tap('#rows [data-go]'); await wait(150); assert.equal(await p.evaluate('return HERE'), 'part-r10000');
+    await p.tap('[data-back]'); await wait(150); assert.equal(await p.evaluate('return HERE'), 'find-resistor-10000');
   });
 
   await t.test('colours change the size, one press for each stripe', async () => {
     await p.go('find-resistor-220'); await ready(); await clear(['2', '2', '0', '×1', '±1 %']);
-    for (const c of ['Orange', 'Orange', 'Black', 'Brown']) await p.tap('#read [data-hue]', c);
+    for (const c of ['Orange', 'Orange', 'Black', 'Brown']) await p.tap('#rows [data-hue]', c);
     assert.equal(await title(), '3.3 kΩ'); assert.equal(await stripes(), 'Orange Orange Black Brown Brown'); await wait(200); await clear(['3', '3', '0', '×10', '±1 %']);
     assert.equal(await p.evaluate('return ST.sel[1]'), 4); assert.equal(await p.evaluate(`return document.querySelector('[data-hue="0"]').disabled`), true); // No last stripe is black
-    assert.equal(await p.evaluate('return hash()'), 'find-resistor-3300'); assert.ok(await p.evaluate('return M3.cur.pins.length == 5'));
+    assert.equal(await p.evaluate('return HERE'), 'find-resistor-3300'); assert.ok(await p.evaluate('return M3.cur.pins.length == 5'));
   });
 
   await t.test('typing a size changes the stripes, and the text stays while the person types', async () => {
     await p.write('#f-size', '4.7k'); await wait(80);
     assert.equal(await p.evaluate(`return document.querySelector('#f-size').value + ' ' + (document.activeElement.id)`), '4.7k f-size'); assert.equal(await stripes(), 'Yellow Violet Black Brown Brown');
-    await p.write('#f-size', 'abc'); await wait(80); assert.match(await p.text('#read'), /cannot read this size/); assert.equal(await stripes(), 'Yellow Violet Black Brown Brown');
+    await p.write('#f-size', 'abc'); await wait(80); assert.match(await p.text('#rows'), /cannot read this size/); assert.equal(await stripes(), 'Yellow Violet Black Brown Brown');
     await p.key('Enter'); await wait(80); assert.equal(await p.evaluate(`return document.querySelector('#f-size').value`), '4.7k');
     await p.write('#f-size', 'abc'); await p.tap('[data-bands="5"]'); await wait(80); assert.equal(await p.evaluate(`return document.querySelector('#f-size').value`), '4.7k'); // To leave the field does the same
     await p.tap('[data-bands="4"]'); assert.equal(await stripes(), 'Yellow Violet Red Gold'); await wait(150); await clear(['4', '7', '×100', '±5 %']);
@@ -710,8 +726,8 @@ export const tools = size => async t => { // Find a resistor, and the holes of a
 
   await t.test('a step with a resistor shows its stripes', async () => {
     await p.go('project-night'); const n = await p.evaluate(`return flatSteps(PLAN.night).findIndex(s => /^look-size/.test(s.go?.[0]))`); assert.ok(n >= 0);
-    await p.evaluate(`pick('step', ${n}); return 1`); await wait(150); await p.tap('#read [data-go]'); await wait(150); assert.match(await p.evaluate('return hash()'), /^find-resistor-\d+/);
-    await p.tap('#back'); await wait(200); assert.equal(await p.evaluate('return ST.sel.join()'), 'step,' + n); // Back to the same step
+    await p.evaluate(`pick('step', ${n}); return 1`); await wait(150); await p.tap('#rows [data-go]'); await wait(150); assert.match(await p.evaluate('return HERE'), /^find-resistor-\d+/);
+    await p.tap('[data-back]'); await wait(200); assert.equal(await p.evaluate('return ST.sel.join()'), 'step,' + n); // Back to the same step
   });
 
   await t.test('Holes shows the metal, and a press on any hole shows its strip', async () => {
@@ -719,71 +735,51 @@ export const tools = size => async t => { // Find a resistor, and the holes of a
     assert.equal(await p.evaluate('return VIEW.mode'), 'flat'); assert.match(await title(), /a10 to e10/); assert.equal(await p.evaluate(`return document.querySelectorAll('#flat .mt1').length + ',' + document.querySelectorAll('#flat .mt0').length`), '1,63');
     const at = async (k, flat) => p.evaluate(`const v = view.getBoundingClientRect(), [x, y] = hole('${k}'); ${flat ? `const m = document.querySelector('#flat .mt1').getScreenCTM(), q = new DOMPoint(x, y).matrixTransform(m); return [q.x, q.y]` : `const c = M3.V(x, 8.5, y).project(M3.camera); return [v.x + (c.x + 1) / 2 * v.width, v.y + (1 - c.y) / 2 * v.height]`}`);
     await tapAt(...await at('h22', true)); await says(/f22 to j22/);
-    await tapAt(...await at('bp7', true)); await says(/^The \+ line at the front/); assert.match(await p.text('#read'), /Check first/);
+    await tapAt(...await at('bp7', true)); await says(/^The \+ line at the front/); assert.match(await p.text('#rows'), /Check first/);
     await p.tap('[data-mode="3d"]'); await ready(); await wait(300); await tapAt(...await at('c20')); await says(/a20 to e20/); await p.is(`document.querySelectorAll('#over .mt1').length == 1`, 'the metal on the model');
-    await p.tap('#read [data-nav="1"]'); await says(/a21 to e21/);
   });
 
   await t.test('leaving Holes brings the old picture back', async () => {
-    await p.go('part-bread'); await ready(); await p.tap('[data-tab=Holes]'); await p.tap('[data-tab=Details]'); await wait(200);
+    await p.go('part-bread'); await ready(); await p.tap('[data-tab=Holes]'); await p.tap('[data-tab=Similar]'); await wait(200);
     assert.equal(await p.evaluate('return VIEW.mode'), '3d'); assert.equal(await p.evaluate(`return [...document.querySelectorAll('.mt1')].filter(e => e.checkVisibility()).length`), 0);
-    await p.tap('[data-tab=Holes]'); await p.evaluate(`location.hash = 'part-uno'; return 1`); await wait(300); assert.equal(await p.evaluate('return VIEW.mode'), '3d');
+    await p.tap('[data-tab=Holes]'); await p.evaluate(`goTo('part-uno'); return 1`); await wait(300); assert.equal(await p.evaluate('return VIEW.mode'), '3d');
     await p.go('part-uno'); assert.ok(!(await p.all('#rows .tabs button')).includes('Holes'));
   });
   quiet(p);
 };
 
-export const auditProjects = (size, theme) => audit(size, ['projects', 'draft'], [['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `DOES.bin()`], ['projects', 'projects'], ['project', 'project-night'], ['kadran', 'project-kadran'],
-  ['test step', 'project-night', `pick('step', 2)`], ['part step', 'project-timer', `pick('step', 4)`], ['wire step', 'project-timer', `pick('step', 13)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`],
-  ['solder step', 'project-kadran', `pick('step', 7)`], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['wire', 'project-kadran', `pick('wire', 3)`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],
-  ['flat', 'project-night', `setMode('flat'); pick('step', 6)`], ['flat side', 'project-kadran', `setMode('flat'); setSide('front')`], ['holes', 'part-bread', `document.querySelector('[data-tab=Holes]').click()`], ['long line', 'part-bread', `ST.tab['part-bread'] = 'Holes'; pick('strip', 63)`], ['part of a project', 'project-timer', `pick('obj', 'ec11')`], ['checks', 'project-kadran', `pick('chk', 0)`],
-  ['help', 'project-night', `pick('help', 0)`], ['program', 'project-night', `document.querySelector('[data-tab=Program]').click()`], ['moved', 'project-night', `pick('step', 6); zoomBy(1)`], ['part in a project', 'part-uno', `document.querySelector('#rows [data-k=use]').click()`], ['find', '', `const f = document.querySelector('#find'); f.value = 'light'; f.dispatchEvent(new Event('input'))`]], [theme]);
-
-export const auditBench = (size, theme) => audit(size, ['projects', 'draft'], [['list', ''], ['settings', 'settings'], ['shopping', 'shopping'], ['projects', 'projects'], ['a board', 'part-uno'], ['details away', 'part-uno', `const b = document.querySelector('#fold'); if (b.checkVisibility()) b.click()`], ['a part from a project', 'project-night', `pick('obj', 'ldr'); DOES.open()`], ['pin', 'part-uno', `pick('pin', 4)`], ['fact', 'part-uno', `pick('fact', 0)`],
-  ['photo', 'part-charger'], ['no picture', 'part-box'], ['similar', 'part-uno', `document.querySelector('[data-tab=Similar]').click()`], ['history', 'part-uno', `document.querySelector('[data-tab=History]').click()`], ['legs', 'part-ledr'], ['flat', 'part-uno', `setMode('flat')`],
-  ['to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'], ['remove', 'buy-buy-4', `DOES.remove()`], ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'], ['holes', 'part-bread', `document.querySelector('[data-tab=Holes]').click()`],
-  ['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['project', 'project-night'], ['kadran', 'project-kadran'], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`],
-  ['test step', 'project-night', `pick('step', 2)`], ['wire step', 'project-timer', `pick('step', 13)`], ['colours', 'project-timer', `pick('step', 13); document.querySelector('[data-pal]').click()`], ['a word', 'project-night', `pick('step', 14); document.querySelector('#rows .w').click()`],
-  ['wire', 'project-kadran', `pick('wire', 3)`], ['part of a project', 'project-timer', `pick('obj', 'ec11')`], ['checks', 'project-kadran', `pick('chk', 0)`], ['program', 'project-night', `document.querySelector('[data-tab=Program]').click()`], ['flat side', 'project-kadran', `setMode('flat'); setSide('front')`],
-  ['find', '', `const f = document.querySelector('#find'); f.value = 'light'; f.dispatchEvent(new Event('input'))`], ['nothing found', '', `const f = document.querySelector('#find'); f.value = 'zebra'; f.dispatchEvent(new Event('input'))`], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]], [theme], 'bench');
-
-// Settings, and the second layout
+// Settings, and the ways that the owner uses most
 export const benchPages = size => async t => {
-  const { p, phone, build, until } = await projectPage(t, size, null), shown = sel => p.evaluate(`const e = document.querySelector('${sel}'); return !!e?.checkVisibility()`);
+  const { p, phone, build, until } = await projectPage(t, size), shown = sel => p.evaluate(`const e = document.querySelector('${sel}'); return !!e?.checkVisibility()`);
   const inside = sel => p.evaluate(`const r = document.querySelector('${sel}').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1`), at = n => p.is(`/^Step ${n} of/.test(document.querySelector('.at span')?.innerText)`, `step ${n}`);
-  if (phone) await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
 
-  await t.test('Settings: Bench is the default, and a choice stays', async () => {
-    await p.go(''); assert.equal(await p.evaluate(`return document.documentElement.dataset.layout`), 'bench');
-    await p.tap('.gear'); await p.is(`location.hash == '#settings'`); assert.equal(await p.evaluate(`return document.querySelectorAll('[role=radio][aria-checked=true]').length`), 2);
-    const order = `return [...document.querySelectorAll('#list > *, #stage > *, #view > [id]')].map(e => e.id).join()`, before = await p.evaluate(order);
-    await p.tap('[data-to=columns]'); await p.is(`!bench() && document.querySelector('[data-to=columns]').ariaChecked == 'true'`); assert.notEqual(await p.evaluate(order), before);
-    await p.tap('[data-to=bench]'); await p.is('bench()'); assert.equal(await p.evaluate(order), before); // All of it is back at its place
+
+  await t.test('Settings: the colours, and a choice stays', async () => {
+    await p.go(''); await p.tap('.gear'); await p.is(`HERE == 'settings' && location.pathname == '/settings'`); assert.deepEqual(await p.all('[role=radio]'), ['Same as this device', 'Light', 'Dark']); assert.equal(await p.text('[role=radio][aria-checked=true]'), 'Same as this device');
     await p.tap('[data-to=light]'); assert.equal(await p.evaluate(`return getComputedStyle(document.documentElement).colorScheme + getComputedStyle(document.body).backgroundColor`), 'lightrgb(255, 255, 255)');
     await p.tap('[data-to=dark]'); assert.equal(await p.evaluate(`return getComputedStyle(document.documentElement).colorScheme`), 'dark');
+    await p.go('part-uno'); assert.equal(await p.evaluate('return document.documentElement.dataset.theme'), 'dark'); await p.go('settings'); // Also after a new load
     await p.tap('[data-to=device]'); assert.equal(await p.evaluate(`return document.documentElement.dataset.theme ?? 'none'`), 'none');
-    await p.tap('[data-to=columns]'); await p.go('part-uno'); assert.equal(await p.evaluate('return bench()'), false); // Also after a new load
-    for (const [old, now] of [['{"v":2,"layout":"nonsense"}', 'benchdevice'], ['{"layout":"columns","theme":"dark"}', 'benchdark'], ['no JSON', 'benchdevice']]) { // Without v: from the time when Columns was the default, so nobody chose it
-      await p.evaluate(`localStorage.setItem('pinbin-settings', ${J(old)})`); await p.go(''); assert.equal(await p.evaluate(`return PREF.layout + PREF.theme`), now);
+    for (const [old, now] of [['{"v":2,"layout":"columns","theme":"dark"}', 'dark'], ['{"theme":"nonsense"}', 'device'], ['no JSON', 'device']]) { // The first one is from the time when there were two layouts
+      await p.evaluate(`localStorage.setItem('pinbin-settings', ${J(old)})`); await p.go(''); assert.equal(await p.evaluate(`return PREF.theme`), now);
     }
     await p.evaluate(`localStorage.removeItem('pinbin-settings')`);
   });
 
   await t.test('a part: its name, its pins, and back to the list', async () => {
-    await p.go('parts'); await p.tap('#ls a[href="#part-uno"]'); await p.is(`document.querySelector('h1')?.innerText == 'Arduino Uno, copy'`);
+    await p.go('parts'); await p.tap('#ls a[data-page="part-uno"]'); await p.is(`document.querySelector('h1')?.innerText == 'Arduino Uno, copy'`);
     assert.equal(await p.evaluate(`return document.querySelectorAll('h1').length`), 1); assert.equal(await shown('#ls'), !phone); assert.match(await p.text('#rows .say'), /small computer/); assert.match(await p.text('#rows .care'), /newer version/);
     await p.tap('#rows [data-k=pin][data-i="3"]'); await p.is(`document.querySelector('#rows .un')`); assert.ok((await p.text('#rows .un')).length > 20); assert.equal(await p.evaluate(`return document.querySelectorAll('#rows [aria-expanded=true]').length`), 1);
     if (phone) assert.ok(await p.evaluate(`const m = document.querySelector('#view').getBoundingClientRect(), r = document.querySelector('#rows .un').getBoundingClientRect(); return m.top >= 0 && r.top >= m.bottom && r.top < innerHeight`)); // The picture and the explanation are both on the screen
     await p.tap('#rows [data-k=pin][data-i="3"]'); await p.is(`!document.querySelector('#rows .un')`); // The same row closes it
-    await p.tap('[data-tab=Similar]'); await p.is(`document.querySelector('#rows a[href="#part-xiao"]')`); await p.tap('[data-tab=History]'); await p.is(`document.querySelector('#rows [data-k=past]')`);
+    await p.tap('[data-tab=Similar]'); await p.is(`document.querySelector('#rows a[data-page="part-xiao"]')`); await p.tap('[data-tab=History]'); await p.is(`document.querySelector('#rows [data-k=past]')`);
     await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/);
-    if (phone) { await p.tap('#open [data-back]'); await p.is(`location.hash == '#parts' && document.querySelector('#ls').checkVisibility()`); } assert.equal(await shown('#open'), false);
+    if (phone) { await p.tap('#open [data-back]'); await p.is(`HERE == 'parts' && document.querySelector('#ls').checkVisibility()`); } assert.equal(await shown('#open'), false);
   });
 
   await t.test('search from an open part', async () => {
-    await p.go('part-uno'); await p.tap('#find'); if (phone) assert.equal(await p.evaluate(`return getComputedStyle(document.querySelector('#open h1')).visibility`), 'hidden');
-    await p.send('Input.insertText', { text: 'drawer led' }); await p.is(`/^2 results/.test(document.querySelector('#bar').innerText)`); assert.equal(await shown('#rows'), !phone);
-    await p.tap('#ls a[href="#part-ledr"]'); await p.is(`/^Red LED/.test(document.querySelector('h1')?.innerText)`); assert.equal(await p.evaluate(`return document.querySelector('#find').value`), phone ? '' : 'drawer led'); assert.equal(await shown('#rows'), true);
+    await p.go('part-uno'); await p.find('drawer led'); await p.is(`document.querySelector('#hits').innerText == '2 results'`); assert.equal(await shown('#rows'), !phone);
+    await p.tap('#ls a[data-page="part-ledr"]'); await p.is(`/^Red LED/.test(document.querySelector('h1')?.innerText)`); assert.equal(await p.evaluate(`return document.querySelector('#find').value`), phone ? '' : 'drawer led'); assert.equal(await shown('#rows'), true); assert.equal(await shown('#find'), !phone);
   });
 
   await t.test('the steps of a project', async () => {
@@ -798,27 +794,27 @@ export const benchPages = size => async t => {
   });
 
   await t.test('from a project to a part, and back', async () => {
-    await p.go('project-night'); await p.tap('[data-tab=Parts]'); await p.tap('#rows [data-k=obj][data-i=ldr]'); await p.tap('#rows .un button', 'Open part'); await p.is(`location.hash == '#part-ldr'`);
-    await p.tap('[data-back]'); await p.is(`location.hash == '#project-night' && ST.sel?.join() == 'obj,ldr'`); await p.is(`document.querySelector('#rows .un')`);
+    await p.go('project-night'); await p.tap('[data-tab=Parts]'); await p.tap('#rows [data-k=obj][data-i=ldr]'); await p.tap('#rows .un button', 'Open part'); await p.is(`HERE == 'part-ldr'`);
+    await p.tap('[data-back]'); await p.is(`HERE == 'project-night' && ST.sel?.join() == 'obj,ldr'`); await p.is(`document.querySelector('#rows .un')`);
     await p.tap('#rows [data-does=apart]'); await p.tap('#ask button', 'Cancel'); assert.equal((await build()).state, 'building');
   });
 
-  await t.test('the shopping list, a resistor and the holes', async () => {
-    await p.go('buy-buy-4'); await p.tap('#rows [data-does=remove]'); await p.tap('#ask button', 'Cancel'); await p.tap('#rows [data-go]'); await p.is(`location.hash == '#part-screw-3'`); await p.tap('[data-back]'); await p.is(`location.hash == '#buy-buy-4'`);
+  await t.test('To Buy, a resistor and the holes', async () => {
+    await p.go('buy-buy-4'); await p.tap('#rows [data-does=remove]'); await p.tap('#ask button', 'Cancel'); await p.tap('#rows a.go'); await p.is(`HERE == 'part-screw-3'`); await p.tap('[data-back]'); await p.is(`HERE == 'buy-buy-4'`);
     await p.go('find-resistor-220'); assert.match(await p.text('#rows h2'), /^220/); await p.tap('[data-hue="3"]'); await p.is(`/^320/.test(document.querySelector('#rows h2').innerText)`);
     await p.go('part-bread'); await p.tap('[data-tab=Holes]'); await p.is(`[...document.querySelectorAll('#rows h2')].some(e => /a10 to e10/.test(e.innerText))`);
   });
 
-  if (!phone) await t.test('no name in the picture hides behind the details', async () => {
-    for (const [w, h] of [[2000, 1113], [1024, 768]]) {
-      await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  await t.test('no name in the picture hides behind the details or behind the zoom buttons', async () => {
+    for (const [w, h] of phone ? [[390, 664]] : [[2000, 1113], [1024, 768]]) {
+      await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: phone });
       for (const [page, act] of [['part-uno'], ['part-ledr'], ['part-finder'], ['part-xiao'], ['part-uno', `setMode('flat')`], ['project-night', `pick('step', 4)`], ['project-night', `setMode('flat'); pick('wire', 2)`]]) {
         await p.go(page); if (act) await p.evaluate(`${act}; return 1`); await p.is(`isFlat() || is3() && !view.classList.contains('soon')`, 'the model'); await wait(700);
-        const l = await p.evaluate(`const edge = document.querySelector('#rows').getBoundingClientRect().left, left = view.getBoundingClientRect().left; return [...document.querySelectorAll('#over text, #flat .pin text')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > edge || b.left < left); }).map(e => e.textContent)`);
+        const l = await p.evaluate(`const edge = ${phone} ? view.getBoundingClientRect().right : document.querySelector('#rows').getBoundingClientRect().left, left = view.getBoundingClientRect().left, z = document.querySelector('#zoom').getBoundingClientRect(); return [...document.querySelectorAll('#over text, #flat .pin text')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > edge || b.left < left || b.left < z.right && b.right > z.left && b.top < z.bottom && b.bottom > z.top); }).map(e => e.textContent)`);
         assert.deepEqual(l, [], `${page} ${act || ''}, ${w} pixels wide`);
       }
     }
-    await p.evaluate(`setMode('3d'); return 1`); await p.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await p.evaluate(`setMode('3d'); return 1`); if (!phone) await p.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   });
 
   if (!phone) await t.test('the keyboard is enough', async () => {

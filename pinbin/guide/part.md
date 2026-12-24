@@ -9,7 +9,7 @@
  "src": [{"name": "Maker's sheet", "url": "https://…", "say": "What it proves"}],
  "unsure": true, "place": "Drawer 2", "note": "…", "fit": {…}}
 ```
-Only `name` and `type` are needed. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
+Only `name` and `type` are needed. If a part with this name exists, read “Another one of the same” in the guide “start” first. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
 
 ## Its picture
 Pinbin makes the 3D model and the flat drawing itself, once for each kind of part, and keeps them. You cannot send a model, and Pinbin cannot store a photo that you send. Ask the person to keep the good photos for the model. A good model needs good photos of the person's own part, and the maker's drawing for the size.

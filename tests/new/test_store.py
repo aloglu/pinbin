@@ -7,7 +7,7 @@ import threading
 import pytest
 
 from pinbin.kinds import EXAMPLES, Invalid, check
-from pinbin.store import Conflict, Missing, Store
+from pinbin.store import Conflict, Missing, Store, readable
 
 LAMP = {"do": "create", "kind": "part", "id": "lamp", "data": {"name": "Red LED", "type": "Lights and sound"}}
 N = iter(range(10**6))
@@ -38,7 +38,7 @@ def undo(n):
 
 def test_create_and_read(s):
     do(s, LAMP, {"do": "add", "id": "lamp", "more": 5})
-    assert part(s) == {"name": "Red LED", "type": "Lights and sound", "id": "lamp", "rev": 1, "owned": 5}
+    assert part(s) == {"name": "Red LED", "type": "Lights and sound", "id": "lamp", "rev": 1, "owned": 5, "path": "red-led"}
     with pytest.raises(Conflict):
         do(s, LAMP)
 
@@ -204,7 +204,7 @@ def test_the_shopping_list_points_to_a_part(s):
         do(s, buy)
     do(s, LAMP)
     do(s, buy)
-    with pytest.raises(Conflict, match="shopping list"):
+    with pytest.raises(Conflict, match="To Buy list"):
         do(s, {"do": "remove", "id": "lamp", "rev": 1})
     with pytest.raises(Invalid, match="not a part"):
         do(s, {**buy, "id": "buy-2", "data": {**buy["data"], "part": "buy-1"}})
@@ -217,7 +217,7 @@ def test_the_shopping_list_points_to_a_part(s):
 def test_history_says_what_happened(s):
     do(s, LAMP)
     n = do(s, edit("lamp", 1, place="Blue box"), {"do": "add", "id": "lamp", "more": 4}, message="Found them", actor="agent")
-    do(s, {**LAMP, "id": "lamp2"})
+    do(s, {**LAMP, "id": "lamp2", "data": {**LAMP["data"], "name": "Second LED"}})
     u = do(s, undo(n))
     h = s.history("lamp")
     assert [c["id"] for c in h] == [u, n, 1] and h[1]["undone"] == u and h[0]["undoes"] == n and h[0]["undone"] is None
@@ -247,7 +247,7 @@ def test_undo_of_something_that_is_not_there(s):
     for n in (1, 5):
         with pytest.raises(Missing):
             do(s, undo(n))
-    a, b = do(s, LAMP), do(s, {**LAMP, "id": "lamp2"})
+    a, b = do(s, LAMP), do(s, {**LAMP, "id": "lamp2", "data": {**LAMP["data"], "name": "Second LED"}})
     with pytest.raises(Invalid, match="only one"):
         do(s, undo(a), undo(b))
 
@@ -362,3 +362,91 @@ def test_what_a_build_can_hold():
     for k in ("project", "state"):
         with pytest.raises(Invalid, match=f"{k} is missing"):
             check("build", {x: v for x, v in ok.items() if x != k})
+
+
+# ---- Addresses
+
+def make(s, id, **data):
+    do(s, {"do": "create", "kind": "part", "id": id, "data": {"type": "Boards", **data}})
+
+
+def paths(s):
+    return {r["id"]: r["path"] for k in ("part", "buy", "project", "draft") for r in s.all()[k] if "path" in r}
+
+
+@pytest.mark.parametrize("name, path", [
+    ("Arduino Uno, copy", "arduino-uno-copy"), ("Text screen, 16 × 2", "text-screen-16x2"), ("Resistor, 4.7 kΩ", "resistor-4.7-kohm"),
+    ("Capacitor, 47 µF", "capacitor-47-uf"), ("Capacitor, 47 μF", "capacitor-47-uf"), ("Resistor, 220 \u2126", "resistor-220-ohm"), ("Işık sensörü", "isik-sensoru"),
+    ("Pro’sKit A+B", "proskit-a-plus-b"), ("A/B: ../x?#%", "a-b-x-percent"), ("…", ""), ("x" * 100, "x" * 80)])
+def test_a_name_makes_a_readable_address(name, path):
+    assert readable(name) == path
+
+
+def test_two_records_never_share_an_address(s):
+    make(s, id="uno", name="Arduino Uno", model="CH340")
+    make(s, id="uno-b", name="Arduino Uno", model="ATmega16U2")
+    make(s, id="odd", name="…")
+    assert paths(s) == {"uno": "arduino-uno", "uno-b": "arduino-uno-2", "odd": "odd"}
+
+
+def test_an_address_stays_with_its_record(s):
+    make(s, id="uno", name="Arduino Uno")
+    make(s, id="uno-b", name="Arduino Uno", model="Other chip")
+    do(s, {"do": "edit", "id": "uno", "rev": 1, "set": {"name": "First Uno"}})
+    assert paths(s) == {"uno": "first-uno", "uno-b": "arduino-uno-2"}  # The second one keeps its own
+    assert s.at("part", "arduino-uno") == ("part", "first-uno")  # And an old link leads to the same thing as before
+    n = do(s, {"do": "edit", "id": "uno", "rev": 2, "set": {"name": "Arduino Uno"}})
+    assert paths(s)["uno"] == "arduino-uno"
+    do(s, {"do": "undo", "change": n})
+    assert paths(s)["uno"] == "first-uno"
+
+
+def test_the_address_of_something_that_is_gone_is_free_again(s):
+    make(s, id="a", name="Lamp")
+    make(s, id="b", name="Lamp", model="Big")
+    do(s, {"do": "remove", "id": "a", "rev": 1})
+    assert paths(s) == {"b": "lamp-2"} and s.at("part", "lamp") is None
+    make(s, id="c", name="Lamp")
+    assert paths(s) == {"b": "lamp-2", "c": "lamp"}
+    do(s, {"do": "restore", "id": "a"})
+    assert paths(s) == {"a": "lamp-3", "b": "lamp-2", "c": "lamp"}
+
+
+def test_a_row_to_buy_has_the_name_of_its_part(s):
+    make(s, id="led", name="Red LED")
+    for n in "123":
+        do(s, {"do": "create", "kind": "buy", "id": f"buy-{n}", "data": {"part": "led", "want": 1, "state": "buy"}})
+    assert {i: p for i, p in paths(s).items() if i != "led"} == {"buy-1": "red-led", "buy-2": "red-led-2", "buy-3": "red-led-3"}
+    do(s, {"do": "edit", "id": "buy-1", "rev": 1, "set": {"state": "arrived"}})
+    assert "buy-1" not in paths(s) and paths(s)["buy-2"] == "red-led-2" and s.at("buy", "red-led") is None
+    do(s, {"do": "edit", "id": "led", "rev": 1, "set": {"name": "LED, red"}})
+    assert paths(s) == {"led": "led-red", "buy-2": "led-red", "buy-3": "led-red-2"} and s.at("buy", "red-led-2") == ("buy", "led-red")
+
+
+def test_an_id_leads_to_the_page_too_but_never_to_another_kind(s):
+    make(s, id="uno", name="Arduino Uno")
+    assert s.at("part", "uno") == ("part", "arduino-uno")
+    assert s.at("project", "uno") is None and s.at("part", "nothing") is None
+
+
+def test_records_from_before_the_addresses_get_one(tmp_path):
+    a = Store(tmp_path / "old.db")
+    make(a, id="uno", name="Arduino Uno")
+    a._db.execute("DROP TABLE addresses")
+    a.close()
+    b = Store(tmp_path / "old.db")
+    assert paths(b) == {"uno": "arduino-uno"} and b.at("part", "arduino-uno") == ("part", "arduino-uno")
+    b.close()
+
+
+def test_the_model_tells_two_parts_with_one_name_apart(s):
+    make(s, id="uno", name="Arduino Uno", model="CH340")
+    with pytest.raises(Invalid, match="uno has the same name and model.*count of uno"):
+        make(s, id="uno-b", name="arduino uno", model="ch340")
+    make(s, id="uno-b", name="Arduino Uno", model="ATmega16U2")
+    with pytest.raises(Invalid, match="same name and model"):
+        do(s, {"do": "edit", "id": "uno-b", "rev": 1, "set": {"model": "CH340"}})
+    do(s, {"do": "edit", "id": "uno-b", "rev": 1, "set": {"what": "A board."}})
+    make(s, id="lamp", name="Lamp")
+    with pytest.raises(Invalid):
+        make(s, id="lamp-2", name="Lamp")

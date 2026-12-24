@@ -4,13 +4,13 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** the owner tries the new navigation of Bench and will send feedback. Wait for it, and agree on an idea before you build.
+**Now (24 December 2026):** the second round of Bench is approved, tested and committed. It is not live and not pushed: ask the owner first. The tag `columns` also needs a push. Next, both approved: one plain structure for all files, without the old app and the demos. Then a backup file, with Download and Restore in Settings.
 
 **State**
 
 - `pinbin/` is the live Pinbin, on the owner’s server with the real records. Parts, shopping list, projects with saved steps and the agent’s side (`/mcp`, with drafts) are live. The [design notes](docs/DESIGN.md#current-direction) say how to deploy and go back.
 - `app/` is the old, stopped app. Ignore its structure and interface. Keep its data unchanged.
-- The look is [Plain](docs/DESIGN.md#plain-approved-22-december-2026). The layout is [Bench](docs/DESIGN.md#settings-and-bench), with Columns as an option.
+- The look is [Plain](docs/DESIGN.md#plain-approved-22-december-2026). The only layout is [Bench](docs/DESIGN.md#settings-and-bench). The notes there also explain the addresses, two parts with the same name, and how to bring back Columns, the archived first layout.
 - A project is only data. Pinbin makes the layout, steps, checks and pictures in `pinbin/web/engine/`. Never write code or a layout for one project. Fix the [foundation](docs/DESIGN.md#first-real-projects) or a part record.
 - We are building Pinbin now. The projects in it matter only when they help with that. Do not ask for decisions about them, and do not give building advice unless asked.
 
@@ -23,7 +23,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 **Rules from these mistakes**
 
 - Do not overreact to a comment. Find one idea for the whole page first.
-- Test every way between screens, not only the screens. Follow the [rules for Back](docs/DESIGN.md#settings-and-bench).
+- Test every way between screens, not only the screens. Also load each page again and look at every moment until it is ready. Follow the [rules for Back](docs/DESIGN.md#settings-and-bench).
 - Test phones at 390 × 664 too, the size inside Safari.
 - Anything that takes work away asks first.
 
@@ -38,7 +38,8 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 - Model physical contacts, pins, leads and sockets in one coordinate system. Wire ends reference defined contacts. Flag misalignment and hole conflicts. Never snap a wire to a nearby hole to hide an error. Reconstruct geometry and SVG artwork from evidence. Use photos for comparison. Mark estimates and missing details.
 - Across Pinbin, assume hands may be busy. Give models, diagrams and lists the available space while keeping text easy to read. Keep controls and the current view in place when content changes. Minimize scrolling, extra actions and text. Show essential warnings where they matter.
 - **Ask before a large change.** A new view, a changed default or a new way to do a step needs a yes from the owner first, with a short description or one picture. Feedback about a problem is not approval of your solution. The owner rejected the **Holes** view, which was built without asking.
-- **Match the effort to the change.** For a small change: edit, run the tests of that part, look at the changed screen once on desktop and once on phone, update the page, reply. Run the full checks and update the notes at a milestone or after a change to shared code. Safety code always gets its full tests.
+- **Match the effort to the change.** For a small change: edit, look at the changed screen once on desktop and once on phone, and reply.
+- **The owner looks first, then the tests run** (24 December 2026). Show a change on the local build and wait for a yes. Then run the full checks once, before the commit or the update of the live Pinbin. Do not run test suites after each change. A quick test of the one thing that changed is fine for the records, saving and safety code.
 - What goes where must be clear at a glance. Do not answer unclear pictures with stronger highlights. This is not solved yet.
 - Never let a wire or part lie over a hole that is still needed, and avoid crossings. Tests check both. Do not leave this for the owner to find, above all before soldering.
 - Every test step lists each possible result and what it means, including silence: no beep, one short beep, keeps beeping, on and off.
@@ -60,7 +61,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 
 Pinbin is a personal electronics workshop for someone starting with no electronics experience. It connects the parts they own, the projects they build, and the knowledge they gain. Help the owner complete real tasks and understand what they are doing. Explain unfamiliar terms, physical actions, and risks in short, plain sentences. No quizzes, flashcards, or artificial assessments.
 
-The owner decides. Their chosen AI agent makes most workshop changes through the Model Context Protocol (MCP). Pinbin stores, checks and displays records. The app stays useful without an agent. The owner can directly correct a count, move a part and add a quick note. These edits use the same service and history as agent changes. Do not add a chat interface or a full second editing workflow.
+The owner decides. Their chosen AI agent makes most workshop changes through the Model Context Protocol (MCP). Pinbin stores, checks and displays records. The app stays useful without an agent. It also works on its own for other people: never let it depend on the owner’s server, on opsie (the owner’s own app) or on another tool of theirs. The owner can directly correct a count, move a part and add a quick note. These edits use the same service and history as agent changes. Do not add a chat interface or a full second editing workflow.
 
 Design MCP operations before implementing each workspace. Require a message and a stable reference for each change. Preserve earlier records when reverting. Protect against accidental deletion, duplicate submissions and conflicting edits. Test with different agents.
 
@@ -89,4 +90,4 @@ Design the application around these goals. The old app sets no requirements for 
 - **Look at the screen:** Before you report a UI change as done, look at it in a real browser on desktop and phone sizes.
 - **Mutation tests for safety code:** After a change to safety code (wiring checks, safety rules, build guide, board data, code checker), run `npm run mutation:js` and `mutmut run`. Add tests until no logic error survives. A changed message text that survives is acceptable only if no test can see it.
 - **Plain English in fixed texts:** Every new fixed text that a user reads (glossary starter terms, build guide tips, rule warnings, panel texts) must pass the STE check (`app/ste_lint.py`). `tests/test_ste_lint.py` checks them. To change a starter glossary text, add the old text to `GLOSSARY_CORRECTIONS`, so existing installations update too. Passing the check is not enough: also follow the [description rules](docs/DESIGN.md#plain-approved-22-december-2026). The owner found texts that passed it hard to understand.
-- **Run all tests:** Run `tests/run_all.sh`. It must pass. If coverage went up, run `tests/run_all.sh --raise-min`. Never lower `tests/coverage_min.json`.
+- **Run all tests:** After the owner approves a change on the local build, run `tests/run_all.sh`. It must pass before the commit. If coverage went up, run `tests/run_all.sh --raise-min`. Never lower `tests/coverage_min.json`.

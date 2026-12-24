@@ -131,3 +131,23 @@ def test_only_with_a_good_proof(tmp_path, monkeypatch):
             assert send(c, LAMP, headers=h).status_code == 401
             assert c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers=h).status_code == 401
         assert send(c, LAMP, headers={**proof(), "origin": "https://bad.example"}).status_code == 403
+
+
+def test_each_page_has_its_own_address(web):
+    send(web, {"do": "create", "kind": "part", "id": "uno", "data": {"name": "Arduino Uno", "type": "Boards"}})
+    for a in ("/", "/parts", "/projects", "/to-buy", "/settings", "/find-a-resistor", "/find-a-resistor/4700", "/parts/arduino-uno"):
+        r = web.get(a)
+        assert r.status_code == 200 and "<title>Pinbin</title>" in r.text and r.headers["cache-control"] == "no-store", a
+    for a in ("/parts/nothing", "/projects/arduino-uno", "/drafts/draft-1", "/to-buy/arduino-uno"):  # The page still comes, and it says that there is nothing here
+        r = web.get(a)
+        assert r.status_code == 404 and "<title>Pinbin</title>" in r.text, a
+    assert web.get("/nothing").status_code == 404 and "Not Found" in web.get("/nothing").text
+
+
+def test_an_old_address_leads_to_the_new_one(web):
+    send(web, {"do": "create", "kind": "part", "id": "uno", "data": {"name": "Arduino Uno", "type": "Boards"}})
+    send(web, {"do": "edit", "id": "uno", "rev": 1, "set": {"name": "Uno, blue"}}, ref="web-ref-0002")
+    for a in ("/parts/arduino-uno", "/parts/uno"):
+        r = web.get(a, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == "/parts/uno-blue"
+    assert web.get("/parts/uno-blue", follow_redirects=False).status_code == 200

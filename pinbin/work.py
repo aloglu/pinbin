@@ -15,7 +15,7 @@ from .kinds import SOLDERED, Invalid
 from .store import Conflict, Missing
 
 DRAFT = re.compile(r"draft-\d+")
-NOT_FOR_PLANS = ("note", "place", "photo", "owned", "count")
+NOT_FOR_PLANS = ("note", "place", "photo", "owned", "count", "path")
 
 
 class Work:
@@ -58,8 +58,8 @@ class Work:
             after, _, told = self._look(actor, message, actions, {target: old["show"].get("plan")} if old else {})
             show = next(p for p in after["project"] if p["id"] == target)
             changed = {e["id"] for e in after["did"] if e["kind"] == "part"}
-            data = {"project": target, "say": message, "actions": actions, "show": {k: v for k, v in show.items() if k not in ("id", "rev")},
-                    "parts": [p for p in after["part"] if p["id"] in changed]}
+            data = {"project": target, "say": message, "actions": actions, "show": {k: v for k, v in show.items() if k not in ("id", "rev", "path")},
+                    "parts": [{k: v for k, v in p.items() if k != "path"} for p in after["part"] if p["id"] in changed]}
             id = old["id"] if old else f"draft-{now['version'] + 1}"
             save = {"do": "edit", "id": id, "rev": old["rev"], "set": data} if old else {"do": "create", "kind": "draft", "id": id, "data": data}
             return {**self.store.apply(ref, actor, message, [save], asked=asked), "id": id, "projects": told}
@@ -172,7 +172,7 @@ def _target(actions, projects):
         raise Invalid("A draft can only create or edit records. Counts and removals wait until the person keeps it.")
     l = {a["id"] for a in ok if isinstance(a.get("id"), str) and (a.get("kind") == "project" or a["do"] == "edit" and a["id"] in projects)}
     if len(l) != 1:
-        raise Invalid("A draft needs exactly one project. New and changed parts and shopping rows for it can come along.")
+        raise Invalid("A draft needs exactly one project. New and changed parts and rows for To Buy can come along.")
     return l.pop()
 
 
@@ -184,4 +184,4 @@ def _on_the_desk(build):
 def _small(workshop, ids):
     """Only what the engine needs. The same question then has the same answer, also after a count changed."""
     return {"part": [{k: v for k, v in p.items() if k not in NOT_FOR_PLANS} | {"rev": 1, "owned": 0} for p in workshop["part"]],
-            "project": [{**p, "rev": 1} for p in workshop["project"] if p["id"] in ids]}
+            "project": [{k: v for k, v in p.items() if k != "path"} | {"rev": 1} for p in workshop["project"] if p["id"] in ids]}

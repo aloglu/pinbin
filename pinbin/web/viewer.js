@@ -5,6 +5,7 @@ document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style=
 
 const view = $('#view'), SIDES = ['top', 'bottom', 'front', 'back', 'left', 'right'];
 const VIEW = { mode: '3d', face: 'top', turned: false, x: 0, y: 0, k: 1, moved: false }; // x, y and k: where the flat picture is, and how big
+let MODELS = 'coming'; // The 3D models come after the page. here, or none: this browser cannot show them
 let shown = null, HOT = []; // The part in the picture, and the labels on it that a tap can hit
 
 const isFlat = () => VIEW.mode == 'flat', is3 = () => view.classList.contains('d3');
@@ -12,15 +13,17 @@ const pinsOf = p => PINS[p.look] || p.pins || [];
 const modesOf = p => [p.look && '3d', p.look && 'flat', p.photo && 'photo'].filter(Boolean);
 const modeOf = p => { const l = modesOf(p); return l.includes(VIEW.mode) ? VIEW.mode : l[0] || ''; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const room = () => bench() ? ROOM : 60; // What covers the picture at its right edge: its buttons, or the details in the Bench layout
+const room = () => ROOM; // What the details cover at the right edge of the picture
 
-// A model that is not made yet takes a moment. The words come first, and the picture follows. A flat drawing of the same thing stays until then.
+// A model that is not made yet takes a moment. The words come first, and the picture follows.
 let drawnFlat = null, due = null, next = 0;
+function empty() { // The person chose 3D, so a flat drawing must not come first and then go away again
+  view.classList.remove('d3'); view.classList.add('soon'); M3?.rest(); // The model before this one draws no more
+  $('#flat').innerHTML = $('#over').innerHTML = ''; drawnFlat = null;
+}
 function soon(it, key, show) { // true: not now
   if (M3.has(key) || due == key) { due = null; return false; }
-  view.classList.remove('d3'); view.classList.add('soon');
-  if (drawnFlat != it) $('#flat').innerHTML = drawnFlat = '';
-  $('#over').innerHTML = ''; $('#refocus').hidden = true;
+  empty();
   if (!isFlat()) $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode == '3d')); // The buttons look as they will in a moment
   $('#reset').setAttribute('aria-disabled', !ST.sel);
   cancelAnimationFrame(next); // Two frames later, the browser has shown the words
@@ -40,29 +43,28 @@ function showPart(p, fresh) {
   const mode = modeOf(p), l = modesOf(p), d2 = mode == 'flat';
   $$('#mode button').forEach(b => { b.hidden = !l.includes(b.dataset.mode); b.setAttribute('aria-pressed', b.dataset.mode == mode); });
   $('#mode').hidden = l.length < 2;
-  $('#refocus').hidden = true;
   $('#tool').hidden = !mode;
   $('#blank').hidden = !!mode;
   const img = $('#photo');
   img.hidden = mode != 'photo';
-  if (mode == 'photo' && img.getAttribute('src') != '/photos/' + p.photo) img.src = '/photos/' + p.photo;
+  if (mode == 'photo' && img.getAttribute('src') != '/photos/' + p.photo) { img.removeAttribute('src'); img.src = '/photos/' + p.photo; } // First nothing, or the browser shows the last photo until the new one is here
   $('#flat').hidden = mode == 'photo' || !mode;
-  $('#sides').hidden = !d2 || !M3;
-  if (d2 && M3) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');
-  $('#undrawn').hidden = !(d2 && M3 && p.undrawn == VIEW.face);
+  $('#sides').hidden = !d2 || MODELS == 'none';
+  if (d2) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" data-bold="${cap0(s)}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');
+  $('#undrawn').hidden = !(d2 && p.undrawn == VIEW.face);
   $('#turn').hidden = mode != '3d' || !p.two || !M3;
   view.classList.toggle('ph', mode == 'photo'); view.classList.toggle('fr', p == FINDER);
 
+  if (MODELS == 'coming' && (mode == '3d' || d2 && VIEW.face != 'top')) return empty();
   const W = view.clientWidth, H = view.clientHeight;
   let d3 = false;
   if (W && H && M3 && (mode == '3d' || d2 && VIEW.face != 'top')) {
     if (soon(p, p.look, () => showPart(p, fresh || !VIEW.moved))) return;
     const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : p.look == 'lcd' ? [thin ? 66 : 90, 20, thin ? 66 : 90, 20] : PINS[p.look]?.some(q => q.side == 't') ? [30, 60, 74, 60] : n && PINS[p.look][0].side == 'r' ? [16, 14, 136, 34] : n && PINS[p.look][0].side == 'l' ? [84, 14, PINS[p.look].some(q => q.side == 'r') ? 120 : 74, 34] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
     if (d2 && VIEW.face == 'bottom') [pad[0], pad[2]] = [Math.max(16, pad[2] - 58), Math.max(74, pad[0] + 58)]; // Seen from below, left and right change places. The buttons stay at the right
-    if (bench()) { const more = benchAir(W - room(), H, n); pad[2] = Math.max(8, pad[2] - 58) + room(); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); if (roles() && n > 8) { pad[0] += 60; pad[2] += 60; } }
+    const more = air(W - room(), H, n); pad[2] = Math.max(8, pad[2] - 58) + room(); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); if (roles() && n > 8) { pad[0] += 60; pad[2] += 60; }
     d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad, data: p.data });
     if (!d3) M3 = null;
-    else if (fresh) M3.cur.moved = 0;
   }
   view.classList.toggle('d3', d3);
   const what = { '3d': d3 ? '3D model. Arrow keys turn it.' : 'Drawing.', flat: `Flat drawing, ${VIEW.face}.`, photo: 'Photo.', '': 'No picture yet.' }[mode];
@@ -75,10 +77,10 @@ const legsUnder = look => { const l = PINS[look] || []; return l[0]?.side == 'b'
 // ---- The flat drawing with its pin names. When space is short, only the chosen pin has a name.
 function figure(p) {
   drawnFlat = p;
-  const all0 = view.clientWidth, cover = bench() ? room() : 0, W = all0 - cover, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
+  const all0 = view.clientWidth, cover = room(), W = all0 - cover, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
   const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
-  const x0 = (W - (bench() ? 0 : !beside ? 44 : W < 500 ? 28 : 0) - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
+  const x0 = (W - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
   const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), own = p == FINDER && stripeNames(pins.map(q => x0 + q.x * s)), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
   const one = (q, i) => {
     if (q.under) return [false, '']; // On the other side
@@ -90,8 +92,8 @@ function figure(p) {
     } else {
       const left = q.side == 'l', e = left ? x0 - 14 : x0 + w * s + 14, few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
       if (near) { // Close together: the names spread out, and their lines bend
-        const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 2 - (room() - cover) - tw, e + 22);
-        line = `M${x} ${y}H${e}L${k} ${t}`; box = [left ? k - tw : k, t - 14, tw, 28]; text = [k + (left ? -7 : 7), t + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, t - 17, W / 2, 34];
+        const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 2 - tw, e + 22);
+        const k1 = left ? Math.max(k, LEFT0 + tw) : k; line = `M${x} ${y}H${e}L${k1} ${t}`; box = [left ? k1 - tw : k1, t - 14, tw, 28]; text = [k1 + (left ? -7 : 7), t + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, t - 17, W / 2, 34];
       } else {
       line = `M${x} ${y}H${e}`; box = all ? [left ? e - tw : e, y - Math.min(13, pitch / 2 - 1), tw, Math.min(26, pitch - 2)] : [left ? e - tw : e, y - 13, tw, 26];
       text = [left ? e - 7 : e + 7, y + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, y - pitch / 2, W / 2, pitch]; }
@@ -104,7 +106,8 @@ function figure(p) {
 
 // ---- Names on the 3D model. px turns a 3D point into pixels.
 const chipW = t => t.length * 8.4 + 14;
-const roles = () => bench() && view.clientWidth - room() > 900; // On a large picture, each pin also says what it does
+const LEFT0 = 4; // Where a name can start at the left
+const roles = () => view.clientWidth - room() > 900; // On a large picture, each pin also says what it does
 const roleBy = (p, left, box) => roles() && p.role ? `<text class="ro" x="${n2(left ? box[0] - 8 : box[0] + box[2] + 8)}" y="${n2(box[1] + box[3] / 2 + 5)}" text-anchor="${left ? 'end' : 'start'}">${esc(p.role)}</text>` : '';
 function named(i, name, on, from, to, box, anchor) {
   HOT.push({ i, x: box[0], y: box[1] - 2, w: box[2], h: box[3] + 4 });
@@ -126,13 +129,13 @@ function underEach(q, names, chosen, end) { // The names of the stripes, on one 
 function eachSide(q, names, chosen, px) { // One pin at each end: the name stands outside the model, on the side of its pin
   const W = view.clientWidth, H = view.clientHeight, [a, , b] = around(px), first = q[0][0] <= q[1][0] ? 0 : 1;
   if (Math.abs(q[0][0] - q[1][0]) < 50) return rowBelow(q, names, chosen);
-  return q.map((p, i) => { const w = Math.max(34, chipW(names[i])), left = i == first, x = left ? Math.max(4, a - 18 - w) : Math.min(W - 4 - room() - w, b + 18), y = clamp(p[1] - 15, 4, H - 34); return named(i, names[i], i == chosen, p, [left ? x + w : x, y + 15], [x, y, w, 30]); }).join('');
+  return q.map((p, i) => { const w = Math.max(34, chipW(names[i])), left = i == first, y = clamp(p[1] - 15, 4, H - 34), x = left ? Math.max(LEFT0, a - 18 - w) : Math.min(W - 4 - room() - w, b + 18); return named(i, names[i], i == chosen, p, [left ? x + w : x, y + 15], [x, y, w, 30]); }).join('');
 }
 function columnBeside(q, names, chosen) { // One name next to each pin
-  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = 34, left = q.reduce((a, p) => a + p[0], 0) / n < (W - (bench() ? room() : 0)) / 2, mid = q.reduce((a, p) => a + p[1], 0) / n;
+  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = 34, left = q.reduce((a, p) => a + p[0], 0) / n < (W - room()) / 2, mid = q.reduce((a, p) => a + p[1], 0) / n;
   const y0 = Math.max(4, Math.min(H - g * n - 4, mid - g * (n - 1) / 2 - 15)), order = q.map((p, i) => i).sort((a, b) => q[a][1] - q[b][1]);
   return order.map((i, j) => {
-    const w = Math.max(46, chipW(names[i])), y = y0 + j * g, x = left ? Math.max(4, Math.min(...q.map(p => p[0])) - 26 - w) : Math.min(W - 4 - room() - w, Math.max(...q.map(p => p[0])) + 26);
+    const w = Math.max(46, chipW(names[i])), y = y0 + j * g, x = left ? Math.max(LEFT0, Math.min(...q.map(p => p[0])) - 26 - w) : Math.min(W - 4 - room() - w, Math.max(...q.map(p => p[0])) + 26);
     return named(i, names[i], i == chosen, q[i], [left ? x + w : x, y + 15], [x, y, w, 30]) + roleBy(PINS[shown.look][i], left, [x, y, w, 30]);
   }).join('');
 }
@@ -144,7 +147,7 @@ function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name 
     const on = i == chosen;
     if (p.under ? !on || !M3.under() : !on && !all) return ''; // A pin on the back has its name only there, and only when it is chosen, because names are printed around it
     const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30, e = [q[i][0] + dx / l * far, q[i][1] + dy / l * far], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
-    const box = [clamp(dx < 0 ? e[0] - w : e[0], 2, W - w - 4 - room()), e[1] - h / 2, w, h];
+    const box = [clamp(dx < 0 ? e[0] - w : e[0], LEFT0, W - w - 4 - room()), e[1] - h / 2, w, h];
     return [on, named(i, p.name, on, q[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];
   }).filter(Boolean).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
 }
@@ -188,8 +191,8 @@ function settleFlat() { // The flat drawing or the photo never leaves the view
   $('#over').innerHTML = '';
   tools();
 }
-const atStart = () => planNow() ? sceneClean() : (is3() ? !M3.cur.moved : !VIEW.moved) && (!isFlat() || VIEW.face == (shown.face || 'top')) && !VIEW.turned;
-const tools = () => { $('#fold').setAttribute('aria-pressed', !SHUT); $('#reset').setAttribute('aria-disabled', atStart()); if (planNow()) sceneTools(); };
+const atStart = () => planNow() ? sceneAtHome() : (is3() ? !M3.cur.moved : !VIEW.moved) && (!isFlat() || VIEW.face == (shown.face || 'top')) && !VIEW.turned;
+const tools = () => { $('#fold').setAttribute('aria-pressed', !SHUT); $('#reset').setAttribute('aria-disabled', atStart()); };
 
 function resetView() {
   if (planNow()) return resetScene();
@@ -198,7 +201,7 @@ function resetView() {
   showPart(shown);
   if (is3()) M3.reset(true);
 }
-function zoomBy(f, x = (view.clientWidth - (bench() ? room() : 0)) / 2, y = view.clientHeight / 2) {
+function zoomBy(f, x = (view.clientWidth - room()) / 2, y = view.clientHeight / 2) {
   if (is3()) return M3.zoom(f, x, y);
   if (!planNow() && !modeOf(shown)) return;
   const k = clamp(VIEW.k / f, 1, 8), r = k / VIEW.k;
@@ -218,10 +221,9 @@ function setSide(s) {
 function turnOver() { if (planNow()) return turnScene(); M3.over2(); VIEW.turned = M3.under(); tools(); }
 
 { // One finger or a left drag turns. Two fingers or a right drag move the picture. A pinch or the wheel changes the size.
-  const down = new Map(), xy = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, onTool = e => e.target.closest('#tool,#refocus');
+  const down = new Map(), xy = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   let far = false, right = false, many = false;
   view.addEventListener('pointerdown', e => {
-    if (onTool(e)) return;
     if (!down.size) far = many = false;
     down.set(e.pointerId, xy(e)); right = e.button == 2 || e.shiftKey; many ||= down.size > 1;
   });
@@ -240,8 +242,8 @@ function turnOver() { if (planNow()) return turnScene(); M3.over2(); VIEW.turned
   const up = e => { if (down.delete(e.pointerId) && e.type == 'pointerup' && !far && !many && !down.size && is3() && e.button == 0) tap(...xy(e)); };
   view.addEventListener('pointerup', up);
   view.addEventListener('pointercancel', up);
-  view.addEventListener('click', e => { if (far && !onTool(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
-  view.addEventListener('contextmenu', e => { if (!onTool(e)) e.preventDefault(); });
+  view.addEventListener('click', e => { if (far) { e.stopPropagation(); e.preventDefault(); } }, true);
+  view.addEventListener('contextmenu', e => { e.preventDefault(); });
   view.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY, -60, 60) * .004), ...xy(e)); }, { passive: false });
   view.addEventListener('keydown', e => {
     if (e.target != view) return;

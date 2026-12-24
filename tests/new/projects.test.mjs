@@ -188,7 +188,7 @@ test('a draft is a whole project, and no other list knows it', async () => {
   assert.ok(d.js("PLAN['draft-1'].steps().length") > 5 && d.js("PLAN['draft-1'].wires().length") > 5);
   assert.deepEqual([d.js(has), d.js('P.r470.name'), d.js('P.r470.ghost')], [false, 'Resistor, 470 Ω', 1]); // Its new part has a name, and it is in no list
   assert.equal(d.js("usesOf('ledr').some(([p]) => p.draft)"), false);
-  assert.equal(d.js("alsoSay(DRAFTS['draft-1'])"), ' Keep also adds Resistor, 470 Ω to your parts and puts 5 × Resistor, 470 Ω on your shopping list.');
+  assert.equal(d.js("alsoSay(DRAFTS['draft-1'])"), ' Keep also adds Resistor, 470 Ω to your parts and puts 5 × Resistor, 470 Ω on your To Buy list.');
   // A new version of the draft
   s.draft[0].rev = 2; s.draft[0].show.goal = 'Another goal.'; s.version++;
   await d.news(); assert.equal(d.js("PLAN['draft-1'].goal"), 'Another goal.');

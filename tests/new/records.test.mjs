@@ -57,7 +57,7 @@ test('history says what each change did', () => {
   const say = d => js(`didSay(${JSON.stringify(d)})`);
   assert.equal(say({ do: 'count', was: 3, now: 5 }), '3 → 5 owned');
   assert.equal(say({ do: 'create', kind: 'part' }), 'Added to Pinbin');
-  assert.equal(say({ do: 'create', kind: 'buy' }), 'On the shopping list');
+  assert.equal(say({ do: 'create', kind: 'buy' }), 'On the To Buy list');
   assert.equal(say({ do: 'remove' }), 'Removed');
   assert.equal(say({ do: 'restore' }), 'Brought back');
   const set = (k, was, now) => say({ do: 'edit', set: { [k]: [was, now] } });

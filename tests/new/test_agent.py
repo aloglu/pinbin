@@ -104,7 +104,7 @@ def test_the_guides(web):
 
 def test_look_and_read(web):
     everything = good(web, "look")
-    for x in ("PARTS", "SHOPPING LIST", "PROJECTS", "ledr | Red LED, 5 mm | Lights and sound | 5 | Drawer 2", "ledy | Yellow LED, 5 mm | Lights and sound | Some | Drawer 2 | on the shopping list: ordered",
+    for x in ("PARTS", "TO BUY", "PROJECTS", "ledr | Red LED, 5 mm | Lights and sound | 5 | Drawer 2", "ledy | Yellow LED, 5 mm | Lights and sound | Some | Drawer 2 | on the To Buy list: ordered",
               "aht | Air sensor | Sensors | 0 | details not checked", "night | Night light | not started", "kadran |"):
         assert x in everything, x
     red = good(web, "look", find="red led")
@@ -264,7 +264,7 @@ def test_a_draft_waits_and_then_becomes_a_project(web):
     text, bad = change(web, R470, dim(), want, care, ref="draft-ref-1", draft=True)
     assert not bad, text
     id = f"draft-{before['version'] + 1}"
-    assert f"http://testserver/#project-{id}" in text and "# Dim light" in text and "State: Draft" in text and "With 470 Ω" in text
+    assert "http://testserver/drafts/dim-light\n" in text and "# Dim light" in text and "State: Draft" in text and "With 470 Ω" in text
     now1 = web.get("/api/workshop").json()
     assert {k: now1[k] for k in ("part", "buy", "project", "build")} == {k: before[k] for k in ("part", "buy", "project", "build")}  # Nothing else moved
     d = now1["draft"][0]

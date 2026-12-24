@@ -1,4 +1,4 @@
-// The records of the workshop, as the server has them. P holds the parts, BUY the shopping list, PROJECT the projects, DRAFTS the changes that wait for a yes, and BUILD what the person built or is building.
+// The records of the workshop, as the server has them. P holds the parts, BUY the list To Buy, PROJECT the projects, DRAFTS the changes that wait for a yes, and BUILD what the person built or is building.
 const AFTER = []; // Later files add what must follow after new records
 const BUY = {}, BUILD = {}, PROJECT = {}, DRAFTS = {}, INDEX = []; // INDEX: the words of each part, for the search
 let VERSION = -1;
@@ -22,7 +22,7 @@ function partOf(r) {
   return { ...SHAPES[look], ...r, look: SHAPES[look] ? look : '', what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) };
 }
 
-// ---- Counting. A row on the shopping list is 'buy', then 'ordered', then 'arrived'.
+// ---- Counting. A row of To Buy is 'buy', then 'ordered', then 'arrived'.
 const onList = () => Object.values(BUY).filter(b => b.state != 'arrived' && P[b.part]);
 const waiting = (id, state) => onList().filter(b => b.part == id && b.state == state);
 const sum = l => l.reduce((a, b) => a + b.want, 0);
@@ -69,7 +69,7 @@ const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building:
 
 function didSay(d) {
   if (d.do == 'count') return `${d.was} → ${d.now} owned`;
-  if (d.do != 'edit') return { create: { buy: 'On the shopping list', build: 'Started' }[d.kind] || 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
+  if (d.do != 'edit') return { create: { buy: 'On the To Buy list', build: 'Started' }[d.kind] || 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
   const short = v => typeof v == 'number' || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : v;
   return Object.entries(d.set).map(([k, [was, now]]) =>
     now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${was} → ${now}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${now}`).join(', ');

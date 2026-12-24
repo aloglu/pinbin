@@ -45,9 +45,9 @@ const drafts = () => Object.values(PLAN).filter(pr => pr.draft);
 function alsoSay(d) {
   const say = d.actions.filter(a => a.id != d.project).map(a => {
     const x = (d.parts || []).find(p => p.id == a.id), n = id => ((d.parts || []).find(p => p.id == id) || P[id])?.name || id;
-    if (a.kind == 'buy') return `puts ${a.data.want} × ${n(a.data.part)} on your shopping list`;
+    if (a.kind == 'buy') return `puts ${a.data.want} × ${n(a.data.part)} on your To Buy list`;
     if (a.do == 'create') return `adds ${x?.name || a.id} to your parts`;
-    return x ? `changes ${x.name} (${Object.keys(a.set).map(k => FIELD[k]).join(', ')})` : 'changes your shopping list';
+    return x ? `changes ${x.name} (${Object.keys(a.set).map(k => FIELD[k]).join(', ')})` : 'changes your To Buy list';
   });
   if (PROJECT[d.project]) say.unshift(`replaces what is in ${PROJECT[d.project].name} now`);
   return say.length ? ` Keep also ${and(say)}.` : '';
@@ -177,7 +177,7 @@ function wireSay(pr, w, why, open) {
   const take = w.bare || pr.draft ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>`;
   const colours = `<p class="cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</p>`;
   const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colourOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
-  return { take, text: `<p class="ends"><b>${bench() ? wireRing(pr, w.a) : ''}${esc(units(E[0][0]))}</b><svg viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3 12h17M14 6l6 6-6 6"/></svg><b>${bench() ? wireRing(pr, w.b) : ''}${esc(units(E[1][0]))}</b></p>${open && !w.bare ? colours : reason}` };
+  return { take, text: `<p class="ends"><b>${wireRing(pr, w.a)}${esc(units(E[0][0]))}</b><b>${wireRing(pr, w.b)}${esc(units(E[1][0]))}</b></p>${open && !w.bare ? colours : reason}` };
 }
 function recolour(pr, w, name) {
   want(pr.id, { wires: { [w.id]: COLOURS[name] == w.plan ? null : name } }, `Wire colour: ${w.t}`);
@@ -189,13 +189,13 @@ const PROJECT_TABS = pr => ['Steps', 'Wires', 'Parts', 'Checks', ...pr.program ?
 function readProject(pr, k, i) {
   const n = NOW[pr.id];
   if (k == 'step') {
-    const S = flatSteps(pr), s = S[i], d = isDone(pr.id, s), w = s.wire && wireNow(), title = `${i + 1}. ${esc(units(s.t)).replace('+ to −', '+\u00a0to\u00a0−')}`;
+    const S = flatSteps(pr), s = S[i], w = s.wire && wireNow(), title = `${i + 1}. ${esc(units(s.t)).replace('+ to −', '+\u00a0to\u00a0−')}`;
     const more = s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>` : /^look-size-/.test(s.go?.[0]) ? `<button class="b" data-go="${s.go[0].replace('look-size', 'find-resistor')}">See its stripes</button>` : '';
-    return { title, ...w ? wireSay(pr, w, s.why, ST.pal) : { text: `<p>${txt(s.b)}</p>${resultRows(s)}${refLine(s.src)}` }, does: more, mark: pr.draft ? button('decide', 'Decide') : `<button class="b ${s.copy || d ? '' : 'k'}" data-done="${i}">${d ? 'Not done' : 'Done'}</button>`, n: S.length, i };
+    return { title, ...w ? wireSay(pr, w, s.why, ST.pal) : { text: `<p>${txt(s.b)}</p>${resultRows(s)}${refLine(s.src)}` }, does: more };
   }
-  if (k == 'wire') { const W = pr.wires(), w = W[i]; return { title: esc(units(w.t)), ...wireSay(pr, w, w.why, ST.pal), n: W.length, i }; }
-  if (k == 'chk') { const C = pr.checks(), c = C[i]; return { title: `${lab(c[0])} ${esc(units(c[1]))}`, text: `<p>${txt(c[2])}</p>${refLine(c[4])}`, n: C.length, i }; }
-  if (k == 'help') { const H = pr.help(), h = H[i]; return { title: esc(units(h[0])), text: `<p>${txt(h[1])}</p>`, n: H.length, i }; }
+  if (k == 'wire') { const W = pr.wires(), w = W[i]; return { title: esc(units(w.t)), ...wireSay(pr, w, w.why, ST.pal) }; }
+  if (k == 'chk') { const C = pr.checks(), c = C[i]; return { title: `${lab(c[0])} ${esc(units(c[1]))}`, text: `<p>${txt(c[2])}</p>${refLine(c[4])}` }; }
+  if (k == 'help') { const H = pr.help(), h = H[i]; return { title: esc(units(h[0])), text: `<p>${txt(h[1])}</p>` }; }
   if (k == 'var') {
     const v = pr.variants.find(x => x.id == ST.v[pr.id]), x = leftOver(pr);
     return { title: esc(v.title), text: `<p>${txt(v.say)}</p>${x.length ? `<p>You already soldered these wires of the other variant. Remove them first: ${esc(x.join(', '))}.</p>` : ''}` };
@@ -203,7 +203,7 @@ function readProject(pr, k, i) {
   if (k == 'obj') {
     const p = P[recordOf(pr, i)], need = needsOf(pr).find(x => x[0] == p.id)?.[1], short = need && !p.count && p.own < need, listed = short && waiting(p.id, 'buy').length;
     const have = p.count ? `Your records say: ${p.count[0].toLowerCase() + p.count.slice(1)}.` : `You have ${p.own || 'none'}.`, coming = p.ord ? ` ${p.ord} ${p.ord == 1 ? 'is' : 'are'} on the way.` : '';
-    return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}. ${esc(have)}${coming}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: p.ghost ? '' : `${short && !p.ord && !listed ? button('want', 'Add to shopping list') : ''}<button class="b k" data-does="open">Open part</button>` };
+    return { title: esc(units(p.name)), text: `<p>${txt(p.what)}</p>${need ? `<p>This project needs ${need}. ${esc(have)}${coming}${holders(p.id, pr).map(([who1, m]) => ` ${cap0(who1)} has ${m}.`).join('')}</p>` : ''}`, does: p.ghost ? '' : `${short && !p.ord && !listed ? button('want', 'Put on the To Buy list') : ''}<button class="b k" data-does="open">Open part</button>` };
   }
   const late = takenSay(pr);
   if (pr.draft) return { text: `${pr.saved ? `<p>${txt(pr.saved)}</p>` : ''}<p>This is only a draft. Nothing is saved yet.${esc(alsoSay(pr.draft))}</p>${late ? `<p>${lab('check')} ${esc(late)}</p>` : ''}`, does: `${button('bin', 'Delete')}<button class="b" data-start>Show the steps</button>${button('accept', 'Keep', 1)}` };
@@ -228,7 +228,7 @@ function projectBody(pr, tab) {
   if (tab == 'Checks') return `<ul>${pr.checks().map((c, i) => row('chk', i, esc(units(c[1])), lab(c[0]))).join('')}${head('If something is wrong')}${pr.help().map((h, i) => row('help', i, esc(units(h[0])))).join('')}</ul>`;
   if (tab == 'Program') return `<div class="cp"><button class="b k" data-copy>Copy program</button></div><pre class="code" id="code" tabindex="0">${esc(pr.program).replace(/\/\/.*/g, '<i>$&</i>')}</pre>`;
   const busy = new Set(taken(pr).map(x => x.id));
-  return `<ul>${needsOf(pr).map(([k, n]) => row('obj', k, esc(units(P[k].name)), busy.has(k) ? '<b class="s check">In use</b>' : esc(haveSay(P[k], n)), pic(P[k]))).join('')}</ul>`;
+  return `<ul>${needsOf(pr).map(([k, n]) => row('obj', k, called(P[k]), busy.has(k) ? '<b class="s check">In use</b>' : esc(haveSay(P[k], n)), pic(P[k]))).join('')}</ul>`;
 }
 
 // ---- The list
@@ -245,7 +245,7 @@ function copied() {
 }
 async function copyProgram(pr) {
   try { await navigator.clipboard.writeText(pr.program); return copied(); } catch { /* The browser does not allow it. Select the text instead. */ }
-  ST.tab[key(cur)] = 'Program'; paint();
+  ST.tab[key(cur)] = 'Program'; ST.sel = null; paint();
   const r = document.createRange(); r.selectNodeContents($('#code'));
   getSelection().removeAllRanges(); getSelection().addRange(r);
   toast('The program is selected. Copy it now.');

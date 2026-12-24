@@ -6,54 +6,57 @@
     <meta name="color-scheme" content="light dark" />
     <title>Pinbin</title>
     <link rel="icon" href="/web/icon.svg" />
+    <link rel="preload" href="/web/font/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/web/engine/three.min.js" as="script" fetchpriority="low" />
     <link rel="stylesheet" href="/web/app.css" />
-    <link rel="stylesheet" href="/web/records.css" />
-    <link rel="stylesheet" href="/web/bench.css" />
     <script src="/web/prefs.js"></script>
   </head>
   <body>
     <div id="pg">
       <div id="app">
         <nav id="list" aria-label="Everything">
-          <label class="find"
-            ><b>Pinbin</b
-            ><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg
-            ><input id="find" type="search" placeholder="Name, place or word" aria-label="Find a part by its name, its place or a word" autocomplete="off" /><button
-              class="sq"
-              id="clr"
-              aria-label="Clear"
-              hidden
-            >
-              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button
-          ></label>
-          <div id="open" hidden></div>
-          <div id="bar"></div>
+          <div id="bar">
+            <div id="lists">
+              <a href="/parts" data-page="parts" data-bold="Parts">Parts</a><a href="/projects" data-page="projects" data-bold="Projects">Projects</a><a href="/to-buy" data-page="to-buy" data-bold="To Buy">To Buy</a>
+            </div>
+            <div id="open" hidden></div>
+            <button class="sq" id="seek" aria-label="Search" title="Search" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg>
+            </button>
+            <a class="sq gear" href="/settings" data-page="settings" aria-label="Settings" title="Settings"
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg
+            ></a>
+            <label class="find" hidden
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg
+              ><input id="find" type="search" placeholder="Name, place or word" aria-label="Find a part or a project by its name, its place or a word" autocomplete="off" /><span id="hits" role="status"></span
+              ><button class="sq" id="clr" aria-label="Close the search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button
+            ></label>
+          </div>
           <div class="sc" id="ls"><ul></ul></div>
         </nav>
         <main id="main">
-          <header class="hd" id="hd"></header>
-          <div id="stage">
-            <div id="view" tabindex="0" role="group">
-              <div id="flat"></div>
-              <img id="photo" alt="" hidden />
-              <p id="blank" hidden>There is no picture of this part yet.</p>
-              <svg id="over" aria-hidden="true"></svg>
-              <div id="tool">
-                <div id="mode">
-                  <button data-mode="3d">3D</button><button data-mode="flat">Flat</button><button data-mode="photo">Photo</button>
-                </div>
-                <button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
-                <button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
-                <button id="turn" aria-label="Turn it over">Turn</button>
-                <button id="reset" aria-label="Reset. Show everything again">Reset</button>
-                <button id="fold" aria-pressed="true">Details</button>
-              </div>
-              <button id="refocus" class="b" hidden></button>
-              <p id="undrawn" hidden>This side is not drawn in detail yet.</p>
+          <div id="tool">
+            <div id="mode">
+              <button data-mode="3d" data-bold="3D">3D</button><button data-mode="flat" data-bold="Flat">Flat</button><button data-mode="photo" data-bold="Photo">Photo</button>
             </div>
-            <div id="sides" role="group" aria-label="Side" hidden></div>
+            <div id="zoom">
+              <button class="sq" data-z=".77" aria-label="Closer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+              <button class="sq" data-z="1.3" aria-label="Farther"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+              <button id="reset" aria-label="Reset. Show everything again">Reset</button>
+            </div>
+            <button id="turn" aria-label="Turn it over">Turn</button>
+            <button id="fold" aria-pressed="true" data-bold="Details">Details</button>
           </div>
-          <section id="read" aria-live="polite"></section>
+          <div id="sides" role="group" aria-label="Side" hidden></div>
+          <div id="view" tabindex="0" role="group">
+            <div id="flat"></div>
+            <img id="photo" alt="" hidden />
+            <p id="blank" hidden>There is no picture of this part yet.</p>
+            <p id="wait">The 3D model comes in a moment.</p>
+            <svg id="over" aria-hidden="true"></svg>
+            <p id="undrawn" hidden>This side is not drawn in detail yet.</p>
+          </div>
         </main>
         <section id="rows" aria-label="Details"></section>
       </div>
@@ -91,7 +94,7 @@
     <script src="/web/projects.js"></script>
     <script src="/web/scene.js"></script>
     <script src="/web/viewer.js"></script>
-    <script src="/web/bench.js"></script>
+    <script src="/web/details.js"></script>
     <script src="/web/page.js"></script>
   </body>
 </html>

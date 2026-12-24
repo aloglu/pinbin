@@ -6,13 +6,16 @@ Every write is a change: one message, one unique reference, and one or more acti
 - An edit names the version that it was based on. If somebody else changed the same field since then, nothing is saved.
 - A count is the sum of its movements. So two people can add to it at the same time, and undo takes back only its own part.
 - Undo is a change too. It takes back what one change did, and keeps later work.
+- A record has a readable address, made from its name. No two records share one, and an old address still leads to its record.
 """
 
 import inspect
+import itertools
 import json
 import re
 import sqlite3
 import threading
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,6 +32,8 @@ CREATE TABLE IF NOT EXISTS versions (
 CREATE TABLE IF NOT EXISTS stock (
     id INTEGER PRIMARY KEY, part TEXT NOT NULL REFERENCES records(id), change INTEGER NOT NULL REFERENCES changes(id),
     delta INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS addresses (
+    kind TEXT NOT NULL, path TEXT NOT NULL, record TEXT NOT NULL REFERENCES records(id), PRIMARY KEY (kind, path));
 CREATE INDEX IF NOT EXISTS versions_change ON versions(change);
 CREATE INDEX IF NOT EXISTS stock_part ON stock(part);
 CREATE INDEX IF NOT EXISTS stock_change ON stock(change);
@@ -47,6 +52,16 @@ class Missing(Exception):
     """There is no such record or change."""
 
 
+SIGNS = str.maketrans({"Ω": "ohm", "μ": "u", "×": "x", "ı": "i", "+": " plus ", "&": " and ", "%": " percent ", "’": "", "'": ""})
+
+
+def readable(name):
+    """A name as it stands in an address: “Resistor, 4.7 kΩ” gives resistor-4.7-kohm, and “Text screen, 16 × 2” gives text-screen-16x2."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c)).translate(SIGNS).casefold()
+    plain = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "x", plain)
+    return re.sub(r"-{2,}", "-", re.sub(r"(?<!\d)\.|\.(?!\d)|[^a-z0-9.]", "-", plain)).strip("-")[:80].strip("-.")
+
+
 def _dump(v):
     return json.dumps(v, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -59,6 +74,7 @@ class Store:
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)
+        self._addresses()  # For records from the time before addresses had names
 
     def close(self):
         with self._lock:
@@ -74,6 +90,7 @@ class Store:
         """Everything that is in the workshop now, with the version that it belongs to."""
         with self._lock:
             owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
+            paths = self._addresses()
             out = {"version": self.version(), "part": [], "buy": [], "project": [], "draft": [], "build": []}
             for r in self._db.execute(
                 "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
@@ -82,8 +99,52 @@ class Store:
                 item = {**json.loads(r["data"]), "id": r["id"], "rev": r["rev"]}
                 if r["kind"] == "part":
                     item["owned"] = owned.get(r["id"], 0)
+                if r["id"] in paths:
+                    item["path"] = paths[r["id"]]
                 out[r["kind"]].append(item)
             return out
+
+    def _addresses(self):
+        """The address of each record that has a page. A new record or a new name gets one here.
+        An address stays with its record, also after the record got another name. Only the address of something that is gone is free again."""
+        rows = self._db.execute(
+            "SELECT r.id, r.kind, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
+            " WHERE NOT v.gone AND r.kind != 'build' ORDER BY r.rowid").fetchall()
+        live = {r["id"]: (r["kind"], json.loads(r["data"])) for r in rows}
+        live = {id: (k, d) for id, (k, d) in live.items() if d.get("state") != "arrived"}  # Such a row on the list is history
+        has = {(a["kind"], a["path"]): a["record"] for a in self._db.execute("SELECT * FROM addresses")}
+        out = {}
+        for id, (kind, data) in live.items():
+            name = data["show"]["name"] if kind == "draft" else live[data["part"]][1]["name"] if kind == "buy" else data["name"]
+            base, free = readable(name) or id, None
+            for n in itertools.count(1):
+                path = base if n == 1 else f"{base}-{n}"
+                if kind == "project" and path in SOLDERED:
+                    continue
+                owner = has.get((kind, path))
+                if owner == id:
+                    break
+                if free is None and owner not in live:
+                    free = path
+                if owner is None:
+                    path = free
+                    self._db.execute("INSERT OR REPLACE INTO addresses (kind, path, record) VALUES (?, ?, ?)", (kind, path, id))
+                    has[kind, path] = id
+                    break
+            out[id] = path
+        return out
+
+    def at(self, kind, path):
+        """What an address leads to now: (kind, path), or None. An old name, an id and a draft that the person kept lead to the right page too."""
+        with self._lock:
+            now, a = self._addresses(), self._db.execute("SELECT record FROM addresses WHERE kind = ? AND path = ?", (kind, path)).fetchone()
+            r = self._db.execute("SELECT r.id, r.kind, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE r.id = ?",
+                                 (a["record"] if a else path,)).fetchone()
+            if r is None or r["kind"] != kind:
+                return None
+            if r["id"] not in now:
+                r = {"id": json.loads(r["data"]).get("project"), "kind": "project"}
+            return (r["kind"], now[r["id"]]) if r["id"] in now else None
 
     def history(self, record=None, limit=50, before=None):
         """The newest changes first. Each one says what it did, field by field."""
@@ -216,6 +277,7 @@ class Store:
                              (ref, actor, message, now, body)).lastrowid
         for i, a in enumerate(actions, 1):
             self._act(n, a, i)
+        self._addresses()
         return n
 
     def _act(self, n, a, i):
@@ -243,6 +305,7 @@ class Store:
             raise Conflict(f"{id} exists already, or it was removed. An id is never used again.")
         data = check(kind, data)
         self._linked(kind, data)
+        self._twin(kind, id, data)
         if not old:
             self._db.execute("INSERT INTO records (id, kind, rev) VALUES (?, ?, 1)", (id, kind))
         self._save(n, id, old["rev"] + 1 if old else 1, data)
@@ -251,6 +314,16 @@ class Store:
         """Is this record gone, and only because of an undo? Then the same change can come again, such as Keep, undo and Keep."""
         return self._version(id, rev)["gone"] and not self._db.execute(
             "SELECT 1 FROM versions v JOIN changes c ON c.id = v.change WHERE v.record = ? AND v.gone AND c.undoes IS NULL", (id,)).fetchone()
+
+    def _twin(self, kind, id, data):
+        """Two parts can have the same name, such as two copies of one board with another chip. Then their models must tell them apart."""
+        def called(d):
+            return d["name"].casefold(), d.get("model", "").casefold()
+        if kind == "part":
+            for p in self.all()["part"]:
+                if p["id"] != id and called(p) == called(data):
+                    raise Invalid(f"{p['id']} has the same name and model. If the new one is the same in everything that matters, add it to the count of {p['id']}. "
+                                  "If not, say in model what is different, for example the chip")
 
     def _linked(self, kind, data):
         if kind == "buy" and self._head(data["part"])["kind"] != "part":
@@ -273,6 +346,8 @@ class Store:
             raise Conflict(f"Somebody changed this in the meantime: {', '.join(late)}")
         data = check(r["kind"], {**now, **new})
         self._linked(r["kind"], data)
+        if data.get("name") != now.get("name") or data.get("model") != now.get("model"):
+            self._twin(r["kind"], id, data)
         if data != now:
             self._save(n, id, r["rev"] + 1, data)
 
@@ -283,7 +358,7 @@ class Store:
         if r["kind"] == "part":
             uses = [x["id"] for x in self.all()["buy"] if x["part"] == id]
             if uses:
-                raise Conflict(f"It is on the shopping list. Remove {', '.join(uses)} first.")
+                raise Conflict(f"It is on the To Buy list. Remove {', '.join(uses)} first.")
             uses = [x["name"] for x in self.all()["project"] if any(o["part"] == id for o in x["with"].values())]
             if uses:
                 raise Conflict(f"{', '.join(uses)} uses it")

@@ -7,20 +7,21 @@ Each request is complete in itself, so the server keeps nothing between two requ
 import json
 import re
 import traceback
+from collections import Counter
 from pathlib import Path
 
 from app.ste_lint import lint_text
 
 from . import __version__
 from .engine import Trouble
-from .kinds import SOLDERED, STATES, TYPES, Invalid
+from .kinds import PLACES, SOLDERED, STATES, TYPES, Invalid
 from .store import Conflict, Missing
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 GUIDE = Path(__file__).parent / "guide"
 TOPICS = ("start", "words", "part", "project", "safety")
 
-INSTRUCTIONS = """Pinbin is the workshop of one person who is new to electronics: the parts that they own, a shopping list, and the projects that they build. The person decides. You keep the records and design the projects.
+INSTRUCTIONS = """Pinbin is the workshop of one person who is new to electronics: the parts that they own, a list of what to buy (the page calls it To Buy), and the projects that they build. The person decides. You keep the records and design the projects.
 1. Before your first change, read guide("start") and guide("safety"). Before you write a part or a project, also read guide("words") and the guide for it.
 2. The person builds real things from what you write. A mistake can break a part or start a fire. Take every fact from the maker's page or sheet, and name that source. Never write a pin, a voltage or a current from memory. If you cannot confirm something, say so in the record and to the person.
 3. A project is data: the parts, what connects to what, a program and a few words. Pinbin makes the layout, the steps, the pictures and the checks. Send a new project, or a change that they should judge, with "draft": true. Read the result as the person would, correct it, and give them the link. Keep a draft only when they say so.
@@ -38,7 +39,7 @@ TOOLS = [
     {"name": "guide", "title": "Read a guide", "description": "How to work with Pinbin. start: the records and how to change them. safety: rules for anything that the person builds. "
      "words: how to write for this person. part: a part record, and how to describe a new part so that a project can use it. project: a project record, with a complete example.",
      "inputSchema": {"type": "object", "properties": {"topic": {"type": "string", "enum": list(TOPICS)}}, "required": ["topic"], "additionalProperties": False}},
-    {"name": "look", "title": "Look around", "description": "A short list of what is in the workshop: parts with their counts, the shopping list, and the projects with their state. "
+    {"name": "look", "title": "Look around", "description": "A short list of what is in the workshop: parts with their counts, the To Buy list, and the projects with their state. "
      "Give words to find something, or a kind. Without both, you get everything.",
      "inputSchema": {"type": "object", "properties": {"find": {"type": "string", "description": "Words, for example: red led"}, "kind": {"type": "string", "enum": ["part", "buy", "project", "draft"]}}, "additionalProperties": False}},
     {"name": "read", "title": "Read records", "description": "Complete records by id, 1 to 10. For a project you also get what the person sees: checks, wires, pins, every step and which ones are done.",
@@ -100,7 +101,7 @@ class Agent:
         schema = next(t for t in TOOLS if t["name"] == name)["inputSchema"]
         try:
             _fits(args, schema)
-            text, bad = self.tools[name](**{("dry" if k == "try" else k): v for k, v in args.items()}, **({"site": site} if name == "change" else {})), False
+            text, bad = self.tools[name](**{("dry" if k == "try" else k): v for k, v in args.items()}, **({"site": site} if name in ("change", "read") else {})), False
         except (Invalid, Conflict, Missing, Trouble) as e:
             text, bad = str(e), True
         except Exception:  # A mistake in Pinbin. The agent must know that nothing was saved, and the log keeps the reason.
@@ -117,17 +118,18 @@ class Agent:
     def look(self, find="", kind=None):
         now, words = self.store.all(), [re.compile(rf"(?<!\w){re.escape(w)}", re.I) for w in find.split()]  # From the start of a word: red is not in ordered
         names = {p["id"]: p["name"] for p in now["part"]}
+        many = Counter(p["name"].casefold() for p in now["part"])  # The same name twice: the model tells them apart
         coming = {b["part"]: b["state"] for b in now["buy"]}
         rows = {
-            "part": [(f"{p['id']} | {p['name']} | {p['type']} | {p.get('count') or p['owned']}" + (f" | {p['place']}" if p.get("place") else "")
-                      + (" | details not checked" if p.get("unsure") else "") + (f" | on the shopping list: {coming[p['id']]}" if p["id"] in coming else ""),
+            "part": [(f"{p['id']} | {p['name']}{', ' + p['model'] if many[p['name'].casefold()] > 1 and p.get('model') else ''} | {p['type']} | {p.get('count') or p['owned']}" + (f" | {p['place']}" if p.get("place") else "")
+                      + (" | details not checked" if p.get("unsure") else "") + (f" | on the To Buy list: {coming[p['id']]}" if p["id"] in coming else ""),
                       f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"]],
             "buy": [(f"{b['id']} | {names.get(b['part'], b['part'])} ({b['part']}) | {b['want']} | {b['state']}" + (f" | {b['order']}" if b.get("order") else ""), "") for b in now["buy"]],
             "draft": [(f"{d['id']} | {d['show']['name']} | {d['project']} | {d['say']}", d["show"]["goal"]) for d in now["draft"]],
             "project": [(f"{p['id']} | {p['name']} | {_state(now, p['id'])} | {p['goal']}", p.get("about", "")) for p in now["project"]]
             + [(f"{i} | {i.capitalize()} | {_state(now, i)} | In Pinbin’s own files. You can read it, but not change it.", "") for i in SOLDERED],
         }
-        titles = {"part": "PARTS: id | name | kind | owned | place", "buy": "SHOPPING LIST: id | part | how many | state | order", "project": "PROJECTS: id | name | state | goal",
+        titles = {"part": "PARTS: id | name | kind | owned | place", "buy": "TO BUY: id | part | how many | state | order", "project": "PROJECTS: id | name | state | goal",
                   "draft": "DRAFTS: id | name | its project | why. They wait for the person"}
         out = [f"Workshop version {now['version']}."]
         for k in [kind] if kind else titles:
@@ -136,7 +138,7 @@ class Agent:
                 out += ["", titles[k], *(found or ["Nothing"])]
         return "\n".join(out) if len(out) > 1 else f"Nothing in the workshop has these words: {find}"
 
-    def read(self, ids):
+    def read(self, ids, site=""):
         now = self.store.all()
         have = {r["id"]: (k, r) for k in ("part", "buy", "project", "draft", "build") for r in now[k]}
         out = []
@@ -147,7 +149,9 @@ class Agent:
                 out.append(self._tell(now, id))
                 continue
             kind, r = have[id]
-            body = f"{kind} {id}\n" + _json({k: v for k, v in r.items() if k not in ("plan", "show", "parts")})
+            body = f"{kind} {id}\n" + _json({k: v for k, v in r.items() if k not in ("plan", "show", "parts", "path")})
+            if "path" in r:
+                body += f"\nIts page: {site}/{PLACES[kind]}/{r['path']}"
             if kind == "part":
                 uses = [f"{p['name']} ({p['id']})" for p in now["project"] if any(o["part"] == id for o in p["with"].values())]
                 body += f"\nUsed in: {', '.join(uses)}" if uses else ""
@@ -165,9 +169,10 @@ class Agent:
         if draft:
             self.before_change()
             done = self.work.draft(ref, "agent", message, actions)
-            id = done["id"]
-            return (f"Draft {id} waits for the person. Nothing else has changed. Give them this link: {site}/#project-{id}\n"
-                    f"They press Keep or Delete there, or they tell you what to change.\n\n{self._tell(self.store.all(), id)}{tail}")
+            id, now = done["id"], self.store.all()
+            path = next(d["path"] for d in now["draft"] if d["id"] == id)
+            return (f"Draft {id} waits for the person. Nothing else has changed. Give them this link: {site}/drafts/{path}\n"
+                    f"They press Keep or Delete there, or they tell you what to change.\n\n{self._tell(now, id)}{tail}")
         if dry:
             after, did, told = self.work.dry("agent", message, actions)
             out = ["Nothing is saved. This is what would happen.", *(_did(e) for e in did[:60])]

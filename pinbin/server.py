@@ -7,13 +7,13 @@ import re
 from pathlib import Path
 
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from .access import Access
 from .engine import Trouble
-from .kinds import SOLDERED, TYPES, Invalid
+from .kinds import PLACES, SOLDERED, TYPES, Invalid
 from .mcp import Agent
 from .store import Conflict, Missing, Store
 from .work import Work
@@ -90,10 +90,46 @@ def create_app(data=None, team=None, aud=None) -> FastAPI:
     def health():
         return {"version": store.version()}
 
-    @app.get("/")
-    def page():
+    def page(status=200):
         text = (WEB / "index.html").read_text().replace('"/web/', f'"/web/{edition()}/')
-        return Response(text, media_type="text/html", headers={"Cache-Control": "no-store"})
+        return Response(text, status, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+    # The page finds out itself what to show at its address. The server only knows the addresses that exist.
+    @app.get("/")
+    @app.get("/parts")
+    @app.get("/projects")
+    @app.get("/to-buy")
+    @app.get("/settings")
+    @app.get("/find-a-resistor")
+    @app.get("/find-a-resistor/{size}")
+    def a_list():
+        return page()
+
+    def one(kind, path):
+        place = PLACES[kind]
+        if kind == "project" and path in SOLDERED:
+            return page()
+        now = store.at(kind, path)
+        if now is None:
+            return page(404)  # The page says it, and shows the list
+        to = f"/{PLACES[now[0]]}/{now[1]}"
+        return page() if to == f"/{place}/{path}" else RedirectResponse(to, 302, {"Cache-Control": "no-store"})
+
+    @app.get("/parts/{path}")
+    def a_part(path: str):
+        return one("part", path)
+
+    @app.get("/projects/{path}")
+    def a_project(path: str):
+        return one("project", path)
+
+    @app.get("/drafts/{path}")
+    def a_draft(path: str):
+        return one("draft", path)
+
+    @app.get("/to-buy/{path}")
+    def a_row(path: str):
+        return one("buy", path)
 
     @app.get("/workshop.js")
     def first():  # The page starts with everything in it, so it never shows an empty list first
