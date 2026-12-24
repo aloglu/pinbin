@@ -4,7 +4,7 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the [audit of the code](docs/DESIGN.md#code-audit), the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. The [electrical checks for solder projects](docs/DESIGN.md#solder-electricity) are live too, and the owner approved them. [Links that share a project or a part](docs/DESIGN.md#sharing-idea) are live too, and the owner approved them. Until Cloudflare Access is off, they open only for people who can sign in. [Passkeys](docs/DESIGN.md#passkeys) and **Send list** on To Buy are live too (24 December 2026). The owner said yes to both on the local build, but has not tried a passkey on the live Pinbin or on their phone yet. Passkeys take the place of Cloudflare Access, but it stays on until they work on each device and for the agent. The owner switches it off. Next: read-only access to all of Pinbin for another person. The owner's other improvements come in between when they arrive.
+**Now (24 December 2026):** everything on `main` is live and pushed, with the owner's yes. That includes the [audit of the code](docs/DESIGN.md#code-audit), the backup file in Settings, Kadran as data, and [an app on the phone](docs/DESIGN.md#settings-and-bench). The owner has not tried these three yet, so do not call them approved. The [electrical checks for solder projects](docs/DESIGN.md#solder-electricity) are live too, and the owner approved them. [Links that share a project or a part](docs/DESIGN.md#sharing-idea) are live too, and the owner approved them. Until Cloudflare Access is off, they open only for people who can sign in. [Passkeys](docs/DESIGN.md#passkeys) and **Send list** on To Buy are live too (24 December 2026). The owner said yes to both on the local build, and made a passkey on the live Pinbin and signed in with it. Not confirmed yet: the app on the home screen of their phone, and the key for their agent. Passkeys take the place of Cloudflare Access, but it stays on until they work on each device and for the agent. The owner switches it off. Next: read-only access to all of Pinbin for another person. The owner's other improvements come in between when they arrive.
 
 **State**
 
@@ -28,7 +28,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 - Test phones at 390 × 664 too, the size inside Safari.
 - Anything that takes work away asks first.
 
-**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), such as read-only access to all of Pinbin. Talk about them before you build. The owner takes care of backups. Do not remind them.
+**Later:** [the owner’s ideas](docs/DESIGN.md#ideas-of-the-owner-not-yet-specified), such as read-only access to all of Pinbin, and a more inspired page for the sign-in (not urgent). Talk about them before you build. The owner takes care of backups. Do not remind them.
 
 **History:** commit `81bbe6f` holds the longer version of this section. Commit `30a8600` holds the plan before the handover. The [decision log](docs/DESIGN.md#decision-log) says how to reverse each change.
 

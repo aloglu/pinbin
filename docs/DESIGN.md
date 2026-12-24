@@ -415,6 +415,7 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
 ### Ideas of the owner, not yet specified
 
 - Read-only access to all of Pinbin for another person.
+- A more inspired design for the page for the sign-in and the first passkey ([sign-in.html](../pinbin/static/sign-in.html)). The owner asked for it on 24 December 2026, after they used the page. It works, and it is not urgent. Show a picture first.
 - More ideas about design.
 
 <a id="sharing-idea"></a>
