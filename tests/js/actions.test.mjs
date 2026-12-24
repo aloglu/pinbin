@@ -5,10 +5,10 @@ import { load } from './load.mjs';
 
 const led = { id: 'led', rev: 1, name: 'LED', type: 'x', owned: 2 }, row = { id: 'b1', rev: 1, part: 'led', want: 1, state: 'buy' };
 const all = (version, more = {}) => ({ version, part: [led], buy: [row], project: [], build: [], ...more });
-async function page(answer, more) { // answer: a function that gets the address and the body, and gives a status with a body
+async function page(answer, more, globals = {}) { // answer: a function that gets the address and the body, and gives a status with a body
   const sent = [], painted = [];
   const js = await load(all(1, more), {
-    setTimeout: () => 0, clearTimeout() {}, painted,
+    setTimeout: () => 0, clearTimeout() {}, painted, ...globals,
     fetch: async (url, o) => { const body = o?.body && JSON.parse(o.body); sent.push(body || url); const [status, data] = await answer(url, body); return { ok: status == 200, status, json: async () => data }; },
   }, { 'static/js/page.js': 'export const paint = () => { painted.push(1); };' });
   return { js, sent, painted };
@@ -76,4 +76,33 @@ test('typed text gives way when the server has it', async () => {
   const p = await page(() => [204]), note = text => p.js(`take(${JSON.stringify(all(p.js('VERSION') + 1, { part: [{ ...led, note: text }] }))}); ST.cur = ['part', 'led']; field('note', 'Note', '', 1)`);
   p.js(`DRAFT['part-led.note'] = 'Mine'`); assert.match(note('Old'), /Not saved yet.*>Mine</); assert.doesNotMatch(note('Mine'), /Not saved yet/);
   assert.match(note('From the phone'), />From the phone</);
+});
+
+// A small workshop that answers as the server does: an edit with an old rev is refused if the same field changed since
+const notes = () => {
+  let part = { ...led, note: 'Old' }, version = 1; const changed = { 1: 1 }, now = () => all(version, { part: [part] });
+  const edit = note => { part = { ...part, note, rev: part.rev + 1 }; version++; changed.note = part.rev; };
+  return { now, edit, answer: (url, body) => { const a = body.actions[0]; if (a.rev < (changed.note || 0)) return [409, { detail: 'x' }]; edit(a.set.note); return [200, { change: version, workshop: now() }]; } };
+};
+const says = async p => { await wait(p); await new Promise(setImmediate); return p.js('P.led.note'); };
+const notePage = async server => {
+  const button = {}, box = { innerHTML: '', querySelector: () => button }, p = await page((url, body) => /workshop/.test(url) ? [200, server.now()] : server.answer(url, body), { part: [{ ...led, note: 'Old' }] },
+    { document: { addEventListener() {}, querySelectorAll: () => [], querySelector: q => q == '#toast' ? box : null } });
+  p.js(`ST.cur = ['part', 'led']`); return { ...p, box, button };
+};
+const leaveField = (p, value) => p.js(`saveField({ dataset: { f: 'note' }, value: ${JSON.stringify(value)} })`);
+
+test('a change from another device that comes while the person types is not lost', async () => {
+  const s = notes(), p = await notePage(s);
+  p.js(`typing('note', 'Mi')`); s.edit('From the tablet'); p.js(`take(${JSON.stringify(s.now())})`); p.js(`typing('note', 'Mine')`);
+  leaveField(p, 'Mine'); assert.equal(await says(p), 'From the tablet'); assert.equal(p.js(`DRAFT['part-led.note']`), 'Mine', 'the typed text is still there');
+  assert.match(p.box.innerHTML, /changed on another device: “From the tablet”.*Save mine/); p.button.onclick(); assert.equal(await says(p), 'Mine'); assert.equal(p.js(`DRAFT['part-led.note']`), undefined);
+  // Two saves of one person never look like two devices
+  p.js(`typing('note', 'A')`); leaveField(p, 'A'); p.js(`typing('note', 'AB')`); leaveField(p, 'AB'); assert.equal(await says(p), 'AB');
+});
+
+test('typing and then going back to the old text changes nothing', async () => {
+  const s = notes(), p = await notePage(s);
+  p.js(`typing('note', 'Old!')`); s.edit('From the tablet'); p.js(`take(${JSON.stringify(s.now())})`); leaveField(p, 'Old');
+  assert.equal(await says(p), 'From the tablet'); assert.equal(p.sent.length, 0); assert.equal(p.js(`DRAFT['part-led.note']`), undefined);
 });

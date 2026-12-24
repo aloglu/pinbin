@@ -1,5 +1,5 @@
 // The start of the page. It listens to the person and to the server, and then draws the page for the first time.
-import { DRAFT, ST } from './state.js';
+import { ST } from './state.js';
 import { onList, orderOf, take } from './records.js';
 import { $, $$, grow, small, toast } from './dom.js';
 import { M3, boot3, stopModels } from './engine/models/index.js';
@@ -11,9 +11,9 @@ import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup } from './backup.js';
 import { setTo } from './settings.js';
-import { draftKey, nameIt, tapWord } from './details.js';
+import { nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
-import { DOES, arrive, count, goInside, inProject, news, pick, saveCount, saveField } from './actions.js';
+import { DOES, arrive, count, goInside, inProject, news, pick, saveCount, saveField, typing } from './actions.js';
 import { paint } from './page.js';
 
 document.addEventListener('keydown', e => { if ((e.key == 'Enter' || e.key == ' ') && e.target.matches?.('g[role=button]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
@@ -77,7 +77,7 @@ $('#rows').addEventListener('input', e => {
   if (e.target.dataset.size !== undefined) { const t = e.target.value, ohm = ohmsOf(t); if (ohm) findSize(ohm); return found(t); }
   const f = e.target.dataset.f; if (!f) return;
   if (/owned|want/.test(f)) { const n = e.target.value.replace(/\D/g, ''); if (n != e.target.value) e.target.value = n; if (n !== '') { count(f, () => +n); clearTimeout(ST.pend.timer); } return; }
-  DRAFT[draftKey(f)] = e.target.value;
+  typing(f, e.target.value);
   if (e.target.tagName == 'TEXTAREA') grow(e.target);
 });
 // The size is finished when the person presses Enter or leaves the field. The page replaces the field at each letter, so “change” does not tell this.

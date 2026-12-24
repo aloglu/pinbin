@@ -1,5 +1,5 @@
 // What a person can do on the page: count, write in a field, press a button, open a row.
-import { DRAFT, HIST, SENT, ST } from './state.js';
+import { DRAFT, FROM, HIST, SENT, ST } from './state.js';
 import { P, PLAN } from './engine/core.js';
 import { BUY, FIELD } from './records.js';
 import { small, sure, toast } from './dom.js';
@@ -35,19 +35,28 @@ export function saveCount() {
 }
 
 const SAID = { place: 'Moved', note: 'Changed the note', order: 'Changed the order', price: 'Changed the price' };
+const asIs = (r, f) => ({ was: r[f] || '', rev: r.rev });
+export function typing(f, text) {
+  const k = draftKey(f); if (DRAFT[k] === undefined) FROM[k] = asIs(itemOf(ST.cur), f);
+  DRAFT[k] = text;
+}
 export function saveField(e) {
-  const [kind, id] = ST.cur, f = e.dataset.f, k = draftKey(f), val = e.value.trim(), rec = () => (kind == 'part' ? P : BUY)[id], base = rec()[f] || '', rev = rec().rev;
-  if (val == base) { delete DRAFT[k]; return; }
+  const [kind, id] = ST.cur, f = e.dataset.f, k = draftKey(f), val = e.value.trim(), rec = () => (kind == 'part' ? P : BUY)[id];
+  if (val == (rec()[f] || '')) { delete DRAFT[k]; return; }
+  if (DRAFT[k] === undefined) FROM[k] = asIs(rec(), f);
+  if (val == FROM[k].was) { delete DRAFT[k]; return paint(); } // The person changed nothing, but another device did
   DRAFT[k] = val;
-  const save = (from, at) => change(SAID[f], () => {
+  const save = () => change(SAID[f], () => {
     const r = rec(), now = r?.[f] || '';
-    return !r || now == val ? null : [{ do: 'edit', id, rev: now == from ? r.rev : at, set: { [f]: val } }];
+    return !r || now == val ? null : [{ do: 'edit', id, rev: now == FROM[k].was ? r.rev : FROM[k].rev, set: { [f]: val } }];
   }, f == 'place' ? (val ? `Place: ${val}.` : 'Place cleared.') : `${FIELD[f]} saved.`).then(status => {
+    const r = rec();
+    if (r && (status == 200 || status == 409)) FROM[k] = asIs(r, f); // The person has now seen this text, or wrote it
     if (status == 200) { if (DRAFT[k] == val) delete DRAFT[k]; }
-    else if (status == 409) { const r = rec(); if (r) toast(`${FIELD[f]} was changed on another device: “${(r[f] || 'empty').slice(0, 80)}”. Your text is not saved.`, () => save(r[f] || '', r.rev), 'Save mine'); }
+    else if (status == 409 && r) toast(`${FIELD[f]} was changed on another device: “${(r[f] || 'empty').slice(0, 80)}”. Your text is not saved.`, save, 'Save mine');
     paint();
   });
-  save(base, rev);
+  save();
 }
 
 export const DOES = {
