@@ -319,7 +319,7 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 
 ### Settings and Bench
 
-Bench is the default layout since 24 December 2026 (live as image `pinbin:ways`; `compose.bench.yaml` goes back). The owner asked for it after a first try. Columns, the first design, stays as an option in Settings.
+Bench is the default layout since 24 December 2026 (live as image `pinbin:once`, commit `f721815`; `compose.ways.yaml` goes back to the version without the fix for a double yes, `compose.bench.yaml` to the old navigation). The owner asked for it after a first try. Columns, the first design, stays as an option in Settings.
 
 - **Settings** is the fourth list, next to Parts, Projects and Shopping. It has Layout and Colours (same as the device, light, dark). The choices are for one device only and stay in its browser (`pinbin/web/prefs.js`). A choice of Columns from before this change does not count, because Columns was then only the default.
 - **A large screen:** the list on the left never goes away and never changes by itself. The details stand in a window over the picture. The picture stands in the middle of the free space beside it. The button Details, above the window, puts it away. The next choice brings it back.
