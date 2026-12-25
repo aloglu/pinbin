@@ -443,7 +443,13 @@ The owner said on 23 December 2026 that Pinbin performs well on the phone, but h
      - The data is there already. Each change to a record has its number, time, author, message and the fields before and after (`changes` in `store.py`), and `/api/history` gives them without a record too. So the log also shows the changes from before. Only the page is missing.
      - A line **History** in Settings, in the group Records. Rows like the tab History of a part (`pastRows`), under the name of each day, with the name of the record. An open row has **Undo** and leads to the record.
      - One change can touch many parts (the drawers of an organizer), so it is one row with a number, and opens to its parts. Finished steps of a project are changes too. They belong together in one row, or they fill the log.
-     - Not recorded today, so not in the log without more work: sign-ins, passkeys, agents that connect, and links that start or stop. Open question: do these belong there?
+     - **The owner’s decision (25 December 2026): everything that changes in Pinbin belongs there,** also sign-ins, shared links and stopped links. The agent had advised only the workshop.
+     - Not recorded today, so these start empty on the day when History goes live: a sign-in and a sign-out, a refused sign-in, a passkey (added, new name, removed), a code from the server, an agent (allowed, refused, removed, or ended by itself), a link (started, stopped), and a backup file (saved, restored). Pinbin knows only the start date of the links, passkeys and agents that still exist, so these can get a row.
+     - These events belong in `data/access.db`, beside the passkeys: not in the records, not in the backup file, and no agent can read them with `history`. They have no Undo. Never save a key, a code or the address of a link in them.
+     - A restore puts the history of the file in place of the present one, so the changes to the records since that backup leave the log. The row about the restore must say this. The events in `access.db` stay.
+     - Anybody can try to sign in, so refused tries of one day are one row with a number, and strangers cannot fill the log.
+     - Pinbin saves only “an agent” for a change today. The log should also say which one, such as Claude or Codex. This works for new changes only.
+     - Not in the log: the colors in Settings. They stay in the browser of one device, and the server never hears of them. Opening a page is not a change either.
 - A more inspired design for the page for the sign-in and the first passkey ([sign-in.html](../pinbin/static/sign-in.html)). The owner asked for it on 24 December 2026, after they used the page. It works, and it is not urgent. Show a picture first.
 - More ideas about design.
 
