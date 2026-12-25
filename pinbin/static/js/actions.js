@@ -8,7 +8,7 @@ import { NOW, flatSteps, isArchived, isDone, recordOf, saveWaiting, setDone, tak
 import { goBack, goTo, itemOf, keepAt, key, look0, onPage, partNow, route, swap } from './router.js';
 import { planNow, tapScene, wireNow } from './project-view.js';
 import { clamp } from './part-view.js';
-import { copyProgram, recolour } from './project-details.js';
+import { copyProgram, recolor } from './project-details.js';
 import { draftKey, rowOpen, tabsOf } from './details.js';
 import { placeFor } from './places.js';
 import { paint } from './page.js';
@@ -97,9 +97,9 @@ export function closed(l, page) { // The open page is gone: back to its list, or
 
 const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk: 'Checks', help: 'Checks' };
 export function pick(k, i) {
-  if (rowOpen() && ST.sel[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
+  if ((rowOpen() || k == 'drawer') && ST.sel?.[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
   if (onPage()) ST.leaving ||= look0();
-  ST.shut = false; ST.term = null; ST.pal = false; ST.write = ''; ST.sel = [k, k == 'obj' || k == 'edit' || k == 'spot' ? i : +i];
+  ST.shut = false; ST.term = null; ST.pal = false; ST.write = ''; ST.move = null; ST.sel = [k, k == 'obj' || k == 'edit' ? i : +i];
   if (k == 'pin' && ST.cur[0] != 'find') ST.tab[key(ST.cur)] = tabsOf(partNow()).find(t => /^(Pins|Legs)$/.test(t)); // Also after a press on the picture
   if (TAB_OF[k]) ST.tab[key(ST.cur)] = TAB_OF[k];
   if (k == 'step') ST.at[ST.cur[1]] = +i;
@@ -118,7 +118,7 @@ export function inProject(pr, b, d) { // The presses that only a project has
   } else if (d.copy !== undefined) copyProgram(pr);
   else if (d.checks !== undefined) pick('chk', 0);
   else if (d.pal !== undefined) { ST.pal = !ST.pal; paint(); }
-  else if (d.c) { ST.pal = false; recolour(pr, wireNow(), d.c); paint(); }
+  else if (d.c) { ST.pal = false; recolor(pr, wireNow(), d.c); paint(); }
   else if (d.v) { if (ST.v[pr.id] != d.v) want(pr.id, { variant: d.v }, `Variant: ${pr.variants.find(v => v.id == d.v).name}`); pick('var', 0); }
   else if (d.w) tapScene('wire', d.w);
   else if (d.k == 'obj' && b.closest('#flat')) tapScene('obj', d.i);

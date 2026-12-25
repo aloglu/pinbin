@@ -12,7 +12,7 @@ import { LEFT0, SIDES, VIEW, clamp, empty, is3, isFlat, room, settleFlat, soon, 
 import { air } from './details.js';
 import { pick } from './actions.js';
 
-const LIFT = 14, LEAST = 50; // Millimetres: how high a part hangs above its holes, and how much height stays in view
+const LIFT = 14, LEAST = 50; // Millimeters: how high a part hangs above its holes, and how much height stays in view
 const BIG = ['uno', 'bread', 'lcd', 'lcdon', 'pb', 'usb']; // Too big to come close to
 let aimed = '', chosen0 = ''; // What the view was made for, and what was chosen then
 

@@ -1,5 +1,5 @@
 // Projects. A plan is data from the server, and the engine turns it into steps, wires, checks and pictures.
-// What the person did is a build: a record with the done steps, the colours of the wires, the variant and a state.
+// What the person did is a build: a record with the done steps, the colors of the wires, the variant and a state.
 import { ST } from './state.js';
 import { DESK, P, PLAN, needsOf, slug } from './engine/core.js';
 import { AFTER, BUILD, DRAFTS, PROJECT, VERSION, partOf, take } from './records.js';
@@ -9,7 +9,7 @@ import { isBoard } from './engine/solder-fit.js';
 import { makeSolder } from './engine/solder-project.js';
 import { change, hooks, newRef, post, queue, refresh, signIn } from './changes.js';
 
-// The steps, wires and checks of a project stay the same until a record, a colour, the variant or the side changes. The picture asks for them many times in a second.
+// The steps, wires and checks of a project stay the same until a record, a color, the variant or the side changes. The picture asks for them many times in a second.
 const TOLD = new WeakMap();
 function told(pr, k, f) {
   const sig = JSON.stringify([VERSION, ST.v[pr.id], ST.wire[pr.id], ST.side]);
@@ -104,7 +104,7 @@ AFTER.push(remake, remakeDrafts);
 // ---- Saving. A mark shows at once. It stays on this device until the server has it.
 const keepWant = () => { try { localStorage.setItem('pinbin-want', JSON.stringify(WANT)); } catch { /* A private window: the marks still go to the server */ } };
 
-export function want(id, patch, say) { // patch: { done: { step: true or false }, wires: { wire: colour or null }, variant }
+export function want(id, patch, say) { // patch: { done: { step: true or false }, wires: { wire: color or null }, variant }
   const w = WANT[id] ||= {};
   for (const k of ['done', 'wires']) if (patch[k]) w[k] = { ...w[k], ...patch[k] };
   if (patch.variant) w.variant = patch.variant;

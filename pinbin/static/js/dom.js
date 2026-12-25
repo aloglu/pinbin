@@ -24,7 +24,7 @@ export function askName(title, name, word, act) {
 export const small = () => $('#pg').clientWidth < 900;
 // The name of the chosen row is bold. Bold letters are wider, so they stand a little closer: each text starts and ends where it did before, and nothing moves
 export function bolden(root) {
-  for (const e of $$('.r:is([aria-current=true],[aria-pressed=true],[aria-expanded=true]) > :is(.n,.v)', root)) {
+  for (const e of $$('.r:is([aria-current=true],[aria-pressed=true],[aria-expanded=true],.on) > :is(.n,.v)', root)) {
     const text = [...e.childNodes].find(n => n.nodeType == 3 && n.data.trim()); if (!text) continue;
     const r = document.createRange(), wide = weight => { e.style.fontWeight = weight; r.selectNode(text); return r.getBoundingClientRect().width; };
     Object.assign(e.style, { letterSpacing: 0, whiteSpace: 'nowrap' });

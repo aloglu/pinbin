@@ -8,7 +8,7 @@ import * as T3 from '../../pinbin/static/vendor/three.module.min.js';
 import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { sample, text } from './load.mjs';
 import { clashes } from '../../pinbin/static/js/engine/clearance.js';
-import { COLOURS, DESK, P, PINS, PLAN, WORDS, holders, inkOn, taken, takenSay } from '../../pinbin/static/js/engine/core.js';
+import { COLORS, DESK, P, PINS, PLAN, WORDS, holders, inkOn, taken, takenSay } from '../../pinbin/static/js/engine/core.js';
 import { ART, RAILS, ROWY, hole } from '../../pinbin/static/js/engine/drawing.js';
 import { P3 } from '../../pinbin/static/js/engine/models/boards.js';
 import { M3, boot3 } from '../../pinbin/static/js/engine/models/index.js';
@@ -52,7 +52,7 @@ test('timer: Arduino sockets are in the order that is printed on an Uno', () => 
 test('night light: the program works with a pretend sensor and button, on the pins that the plan chose', () => { const f = mkdtempSync(tmpdir() + '/night-'); try { writeFileSync(f + '/night.ino', PLAN.night.program); execFileSync('bash', [new URL('./programs/night_light.sh', import.meta.url).pathname, f + '/night.ino', ...['SENSOR', 'BUTTON', 'LIGHT'].map(n => PLAN.night.plan.pin[n].slice(2)), '1'], { stdio: 'pipe' }); } finally { rmSync(f, { recursive: true }); } });
 test('timer: the program works with a pretend knob, button and screen', () => { const f = mkdtempSync(tmpdir() + '/timer-'); try { writeFileSync(f + '/timer.ino', TIMER.program); execFileSync('bash', [new URL('./programs/knob_timer.sh', import.meta.url).pathname, f + '/timer.ino', '1'], { stdio: 'pipe' }); } finally { rmSync(f, { recursive: true }); } });
 
-test('the knob: legs are where the drawing has them, bent by less than half a millimetre', () => { // Alps EC11E drawing: three legs 2.5 mm apart, 7.5 mm from the middle. Two legs 5 mm apart, 7 mm from the middle.
+test('the knob: legs are where the drawing has them, bent by less than half a millimeter', () => { // Alps EC11E drawing: three legs 2.5 mm apart, 7.5 mm from the middle. Two legs 5 mm apart, 7 mm from the middle.
   const near = (a, c, d, m) => assert.ok(Math.abs(a - c) <= d, `${m}: ${a} and ${c}`); near(EC.back, 7.5, .5, 'back'); near(EC.front, 7, .5, 'front'); near(EC.w, 11.7, .01); near(EC.h, 4.5, .01);
   const [x5, yg] = hole('g5'), [x4, yc] = hole('c4'); near(yc - yg, 14.5, 1, 'rows on the breadboard'); near(yc - yg, EC.back + EC.front, .01, 'model'); near(x5 - x4, 2.5, .05, 'legs');
   const K = k => KADRAN.mm('knob.' + k); near(K('CLK')[1] - K('SW')[1], EC.back + EC.front, .01, 'on a board for solder'); near(K('DT')[0] - K('CLK')[0], 5, .1);
@@ -119,11 +119,11 @@ test('flat sides: a part opens on a real side, and never on one that is not draw
   const S = ['top', 'bottom', 'front', 'back', 'left', 'right']; for (const p of Object.values(P)) for (const k of ['face', 'undrawn']) if (p[k]) assert.ok(S.includes(p[k]) && (p.face || 'top') != p.undrawn, `${p.id} ${k}`);
 });
 const own = (plan, o, f) => { ST.wire = { [plan]: o }; try { return f(); } finally { ST.wire = {}; } };
-test('a wire takes the colour that the person chose, in the list, the steps, the help and the model', () => {
-  own('timer', { s7: 'Brown' }, () => { const w = TIMER.wires().find(w => w.id == 's7'); assert.equal(w.c, COLOURS.Brown); assert.equal(w.plan, COLOURS.Green); assert.equal(steps(TIMER).find(s => s.wire == 's7').c, COLOURS.Brown); assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the brown wire out of A0/); });
+test('a wire takes the color that the person chose, in the list, the steps, the help and the model', () => {
+  own('timer', { s7: 'Brown' }, () => { const w = TIMER.wires().find(w => w.id == 's7'); assert.equal(w.c, COLORS.Brown); assert.equal(w.plan, COLORS.Green); assert.equal(steps(TIMER).find(s => s.wire == 's7').c, COLORS.Brown); assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the brown wire out of A0/); });
   assert.match(TIMER.help().find(h => /both do nothing/.test(h[0]))[1], /pull the green wire out of A0/);
-  own('kadran', { 'g-screen.GND': 'Orange', [KADRAN.wires().find(w => w.bare).id]: 'Red' }, () => { const W = KADRAN.wires(); assert.equal(W.find(w => w.id == 'g-screen.GND').c, COLOURS.Orange); assert.notEqual(W.find(w => w.bare).c, COLOURS.Red, 'a bare leg has no colour'); });
-  own('timer', { s7: 'no such colour' }, () => assert.equal(TIMER.wires().find(w => w.id == 's7').c, COLOURS.Green));
+  own('kadran', { 'g-screen.GND': 'Orange', [KADRAN.wires().find(w => w.bare).id]: 'Red' }, () => { const W = KADRAN.wires(); assert.equal(W.find(w => w.id == 'g-screen.GND').c, COLORS.Orange); assert.notEqual(W.find(w => w.bare).c, COLORS.Red, 'a bare leg has no color'); });
+  own('timer', { s7: 'no such color' }, () => assert.equal(TIMER.wires().find(w => w.id == 's7').c, COLORS.Green));
 });
 test('a red ground wire or a black power wire is a warning, never a Stop', () => {
   for (const [pr, k] of [[TIMER, 'timer'], [KADRAN, 'kadran']]) { const W = pr.wires(), n = pr.checks().length, g = W.filter(w => w.id[0] == 'g'), p = W.filter(w => w.id[0] == 'p');
@@ -131,8 +131,8 @@ test('a red ground wire or a black power wire is a warning, never a Stop', () =>
     own(k, Object.fromEntries(g.map(w => [w.id, 'Red'])), () => { const C = pr.checks(); assert.equal(C.length, n + 1); assert.match(C.find(c => /ground wires are red/.test(c[1]))[2], /and \d+ more/); });
     own(k, Object.fromEntries([...g, ...p].map(w => [w.id, 'Yellow'])), () => assert.equal(pr.checks().length, n)); }
 });
-test('texts name a wire by its job and its ends, not by a colour that the person can change', () => {
-  const C = /\b(black|red|blue|green|yellow|white|orange|brown|purple|grey|coloured|colour) (wires?|cables?)\b/i, real = /^xiao BAT|Solder the plug to the XIAO|Measure the battery plug/, hue = /both do nothing/; // The battery really has a red and a black wire
+test('texts name a wire by its job and its ends, not by a color that the person can change', () => {
+  const C = /\b(black|red|blue|green|yellow|white|orange|brown|purple|gray|colored|color) (wires?|cables?)\b/i, real = /^xiao BAT|Solder the plug to the XIAO|Measure the battery plug/, hue = /both do nothing/; // The battery really has a red and a black wire
   for (const [id, t] of texts()) if (!real.test(id) && !hue.test(id + t)) assert.ok(!C.test(t) || /The knob and the button both/.test(id) || /pull the \w+ wire out of A0/.test(t), `${id}: ${t}`);
 });
 
@@ -140,9 +140,9 @@ test('the boards that take pins hide what is inside them', () => {
   for (const id of ['bread', 'uno']) { const o = M3.make('timer').it.find(o => o.userData.id == id); assert.equal(o.userData.holes, 1, id); } assert.ok(!M3.make('timer').it.find(o => o.userData.id == 'lcd').userData.holes);
 });
 
-test('the arrow on a wire colour is easy to see', () => {
+test('the arrow on a wire color is easy to see', () => {
   const lum = c => { const [x, y, z] = (c.length == 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1)).match(/../g).map(h => parseInt(h, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * x + .7152 * y + .0722 * z; };
-  for (const [n, c] of Object.entries(COLOURS)) { const [lo, hi] = [lum(c), lum(inkOn(c))].sort((p, q) => p - q); assert.ok((hi + .05) / (lo + .05) >= 4.5, n); }
+  for (const [n, c] of Object.entries(COLORS)) { const [lo, hi] = [lum(c), lum(inkOn(c))].sort((p, q) => p - q); assert.ok((hi + .05) / (lo + .05) >= 4.5, n); }
 });
 test('a project warns when another build has a part that it needs', () => {
   const night = PLAN.night, warn = pr => pr.checks().filter(c => c[1] == 'Another build has parts that you need'), was = [night.done, TIMER.done, P.uno.own];

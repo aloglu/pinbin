@@ -1,16 +1,17 @@
-// Colours, words and small helpers that everything else uses.
+// Colors, words and small helpers that everything else uses.
 import { ST } from '../state.js';
 
-export const BLACK = '#22262a', RED = '#d8322b', BLUE = '#2a6fd0', YEL = '#f0b81c', GREEN = '#2f9a4c', WHITE = '#e9ebea', ORANGE = '#ef8b22', PURPLE = '#7d43a8', BROWN = '#8b5a2b', GREY = '#8e949e';
-// The person can use a wire of any colour. A plan suggests one. The page, the pictures and the texts all take the colour from here, so they always say what is on the desk.
-// Black or white, whichever is easier to see on this colour.
+export const BLACK = '#22262a', RED = '#d8322b', BLUE = '#2a6fd0', YEL = '#f0b81c', GREEN = '#2f9a4c', WHITE = '#e9ebea', ORANGE = '#ef8b22', PURPLE = '#7d43a8', BROWN = '#8b5a2b', GRAY = '#8e949e';
+// The person can use a wire of any color. A plan suggests one. The page, the pictures and the texts all take the color from here, so they always say what is on the desk.
+// Black or white, whichever is easier to see on this color.
 export const inkOn = c => { const [r, g, b] = c.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b > .179 ? '#000' : '#fff'; };
-export const COLOURS = { Black: BLACK, Red: RED, Blue: BLUE, Green: GREEN, Yellow: YEL, White: WHITE, Orange: ORANGE, Brown: BROWN, Purple: PURPLE, Grey: GREY }, colourOf = c => Object.keys(COLOURS).find(n => COLOURS[n] == c)?.toLowerCase() || '';
-export const asBuilt = (plan, l) => { const own = ST.wire?.[plan] || {}; return l.map(w => ({ ...w, plan: w.c, c: !w.bare && COLOURS[own[w.id]] || w.c })); };
+export const COLORS = { Black: BLACK, Red: RED, Blue: BLUE, Green: GREEN, Yellow: YEL, White: WHITE, Orange: ORANGE, Brown: BROWN, Purple: PURPLE, Gray: GRAY }, colorOf = c => Object.keys(COLORS).find(n => COLORS[n] == c)?.toLowerCase() || '';
+Object.defineProperty(COLORS, 'Grey', { value: GRAY }); // Records from before 25 December 2026 have the British spelling: Grey, colour and {colour X}. They still work, and the lists do not show it
+export const asBuilt = (plan, l) => { const own = ST.wire?.[plan] || {}; return l.map(w => ({ ...w, plan: w.c, c: !w.bare && COLORS[own[w.id]] || w.c })); };
 export const KINDS = { mm: 'Pin to pin', mf: 'Pin to socket', link: 'Short bent wire' };
 // Red stands for plus and black for ground. The other way around, a mistake is easy to miss.
 export const misled = w => { const j = (w.job || w.id)[0]; return j == 'g' && w.c == RED ? 'plus' : j == 'p' && w.c == BLACK ? 'ground' : ''; };
-export const colourChecks = (pr, l) => { const W = pr.wires(), add = [['plus', 'ground', 'red'], ['ground', 'power', 'black']].flatMap(([m, job, c]) => { const b = W.filter(w => misled(w) == m), n = b.slice(0, 3).map(w => w.t), more = b.length - n.length; return b.length ? [['check', b.length > 1 ? `${b.length} ${job} wires are ${c}` : `A ${job} wire is ${c}`, `${cap0(c)} usually means ${m}, so you or a helper can mix it up later. Use another colour if you can. If not, put tape on both ends. Look at: ${n.join(', ')}${more ? ` and ${more} more` : ''}.`, b.map(w => w.id)]] : []; }), t = takenSay(pr), i = l.findIndex(c => c[0] != 'stop'); return [...l.slice(0, i), ...(t ? [['check', 'Another build has parts that you need', t, taken(pr).flatMap(x => pr.obj?.[x.id] || [x.id])]] : []), ...add, ...l.slice(i)]; }, cap0 = t => t[0].toUpperCase() + t.slice(1);
+export const colorChecks = (pr, l) => { const W = pr.wires(), add = [['plus', 'ground', 'red'], ['ground', 'power', 'black']].flatMap(([m, job, c]) => { const b = W.filter(w => misled(w) == m), n = b.slice(0, 3).map(w => w.t), more = b.length - n.length; return b.length ? [['check', b.length > 1 ? `${b.length} ${job} wires are ${c}` : `A ${job} wire is ${c}`, `${cap0(c)} usually means ${m}, so you or a helper can mix it up later. Use another color if you can. If not, put tape on both ends. Look at: ${n.join(', ')}${more ? ` and ${more} more` : ''}.`, b.map(w => w.id)]] : []; }), t = takenSay(pr), i = l.findIndex(c => c[0] != 'stop'); return [...l.slice(0, i), ...(t ? [['check', 'Another build has parts that you need', t, taken(pr).flatMap(x => pr.obj?.[x.id] || [x.id])]] : []), ...add, ...l.slice(i)]; }, cap0 = t => t[0].toUpperCase() + t.slice(1);
 // ---- Who has a part now. A project that is built keeps its parts. DESK holds other builds: a name, the project they belong to, and their parts.
 export const DESK = [], needsOf = pr => typeof pr.needs == 'function' ? pr.needs() : pr.needs;
 export const holders = (id, pr) => [...Object.values(PLAN).filter(p => p.done && p != pr).map(p => [p.name, needsOf(p)]), ...DESK.filter(d => d.of != pr?.id).map(d => [d.name, d.has])].map(([n, l]) => [n, l.find(x => x[0] == id)?.[1]]).filter(x => x[1]);

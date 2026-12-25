@@ -7,10 +7,10 @@ import { SHAPES } from '../shapes.js';
 const BODY = '#1d1f21', LEAD = '#a9aeb3', SHINE = '#d9dcde';
 
 // ---- Breadboards. BREADS in drawing.js has their sizes.
-function breadTop(k, colour = '#f3f1ea') {
+function breadTop(k, color = '#f3f1ea') {
   const b = BREADS[k], half = b.wide || .5, railAt = z => b.rails.some(r => r[0] == z); let h = '';
   for (const z of b.rows) for (let c = 1; c <= b.n; c++) if (!railAt(z) || b.has(c)) h += `M${n2(b.x0 + c * PITCH - half)} ${n2(z - half)}h${half * 2}v${half * 2}h${-half * 2}z`;
-  let s = sh(0, 0, b.W, b.D, 1.2, 1.2) + R(0, 0, b.W, b.D, colour, 1, 'class="ol"');
+  let s = sh(0, 0, b.W, b.D, 1.2, 1.2) + R(0, 0, b.W, b.D, color, 1, 'class="ol"');
   if (b.slot) s += R(b.slot[0], 16.4, b.slot[1] - b.slot[0], 2.8, '#000', .2, 'opacity=".32"') + (b.screws || []).map(x => C(x, 17.8, 1.9, '#000', 'opacity=".3"') + C(x, 17.8, 1.1, '#000', 'opacity=".45"')).join('');
   else s += R(2, 25.9, b.W - 4, 2.6, '#dcd9cf', .4) + [9.6, 44.4].map(y => R(0, y - .2, b.W, .3, '#d5d2c8')).join('');
   s += b.rails.map(([z, d, plus]) => R(5, z + d - .15, b.W - 10, .3, plus ? '#d42a22' : '#2a5fc4') + T(2.4, z + .8, 2.6, plus ? '+' : '−', plus ? '#d42a22' : '#2a5fc4')).join('');
@@ -21,7 +21,7 @@ function breadTop(k, colour = '#f3f1ea') {
 const rowOf = (n, f) => seq(n, i => f(PITCH / 2 + i * PITCH));
 export const wide = n => n * PITCH;
 export const FAMILY = {
-  bread: (k, colour) => [BREADS[k].W, BREADS[k].D, () => breadTop(k, colour), [0, 0, 36, 24]],
+  bread: (k, color) => [BREADS[k].W, BREADS[k].D, () => breadTop(k, color), [0, 0, 36, 24]],
   pins(n, { c = BODY, long = 6.1, short = 3, bent } = {}) {
     const a = bent ? 2.1 : long, b = bent ? 6 : short, h = a + 2.5 + b; // The long ends look to the back, and the bent row looks to the person
     return [wide(n), h, () => rowOf(n, x => pinDown(x, 0, h)) + sh(0, a, wide(n), 2.5, .2) + rowOf(n, x => R(x - 1.27, a, 2.54, 2.5, c, .5, 'class="ol"')), [0, 0, 11, h]];

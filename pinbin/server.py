@@ -26,7 +26,7 @@ from .kinds import PLACES, TYPES, Invalid
 from .mcp import Agent
 from .oauth import OAuth, Wrong
 from .share import Links, shown
-from .store import Conflict, Missing, Store
+from .store import Conflict, Missing, Store, boxes, simple
 from .work import Work
 
 HERE = Path(__file__).parent
@@ -290,6 +290,21 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
     @app.get("/to-buy/{path}")
     def a_row(path: str):
         return one("buy", path)
+
+    def a_box(path):
+        return any(path in (t, simple(t)) for t in boxes(store.all()["part"]))
+
+    @app.get("/settings/storage/{path}")
+    def an_organizer(path: str):
+        now = store.at("organizer", path)
+        return page() if a_box(path) and not (now and now[1] == path) else one("organizer", path)
+
+    @app.get("/settings/storage/{path}/{what}")  # To change it, or to put parts in one of its drawers
+    def in_an_organizer(path: str, what: str):
+        now = store.at("organizer", path)
+        if a_box(path) and what in ("change", "put"):
+            return page()
+        return page() if now and (what == "change" or re.fullmatch(r"[1-9][0-9]{0,5}", what)) else page(404)
 
     @app.get("/api/workshop")
     def workshop(since: int = -1):

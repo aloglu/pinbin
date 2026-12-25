@@ -1,5 +1,5 @@
 // The route planner for a breadboard. The agent says which parts there are and what connects to what. The planner chooses the
-// places of the parts, the holes, the pins of the board and the order of the wires. Only the server runs it. It works in millimetres, seen from above.
+// places of the parts, the holes, the pins of the board and the order of the wires. Only the server runs it. It works in millimeters, seen from above.
 // A layout is { place: { part: { x, y, turn, span } }, wires: [{ slot, net, a, b, k }] }. judge() measures any layout, also one made by hand.
 import { PITCH, hole, railHas } from '../static/js/engine/drawing.js';
 import { ROW_AT, legsAt, shapesAt } from '../static/js/engine/fit.js';

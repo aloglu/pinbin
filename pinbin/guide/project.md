@@ -8,7 +8,7 @@ You send what the project is. Pinbin decides where each part goes, and writes th
 3. Write the program. Then `change` with `"draft": true`: one project, and in the same change the parts and rows for To Buy that it needs. You get the steps, wires and checks. Read every step as the person would.
 4. Correct what is wrong, and send the complete change again. The draft gets the new version, on the person's screen too.
 5. Give the person the link. Tell them what the project does, what they need to buy, and which checks are open. They see it with all its pictures, and press **Keep** or **Delete**, or they tell you what to change.
-6. If they say yes to you instead, send `{"do": "keep", "id": the draft, "rev": its rev}` as the only action. Never keep a draft on your own judgement.
+6. If they say yes to you instead, send `{"do": "keep", "id": the draft, "rev": its rev}` as the only action. Never keep a draft on your own judgment.
 
 A draft changes nothing else: its parts are not saved, and it takes no part away from another project. Use `"try": true` only for a look that the person does not need to see.
 
@@ -24,7 +24,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 | `nets` | A name or a reason for a connection: `{"LIGHT": {"name": "Light", "why": "The Arduino turns the light on through this wire."}}` |
 | `stages` | At least one: `[{"name": "First try", "wait"?: "…", "try": [steps]}]`. A later stage also needs `last`: what to do after the USB cable is in again. |
 | `try` | What the person does after the program runs: `{"t": "Cover the sensor", "b": "…", "on": ["ldr"], "res": [["Stays off", "", "What to do"], ["Goes on", "ok", "It works."]]}`. In `res`, the second word is `ok`, `stop` or empty. |
-| `apart` | Things that must keep a distance, in millimetres: `[["led", "ldr", 25]]` |
+| `apart` | Things that must keep a distance, in millimeters: `[["led", "ldr", 25]]` |
 | `screen` | The two lines on the text screen, for the picture. The screen has only English letters, numbers, the usual signs and a few others, such as `°`. In the program, write those by their number in the letter table of the screen: `"22 \xDF" "C"` shows 22 °C on a screen with the usual table (A00). Say in the plan that the sign can look different on another screen. |
 | `help` | `[["What the person sees", "What to do", ["led"]]]` |
 | `checks` | Only what Pinbin cannot know: `[["check", "Title", "Text", ["led"]]]` |

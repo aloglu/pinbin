@@ -27,7 +27,7 @@ export async function post(body, tries = 3) {
 }
 
 // message: what the person did. actions: a function that makes the actions from the newest records, or null if there is nothing left to do.
-// done: what to say afterwards, or null to say nothing. The answer is the status: 200 means saved.
+// done: what to say afterward, or null to say nothing. The answer is the status: 200 means saved.
 export function change(message, actions, done) {
   const job = async () => {
     const list = actions();

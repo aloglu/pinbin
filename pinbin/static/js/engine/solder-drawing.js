@@ -6,7 +6,7 @@ import { knobTop } from './parts/modules.js';
 import { cellTop, xiaoTop } from './parts/xiao-and-power.js';
 import { PADS, padsOf } from './solder-fit.js';
 
-const LEGS = '#a9aeb3', WHITE_BOX = '#f2f1ec', centre = o => (o.span || 0) * PITCH / 2;
+const LEGS = '#a9aeb3', WHITE_BOX = '#f2f1ec', center = o => (o.span || 0) * PITCH / 2;
 export const SCREEN = { x: 3 * PITCH, y: 1.45 - 26 }; // The middle of the round screen, from its first pin
 const grid = (b, r) => `<path d="${seq(b.cols, c => seq(b.rows, i => `M${n2((c + 1 - (b.cols + 1) / 2) * PITCH - r)} ${n2((i + 1 - (b.rows + 1) / 2) * PITCH)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 -${2 * r} 0`))}"`;
 const boardTop = b => R(-b.size[0] / 2, -b.size[1] / 2, ...b.size, '#116247', .5, 'class="ol"') + b.posts.map(p => C(p[0], p[1], .95, 'var(--floor,#ccc)')).join('') + `${grid(b, .85)} fill="#c9cbcc"/>${grid(b, .4)} fill="#1c2b26"/>`;
@@ -16,7 +16,7 @@ const roundTop = () => `<path d="M-11.5 15.12V26H11.5V15.12A19 19 0 1 0 -11.5 15
 
 const SOLDER_TOPS = {
   res: (o, at) => resistorTop(o.p.m3[1], at.span * PITCH),
-  c104: (o, at) => R(centre(at) - 1.7, -.9, 3.4, 1.8, '#eab628', .7, 'class="ol"'),
+  c104: (o, at) => R(center(at) - 1.7, -.9, 3.4, 1.8, '#eab628', .7, 'class="ol"'),
   c47: () => `<g transform="translate(${PITCH / 2} 0)">${C(0, 0, 2.5, '#232836', 'class="ol"')}${R(1.43, -1.4, .7, 2.8, '#d8dce2', .2)}</g>`,
   slide: () => R(-2.15, -1.8, 4.3, 8.6, 'url(#mt)', .3, 'class="ol"') + R(-5.6, PITCH, 3.6, 2.2, '#1c1e20', .2, 'class="ol"'),
   jst: () => R(-2.25, PITCH / 2 - 3.1, 4.5, 6.2, WHITE_BOX, .3, 'class="ol"') + [0, 1].map(i => C(0, i * PITCH, .4, '#8e949e')).join(''),
@@ -28,7 +28,7 @@ const SOLDER_TOPS = {
   tape: () => R(-19.5, -13.5, 39, 27, '#d98a1c', .2, 'opacity=".75" class="ol"'), lipo: () => `<g transform="translate(-18.5 -12.7)">${cellTop(0)}</g>`, spacer: () => R(-9, -1.9, 18, 3.8, '#e6e4dc', .4, 'class="ol"'),
 };
 export const drawingOf = (o, l) => l[o.part] || l[o.p.m3?.[0]]; // By the part, or by its family, such as every resistor
-// Where a part stands: [x, y] in millimetres and its quarter turns. A part without legs has its place in millimetres, or it sits on another part.
+// Where a part stands: [x, y] in millimeters and its quarter turns. A part without legs has its place in millimeters, or it sits on another part.
 export function standsAt(pr, o) {
   if (o.on) { const k = pr.cast[o.on], [x, y] = pr.mm([pr.plan.place[k.id].x, pr.plan.place[k.id].y]), t = pr.plan.place[k.id].turn || 0, [u, v] = [[0, 1], [-1, 0], [0, -1], [1, 0]][t]; return [x + u * EC.back, y + v * EC.back, 0]; } // The cap sits on the middle of its knob
   const at = pr.plan.place[o.id]; return at?.mm ? [...at.mm, 0] : at ? [...pr.mm([at.x, at.y]), at.turn || 0] : [0, 0, 0];

@@ -6,6 +6,7 @@ Every write is a change: one message, one unique reference, and one or more acti
 - An edit names the version that it was based on. If somebody else changed the same field since then, nothing is saved.
 - A count is the sum of its movements. So two people can add to it at the same time, and undo takes back only its own part.
 - Undo is a change too. It takes back what one change did, and keeps later work.
+- A drawer has a number that never changes. So a new name of it moves no part, and a part in a drawer that goes away has no place.
 - A record has a readable address, made from its name. No two records share one, and an old address still leads to its record.
 """
 
@@ -16,11 +17,13 @@ import re
 import sqlite3
 import threading
 import unicodedata
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 from uuid import uuid4
 
-from .kinds import Invalid, check
+from .kinds import DRAWER, Invalid, check
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS changes (
@@ -70,12 +73,48 @@ def readable(name):
     return re.sub(r"-{2,}", "-", re.sub(r"(?<!\d)\.|\.(?!\d)|[^a-z0-9.]", "-", plain)).strip("-")[:80].strip("-.")
 
 
+def simple(name):
+    """The name of a box as it stands in an address. The page makes the same one: places.js."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c)).lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
+
+
+def boxes(parts):
+    """The places that are no drawers, such as a box: the name -> how many parts are there. A box has no record. It is only a word in its parts."""
+    many = Counter(p["place"] for p in parts if p.get("place") and not p["place"].startswith("@"))
+    return {t: many[t] for t in sorted(many, key=str.casefold)}
+
+
+def box_path(name, names, organizers):
+    """The last word of the address of a box. If another place has the same one, each keeps its whole name."""
+    s = simple(name)
+    return s if s and s not in {o["path"] for o in organizers} and sum(simple(t) == s for t in names) < 2 else quote(name, safe="")
+
+
 def _dump(v):
     return json.dumps(v, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+GONE = "A drawer that is gone"
+
+
+def drawers(organizer):
+    """Its drawers, by their number."""
+    return {q["id"]: q for row in organizer["rows"] for q in row}
+
+
+def place_say(place, organizers):
+    """A place in words. organizers: id -> record"""
+    m = DRAWER.fullmatch(place or "")
+    if not m:
+        return place or ""
+    o = organizers.get(m[1])
+    q = o and drawers(o).get(int(m[2]))
+    return f"{o['name']}, {q['name']}" if q else GONE
 
 
 class Store:
@@ -104,7 +143,7 @@ class Store:
             owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
             rows = self._live()
             paths = self._addresses(rows)
-            out = {"version": self.version(), "part": [], "buy": [], "project": [], "draft": [], "build": []}
+            out = {"version": self.version(), "part": [], "buy": [], "project": [], "draft": [], "build": [], "organizer": []}
             for id, kind, rev, data in rows:
                 item = {**data, "id": id, "rev": rev}
                 if kind == "part":
@@ -315,6 +354,7 @@ class Store:
     def _change(self, ref, actor, message, body, actions):
         n = self._db.execute("INSERT INTO changes (ref, actor, message, at, body) VALUES (?, ?, ?, ?, ?)",
                              (ref, actor, message, _now(), body)).lastrowid
+        self._moving = {a["id"] for a in actions if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("set"), dict) and "place" in a["set"]}
         for i, a in enumerate(actions, 1):
             self._act(n, a, i)
         self._addresses()
@@ -343,8 +383,8 @@ class Store:
         old = self._db.execute("SELECT * FROM records WHERE id = ?", (id,)).fetchone()
         if old and (old["kind"] != kind or not self._only_undone(id, old["rev"])):
             raise Conflict(f"{id} exists already, or it was removed. An id is never used again.")
-        data = check(kind, data)
-        self._linked(kind, data)
+        data = self._sorted(kind, id, check(kind, data))
+        self._linked(kind, data, id)
         self._twin(kind, id, data)
         if not old:
             self._db.execute("INSERT INTO records (id, kind, rev) VALUES (?, ?, 1)", (id, kind))
@@ -365,7 +405,101 @@ class Store:
                     raise Invalid(f"{p['id']} has the same name and model. If the new one is the same in everything that matters, add it to the count of {p['id']}. "
                                   "If not, say in model what is different, for example the chip")
 
-    def _linked(self, kind, data):
+    def _organizers(self):
+        return {id: data for id, kind, _, data in self._live() if kind == "organizer"}
+
+    def _sorted(self, kind, id, data, now=None):
+        """What Pinbin adds by itself: the drawer that the words of a place mean, and a number for each new drawer."""
+        if kind == "part":
+            return {**data, **({"place": self._boxed(id, self._placed(data["place"]))} if data.get("place") else {}), **({"suggest": self._suggested(data["suggest"])} if data.get("suggest") else {})}
+        return {**data, "rows": self._numbered(id, data["rows"], drawers(now) if now else {})} if kind == "organizer" and "rows" in data else data
+
+    def _placed(self, place):
+        """“Desk organizer, A2” and “desk organizer a2” are the same drawer. Any other words are a place of their own, such as a box."""
+        every = self._organizers()
+        if place.startswith("@"):
+            if place_say(place, every) in (place, GONE):
+                raise Invalid("This drawer is not in Pinbin any more. Choose another place.")
+            return place
+        words = " ".join(place.split())
+        for id, o in every.items():
+            for n, q in drawers(o).items():
+                if words.casefold() == f"{o['name']}, {q['name']}".casefold():
+                    return f"@{id}/{n}"
+        for id, o in sorted(every.items(), key=lambda e: -len(e[1]["name"])):
+            m = re.fullmatch(re.escape(o["name"]) + r"(?:[\s,:/-]+(.*))?", words, re.I)
+            if m:
+                n = next((n for n, q in drawers(o).items() if q["name"].casefold() == (m[1] or "").casefold()), None)
+                if n:
+                    return f"@{id}/{n}"
+                wrong = f"{o['name']} has no drawer {m[1]}" if m[1] else f"Name a drawer of {o['name']} too"
+                raise Invalid(f"{wrong}. Its drawers are: {', '.join(q['name'] for q in drawers(o).values())}")
+        return words
+
+    def _boxed(self, id, place):
+        """A box that exists keeps its spelling, so “blue BOX” is the same place as “Blue box”. Parts that move later in this change do not count: so a box can get another spelling."""
+        self._moving.discard(id)
+        if place.startswith("@"):
+            return place
+        every = {part: data["place"] for part, kind, _, data in self._live() if kind == "part" and data.get("place")}
+        same = [p for part, p in every.items() if part != id and part not in self._moving and p.casefold() == place.casefold()]
+        if same:
+            return place if place in same else same[0]
+        if not any(p.casefold() == place.casefold() for p in every.values()):  # A new place
+            for o in self._organizers().values():
+                for q in drawers(o).values():
+                    if q["name"].casefold() == place.casefold():
+                        raise Invalid(f"{q['name']} is a drawer of {o['name']}. For this drawer, write: {o['name']}, {q['name']}. For another place, use another name.")
+        return place
+
+    def _suggested(self, v):
+        place = self._placed(v["place"])
+        if not place.startswith("@"):
+            raise Invalid("Suggest a drawer of an organizer, for example Desk organizer, A2. look shows the organizers")
+        return {**v, "place": place}
+
+    def _numbered(self, id, rows, now):
+        """A drawer keeps its number. One without a number that has the name of a drawer that was here is that drawer. A number is never used again."""
+        sent = [q["id"] for row in rows for q in row if "id" in q]
+        if len(set(sent)) != len(sent) or set(sent) - set(now):
+            raise Invalid("rows: each drawer keeps its own id, and a new drawer has none")
+        free = {q["name"].casefold(): n for n, q in now.items() if n not in sent}
+        last = max((n for v in self._db.execute("SELECT data FROM versions WHERE record = ?", (id,)) for n in drawers(json.loads(v["data"]))), default=0)
+        new = itertools.count(last + 1)
+        return [[{**q, "id": q.get("id") or free.get(q["name"].casefold()) or next(new)} for q in row] for row in rows]
+
+    def _inside(self, id, left=()):
+        """Is there a part in a drawer of this organizer, except in the drawers that are left?"""
+        there = [DRAWER.fullmatch(data.get("place", "")) for _, _, _, data in self._live()]
+        return any(m and m[1] == id and int(m[2]) not in left for m in there)
+
+    def _empty(self, n, id, left=()):
+        """These drawers go away, so their parts have no place, and nobody suggests them any more. It is a part of the same change, and comes before it: so an undo first brings the drawers back."""
+        def lost(place):
+            m = DRAWER.fullmatch(place)
+            return m and m[1] == id and int(m[2]) not in left
+        for part, kind, rev, data in self._live():
+            if kind == "part":
+                now = {k: v for k, v in data.items() if not (k == "place" and lost(v) or k == "suggest" and lost(v["place"]))}
+                if now != data:
+                    self._save(n, part, rev + 1, now)
+
+    def _still_there(self, data):
+        """An undo can bring back a suggestion for a drawer that went away in the meantime."""
+        if place_say(data.get("suggest", {}).get("place"), self._organizers()) == GONE:
+            del data["suggest"]
+
+    def _linked(self, kind, data, id):
+        if kind == "part" and data.get("place", "").startswith("@"):
+            self._placed(data["place"])
+        if kind == "part" and "suggest" in data and data["suggest"]["place"] == data.get("place"):
+            raise Invalid("The part is in the drawer that you suggest already")
+        if kind == "organizer":
+            name = data["name"].casefold()
+            if any(o["name"].casefold() == name for i, o in self._organizers().items() if i != id):
+                raise Invalid(f"There is already an organizer with the name {data['name']}")
+            if any(d.get("place", "").casefold() == name for _, k, _, d in self._live() if k == "part"):
+                raise Invalid(f"There is already a place with the name {data['name']}. Use another name")
         if kind == "buy" and self._head(data["part"])["kind"] != "part":
             raise Invalid(f"{data['part']} is not a part")
         if kind == "build" and self._head(data["project"])["kind"] != "project":
@@ -384,11 +518,15 @@ class Store:
         late = [k for k in new if now.get(k) != then.get(k)]
         if late:
             raise Conflict(f"Somebody changed this in the meantime: {', '.join(late)}")
-        data = check(r["kind"], {**now, **new})
-        self._linked(r["kind"], data)
+        data = check(r["kind"], {**now, **self._sorted(r["kind"], id, new, now)})
+        if "suggest" not in new and data.get("place") != now.get("place"):
+            data.pop("suggest", None)  # The person decided
+        self._linked(r["kind"], data, id)
         if data.get("name") != now.get("name") or data.get("model") != now.get("model"):
             self._twin(r["kind"], id, data)
         if data != now:
+            if r["kind"] == "organizer":
+                self._empty(n, id, drawers(data))
             self._save(n, id, r["rev"] + 1, data)
 
     def _remove(self, n, *, id, rev):
@@ -404,12 +542,17 @@ class Store:
                 raise Conflict(f"{', '.join(uses)} uses it")
         if r["kind"] == "project" and any(b["project"] == id and b["state"] != "apart" for b in self.all()["build"]):
             raise Conflict("The person is building it or has built it. It can go after they took it apart.")
+        if r["kind"] == "organizer":
+            self._empty(n, id)
         self._save(n, id, r["rev"] + 1, json.loads(r["data"]), 1)
 
     def _restore(self, n, *, id):
         r = self._head(id, gone=True)
         data = json.loads(r["data"])
-        self._linked(r["kind"], data)
+        if r["kind"] == "part" and place_say(data.get("place"), self._organizers()) == GONE:
+            del data["place"]  # Its drawer went away in the meantime
+        self._still_there(data)
+        self._linked(r["kind"], data, id)
         self._save(n, id, r["rev"] + 1, data)
 
     def _count(self, n, *, id, was, now):
@@ -461,7 +604,7 @@ class Store:
             return
         r = self._head(e["id"])
         if e["do"] in ("create", "restore"):
-            if r["data"] != self._version(e["id"], e["rev"])["data"] or r["kind"] == "part" and self._owned(e["id"]):
+            if r["data"] != self._version(e["id"], e["rev"])["data"] or r["kind"] == "part" and self._owned(e["id"]) or self._inside(e["id"]):
                 raise Conflict(f"{e['id']} was used after this change, so Pinbin keeps it")
             self._remove(n, id=e["id"], rev=r["rev"])
             return
@@ -474,5 +617,10 @@ class Store:
                 now.pop(k, None)
             else:
                 now[k] = old
-        self._linked(r["kind"], now)
+        self._still_there(now)
+        self._linked(r["kind"], now, e["id"])
+        if r["kind"] == "organizer":
+            if self._inside(e["id"], drawers(now)):
+                raise Conflict("There are parts in a drawer that came with this change. Move them first.")
+            self._empty(n, e["id"], drawers(now))
         self._save(n, e["id"], r["rev"] + 1, now)

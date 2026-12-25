@@ -38,7 +38,7 @@ async function look(file) {
   const f = await ask('/api/restore', file); busy(false);
   if (!f) return;
   $('#toast').hidden = true;
-  const day = new Date(f.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const day = new Date(f.at).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
   sure('Restore from a file', `The file is from ${day}, with ${count(f.part, 'part')}, ${count(f.project, 'project')} and ${count(f.photos, 'photo')}. It takes the place of everything that is in Pinbin now. Pinbin keeps a copy of what is there now.`, 'Restore', () => queue(async () => {
     const now = await ask(`/api/restore/${f.id}`);
     if (now) { take(now); paint(); toast('Restored from the file.'); }

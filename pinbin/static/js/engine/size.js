@@ -1,0 +1,10 @@
+// How large a part is, and if it can go into a drawer. The drawings are in mm, so they tell the length and the width. Nothing here knows how thick a part is.
+import { ART } from './drawing.js';
+
+export const sizeOf = look => ART[look] ? ART[look].slice(0, 2).map(Math.ceil).sort((a, b) => b - a) : null; // The longer side first
+// drawer: { w, h, d }, inside. A part can lie or stand, so its two sides must fit the two longest sides of the drawer. Nothing: Pinbin does not know
+export function tooLarge(look, drawer) {
+  const part = sizeOf(look), room = [drawer?.w, drawer?.h, drawer?.d]; if (!part || !room.every(Boolean)) return null;
+  const [a, b] = room.sort((x, y) => y - x);
+  return part[0] > a || part[1] > b;
+}

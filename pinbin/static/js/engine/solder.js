@@ -1,4 +1,4 @@
-// Wires on the back of a board that you solder: is each one right, and how does it bend? It knows no project, and it works in millimetres from the middle of the board, seen from the side with the parts.
+// Wires on the back of a board that you solder: is each one right, and how does it bend? It knows no project, and it works in millimeters from the middle of the board, seen from the side with the parts.
 // The planner that finds the ways is node/solder-planner.js.
 export const SOLDER = { pad: .95, wire: .5, gap: .1, edge: 1.2, step: .635 }; // Half widths of a solder point and a wire, the least space between two things, and how far a wire stays from the edge
 SOLDER.clear = SOLDER.pad + SOLDER.wire + SOLDER.gap; SOLDER.beside = 2 * SOLDER.wire + SOLDER.gap;

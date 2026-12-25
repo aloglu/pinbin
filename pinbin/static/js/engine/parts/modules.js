@@ -47,7 +47,7 @@ const sliderTop = k => { // Seen from above, with the lever at the left end of i
 ART['switch-ss12'] = [19.7, 6, () => `<g transform="translate(9.85 3)">${sliderTop('ears')}</g>`]; ART['switch-slide'] = [10.5, 6, () => `<g transform="translate(5.25 3)">${sliderTop('bare')}</g>`];
 for (const [id, x, y] of [['switch-ss12', 9.85, 3], ['switch-slide', 5.25, 3]]) PINS[id] = [['Outer', 'One end'], ['Middle', 'Always used'], ['Outer', 'Other end']].map(([name, role], i) => ({ n: i + 1, name, role, g: i == 1 ? 'pow' : 'sig', x: x + (i - 1) * SLIDER.pitch, y, side: 'b', say: i == 1 ? 'It connects to one of the two outer legs. The lever decides which one.' : 'It touches the middle leg only when the lever is at one of the two ends. Test with your meter which end that is. You need only one of the two outer legs.' }));
 
-// ---- Caps for knobs. The shop gives width × height, and a calculation from the photos agrees. n: grooves around the side. side, top: colours.
+// ---- Caps for knobs. The shop gives width × height, and a calculation from the photos agrees. n: grooves around the side. side, top: colors.
 export const KNOBCAP = {
   black: { d: 17, h: 17, n: 18, rim: 1, side: '#1d1f22', top: '#1b1c1f', ring: '#565a5e', line: '#d9dcde', shine: '#d9dcde', foot: 0 }, gold: { d: 10, h: 15, n: 0, rim: .45, side: '#c98a2b', top: '#d99b35', ring: '#a5691a', line: '#ffe2a0', shine: '#f3c25c', foot: 0 },
   silver: { d: 15, h: 17, n: 18, rim: .75, side: '#c9cccf', top: '#c6c9cc', ring: '#7b8084', line: '#54585c', shine: '#eef0f1', foot: 1.4 },
@@ -80,7 +80,7 @@ ART.aa6 = [92, 90, () => {
 }];
 PINS.aa6 = [['Red', 'Usually plus', 'pow', 'It comes from the plus end of the last battery. Measure it with your meter before you connect it: with six new batteries, it shows about 9 V.'], ['Black', 'Usually minus', 'gnd', 'It comes from the minus end of the first battery. It goes to [[ground]].']].map(([name, role, g, say], i) => { const [x, y] = HOLD6.wires[i][2].at(-1); return { n: i + 1, name, role, g, say, x: x - 2, y: y + 32, side: 'l' }; });
 
-// ---- Boards for solder with holes. The size is in the name, and the holes are 2.54 mm apart. The shop photos gave the number of holes, the colour and the long pads at the short ends.
+// ---- Boards for solder with holes. The size is in the name, and the holes are 2.54 mm apart. The shop photos gave the number of holes, the color and the long pads at the short ends.
 export const HOLED = {
   '5x5': { w: 50, h: 50, c: 16, r: 18, corner: 1.8, both: 1, ends: 1 }, '4x6': { w: 60, h: 40, c: 20, r: 14, corner: 1.9, both: 1, ends: 1 }, '5x10': { w: 100, h: 50, c: 38, r: 18, brown: 1 },
 };

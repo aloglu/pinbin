@@ -4,17 +4,18 @@ import { SHAPES } from './engine/shapes.js';
 import { unmarked } from './markdown.js';
 
 export const AFTER = []; // Later files add what must follow after new records
-export const BUY = {}, BUILD = {}, PROJECT = {}, DRAFTS = {};
+export const BUY = {}, BUILD = {}, PROJECT = {}, DRAFTS = {}, ORG = {}; // ORG: the things with drawers
 const INDEX = []; // INDEX: the words of each part, for the search
 export let VERSION = -1;
 
 export function take(now) {
   VERSION = now.version;
-  for (const l of [P, BUY, PROJECT, DRAFTS, BUILD]) for (const k of Object.getOwnPropertyNames(l)) delete l[k]; // Also the hidden parts of a draft
+  for (const l of [P, BUY, PROJECT, DRAFTS, BUILD, ORG]) for (const k of Object.getOwnPropertyNames(l)) delete l[k]; // Also the hidden parts of a draft
   for (const r of now.buy) BUY[r.id] = r;
   for (const r of now.project) PROJECT[r.id] = r;
   for (const r of now.draft || []) DRAFTS[r.id] = r;
   for (const r of now.build) BUILD[r.id] = r;
+  for (const r of now.organizer || []) ORG[r.id] = r;
   for (const r of now.part) P[r.id] = partOf(r);
   INDEX.length = 0;
   for (const p of Object.values(P)) INDEX.push(wordsOf(p));
@@ -25,6 +26,15 @@ export function take(now) {
 export function partOf(r) {
   const look = r.look || r.id;
   return { ...SHAPES[look], ...r, look: SHAPES[look] ? look : '', what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) };
+}
+
+// ---- Places. A place is a few words, or a drawer: @desk/7 is drawer number 7 of the organizer desk
+export const drawersOf = o => o.rows.flat(), drawerOf = (id, n) => ORG[id] && drawersOf(ORG[id]).find(q => q.id == n);
+export const inDrawer = (id, n) => Object.values(P).filter(p => p.place == `@${id}/${n}`);
+export const soonIn = (id, n) => Object.values(P).filter(p => p.suggest?.place.startsWith(`@${id}/`) && (!n || p.suggest.place == `@${id}/${n}`)).sort(byName); // What the agent suggests for an organizer, or for one drawer
+export function placeSay(place) {
+  const m = /^@([^/]+)\/(\d+)$/.exec(place || ''), q = m && drawerOf(m[1], +m[2]);
+  return !m ? place || '' : q ? `${ORG[m[1]].name}, ${q.name}` : 'A drawer that is gone';
 }
 
 // ---- Counting. A row of To Buy is 'buy', then 'ordered', then 'arrived'.
@@ -42,7 +52,7 @@ export function countSay(p) {
 // ---- Search. Each word must start a word of the part. A hit in the name counts most.
 const FIELDS = [['name', 8], ['more', 6], ['type', 4], ['place', 4], ['say', 1]];
 const wordsOf = p => ({
-  id: p.id, name: cut(p.name), more: cut(p.model || ''), type: cut(p.type), place: cut(p.place || ''),
+  id: p.id, name: cut(p.name), more: cut(p.model || ''), type: cut(p.type), place: cut(placeSay(p.place)),
   say: cut([p.what.replace(/\[\[([^\]|]+\|)?|\]\]/g, ''), unmarked(p.note || '')].join(' ')),
 });
 
@@ -68,22 +78,23 @@ export function similarTo(p, all) { // The same kind of thing first. A small gro
   const group = all.filter(x => x.type == p.type && x.id != p.id).sort(byName), is = x => nounOf(x) == nounOf(p);
   return [...group.filter(is), ...group.length > 8 ? [] : group.filter(x => !is(x))];
 }
-export const places = () => [...new Set(Object.values(P).map(p => p.place).filter(Boolean))].sort(ORDER);
+export const places = () => [...new Set(Object.values(P).map(p => p.place).filter(t => t && !t.startsWith('@')))].sort(ORDER); // The ones that are only words
+export const organizers = () => Object.values(ORG).sort(byName);
 
 // ---- What a change did, in words
 export const FIELD = {
   name: 'Name', type: 'Group', model: 'Model', what: 'Description', care: 'Advice', check: 'Warning', unsure: 'Not checked', facts: 'Facts', pins: 'Pins', src: 'Sources',
   look: 'Drawing', photo: 'Photo', place: 'Place', note: 'Note', count: 'Count in words', part: 'Part', want: 'Number to buy', state: 'State', order: 'Order', link: 'Shop page', price: 'Price',
-  project: 'Project', variant: 'Variant', done: 'Steps', wires: 'Wire colours', fit: 'Legs and limits', say: 'Reason', actions: 'Changes', show: 'Project', parts: 'Changed parts',
+  project: 'Project', variant: 'Variant', done: 'Steps', wires: 'Wire colors', fit: 'Legs and limits', say: 'Reason', actions: 'Changes', show: 'Project', parts: 'Changed parts',
   goal: 'Goal', about: 'About', board: 'Board', with: 'Parts', nets: 'Connections', apart: 'Distances', screen: 'Text on the screen', stages: 'First try', help: 'Help', checks: 'Checks', code: 'Program', plan: 'Layout',
-  solder: 'Parts to solder', wiring: 'What each wire does', tests: 'Beep tests', variants: 'Variants', wire: 'Wire', sources: 'Sources', trial: 'Earlier try', archived: 'Archive',
+  solder: 'Parts to solder', wiring: 'What each wire does', tests: 'Beep tests', variants: 'Variants', wire: 'Wire', sources: 'Sources', trial: 'Earlier try', archived: 'Archive', rows: 'Drawers', suggest: 'Suggested place',
 };
 const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building: 'Started', built: 'Built', apart: 'Taken apart' };
 
 export function didSay(d) {
   if (d.do == 'count') return `${d.was} → ${d.now} owned`;
   if (d.do != 'edit') return { create: { buy: 'On the To Buy list', build: 'Started' }[d.kind] || 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
-  const short = v => typeof v == 'number' || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : k == 'note' && v ? unmarked(v) : v;
-  return Object.entries(d.set).map(([k, [was, now]]) =>
+  const short = v => typeof v == 'number' || v?.place || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : k == 'note' && v ? unmarked(v) : k == 'place' && v ? placeSay(v) : k == 'suggest' && v ? placeSay(v.place) : v;
+  return Object.entries(d.set).filter(([k, [, now]]) => k != 'suggest' || now || !d.set.place).map(([k, [was, now]]) =>
     now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${say(k, was)} → ${say(k, now)}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${say(k, now)}`).join(', ');
 }

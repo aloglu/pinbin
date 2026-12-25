@@ -28,7 +28,7 @@
     { "name": "Add the sound", "on": ["led", "lcd"], "last": "The program is still in the Arduino, so you do not send it again. Set 1 minute and press the button. At the end, the light flashes and the buzzer beeps. The sound stops by itself after one minute." }
   ],
   "help": [
-    ["The knob and the button both do nothing", "The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the {colour BUTTON} wire out of {pin BUTTON}. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.", ["btn", "BUTTON"]],
+    ["The knob and the button both do nothing", "The program ignores the knob while it thinks that you press the button. Unplug the USB cable and pull the {color BUTTON} wire out of {pin BUTTON}. Plug in USB and turn the knob. If it works now, the button or its wire touches ground. Unplug again, take the button out, straighten its legs and push it in flat.", ["btn", "BUTTON"]],
     ["The red light blinks three times, again and again", "The Arduino cannot find the screen. Unplug the USB cable. Check that SDA goes to SDA and SCL goes to SCL. Push the sockets all the way on.", ["SDA", "SCL"]],
     ["The number changes by 2 at every click", "Some knobs work this way. Find PER_CLICK = 2 in the program and change the 2 to 4. Then send the program again.", ["ec11"]],
     ["The sound is weak or missing", "Unplug the USB cable. Turn the transistor half a turn. If that does not help, check that the plus leg of the buzzer is in {buzz.plus}.", ["buzz", "npn"]]

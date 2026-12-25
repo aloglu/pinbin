@@ -6,7 +6,8 @@ safety. It covers the STE rules that a program can find with few false alarms:
 - long sentences: more than 20 words in an instruction, more than 25 words in a description,
 - abbreviations that the text and the glossary do not explain,
 - "-ing" words used as nouns after a preposition ("before connecting"),
-- passive voice in an instruction ("the wire is connected").
+- passive voice in an instruction ("the wire is connected"),
+- British spelling ("colour"). Pinbin writes American English.
 """
 from __future__ import annotations
 
@@ -47,6 +48,13 @@ _IRREGULAR_PP = (
 _PASSIVE_RE = re.compile(rf"\b{_BE}\s+(?:not\s+)?(?:\w+ly\s+)?(\w+ed|{_IRREGULAR_PP})\b", re.IGNORECASE)
 _ING_RE = re.compile(rf"\b{_PREPOSITIONS}\s+(\w+ing)\b", re.IGNORECASE)
 _ABBR_RE = re.compile(r"(?<![\w.\-])([A-Z][A-Z0-9]{1,6}s?)(?!\w)(?!\.\w)(?!-\w)")  # "HC-SR04" is a name
+# Where British and American English write the same word in another way: the British letters, and the American ones.
+_AMERICAN = {
+    "colour": "color", "grey": "gray", "centre": "center", "centring": "centering", "metre": "meter", "litre": "liter", "fibre": "fiber", "behaviour": "behavior", "favour": "favor",
+    "neighbour": "neighbor", "aluminium": "aluminum", "catalogue": "catalog", "mould": "mold", "licence": "license", "labell": "label", "cancelled": "canceled", "modell": "model",
+    "judgement": "judgment", "artefact": "artifact", "towards": "toward", "afterwards": "afterward", "whilst": "while", "learnt": "learned", "programme ": "program ",
+}
+_BRITISH_RE = re.compile(rf"\w*({'|'.join(_AMERICAN)})(?!edby)\w*|\b\w*(?:organ|recogn|real|initial|normal|optim|minim|maxim|summar|custom|synchron|special|util|final|emphas|capital)is(?:e[ds]?|ing|ers?|ation)\b|\banalys(?:e[ds]?|ing)\b", re.IGNORECASE)
 _WORD_RE = re.compile(r"[\w][\w'’.\-/+]*")
 
 
@@ -100,6 +108,9 @@ def lint_text(text: str, kind: str = "description", known_abbr: Iterable[str] = 
             if m.group(1).lower() not in _ING_NOUNS:
                 out.append({"rule": "ing_noun", "sentence": short,
                             "fix": f"Do not use '{m.group(1)}' as a noun. Write a full clause, for example 'before you connect'."})
+        for m in _BRITISH_RE.finditer(s):
+            better = _AMERICAN.get((m[1] or "").lower(), "").strip()
+            out.append({"rule": "american", "sentence": short, "fix": f"Write American English: '{better or re.sub('s(?=[^s]*$)', 'z', m[0])}', not '{m[0].strip()}'."})
         if kind == "instruction":
             for m in _PASSIVE_RE.finditer(s):
                 out.append({"rule": "passive", "sentence": short,

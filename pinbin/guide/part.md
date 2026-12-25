@@ -9,7 +9,7 @@
  "src": [{"name": "Maker's sheet", "url": "https://…", "say": "What it proves"}],
  "unsure": true, "place": "Drawer 2", "note": "…", "fit": {…}}
 ```
-Only `name` and `type` are needed. If a part with this name exists, read “Another one of the same” in the guide “start” first. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Before you write a `place`, look which places exist, and use the same words. A `note` can have simple Markdown: `**bold**`, `*italic*`, `# heading`, `- list` and `[name](https://…)`. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
+Only `name` and `type` are needed. If a part with this name exists, read “Another one of the same” in the guide “start” first. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Before you write a `place`, look which places exist, and use the same words. Read “Storage” in the guide “start”. A `note` can have simple Markdown: `**bold**`, `*italic*`, `# heading`, `- list` and `[name](https://…)`. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
 
 ## Its picture
 Pinbin makes the 3D model and the flat drawing itself, once for each kind of part, and keeps them. You cannot send a model, and Pinbin cannot store a photo that you send. Ask the person to keep the good photos for the model. A good model needs good photos of the person's own part, and the maker's drawing for the size.
@@ -35,19 +35,19 @@ A project can use a part only if Pinbin knows its legs and its size. Pinbin alre
 |---|---|
 | `job` | One or two words: `Distance`. The titles of its wires use it. |
 | `me` | How a sentence names it: `the distance sensor` |
-| `legs` | `[["VCC", 0, 0], ["Trig", 1, 0], ["Echo", 2, 0], ["GND", 3, 0]]`: name, and place in **holes** from the first leg. The second number goes to the right, and the third towards the person. Seen from above. The middle gap of the breadboard counts as two rows. |
-| `body` | What it covers, in **millimetres** from the first leg: `[{"x": 3.8, "y": 5, "w": 45, "h": 20}]`. x and y are the middle of the box. A round one is `{"a": [x, y], "b": [x, y], "r": radius}`. |
-| `tall` | Its height in millimetres |
+| `legs` | `[["VCC", 0, 0], ["Trig", 1, 0], ["Echo", 2, 0], ["GND", 3, 0]]`: name, and place in **holes** from the first leg. The second number goes to the right, and the third toward the person. Seen from above. The middle gap of the breadboard counts as two rows. |
+| `body` | What it covers, in **millimeters** from the first leg: `[{"x": 3.8, "y": 5, "w": 45, "h": 20}]`. x and y are the middle of the box. A round one is `{"a": [x, y], "b": [x, y], "r": radius}`. |
+| `tall` | Its height in millimeters |
 | `turns` | How it may stand: 0 is as described, and each turn is a quarter to the right. Usual: `[0, 2]` |
 | `row` | For a part without names on it: its legs in one row, from left to right. The texts then say “left leg”. It also needs `put`, because the wrong way around can break it or burn the person. |
-| `flat` | Where its flat side looks: `[0, 1]` is towards the person, and `[0, -1]` is away. Then write `{flat}` in `put`: “Turn the flat side {flat}.” |
+| `flat` | Where its flat side looks: `[0, 1]` is toward the person, and `[0, -1]` is away. Then write `{flat}` in `put`: “Turn the flat side {flat}.” |
 | `say` | What the person calls a leg: `{"plus": "long leg"}`. The names of a module stand on it, so it needs no `say`. |
 | `free` | Legs that stay without a wire |
 | `volts` | `[4.5, 5.5]`: the power that it takes |
 | `io` | The highest voltage that its signal pins take. Always set it for a 3.3 V module. |
 | `gives` | Legs that the module itself drives, such as `["Echo"]` |
 | `ways` | How electricity goes through it: `[{"from": "VCC", "to": "GND", "one": 1, "ma": 15}]`. `ma`: what it uses at most. `ohm`: a resistor. `v` and `max`: for a light, the volts that it takes away and the most mA that it survives. `one`: one direction only. `press`: only while it is pressed. Without `ways`, the page says that nobody has checked this part. |
-| `hand`, `finger`, `clear` | 1 if the person touches it. Free millimetres around it for fingers, or for a sensor that must see. |
+| `hand`, `finger`, `clear` | 1 if the person touches it. Free millimeters around it for fingers, or for a sensor that must see. |
 | `put` | How to push it in. Name each pin with its hole: `VCC goes into {VCC}, …`. Leave it out for a simple module, and Pinbin writes this. |
 | `why` | For a leg, why its wire is there: `{"Trig": "…"}` |
 | `test` | A test without power: `{"t": "Test the button", "legs": ["r", "q"], "b": "Push a wire into {1} and one into {2}. …", "res": [["No beep", "", "…"], ["When pressed", "ok", "…"]]}` |

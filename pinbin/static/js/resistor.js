@@ -1,4 +1,4 @@
-// Find a resistor. Its stripes give its size, and its size gives its stripes, on one page. engine/resistors.js knows the colours and what they mean.
+// Find a resistor. Its stripes give its size, and its size gives its stripes, on one page. engine/resistors.js knows the colors and what they mean.
 import { ART, L, R } from './engine/drawing.js';
 import { P, PINS, cap0, cut, val } from './engine/core.js';
 import { esc } from './text.js';
@@ -8,12 +8,12 @@ import { row } from './rows.js';
 export const FIND = { v: [2, 2, 0, 0, 1], typed: null }; // The stripes from left to right, and text in the size field that is not finished yet
 export const FINDER = { id: 'find', name: 'Find a resistor', look: 'bands', what: '', care: '', get data() { return FIND.v; } };
 
-const BAND4 = '#dcc091', BAND5 = '#79aecb'; // Resistors with four stripes are usually sand-coloured, and those with five are blue
+const BAND4 = '#dcc091', BAND5 = '#79aecb'; // Resistors with four stripes are usually sand-colored, and those with five are blue
 ART.bands = [7.5, 2.9, () => L('M-40 1.45H48', '#a9aeb3', .55) + R(.5, .31, 6.5, 2.28, FIND.v.length == 5 ? BAND5 : BAND4, .8, 'class="ol"') + FIND.v.map((c, i) => { const [a, b] = BANDX[FIND.v.length][i]; return `<g data-k="pin" data-i="${i}">${R(a + 3.75, .33, b - a, 2.24, HUEC[c])}${R(a + 3.55, 0, b - a + .4, 2.9, '#000', 0, 'opacity="0"')}</g>`; }).join('')];
 Object.defineProperty(PINS, 'bands', { enumerable: true, get: () => FIND.v.map((c, i) => { const [a, b] = BANDX[FIND.v.length][i]; return { n: i + 1, name: bandSay(FIND.v, i), x: (a + b) / 2 + 3.75, y: 2.6, side: 'b' }; }) });
 
 export const bandSay = (v, i) => { const c = v[i], job = bandJob(v.length, i); return job == 'dig' ? String(c) : job == 'mul' ? MUL[c] : `±${TOL[c]}${NB}%`; };
-export const huesFor = (v, i) => { const job = bandJob(v.length, i); return [0, 1, 2, 3, 4, 5, 6, 7, ...job == 'dig' ? [8, 9] : [10, 11]].map(c => [c, job == 'dig' ? c > 0 || i > 0 : !!(job == 'mul' ? MUL : TOL)[c]]); }; // Always ten places, so each colour keeps its own. The second value: can this stripe have the colour? The first digit is never 0.
+export const huesFor = (v, i) => { const job = bandJob(v.length, i); return [0, 1, 2, 3, 4, 5, 6, 7, ...job == 'dig' ? [8, 9] : [10, 11]].map(c => [c, job == 'dig' ? c > 0 || i > 0 : !!(job == 'mul' ? MUL : TOL)[c]]); }; // Always ten places, so each color keeps its own. The second value: can this stripe have the color? The first digit is never 0.
 const sameOhm = (a, b) => Math.abs(a - b) < b * 1e-6;
 
 // “220 ohm”, “4.7k”, “4k7” and “1M” give a number of ohms. Anything else gives 0.
@@ -42,13 +42,13 @@ const ownSay = p => p.count ? 'Not counted yet.' : `You own ${p.owned || 'none'}
 
 export function readFind(i) {
   const v = FIND.v, ohm = bandOhm(v), p = ofSize(ohm), box = !p && boxOfAll();
-  const colours = `<div class="hues" role="group" aria-label="Colour of stripe ${i + 1}">${huesFor(v, i).map(([c, can]) => `<button data-hue="${c}" aria-pressed="${v[i] == c}" ${can ? '' : 'disabled'}><i style="background:${HUEC[c]}"></i>${HUE[c]}</button>`).join('')}</div>`;
+  const colors = `<div class="hues" role="group" aria-label="Color of stripe ${i + 1}">${huesFor(v, i).map(([c, can]) => `<button data-hue="${c}" aria-pressed="${v[i] == c}" ${can ? '' : 'disabled'}><i style="background:${HUEC[c]}"></i>${HUE[c]}</button>`).join('')}</div>`;
   const say = FIND.typed !== null && !ohmsOf(FIND.typed) && FIND.typed.trim() ? 'Pinbin cannot read this size. Write it as 220, 4.7k or 1M.'
-    : !bandCommon(v) ? 'This is not a usual size. Look at the colours again.'
+    : !bandCommon(v) ? 'This is not a usual size. Look at the colors again.'
       : p ? '' : box ? `It has no page in Pinbin. Look in your ${cap0(box.name).replace(/^./, c => c.toLowerCase())}.` : 'Pinbin has no part of this size.';
   return {
     title: `${val(ohm, 'Ω')}. ${p ? esc(ownSay(p)) : ''}`.replace(/\. $/, ''),
-    text: `${say ? `<p class="fs">${esc(say)}</p>` : ''}<p class="hue-n"><b>Stripe ${i + 1}: ${HUE[v[i]]}</b></p>${colours}<p><small>Some colours look almost the same. Measure the resistor with your meter before you use it.</small></p>`,
+    text: `${say ? `<p class="fs">${esc(say)}</p>` : ''}<p class="hue-n"><b>Stripe ${i + 1}: ${HUE[v[i]]}</b></p>${colors}<p><small>Some colors look almost the same. Measure the resistor with your meter before you use it.</small></p>`,
     does: p || box ? `<button class="b k" data-go="part-${(p || box).id}">${p ? 'Open this part' : 'Open this box'}</button>` : '',
   };
 }
@@ -72,7 +72,7 @@ export function spread(xs, ws, from, to) {
 }
 
 // ---- The way to this page: from the search, and from each resistor
-const FINDS = ['find', 'resistor', 'resistors', 'stripe', 'stripes', 'band', 'bands', 'colour', 'colours', 'color', 'colors', 'ohm', 'ohms'];
+const FINDS = ['find', 'resistor', 'resistors', 'stripe', 'stripes', 'band', 'bands', 'color', 'colors', 'colour', 'colours', 'ohm', 'ohms'];
 export function findFor(q) { // Which size, or 'any'. A number alone counts only if resistors have this size.
   const ohm = ohmsOf(q), bare = /^[\d.,\s]+$/.test(q), w = cut(q);
   if (ohm) return !bare || ohm >= 10 && [4, 5].some(n => bandCommon(bandsFor(ohm, n)) && sameOhm(bandOhm(bandsFor(ohm, n)), ohm)) ? ohm : 0;

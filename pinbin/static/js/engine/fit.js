@@ -1,6 +1,6 @@
 // How each part fits: sizes, legs, what it needs, and the words for its steps. Every project uses these records. No project is named here.
-// Legs count in holes from the first leg: x to the right, y towards you, with two empty rows for the middle gap. 'n' is the space between the legs of a resistor.
-// Bodies are in millimetres, seen from above: a box { x, y, w, h } around its middle, or a rod { a, b, r }. Turn 0 is as described here, and each turn is a quarter to the right.
+// Legs count in holes from the first leg: x to the right, y toward you, with two empty rows for the middle gap. 'n' is the space between the legs of a resistor.
+// Bodies are in millimeters, seen from above: a box { x, y, w, h } around its middle, or a rod { a, b, r }. Turn 0 is as described here, and each turn is a quarter to the right.
 // In a text, {C} is the hole of leg C, {at C} the hole of its wire, {pin C} its socket on the board, {side A B} where these legs are, {me} the part.
 import { PITCH, ROWY } from './drawing.js';
 import { P, val } from './core.js';
@@ -8,7 +8,7 @@ import { HUE, bandsFor } from './resistors.js';
 import { EC, LCD, UNO, act } from './parts/boards.js';
 
 export const FIT = {};
-const BOX4 = (x, y, w, h) => ({ x, y, w, h }), GO_RES = ohm => ({ go: ['look-size-' + ohm, 'See its colours'] });
+const BOX4 = (x, y, w, h) => ({ x, y, w, h }), GO_RES = ohm => ({ go: ['look-size-' + ohm, 'See its colors'] });
 // What a test shows, in the order of every test: silence, a long beep, on and off
 Object.assign(FIT, {
   ec11: {

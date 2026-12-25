@@ -1,4 +1,4 @@
-// The page for the sign-in. It stands at the address that the person wanted, so afterwards this address opens.
+// The page for the sign-in. It stands at the address that the person wanted, so afterward this address opens.
 import { canPasskey, deviceName, makePasskey, post, usePasskey, whyNot } from './passkey.js';
 
 const $ = id => document.getElementById(id), say = t => { $('said').textContent = t; };

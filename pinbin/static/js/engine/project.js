@@ -1,7 +1,7 @@
 // From a project's data to everything on its page: wires, steps, checks, help, drawings and the program. No project is named here.
 // The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records in fit.js.
 import { ROWY, hole, railHas } from './drawing.js';
-import { BLACK, BLUE, BROWN, GREEN, GREY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colourChecks, colourOf, val } from './core.js';
+import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, val } from './core.js';
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './parts/boards.js';
 import { awayFrom, clashes } from './clearance.js';
@@ -10,7 +10,7 @@ import { flatOf } from './project-drawing.js';
 
 const stripOf = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1), HUB = { GND: 'gnd', '5V': 'pow' };
 const unionOf = () => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); return { join: (a, b) => { up[f(a)] = f(b); }, root: f }; };
-const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GREY], low0 = t => t[0].toLowerCase() + t.slice(1), listOf = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
+const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GRAY], low0 = t => t[0].toLowerCase() + t.slice(1), listOf = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
 
 // The parts of a project, with their records. Two of the same part get a number.
 export function castOf(data) {
@@ -74,7 +74,7 @@ export function make(data, plan, code = '') {
     const o = all[id], w = legWord(o, n); return `hole ${k}, ${ROWY[k[0]] < ROWY[h[0]] ? 'behind' : 'in front of'} ${w ? `the ${w} of ` : ''}${o.me}`;
   };
   // ---- Wires
-  const colours = {}; { let i = 0; for (const n in need.nets) if (!HUB[n] && plan.wires.some(w => w.net == n)) colours[n] = SIGNAL[i++ % SIGNAL.length]; }
+  const colors = {}; { let i = 0; for (const n in need.nets) if (!HUB[n] && plan.wires.some(w => w.net == n)) colors[n] = SIGNAL[i++ % SIGNAL.length]; }
   const drives = n => { const seen = new Set([n]); let at = [n]; while (at.length) { const o = parts.find(o => o.f.ways?.some(w => at.includes(o.legs[w.from]) || at.includes(o.legs[w.to])) && !/^r\d/.test(o.part)); if (o) return o; const more = parts.filter(o => Object.values(o.legs).some(q => at.includes(q))).flatMap(o => Object.values(o.legs)).filter(q => !HUB[q] && !seen.has(q)); more.forEach(q => seen.add(q)); at = more; } return null; }; // The first real part behind the resistors
   const own = (o, n) => all[o]?.f.why?.[n] && fill(all[o].f.why[n], all[o]), named = (net, x) => data.nets?.[net]?.[x];
   const base = plan.wires.map(w => {
@@ -84,20 +84,20 @@ export function make(data, plan, code = '') {
     else if (job != 'sig') { const o = all[i]; t = `${o.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = o.why?.[n] || own(i, n) || (job == 'gnd' ? `It is the way back for the electricity that goes through ${o.me}.` : `${cap0(o.me)} gets its power from here.`); }
     else if (/<$/.test(w.slot)) { t = `Between ${named(w.net, 'name') || 'two parts'}`; why = 'It connects two parts that do not sit next to each other.'; const e = [w.a, w.b].map(k => Object.entries(LEG).find(l => stripOf(l[1]) == stripOf(k))?.[0].split('.')[0]).map(q => all[q]?.job); t = `${e[0]} to ${low0(e[1] || '')}`; }
     else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = says(code, w.net, 'pinMode') && new RegExp(`pinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`); why = named(w.net, 'why') || own(...leg) || (out ? `The Arduino turns ${o.me} on through this wire.` : `The Arduino notices ${o.me} through this wire.`); }
-    return { ...w, id: w.id || `${job[0]}-${w.slot.replace(/ /g, '_')}`, st, job, c: HUB[w.net] ? w.net == 'GND' ? BLACK : RED : colours[w.net], t, why };
+    return { ...w, id: w.id || `${job[0]}-${w.slot.replace(/ /g, '_')}`, st, job, c: HUB[w.net] ? w.net == 'GND' ? BLACK : RED : colors[w.net], t, why };
   });
   for (const w of base) { const l = base.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); Object.assign(w, { A: say(w.a, w.slot), B: say(w.b, w.slot) }); }
   base.sort((a, b) => a.st - b.st || 'gsp'.indexOf(a.job[0]) - 'gsp'.indexOf(b.job[0]) || plan.order.indexOf(a.slot) - plan.order.indexOf(b.slot));
   const wires = () => asBuilt(data.id, base), wiresOf = id => base.filter(w => { const m = all[id]?.f.mark; return [w.a, w.b].some(k => m ? k[0] == m && k[1] == '.' : parts.some(o => o.id == id && Object.entries(LEG).some(([l, h]) => l.startsWith(id + '.') && stripOf(h) == stripOf(k)))); }).map(w => w.id);
-  // ---- Words with holes, sockets and colours in them
+  // ---- Words with holes, sockets and colors in them
   function fill(t, o, more = {}) {
     const ref = x => { const [a, b] = x.split('.'); return b ? [all[a], b] : o?.legs?.[x] !== undefined || o && LEG[o.id + '.' + x] ? [o, x] : [null, x]; }, netOf = x => { const [q, n] = ref(x); return q ? q.legs[n] : n; };
     const way = ([x, y]) => Math.abs(y) >= Math.abs(x) ? y < 0 ? 'back' : 'front' : x < 0 ? 'left' : 'right';
     return t.replace(/\{([^{}]+)\}/g, (_, s) => {
       const [op, ...a] = s.split(' '); if (more[s] !== undefined) return more[s]; if (s == 'me') return o.me; if (s == 'Me') return cap0(o.me);
-      if (s == 'flat') return { back: 'away from you', front: 'towards you', left: 'to the left', right: 'to the right' }[way(QUARTER(o.f.flat, placeOf(o).turn))];
+      if (s == 'flat') return { back: 'away from you', front: 'toward you', left: 'to the left', right: 'to the right' }[way(QUARTER(o.f.flat, placeOf(o).turn))];
       if (op == 'side') { const c = shapes.find(q => q[0] == o)[1], m = a.map(n => hole(LEG[o.id + '.' + n])), x = m.reduce((v, p) => v + p[0], 0) / m.length - (c.x ?? c.a[0]), y = m.reduce((v, p) => v + p[1], 0) / m.length - (c.y ?? c.a[1]); return 'to the ' + way([x, y]); }
-      if (op == 'pin') return pinOf(netOf(a[0])); if (op == 'colour') return colourOf(wires().find(w => w.net == netOf(a[0]) && w.b[1] == '.').c);
+      if (op == 'pin') return pinOf(netOf(a[0])); if (op == 'color' || op == 'colour') return colorOf(wires().find(w => w.net == netOf(a[0]) && w.b[1] == '.').c);
       if (op == 'at') { const [q, n] = ref(a[0]), k = q ? LEG[q.id + '.' + n] : null, w = base.find(w => q ? stripOf(w.a) == stripOf(k) || stripOf(w.b) == stripOf(k) : w.net == n && w.a[1] != '.'); return !w ? k : !q || stripOf(w.a) == stripOf(k) ? w.a : w.b; }
       const [q, n] = ref(s), k = q && LEG[q.id + '.' + n]; if (!k) throw Error(`${data.id}: nothing is called ${s}`); return k;
     });
@@ -147,7 +147,7 @@ export function make(data, plan, code = '') {
         if (o.p.unsure) L.push(['check', `Nobody has checked your ${o.p.name.split(',')[0]}`, `Your agent has not compared your own part with the maker’s page. Read what is printed on it, and look at its legs. If anything differs from this plan, stop and tell your agent.`, [o.id]]);
         for (const c of o.p.check || []) L.push(['check', c.title, c.say, [o.id], src2([o])]);
       }
-      const l = [...stop, ...E, ...L, ...(data.checks || []).map(([k, t, b, on, src]) => [k, fill(t), fill(b), on, src])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]); return colourChecks(pr, l.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(c => c[0]));
+      const l = [...stop, ...E, ...L, ...(data.checks || []).map(([k, t, b, on, src]) => [k, fill(t), fill(b), on, src])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]); return colorChecks(pr, l.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(c => c[0]));
     },
     help() { // First the boards that show whether it works at all, then this project, then its parts
       const l = [], mine = (data.help || []).map(([t, b, on]) => [fill(t), fill(b), on.flatMap(i => all[i] || i == B.id ? [i] : base.filter(w => w.net == i).map(w => w.id))]); for (const o of [...loose, 0, ...parts, B]) if (!o) l.push(...mine); else for (const [t, b, on] of o.f.help || []) { const n = fill(t, o), x = l.some(h => h[0] == n) ? `${n}: ${low0(o.name)}` : n; l.push([x, fill(b, o), Array.isArray(on) ? [...on, o.id] : on == 'only' || o == B ? [o.id] : [o.id, ...wiresOf(o.id)]]); } return l; },

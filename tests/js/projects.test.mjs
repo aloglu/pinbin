@@ -115,13 +115,13 @@ test('marks for a project that is gone do not stay forever', async () => {
   assert.equal((await device(server(), { 'pinbin-want': 'not JSON' })).state('night'), 'Not started');
 });
 
-test('a colour is kept, and the colour of the plan is not', async () => {
-  const s = server(), d = await device(s), wire = 'PLAN.night.wires()[0]', plan = d.js(`colourOf(${wire}.plan)`), id = d.js(wire + '.id');
-  d.js(`recolour(PLAN.night, ${wire}, 'Purple')`); await d.js('line');
+test('a color is kept, and the color of the plan is not', async () => {
+  const s = server(), d = await device(s), wire = 'PLAN.night.wires()[0]', plan = d.js(`colorOf(${wire}.plan)`), id = d.js(wire + '.id');
+  d.js(`recolor(PLAN.night, ${wire}, 'Purple')`); await d.js('line');
   assert.deepEqual({ ...s.build[0].wires }, { [id]: 'Purple' });
-  assert.equal(d.js(`colourOf(${wire}.c)`), 'purple');
-  assert.equal(d.state('night'), 'Not started'); // A colour is not work on the desk
-  d.js(`recolour(PLAN.night, ${wire}, ${JSON.stringify(plan[0].toUpperCase() + plan.slice(1))})`); await d.js('line');
+  assert.equal(d.js(`colorOf(${wire}.c)`), 'purple');
+  assert.equal(d.state('night'), 'Not started'); // A color is not work on the desk
+  d.js(`recolor(PLAN.night, ${wire}, ${JSON.stringify(plan[0].toUpperCase() + plan.slice(1))})`); await d.js('line');
   assert.deepEqual({ ...s.build[0].wires }, {});
 });
 
@@ -214,7 +214,7 @@ test('steps and wires are made once, and again when something changes', async ()
   const d = await device(server()), same = () => d.js('PLAN.night.steps() == PLAN.night.steps() && flatSteps(PLAN.night) == flatSteps(PLAN.night) && PLAN.night.wires() == PLAN.night.wires()');
   assert.equal(same(), true);
   d.js("globalThis.W0 = PLAN.night.wires(); const w = W0.find(w => !w.bare); globalThis.ID = w.id; ST.wire.night = { [w.id]: 'Purple' }");
-  assert.deepEqual([d.js('PLAN.night.wires() == W0'), d.js('PLAN.night.wires().find(w => w.id == ID).c == COLOURS.Purple'), same()], [false, true, true]);
+  assert.deepEqual([d.js('PLAN.night.wires() == W0'), d.js('PLAN.night.wires().find(w => w.id == ID).c == COLORS.Purple'), same()], [false, true, true]);
   d.js("globalThis.K0 = PLAN.kadran.steps(); ST.v.kadran = PLAN.kadran.variants[1].id"); assert.equal(d.js('PLAN.kadran.steps() == K0'), false);
   assert.throws(() => d.js('PLAN.night.steps().push(1)'), /extensible|read only|frozen/); // Everybody gets the same list, so nobody may change it
 });

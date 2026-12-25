@@ -21,7 +21,7 @@ PROJECT = ("id", "name", "goal", "about", "board", "with", "nets", "apart", "scr
 def shown(now, id):
     """What the page needs to show this one record: ("part" or "project", the workshop as a visitor sees it), or None. now: what Store.all() gives."""
     parts = {p["id"]: p for p in now["part"]}
-    out = {"version": 0, **{k: [] for k in KINDS}}
+    out = {"version": 0, **{k: [] for k in KINDS if k != "organizer"}}  # Where the parts are is private
     if id in parts:
         return "part", {**out, "part": [_only(PART, parts[id])]}
     project = next((p for p in now["project"] if p["id"] == id), None)

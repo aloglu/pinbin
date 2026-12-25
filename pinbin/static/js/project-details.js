@@ -1,6 +1,6 @@
 // The words of a project: its steps, wires, parts, checks and program, and its rows in the lists.
 import { ST } from './state.js';
-import { BLACK, COLOURS, KINDS, P, PLAN, WHITE, and, cap0, colourOf, cut, holders, inkOn, misled, needsOf, slug, taken, takenSay } from './engine/core.js';
+import { BLACK, COLORS, KINDS, P, PLAN, WHITE, and, cap0, colorOf, cut, holders, inkOn, misled, needsOf, slug, taken, takenSay } from './engine/core.js';
 import { SRC } from './engine/sources.js';
 import { FIELD, PROJECT, byName, search, waiting } from './records.js';
 import { I, esc, lab, txt, units } from './text.js';
@@ -32,7 +32,7 @@ export const leftOver = pr => { // Wires of another variant that are already on 
 
 // ---- Words
 export const haveSay = (p, n) => ST.guest ? n : p.count ? `${n}, not counted` : p.own ? `${n} of ${p.own}` : p.ord ? `${p.ord} ordered` : 'None'; // 2 of 5: the project needs 2, and there are 5
-const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k ? KINDS[w.k] : 'Thin wire'}, ${colourOf(w.c)}`;
+const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k ? KINDS[w.k] : 'Thin wire'}, ${colorOf(w.c)}`;
 // Where a wire ends: the short name, and a sentence that says where to find it
 function endSay(w, k, pr) {
   const s = w[k == 'a' ? 'A' : 'B'], bare = x => x.replace(/^(hole|the) /, '').replace(/^[a-z]{3}/, cap0), m = /^(.*?) \((.*)\)$/.exec(s) || !pr.solder && /^(.*?), (.*)$/.exec(s);
@@ -43,19 +43,19 @@ function endSay(w, k, pr) {
 const refLine = keys => keys ? `<p><small>${keys.split(' ').map(k => SRC[k]).filter(Boolean).map(s => s[1] ? `<a class="t" href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>` : esc(s[0])).join(', ')}</small></p>` : '';
 const resultRows = s => (s.res || []).map(([n, k, t]) => `<p class="rs"><b>${esc(units(n))}</b><span>${{ ok: '<i class="s good">Good</i>', stop: '<i class="s stop">Stop</i>' }[k] || ''}${txt(t)}</span></p>`).join(''); // Every result of a test and what it means
 
-// ---- A wire: which one to take, where it goes, and why. Where it goes is the biggest. The colours open only when the person asks for them.
-// Black on a dark page and white on a light page are a little greyer, so the block needs no border.
+// ---- A wire: which one to take, where it goes, and why. Where it goes is the biggest. The colors open only when the person asks for them.
+// Black on a dark page and white on a light page are a little grayer, so the block needs no border.
 export const block = c => `--on:${inkOn(c)};--w:${c == BLACK ? `light-dark(${c},#454c53)` : c == WHITE ? `light-dark(#d2d6d4,${c})` : c}`;
 function wireSay(pr, w, why, open) {
   const E = [endSay(w, 'a', pr), endSay(w, 'b', pr)], find = E.map(e => e[1]).filter(Boolean).join(' '), warn = misled(w);
-  const colours = `<span class="pal cs" role="group" aria-label="Colour of your wire">${Object.entries(COLOURS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</span>`;
-  const take = w.bare || pr.draft || ST.guest ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change colour" aria-label="${kindSay(w)}. Change colour" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>${open ? colours : ''}`;
-  const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colourOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
+  const colors = `<span class="pal cs" role="group" aria-label="Color of your wire">${Object.entries(COLORS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</span>`;
+  const take = w.bare || pr.draft || ST.guest ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change color" aria-label="${kindSay(w)}. Change color" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>${open ? colors : ''}`;
+  const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colorOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
   return { take, text: `<p class="ends"><b>${wireRing(pr, w.a)}${esc(units(E[0][0]))}</b><b>${wireRing(pr, w.b)}${esc(units(E[1][0]))}</b></p>${reason}` };
 }
-export function recolour(pr, w, name) {
-  want(pr.id, { wires: { [w.id]: COLOURS[name] == w.plan ? null : name } }, `Wire colour: ${w.t}`);
-  M3?.recolour(pr.id, w.id, w.c, COLOURS[name]);
+export function recolor(pr, w, name) {
+  want(pr.id, { wires: { [w.id]: COLORS[name] == w.plan ? null : name } }, `Wire color: ${w.t}`);
+  M3?.recolor(pr.id, w.id, w.c, COLORS[name]);
 }
 
 // ---- What the page says about the chosen thing in a project, and what stands in its tabs
@@ -136,4 +136,4 @@ export async function copyProgram(pr) {
   getSelection().removeAllRanges(); getSelection().addRange(r);
   toast('The program is selected. Copy it now.');
 }
-const wireRing = (pr, k) => `<i class="ri ${k[1] == '.' || pr.solder ? 'dk' : 'lt'}"></i>`; // The same colour as the ring in the picture
+const wireRing = (pr, k) => `<i class="ri ${k[1] == '.' || pr.solder ? 'dk' : 'lt'}"></i>`; // The same color as the ring in the picture

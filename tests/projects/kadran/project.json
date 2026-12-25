@@ -23,7 +23,7 @@
     "screen": { "part": "round", "legs": { "RST": "RST", "CS": "CS", "DC": "DC", "SDA": "SDA", "SCL": "SCL", "GND": "GND", "VCC": "3V3" } },
     "tape": { "part": "tape" }, "bat": { "part": "lipo", "plug": "batsock" }, "spacer": { "part": "spacer" }, "post": { "part": "post-8", "n": 4 }
   },
-  "nets": { "BATN": { "job": "ground" }, "BATP": { "job": "power" }, "ON": { "job": "power" }, "3V3": { "job": "power" }, "HALF": { "name": "Battery measurement", "why": "It carries half of the battery voltage.", "colour": "Grey" } },
+  "nets": { "BATN": { "job": "ground" }, "BATP": { "job": "power" }, "ON": { "job": "power" }, "3V3": { "job": "power" }, "HALF": { "name": "Battery measurement", "why": "It carries half of the battery voltage.", "color": "Gray" } },
   "variants": [
     { "id": "v2", "name": "V2", "title": "V2: the program restarts the screen", "about": "This is V2.", "on": ["screen.RST"],
       "say": "A wire goes from pin D0 to RST on the screen. The program can then restart the screen by itself if the picture goes wrong. All 11 signal pins of the XIAO are in use." },
@@ -57,9 +57,9 @@
     "knob.GND": ["Knob ground", "The knob needs ground to show that it turns."],
     "knob.GND2": ["Ground of the knob button", "The button inside the knob has a ground leg of its own."],
     "xiaosock.minus": ["Battery minus", "It is the way back to the battery. It joins the other ground wires inside the XIAO."],
-    "xiao capbat": ["Battery measurement", "Pin {pin HALF} measures half of the battery voltage here.", "Grey"],
-    "capbat r1": ["Capacitor of the battery measurement", "The small capacitor keeps the battery measurement calm.", "Grey"],
-    "r1 r2": ["Join the two resistors", "Between them, the battery voltage is only half.", "Grey"],
+    "xiao capbat": ["Battery measurement", "Pin {pin HALF} measures half of the battery voltage here.", "Gray"],
+    "capbat r1": ["Capacitor of the battery measurement", "The small capacitor keeps the battery measurement calm.", "Gray"],
+    "r1 r2": ["Join the two resistors", "Between them, the battery voltage is only half.", "Gray"],
     "screen.SDA": ["Screen, SDA", "It carries the picture to the screen.", "Yellow"],
     "screen.SCL": ["Screen, SCL", "It keeps the messages in step, like a drum.", "Orange"],
     "screen.DC": ["Screen, DC", "It tells the screen if the next message is a picture or a command.", "Green"],

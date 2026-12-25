@@ -15,7 +15,7 @@ from .kinds import Invalid
 from .store import Conflict, Missing
 
 DRAFT = re.compile(r"draft-\d+")
-NOT_FOR_PLANS = ("note", "place", "photo", "owned", "count", "path")
+NOT_FOR_PLANS = ("note", "place", "suggest", "photo", "owned", "count", "path")
 
 
 class Work:
@@ -180,6 +180,8 @@ def _not_a_draft(actions):
 def _target(actions, projects):
     """The one project of a draft."""
     ok = [a for a in actions if isinstance(a, dict) and a.get("do") in ("create", "edit")] if isinstance(actions, list) else []
+    if any(a.get("kind") == "organizer" for a in ok):
+        raise Invalid("An organizer cannot wait in a draft. Send it on its own, without draft.")
     if not ok or len(ok) != len(actions):
         raise Invalid("A draft can only create or edit records. Counts and removals wait until the person keeps it.")
     l = {a["id"] for a in ok if isinstance(a.get("id"), str) and (a.get("kind") == "project" or a["do"] == "edit" and a["id"] in projects)}

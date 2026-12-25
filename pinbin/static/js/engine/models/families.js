@@ -1,4 +1,4 @@
-// The 3D models of the families in ../parts/families.js. Sizes are in millimetres. A part lies or stands as it would on a desk, and in the same position as its flat drawing.
+// The 3D models of the families in ../parts/families.js. Sizes are in millimeters. A part lies or stands as it would on a desk, and in the same position as its flat drawing.
 import { BREADS, PITCH } from '../drawing.js';
 import { wide } from '../parts/families.js';
 

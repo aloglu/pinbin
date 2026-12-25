@@ -15,7 +15,7 @@ export function DESK3(K) {
     e.setAttribute('normal', new T.BufferAttribute(out, 3)); return e;
   };
   const wall = (g, r, h, m, x, y, z, from = 0, sweep = 2 * pi) => mesh(g, new T.CylinderGeometry(r, r, h, 56, 1, true, from, sweep), m, x, y + h / 2, z); // Only the outside of a cylinder
-  // A wall that shows a print. fn draws in millimetres, x to the right and y down. It stands at z and looks to +z.
+  // A wall that shows a print. fn draws in millimeters, x to the right and y down. It stands at z and looks to +z.
   const label = (g, x, y, z, w, h, fn, px = 40, o = {}) => { const u = group(g, x, y, z); u.rotation.x = pi / 2; return print(u, w, h, .012, fn, px, o); };
 
   // ---- Raspberry Pi Pico 2, without pins, as it comes. The top of the board is at y 0.
@@ -29,7 +29,7 @@ export function DESK3(K) {
     const deep = { [P2.green]: '#0f8a56', [P2.deep]: '#085236', [P2.light]: '#46ab7c', '#07472c': '#063a24' }, tint = l => l.map(o => deep[o.c] ? { ...o, c: deep[o.c] } : o); // The light in the 3D view makes the same green lighter
     print(g, w, h, .01, k => { marksC(k, tint([area(`M0 0H${w}V${h}H0Z`, P2.green), ...P2.tracks, ...P2.vias.map(p => dot(...p, .17, '#0a4f36')), ...P2.tests.map(p => dot(...p, .9, '#8c7a45')), ...P2.front])); k.globalCompositeOperation = 'destination-out'; for (const p of [...at.map(p => [...p, .5]), ...P2.debug.map(x => [x, dz, .5]), ...P2.holes.map(p => [...p, 1.05]), ...ys.flatMap(y => [[0, y, b], [w, y, b]]), ...P2.debug.map(x => [x, h, b])]) { k.beginPath(); k.arc(...p, 0, 7); k.fill(); } }, 44, { roughness: .55, envMapIntensity: .5 });
     for (const y of [.012, -t - .05]) many(g, ring(1.9, 1.05), bare, P2.holes.map(p => [p[0], y, p[1]])); many(g, new T.CylinderGeometry(.52, .52, .04, 28), gilt, P2.tests.map(p => [p[0], .03, p[1]])); many(g, new T.CylinderGeometry(.28, .28, .04, 18), gilt, [[11.1, .03, 20.3], [11.1, .03, 20.9]]);
-    // Small parts. The metal ends of all of them are one mesh, and so is each colour.
+    // Small parts. The metal ends of all of them are one mesh, and so is each color.
     for (const [x, z, a, d, kind, r = 0] of P2.small) { const o = spin(g, x, z, -r * pi / 180), long = a > d, big = Math.max(a, d) > 1.2, y = big ? .62 : .36, e = (long ? a : d) * .26, m = std({ c: '#b98a4e', r: '#1d1f21', l: '#f3e8bd' }[kind], kind == 'l' ? .3 : .55);
       if (long) { bx(o, -a / 2, 0, -d / 2, e, y, d, solder(), .06, .05); bx(o, a / 2 - e, 0, -d / 2, e, y, d, solder(), .06, .05); bx(o, -a / 2 + e * .9, 0, -d / 2 + .02, a - 1.8 * e, y * .96, d - .04, m, .05, .04); } else { bx(o, -a / 2, 0, -d / 2, a, y, e, solder(), .06, .05); bx(o, -a / 2, 0, d / 2 - e, a, y, e, solder(), .06, .05); bx(o, -a / 2 + .02, 0, -d / 2 + e * .9, a - .04, y * .96, d - 1.8 * e, m, .05, .04); } }
     const flat = (l, y, words, px = 70) => { const [x, z, a, d] = l; print(group(g, x, 0, z), a, d, y, k => { k.translate(-x, -z); marksC(k, words); }, px); };
@@ -94,7 +94,7 @@ export function DESK3(K) {
     if (k != 'gold') { const q = new T.Shape(); q.absarc(0, 0, r - wallT, 0, 2 * pi); q.holes.push(new T.Path().absarc(0, 0, r - 2.1, 0, 2 * pi, true)); mesh(g, soft(plate(q, h - 5, { curveSegments: 60 })), pl, 0, k == 'silver' ? 1.6 : .5, 0); for (let i = 0; i < 4; i++) { const a = group(g); a.rotation.y = i * pi / 2 + .5; bx(a, tubeR - .3, 2.2, -.9, r - 2.1 - tubeR + .6, h - 6.5, 1.8, pl, .1, .05); } }
     const all = group(); g.position.set(r, 0, r); all.add(g); return { g: all, view: [.1, .78] };
   }
-  function screwCap() { // Grey plastic, a green top, and a brass tube that a small screw at the side presses on the shaft
+  function screwCap() { // Gray plastic, a green top, and a brass tube that a small screw at the side presses on the shaft
     const o = KNOBCAP.screw, g = group(), r = o.d / 2, h = o.h, m = std('#4d5157', .62), s = path(gearLine(o.n, r, .6, .42, .5)); s.closePath(); s.holes.push(new T.Path().absarc(0, 0, r - 1.5, 0, 2 * pi, true)); const e = plate(s, h - 1.2, { curveSegments: 60 }), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 - .1 * p.getY(i) / h; p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } e.computeVertexNormals(); mesh(g, soft(e), m);
     const R1 = r * .905; lathe(g, [[R1 - .56, h - 1.25], [6.86, h - .85], [6.75, h - .8]], m, 0, 0, 0, 72); lathe(g, [[6.75, h - 1], [6.7, h - .45], [6.45, h - .12], [6, h], [0, h + .12]], std('#1d8a3c', .5, 0, { envMapIntensity: .5 }), 0, 0, 0, 72); bx(g, -.48, h - .02, -5.6, .96, .16, 4.8, std('#f1f3f1', .5), .1, .05);
     lathe(g, [[r - 1.5, 0], [r - 2, 9], [0, h - 1.6]], std('#3a3d42', .7, 0, { side: T.DoubleSide }), 0, 0, 0, 60); lathe(g, [[3, .8], [3, 10], [4.35, 10], [4.35, .8], [3, .8]], std('#c79a45', .32, 1, { side: T.DoubleSide }), 0, 0, 0, 60); cyl(g, 0, 9.5, 0, 3, .2, std('#15130c', .9)); for (let i = 0; i < 7; i++) { const a = group(g); a.rotation.y = i * 2 * pi / 7; bx(a, 5.6, 1.6, -.35, 1.2, 8, .7, std('#7c8187', .6), .1, .05); }

@@ -11,7 +11,7 @@ const SCREEN = `const see = e => !!e?.checkVisibility(), t = e => e?.innerText.r
   const rows = [...document.querySelectorAll('#ls li')].filter(e => { const b = e.getBoundingClientRect(); return b.bottom > box.top + 1 && b.top < box.bottom - 1; });
   const high = rows.reduce((a, e) => a + e.getBoundingClientRect().height, 0), full = Math.min($1('#ls ul').offsetHeight - ls.scrollTop, ls.clientHeight), unfold = $1('#rows .r[aria-expanded=true]');
   return { list: see(ls) ? see($1('#find')) && t($1('#hits')) || (t($1('#bar [aria-current=true]')) ?? '') : null, holes: see(ls) && !LSEMPTY() && high < full - 2 ? 'the list ends after ' + high + ' of ' + full + ' pixels' : '', top: see(ls) ? Math.round(ls.scrollTop) : null,
-    query: $1('#find').value, page: [...document.querySelectorAll('h1')].filter(see).map(t).join(' + ') || null, step: see($1('.at')) ? +/\\d+/.exec(t($1('.at span')))[0] : null, row: see(unfold) ? unfold.dataset.k + ' ' + unfold.dataset.i : null,
+    query: $1('#find').value, page: [...document.querySelectorAll('h1')].filter(see).map(e => { const f = e.querySelector('input'); return f ? f.value || f.placeholder : t(e); }).join(' + ') || null, step: see($1('.at')) ? +/\\d+/.exec(t($1('.at span')))[0] : null, row: see(unfold) ? unfold.dataset.k + ' ' + unfold.dataset.i : null,
     hash: ST.here, url: location.pathname, at: history.state?.n };`.replace('!LSEMPTY()', "!$1('#ls .none0')");
 
 export async function person(t, size) {
@@ -50,15 +50,15 @@ export const ways = size => async t => {
 
   await t.test('a page of Settings, a part from it, and back', async () => {
     await start('parts'); const before = phone ? null : await press('#ls a[data-page="part-ledr"]'), set = await press('#bar a[data-page="settings"]'); assert.deepEqual([set.url, set.page], ['/settings', phone ? null : before.page], 'the page stays until the person chooses a line');
-    const places = await press('#ls a[data-page="set-places"]'); assert.deepEqual([places.url, places.page], ['/settings/places', 'Places']); same(await back(), set, 'Back to the list'); same(await forward(), places, 'Forward');
+    const places = await press('#ls a[data-page="set-storage"]'); assert.deepEqual([places.url, places.page], ['/settings/storage', 'Storage']); same(await back(), set, 'Back to the list'); same(await forward(), places, 'Forward');
     if (phone) { same(await arrow(), set, 'the arrow'); assert.equal((await seen()).at, set.at, 'it does not add a page'); }
-    await press('#ls a[data-page="set-missing"]'); await press('[data-gap="no-photo"]'); await p.evaluate(`scroller().scrollTop = 300; return 1`); const list = await seen(), y = () => p.evaluate(`return Math.round(scroller().scrollTop)`), at = await y(); assert.equal(at, 300); assert.equal(list.url, '/settings/no-photo');
+    await press('#ls a[data-page="set-incomplete"]'); await press('[data-gap="no-photo"]'); await p.evaluate(`scroller().scrollTop = 300; return 1`); const list = await seen(), y = () => p.evaluate(`return Math.round(scroller().scrollTop)`), at = await y(); assert.equal(at, 300); assert.equal(list.url, '/settings/no-photo');
     const row = await p.evaluate(`return [...document.querySelectorAll('#rows a[data-page^=part-]')].find(e => { const r = e.getBoundingClientRect(); return r.top >= 200 && r.bottom <= innerHeight && e.dataset.page != 'part-ledr'; }).dataset.page`), part = await press(`#rows a[data-page="${row}"]`); assert.equal(part.hash, row);
-    if (!phone) { assert.equal(await p.evaluate(`return document.querySelector('.gear').getAttribute('aria-current') + document.querySelector('#ls a[aria-current=true]').dataset.page`), 'trueset-missing', 'the list of Settings stays'); assert.equal(await p.evaluate(`return document.querySelector('#main').checkVisibility()`), true, 'the picture is there'); }
+    if (!phone) { assert.equal(await p.evaluate(`return document.querySelector('.gear').getAttribute('aria-current') + document.querySelector('#ls a[aria-current=true]').dataset.page`), 'trueset-incomplete', 'the list of Settings stays'); assert.equal(await p.evaluate(`return document.querySelector('#main').checkVisibility()`), true, 'the picture is there'); }
     same(await arrow(), list, 'the arrow'); assert.equal(await y(), at, 'the same place on the page'); same(await forward(), part, 'Forward'); same(await back(), list, 'Back'); assert.equal(await y(), at);
     if (!phone) { const parts = await press('#bar a[data-page="parts"]'); assert.equal(parts.page, before.page, 'the part from before Settings comes back'); same(await back(), list, 'Back into Settings');
-      await press('#bar a[data-page="settings"]'); assert.equal((await seen()).page, 'What is missing', 'the button leaves an open page of Settings as it is');
-      const typed = await start('settings'); assert.notEqual(typed.page, 'What is missing'); assert.equal(await p.evaluate(`return document.querySelector('#main').checkVisibility()`), true, 'a part stands beside the list'); }
+      await press('#bar a[data-page="settings"]'); assert.equal((await seen()).page, 'Incomplete', 'the button leaves an open page of Settings as it is');
+      const typed = await start('settings'); assert.notEqual(typed.page, 'Incomplete'); assert.equal(await p.evaluate(`return document.querySelector('#main').checkVisibility()`), true, 'a part stands beside the list'); }
   });
 
   await t.test('a project, its steps, and back', async () => {
@@ -187,7 +187,7 @@ export const rowsOpen = size => async t => {
     const y = await place('#rows .tabs'); for (const tab of ['Similar', 'Sources', 'History', 'Pins']) { await press(`[data-tab=${tab}]`); assert.equal(await place('#rows .tabs'), y, tab); }
   });
 
-  await t.test('the colours of a wire open in place', async () => {
+  await t.test('the colors of a wire open in place', async () => {
     await start('project-night'); await press('[data-tab=Wires]'); await press(at('wire', 1)); const y = await place('#rows [data-pal]'); await press('#rows [data-pal]');
     const r = await p.evaluate(`const c = document.querySelector('#rows .cs').getBoundingClientRect(); return c.bottom <= innerHeight + 1`); assert.equal(r, true); const z = await place('#rows [data-pal]'); assert.ok(z <= y && z > 0); await press('#rows [data-pal]'); assert.equal(await place('#rows [data-pal]'), z);
   });

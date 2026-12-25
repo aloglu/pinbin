@@ -19,7 +19,7 @@ const mcp = () => location.origin + '/mcp';
 export async function copyMcp(b) {
   try { await navigator.clipboard.writeText(mcp()); b.textContent = 'Copied'; b.classList.add('did'); } catch { toast('This browser did not let Pinbin copy. Select the address instead.'); }
 }
-const day = s => new Date(s * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = s => new Date(s * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 const item = (k, what, about, more = '') => `<li class="r key"><span class="n">${esc(k.name)}<small>${about}</small></span>${more}${what ? `<button class="b bad" data-${what}="${esc(k.id)}" aria-label="Remove ${esc(k.name)}">Remove</button>` : ''}</li>`;
 
 const soon = '<p class="none0 soon">One moment.</p>';

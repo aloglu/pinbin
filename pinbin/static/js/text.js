@@ -1,7 +1,7 @@
 // Words and small pieces of markup.
 import { WORDS, cap0 } from './engine/core.js';
 
-// Pin labels in screen pixels, around a drawing at x0,y0 with s pixels per millimetre.
+// Pin labels in screen pixels, around a drawing at x0,y0 with s pixels per millimeter.
 export const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const words = t => esc(t).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, l) => `<button class="word" data-word="${k[0].toUpperCase() + k.slice(1)}">${l || k}</button>`);
 export const plain = t => t.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, l) => l || k);
@@ -21,5 +21,5 @@ export const I = {
 export const units = t => t.replace(/(\d) (?=(V|mA|mAh|A|mm|cm|m|kΩ|MΩ|Ω|nF|µF)(?![A-Za-z0-9]))/g, '$1\u00a0').replace(/(\d) × (?=\d)/g, '$1\u00a0×\u00a0');
 export const txt = t => words(units(mark(t)).replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, (all, w, l) => WORDS[cap0(w)] ? all : (l || '|' + w).slice(1))).replace(/class="word"/g, 'class="w"'); // Only words that Pinbin explains get a line under them
 export const lab = k => `<span class="s ${k}">${{ stop: 'Stop', check: 'Check first', none: 'No problem found' }[k]}</span>`;
-export const when = at => { const d = new Date(at), o = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }; if (d.getFullYear() != new Date().getFullYear()) o.year = 'numeric'; return d.toLocaleString('en-GB', o); };
+export const when = at => { const d = new Date(at), o = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }; if (d.getFullYear() != new Date().getFullYear()) o.year = 'numeric'; return d.toLocaleString('en-US', { ...o, hourCycle: 'h23' }); };
 export const who = c => ({ owner: 'You', agent: 'Your agent', import: 'Import from the old Pinbin' })[c.actor] || c.actor;

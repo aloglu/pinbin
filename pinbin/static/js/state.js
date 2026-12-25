@@ -14,10 +14,12 @@ export const ST = {
   term: null, // The word that is explained
   tab: {}, // The open tab of each page
   write: '', // The field that the person writes in. Before that, a note shows its text and a place shows the list of places
+  move: null, // The part whose place the person changes, and the organizer that they look at: [part, organizer]
+  next: null, // The row that is chosen on the page that opens now
   pend: null, // A count that is still changing: { f, id, base, now }
   // Projects
-  pal: false, side: 0, // The colours of a wire are open, and the board is turned over
-  v: {}, wire: {}, at: {}, // The variant, the wire colours and the last step of each project
+  pal: false, side: 0, // The colors of a wire are open, and the board is turned over
+  v: {}, wire: {}, at: {}, // The variant, the wire colors and the last step of each project
   // The list
   drawnRows: '', listTop: null, // The rows that are drawn, and where the list must stand after the next painting
   seeking: false, pageTop: 0, // The search is open, and how far the person had scrolled on a phone before the results took the place of the page

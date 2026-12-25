@@ -1,16 +1,16 @@
 // How each part is drawn. Nothing here depends on whose workshop it is.
 // say: how a sentence names it, when the name in the list does not fit there.
-// m3 is the model: ['own'] has its own function, and ['res', bands] is a resistor with these colours.
+// m3 is the model: ['own'] has its own function, and ['res', bands] is a resistor with these colors.
 // m3d says how exact the model is. two: it opens on both sides. face: the side that shows the most. undrawn: a side without details, because there is no photo of it yet.
-export const PHOTO3 = ["From your photos", "Your photos gave the shape, the colours and the place of each part. A maker’s sheet gave the outside size. The heights are estimates, because the photos look straight down."], SHAPE3 = ["Typical shape", "A typical shape, not a measurement of your copy."], GUIDE3 = ["From a guide", "The size comes from a guide for building with this part. Pinbin has not measured your copy."];
+export const PHOTO3 = ["From your photos", "Your photos gave the shape, the colors and the place of each part. A maker’s sheet gave the outside size. The heights are estimates, because the photos look straight down."], SHAPE3 = ["Typical shape", "A typical shape, not a measurement of your copy."], GUIDE3 = ["From a guide", "The size comes from a guide for building with this part. Pinbin has not measured your copy."];
 export const SIZE3 = ["From its size", "Its name gives the outside size. The rest is a typical shape, not a measurement of your copy."], SHEET3 = ["From a maker’s sheet", "A maker’s sheet gave the size. Nobody has measured your copy."];
 const MINI3 = ["From a maker’s sheet", "The sheet of a board with 170 holes gave the size. The holes and the groove follow the shop photo."];
-const CAP3 = ["From your photos", "Your photos gave the shape and the colours. The shop gave the width and the height, and they agree with the photos."], BOARD3 = ["From the shop photo", "The size is in its name. The number of holes was counted on the shop photo that you confirmed."], SHEETPHOTO3 = ["From a maker’s sheet", "A maker’s sheet of the same type gave the sizes. The rest follows the photo that you confirmed."];
+const CAP3 = ["From your photos", "Your photos gave the shape and the colors. The shop gave the width and the height, and they agree with the photos."], BOARD3 = ["From the shop photo", "The size is in its name. The number of holes was counted on the shop photo that you confirmed."], SHEETPHOTO3 = ["From a maker’s sheet", "A maker’s sheet of the same type gave the sizes. The rest follows the photo that you confirmed."];
 export const SHAPES = {
   uno: { say: 'Arduino Uno', m3: ['own'], m3d: PHOTO3 },
   lcd: { m3: ['own'], m3d: PHOTO3, two: 1 },
-  ec11: { m3: ['own'], m3d: ['From your shop photos', 'The photos gave the shape and the colours. The sizes come from a maker’s drawing of the same kind of knob.'] },
-  enc2: { m3: ['own'], m3d: ['Shape of the black one', 'The photos gave the shape and the colours. The sizes come from a maker’s drawing of the same kind of knob. Your blue ones have a screw thread around the shaft, which this model does not show.'] },
+  ec11: { m3: ['own'], m3d: ['From your shop photos', 'The photos gave the shape and the colors. The sizes come from a maker’s drawing of the same kind of knob.'] },
+  enc2: { m3: ['own'], m3d: ['Shape of the black one', 'The photos gave the shape and the colors. The sizes come from a maker’s drawing of the same kind of knob. Your blue ones have a screw thread around the shaft, which this model does not show.'] },
   btn: { say: 'push buttons', m3: ['own'], m3d: SHAPE3 },
   ledr: { m3d: SHAPE3 },
   ledy: { m3d: SHAPE3 },
@@ -28,7 +28,7 @@ export const SHAPES = {
   usbb: { say: 'USB cable', m3: ['own'] },
   xiao: { m3: ['own'], m3d: PHOTO3 },
   round: { m3: ['own'], m3d: GUIDE3, undrawn: 'bottom' },
-  kcap: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape and the colours. Its width comes from the shop. Its height is an estimate.'] },
+  kcap: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape and the colors. Its width comes from the shop. Its height is an estimate.'] },
   aht: { m3: ['own'], m3d: GUIDE3, face: 'right', undrawn: 'left' },
   r220000: { m3: ['res', [2, 2, 0, 3, 1]], m3d: SHAPE3 },
   c104: { m3: ['own'], m3d: GUIDE3, face: 'left' },
@@ -38,7 +38,7 @@ export const SHAPES = {
   jst: { m3: ['own'], m3d: SHEET3 },
   pb: { m3: ['own'], m3d: GUIDE3 },
   spacer: { m3: ['own'], m3d: GUIDE3 },
-  tape: { m3: ['own'], m3d: ['From the shop photo', 'The photo gave the shape and the colours. The width of 20 mm is in its name. The ring has the usual size of 76 mm.'] },
+  tape: { m3: ['own'], m3d: ['From the shop photo', 'The photo gave the shape and the colors. The width of 20 mm is in its name. The ring has the usual size of 76 mm.'] },
   // ---- Parts in parts/pico2.js and parts/modules.js
   pico2: { say: 'Pico 2', m3: ['own'], m3d: ['From your photos', 'The maker’s drawing gave the size of the board and the place of each hole. Two photos gave everything else. The heights of the small parts are estimates.'] },
   seg4: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape, the words on its side and the lines on its back. The maker’s sheet of the 5461AS gave the sizes and the job of each leg.'] },

@@ -8,10 +8,10 @@ const js = await load({
   part: [part('r220', 'Resistor, 220 Ω', 9), part('r470', 'Resistor, 470 Ω', 0, { fit: { ohm: 470 } }), part('odd', 'Resistor, 4.7 kΩ', 0, { count: 'Some' }), part('maybe', 'Resistor, 33 Ω', 0, { count: 'Maybe in your box' }), part('kit', 'Box of resistors, 600 pieces', 1), part('ldr', 'Light resistor board', 1), part('bread', 'Breadboard', 2), part('bread-big', 'Breadboard', 1), part('bread-red', 'Breadboard', 1)],
 }), get = x => JSON.parse(js(`JSON.stringify(${x})`));
 
-// The colour code of IEC 60062: black 0, brown 1, red 2, orange 3, yellow 4, green 5, blue 6, violet 7, grey 8, white 9. Gold is ×0.1 or 5 %, silver ×0.01 or 10 %, brown 1 %, red 2 %.
+// The color code of IEC 60062: black 0, brown 1, red 2, orange 3, yellow 4, green 5, blue 6, violet 7, gray 8, white 9. Gold is ×0.1 or 5 %, silver ×0.01 or 10 %, brown 1 %, red 2 %.
 const CODE = [
   [220, 5, 'Red Red Black Black Brown'], [220, 4, 'Red Red Brown Gold'], [4700, 4, 'Yellow Violet Red Gold'], [4700, 5, 'Yellow Violet Black Brown Brown'], [1e6, 4, 'Brown Black Green Gold'], [1e6, 5, 'Brown Black Black Yellow Brown'],
-  [10000, 5, 'Brown Black Black Red Brown'], [330, 4, 'Orange Orange Brown Gold'], [68000, 4, 'Blue Grey Orange Gold'], [4.7, 4, 'Yellow Violet Gold Gold'], [4.7, 5, 'Yellow Violet Black Silver Brown'], [91, 5, 'White Brown Black Gold Brown'],
+  [10000, 5, 'Brown Black Black Red Brown'], [330, 4, 'Orange Orange Brown Gold'], [68000, 4, 'Blue Gray Orange Gold'], [4.7, 4, 'Yellow Violet Gold Gold'], [4.7, 5, 'Yellow Violet Black Silver Brown'], [91, 5, 'White Brown Black Gold Brown'],
 ];
 test('a size gives its stripes, and the stripes give the size', () => {
   for (const [ohm, n, want] of CODE) {
@@ -20,13 +20,13 @@ test('a size gives its stripes, and the stripes give the size', () => {
   }
 });
 
-test('what each stripe means, and which colours it can have', () => {
+test('what each stripe means, and which colors it can have', () => {
   assert.deepEqual(get('(FIND.v = [2, 2, 0, 0, 1], FIND.v.map((c, i) => bandSay(FIND.v, i).replace(NB, " ")))'), ['2', '2', '0', '×1', '±1 %']);
   assert.deepEqual(get('(FIND.v = [4, 7, 2, 10], FIND.v.map((c, i) => bandSay(FIND.v, i).replace(NB, " ")))'), ['4', '7', '×100', '±5 %']);
-  const can = i => get(`huesFor([4, 7, 2, 10], ${i}).filter(h => h[1]).map(h => HUE[h[0]]).join(' ')`), all = 'Brown Red Orange Yellow Green Blue Violet Grey White';
+  const can = i => get(`huesFor([4, 7, 2, 10], ${i}).filter(h => h[1]).map(h => HUE[h[0]]).join(' ')`), all = 'Brown Red Orange Yellow Green Blue Violet Gray White';
   assert.equal(can(0), all); assert.equal(can(1), 'Black ' + all);
   assert.equal(can(2), 'Black Brown Red Orange Yellow Green Blue Gold Silver'); assert.equal(can(3), 'Brown Red Green Blue Violet Gold Silver');
-  for (const i of [0, 1, 2, 3]) assert.deepEqual(get(`huesFor([4, 7, 2, 10], ${i}).slice(0, 8).map(h => h[0])`), [0, 1, 2, 3, 4, 5, 6, 7]); // The colours keep their places
+  for (const i of [0, 1, 2, 3]) assert.deepEqual(get(`huesFor([4, 7, 2, 10], ${i}).slice(0, 8).map(h => h[0])`), [0, 1, 2, 3, 4, 5, 6, 7]); // The colors keep their places
 });
 
 test('the size can be written in every usual way', () => {

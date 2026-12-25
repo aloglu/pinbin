@@ -1,8 +1,8 @@
 // From the data of a project on a board for solder to everything on its page: wires, steps, checks, help and drawings. No project is named here.
 // The data says which parts there are, what connects to what, and what the person does after soldering. The layout says where each part stands and which way each wire takes on the back.
-// A hole is [column, row], seen from the side with the parts. A point is a part and its leg, such as screen.VCC. The middle of the board is 0, 0, in millimetres.
+// A hole is [column, row], seen from the side with the parts. A point is a part and its leg, such as screen.VCC. The middle of the board is 0, 0, in millimeters.
 import { ST } from '../state.js';
-import { BLACK, BLUE, BROWN, COLOURS, GREEN, GREY, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colourChecks } from './core.js';
+import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks } from './core.js';
 import { APART, act, meterStep } from './parts/boards.js';
 import { legsAt } from './fit.js';
 import { solderElectric } from './solder-electric.js';
@@ -11,7 +11,7 @@ import { SRC } from './sources.js';
 import { softPath, solderCheck } from './solder.js';
 import { flatBoard } from './solder-drawing.js';
 
-const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GREY], ORDER = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GRAY], ORDER = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 const JOB = { ground: 'g', power: 'p' }, holes = (n, w) => `${n} ${n == 1 ? 'hole' : 'holes'} ${w}`, SIDES = [['left', 'right'], ['upper', 'lower']];
 
 // The parts of a project, with what Pinbin knows about how they sit on the board. First the ones that you solder, in that order.
@@ -50,7 +50,7 @@ export function makeSolder(data, plan) {
     return l.length == 3 ? (across ? ['left', 'middle', 'right'] : ['top', 'middle', 'bottom'])[i] : SIDES[+!across][i];
   };
   const first = (o, bk) => flipped(AT[`${o.id}.${o.f.legs[0][0]}`][0], bk);
-  const about = (o, bk) => { const t = bk ? o.by : o.for; return t ? ' ' + t.replace(/\{side (\w+)\}/, (_, id) => first(o, bk) < first(cast[id], bk) ? 'left' : 'right') : ''; }; // While the parts go in, the job of a part says more than its place, because its neighbours are not there yet
+  const about = (o, bk) => { const t = bk ? o.by : o.for; return t ? ' ' + t.replace(/\{side (\w+)\}/, (_, id) => first(o, bk) < first(cast[id], bk) ? 'left' : 'right') : ''; }; // While the parts go in, the job of a part says more than its place, because its neighbors are not there yet
   function legSay(k, bk) {
     const [o, n] = split(k), l = lineOf(o);
     if (l.length > 2) { const i = bk ? l.length - 1 - l.indexOf(k) : l.indexOf(k), j = Math.min(i, l.length - 1 - i), side = i == j ? 'left' : 'right'; return j ? `the ${ORDER[j]} resistor leg from the ${side}` : `the resistor leg at the ${side} end`; }
@@ -84,10 +84,10 @@ export function makeSolder(data, plan) {
 
   // ---- Wires. The layout says which points they join. The data can say what a wire is for: at its end, between two parts, or for the whole connection.
   const isBare = w => { const [d, e] = delta(w.a, w.b); return Math.abs(d) + Math.abs(e) == 1 && [w.a, w.b].every(k => split(k)[0].f.bends); }; // Two long legs side by side: bend one over
-  const wordsOf = w => { const a = split(w.a)[0], b = split(w.b)[0], own = now().wiring || {}, l = data.wiring || {}, n = data.nets?.[w.net]; return own[w.b] || l[`${a.id} ${b.id}`] || l[`${b.id} ${a.id}`] || l[w.b] || [n?.name || cap0(b.me.replace(/^the /, '')) + (b.f.plain ? '' : `, ${show(w.b)}`), n?.why || `It joins ${legSay(w.a, 1)} and ${legSay(w.b, 1)}.`, n?.colour]; };
+  const wordsOf = w => { const a = split(w.a)[0], b = split(w.b)[0], own = now().wiring || {}, l = data.wiring || {}, n = data.nets?.[w.net]; return own[w.b] || l[`${a.id} ${b.id}`] || l[`${b.id} ${a.id}`] || l[w.b] || [n?.name || cap0(b.me.replace(/^the /, '')) + (b.f.plain ? '' : `, ${show(w.b)}`), n?.why || `It joins ${legSay(w.a, 1)} and ${legSay(w.b, 1)}.`, n?.color || n?.colour]; };
   const careful = w => { const [o, n] = split(w.a), g = o.f.supply?.includes(n) && Object.keys(AT).find(k => split(k)[0] == o && split(k)[1] == 'GND'), [d, e] = g ? delta(w.a, g) : []; return g && Math.abs(d) + Math.abs(e) == 1 ? ` Count carefully: GND is the hole next to ${n}.` : ''; };
-  const drawn = () => { // As planned, before the person chose other colours
-    const nets = [...new Set(plan.wires[now().id].map(w => w.net))].filter(n => jobOf(n) == 's'), W = plan.wires[now().id].map(w => { const job = jobOf(w.net), [t, why, c] = wordsOf(w), bare = isBare(w); return { ...w, id: `${job}-${w.b}`, job, t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' : fill(why)) + careful(w), under: true, c: bare ? '#c3c7ca' : COLOURS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: endSay(w.a), B: endSay(w.b) }; });
+  const drawn = () => { // As planned, before the person chose other colors
+    const nets = [...new Set(plan.wires[now().id].map(w => w.net))].filter(n => jobOf(n) == 's'), W = plan.wires[now().id].map(w => { const job = jobOf(w.net), [t, why, c] = wordsOf(w), bare = isBare(w); return { ...w, id: `${job}-${w.b}`, job, t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' : fill(why)) + careful(w), under: true, c: bare ? '#c3c7ca' : COLORS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: endSay(w.a), B: endSay(w.b) }; });
     for (const w of W) { const l = W.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); } return W;
   };
   const wires = () => asBuilt(data.id, drawn()), ends = k => pr.wires().filter(w => w.b == k).map(w => w.id);
@@ -143,14 +143,14 @@ export function makeSolder(data, plan) {
   const [bw, bh] = board.size, box = [-bw / 2 - 9, -bh / 2 - 4, bw + 24, bh + 8], pr = {
     made: 1, solder: 1, two: 1, id: data.id, name: data.name, goal: data.goal, get saved() { return fill(data.about || ''); }, data, plan, cast, board, box, base: [data.board], obj, needs: Object.entries(needs), part: Object.fromEntries(all.map(o => [o.id, o.part])), AT, rowsOf, loose: {},
     ...(data.variants && { variants: data.variants.map(v => ({ ...v, get on() { return things(v.on); } })) }), wires, steps, show, wrong, legSay, from, mm, judge,
-    point: k => { const [x, y] = mm(k); return [ST.side ? 2 * box[0] + box[2] - x : x, y]; }, path: w => softPath(w.path), // The way of a wire on the back, as points in millimetres. 3D and flat use the same one
+    point: k => { const [x, y] = mm(k); return [ST.side ? 2 * box[0] + box[2] - x : x, y]; }, path: w => softPath(w.path), // The way of a wire on the back, as points in millimeters. 3D and flat use the same one
     checks() {
       const W = pr.wires(), J = judge(W), E = solderElectric({ all, cast, netOf: k => netOf(k), legSay }), kind = k => E.filter(c => c[0] == k).map(c => c.with(3, c[3].flatMap(q => q.includes('.') ? W.filter(w => [w.a, w.b].includes(q)).map(w => w.id) : [q]))), wrong = J.bad.length || kind('stop').length;
       const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong ? [] : [
         ['none', 'No wire covers a point that you need', 'Pinbin measured the way of every wire. No solder point gets more than two wires.', null],
         ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', W.filter(w => w.job != 's').map(w => w.id)], ...kind('none'),
       ])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]);
-      return colourChecks(pr, l.sort((a, b) => rank(a) - rank(b))); // The sort keeps the order inside each kind
+      return colorChecks(pr, l.sort((a, b) => rank(a) - rank(b))); // The sort keeps the order inside each kind
     },
     help: () => (data.help || []).map(([t, b, on]) => [t, fill(b), things(on)]),
     seenFromBack: () => !!ST.side, flat: (on, gone) => flatBoard(pr, on, gone),

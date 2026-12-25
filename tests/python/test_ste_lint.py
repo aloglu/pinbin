@@ -5,7 +5,7 @@ import re
 import unittest
 
 from pinbin.server import STATIC
-from pinbin.ste_lint import lint_text, sentences, word_count
+from pinbin.ste_lint import _BRITISH_RE, lint_text, sentences, word_count
 
 
 GLOSSARY = ["GND", "USB"]
@@ -62,6 +62,15 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(rules("Use INPUT_PULLUP and the ESP32 or LM35 board."), [])
         self.assertEqual(rules("Solder it to the PCB."), ["abbreviation"])
 
+    def test_american_english(self) -> None:
+        self.assertEqual(rules("The colours of the wires are red and grey."), ["american", "american"])
+        self.assertEqual(rules("The colors of the wires are red and gray."), [])
+        self.assertEqual(rules("Organise the drawers. The organizer is on the desk."), ["american"])
+        self.assertEqual(rules("The multimeter is in the center. Otherwise, exercise and promise a precise noise."), [])
+        self.assertEqual(rules("Its programme has 5 centimetres, analysed."), ["american"] * 3)
+        fix = [w["fix"] for w in lint_text("Look at the Colour, and recognise it.", "description")]
+        self.assertEqual(fix, ["Write American English: 'color', not 'Colour'.", "Write American English: 'recognize', not 'recognise'."])
+
     def test_empty_and_non_text(self) -> None:
         self.assertEqual(lint_text(""), [])
         self.assertEqual(lint_text(None), [])  # type: ignore[arg-type]
@@ -86,7 +95,26 @@ def fixed_texts(source: str) -> list[str]:
     return out
 
 
+# Old records and old addresses still have the British spelling. These lines read them.
+OLD_SPELLING = {"core.js": 1, "project.js": 1, "solder-project.js": 1, "router.js": 1, "resistor.js": 1, "agent.js": 1, "solder-data.js": 1, "kinds.py": 1}
+
+
 class FixedTextTests(unittest.TestCase):
+    @unittest.skipIf(STATIC.parent.parent.name == "mutants", "mutmut makes many copies of each line, and has no notes")
+    def test_everything_is_american_english(self) -> None:
+        """Also the names in the code, the guides for agents and the notes, so that nobody copies an old word."""
+        root, found = STATIC.parent.parent, {}
+        files = [f for d in ("pinbin", "docs") for f in sorted((root / d).rglob("*")) if f.suffix in (".js", ".py", ".md", ".html", ".css", ".json", ".ino") and "vendor" not in f.parts]
+        self.assertGreater(len(files), 80)
+        for f in [*files, root / "README.md", root / "AGENTS.md"]:
+            if f.name != "ste_lint.py":
+                for n, line in enumerate(f.read_text("utf-8").splitlines(), 1):
+                    if f.suffix == ".md" and "guide" not in f.parts:
+                        line = re.sub(r"`[^`]*`", "", line)  # The notes can name an old word in code
+                    if _BRITISH_RE.search(line):
+                        found.setdefault(f.name, []).append(f"{n}: {_BRITISH_RE.search(line)[0]}")
+        self.assertEqual({k: v for k, v in found.items() if len(v) != OLD_SPELLING.get(k)}, {})
+
     def test_every_fixed_text_is_plain_english(self) -> None:
         bad, n = [], 0
         for f in sorted((STATIC / "js").rglob("*.js")):

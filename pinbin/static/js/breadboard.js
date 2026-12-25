@@ -1,4 +1,4 @@
-// The holes of a breadboard: which ones the metal inside joins. BREADS in engine/drawing.js has the size of each board. All numbers are in millimetres from the corner at the back on the left.
+// The holes of a breadboard: which ones the metal inside joins. BREADS in engine/drawing.js has the size of each board. All numbers are in millimeters from the corner at the back on the left.
 import { BREADS, PITCH, n2 } from './engine/drawing.js';
 import { lab, txt } from './text.js';
 import { row } from './rows.js';

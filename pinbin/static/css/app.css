@@ -212,6 +212,7 @@ ul {
 [data-bold] {
   display: grid;
   place-content: center;
+  justify-items: center;
 }
 [data-bold]::after {
   content: attr(data-bold) / '';
@@ -435,7 +436,7 @@ a.r .th {
   margin: 0;
   padding: 20px 22px 24px;
 }
-/* The colours of a resistor, small, in its row */
+/* The colors of a resistor, small, in its row */
 .r .strs {
   display: flex;
   gap: 3px;
@@ -533,13 +534,9 @@ a.r .th {
   height: 64px;
   margin: 0;
   padding: 0 22px 8px;
-  border-bottom: 1px solid var(--line);
-  color: var(--sub);
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 1.25;
+  line-height: 1.2;
 }
-#ls [data-archive] { /* A row with its own space above, so the colour under the mouse is around the words */
+#ls [data-archive] { /* A row with its own space above, so the color under the mouse is around the words */
   height: 48px;
   min-height: 48px;
   margin-top: 16px;
@@ -571,6 +568,7 @@ a.r .th {
   margin: 0 -16px -8px 0;
   padding: 15px 16px 5px;
   color: var(--act);
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -611,7 +609,7 @@ a.r .th {
   line-height: 1.3;
   white-space: nowrap;
 }
-/* A project that is built or in the archive has a label. All other states are plain grey words */
+/* A project that is built or in the archive has a label. All other states are plain gray words */
 .s:is(.built, .old) {
   display: inline-flex;
   align-items: center;
@@ -640,6 +638,13 @@ a.r .th {
 .s.check {
   background: #ffcc1f;
   color: #161616;
+}
+.s.ask {
+  background: var(--fill);
+  color: #fff;
+}
+.orgr .s {
+  margin-top: 6px;
 }
 .s.none {
   box-shadow: inset 0 0 0 1px currentColor;
@@ -769,6 +774,47 @@ a.t {
   font-size: 23px;
   line-height: 1.2;
 }
+/* The pages above this one, and the title, in one line */
+.path {
+  display: flex;
+  align-items: start;
+}
+.path a {
+  overflow: hidden;
+  color: var(--act);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.path svg {
+  flex: none;
+  width: 20px;
+  height: 28px;
+  margin: 0 18px 0 6px; /* Space for the border of the field that takes the place of the title */
+  fill: none;
+  stroke: var(--sub);
+  stroke-width: 2;
+}
+.path h1 {
+  flex: 0 1 auto;
+}
+.path a ~ h1 { /* One line. Without enough space, the names of the pages above get shorter first */
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.path a ~ h1:has(input) {
+  flex-shrink: 1;
+  overflow: visible;
+}
+.top a[data-back='set-storage'] {
+  flex: none;
+}
 .top :is([data-share], .cart) {
   margin-block: -8px;
 }
@@ -778,7 +824,7 @@ a.t {
 #app :is([data-share], .cart).on {
   color: var(--act);
 }
-.top [data-back] {
+.top > a[data-back] {
   grid-column: 1 / -1;
   justify-self: start;
   display: inline-flex;
@@ -814,15 +860,18 @@ a.t {
 }
 #rows h3 {
   margin: 0;
-  padding: 28px 22px 6px;
+  padding: 28px 22px 8px;
+  line-height: 1.2;
+}
+:is(#ls, #rows) h3 { /* One heading for a group of rows, everywhere */
+  border-bottom: 1px solid var(--line);
   font-size: 20px;
   font-weight: 700;
-  line-height: 1.2;
 }
 #rows ul > li:last-child > .r[aria-expanded='false'],
 #rows ul > li:last-child > a.r,
-#rows ul > li:last-child.r {
-  border-bottom: 0;
+#rows ul > li:last-child.r { /* Its space stays, so the words do not move when the row opens and the line comes */
+  border-bottom-color: transparent;
 }
 #rows small {
   color: var(--sub);
@@ -913,7 +962,7 @@ a.t {
 .ct input:focus,
 #f-size:focus {
   outline: 3px solid var(--focus);
-  outline-offset: -1px;
+  outline-offset: -3px; /* Inside, so the control keeps its size */
 }
 .un > ::placeholder,
 .ct input::placeholder {
@@ -1164,7 +1213,7 @@ a.t {
 #rows .take > button::after {
   display: none;
 }
-/* A colour block: flat colour. Hover and press only change its shade, towards the colour of its arrow. */
+/* A color block: flat color. Hover and press only change its shade, toward the color of its arrow. */
 .take > button i,
 .cs i {
   border: 0;
@@ -1351,11 +1400,15 @@ a.t {
 .set :is(.r, h3) {
   padding-inline: 22px !important;
 }
-.set > :is(ul, .r, div:not(.tabs)):first-child {
+.set > :is(ul, .r, div:not(.tabs, .duo)):first-child {
   border-top: 1px solid var(--line);
 }
 .set ul:not(:has(> :last-child > .un)) + .r { /* A line between the records and what the person can do */
   border-top: 1px solid var(--line);
+}
+.set > .acts:first-child {
+  margin: 0;
+  padding: 0 22px 8px;
 }
 .set .put {
   padding-block: 0;
@@ -1444,72 +1497,11 @@ a.t {
   background: var(--bg);
   text-overflow: ellipsis;
 }
-#ask .place { /* A place and the parts in it. The list takes the space that is left, so the buttons are always on the screen */
-  display: grid;
-  grid-template: repeat(4, auto) minmax(97px, 1fr) auto auto / minmax(0, 1fr);
-  gap: 0;
-  max-height: calc(100dvh - 130px);
-}
-#ask .place > label {
-  margin: 14px 0 6px;
-}
-#ask .place > input {
-  margin: 0;
-}
-#ask .place ::placeholder {
-  color: var(--sub);
-  opacity: 1;
-}
-.place ul {
-  max-height: 337px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--edge);
-  border-top: 0;
-}
-#ask .place li label {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 48px;
-  margin: 0;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--line);
-  font-weight: 400;
-  line-height: 1.25;
-  cursor: pointer;
-}
-#ask .place li input {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin: 0;
-  accent-color: var(--act);
-}
-.place .n {
-  flex: 1;
-}
-.place .v {
-  max-width: 40%;
-  color: var(--sub);
-  text-align: right;
-}
-#ask .place .how {
-  margin: 10px 0 14px;
-}
-#ask .place .acts {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  margin: 0;
-}
 #ask .b:disabled {
   border-color: var(--line);
   background: var(--deep);
   color: var(--sub);
   cursor: default;
-}
-#ask .place .b.bad {
-  margin-right: auto;
 }
 #ask .b.off {
   margin-right: auto;
@@ -1680,7 +1672,7 @@ a.t {
   font-size: 15px;
   pointer-events: none;
 }
-/* Flat drawings: true shape and colour, no light or shadow */
+/* Flat drawings: true shape and color, no light or shadow */
 .art {
   display: block;
 }
@@ -2117,6 +2109,9 @@ a.t {
   .sets #rows .wide + .acts {
     padding-inline: 16px;
   }
+  .set > .acts:first-child {
+    padding-inline: 16px;
+  }
   .put select {
     width: 124px;
   }
@@ -2126,8 +2121,696 @@ a.t {
   .sets #rows header.top {
     padding-right: max(0px, 100% - 780px);
   }
+  .sets:not(.full) #rows header.top { /* The buttons end where the words of the rows end */
+    padding-right: max(22px, 100% - 758px);
+  }
   .sets #rows header.top {
     padding-top: 22px;
+  }
+}
+/* Organizers. A drawer is drawn from the front, in its real shape. --h and --of: see drawnAs in organizers.js */
+.minimap,
+.front {
+  display: grid;
+  gap: 3px;
+  container-type: inline-size; /* The heights follow the width, so each drawer has its real shape */
+}
+.minimap div {
+  display: flex;
+  gap: 3px;
+}
+.minimap i {
+  flex: 1;
+  height: clamp(6px, min(var(--h) * 1cqw, var(--of) * 88px), 48px);
+  border: 1px solid var(--edge);
+}
+.minimap i.on {
+  border-color: var(--sub);
+  background: var(--sub);
+}
+.minimap i.here {
+  border-color: var(--act);
+  background: var(--act);
+}
+#rows a.orgr {
+  gap: 22px;
+  padding-block: 12px;
+}
+.orgr .minimap {
+  flex: none;
+  width: 130px;
+}
+.orgr small,
+.tick small {
+  display: block;
+  font-weight: 400;
+}
+.front {
+  gap: 6px;
+  padding: 8px;
+  background: var(--view);
+}
+.front > div {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+.drawer {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: clamp(44px, min(var(--h) * 1cqw, var(--of) * var(--most, 600px)), 190px);
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  overflow: hidden;
+  text-align: left;
+}
+.drawer b {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  max-width: calc(100% - 14px);
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drawer small {
+  position: absolute;
+  inset: auto 8px 5px;
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drawer .a {
+  position: absolute;
+  inset: 8px 8px auto 38px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 6px;
+  height: 36px;
+  overflow: hidden;
+}
+.drawer .a > * {
+  width: auto;
+  max-width: 42px;
+  height: 36px;
+}
+.drawer .th {
+  object-fit: contain;
+  background: #fff;
+}
+.drawer.long .a {
+  inset: 31px 8px auto;
+  justify-content: flex-start;
+  height: 28px;
+}
+.drawer.long .a > * {
+  height: 28px;
+}
+.drawer.no {
+  background: none;
+}
+.drawer.no b {
+  color: var(--sub);
+  font-weight: 400;
+}
+.drawer[aria-pressed='true'] {
+  outline: 3px solid var(--act);
+  outline-offset: -3px; /* Inside, so the control keeps its size */
+  background: var(--pick);
+}
+@media (hover: hover) {
+  button.drawer:hover,
+  .plus:hover {
+    background: var(--pick);
+  }
+  .tick:not(.on):hover {
+    background: var(--view);
+  }
+}
+/* The agent suggests something for this drawer */
+.drawer.soon {
+  background: var(--bg);
+}
+.drawer.soon:not([aria-pressed='true']) { /* A line inside, because a wider border makes the drawer wider than the others */
+  border-color: transparent;
+  outline: 2px dashed var(--act);
+  outline-offset: -2px;
+}
+#rows .drawer.soon small {
+  color: var(--act);
+  font-weight: 600;
+}
+#rows .panel .tabs + p {
+  padding-top: 14px;
+}
+.panel .r small {
+  display: block;
+}
+.panel .acts + .acts {
+  border-top: 1px solid var(--line);
+}
+.panel ul + h2 {
+  border-top: 1px solid var(--line);
+}
+/* The drawers in the row Place of a part: only their names, in the middle */
+.un .front {
+  padding: 12px 0 0;
+}
+.bare .drawer {
+  height: 48px;
+}
+.bare .drawer b {
+  inset: 50% 4px auto;
+  max-width: none;
+  font-size: 16px;
+  text-align: center;
+  translate: 0 -50%;
+}
+#rows .un + .wide {
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The picture, and the panel beside it */
+#rows .set > h3:first-child {
+  padding-top: 8px;
+}
+.set > .duo:first-child {
+  padding-top: 10px;
+}
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 780px) 360px;
+  align-items: start;
+  gap: 24px;
+  padding: 0 22px 32px;
+}
+.panel {
+  border: 1px solid var(--edge);
+}
+.panel h2 {
+  padding: 14px 16px 2px;
+}
+.panel > p:first-child {
+  padding-top: 14px !important;
+}
+.panel > p:not(.acts) {
+  padding: 0 16px 14px;
+  color: var(--sub);
+}
+.panel ul {
+  border-top: 1px solid var(--line);
+}
+.set .panel .r {
+  padding-inline: 16px !important;
+}
+.panel ul + .acts {
+  border-top: 1px solid var(--line);
+}
+.panel .acts {
+  margin: 0;
+  padding: 16px;
+}
+#rows .er {
+  color: var(--bad);
+  font-weight: 600;
+}
+.full.sets #rows :is(.sc, header.top) {
+  padding-right: 0;
+}
+/* The title stands over the picture and the buttons over the panel, with the same edges on each page of an organizer */
+.full.sets #rows header.top {
+  grid-template-columns: minmax(0, 780px) 360px;
+  gap: 0 24px;
+  padding-right: 22px;
+}
+.sets #rows :is(.sc, header.top) { /* Both keep space for a scrollbar, so the edges stay when one comes */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.sets #rows header.top {
+  overflow: hidden;
+}
+.top .go {
+  display: contents;
+}
+.sets .top .go {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  height: 28px;
+}
+.top .b {
+  height: 44px;
+  margin-block: -8px;
+}
+.top h1 input,
+#open h1 input {
+  display: block;
+  width: 100%;
+  font: inherit;
+}
+.path h1:has(input) {
+  flex: 0 1 360px;
+}
+.top h1 input { /* The words in the field stand where the title stood */
+  margin: -8px 0 -8px -13px;
+  padding-bottom: 2px;
+}
+#open h1 input {
+  max-width: 360px;
+  margin-left: -13px;
+  padding-bottom: 1px;
+}
+.top .uns,
+#open .uns {
+  align-self: center;
+}
+#open .b {
+  flex: none;
+  min-height: 44px;
+  margin: 0 4px 0 10px;
+}
+#bar #open a.b {
+  color: var(--ink);
+}
+.b:disabled {
+  border-color: var(--line);
+  background: none;
+  color: var(--sub);
+  cursor: default;
+}
+
+/* The editor of an organizer: the picture itself */
+.top input,
+#open input,
+.size input,
+.filter input {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--bg);
+}
+:is(.top, #open, .size, .filter) :is(input, select):focus {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px; /* Inside, so the control keeps its size */
+}
+:is(.top, #open, .size, .filter) ::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+.editor .drawer[aria-pressed='true'] {
+  outline: 0;
+  background: var(--bg);
+}
+.editor .drawer.chosen {
+  border-color: var(--act);
+  background: var(--pick);
+  box-shadow: inset 0 0 0 2px var(--act);
+}
+.editor .drawer.er {
+  border-color: var(--bad);
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.duo .front { /* The + of each row stands in this space. It is free on the page of the organizer too, so no drawer moves when the editor opens */
+  margin-right: 50px;
+}
+.editor .front {
+  margin-right: 0;
+  padding-right: 58px;
+}
+.front > div {
+  position: relative;
+}
+.plus {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--edge);
+  color: var(--act);
+  font-size: 22px;
+}
+.front div > .plus { /* A narrow strip, as high as its row, directly after the last drawer */
+  position: absolute;
+  inset: 0 -50px 0 auto;
+  width: 44px;
+}
+.plus.below {
+  width: calc(100% + 50px);
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.set .panel .tabs {
+  padding: 0 6px;
+}
+.sizes {
+  display: grid;
+  padding: 16px 16px 4px;
+}
+.size { /* All fields have the same edges, and the last one is the edge of the button below them */
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  min-height: 52px;
+}
+.size input {
+  width: 100%;
+}
+.size i {
+  position: absolute;
+  right: 13px;
+  color: var(--sub);
+  font-style: normal;
+  pointer-events: none;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  line-height: 1.25;
+  padding: 4px 16px 12px;
+  color: var(--sub);
+  font-size: 15px;
+}
+.foot span {
+  flex: 1;
+}
+.foot .b {
+  flex: none;
+}
+.sketch {
+  justify-self: center;
+  width: 280px;
+  height: 140px;
+  margin-bottom: 8px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sketch .box {
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+.sketch :is(.kw, .kh, .kd) {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.sketch text:is(.kw, .kh, .kd) {
+  fill: var(--sub);
+  stroke: none;
+  font-size: 15px;
+}
+.many.sketch .box {
+  fill: var(--bg);
+  stroke-width: 1;
+}
+.many.sketch .hole {
+  fill: light-dark(#c9c9c6, #050505);
+  stroke: var(--edge);
+  stroke-width: 0.7;
+}
+.many.sketch .wall {
+  fill: light-dark(#a9a9a5, #2a2a29);
+}
+.many.sketch path:is(.kw, .kh, .kd) {
+  stroke-width: 1.2;
+}
+/* The line in the drawing that belongs to the field where the person writes */
+.sizes:has(.kw input:focus) path.kw,
+.sizes:has(.kh input:focus) path.kh,
+.sizes:has(.kd input:focus) path.kd {
+  stroke: var(--act);
+  stroke-width: 4;
+}
+.sizes:has(.kw input:focus) .many path.kw,
+.sizes:has(.kh input:focus) .many path.kh,
+.sizes:has(.kd input:focus) .many path.kd {
+  stroke-width: 3;
+}
+.sizes:has(.kw input:focus) text.kw,
+.sizes:has(.kh input:focus) text.kh,
+.sizes:has(.kd input:focus) text.kd {
+  fill: var(--act);
+  font-weight: 600;
+}
+
+/* Put parts in a drawer */
+.duo.put-in { /* The rows start at the left edge, so this column has the space of that side too */
+  grid-template-columns: minmax(0, 802px) 360px;
+  padding-left: 0;
+}
+.put-in > div:first-child {
+  min-width: 0;
+}
+.filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 12px;
+  padding: 0 0 8px 22px;
+}
+.results h3 {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+}
+#rows .results .say {
+  padding-block: 14px 0;
+}
+@container pg (min-width: 900px) {
+  #rows .results h3 {
+    padding-right: 0 !important; /* The same right edge as the search */
+  }
+}
+.results h3 button {
+  min-width: 112px;
+  text-align: right;
+  min-height: 44px;
+  margin: -10px 0 -8px;
+  color: var(--act);
+  font-size: 17px;
+  font-weight: 600;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+#rows .grid li {
+  display: flex;
+}
+#rows .tick {
+  gap: 14px;
+  min-height: 64px;
+  cursor: pointer;
+}
+.grid { /* The last line is as long as the others, also when a row is not full */
+  box-shadow: inset 0 -1px var(--line);
+}
+#rows .grid > li:last-child > .r {
+  border-bottom: 1px solid var(--line);
+}
+.tick input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--act);
+}
+.tick.on {
+  background: var(--pick);
+  font-weight: 600;
+}
+@container pg (min-width: 1181px) { /* The panel stays where it is when the page moves, and a long list in it moves alone */
+  .panel {
+    position: sticky;
+    top: 10px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100cqh - 92px);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .panel > * {
+    flex: none;
+  }
+  .panel > ul {
+    flex: 0 1 auto;
+    min-height: 48px;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+.tray .minimap {
+  padding: 0 16px 14px;
+}
+#rows .tick small {
+  letter-spacing: 0;
+}
+.tray .sq {
+  margin-right: -10px;
+}
+/* Not enough space for two columns: the panel stands below the picture. The numbers and the buttons stay at the bottom of the screen, so the drawers are in view too */
+@container pg (max-width: 1180px) {
+  .duo,
+  .duo.put-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .full.sets #rows header.top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .editor .panel,
+  .tray {
+    position: sticky;
+    top: auto;
+    bottom: 0;
+    z-index: 1;
+    background: var(--deep);
+  }
+  .duo.put-in,
+  .editor.duo {
+    padding-bottom: 0;
+  }
+  .put-in .tray { /* One line at the bottom: the name of the drawer, and how many parts it will have */
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-left: 22px;
+    padding: 12px 16px;
+  }
+  .put-in .tray > :is(h2, p) {
+    padding: 0;
+  }
+  .put-in > div:first-child {
+    min-height: calc(100cqh - 130px);
+  }
+  .tray > :not(h2, p) {
+    display: none;
+  }
+  .sketch {
+    display: none;
+  }
+  .sizes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 10px;
+  }
+  .size {
+    position: relative;
+    display: block;
+  }
+  .size span {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 16px;
+  }
+  .size input {
+    padding-right: 34px;
+  }
+  .size i {
+    right: 9px;
+    bottom: 10px;
+  }
+  .size.name {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 14px;
+    min-height: 0;
+  }
+  .size.name span {
+    flex: none;
+    margin: 0;
+  }
+  .size.name input {
+    flex: 1;
+    width: 0;
+    padding-right: 12px;
+  }
+}
+@container pg (max-width: 1180px) and (max-height: 520px) { /* A phone on its side has no height for both */
+  .editor .panel {
+    position: static;
+  }
+}
+@container pg (max-width: 899px) {
+  .duo,
+  .duo.put-in {
+    display: block;
+    padding: 0;
+  }
+  .duo:not(.editor, .put-in) { /* Space for a message below the last button */
+    padding-bottom: 136px;
+  }
+  .front:not(.bare) {
+    gap: 4px;
+    margin-right: 0;
+    padding: 6px 40px 6px 16px;
+  }
+  .front div > .plus {
+    right: -32px;
+    width: 28px;
+  }
+  .plus.below {
+    width: calc(100% + 32px);
+    min-height: 44px;
+  }
+  .front:not(.bare) > div {
+    gap: 4px;
+  }
+  .drawer b {
+    top: 4px;
+    left: 6px;
+  }
+  .drawer small {
+    inset: auto 4px 3px 6px;
+  }
+  .drawer .a,
+  .drawer.long .a { /* Beside the number, never over it */
+    inset: 22px 4px auto 30px;
+    justify-content: flex-end;
+    height: 26px;
+  }
+  .drawer .a > *,
+  .drawer.long .a > * {
+    max-width: 28px;
+    height: 26px;
+  }
+  .drawer.long b {
+    font-size: 15px;
+  }
+  .orgr .minimap {
+    width: 120px;
+  }
+  .panel {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .editor .panel,
+  .tray {
+    border-top-color: var(--edge);
+  }
+  .put-in .tray {
+    margin: 0;
+  }
+  .editor .front {
+    align-content: start;
+  }
+  .filter {
+    grid-template-columns: minmax(0, 1fr) 122px;
+    gap: 8px;
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 1180px) {
+  #pg:has(.editor, .put-in) ~ #toast { /* Not over the numbers and the buttons */
+    top: 66px;
+    bottom: auto;
   }
 }
 /* A phone: first the picture, then the words. The whole page moves, and the picture stays when something is chosen that is in it. */

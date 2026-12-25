@@ -9,10 +9,12 @@ TYPES = (
     "Boards", "Screens", "Lights and sound", "Buttons and knobs", "Sensors", "Motors", "Small parts", "Power",
     "Wires and sockets", "Boards to build on", "Screws and covers", "Tools",
 )
-PLACES = {"part": "parts", "project": "projects", "draft": "drafts", "buy": "to-buy"}  # The first word in the address of each page
+PLACES = {"part": "parts", "project": "projects", "draft": "drafts", "buy": "to-buy", "organizer": "settings/storage"}  # The first word in the address of each page
 STATES = ("buy", "ordered", "arrived")
 BUILD = ("building", "built", "apart")
-COLOURS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown", "Purple", "Grey")  # As in static/js/engine/core.js
+MOST_ROWS, MOST_IN_A_ROW = 16, 10  # Of an organizer, so that each drawer is large enough for a finger on a phone
+DRAWER = re.compile(r"@([a-z0-9][a-z0-9-]{0,63})/([1-9][0-9]{0,5})")  # A place that is a drawer: the id of the organizer, and the number of the drawer
+COLORS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown", "Purple", "Gray")  # As in static/js/engine/core.js
 
 
 def from_files(folder):
@@ -147,12 +149,45 @@ def _marks(v):
 
 
 def _wires(v):
-    """The colours that the person chose. A wire that is not here has the colour of the plan."""
-    if not isinstance(v, dict) or len(v) > 200 or not all(re.fullmatch(r"[\w.<-]{1,60}", k) and c in COLOURS for k, c in v.items()):
-        raise Invalid("must give each wire one of these colours: " + ", ".join(COLOURS))
+    """The colors that the person chose. A wire that is not here has the color of the plan."""
+    if not isinstance(v, dict) or len(v) > 200 or not all(re.fullmatch(r"[\w.<-]{1,60}", k) and c in (*COLORS, "Grey") for k, c in v.items()):
+        raise Invalid("must give each wire one of these colors: " + ", ".join(COLORS))
     return v
 
 
+def _line(limit):
+    """A name on a label: one line, with single spaces."""
+    return lambda v: _text(limit, True)(" ".join(v.split()) if isinstance(v, str) else v)
+
+
+def _drawers(v):
+    """The rows of an organizer from the top, each from the left."""
+    if not isinstance(v, list) or not 1 <= len(v) <= MOST_ROWS or not all(isinstance(r, list) and 1 <= len(r) <= MOST_IN_A_ROW for r in v):
+        raise Invalid(f"must be 1 to {MOST_ROWS} rows, and each row 1 to {MOST_IN_A_ROW} drawers")
+    out = []
+    for n, r in enumerate(v, 1):
+        try:
+            out.append(_rows(_DRAWER, MOST_IN_A_ROW)(r))
+        except Invalid as e:
+            raise Invalid(f"row {n}, drawer {str(e).removeprefix('row ')}") from None
+    names = [q.get("name", "").casefold() for r in out for q in r]
+    if "" in names:
+        raise Invalid("need a name for each drawer")
+    twice = next((q["name"] for r in out for q in r if names.count(q["name"].casefold()) > 1), None)
+    if twice:
+        raise Invalid(f"have two drawers with the name {twice}")
+    return out
+
+
+def _suggest(v):
+    v = _fields(v, {"place": _text(80, True), "why": _text(120)})
+    if v and "place" not in v:
+        raise Invalid("needs a place")
+    return v
+
+
+_MM = _whole(1, 2000)
+_DRAWER = {"id": _whole(1, 999999), "name": _line(24), "w": _MM, "h": _MM, "d": _MM}  # Inside, in mm: width, height and depth. Pinbin gives the id
 _SOURCE = {"name": _text(120, True), "url": _url, "say": _text(200)}
 _FACT = {"name": _text(40, True), "value": _text(60, True), "say": _text(330), "src": _whole(0, 30)}
 _PIN = {"name": _text(24, True), "role": _text(60), "say": _text(330)}
@@ -171,7 +206,8 @@ KINDS = {
         "src": _rows(_SOURCE, 31),  # Facts and checks point to a row of this list
         "look": _text(40),  # Which drawing shows it. Empty: the drawing with the same id, or no drawing
         "photo": _photo,
-        "place": _text(60),
+        "place": _text(80),  # Words, such as Blue box, or a drawer. store.py turns “Desk organizer, A2” into the drawer
+        "suggest": _suggest,  # A drawer that the agent suggests, and why. It waits until the person keeps or deletes it, or moves the part
         "fit": _tree(12000),  # Its legs, size and limits. A project needs them to use the part.
         "note": _text(2000),
         "count": _text(40),  # From the old Pinbin: words instead of a number, such as "Some". They only mean that nobody has counted yet. New ones are not needed
@@ -180,7 +216,7 @@ KINDS = {
         "part": _text(80, True),
         "want": _whole(1, 9999),
         "state": _one_of(STATES),
-        "order": _text(60),  # Things that come in one parcel have the same name here
+        "order": _text(60),  # Things that come in one package have the same name here
         "link": _url,
         "price": _text(40),
         "note": _text(2000),
@@ -216,6 +252,10 @@ KINDS = {
         "show": _tree(300000, 16),  # The project as it would be, with its layout
         "parts": _tree(300000, 16),  # Each part record that it makes or changes, as it would be
     },
+    "organizer": {  # A thing with drawers. A part in it has the drawer as its place
+        "name": _line(60),
+        "rows": _drawers,
+    },
     "build": {  # One try to build a project. The plan stays as it is, and a second try is a new build.
         "project": _text(64, True),
         "state": _one_of(BUILD),
@@ -224,7 +264,7 @@ KINDS = {
         "wires": _wires,
     },
 }
-NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state"), "draft": ("project", "actions", "show"),
+NEEDED = {"part": ("name", "type"), "buy": ("part", "want", "state"), "build": ("project", "state"), "draft": ("project", "actions", "show"), "organizer": ("name", "rows"),
           "project": ("name", "goal", "board", "with", "stages")}
 
 

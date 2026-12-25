@@ -8,7 +8,7 @@
 //   clipped      text cut off without an ellipsis (…)
 //   spill        text (for example a long link) that runs out of its box
 //   offscreen    a control partly outside the screen and not in a sideways-scroll area
-//   covered      a control covered by another element at its centre (a click would miss it)
+//   covered      a control covered by another element at its center (a click would miss it)
 //   target       a touch control smaller than 24 x 24 CSS pixels (WCAG 2.2, 2.5.8)
 //   name         a control, image or form field without an accessible name (WCAG 4.1.2, 1.1.1)
 //   dup-id       two elements with the same id
@@ -92,7 +92,7 @@ export const AUDIT_SOURCE = String.raw`
     // contrast
     const fg = parse(cs.color);
     const bg = background(el);
-    // Fully transparent text is a layer on purpose (for example a code editor over its coloured copy).
+    // Fully transparent text is a layer on purpose (for example a code editor over its colored copy).
     if (fg && bg && fg[3] > 0) {
       const ratio = contrast(blend(fg, bg), bg);
       const large = fs >= 24 || (fs >= 18.66 && Number(cs.fontWeight) >= 700);
@@ -235,7 +235,7 @@ export const AUDIT_SOURCE = String.raw`
 })()
 `;
 
-/** Stop CSS transitions and animations, so the audit never measures a colour in the middle of a fade. */
+/** Stop CSS transitions and animations, so the audit never measures a color in the middle of a fade. */
 export const FREEZE_SOURCE = `(() => {
   if (!document.getElementById('ui-audit-freeze')) {
     const st = document.createElement('style');

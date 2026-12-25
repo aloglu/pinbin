@@ -1,4 +1,4 @@
-// Realistic 3D models, in millimetres. x and z are the drawing’s x and y. y is the height.
+// Realistic 3D models, in millimeters. x and z are the drawing’s x and y. y is the height.
 // Pins and holes come from PINS and hole(), so flat and 3D cannot disagree.
 import { BREADS, PITCH } from '../drawing.js';
 import { PINS } from '../core.js';
@@ -35,7 +35,7 @@ export const models = T => {
     return mesh(g, new T.TubeGeometry(c, pts.length * 14, r, n), m);
   };
   const cable = (g, pts, r, m) => mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(q => V(...q)), false, 'centripetal'), 72, r, 12), m);
-  // Print on a surface: fn draws in millimetres.
+  // Print on a surface: fn draws in millimeters.
   const print = (g, w, h, y, fn, px = 26, o = {}) => {
     const c = document.createElement('canvas'); c.width = w * px; c.height = h * px; const k = c.getContext('2d'); k.scale(px, px); k.textAlign = 'center'; fn(k); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
     const a = mesh(g, new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, ...o }), w / 2, y, h / 2); a.rotation.x = -pi / 2; a.castShadow = false; return a;
@@ -80,9 +80,9 @@ export const models = T => {
 
   // ---- Breadboard. The top is at y 8.5 and every hole has real depth.
   const TOP = 8.5;
-  function bread(o = BREADS.half, colour = '#f3f1ea') { // o: one of BREADS in ../parts/families.js
+  function bread(o = BREADS.half, color = '#f3f1ea') { // o: one of BREADS in ../parts/families.js
     const g = group(), { W, D, top: TOP, x0 } = o, xAt = c => x0 + c * PITCH, out = [[], [], []], deep = [[], [], []]; let [P, N, K] = out; const rows = o.rows, rails = o.rails.map(r => r[0]), xs = Array.from({ length: o.n }, (_, i) => xAt(i + 1)), h = o.wide || .72, n = .47, dy = o.deep || .45;
-    const base = new T.Color(colour), q = (a, b, c, d, s1 = 1, s2 = s1) => { const u = V(...b).sub(V(...a)), w = V(...d).sub(V(...a)), m = u.cross(w).normalize(); for (const [p, s] of [[a, s1], [b, s1], [c, s2], [a, s1], [c, s2], [d, s2]]) { P.push(...p); N.push(m.x, m.y, m.z); K.push(base.r * s, base.g * s, base.b * s); } };
+    const base = new T.Color(color), q = (a, b, c, d, s1 = 1, s2 = s1) => { const u = V(...b).sub(V(...a)), w = V(...d).sub(V(...a)), m = u.cross(w).normalize(); for (const [p, s] of [[a, s1], [b, s1], [c, s2], [a, s1], [c, s2], [d, s2]]) { P.push(...p); N.push(m.x, m.y, m.z); K.push(base.r * s, base.g * s, base.b * s); } };
     const flat = (x1, z1, x2, z2, y = TOP, s = 1) => { if (x2 - x1 > 20) { let x = x1; for (const e of [...xs.flatMap(v => [v - h, v + h]), x2]) { flat(x, z1, e, z2, y, s); x = e; } return; } if (x2 - x1 > 1e-4 && z2 - z1 > 1e-4) q([x1, y, z2], [x2, y, z2], [x2, y, z1], [x1, y, z1], s); };
     const frame = (x, z, r1, y1, r2, y2, s1, s2) => { for (const [ax, az, bx, bz] of [[-1, -1, -1, 1], [-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1]]) q([x + ax * r1, y1, z + az * r1], [x + bx * r1, y1, z + bz * r1], [x + bx * r2, y2, z + bz * r2], [x + ax * r2, y2, z + az * r2], s1, s2); };
     const c = .5, cuts = o.slot ? [[15.2, 20.4]] : [[9.45, 9.85, 7.7, .3], [25.9, 28.5, 5.4, .75], [44.15, 44.55, 7.7, .3]]; let z = c; const ev = [...rows.map(r => ({ z: r - h, r })), ...cuts.map(k => ({ z: k[0], k }))].sort((a, b) => a.z - b.z);
@@ -90,7 +90,7 @@ export const models = T => {
     const y = TOP - c; for (const [a, b, u, w] of [[[c, c], [c, D - c], [0, 0], [0, D]], [[c, D - c], [W - c, D - c], [0, D], [W, D]], [[W - c, D - c], [W - c, c], [W, D], [W, 0]], [[W - c, c], [c, c], [W, 0], [0, 0]]]) { q([u[0], y, u[1]], [w[0], y, w[1]], [b[0], TOP, b[1]], [a[0], TOP, a[1]]); q([u[0], 0, u[1]], [w[0], 0, w[1]], [w[0], y, w[1]], [u[0], y, u[1]], .96); }
     for (const [a, m] of [[out, vert(o.slot ? .8 : .48)], [deep, once('deep', () => new T.MeshLambertMaterial({ vertexColors: true }))]]) { const e = new T.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => e.setAttribute(k, new T.Float32BufferAttribute(a[i], 3))); mesh(g, e, m); }
     if (o.slot) { // The middle is a piece of its own, with a real groove and real holes for screws
-      const m = std(colour, .8), s = round(c, 15.2, W - 2 * c, 5.2, .01), [a, b] = o.slot; s.holes.push(round(a, 16.4, b - a, 2.8, .2, new T.Path())); (o.screws || []).forEach(x => holeAt(s, x, 17.8, 1.9)); mesh(g, plate(s, 4, { curveSegments: 24 }), m, 0, TOP - 4, 0); mesh(g, new T.PlaneGeometry(b - a, 2.8).rotateX(-pi / 2), m, (a + b) / 2, TOP - 3.4, 17.8);
+      const m = std(color, .8), s = round(c, 15.2, W - 2 * c, 5.2, .01), [a, b] = o.slot; s.holes.push(round(a, 16.4, b - a, 2.8, .2, new T.Path())); (o.screws || []).forEach(x => holeAt(s, x, 17.8, 1.9)); mesh(g, plate(s, 4, { curveSegments: 24 }), m, 0, TOP - 4, 0); mesh(g, new T.PlaneGeometry(b - a, 2.8).rotateX(-pi / 2), m, (a + b) / 2, TOP - 3.4, 17.8);
       for (const x of o.screws || []) { mesh(g, ring(1.92, 1.1), m, x, TOP - 2, 17.8); mesh(g, new T.CircleGeometry(1.1, 20).rotateX(-pi / 2), std('#17181a', .9), x, TOP - 3.9, 17.8); }
     }
     { const f = mesh(g, new T.PlaneGeometry(W, D), std('#e9d9a8', .8), W / 2, .01, D / 2); f.rotation.x = pi / 2; } // Sticky back
@@ -130,11 +130,11 @@ export const models = T => {
   }
   // The parts and the projects of the other files here
   const own3 = MORE3({ T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, abs, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, join, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll });
-  const colour = id => /^led([rgybwo])/.exec(id)?.[1];
+  const color = id => /^led([rgybwo])/.exec(id)?.[1];
   const m3Of = id => SHAPES[id]?.m3;
-  const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || own3.family?.(m3Of(id)) || (id == 'bands' ? bands3(d) : id == 'sonar' ? sonar() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' ? resistor3(m3Of(id)[1]) : colour(id) ? led3(colour(id)) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : null);
+  const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || own3.family?.(m3Of(id)) || (id == 'bands' ? bands3(d) : id == 'sonar' ? sonar() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' ? resistor3(m3Of(id)[1]) : color(id) ? led3(color(id)) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : null);
 
-  // ---- Fewer pieces to draw. Meshes of one thing with the same material become one mesh. The originals stay, out of sight: a tap, the flat sides and another wire colour use them.
+  // ---- Fewer pieces to draw. Meshes of one thing with the same material become one mesh. The originals stay, out of sight: a tap, the flat sides and another wire color use them.
   const MANY = 3000, JOIN = ['position', 'normal', 'uv', 'color']; // MANY: copies of a shape with more corners than this together stay as they are
   function pack(o) {
     const sets = {}, back = new T.Matrix4(); o.updateWorldMatrix(true, true); back.copy(o.matrixWorld).invert();
@@ -210,7 +210,7 @@ export const models = T => {
     const b = cur.box, W = host.clientWidth, H = host.clientHeight; eye.at.copy(b.getCenter(V(0, 0, 0))); [eye.a, eye.p] = face ? FACES[face] : cur.view; const c = cur.pts; cam.aspect = W / H; cam.updateProjectionMatrix(); eye.d = 4 * b.getSize(V(0, 0, 0)).length();
     for (let i = 0; i < 9; i++) { place(); const [x1, x2, y1, y2] = reach(c, W, H); eye.d *= Math.max((x2 - x1) / (W - m[0] - m[2]), (y2 - y1) / (H - m[1] - m[3])); place(); slide((x1 + x2) / 2 - (m[0] + (W - m[2])) / 2, (y1 + y2) / 2 - (m[1] + (H - m[3])) / 2); } cur.d = eye.d;
   }
-  // The view that Pinbin chooses. cur.want: { ps: the points to show, view: [turn, tilt], pad, min: the least height in millimetres that stays in view }
+  // The view that Pinbin chooses. cur.want: { ps: the points to show, view: [turn, tilt], pad, min: the least height in millimeters that stays in view }
   let anim = null, shown0 = ''; const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function settle(smooth) {
     const from = { ...eye, at: eye.at.clone() }, w = cur.want, sig = [host.clientWidth, host.clientHeight, cur.pad, cur.view, face].join(); if (!w?.ps || cur.dFor != sig) fit(); cur.dFor = sig; // With other points to show, only the distance of the whole thing counts here, and that stays the same
@@ -231,7 +231,7 @@ export const models = T => {
       if (!face) { scene.overrideMaterial = once('unseen', () => new T.MeshBasicMaterial({ colorWrite: false })); cam.layers.set(2); gl.render(scene, cam); scene.overrideMaterial = null; }
       cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } host.classList.remove('soon'); over?.(px);
   }
-  const recolour = (plan, id, from, to) => { // A wire gets another colour. The shape stays, so nothing has to be built again.
+  const recolor = (plan, id, from, to) => { // A wire gets another color. The shape stays, so nothing has to be built again.
     for (const k in store) { const c = store[k], o = (k + ' ').replace('project ', '').startsWith(plan) && c.it?.find(x => x.userData.id == id && x.userData.paint); if (!o) continue; const was = !!c.flat; unpack(o); const a = o.userData.paint(from), b = o.userData.paint(to), l = []; dress(c, 0); o.traverse(m => m.isMesh && m.material == a && l.push(m)); for (const m of l) { m.material = b; m.userData.real = b; m.userData.caps?.forEach(q => m.remove(q)); m.userData.caps = undefined; } dress(c, 0); pack(o); dress(c, was); } draw3();
   };
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
@@ -255,5 +255,5 @@ export const models = T => {
   // The same thing seen from the other side, turned over like a page. The far edge stays at the top.
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { T, recolour, sees, look, eye, under, over2, plane, TOP, near, show, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
+  return { T, recolor, sees, look, eye, under, over2, plane, TOP, near, show, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
 };

@@ -189,7 +189,7 @@ def test_only_with_a_good_proof(tmp_path, monkeypatch):
 
 def test_each_page_has_its_own_address(web):
     send(web, {"do": "create", "kind": "part", "id": "uno", "data": {"name": "Arduino Uno", "type": "Boards"}})
-    for a in ("/", "/parts", "/projects", "/to-buy", "/settings", "/find-a-resistor", "/find-a-resistor/4700", "/settings/no-photo", "/settings/places", "/parts/arduino-uno"):
+    for a in ("/", "/parts", "/projects", "/to-buy", "/settings", "/find-a-resistor", "/find-a-resistor/4700", "/settings/no-photo", "/settings/storage", "/settings/places", "/parts/arduino-uno"):
         r = web.get(a)
         assert r.status_code == 200 and "<title>Pinbin</title>" in r.text and r.headers["cache-control"] == "no-store", a
     for a in ("/parts/nothing", "/projects/arduino-uno", "/drafts/draft-1", "/to-buy/arduino-uno"):  # The page still comes, and it says that there is nothing here
@@ -205,3 +205,19 @@ def test_an_old_address_leads_to_the_new_one(web):
         r = web.get(a, follow_redirects=False)
         assert r.status_code == 302 and r.headers["location"] == "/parts/uno-blue"
     assert web.get("/parts/uno-blue", follow_redirects=False).status_code == 200
+
+
+def test_the_addresses_of_an_organizer(web):
+    desk = {"name": "Desk organizer", "rows": [[{"name": "A1"}]]}
+    assert web.post("/api/changes", json={"ref": "organizer-1", "message": "Test", "actions": [{"do": "create", "kind": "organizer", "id": "desk", "data": desk}]}).status_code == 200
+    for a in ("", "/change", "/1"):
+        assert web.get("/settings/storage/desk-organizer" + a).status_code == 200
+    # A box has no record. It is only a word in its parts, and its address is that word
+    assert send(web, {"do": "create", "kind": "part", "id": "fan", "data": {"name": "Fan", "type": "Small parts", "place": "Küche 2"}}).status_code == 200
+    for a, code in (("/kuche-2", 200), ("/kuche-2/change", 200), ("/kuche-2/put", 200), ("/K%C3%BCche%202", 200), ("/kuche-2/7", 404), ("/kuche-3", 404), ("/kuche-3/put", 404)):
+        assert web.get("/settings/storage" + a).status_code == code, a
+    for a in ("/settings/storage/shelf", "/settings/storage/shelf/change", "/settings/storage/desk-organizer/0", "/settings/storage/desk-organizer/other"):
+        assert web.get(a).status_code == 404
+    web.post("/api/changes", json={"ref": "organizer-2", "message": "Test", "actions": [{"do": "edit", "id": "desk", "rev": 1, "set": {"name": "Shelf"}}]})
+    r = web.get("/settings/storage/desk-organizer", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/settings/storage/shelf"

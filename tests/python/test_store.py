@@ -161,6 +161,19 @@ def test_remove_restore_and_undo(s):
     assert s.all()["part"] == []
 
 
+def test_restore_is_one_more_version(s):
+    do(s, LAMP, {"do": "remove", "id": "lamp", "rev": 1})
+    n = do(s, {"do": "restore", "id": "lamp"})
+    assert part(s)["rev"] == 3 and [(c["id"], e["do"], e["rev"]) for c in s.history("lamp", 1) for e in c["did"]] == [(n, "restore", 3)]
+
+
+def test_a_name_can_change_only_its_capital_letters(s):
+    do(s, LAMP)
+    name = part(s)["name"]
+    do(s, edit("lamp", 1, name=name.upper()))  # It is not a twin of itself
+    assert part(s)["name"] == name.upper() != name
+
+
 def test_only_an_undo_makes_an_id_free_again(s):
     n = do(s, LAMP)
     do(s, undo(n))
@@ -353,8 +366,9 @@ def test_a_build_keeps_the_done_steps(s):
 
 
 def test_what_a_build_can_hold():
-    ok = {"project": "kadran", "state": "building", "variant": "d0", "done": ["a-1"], "wires": {"bat.p<-x-1": "Grey"}}
+    ok = {"project": "kadran", "state": "building", "variant": "d0", "done": ["a-1"], "wires": {"bat.p<-x-1": "Gray"}}
     assert check("build", ok) == ok
+    assert check("build", {**ok, "wires": {"w1": "Grey"}})  # The spelling until 25 December 2026
     for bad in ({"project": ""}, {"project": None}, {"state": "ready"}, {"done": "a"}, {"done": ["A b"]}, {"done": [5]}, {"done": [""]}, {"done": ["a"] * 301},
                 {"wires": ["w1"]}, {"wires": {"w1": "Pink"}}, {"wires": {"w 1": "Red"}}, {"wires": {"": "Red"}}, {"wires": {f"w{i}": "Red" for i in range(201)}}):
         with pytest.raises(Invalid):

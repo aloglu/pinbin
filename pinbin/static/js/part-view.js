@@ -41,7 +41,7 @@ export function soon(it, key, show) { // true: not now
   return true;
 }
 
-export function showHoles(on) { // The metal in a breadboard shows best from straight above. Afterwards, the picture is again as it was.
+export function showHoles(on) { // The metal in a breadboard shows best from straight above. Afterward, the picture is again as it was.
   if (on && !VIEW.back) Object.assign(VIEW, { back: VIEW.mode, mode: 'flat', face: 'top', x: 0, y: 0, k: 1, moved: false });
   else if (!on && VIEW.back) Object.assign(VIEW, { mode: VIEW.mode == 'flat' ? VIEW.back : VIEW.mode, back: '' });
 }

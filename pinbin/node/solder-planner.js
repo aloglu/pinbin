@@ -1,6 +1,6 @@
 // The route planner for a board that you solder. It knows no project. The data says which points there are, what connects to what,
 // which parts may move and which pins may swap. The planner chooses their places, the order of the points in each connection, and the
-// way of every wire on the back. It works in millimetres from the middle of the board, seen from the side with the parts.
+// way of every wire on the back. It works in millimeters from the middle of the board, seen from the side with the parts.
 // No project uses it yet: the one board for solder that Pinbin has keeps the plan that it made. New boards come later.
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
 

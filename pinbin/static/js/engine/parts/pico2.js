@@ -5,7 +5,7 @@ import { PINS } from '../core.js';
 
 export const PICO2 = { w: 21, h: 51, up: 1.3, pinX: [1.61, 19.39], pinY: i => 1.37 + i * 2.54, square: [2, 7, 12, 17], holes: [[4.8, 2], [16.2, 2], [4.8, 49], [16.2, 49]], debug: [7.96, 10.5, 13.04], debugY: 49.4,
   green: '#22a06d', deep: '#0b6846', light: '#63c59a', rim: '#cfcf5a', gilt: '#e0a63a' };
-// A raspberry with two leaves. Its middle is at 0, 0 and it is 7.25 mm high. ink: the colour of the print. ground: the colour below it.
+// A raspberry with two leaves. Its middle is at 0, 0 and it is 7.25 mm high. ink: the color of the print. ground: the color below it.
 const berry = (cx, cy, h, ink, ground) => {
   const oval = ([x, y, a, b, r = 0], more = 0) => ({ d: `M${-a - more} 0A${a + more} ${b + more} 0 1 0 ${a + more} 0A${a + more} ${b + more} 0 1 0 ${-a - more} 0Z`, x: cx + (x - 455) * k, y: cy + (y - 645) * k, s: k, r, c: more ? ink : ground, w: 0 });
   const k = h / 261, cells = [[455, 612, 24, 12], [405, 614, 20, 11, -42], [505, 614, 20, 11, 42], [421, 657, 23, 27, 8], [488, 657, 23, 27, -8], [375, 669, 8.5, 21], [535, 669, 8.5, 21], [454, 705, 25, 22], [402, 716, 16, 25, -32], [506, 716, 16, 25, 32], [455, 751, 24, 10.5]];

@@ -155,6 +155,11 @@ def test_a_small_edit_keeps_the_layout(web):
 
 
 NIGHT = {k: v for k, v in EXAMPLES["night"].items() if k != "plan"}
+
+
+def test_only_pinbin_makes_a_layout(web):
+    text, bad = change(web, {"do": "create", "kind": "project", "id": "night2", "data": {**EXAMPLES["night"], "name": "Another night light"}})
+    assert bad and "Leave plan out" in text
 R470 = {"do": "create", "kind": "part", "id": "r470", "data": {"name": "Resistor, 470 Ω", "type": "Small parts", "fit": {"ohm": 470}}}
 
 
@@ -530,3 +535,128 @@ def test_a_change_of_the_plan_still_asks_the_planner(web, monkeypatch):
     assert not change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"archived": True, "goal": "A small light."}})[1]
     assert "check" in jobs
     assert "must be true or false" in change(web, {"do": "edit", "id": "night", "rev": 2, "set": {"archived": "yes"}})[0]
+
+
+DESK = {"do": "create", "kind": "organizer", "id": "desk", "data": {"name": "Desk organizer", "rows": [
+    [{"name": "A1", "w": 45, "h": 35, "d": 90}, {"name": "A2", "w": 54, "h": 40, "d": 140}], [{"name": "Big things"}]]}}
+
+
+def test_the_agent_moves_a_part_to_a_drawer(web):
+    text, bad = change(web, DESK)
+    assert not bad, text
+    assert "desk | Desk organizer | 3 drawers, 0 with parts" in good(web, "look") and "desk |" in good(web, "look", find="big things", kind="organizer")
+    text, bad = change(web, {"do": "edit", "id": "uno", "rev": now(web, "part", "uno")["rev"], "set": {"place": "desk organizer a2"}})
+    assert not bad and "Too large" not in text
+    assert now(web, "part", "uno")["place"] == "@desk/2"  # The page gets the number, and the agent gets the words
+    assert "| Desk organizer, A2" in good(web, "look", find="uno") and '"place": "Desk organizer, A2"' in good(web, "read", ids=["uno"])
+    assert '[null, "Desk organizer, A2"]' in good(web, "history", id="uno", limit=1)
+    assert "desk | Desk organizer | 3 drawers, 1 with parts" in good(web, "look", kind="organizer")
+    text = good(web, "read", ids=["desk"])
+    assert "- A1, 45 × 35 × 90 mm inside (width × height × depth): empty" in text and "- Big things, without a size: empty" in text
+    assert "- A2, 54 × 40 × 140 mm inside (width × height × depth): Arduino Uno" in text and "(uno)" in text and "/settings/storage/desk-organizer" in text
+
+
+def test_the_agent_hears_about_a_wrong_drawer(web):
+    change(web, DESK)
+    move = {"do": "edit", "id": "uno", "rev": now(web, "part", "uno")["rev"], "set": {"place": "Desk organizer, B7"}}
+    text, bad = change(web, move)
+    assert bad and "Desk organizer has no drawer B7. Its drawers are: A1, A2, Big things" in text
+    move["set"]["place"] = "Desk organizer, A1"
+    said = "Too large, so tell the person: "  # The board is 74.8 × 53.34 mm: static/js/engine/drawing.js
+    text, bad = change(web, move, **{"try": True})
+    assert not bad and said in text and "place" not in now(web, "part", "uno")
+    text, bad = change(web, move)
+    assert not bad and said in text and "is 75 × 54 mm, and A1 is 45 × 35 × 90 mm inside" in text
+    text, bad = change(web, {"do": "edit", "id": "uno", "rev": now(web, "part", "uno")["rev"], "set": {"note": "Bright"}})
+    assert not bad and "Too large" not in text  # Only a move brings it up
+    text, bad = change(web, {"do": "edit", "id": "uno", "rev": now(web, "part", "uno")["rev"], "set": {"place": "Desk organizer, big things"}})
+    assert not bad and "Too large" not in text
+
+
+def test_an_organizer_never_waits_in_a_draft(web):
+    text, bad = change(web, DESK, draft=True)
+    assert bad and "cannot wait in a draft" in text and web.get("/api/workshop").json()["organizer"] == []
+
+
+def test_an_organizer_without_parts_or_words_in_the_list(web):
+    assert "ORGANIZERS" not in good(web, "look") and "ORGANIZERS" in good(web, "look", kind="organizer")
+
+
+def test_the_agent_suggests_a_drawer(web):
+    change(web, DESK)
+    set_ = {"do": "edit", "id": "uno", "rev": now(web, "part", "uno")["rev"], "set": {"suggest": {"place": "Desk organizer, A1", "why": "Boards together"}}}
+    text, bad = change(web, set_)
+    assert not bad and "nothing moves until the person presses Keep" in text and "/settings/storage/desk-organizer" in text
+    assert "Too large, so tell the person: " in text  # Also for a suggestion
+    uno = now(web, "part", "uno")
+    assert "place" not in uno and uno["suggest"] == {"place": "@desk/1", "why": "Boards together"}
+    assert "| suggested: Desk organizer, A1" in good(web, "look", find="uno") and "3 drawers, 0 with parts, 1 suggestion waits" in good(web, "look", kind="organizer")
+    assert '"suggest": {"place": "Desk organizer, A1", "why": "Boards together"}' in good(web, "read", ids=["uno"])
+    text = good(web, "read", ids=["desk"])
+    assert "): empty. Suggested: Arduino Uno" in text and text.count("Suggested:") == 1
+    assert '[null, {"place": "Desk organizer, A1", "why": "Boards together"}]' in good(web, "history", id="uno", limit=1)
+    text, bad = change(web, {"do": "edit", "id": "uno", "rev": uno["rev"], "set": {"place": "Desk organizer, A2"}})  # The person named another drawer
+    assert not bad and "Keep" not in text and "suggest" not in now(web, "part", "uno") and "wait" not in good(web, "look", kind="organizer")
+    assert "Set `suggest` on the part" in good(web, "guide", topic="start")
+
+
+def to(web, id, place):
+    return {"do": "edit", "id": id, "rev": now(web, "part", id)["rev"], "set": {"place": place}}
+
+
+def test_the_agent_sees_the_places_without_drawers(web):
+    assert "OTHER PLACES: name" in good(web, "look") and "Blue box | 1 part | http://testserver/settings/storage/blue-box" in good(web, "look", kind="organizer")
+    text, bad = change(web, to(web, "uno", "blue BOX"))
+    assert not bad and now(web, "part", "uno")["place"] == "Blue box"  # The same place, and not a second one
+    text = good(web, "look", find="blue box")
+    assert "Blue box | 2 parts |" in text and "uno |" in text and "lcd |" in text and "Drawer 2" not in text
+    assert "Nothing" in good(web, "look", find="settings")  # The address is not a word to find
+    assert "\nNothing" in good(web, "look", kind="organizer").split("OTHER PLACES")[0]  # No organizer yet
+    for id in ("uno", "lcd"):
+        change(web, to(web, id, ""))
+    assert "Blue box" not in good(web, "look", kind="organizer")
+
+
+def test_the_address_of_a_place_opens_its_page(web):
+    change(web, DESK)
+    change(web, to(web, "uno", "Déjà  vu/2"), to(web, "lcd", "déja-vu 2"), to(web, "ledr", "Desk-organizer!"), to(web, "ledy", "抽屉"), to(web, "buzz", "apple box!"), to(web, "npn", "Desk organizer, A1"))
+    links = [r.rpartition(" | ")[2] for r in good(web, "look", kind="organizer").split("\n") if "http" in r and "OTHER" not in r]
+    assert len(links) == 5 and len(set(links)) == 5 and "http://testserver/settings/storage/desk-organizer" not in links  # Two that look the same, one like an organizer, and one without a Latin letter
+    assert "http://testserver/settings/storage/d%C3%A9ja-vu%202" in links and "http://testserver/settings/storage/D%C3%A9j%C3%A0%20vu%2F2" in links
+    assert links[0] == "http://testserver/settings/storage/apple-box"  # From A to Z, and small letters are not after Z
+
+
+def test_the_agent_hears_which_parts_lost_their_drawer(web):
+    change(web, DESK)
+    change(web, to(web, "uno", "Desk organizer, A2"), to(web, "lcd", "Desk organizer, Big things"))
+    desk = now(web, "organizer", "desk")
+    smaller = {"do": "edit", "id": "desk", "rev": 1, "set": {"rows": desk["rows"][:1]}}
+    said = "No place now, so tell the person: Text screen, 16 × 2 (lcd)."
+    text, bad = change(web, smaller, **{"try": True})
+    assert not bad and said in text and now(web, "part", "lcd")["place"] == "@desk/3"
+    text, bad = change(web, smaller)
+    assert not bad and said in text and "place" not in now(web, "part", "lcd")
+    text, bad = change(web, to(web, "uno", ""))
+    assert not bad and "No place now" not in text  # The agent asked for this
+    text, bad = change(web, to(web, "uno", "Desk organizer, A1"))
+    text, bad = change(web, {"do": "remove", "id": "desk", "rev": 2})
+    assert not bad and "No place now, so tell the person: Arduino Uno" in text
+
+
+def test_a_drawer_alone_is_not_a_new_place(web):
+    change(web, DESK)
+    text, bad = change(web, to(web, "uno", "big things"))
+    assert bad and "Big things is a drawer of Desk organizer. For this drawer, write: Desk organizer, Big things" in text
+
+
+def test_the_guide_explains_storage(web):
+    text = good(web, "guide", topic="start")
+    assert "## Storage" in text and "“Places”" not in text + good(web, "guide", topic="part")
+    assert "“Storage”" in web.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}).json()["result"]["instructions"]
+
+
+def test_wrong_limits_are_refused_also_for_a_part_that_no_project_uses(web):
+    assert not change(web, {"do": "create", "kind": "part", "id": "odd", "data": {"name": "Odd", "type": "Sensors"}})[1]
+    text, bad = change(web, {"do": "edit", "id": "odd", "rev": 1, "set": {"fit": {"legs": []}}})
+    assert bad and "Not saved" in text and "fit" not in now(web, "part", "odd")
+    assert not change(web, {"do": "edit", "id": "odd", "rev": 1, "set": {"fit": {"ohm": 470}}})[1]

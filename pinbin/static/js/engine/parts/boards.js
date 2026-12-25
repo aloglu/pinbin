@@ -1,4 +1,4 @@
-// The boards with sockets and pins, and the flat drawings of parts. Every contact has a name and a place in millimetres.
+// The boards with sockets and pins, and the flat drawings of parts. Every contact has a name and a place in millimeters.
 // Arduino positions with a photo mark are measured on the owner’s photo: 20.35 pixels are 1 mm. The pin rows are the standard Uno places.
 import { ST } from '../../state.js';
 import { ART, C, L, R, T, chip, marksF, mount, n2, pcb, seq, silk, trace } from '../drawing.js';
@@ -27,7 +27,7 @@ LCD.back = { chip: [48.3, 4, 7.8, 10.5], box: [59.9, 4.4, 7.7, 7.5], cap: [25.6,
   smd: [[1048, 548, 26, 84, 'r'], [1101, 548, 26, 84, 'c'], [1000, 660, 26, 84, 'r'], [1052, 660, 26, 84, 'r'], [1103, 660, 26, 84, 'r'], [949, 662, 26, 78, 'l'], [1062, 792, 82, 28, 'r'], [1174, 792, 82, 28, 'r'], [1286, 792, 82, 28, 'r'], [568, 543, 102, 34, 'r'], [1640, 890, 72, 30, 'r'], [1640, 937, 72, 30, 'r'], [1460, 890, 76, 28, 'r'], [952, 590, 42, 30, 'q']].map(([x, y, w, h, k]) => [LCD.bx(x), LCD.by(y), w / 20.69, h / 20.69, k]),
   silk: [[1642, 581, 'GND', 1.5], [1642, 636, 'VCC', 1.5], [1642, 690, 'SDA', 1.5], [1642, 745, 'SCL', 1.5], [1666, 812, 'HW-61', 1.6], [962, 770, 'POWER', 1.5], [908, 556, 'LED', 1.5], [1466, 833, 'A0', 1.4], [1512, 833, 'A1', 1.4], [1558, 833, 'A2', 1.4]].map(([x, y, t, s]) => [LCD.bx(x), LCD.by(y) + .5, t, s]),
   low: [[710, 547, 'R8', 1.7], [775, 1118, 'RoHS', 2.8], [514, 877, 'C2', 1.7], [515, 947, 'C3', 1.7], [430, 778, 'U3', 1.7], [877, 910, 'U2', 1.7], [1166, 935, 'U1', 1.7], [1595, 906, 'R2', 1.6], [1595, 955, 'R1', 1.6], [342, 696, 'J1', 1.4], [545, 697, 'J2J3', 1.4], [852, 502, '16', 1.6], [224, 666, 'A', 1.4], [220, 988, 'K', 1.4]].map(([x, y, t, s]) => [LCD.bx(x), LCD.by(y) + .5, t, s]) };
-// Every letter that the screen can show: five columns each, and the lowest bit is the top dot. From the letter table A00 of its chip, HD44780, as in github.com/visrealm/vrEmuLcd (MIT licence). It has ¥ in the place of \.
+// Every letter that the screen can show: five columns each, and the lowest bit is the top dot. From the letter table A00 of its chip, HD44780, as in github.com/visrealm/vrEmuLcd (MIT license). It has ¥ in the place of \.
 LCD.dots = {};
 {
   const cols = h => h.match(/../g).map(x => parseInt(x, 16));

@@ -1,7 +1,7 @@
 // The start of the page. It listens to the person and to the server, and then draws the page for the first time.
 import { ST } from './state.js';
 import { onList, orderOf, take } from './records.js';
-import { $, $$, grow, small, toast } from './dom.js';
+import { $, $$, grow, small, sure, toast } from './dom.js';
 import { M3, boot3, stopModels } from './engine/models/index.js';
 import { FIND, findCount, findHash, findHue, findSize, ohmsOf, openFind } from './resistor.js';
 import { hooks } from './changes.js';
@@ -16,8 +16,11 @@ import { sendList, share, takeLinks } from './share.js';
 import { NEW, nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, showArchive, step } from './list.js';
 import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing, write, written } from './actions.js';
-import { openPlace } from './places.js';
+import { forgetName, naming, removeSpot, saveSpot, spotWork } from './places.js';
 import { putPart, showGap } from './missing.js';
+import { decide, lookIn, moveTo } from './organizers.js';
+import { editing, forgetEdit, inEditor, isPress, nextDrawer, removeOrganizer, saveOrganizer, unsaved } from './organizer-edit.js';
+import { chosenParts, findParts, forgetParts, putPress, tick } from './put-parts.js';
 import { paint } from './page.js';
 import './gestures.js';
 
@@ -33,22 +36,30 @@ addEventListener('pointerdown', () => { clearTimeout(letGo); ST.held = true; }, 
 addEventListener('pointerup', () => { clearTimeout(letGo); letGo = setTimeout(released, 100); }, true); // On a touch screen, the click comes a little later
 for (const e of ['click', 'pointercancel']) addEventListener(e, released, true);
 addEventListener('blur', released); // The window itself, not a control in it
+// Work that is not saved yet, on a page of an organizer. A press that leads away asks first. After the Back of the browser, the work is still there
+const work = () => { const [, id, what] = /^set-storage:([^:]+)(?::(.+))?$/.exec(ST.cur ? key(ST.cur) : '') || []; return !!id && onPage() && (id[0] == '=' && spotWork(id, what) || (id == '+' ? unsaved('') : what == 'change' ? unsaved(id) : !!what && chosenParts(`set-storage:${id}:${what}`) > 0)); };
+const away = go => work() ? sure('Leave without saving', 'Your changes on this page are not saved.', 'Leave', () => { forgetEdit(); forgetParts(); forgetName(); go(); }) : go();
+// The browser asks too when somebody closes it. It hears about this only while there is such work, because a page that always listens is slower to come back
+const leaving = e => { if (work()) e.preventDefault(); };
+let watch = 0; const watching = () => { clearTimeout(watch); if (!work()) return removeEventListener('beforeunload', leaving); addEventListener('beforeunload', leaving); watch = setTimeout(watching, 300); };
+for (const what of ['input', 'change', 'click', 'keyup', 'popstate']) addEventListener(what, () => { clearTimeout(watch); watch = setTimeout(watching); });
 document.addEventListener('click', e => {
-  const a = e.target.closest('a[data-page],a[data-back]');
+  const a = e.target.closest('a[data-page],[data-back]');
   if (a) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return; // The browser opens another tab or window
     e.preventDefault(); saveCount();
-    if (a.dataset.back !== undefined) return goBack();
+    if (work()) return away(() => { if (a.dataset.back !== undefined) goBack(a.dataset.back); else if (a.closest('#rows')) goInside(a.dataset.page); else goTo(a.dataset.page); });
+    if (a.dataset.back !== undefined) return goBack(a.dataset.back);
     const to = a.dataset.page;
     if (to == ST.list && !(small() && route())) return ST.q ? closeSearch() : null; // This list is open already. Another entry would make one press on Back do nothing
     if (onPage() && to == key(ST.cur)) { ST.shut = false; if (small()) { setQ(''); $('#find').blur(); } if (ST.entry.step !== undefined) { ST.home = true; goBack(); } else { if (ST.here != to) { ST.here = to; keepAt(); } paint('size'); } return; } // This page too. Beside a list, only the address changes
-    if (a.closest('#rows')) return goInside(to);
+    if (a.closest('#rows, #open')) { ST.next = a.dataset.at ? ['drawer', +a.dataset.at] : null; return goInside(to); }
     ST.leaving = look0();
     return goTo(to);
   }
   if (homeScreen() && e.target.closest('[data-backup]')) { e.preventDefault(); return shareBackup(); }
   const b = e.target.closest('button,[data-k],[data-w]');
-  if (ST.pal && !e.target.closest('.pal') && b?.dataset.pal === undefined) { ST.pal = false; $('#rows .pal')?.remove(); $('#rows [data-pal]')?.setAttribute('aria-expanded', 'false'); } // A press beside the colours closes them, and still does what it does. A new painting would take its button away
+  if (ST.pal && !e.target.closest('.pal') && b?.dataset.pal === undefined) { ST.pal = false; $('#rows .pal')?.remove(); $('#rows [data-pal]')?.setAttribute('aria-expanded', 'false'); } // A press beside the colors closes them, and still does what it does. A new painting would take its button away
   if (!b) return;
   if (b.closest('#rows')) ST.hold = [nameIt(b), b.getBoundingClientRect().top]; // The control stays under the finger, also when something above it closes
   const d = b.dataset, pr = planNow();
@@ -56,8 +67,14 @@ document.addEventListener('click', e => {
   if (d.share !== undefined) share();
   else if (d.sendList !== undefined) sendList();
   else if (d.set) setTo(d.set, d.to);
-  else if (d.place !== undefined) openPlace(d.place);
   else if (d.gap) showGap(d.gap);
+  else if (d.drawer) moveTo(ST.cur[1], d.drawer);
+  else if (d.o == 'save') saveOrganizer();
+  else if (d.o == 'gone') removeOrganizer();
+  else if (d.o == 'spot') saveSpot();
+  else if (d.o == 'nospot') removeSpot();
+  else if (d.o == 'keep' || d.o == 'drop') decide(d.o == 'keep', d.at);
+  else if (d.o) { if (isPress(d.o)) inEditor(d.o, d.at); else putPress[d.o](d.at); }
   else if (d.archive !== undefined) { ST.archive = b.ariaExpanded != 'true'; list(); showArchive(); }
   else if (d.restore !== undefined) chooseBackup();
   else if (d.passkey) removePasskey(d.passkey);
@@ -69,7 +86,7 @@ document.addEventListener('click', e => {
   else if (d.home !== undefined) { ST.home = true; if (ST.entry.step !== undefined) goBack(); else { ST.sel = ST.term = null; ST.home = false; paint(); } }
   else if (d.does) DOES[d.does]();
   else if (d.go) goInside(d.go);
-  else if (d.hue) { const [, i] = ST.sel; findHue(i, +d.hue); ST.sel = ['pin', Math.min(i + 1, FIND.v.length - 1)]; found(); } // The next stripe is ready for its colour
+  else if (d.hue) { const [, i] = ST.sel; findHue(i, +d.hue); ST.sel = ['pin', Math.min(i + 1, FIND.v.length - 1)]; found(); } // The next stripe is ready for its color
   else if (d.bands) { findCount(+d.bands); found(); }
   else if (d.around !== undefined) { FIND.v.reverse(); found(); }
   else if (d.add) { count(d.of, n => n + +d.add); paint(); }
@@ -92,7 +109,10 @@ $('#find').addEventListener('input', e => { ST.q = e.target.value; list(true); }
 $('#find').addEventListener('focusout', () => setTimeout(() => { if (ST.seeking && !ST.q && !document.activeElement?.closest?.('.find')) seek(false); }, 200)); // Nobody wrote anything. The wait is for a press on the ×
 $('#ls').addEventListener('scroll', () => { if (!$('#ls').clientHeight) return; KEEP[ST.q ? 'found' : ST.list] = $('#ls').scrollTop; rowsIn(); }, { passive: true });
 const found = typed => { FIND.typed = typed ?? null; ST.here = findHash(); history.replaceState(entry(), '', urlOf(ST.here)); paint(); }; // The address follows, so a new load of the page shows the same resistor
+$('#open').addEventListener('input', e => naming(e.target) || editing(e.target)); // On a phone, the title stands in the bar
 $('#rows').addEventListener('input', e => {
+  if (naming(e.target) || editing(e.target)) return;
+  if (e.target.dataset.oFind !== undefined) return findParts(e.target);
   if (e.target.dataset.size !== undefined) { const t = e.target.value, ohm = ohmsOf(t); if (ohm) findSize(ohm); return found(t); }
   const f = e.target.dataset.f; if (!f || e.target.tagName == 'SELECT') return;
   if (/owned|want/.test(f)) { const n = e.target.value.replace(/\D/g, ''); if (n != e.target.value) e.target.value = n; if (n !== '') { count(f, () => +n); clearTimeout(ST.pend.timer); } return; }
@@ -103,7 +123,7 @@ $('#rows').addEventListener('input', e => {
 const sizeDone = () => { if (FIND.typed !== null) found(); };
 $('#rows').addEventListener('focusout', e => { if (e.target.dataset.size !== undefined && !ST.redraw) setTimeout(sizeDone); }); // First the next control gets the focus
 $('#rows').addEventListener('keydown', e => { if (e.target.dataset.size !== undefined && e.key == 'Enter') sizeDone(); });
-$('#rows').addEventListener('change', e => { const f = e.target.dataset.f; if (e.target.dataset.put) return putPart(e.target); if (/owned|want/.test(f)) { if (ST.pend) saveCount(); else paint(); } else if (e.target.value == NEW) write(f); else if (f) saveField(e.target); });
+$('#rows').addEventListener('change', e => { const f = e.target.dataset.f; if (e.target.dataset.tick) return tick(e.target.dataset.tick, e.target.checked); if (e.target.dataset.oKind !== undefined) return findParts(e.target); if (f == 'place' && /^@/.test(e.target.value)) return lookIn(e.target.value.slice(1)); if (e.target.dataset.put) return putPart(e.target); if (/owned|want/.test(f)) { if (ST.pend) saveCount(); else paint(); } else if (e.target.value == NEW) write(f); else if (f) saveField(e.target); });
 $('#rows').addEventListener('focusout', () => { if (ST.write && !ST.redraw) setTimeout(written); });
 addEventListener('keydown', e => {
   const t = e.target;
@@ -114,13 +134,14 @@ addEventListener('keydown', e => {
     return;
   }
   if (t.dataset?.size !== undefined) { if (e.key == 'Enter') t.blur(); return; }
+  if (t.closest?.('.set, h1') && /^(INPUT|SELECT)$/.test(t.tagName)) { if (e.key == 'Enter' && t.tagName == 'INPUT') { e.preventDefault(); if (t.type != 'checkbox') nextDrawer(t); } if (e.key == 'Escape') t.blur(); return; }
   if (t.dataset?.f) {
     if (e.key == 'Enter' && t.tagName == 'INPUT') t.blur();
     if (/owned|want/.test(t.dataset.f) && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); count(t.dataset.f, n => n + (e.key == 'ArrowUp' ? 1 : -1)); paint(); }
     return;
   }
   if (e.key == '/' && !ST.guest) { e.preventDefault(); openSearch(); }
-  if (e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (ST.entry.step === undefined && ST.cur[0] != 'find' && ST.sel) { ST.sel = null; paint(); } else goBack(); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
+  if (e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (ST.entry.step === undefined && ST.cur[0] != 'find' && ST.sel) { ST.sel = null; paint(); } else away(goBack); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
   if (stepNow() && !view.contains(t) && /^Arrow(Left|Right)$/.test(e.key)) $(`#rows [data-nav="${e.key == 'ArrowLeft' ? -1 : 1}"]`)?.click();
   if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) {
     e.preventDefault();

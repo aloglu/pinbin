@@ -85,7 +85,7 @@ def new_code(folder):
 
 
 def first(c, folder, device=None):
-    """Makes the first passkey. Afterwards, this browser is in."""
+    """Makes the first passkey. Afterward, this browser is in."""
     d, code = device or Device(), new_code(folder)
     o = c.post("/api/passkeys/ask", json={"code": code}).json()
     r = c.post("/api/passkeys", json={"code": code, "credential": d.make(o), "name": "Phone"})

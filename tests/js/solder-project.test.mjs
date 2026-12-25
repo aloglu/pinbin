@@ -119,3 +119,10 @@ test('Pinbin names the part that it does not know', () => {
   assert.ok(isBoard('pb') && !isBoard('uno') && !isBoard('nobody')); assert.equal(padsOf('uno'), null); assert.ok(P.r220 && padsOf('r220').plain, 'every resistor sits the same way');
   assert.throws(() => made(d => { d.with.air.part = 'uno'; }), /does not know how uno sits/); assert.throws(() => made(d => { d.with.air.part = 'nobody'; }), /No record of nobody/); assert.throws(() => made(d => { d.wire = 'nobody'; }), /No record of nobody/);
 });
+
+test('a connection can have its own color, also in an old record with the British spelling', () => {
+  const colorIn = (f, net) => as('v2', () => made(d => { delete d.wiring; for (const v of d.variants) delete v.wiring; f(d.nets); }).wires().filter(w => w.net == net && !w.bare).map(w => w.c)), purple = '#7d43a8', nets = [...new Set(as('v2', () => KADRAN.wires()).filter(w => w.job == 's' && !w.bare).map(w => w.net))], net = nets[0];
+  assert.ok(nets.length > 1); assert.ok(!colorIn(() => {}, net).includes(purple), 'without one, Pinbin chooses');
+  for (const word of ['color', 'colour']) { const l = colorIn(n => { n[net] = { [word]: 'Purple' }; }, net); assert.ok(l.length); assert.ok(l.every(c => c == purple), word); }
+  assert.ok(colorIn(n => { n[net] = { color: 'Purple' }; }, nets[1]).every(c => c != purple), 'the other connections keep theirs');
+});

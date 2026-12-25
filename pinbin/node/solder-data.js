@@ -1,5 +1,5 @@
 // Is the data of a project on a board for solder complete and plain? The layout has its own check, wrong() in solder-project.js.
-import { COLOURS, P } from '../static/js/engine/core.js';
+import { COLORS, P } from '../static/js/engine/core.js';
 import { padsOf } from '../static/js/engine/solder-fit.js';
 import { SRC } from '../static/js/engine/sources.js';
 import { KEY, NET, asker, isL, isN, isO, isT } from './asker.js';
@@ -39,10 +39,10 @@ export function wrongSolder(d) {
   ask(!alone.length, `only one leg goes to ${alone.join(', ')}. A connection needs two`);
   const on = (l, at) => ask(l === undefined || Array.isArray(l) && l.every(x => known.includes(x) || points.includes(x)), `${at}on must be a list of things, such as knob, or their legs, such as knob.CLK`);
   const only = (v, at) => ask(v === undefined || (d.variants || []).some(x => x.id == v), `${at}only must be the id of a variant`), src = (v, at) => ask(v === undefined || typeof v == 'string' && v.split(' ').every(k => d.sources?.[k] || SRC[k]), `${at}src must be names from sources`);
-  const words = (l, k) => ask(l === undefined || isO(l) && Object.entries(l).every(([w, v]) => w.split(' ').every(x => points.includes(x) || t[x]) && isL(v, 3, 2) && isT(v[0], 50) && isT(v[1]) && (v[2] === undefined || v[2] in COLOURS)), `${k} must give a leg, or two things, a name, a reason and perhaps a colour: { "screen.SDA": ["Screen, SDA", "It carries the picture.", "Yellow"] }`);
+  const words = (l, k) => ask(l === undefined || isO(l) && Object.entries(l).every(([w, v]) => w.split(' ').every(x => points.includes(x) || t[x]) && isL(v, 3, 2) && isT(v[0], 50) && isT(v[1]) && (v[2] === undefined || v[2] in COLORS)), `${k} must give a leg, or two things, a name, a reason and perhaps a color: { "screen.SDA": ["Screen, SDA", "It carries the picture.", "Yellow"] }`);
 
   // ---- Connections and variants
-  ask(d.nets === undefined || isO(d.nets) && Object.entries(d.nets).every(([k, v]) => nets[k] && isO(v) && Object.entries(v).every(([x, y]) => x == 'job' ? ['ground', 'power'].includes(y) : x == 'colour' ? y in COLOURS : ['name', 'why'].includes(x) && isT(y))), `nets can give a name, a why, a colour and a job (ground or power) to: ${Object.keys(nets).join(', ')}`);
+  ask(d.nets === undefined || isO(d.nets) && Object.entries(d.nets).every(([k, v]) => nets[k] && isO(v) && Object.entries(v).every(([x, y]) => x == 'job' ? ['ground', 'power'].includes(y) : ['color', 'colour'].includes(x) ? y in COLORS : ['name', 'why'].includes(x) && isT(y))), `nets can give a name, a why, a color and a job (ground or power) to: ${Object.keys(nets).join(', ')}`);
   for (const n of Object.keys(nets)) if (POWER.test(n)) ask(d.nets?.[n]?.job == 'power', `nets.${n}: its job must be power, so that these wires come after the ground wires`); // The safe order depends on it
   words(d.wiring, 'wiring');
   if (d.variants !== undefined && ask(isL(d.variants, 6, 2) && d.variants.every(isO), 'variants must be a list of 2 to 6 variants')) {

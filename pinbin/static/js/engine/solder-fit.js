@@ -1,5 +1,5 @@
 // How each part sits on a board that you solder: its legs, and the words for them. Every project uses these records. No project is named here.
-// Legs count in holes from the first leg, as in fit.js: x to the right, y towards you, for turn 0. 'n' is the space between two legs that can bend.
+// Legs count in holes from the first leg, as in fit.js: x to the right, y toward you, for turn 0. 'n' is the space between two legs that can bend.
 import { PITCH } from './drawing.js';
 import { P } from './core.js';
 

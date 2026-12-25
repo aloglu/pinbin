@@ -2,7 +2,7 @@
 // On a large screen the list stays, and the details stand in a window over the picture. On a phone, a page takes the place of the list.
 import { DRAFT, HIST, SENT, ST } from './state.js';
 import { DESK, P, PLAN, WORDS, cap0 } from './engine/core.js';
-import { BUY, VERSION, countSay, didSay, onList, places, similarTo, waiting } from './records.js';
+import { BUY, VERSION, countSay, didSay, onList, organizers, placeSay, places, similarTo, waiting } from './records.js';
 import { I, esc, txt, units, when, who } from './text.js';
 import { $, $$, bolden, grow, small, stacked } from './dom.js';
 import { pinUse } from './engine/project.js';
@@ -11,14 +11,14 @@ import { HUEC, bandsFor } from './engine/resistors.js';
 import { boardOf, holesBody, readStrip } from './breadboard.js';
 import { historyOf } from './changes.js';
 import { NOW, flatSteps, isArchived, isDone, usesOf } from './projects.js';
-import { backLink, itemOf, key, nameOf, partNow } from './router.js';
+import { backLink, cameFrom, itemOf, key, nameOf, partNow, urlOf } from './router.js';
 import { button, goRow, num, partRow, row } from './rows.js';
 import { clamp, pinsOf } from './part-view.js';
 import { PROJECT_TABS, barsOf, oldMark, projectBody, readProject, stateRow, tally } from './project-details.js';
 import { shareButton } from './share.js';
 import { firstLine, markdown } from './markdown.js';
 import { settingBody } from './settings.js';
-import { spotSay } from './places.js';
+import { drawersFor, partsOf } from './organizers.js';
 import { paint } from './page.js';
 
 // Empty space around the picture on a large screen, so a small part does not fill all of it
@@ -28,14 +28,18 @@ export const air = (W, H, pins = 0) => { const k = pins > 14 ? .4 : 1; return W 
 export let ROOM = 0; // Beside the list, the details stand in a window over the picture. SHUT: the person put it away. ROOM: how much of the picture it covers
 const pageButtons = () => { // What the person can do with the whole page: put the part on the list To Buy or the project in the archive, and share it
   const [k, id] = ST.cur || [], b = k == 'part' && waiting(id, 'buy')[0], t = b ? 'On your To Buy list' : 'Put on the To Buy list';
+  if (k == 'set') return itemOf(ST.cur)?.buttons?.() || '';
   const pr = k == 'project' && !ST.guest && PLAN[id], old = pr && isArchived(pr), say = old ? 'Bring back from the archive' : 'Put in the archive';
   return `${pr && !pr.draft ? `<button class="sq cart${old ? ' on' : ''}" data-does="archive" aria-label="${say}" title="${say}">${I.box}</button>` : ''}${k == 'part' && !ST.guest ? `<button class="sq cart${b ? ' on' : ''}" ${b ? `data-go="buy-${b.id}"` : 'data-does="want"'} aria-label="${t}" title="${t}">${I.cart}</button>` : ''}${shareButton()}`;
 };
-const detailsHead = name => small() ? '' : `<header class="top">${ST.entry.from ? backLink(`<span>${esc(nameOf(ST.entry.from.split('/')[0]))}</span>`) : ''}<h1>${name}</h1>${pageButtons()}</header>`;
-export const rowOpen = () => ['edit', 'used', 'spot', 'strip', 'fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
+const title = name => itemOf(ST.cur)?.title?.() || name; // A page can have a field for its name, in the place of the title
+// A page of Settings has the pages above it in one line with its title, so no title moves on the way in: Storage › Desk organizer
+const path = () => (itemOf(ST.cur).up || []).map(([h, t]) => `<a data-back="${h}" href="${urlOf(h)}">${esc(t)}</a>${I.r}`).join('');
+const detailsHead = name => small() ? '' : ST.cur[0] == 'set' ? `<header class="top"><div class="path">${path()}<h1>${title(name)}</h1></div><span class="go">${pageButtons()}</span></header>` : `<header class="top">${cameFrom() ? backLink(`<span>${esc(nameOf(cameFrom().split('/')[0]))}</span>`) : ''}<h1>${title(name)}</h1><span class="go">${pageButtons()}</span></header>`;
+export const rowOpen = () => ['edit', 'used', 'strip', 'fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
 export function rowSay() {
-  const { take = '', text, does = '' } = read();
-  return `<div class="un">${take ? `<div class="take">${take}</div>` : ''}${text}${does ? `<p class="acts">${does}</p>` : ''}</div>`;
+  const { take = '', text, does = '', after = '' } = read(); // after: a row that leads to another page
+  return `<div class="un">${take ? `<div class="take">${take}</div>` : ''}${text}${does ? `<p class="acts">${does}</p>` : ''}</div>${after}`;
 }
 
 function stepBody(pr) { // One step: what to take, where it goes, and Done
@@ -61,14 +65,14 @@ function detailsBody(p, pr, name) {
     return `${up}<div class="in"><h2>${r.title}</h2><div class="tx">${r.text}</div><p class="acts">${r.does}</p></div>${body()}`;
   }
   const l = cares(p);
-  return `${up}<div class="in"><p class="say">${txt(p.what) || 'Pinbin knows nothing about this part yet.'}</p>${l.map(c => `<div class="care">${c[3] == 'Check first' ? `<b>${c[0]}.</b> ` : ''}${txt(c[1])}${c[3] == 'Not checked yet' ? ' <b>Not checked yet.</b>' : ''}</div>`).join('')}</div>${groupsOf(p)}${strip}${body(tab)}`;
+  return `${up}<div class="in"><p class="say">${txt(p.what) || 'Pinbin knows nothing about this part yet.'}</p>${l.map(c => `<div class="care">${c[3] == 'Check first' ? `<b>${c[0]}.</b> ` : ''}${txt(c[1])}${c[3] == 'Not checked' ? ' <b>Not checked.</b>' : ''}</div>`).join('')}</div>${groupsOf(p)}${strip}${body(tab)}`;
 }
 // Where the facts come from: each source with what it is and its website
 const srcList = p => `<ul class="srcs">${p.src.map(s => { const words = `<b>${esc(s.name)}</b>${s.say ? `<span>${esc(s.say)}</span>` : ''}${s.url ? `<small>${esc(siteOf(s.url))}</small>` : ''}`; return `<li>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${words}${I.out}</a>` : `<div>${words}</div>`}</li>`; }).join('')}</ul>`;
 // On a phone, the name of the open page stands in place of the lists, with the arrow back before it
 export function titleBar(name) {
-  const o = $('#open'), html = name && small() ? `${backLink()}<h1>${name}</h1>${pageButtons()}` : '';
-  if (o.innerHTML != html) o.innerHTML = html;
+  const o = $('#open'), html = name && small() ? `${backLink()}<h1>${title(name)}</h1>${pageButtons()}` : '';
+  if (o.innerHTML != html) { const f = o.contains(document.activeElement) && document.activeElement.selectionStart; o.innerHTML = html; const field = $('input', o); if (field && typeof f == 'number') { field.focus({ preventScroll: true }); field.setSelectionRange(f, f); } } // Somebody can write in the title at this moment
   o.hidden = !html;
 }
 
@@ -111,7 +115,8 @@ export function drawDetails(p, pr, name, fresh, back) { // back: how far the per
   const pressed = back === undefined && same && held && $('#rows ' + held[0]);
   if (pressed) to(y = Math.max(0, y + pressed.getBoundingClientRect().top - held[1]));
   const e = back !== undefined || sel1 == sel0 ? null : left ? $(`#rows [data-k=step][data-i="${ST.at[ST.cur[1]]}"]`) : step1 || ST.cur[0] == 'find' ? null : $('#rows .un')?.parentElement || $('#rows .r[aria-pressed=true]');
-  was0 = now; sel0 = sel1;
+  const sel0b = sel0; was0 = now; sel0 = sel1;
+  if (small() && ST.sel?.[0] == 'drawer' && back === undefined && sel1 != sel0b) { const box = s.getBoundingClientRect(), over = Math.min($('#rows .panel').getBoundingClientRect().top - box.bottom + 240, $('#rows .drawer[aria-pressed=true]').getBoundingClientRect().top - Math.max(box.top, 56) - 8); if (over > 0) glide(s, s.scrollTop + over); } // The chosen drawer stays in view, with the start of what is in it
   if (e) { // A new choice is on the screen, below what stays at the top. After that, the person can scroll away from it
     const b = e.getBoundingClientRect(), c = s.getBoundingClientRect(), t = stacked() ? Math.max(c.top, $('#list').getBoundingClientRect().bottom, $('#app').classList.contains('on') ? $('#main').getBoundingClientRect().bottom : 0) : c.top, head = $('#rows .g') ? 46 : 0;
     const by = left ? b.top - t - head - (c.bottom - t) / 3 : b.top < t + head ? b.top - t - head : b.bottom > c.bottom ? Math.min(b.bottom - c.bottom, b.top - t - head) : 0;
@@ -130,13 +135,12 @@ const srcSay = (p, i) => {
 };
 const buysOf = p => onList().filter(x => x.part == p.id);
 const stateSay = b => b.state == 'buy' ? 'To buy' : b.order ? 'Ordered, ' + b.order : 'Ordered';
-const cares = p => [...(p.check || []).map(c => [esc(c.title), c.say, c.src, 'Check first']), ...p.care ? [[p.unsure ? 'Before you connect it' : 'Take care', p.care, undefined, p.unsure ? 'Not checked yet' : '']] : []];
+const cares = p => [...(p.check || []).map(c => [esc(c.title), c.say, c.src, 'Check first']), ...p.care ? [[p.unsure ? 'Before you connect it' : 'Take care', p.care, undefined, p.unsure ? 'Not checked' : '']] : []];
 
 export function read(sel = ST.sel) { // Without a choice: what the page itself says
   const p = partNow(), [k, i] = sel || [], b = ST.cur[0] == 'buy' && BUY[ST.cur[1]];
   if (ST.cur[0] == 'project') return readProject(PLAN[ST.cur[1]], k, i);
   if (ST.cur[0] == 'find') return readFind(i);
-  if (k == 'spot') return spotSay(i);
   if (k == 'edit') return NUMBERS[i] ? { text: stepper(i) } : field(i, ...FIELDS[i]);
   if (k == 'strip') { const s = readStrip(p, i); return { title: s.title, text: `<p><b>${s.title}.</b></p>${s.text}` }; }
   if (k == 'pin') { const l = pinsOf(p), q = l[i], use = p.look ? pinUse(p.look, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>' }; }
@@ -180,13 +184,16 @@ function field(f, label, hint) {
   const v = DRAFT[k] ?? saved, name = `id="f-${f}" data-f="${f}" aria-label="${label}"`, at = `${name} placeholder="${hint}" autocomplete="off"`;
   if (f == 'note') return saved && ST.write != k && DRAFT[k] === undefined ? { text: `<div class="nt">${markdown(saved)}</div>`, does: button('write', 'Edit') }
     : { text: `<textarea ${at} rows="4" maxlength="2000">${esc(v)}</textarea><p class="hint"><small>**bold** &nbsp; *italic* &nbsp; # heading &nbsp; - list &nbsp; [name](link)</small></p>` };
-  if (f == 'place' && places().length && ST.write != k) return { text: `<div class="pick"><select ${name}><option value="">None</option>${[...new Set([...places(), v])].filter(Boolean).map(t => `<option value="${esc(t)}"${t == v ? ' selected' : ''}>${esc(t)}</option>`).join('')}<option value="${NEW}">New place…</option></select></div>` };
+  if (f == 'place' && (places().length || organizers().length) && ST.write != k) {
+    const p = partNow(), look = ST.move?.[0] == p.id ? ST.move[1] : partsOf(v)[0], { text, after } = drawersFor(p); // The list has the organizers too, and the drawers of the chosen one stand below it
+    return { after, text: `<div class="pick"><select ${name}><option value="">None</option>${organizers().map(o => `<option value="@${o.id}"${o.id == look ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}${[...new Set([...places(), v])].filter(t => t && !t.startsWith('@')).map(t => `<option value="${esc(t)}"${t == v && !look ? ' selected' : ''}>${esc(t)}</option>`).join('')}<option value="${NEW}">New place…</option></select></div>${text}` };
+  }
   return { text: `<input ${at} maxlength="60" value="${esc(ST.write == k ? DRAFT[k] ?? '' : v)}">` }; // A new place starts with an empty field
 }
-const FIELDS = { place: ['Place', 'For example: blue box'], note: ['Note', 'Write a note'], order: ['Order', 'Shop or parcel'], price: ['Price', 'With its currency'] };
+const FIELDS = { place: ['Place', 'For example: blue box'], note: ['Note', 'Write a note'], order: ['Order', 'Shop or package'], price: ['Price', 'With its currency'] };
 export const editRow = f => { // What the person wrote stands in its row. The row opens, and its field stands in it
   const saved = itemOf(ST.cur)[f] || '', d = DRAFT[draftKey(f)];
-  return row('edit', f, FIELDS[f][0], d !== undefined && d.trim() != saved ? '<span class="uns">Not saved yet</span>' : esc(f == 'note' ? firstLine(saved) : saved) || 'None');
+  return row('edit', f, FIELDS[f][0], d !== undefined && d.trim() != saved ? '<span class="uns">Not saved yet</span>' : esc(f == 'note' ? firstLine(saved) : f == 'place' ? placeSay(saved) : saved) || 'None');
 };
 
 const siteOf = link => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch { return 'Link'; } }; // An old record can have a link that is no address

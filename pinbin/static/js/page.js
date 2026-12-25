@@ -39,9 +39,9 @@ function draw1(resized) {
   ST.reveal = false;
   rowsIn();
   $('#app').classList.toggle('empty', !ST.cur);
-  const name = ST.cur && (ST.cur[0] == 'project' ? esc(PLAN[ST.cur[1]].name) : ST.cur[0] == 'set' ? itemOf(ST.cur).name : called(partNow())); title = r && name;
+  const name = ST.cur && (ST.cur[0] == 'project' ? esc(PLAN[ST.cur[1]].name) : ST.cur[0] == 'set' ? esc(itemOf(ST.cur).name) : called(partNow())); title = r && name;
   document.title = r ? `${r[0] == 'project' ? PLAN[r[1]].name : r[0] == 'set' ? itemOf(r).name : partNow().name} · Pinbin` : 'Pinbin';
-  $('#app').classList.toggle('shut', ST.shut && ST.cur?.[0] != 'set'); $('#app').classList.toggle('sets', ST.cur?.[0] == 'set');
+  $('#app').classList.toggle('shut', ST.shut && ST.cur?.[0] != 'set'); $('#app').classList.toggle('sets', ST.cur?.[0] == 'set'); $('#app').classList.toggle('full', ST.cur?.[0] == 'set' && !!itemOf(ST.cur).wide);
   if (!ST.cur || stacked() && !r) { ST.painted ||= 'list'; ST.returned = null; return; }
 
   const now = key(ST.cur), fresh = ST.painted != now, p = partNow(), it = itemOf(ST.cur);

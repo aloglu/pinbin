@@ -29,7 +29,7 @@ function rowsFor() {
   const byPart = (a, b) => byName(P[a.part], P[b.part]);
   if (ST.list == 'to-buy') {
     const l = onList(), buy = l.filter(b => b.state == 'buy').sort(byPart), orders = [...new Set(l.filter(b => b.state == 'ordered').map(orderOf))].sort();
-    return [...buy.length ? [headRow('Not ordered yet', sendListButton()), ...buy.map(buyRow)] : [], ...orders.flatMap(o => {
+    return [...buy.length ? [headRow('Not ordered', sendListButton()), ...buy.map(buyRow)] : [], ...orders.flatMap(o => {
       const of = l.filter(b => b.state == 'ordered' && orderOf(b) == o).sort(byPart);
       return [headRow(esc(o), of.length > 1 ? `<button data-all="${esc(o)}">All arrived</button>` : ''), ...of.map(buyRow)];
     })];
@@ -53,7 +53,7 @@ export function list(reset) {
 export function rowsIn(keep) { // keep: a row that must exist, for the keyboard
   if (ST.drawnRows == 'none') return;
   const el = $('#ls'), a = Math.max(0, Math.floor(el.scrollTop / ROWH) - 5), b = Math.min(LS.length, Math.ceil((el.scrollTop + el.clientHeight) / ROWH) + 5);
-  const at = document.activeElement?.closest?.('#ls li'), f = keep ?? (at ? +at.dataset.n : -1), now = onPage() ? inList(key(ST.cur)) < 0 && ST.entry.root || key(ST.cur) : '', sig = [a, b, now, f].join();
+  const at = document.activeElement?.closest?.('#ls li'), f = keep ?? (at ? +at.dataset.n : -1), now = onPage() ? inList(key(ST.cur)) < 0 && (ST.entry.root || key(ST.cur)).replace(/^set-storage:.*/, 'set-storage') || key(ST.cur) : '', sig = [a, b, now, f].join();
   const focus = () => $(`#ls li[data-n="${f}"] :is(a, .r)`)?.focus({ preventScroll: true });
   if (sig == ST.drawnRows) { if (keep !== undefined) focus(); return; }
   ST.drawnRows = sig;
@@ -84,7 +84,7 @@ export function showArchive() { // Its first projects are on the screen, so the 
   if (ST.archive && end > el.scrollTop + el.clientHeight) { el.scrollTop = end - el.clientHeight; rowsIn(); }
 }
 export function seek(on) { ST.seeking = on; $('#bar .find').hidden = !on; $('#seek').ariaExpanded = on; }
-export function searching() { // The results take the place of an open page on a phone. Afterwards, the page is as it was
+export function searching() { // The results take the place of an open page on a phone. Afterward, the page is as it was
   const c = $('#app').classList, was = c.contains('q');
   if (was == !!ST.q) return;
   if (ST.q) ST.pageTop = $('#pg').scrollTop;
