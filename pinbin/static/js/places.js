@@ -4,6 +4,8 @@ import { byName, places, search } from './records.js';
 import { esc, units } from './text.js';
 import { $, $$, sure } from './dom.js';
 import { change } from './changes.js';
+import { partRow, row } from './rows.js';
+import { ST } from './state.js';
 
 const inPlace = name => Object.values(P).filter(p => (p.place || '') == name);
 const parts = n => `${n} ${n == 1 ? 'part' : 'parts'}`;
@@ -12,10 +14,9 @@ export const placeLike = (name, but) => places().find(t => t != but && t.toLower
 
 export const placeFor = (p, name) => placeLike(name, p.place && inPlace(p.place).length == 1 ? p.place : undefined);
 
-export function placesBody() {
-  const l = places();
-  return `<li class="set"><h2>Places</h2><p>Where your parts are, such as a drawer or a box.</p>${l.map(t => `<button class="r" data-place="${esc(t)}"><span class="n">${esc(t)}</span><span class="v">${parts(inPlace(t).length)}</span></button>`).join('')}<button class="r act" data-place=""><span class="n">New place</span></button></li>`;
-}
+export const placesSay = () => String(places().length);
+export const placesBody = () => `<ul>${places().map(t => row('spot', esc(t), esc(t), parts(inPlace(t).length))).join('')}</ul><button class="r act" data-place=""><span class="n">New place</span></button>`;
+export const spotSay = t => ({ text: `<ul class="wide">${inPlace(t).sort(byName).map(p => `<li>${partRow(p)()}</li>`).join('')}</ul>`, does: `<button class="b" data-place="${esc(t)}">Change this place</button>` }); // The open row of a place shows its parts
 
 // What changes: the parts that the person ticked or cleared, and with a new name every other part of this place too. A part that another device moved in the meantime stays where it is
 export function placeEdits(old, name, ticked = new Set(), cleared = new Set()) {
@@ -45,7 +46,7 @@ export function openPlace(old) { // One window, for a new place and for one that
     const what = d.returnValue; d.returnValue = ''; if (!what) return;
     if (what == 'remove') return sure(`Remove ${old}`, `${parts(inPlace(old).length)} will have no place. The parts stay in Pinbin.`, 'Remove', () => change('Removed a place', () => placeEdits(old, ''), `${old} is removed.`));
     const ids = f => new Set(rows.filter(f).map(e => e.dataset.id)), ticked = ids(e => on(e) && !had.has(e.dataset.id)), cleared = ids(e => !on(e) && had.has(e.dataset.id));
-    const name = placeLike($('#ask-n').value.trim(), old), go = () => change(old && name != old ? 'Renamed a place' : 'Changed a place', () => placeEdits(old, name, ticked, cleared), `${name} is saved.`);
+    const name = placeLike($('#ask-n').value.trim(), old), go = () => { if (ST.sel?.[0] == 'spot') ST.sel = ['spot', name]; return change(old && name != old ? 'Renamed a place' : 'Changed a place', () => placeEdits(old, name, ticked, cleared), `${name} is saved.`); };
     if (old && name != old && inPlace(name).length) sure('Put both together', `There is already a place with the name ${name}. All parts of ${old} move there.`, 'Put together', go, true); else go();
   };
   d.returnValue = ''; d.showModal(); $(old ? 'h2' : '#ask-n', d).focus(); // A keyboard on the screen would hide the parts of a place that exists

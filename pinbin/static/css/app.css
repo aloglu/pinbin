@@ -450,6 +450,10 @@ a.r .th {
 .wide { /* Rows inside an open row, as wide as the others */
   border-top: 1px solid var(--line);
 }
+#rows .wide + .acts {
+  margin: 0;
+  padding: 20px 22px;
+}
 /* Where the facts come from */
 .srcs li > * {
   position: relative;
@@ -544,7 +548,7 @@ a.r .th {
 [data-archive][aria-expanded='true'] {
   background: var(--view);
 }
-:is([data-archive], .up) > svg,
+[data-archive] > svg,
 .s svg {
   flex: none;
   width: 20px;
@@ -576,7 +580,7 @@ a.r .th {
 .none0.soon { /* Usually the answer is quicker than this word */
   animation: come 0.2s 0.6s backwards;
 }
-#ls :is(.none0, .set, .key) {
+#ls .none0 {
   position: static;
   height: auto;
 }
@@ -1327,28 +1331,60 @@ a.t {
   font-weight: 700;
 }
 
-/* Settings */
-.set h2 {
-  padding: 18px 22px 6px;
-  font-size: 18px;
+/* Settings: each of its pages takes the whole area beside the list. There is no picture */
+.sets #main {
+  display: none;
 }
-.set p {
-  padding: 16px 22px;
+.sets #rows {
+  place-self: stretch;
+  width: auto;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  box-shadow: none;
+}
+.sets #rows .say {
+  padding: 0 22px 20px;
   color: var(--sub);
 }
-.set :is(a, button).r {
-  height: auto;
+.set :is(.r, h3) {
+  padding-inline: 22px !important;
+}
+.set > :is(ul, .r, div:not(.tabs)):first-child {
+  border-top: 1px solid var(--line);
+}
+.set ul:not(:has(> :last-child > .un)) + .r { /* A line between the records and what the person can do */
+  border-top: 1px solid var(--line);
+}
+.set .put {
+  padding-block: 0;
+}
+.put a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
   min-height: 52px;
-}
-.up .n {
-  font-weight: 600;
-}
-.set :is([data-place]:not(.act), .go) .n {
   color: var(--act);
+  text-decoration: none;
 }
-.set h2 + p {
-  padding-block: 0 12px;
-  border-bottom: 1px solid var(--line);
+.put select {
+  flex: none;
+  width: 170px;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--bg);
+}
+.set .tabs {
+  margin-top: 0;
+}
+.set .tabs small {
+  color: var(--sub);
+  font-size: inherit;
+  font-weight: 400;
 }
 .opt {
   display: flex;
@@ -1926,7 +1962,7 @@ a.t {
   padding-left: 14px;
   border-left: 4px solid #ffcc1f;
 }
-#ls .key .url {
+.key .url {
   display: block;
   overflow-wrap: anywhere;
   user-select: all;
@@ -2048,7 +2084,6 @@ a.t {
   .none0,
   .opt,
   .do,
-  .set :is(h2, p),
   #rows h3,
   #ls h3 {
     padding-inline: 16px;
@@ -2064,6 +2099,35 @@ a.t {
   }
   #photo {
     padding: 8px;
+  }
+}
+/* A page of Settings has no picture, so it takes the whole width */
+@container pg (max-width: 899px) {
+  .sets.item:not(.q) #list {
+    grid-column: 1 / 3;
+  }
+  .sets #rows {
+    grid-column: 1 / 3;
+    border: 0;
+  }
+  .sets #rows .say,
+  .set :is(.r, h3) {
+    padding-inline: 16px !important;
+  }
+  .sets #rows .wide + .acts {
+    padding-inline: 16px;
+  }
+  .put select {
+    width: 124px;
+  }
+}
+@container pg (min-width: 900px) {
+  .sets #rows .sc,
+  .sets #rows header.top {
+    padding-right: max(0px, 100% - 780px);
+  }
+  .sets #rows header.top {
+    padding-top: 22px;
   }
 }
 /* A phone: first the picture, then the words. The whole page moves, and the picture stays when something is chosen that is in it. */

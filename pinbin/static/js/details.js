@@ -17,6 +17,8 @@ import { clamp, pinsOf } from './part-view.js';
 import { PROJECT_TABS, barsOf, oldMark, projectBody, readProject, stateRow, tally } from './project-details.js';
 import { shareButton } from './share.js';
 import { firstLine, markdown } from './markdown.js';
+import { settingBody } from './settings.js';
+import { spotSay } from './places.js';
 import { paint } from './page.js';
 
 // Empty space around the picture on a large screen, so a small part does not fill all of it
@@ -30,7 +32,7 @@ const pageButtons = () => { // What the person can do with the whole page: put t
   return `${pr && !pr.draft ? `<button class="sq cart${old ? ' on' : ''}" data-does="archive" aria-label="${say}" title="${say}">${I.box}</button>` : ''}${k == 'part' && !ST.guest ? `<button class="sq cart${b ? ' on' : ''}" ${b ? `data-go="buy-${b.id}"` : 'data-does="want"'} aria-label="${t}" title="${t}">${I.cart}</button>` : ''}${shareButton()}`;
 };
 const detailsHead = name => small() ? '' : `<header class="top">${ST.entry.from ? backLink(`<span>${esc(nameOf(ST.entry.from.split('/')[0]))}</span>`) : ''}<h1>${name}</h1>${pageButtons()}</header>`;
-export const rowOpen = () => ['edit', 'used', 'strip', 'fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
+export const rowOpen = () => ['edit', 'used', 'spot', 'strip', 'fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
 export function rowSay() {
   const { take = '', text, does = '' } = read();
   return `<div class="un">${take ? `<div class="take">${take}</div>` : ''}${text}${does ? `<p class="acts">${does}</p>` : ''}</div>`;
@@ -47,6 +49,7 @@ function stepBody(pr) { // One step: what to take, where it goes, and Done
 function detailsBody(p, pr, name) {
   const up = detailsHead(name), ts = tabsOf(p), tab = tabNow();
   if (pr && ST.sel?.[0] == 'step') return up + stepBody(pr);
+  if (ST.cur[0] == 'set') return up + settingBody(ST.cur[1]);
   const strip = ts[0] ? `<div class="tabs">${ts.map(t => `<button data-tab="${t}" data-bold="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : '';
   if (pr) {
     const r = ST.sel?.[0] == 'var' ? read() : readProject(pr), n = NOW[pr.id], some = !pr.draft && n.count && n.count < n.of;
@@ -96,7 +99,7 @@ export function drawDetails(p, pr, name, fresh, back) { // back: how far the per
   ST.hold = ST.glide = null;
   ST.redraw = true; $('#rows').innerHTML = small() ? `<div class="sc" data-t="${tabNow()}">${detailsBody(p, pr, name)}</div>` : detailsBody(p, pr, name).replace(/^(<header.*?<\/header>)([^]*)$/, (all, h, t) => `${h}<div class="sc" data-t="${tabNow()}">${t}</div>`); ST.redraw = false;
   $('#app').classList.toggle('on', inPicture.includes(ST.sel?.[0]));
-  ROOM = small() || ST.shut ? 0 : $('#rows').offsetWidth + 16; $('#main').style.setProperty('--room', ROOM + 'px');
+  ROOM = small() || ST.shut || ST.cur[0] == 'set' ? 0 : $('#rows').offsetWidth + 16; $('#main').style.setProperty('--room', ROOM + 'px');
   $$('#rows textarea').forEach(grow); bolden($('#rows'));
   if (across && $('#code')) $('#code').scrollLeft = across;
   const s = scroller(), same = now == was0 && !fresh, to = y => { // Go there, also when what follows is too short for it
@@ -133,6 +136,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
   const p = partNow(), [k, i] = sel || [], b = ST.cur[0] == 'buy' && BUY[ST.cur[1]];
   if (ST.cur[0] == 'project') return readProject(PLAN[ST.cur[1]], k, i);
   if (ST.cur[0] == 'find') return readFind(i);
+  if (k == 'spot') return spotSay(i);
   if (k == 'edit') return NUMBERS[i] ? { text: stepper(i) } : field(i, ...FIELDS[i]);
   if (k == 'strip') { const s = readStrip(p, i); return { title: s.title, text: `<p><b>${s.title}.</b></p>${s.text}` }; }
   if (k == 'pin') { const l = pinsOf(p), q = l[i], use = p.look ? pinUse(p.look, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>' }; }

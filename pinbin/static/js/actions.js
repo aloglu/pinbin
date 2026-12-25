@@ -99,7 +99,7 @@ const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk
 export function pick(k, i) {
   if (rowOpen() && ST.sel[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
   if (onPage()) ST.leaving ||= look0();
-  ST.shut = false; ST.term = null; ST.pal = false; ST.write = ''; ST.sel = [k, k == 'obj' || k == 'edit' ? i : +i];
+  ST.shut = false; ST.term = null; ST.pal = false; ST.write = ''; ST.sel = [k, k == 'obj' || k == 'edit' || k == 'spot' ? i : +i];
   if (k == 'pin' && ST.cur[0] != 'find') ST.tab[key(ST.cur)] = tabsOf(partNow()).find(t => /^(Pins|Legs)$/.test(t)); // Also after a press on the picture
   if (TAB_OF[k]) ST.tab[key(ST.cur)] = TAB_OF[k];
   if (k == 'step') ST.at[ST.cur[1]] = +i;

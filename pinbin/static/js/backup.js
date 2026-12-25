@@ -4,7 +4,7 @@ import { queue, signIn, signedOut } from './changes.js';
 import { $, sure, toast } from './dom.js';
 import { paint } from './page.js';
 
-export const backupBody = `<li class="set"><h2>Backup</h2><p>One file with all your records, their history and your photos.</p><a class="r act" href="/api/backup" download data-backup><span class="n">Download a backup</span></a><button class="r act" data-restore><span class="n">Restore from a file</span></button></li>`;
+export const backupBody = `<a class="r act" href="/api/backup" download data-backup><span class="n">Download a backup</span></a><button class="r act" data-restore><span class="n">Restore from a file</span></button>`;
 
 const count = (n, one) => `${n} ${n == 1 ? one : one + 's'}`;
 // Pinbin on the home screen of an iPhone opens a download as a page without a way back (WebKit bug 290847). There, the share sheet saves the file.

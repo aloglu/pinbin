@@ -6,7 +6,7 @@ import { M3, boot3, stopModels } from './engine/models/index.js';
 import { FIND, findCount, findHash, findHue, findSize, ohmsOf, openFind } from './resistor.js';
 import { hooks } from './changes.js';
 import { forgetWants, saveWaiting } from './projects.js';
-import { entry, goBack, goTo, goUp, isList, itemOf, keepAt, key, keyOf, look0, onPage, pageOf, route, setQ, urlOf, went } from './router.js';
+import { entry, goBack, goTo, isList, itemOf, keepAt, key, keyOf, look0, onPage, pageOf, route, setQ, urlOf, went } from './router.js';
 import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
@@ -17,6 +17,7 @@ import { NEW, nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, showArchive, step } from './list.js';
 import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing, write, written } from './actions.js';
 import { openPlace } from './places.js';
+import { putPart, showGap } from './missing.js';
 import { paint } from './page.js';
 import './gestures.js';
 
@@ -38,7 +39,6 @@ document.addEventListener('click', e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return; // The browser opens another tab or window
     e.preventDefault(); saveCount();
     if (a.dataset.back !== undefined) return goBack();
-    if (a.dataset.up !== undefined) return goUp();
     const to = a.dataset.page;
     if (to == ST.list && !(small() && route())) return ST.q ? closeSearch() : null; // This list is open already. Another entry would make one press on Back do nothing
     if (onPage() && to == key(ST.cur)) { ST.shut = false; if (small()) { setQ(''); $('#find').blur(); } if (ST.entry.step !== undefined) { ST.home = true; goBack(); } else { if (ST.here != to) { ST.here = to; keepAt(); } paint('size'); } return; } // This page too. Beside a list, only the address changes
@@ -57,6 +57,7 @@ document.addEventListener('click', e => {
   else if (d.sendList !== undefined) sendList();
   else if (d.set) setTo(d.set, d.to);
   else if (d.place !== undefined) openPlace(d.place);
+  else if (d.gap) showGap(d.gap);
   else if (d.archive !== undefined) { ST.archive = b.ariaExpanded != 'true'; list(); showArchive(); }
   else if (d.restore !== undefined) chooseBackup();
   else if (d.passkey) removePasskey(d.passkey);
@@ -102,7 +103,7 @@ $('#rows').addEventListener('input', e => {
 const sizeDone = () => { if (FIND.typed !== null) found(); };
 $('#rows').addEventListener('focusout', e => { if (e.target.dataset.size !== undefined && !ST.redraw) setTimeout(sizeDone); }); // First the next control gets the focus
 $('#rows').addEventListener('keydown', e => { if (e.target.dataset.size !== undefined && e.key == 'Enter') sizeDone(); });
-$('#rows').addEventListener('change', e => { const f = e.target.dataset.f; if (/owned|want/.test(f)) { if (ST.pend) saveCount(); else paint(); } else if (e.target.value == NEW) write(f); else if (f) saveField(e.target); });
+$('#rows').addEventListener('change', e => { const f = e.target.dataset.f; if (e.target.dataset.put) return putPart(e.target); if (/owned|want/.test(f)) { if (ST.pend) saveCount(); else paint(); } else if (e.target.value == NEW) write(f); else if (f) saveField(e.target); });
 $('#rows').addEventListener('focusout', () => { if (ST.write && !ST.redraw) setTimeout(written); });
 addEventListener('keydown', e => {
   const t = e.target;

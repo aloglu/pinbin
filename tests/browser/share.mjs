@@ -34,7 +34,7 @@ export const sharing = size => async t => {
   });
 
   await t.test('a part has the button too, and a draft, a row to buy and the lists do not', async () => {
-    for (const [h, n] of [['part-uno', 1], ['project-draft-1', 0], ['buy-buy-4', 0], ['find-resistor', 0], ['settings', phone ? 0 : 1]]) { await p.go(h); assert.equal((await seen('[data-share]')).length, n, h); }
+    for (const [h, n] of [['part-uno', 1], ['project-draft-1', 0], ['buy-buy-4', 0], ['find-resistor', 0], ['settings', phone ? 0 : 1], ['/settings/places', 0]]) { await p.go(h); assert.equal((await seen('[data-share]')).length, n, h); }
   });
 
   await t.test('a visitor sees one project, and nothing to change', async () => {

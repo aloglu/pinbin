@@ -12,7 +12,7 @@ const SCREEN = `const see = e => !!e?.checkVisibility(), t = e => e?.innerText.r
   const high = rows.reduce((a, e) => a + e.getBoundingClientRect().height, 0), full = Math.min($1('#ls ul').offsetHeight - ls.scrollTop, ls.clientHeight), unfold = $1('#rows .r[aria-expanded=true]');
   return { list: see(ls) ? see($1('#find')) && t($1('#hits')) || (t($1('#bar [aria-current=true]')) ?? '') : null, holes: see(ls) && !LSEMPTY() && high < full - 2 ? 'the list ends after ' + high + ' of ' + full + ' pixels' : '', top: see(ls) ? Math.round(ls.scrollTop) : null,
     query: $1('#find').value, page: [...document.querySelectorAll('h1')].filter(see).map(t).join(' + ') || null, step: see($1('.at')) ? +/\\d+/.exec(t($1('.at span')))[0] : null, row: see(unfold) ? unfold.dataset.k + ' ' + unfold.dataset.i : null,
-    hash: ST.here, url: location.pathname, at: history.state?.n };`.replace('!LSEMPTY()', "!$1('#ls .none0,#ls .set')");
+    hash: ST.here, url: location.pathname, at: history.state?.n };`.replace('!LSEMPTY()', "!$1('#ls .none0')");
 
 export async function person(t, size) {
   const p = await open(await server(t, 'projects', 'draft'), { desktop: 'desktop', phone: 'mobile-portrait', sideways: 'mobile-landscape' }[size]), [width, height] = SIZE[size], phone = size != 'desktop';
@@ -48,11 +48,17 @@ export const ways = size => async t => {
     for (let i = l.length - 2; i >= 0; i--) same(await back(), l[i], `back to list ${i}`);
   });
 
-  await t.test('a list of Settings, a part from it, and back', async () => {
-    await start('parts'); await press('#bar a[data-page="settings"]'); await p.evaluate(`document.querySelector('.set a[data-page="no-photo"]').scrollIntoView({ block: 'nearest' }); return 1`); const set = await seen(), list = await press('.set a[data-page="no-photo"]'); assert.deepEqual([list.hash, list.url], ['no-photo', '/settings/no-photo']);
-    const list1 = await far(300), row = await p.evaluate(`const b = document.querySelector('#ls').getBoundingClientRect(); return [...document.querySelectorAll('#ls a[data-page^=part-]')].find(e => { const r = e.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }).dataset.page`), part = await press(`#ls a[data-page="${row}"]`); assert.equal(part.hash, row); if (!phone) assert.equal(part.top, list1.top, 'the list stays');
-    if (phone) same(await arrow(), list1, 'the arrow'); else same(await back(), list1, 'Back'); same(await forward(), part, 'Forward'); same(await back(), list1, 'Back again');
-    const up = await press('#ls .up'); if (phone) { same(up, set, 'the arrow above the list'); assert.equal(up.at, set.at, 'it does not add a page'); } else assert.equal(up.hash, 'settings');
+  await t.test('a page of Settings, a part from it, and back', async () => {
+    await start('parts'); const before = phone ? null : await press('#ls a[data-page="part-ledr"]'), set = await press('#bar a[data-page="settings"]'); assert.deepEqual([set.url, set.page], ['/settings', phone ? null : before.page], 'the page stays until the person chooses a line');
+    const places = await press('#ls a[data-page="set-places"]'); assert.deepEqual([places.url, places.page], ['/settings/places', 'Places']); same(await back(), set, 'Back to the list'); same(await forward(), places, 'Forward');
+    if (phone) { same(await arrow(), set, 'the arrow'); assert.equal((await seen()).at, set.at, 'it does not add a page'); }
+    await press('#ls a[data-page="set-missing"]'); await press('[data-gap="no-photo"]'); await p.evaluate(`scroller().scrollTop = 300; return 1`); const list = await seen(), y = () => p.evaluate(`return Math.round(scroller().scrollTop)`), at = await y(); assert.equal(at, 300); assert.equal(list.url, '/settings/no-photo');
+    const row = await p.evaluate(`return [...document.querySelectorAll('#rows a[data-page^=part-]')].find(e => { const r = e.getBoundingClientRect(); return r.top >= 200 && r.bottom <= innerHeight && e.dataset.page != 'part-ledr'; }).dataset.page`), part = await press(`#rows a[data-page="${row}"]`); assert.equal(part.hash, row);
+    if (!phone) { assert.equal(await p.evaluate(`return document.querySelector('.gear').getAttribute('aria-current') + document.querySelector('#ls a[aria-current=true]').dataset.page`), 'trueset-missing', 'the list of Settings stays'); assert.equal(await p.evaluate(`return document.querySelector('#main').checkVisibility()`), true, 'the picture is there'); }
+    same(await arrow(), list, 'the arrow'); assert.equal(await y(), at, 'the same place on the page'); same(await forward(), part, 'Forward'); same(await back(), list, 'Back'); assert.equal(await y(), at);
+    if (!phone) { const parts = await press('#bar a[data-page="parts"]'); assert.equal(parts.page, before.page, 'the part from before Settings comes back'); same(await back(), list, 'Back into Settings');
+      await press('#bar a[data-page="settings"]'); assert.equal((await seen()).page, 'What is missing', 'the button leaves an open page of Settings as it is');
+      const typed = await start('settings'); assert.notEqual(typed.page, 'What is missing'); assert.equal(await p.evaluate(`return document.querySelector('#main').checkVisibility()`), true, 'a part stands beside the list'); }
   });
 
   await t.test('a project, its steps, and back', async () => {
@@ -251,7 +257,7 @@ export const arriving = size => async t => {
       const box = s => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height].map(Math.round).join(' '); };
       const look = () => { const a = document.querySelector('#app'); if (a && a.checkVisibility({ visibilityProperty: true, opacityProperty: true })) { const s = JSON.stringify({ bar: box('#bar'), seek: box('#seek'), view: box('#view'), rows: box('#rows'), flat: !!document.querySelector('#flat')?.innerHTML }); if (SEEN.at(-1) != s) SEEN.push(s); } requestAnimationFrame(look); }; look(); }` });
     for (const h of ['/parts/arduino-uno-copy', '/projects/night-light', '/parts', '/settings']) {
-      await p.send('Page.navigate', { url: url + h }); await p.is(`document.readyState == 'complete' && window.READY && ST.painted && SEEN.length && (stacked() && !route() || is3())`, h); /* SEEN: a slow computer can need a moment for its first picture */ await new Promise(r => setTimeout(r, 400));
+      await p.send('Page.navigate', { url: url + h }); await p.is(`document.readyState == 'complete' && window.READY && ST.painted && SEEN.length && (stacked() && !route() || ST.cur[0] == 'set' || is3())`, h); /* SEEN: a slow computer can need a moment for its first picture */ await new Promise(r => setTimeout(r, 400));
       const [l, shift] = await p.evaluate(`return [SEEN.map(x => JSON.parse(x)), SHIFT]`); assert.equal(l.length, 1, `${h}: ${JSON.stringify(l)}`); assert.equal(l[0].flat, false, h); assert.ok(shift < .001, `${h}: ${shift}`);
     }
     await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });

@@ -31,15 +31,17 @@ function draw1(resized) {
   const gone1 = !$('#ls').clientHeight, y = ST.listTop === undefined ? ST.listTop : ST.listTop ?? (was != ST.list || gone1 ? KEEP[ST.list] : $('#ls').scrollTop); ST.listTop = null;
   if (location.pathname != urlOf(r || isList(h) ? h : ST.list)) history.replaceState(entry(), '', urlOf(r || isList(h) ? h : ST.list)); // The record got another name, or this is “/”
   $('#app').classList.toggle('item', !!r); searching(); // First, because a list that is hidden has no height and gets no rows
+  if (!r && ST.list != 'settings' && ST.cur?.[0] == 'set') ST.cur = itemOf(ST.beside) && ST.beside; // A page of Settings stays only beside its own list
   list(); if (!ST.cur && !stacked()) ST.cur = firstPage();
+  if (ST.cur && ST.cur[0] != 'set' && !ST.entry.root?.startsWith('set-')) ST.beside = ST.cur;
   if (y !== undefined) $('#ls').scrollTop = y; else if (ST.cur) showInList(key(ST.cur));
   if (ST.reveal && !small()) showInList(key(ST.cur)); // Somebody typed the address. After a press in the list, the row is on the screen already
   ST.reveal = false;
   rowsIn();
   $('#app').classList.toggle('empty', !ST.cur);
-  const name = ST.cur && (ST.cur[0] == 'project' ? esc(PLAN[ST.cur[1]].name) : called(partNow())); title = r && name;
-  document.title = r ? `${r[0] == 'project' ? PLAN[r[1]].name : partNow().name} · Pinbin` : 'Pinbin';
-  $('#app').classList.toggle('shut', ST.shut);
+  const name = ST.cur && (ST.cur[0] == 'project' ? esc(PLAN[ST.cur[1]].name) : ST.cur[0] == 'set' ? itemOf(ST.cur).name : called(partNow())); title = r && name;
+  document.title = r ? `${r[0] == 'project' ? PLAN[r[1]].name : r[0] == 'set' ? itemOf(r).name : partNow().name} · Pinbin` : 'Pinbin';
+  $('#app').classList.toggle('shut', ST.shut && ST.cur?.[0] != 'set'); $('#app').classList.toggle('sets', ST.cur?.[0] == 'set');
   if (!ST.cur || stacked() && !r) { ST.painted ||= 'list'; ST.returned = null; return; }
 
   const now = key(ST.cur), fresh = ST.painted != now, p = partNow(), it = itemOf(ST.cur);
@@ -51,6 +53,7 @@ function draw1(resized) {
   if (ST.cur[0] == 'find') { if (ST.sel?.[0] != 'pin') ST.sel = ['pin', 0]; ST.sel[1] = Math.min(ST.sel[1], FIND.v.length - 1); } // One stripe is always chosen
   showHoles(ST.sel?.[0] == 'strip');
   drawDetails(p, pr, name, fresh, ST.returned?.top); ST.returned = null;
+  if (ST.cur[0] == 'set') return;
   if (pr) showProject(pr, fresh || resized == 'model' && !VIEW.moved); else showPart(p, fresh || resized == 'model' && !VIEW.moved);
   if (tabNow() == 'History') past(p.id);
 }

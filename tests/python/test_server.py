@@ -189,7 +189,7 @@ def test_only_with_a_good_proof(tmp_path, monkeypatch):
 
 def test_each_page_has_its_own_address(web):
     send(web, {"do": "create", "kind": "part", "id": "uno", "data": {"name": "Arduino Uno", "type": "Boards"}})
-    for a in ("/", "/parts", "/projects", "/to-buy", "/settings", "/find-a-resistor", "/find-a-resistor/4700", "/settings/no-photo", "/parts/arduino-uno"):
+    for a in ("/", "/parts", "/projects", "/to-buy", "/settings", "/find-a-resistor", "/find-a-resistor/4700", "/settings/no-photo", "/settings/places", "/parts/arduino-uno"):
         r = web.get(a)
         assert r.status_code == 200 and "<title>Pinbin</title>" in r.text and r.headers["cache-control"] == "no-store", a
     for a in ("/parts/nothing", "/projects/arduino-uno", "/drafts/draft-1", "/to-buy/arduino-uno"):  # The page still comes, and it says that there is nothing here

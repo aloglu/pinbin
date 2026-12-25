@@ -8,8 +8,7 @@ import { $, $$, bolden } from './dom.js';
 import { FINDER, findFor, ohmOf } from './resistor.js';
 import { inList, key, onPage, pageOf, setQ } from './router.js';
 import { buyRow, headRow, link, partRow } from './rows.js';
-import { settingsBody } from './settings.js';
-import { isMissing, missingRows } from './missing.js';
+import { settingRows } from './settings.js';
 import { sendListButton } from './share.js';
 import { findProjects, projectRows } from './project-details.js';
 
@@ -25,8 +24,7 @@ function rowsFor() {
     if (tool) rows.splice(size > 0 && P[l[0]] && ohmOf(P[l[0]]) == size ? 1 : 0, 0, tool); // The part itself comes first
     return rows;
   }
-  if (ST.list == 'settings') return [];
-  if (isMissing(ST.list)) return missingRows(ST.list);
+  if (ST.list == 'settings') return settingRows();
   if (ST.list == 'projects') return projectRows();
   const byPart = (a, b) => byName(P[a.part], P[b.part]);
   if (ST.list == 'to-buy') {
@@ -42,14 +40,14 @@ function rowsFor() {
 export function list(reset) {
   LS = rowsFor(); ST.drawnRows = ''; UP = LS[0]?.head ? 16 : 0;
   const n = LS.length, el = $('#ls ul');
-  $$('#bar [data-page]').forEach(a => a.setAttribute('aria-current', (isMissing(ST.list) ? 'settings' : ST.list) == a.dataset.page));
+  $$('#bar [data-page]').forEach(a => a.setAttribute('aria-current', ST.list == a.dataset.page));
   $('#hits').textContent = ST.q.trim() && `${n} ${n == 1 ? 'result' : 'results'}`;
   searching();
   el.style.height = n ? n * ROWH - UP + 'px' : 'auto';
   if (reset) $('#ls').scrollTop = 0;
   if (n) return rowsIn();
   ST.drawnRows = 'none';
-  el.innerHTML = ST.list == 'settings' && !ST.q.trim() ? settingsBody() : `<li class="none0">${ST.q.trim() ? `Nothing matches “${esc(ST.q)}”.` : ST.list == 'to-buy' ? 'Nothing to buy. To add something, open a part and press the cart next to its name.' : ST.list == 'projects' ? 'There are no projects yet.' : 'There are no parts yet. Your agent can add them.'}</li>`;
+  el.innerHTML = `<li class="none0">${ST.q.trim() ? `Nothing matches “${esc(ST.q)}”.` : ST.list == 'to-buy' ? 'Nothing to buy. To add something, open a part and press the cart next to its name.' : ST.list == 'projects' ? 'There are no projects yet.' : 'There are no parts yet. Your agent can add them.'}</li>`;
 }
 
 export function rowsIn(keep) { // keep: a row that must exist, for the keyboard
@@ -75,7 +73,7 @@ export function step(n, d) { // The arrow keys go to the next row that is not a 
   }
 }
 export function firstPage() {
-  return pageOf(LS.map(f => f.to).find(Boolean) || Object.keys(P).slice(0, 1).map(id => 'part-' + id)[0]);
+  return pageOf(LS.map(f => f.to).find(h => h && !h.startsWith('set-')) || Object.keys(P).slice(0, 1).map(id => 'part-' + id)[0]);
 }
 export function showInList(now) { // Only when the row is not on the screen
   const n = inList(now), e = $('#ls'), y = n * ROWH - UP; if (n < 0 || y >= e.scrollTop && y + ROWH <= e.scrollTop + e.clientHeight) return;
