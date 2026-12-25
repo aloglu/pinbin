@@ -125,7 +125,7 @@ class Agent:
                       f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"]],
             "buy": [(f"{b['id']} | {names.get(b['part'], b['part'])} ({b['part']}) | {b['want']} | {b['state']}" + (f" | {b['order']}" if b.get("order") else ""), "") for b in now["buy"]],
             "draft": [(f"{d['id']} | {d['show']['name']} | {d['project']} | {d['say']}", d["show"]["goal"]) for d in now["draft"]],
-            "project": [(f"{p['id']} | {p['name']} | {_state(now, p['id'])} | {p['goal']}", p.get("about", "")) for p in now["project"]],
+            "project": [(f"{p['id']} | {p['name']} | {_state(now, p['id'])}{', archived' if p.get('archived') else ''} | {p['goal']}", p.get("about", "")) for p in now["project"]],
         }
         titles = {"part": "PARTS: id | name | kind | owned | place", "buy": "TO BUY: id | part | how many | state | order", "project": "PROJECTS: id | name | state | goal",
                   "draft": "DRAFTS: id | name | its project | why. They wait for the person"}

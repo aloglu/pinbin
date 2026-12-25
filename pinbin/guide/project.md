@@ -29,6 +29,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 | `help` | `[["What the person sees", "What to do", ["led"]]]` |
 | `checks` | Only what Pinbin cannot know: `[["check", "Title", "Text", ["led"]]]` |
 | `code` | The complete Arduino program |
+| `archived` | `true` puts the project in the archive, below the other projects. Its steps stay, and its parts still count as used. Only if the person asks for it. |
 
 ## Connections
 - `GND` and `5V` are the two power lines. `SDA` and `SCL` are for a screen or a sensor that uses these two wires.

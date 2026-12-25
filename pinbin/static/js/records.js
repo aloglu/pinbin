@@ -76,7 +76,7 @@ export const FIELD = {
   look: 'Drawing', photo: 'Photo', place: 'Place', note: 'Note', count: 'Count in words', part: 'Part', want: 'Number to buy', state: 'State', order: 'Order', link: 'Shop page', price: 'Price',
   project: 'Project', variant: 'Variant', done: 'Steps', wires: 'Wire colours', fit: 'Legs and limits', say: 'Reason', actions: 'Changes', show: 'Project', parts: 'Changed parts',
   goal: 'Goal', about: 'About', board: 'Board', with: 'Parts', nets: 'Connections', apart: 'Distances', screen: 'Text on the screen', stages: 'First try', help: 'Help', checks: 'Checks', code: 'Program', plan: 'Layout',
-  solder: 'Parts to solder', wiring: 'What each wire does', tests: 'Beep tests', variants: 'Variants', wire: 'Wire', sources: 'Sources', trial: 'Earlier try',
+  solder: 'Parts to solder', wiring: 'What each wire does', tests: 'Beep tests', variants: 'Variants', wire: 'Wire', sources: 'Sources', trial: 'Earlier try', archived: 'Archive',
 };
 const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building: 'Started', built: 'Built', apart: 'Taken apart' };
 

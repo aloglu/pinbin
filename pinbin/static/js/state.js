@@ -4,6 +4,7 @@ export const ST = {
   here: 'parts', // The key of what the address shows, such as parts or part-uno
   cur: null, // The page in the picture and the details: [kind, id]
   painted: '', // The page that is on the screen now
+  archive: null, // The archive below the projects is open or closed. Nothing: it is open only while one of its projects is open
   list: 'parts', q: '', // The open list, and the words in the search
   guest: '', // The page that somebody opened with a shared link, such as project-night. They can only look, and nothing else exists for them
   types: [], // The groups of parts, in their order

@@ -10,11 +10,11 @@ import { findBody, isResistor, ohmOf, readFind } from './resistor.js';
 import { HUEC, bandsFor } from './engine/resistors.js';
 import { boardOf, holesBody, readStrip } from './breadboard.js';
 import { historyOf } from './changes.js';
-import { NOW, flatSteps, isDone, usesOf } from './projects.js';
+import { NOW, flatSteps, isArchived, isDone, usesOf } from './projects.js';
 import { backLink, itemOf, key, nameOf, partNow } from './router.js';
 import { button, goRow, num, partRow, row } from './rows.js';
 import { clamp, pinsOf } from './part-view.js';
-import { PROJECT_TABS, barsOf, projectBody, readProject, stateRow, tally } from './project-details.js';
+import { PROJECT_TABS, barsOf, oldMark, projectBody, readProject, stateRow, tally } from './project-details.js';
 import { shareButton } from './share.js';
 import { firstLine, markdown } from './markdown.js';
 import { paint } from './page.js';
@@ -24,9 +24,10 @@ export const air = (W, H, pins = 0) => { const k = pins > 14 ? .4 : 1; return W 
 
 // ---- The column of the details
 export let ROOM = 0; // Beside the list, the details stand in a window over the picture. SHUT: the person put it away. ROOM: how much of the picture it covers
-const pageButtons = () => { // What the person can do with the whole page: put the part on the list To Buy, and share it
+const pageButtons = () => { // What the person can do with the whole page: put the part on the list To Buy or the project in the archive, and share it
   const [k, id] = ST.cur || [], b = k == 'part' && waiting(id, 'buy')[0], t = b ? 'On your To Buy list' : 'Put on the To Buy list';
-  return `${k == 'part' && !ST.guest ? `<button class="sq cart${b ? ' on' : ''}" ${b ? `data-go="buy-${b.id}"` : 'data-does="want"'} aria-label="${t}" title="${t}">${I.cart}</button>` : ''}${shareButton()}`;
+  const pr = k == 'project' && !ST.guest && PLAN[id], old = pr && isArchived(pr), say = old ? 'Bring back from the archive' : 'Put in the archive';
+  return `${pr && !pr.draft ? `<button class="sq cart${old ? ' on' : ''}" data-does="archive" aria-label="${say}" title="${say}">${I.box}</button>` : ''}${k == 'part' && !ST.guest ? `<button class="sq cart${b ? ' on' : ''}" ${b ? `data-go="buy-${b.id}"` : 'data-does="want"'} aria-label="${t}" title="${t}">${I.cart}</button>` : ''}${shareButton()}`;
 };
 const detailsHead = name => small() ? '' : `<header class="top">${ST.entry.from ? backLink(`<span>${esc(nameOf(ST.entry.from.split('/')[0]))}</span>`) : ''}<h1>${name}</h1>${pageButtons()}</header>`;
 export const rowOpen = () => ['edit', 'used', 'strip', 'fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
@@ -49,7 +50,7 @@ function detailsBody(p, pr, name) {
   const strip = ts[0] ? `<div class="tabs">${ts.map(t => `<button data-tab="${t}" data-bold="${t}" aria-pressed="${t == tab}">${t}</button>`).join('')}</div>` : '';
   if (pr) {
     const r = ST.sel?.[0] == 'var' ? read() : readProject(pr), n = NOW[pr.id], some = !pr.draft && n.count && n.count < n.of;
-    return `${up}<div class="in"><p class="say">${pr.draft ? '<b>Draft.</b> ' : ''}${esc(pr.goal)}</p>${pr.draft ? '' : `<p class="now">${ST.guest ? '' : stateRow(pr)}${tally(pr) && `<button data-checks title="Show the checks">${tally(pr)}</button>`}</p>`}${pr.variants ? `<div class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" data-bold="${esc(v.name)}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</div>` : ''}<div class="tx">${r.text}</div>${some ? `<p class="how">${n.count} of ${n.of} steps done</p>${barsOf(pr)}` : ''}<p class="acts">${readProject(pr).does}</p></div>${strip}${projectBody(pr, tab)}`;
+    return `${up}<div class="in"><p class="say">${pr.draft ? '<b>Draft.</b> ' : ''}${esc(pr.goal)}</p>${pr.draft ? '' : `<p class="now">${ST.guest ? '' : stateRow(pr) + (isArchived(pr) ? oldMark : '')}${tally(pr) && `<button data-checks title="Show the checks">${tally(pr)}</button>`}</p>`}${pr.variants ? `<div class="sgs pv" role="group" aria-label="Variant">${pr.variants.map(v => `<button class="b sg" data-v="${v.id}" data-bold="${esc(v.name)}" aria-pressed="${ST.v[pr.id] == v.id}">${esc(v.name)}</button>`).join('')}</div>` : ''}<div class="tx">${r.text}</div>${some ? `<p class="how">${n.count} of ${n.of} steps done</p>${barsOf(pr)}` : ''}<p class="acts">${readProject(pr).does}</p></div>${strip}${projectBody(pr, tab)}`;
   }
   if (ST.cur[0] == 'find') { const r = read(); return `${up}<div class="in"><h2>${r.title}</h2><div class="tx">${r.text}</div>${r.does ? `<p class="acts">${r.does}</p>` : ''}</div>${findBody()}`; }
   if (ST.cur[0] == 'buy') {

@@ -6,8 +6,8 @@ import { FIELD, PROJECT, byName, search, waiting } from './records.js';
 import { I, esc, lab, txt, units } from './text.js';
 import { $, $$, toast } from './dom.js';
 import { M3 } from './engine/models/index.js';
-import { NOW, drafts, flatSteps, isDone, projects, recordOf, stateOf, want } from './projects.js';
-import { key } from './router.js';
+import { NOW, drafts, flatSteps, isArchived, isDone, projects, recordOf, stateOf, want } from './projects.js';
+import { key, onPage } from './router.js';
 import { button, called, headRow, num, pic, row, rowTo } from './rows.js';
 import { endName, wireNow } from './project-view.js';
 import { paint } from './page.js';
@@ -113,9 +113,15 @@ export function projectBody(pr, tab) {
 
 // ---- The list
 const PROJECT_GROUPS = [['draft', 'Drafts'], ['building', 'In progress'], ['built', 'Built'], ['plan', 'Plans']];
-export const stateRow = pr => { const [k, t] = stateOf(pr); return `<span class="st ${k == 'built' ? 'ok' : 'wait'}">${k == 'built' ? I.ok : k == 'building' ? '<i></i>' : ''}${t}</span>`; };
-const projectRow = pr => rowTo('project-' + pr.id, () => `<b>${esc(pr.name)}</b>`, () => stateRow(pr));
-export const projectRows = () => PROJECT_GROUPS.flatMap(([k, t]) => { const l = [...drafts(), ...projects()].filter(pr => stateOf(pr)[0] == k).sort(byName); return l.length ? [headRow(t), ...l.map(projectRow)] : []; });
+export const stateRow = pr => { const [k, t] = stateOf(pr); return k == 'built' ? `<span class="s built">${I.tick}${t}</span>` : `<span class="st wait">${t}</span>`; };
+export const oldMark = `<span class="s old">${I.box}Archived</span>`;
+const projectRow = pr => rowTo('project-' + pr.id, () => `<b>${esc(pr.name)}</b>`, () => isArchived(pr) && ST.q.trim() ? oldMark : stateRow(pr), () => isArchived(pr) && !ST.q.trim() ? '<span class="l deep"></span>' : '');
+const archiveRow = (n, open) => Object.assign(() => `<button class="r" data-archive aria-expanded="${open}">${I.box}<span class="n">Archive</span><span class="v">${n}</span></button>`, { archive: 1 });
+export function projectRows() { // The archive stands at the end, and it is closed
+  const all = [...drafts(), ...projects()].sort(byName), old = all.filter(isArchived), here = onPage() && ST.cur[0] == 'project' && PLAN[ST.cur[1]], open = ST.archive ?? (!!here && isArchived(here));
+  return [...PROJECT_GROUPS.flatMap(([k, t]) => { const l = all.filter(pr => stateOf(pr)[0] == k && !isArchived(pr)); return l.length ? [headRow(t), ...l.map(projectRow)] : []; }),
+    ...old.length ? [archiveRow(old.length, open), ...open ? old.map(projectRow) : []] : []];
+}
 export const findProjects = q => search(q, [...drafts(), ...projects()].map(pr => ({ id: pr.id, name: cut(pr.name), more: ['project'], type: [], place: [], say: cut(pr.goal) }))).map(id => projectRow(PLAN[id]));
 
 // ---- The program

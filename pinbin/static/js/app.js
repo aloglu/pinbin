@@ -14,7 +14,7 @@ import { setTo } from './settings.js';
 import { copyMcp, newPasskey, removeAgent, removePasskey, renamePasskey, signOut, takeKeys } from './keys.js';
 import { sendList, share, takeLinks } from './share.js';
 import { NEW, nameIt, tapWord } from './details.js';
-import { KEEP, closeSearch, list, openSearch, rowsIn, seek, step } from './list.js';
+import { KEEP, closeSearch, list, openSearch, rowsIn, seek, showArchive, step } from './list.js';
 import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing, write, written } from './actions.js';
 import { openPlace } from './places.js';
 import { paint } from './page.js';
@@ -56,6 +56,7 @@ document.addEventListener('click', e => {
   else if (d.sendList !== undefined) sendList();
   else if (d.set) setTo(d.set, d.to);
   else if (d.place !== undefined) openPlace(d.place);
+  else if (d.archive !== undefined) { ST.archive = b.ariaExpanded != 'true'; list(); showArchive(); }
   else if (d.restore !== undefined) chooseBackup();
   else if (d.passkey) removePasskey(d.passkey);
   else if (d.rename) renamePasskey(d.rename);

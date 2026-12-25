@@ -54,13 +54,14 @@ export function rowsIn(keep) { // keep: a row that must exist, for the keyboard
   if (ST.drawnRows == 'none') return;
   const el = $('#ls'), a = Math.max(0, Math.floor(el.scrollTop / ROWH) - 5), b = Math.min(LS.length, Math.ceil((el.scrollTop + el.clientHeight) / ROWH) + 5);
   const at = document.activeElement?.closest?.('#ls li'), f = keep ?? (at ? +at.dataset.n : -1), now = onPage() ? inList(key(ST.cur)) < 0 && ST.entry.root || key(ST.cur) : '', sig = [a, b, now, f].join();
-  if (sig == ST.drawnRows) return;
+  const focus = () => $(`#ls li[data-n="${f}"] :is(a, .r)`)?.focus({ preventScroll: true });
+  if (sig == ST.drawnRows) { if (keep !== undefined) focus(); return; }
   ST.drawnRows = sig;
   const ns = Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
   if (LS[f] && !ns.includes(f)) ns.push(f);
   $('#ls ul').innerHTML = ns.map(i => `<li data-n="${i}" style="top:${i * ROWH - UP}px" aria-setsize="${LS.length}" aria-posinset="${i + 1}">${LS[i]()}</li>`).join('');
   $(`#ls [data-page="${CSS.escape(now)}"]`)?.setAttribute('aria-current', 'true'); bolden(el);
-  if (LS[f]) $(`#ls li[data-n="${f}"] a`)?.focus({ preventScroll: true });
+  if (LS[f]) focus();
 }
 
 export function step(n, d) { // The arrow keys go to the next row that is not a heading
@@ -77,6 +78,10 @@ export function firstPage() {
 export function showInList(now) { // Only when the row is not on the screen
   const n = inList(now), e = $('#ls'), y = n * ROWH - UP; if (n < 0 || y >= e.scrollTop && y + ROWH <= e.scrollTop + e.clientHeight) return;
   e.scrollTop = Math.max(0, y - e.clientHeight / 3); rowsIn();
+}
+export function showArchive() { // Its first projects are on the screen, so the person sees that something opened
+  const el = $('#ls'), n = LS.findIndex(f => f.archive), end = Math.min(LS.length, n + 3) * ROWH - UP;
+  if (ST.archive && end > el.scrollTop + el.clientHeight) { el.scrollTop = end - el.clientHeight; rowsIn(); }
 }
 export function seek(on) { ST.seeking = on; $('#bar .find').hidden = !on; $('#seek').ariaExpanded = on; }
 export function searching() { // The results take the place of an open page on a phone. Afterwards, the page is as it was

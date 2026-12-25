@@ -1,10 +1,10 @@
 // What a person can do on the page: count, write in a field, press a button, open a row.
 import { DRAFT, FROM, HIST, SENT, ST } from './state.js';
 import { P, PLAN } from './engine/core.js';
-import { BUY, FIELD } from './records.js';
+import { BUY, FIELD, PROJECT } from './records.js';
 import { $, small, sure, toast } from './dom.js';
 import { change, newRef, queue, refresh, undo } from './changes.js';
-import { NOW, flatSteps, isDone, recordOf, saveWaiting, setDone, takeApart, want } from './projects.js';
+import { NOW, flatSteps, isArchived, isDone, recordOf, saveWaiting, setDone, takeApart, want } from './projects.js';
 import { goBack, goTo, itemOf, keepAt, key, look0, onPage, partNow, route, swap } from './router.js';
 import { planNow, tapScene, wireNow } from './project-view.js';
 import { clamp } from './part-view.js';
@@ -76,6 +76,7 @@ export const DOES = {
   decide() { if (ST.entry.step !== undefined) { ST.home = true; goBack(); } else { ST.sel = null; paint(); } },
   accept() { const { id, rev } = planNow().draft, { name } = planNow(); change(`Kept the draft ${name}`, () => [{ do: 'keep', id, rev }], `${name} is one of your projects now.`); },
   bin() { const { id, rev } = planNow().draft, { name } = planNow(); sure('Delete this draft', 'Only this plan goes away. Your parts and projects stay as they are.', 'Delete', () => change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && ST.here == 'project-' + id) closed('projects'); })); },
+  archive() { const id = ST.cur[1], { name } = PLAN[id], archived = !isArchived(PLAN[id]); change(archived ? `Put ${name} in the archive` : `Brought ${name} back from the archive`, () => PROJECT[id] && [{ do: 'edit', id, rev: PROJECT[id].rev, set: { archived } }], archived ? `${name} is in the archive.` : `${name} is back in your projects.`); },
   apart() { const pr = PLAN[ST.cur[1]]; sure('I took it apart', `Pinbin clears the steps that you marked in ${pr.name}. Its parts are free for other projects.`, 'Clear the steps', () => takeApart(pr)); },
   undo() { const c = HIST.rows[ST.sel[1]]; ST.sel = null; undo(c.id); },
 };

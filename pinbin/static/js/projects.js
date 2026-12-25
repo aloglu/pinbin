@@ -23,12 +23,17 @@ const tellOnce = pr => { for (const k of ['steps', 'wires', 'checks', 'help']) {
 export const planOf = (d, plan = d.plan) => isBoard(d.board) ? makeSolder(d, plan) : make(d, plan, d.code);
 
 const MADE = {}, stateOfDone = pr => Object.defineProperties(tellOnce(pr), { done: { get: () => NOW[pr.id]?.count > 0 }, state: { get: () => stateOf(pr)[1] } }); // done: it has its parts now
+const TEXT = {}, madeIn = d => { // The version that made this plan. The archive makes a new version of the record, but not another plan, so the picture stays
+  const { rev, path: _path, archived: _archived, ...plan } = d, text = JSON.stringify(plan);
+  if (TEXT[d.id]?.text != text) TEXT[d.id] = { text, rev };
+  return TEXT[d.id].rev;
+};
 function remake() { // After each change of the records. Only a project that is new or different is made again.
   takeFits();
   for (const id in MADE) if (!PROJECT[id] && !DRAFTS[id]) { delete MADE[id]; delete PLAN[id]; }
   DESK.splice(0, DESK.length, ...Object.values(PROJECT).filter(d => d.trial).map(d => ({ name: d.trial.name, of: d.id, has: Object.entries(d.trial.has) })));
   for (const d of Object.values(PROJECT)) {
-    const sig = JSON.stringify([d.rev, ...Object.values(d.with).map(o => [o.part, P[o.part]?.rev])]);
+    const sig = JSON.stringify([madeIn(d), ...Object.values(d.with).map(o => [o.part, P[o.part]?.rev])]);
     if (!d.plan || MADE[d.id] == sig) continue;
     delete PLAN[d.id];
     try { PLAN[d.id] = stateOfDone(planOf(d)); PLAN[d.id].key3 = () => `project ${d.id} ${sig} ${ST.v[d.id] || ''}`; } catch (e) { console.warn(e); } // It needs a part that has no record
@@ -57,7 +62,8 @@ export const drafts = () => Object.values(PLAN).filter(pr => pr.draft);
 export const recordOf = (pr, i) => pr.part?.[i] || i; // The part record of a thing in the picture
 export const projects = () => Object.values(PLAN).filter(pr => !pr.draft && needsOf(pr).every(([k]) => P[k]));
 export const flatSteps = pr => told(pr, 'flat', () => pr.steps().flatMap(([g, l]) => l.map(s => ({ ...s, g }))));
-export const usesOf = part => projects().map(pr => [pr, needsOf(pr).find(n => n[0] == part)?.[1]]).filter(x => x[1]);
+export const isArchived = pr => !pr.draft && !!PROJECT[pr.id]?.archived;
+export const usesOf = part => projects().filter(pr => pr.done || !isArchived(pr)).map(pr => [pr, needsOf(pr).find(n => n[0] == part)?.[1]]).filter(x => x[1]);
 
 // ---- The build as it is now: what the server has, and what this device has not saved yet
 export const WANT = (() => { try { return JSON.parse(localStorage.getItem('pinbin-want')) || {}; } catch { return {}; } })();

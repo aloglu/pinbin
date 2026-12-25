@@ -224,3 +224,16 @@ test('the marks of a project with a long id arrive too', async () => {
   const d = await device(s); await d.js(`setDone(PLAN['${long}'], flatSteps(PLAN['${long}'])[0], true)`);
   assert.equal(long.length, 64); assert.equal(s.build.length, 1); assert.match(s.build[0].id, /^[a-z0-9][a-z0-9-]{1,63}$/); assert.equal(s.build[0].project, long);
 });
+
+test('the archive stands below the other projects, and nothing else changes', async () => {
+  const s = server(), d = await device(s), rows = () => [...d.js('projectRows().map(f => f.head ? "head" : f.archive ? "archive" : f.to)')], set = async archived => { s.project = s.project.map(p => p.id == 'night' ? { archived, ...p, archived, rev: p.rev + 1 } : p); s.version++; await d.news(); };
+  assert.ok(!rows().includes('archive')); d.js('globalThis.PLAN0 = PLAN.night; globalThis.KEY0 = PLAN.night.key3(); globalThis.USES0 = usesOf("uno").length');
+  await set(true); assert.equal(rows().at(-1), 'archive'); assert.ok(!rows().includes('project-night'));
+  assert.deepEqual([d.js('isArchived(PLAN.night)'), d.js('PLAN.night == PLAN0'), d.js('PLAN.night.key3() == KEY0'), d.js('PLAN.night.steps().length > 3')], [true, true, true, true]); // The same plan, so the picture stays
+  assert.equal(d.js('usesOf("uno").length'), d.js('USES0') - 1); // Nobody builds it, so it needs no parts
+  d.js('ST.archive = true'); assert.deepEqual(rows().slice(-2), ['archive', 'project-night']);
+  assert.ok(d.js('findProjects("night").length') > 0); // The search finds it
+  await d.js(`setDone(PLAN.night, flatSteps(PLAN.night)[0], true)`); d.js('syncBuilds()');
+  assert.equal(d.js('usesOf("uno").length'), d.js('USES0')); assert.deepEqual([...d.js('holders("uno")')].map(x => x[0]), ['Night light']); // It has the parts, so they still count as used
+  await set(undefined); assert.ok(rows().includes('project-night') && !rows().includes('archive'));
+});

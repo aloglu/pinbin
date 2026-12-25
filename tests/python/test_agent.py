@@ -483,3 +483,37 @@ def test_a_repeated_draft_gives_its_own_link_and_not_the_newest_one(web):
     first, second = goal("night", "draft-one-1")[0], goal("timer", "draft-two-1")[0]
     again, bad = goal("night", "draft-one-1")
     assert not bad and again.splitlines()[0] == first.splitlines()[0] != second.splitlines()[0]
+
+
+def test_the_archive_never_asks_the_planner(web, monkeypatch):
+    """A project that is on the desk, or one with a mistake that Pinbin knows only since today, must go in and out of the archive."""
+    night_on_the_desk(web)
+    plan = now(web, "project", "night")["plan"]
+    real = web.app.state.work.engine.ask
+
+    def ask(job):
+        assert job["do"] != "check", "nothing on the desk changes"
+        return real(job)
+    monkeypatch.setattr(web.app.state.work.engine, "ask", ask)
+    text, bad = change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"archived": True}})
+    assert not bad and now(web, "project", "night")["archived"] is True and now(web, "project", "night")["plan"] == plan
+    assert "in progress, archived |" in use(web, "look", kind="project")[0]
+    assert "It is in the archive." in use(web, "read", ids=["night"])[0]
+    n = web.get("/api/history?record=night").json()[0]["id"]
+    assert not change(web, {"do": "undo", "change": n})[1] and "archived" not in now(web, "project", "night")
+    assert "archived" not in use(web, "look", kind="project")[0]
+
+
+def test_a_count_and_a_note_never_ask_the_planner(web, monkeypatch):
+    jobs, real = [], web.app.state.work.engine.ask
+    monkeypatch.setattr(web.app.state.work.engine, "ask", lambda job: jobs.append(job["do"]) or real(job))
+    assert not change(web, {"do": "count", "id": "ldr", "was": now(web, "part", "ldr")["owned"], "now": 1}, {"do": "edit", "id": "ldr", "rev": now(web, "part", "ldr")["rev"], "set": {"note": "One is lost."}})[1]
+    assert now(web, "part", "ldr")["owned"] == 1 and "check" not in jobs
+
+
+def test_a_change_of_the_plan_still_asks_the_planner(web, monkeypatch):
+    jobs, real = [], web.app.state.work.engine.ask
+    monkeypatch.setattr(web.app.state.work.engine, "ask", lambda job: jobs.append(job["do"]) or real(job))
+    assert not change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"archived": True, "goal": "A small light."}})[1]
+    assert "check" in jobs
+    assert "must be true or false" in change(web, {"do": "edit", "id": "night", "rev": 2, "set": {"archived": "yes"}})[0]

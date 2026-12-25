@@ -207,6 +207,7 @@ KINDS = {
         "sources": _tree(4000),
         "trial": _tree(1000),  # An earlier try on the desk that still has some of the parts
         "plan": _tree(60000),  # The layout. Only Pinbin writes it.
+        "archived": _yes_no,  # It stands in the archive, below the other projects
     },
     "draft": {  # A change that waits for the person. Only Pinbin writes it, and nothing in it counts until they keep it.
         "project": _text(64, True),  # The project that it makes or changes

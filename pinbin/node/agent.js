@@ -7,7 +7,7 @@ import { FIT, KNOWS, fitOf, takeFits } from '../static/js/engine/fit.js';
 import { needOf, withHello } from '../static/js/engine/project.js';
 import { isBoard } from '../static/js/engine/solder-fit.js';
 import { take } from '../static/js/records.js';
-import { NOW, buildOf, drafts, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
+import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
 import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
 import { planner } from './planner.js';
@@ -149,7 +149,7 @@ export function checkAll(before, after, ids, fits, stay) {
 export function tell(id) {
   syncBuilds();
   const pr = PLAN[id]; if (!pr || ![...drafts(), ...projects()].includes(pr)) return null;
-  const plain0 = t => plain(t).replace(/\u00a0/g, ' '), n = NOW[id], b = buildOf(id), out = [`# ${pr.name} (${id})`, pr.goal, pr.saved, `State: ${stateOf(pr)[1]}.${b ? ` Build record: ${b.id}, rev ${b.rev}.` : ''}`], RES = { ok: ' Good.', stop: ' Stop.', '': '' };
+  const plain0 = t => plain(t).replace(/\u00a0/g, ' '), n = NOW[id], b = buildOf(id), out = [`# ${pr.name} (${id})`, pr.goal, pr.saved, `State: ${stateOf(pr)[1]}.${isArchived(pr) ? ' It is in the archive.' : ''}${b ? ` Build record: ${b.id}, rev ${b.rev}.` : ''}`], RES = { ok: ' Good.', stop: ' Stop.', '': '' };
   if (pr.variants) out.push(`Variants: ${pr.variants.map(v => `${v.id} (${v.name})${v.id == n.variant ? ', chosen' : ''}`).join('; ')}. The text below is for the chosen one.`);
   const late = takenSay(pr); if (late) out.push(`Check first: ${late}`);
   out.push('', '## Checks', ...pr.checks().map(c => `- ${RESULT[c[0]]}: ${c[1]}. ${plain0(c[2])}`), '', '## Parts', ...needsOf(pr).map(([k, m]) => `- ${k}: needs ${m}. ${P[k].name}. ${P[k].count ? 'Owned, but not counted' : `Owned: ${P[k].own}`}${P[k].ord ? `, ordered: ${P[k].ord}` : ''}`));

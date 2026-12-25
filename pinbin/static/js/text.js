@@ -12,7 +12,9 @@ export const mark = t => { const done = new Set([...t.matchAll(/\[\[([^\]|]+)/g)
 export const I = {
   l: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>', r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>',
   ok: '<svg class="ok" viewBox="0 0 24 24" aria-label="Done"><path d="M4 13l5 5L20 6"/></svg>',
+  tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6" stroke-width="3.5"/></svg>',
   cart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4.5H5L7.5 15.5H18L20.5 7.5H5.8"/><path d="M9 19.5h.1M16.5 19.5h.1" stroke-width="3"/></svg>',
+  box: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h17v4h-17zM5 9v10.5h14V9M9.5 13h5"/></svg>',
   pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4.5L16.5 4 20 7.5 9.5 18z"/></svg>', out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h9v9M18 6L6.5 17.5"/></svg>',
   p: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', m: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>',
 };
