@@ -136,6 +136,21 @@ Left for later: price comparison, calculators, a full glossary, models for more 
 - **A press could get lost, fixed the same day.** The page draws its controls again when a save ends. If a finger was on a button at that moment, the button was replaced and the press did nothing. Now the page waits until the person lets go.
 - **Names at the pins:** names stand outside the whole picture, also above it when a part has legs on two edges. When wires are close together, the names spread out and their lines bend. A part with eight pins or fewer always shows all its names. A test checks on both sizes that no name leaves the view or lies over another.
 
+<a id="parts-out-of-the-code"></a>
+**Parts leave the code, 26 December 2026.** The owner found that the models, pins, sizes and texts of their own parts are in the public code. That breaks their rule of 28 November 2026: facts about parts come from data through the MCP, never from the code. A stranger who installs Pinbin gets the owner’s parts. The agent had also written five more models into the code, against that rule and without a word about it. The order of the repair:
+
+1. **The five models are gone** (DHT11, LTR-323DB, red plugs, both USB cables). They were never committed. Done, with the owner’s yes. Not live.
+2. **No text says “Your photo shows…” in a check, a step or the help.** Pinbin said this to everybody. For the text screen it even said **No problem found**. It now says **Check first**: read the names on the screen. A test finds such texts. Done, with the owner’s yes. Not live.
+3. **The MCP accepts a model as data,** and the server checks it. Not started. In a test copy, a new model of the ESP32 board came through the MCP, from one shop photo and the maker’s sheet. The owner said “that is good enough”. This is the quality bar.
+4. **The owner’s parts move out of the code** into their own records: models, pins, voltages and checks. Not started. Compare each project before and after. The texts “From your photos” at a model go in this step, and so do the four resistors `r0`, `r1`, `r4-7` and `r820`, which have an entry in `shapes.js` because the owner has them with one or four stripes.
+5. **A test starts an empty Pinbin** and fails if one of the owner’s parts is in it. Not started.
+
+The owner gives clear photos of their real boards when the MCP can take models. Three smaller changes of the same day have the owner’s yes too. They are not live:
+
+- **Every resistor has a picture.** `lookOfOhm` makes it from `fit.ohm`. A size with more than three digits gets no picture, because stripes cannot say it.
+- **Chips** have wide legs near the body, as in TI drawing 4040049.
+- **The server did not know the size of many drawings,** so an agent heard no “Too large” for them. `engine/size.js` now loads each file with drawings. A cable has `bends`, and its size counts as unknown.
+
 ##### Find a resistor and Holes
 
 Built on 23 December 2026, after the owner saw a picture of both and said yes. They replace the Look up tab. Everything else in that plan is faster to ask the agent, so there are no pages for words.
@@ -577,6 +592,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-24 | A part could have a word such as “Some” instead of a count | A count is a number. Eight old records with a word show **Not counted** and an empty field, until the person counts | The owner: “Some” makes no sense, and nobody could bring it back | `count` in `kinds.py`. Remove the field when no record has it |
 | 2026-12-24 | A passkey got its name from the device | The person can name it at the start and rename it in Settings | The owner asked for it | `rename` in `keys.py` |
 | 2026-12-26 | One computer at GitHub runs all tests, in 23 minutes | Ten computers share the browser tests and one runs the others, in 4 minutes. The owner said yes | Each release cost the owner too much time, and their server is too weak for all tests. This is free for a public project, with 20 jobs at the same time ([limits](https://docs.github.com/en/actions/reference/limits)) | One job that runs `tests/run_all.sh`, as in `e83bc4b` |
+| 2026-12-26 | Models, pins and checks of the owner’s parts are in the code | [They leave the code](#parts-out-of-the-code), and agents send models as data through the MCP | The owner’s rule of 28 November 2026. A stranger got the owner’s parts and false texts | Only with the owner’s word |
 
 ## Design principles for every Pinbin screen
 

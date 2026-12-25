@@ -1,6 +1,6 @@
 // Where the facts in the checks and the steps come from: a name, an address, and what it is. Part records of the real Pinbin bring their own.
 export const SRC = {
-  uno: ['Arduino Uno pins', 'https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf', 'Arduino’s own document. Your board is a copy of this one'],
+  uno: ['Arduino Uno pins', 'https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf', 'Arduino’s own document. A copy of the board can differ'],
   chip: ['ATmega328PB sheet, page 387', 'https://ww1.microchip.com/downloads/en/DeviceDoc/40001906C.pdf', 'The chip maker’s document'],
   pcf: ['PCF8574 sheet', 'https://www.ti.com/lit/ds/symlink/pcf8574.pdf', 'One maker’s document for the chip on the back'],
   lcd: ['16×2 screen sheet', 'https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf', 'Another maker’s screen of the same size'],
@@ -11,7 +11,6 @@ export const SRC = {
   ldr: ['GL5528 sheet', 'https://cdn.sparkfun.com/datasheets/Sensors/LightImaging/SEN-09088.pdf', 'A maker’s sheet for a sensor of the same size. Yours can differ'],
   cap: ['Vishay K series sheet', 'https://www.vishay.com/docs/45171/kseries.pdf', 'Maker’s document'],
   ec11: ['Drawing of this kind of knob', 'https://atta.szlcsc.com/upload/public/pdf/source/20180509/C219777_FD38F9C1C2348B22D67080DC6771B024.pdf', 'It is from the maker Alps. Your knob has the same shape, but it can differ a little'],
-  photo: ['Your photos of 22 December 2026', '', 'They show your own copy'],
   esp: ['ESP32-S3 sheet, pages 64 to 66', 'https://documentation.espressif.com/esp32-s3_datasheet_en.pdf', 'The maker of the chip on the XIAO'],
   xiaoc: ['Circuit drawing of the XIAO ESP32-S3', 'https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/XIAO_ESP32S3_SCH_v1.2.pdf', 'The maker’s drawing. It is for version 1.2, and yours can differ'],
   gc9: ['GC9A01 sheet, page 183', 'https://files.waveshare.com/upload/5/5e/GC9A01A.pdf', 'It is for the chip in the screen, not for your whole board'],

@@ -1,6 +1,8 @@
 // The records of the workshop, as the server has them. P holds the parts, BUY the list To Buy, PROJECT the projects, DRAFTS the changes that wait for a yes, and BUILD what the person built or is building.
 import { P, cut } from './engine/core.js';
 import { SHAPES } from './engine/shapes.js';
+import { hasBands } from './engine/fit.js';
+import { lookOfOhm } from './engine/parts/boards.js';
 import { unmarked } from './markdown.js';
 
 export const AFTER = []; // Later files add what must follow after new records
@@ -24,8 +26,8 @@ export function take(now) {
 
 // A record says what the part is. The drawing says how it looks.
 export function partOf(r) {
-  const look = r.look || r.id;
-  return { ...SHAPES[look], ...r, look: SHAPES[look] ? look : '', what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) };
+  const own = r.look || r.id, look = SHAPES[own] ? own : hasBands(r.fit?.ohm) ? lookOfOhm(r.fit.ohm) : '';
+  return { ...SHAPES[look], ...r, look, what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) };
 }
 
 // ---- Places. A place is a few words, or a drawer: @desk/7 is drawer number 7 of the organizer desk

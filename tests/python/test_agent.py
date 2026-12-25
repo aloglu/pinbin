@@ -556,6 +556,14 @@ def test_the_agent_moves_a_part_to_a_drawer(web):
     assert "- A2, 54 × 40 × 140 mm inside (width × height × depth): Arduino Uno" in text and "(uno)" in text and "/settings/storage/desk-organizer" in text
 
 
+def test_the_server_knows_the_size_of_each_drawing():
+    """Each file with drawings must arrive on the server too, also when only the page needs its 3D models."""
+    tiny = {"w": 9, "h": 9, "d": 9}
+    # In this order: boards.js, families.js, pico2.js, modules.js, xiao-and-power.js, solder-drawing.js. Then a cable, which bends
+    assert Engine().ask({"do": "sizes", "all": [[k, tiny] for k in ("uno", "shift", "pico2", "seg4", "xiao", "aht", "usbb")]}) == [
+        [75, 54], [20, 9], [53, 21], [51, 19], [23, 18], [16, 13], None]
+
+
 def test_the_agent_hears_about_a_wrong_drawer(web):
     change(web, DESK)
     move = {"do": "edit", "id": "uno", "rev": now(web, "part", "uno")["rev"], "set": {"place": "Desk organizer, B7"}}

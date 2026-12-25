@@ -70,8 +70,7 @@ Object.assign(FIT.uno = {}, {
   why: { GND: 'It turns the whole − line into [[ground]]. Any hole in this line works.', '5V': 'It brings 5 V to the whole + line. Look closely: one socket says 5V with a dot. Do not use that one. Nothing is on yet, because the USB cable is still unplugged.' },
   again: 'Press the small red button on the Arduino, next to the USB socket. The program starts again.',
   off: 'Leave the round black socket of the Arduino empty too.',
-  checks: [['check', 'Your computer can refuse the chip', 'Your photo shows the chip ATmega328PB. Most of these work as an Arduino Uno. If the app shows a message with the word “signature”, give it to your agent.', 'photo chip']],
-  help: [['The computer does not find the Arduino', 'Try another USB cable first, because some only charge. If the ON light is on but the app shows no port, your computer can need a driver for the chip CH340. Ask your agent for the right one.', ['usb']]],
+  help: [['The app shows the word “signature”', 'Some copies of the Arduino Uno have another chip, so the app refuses it. Give the whole message to your agent.', ['uno']], ['The computer does not find the Arduino', 'Try another USB cable first, because some only charge. If the ON light is on but the app shows no port, your computer can need a driver for the chip CH340. Ask your agent for the right one.', ['usb']]],
   start: [
     act('Get the Arduino app', 'Install the free Arduino app and open it. In the menu Tools, open Board and choose Arduino Uno. Then open Port and choose the new one.', ['usb', 'uno'], { url: ['https://www.arduino.cc/en/software', 'Get the app'] }),
     act('Send the program', 'Copy the program. In the app, open an empty sketch, delete what is in it, and paste. Then press the arrow at the top left. After a moment it says: Done uploading.', ['usb', 'uno'], { copy: 1 }),
@@ -80,7 +79,7 @@ Object.assign(FIT.uno = {}, {
 Object.assign(FIT.lcd = {}, {
   job: 'Screen', me: 'the screen', mark: 'L', at: LCD.at, size: [LCD.w, LCD.h], pin: Object.fromEntries(LCD.pins.map((n, i) => [n, [LCD.w - LCD.tip, LCD.pinY(i)]])), high: [11, -7], room: [26, 0, 0, 0], slide: [-20, 20, -25, 0], sight: [40, LCD.h + 7, 34, 9], path: LCD.loop, wire: 'mf', legs: [['GND'], ['VCC'], ['SDA'], ['SCL']], needs: 5, glows: 1,
   why: { GND: 'It is the way back for the electricity that the screen uses.', VCC: 'It brings 5 V to the screen. Push the end all the way in.', SDA: 'It carries the letters to the screen. The two names are the same.', SCL: 'It keeps the messages in step. The two names are the same.' },
-  checks: [['none', 'The screen has the same pin order', 'Your photo shows GND, VCC, SDA and SCL, in this order. The picture uses the same order.', 'photo']],
+  checks: [['check', 'Read the names on the screen', 'The picture shows GND, VCC, SDA and SCL, in this order. Read the names next to the pins on your screen. If the order is different, do not connect the screen. Tell your agent.']],
   help: [
     ['The screen stays dark', 'Unplug the USB cable. The wire from GND on the screen must end in the − line, and the wire from VCC in the + line. The names are only on the back of the screen. Push all ends in. Plug in USB. If the small POWER light on the back is on, check the black cap next to LED. If it is off, tell your agent.'],
     ['The screen has light but no letters', 'Turn the small screw on the blue box at the back of the screen. Turn it slowly in both directions. This is normal with a new screen.', 'only'],

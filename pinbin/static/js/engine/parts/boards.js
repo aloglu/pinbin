@@ -3,8 +3,8 @@
 import { ST } from '../../state.js';
 import { ART, C, L, R, T, chip, marksF, mount, n2, pcb, seq, silk, trace } from '../drawing.js';
 import { PINS } from '../core.js';
-import { SHAPES } from '../shapes.js';
-import { BANDX, HUEC } from '../resistors.js';
+import { SHAPE3, SHAPES } from '../shapes.js';
+import { BANDX, HUEC, bandsFor } from '../resistors.js';
 
 export const UNO = { at: [-84, .3], w: 68.58, h: 53.34, x: p => (p - 405) / 20.35, y: p => (p - 208) / 20.25 };
 UNO.top = Object.fromEntries('SCL SDA AREF GND 13 12 11 10 9 8'.split(' ').map((n, i) => [n, [18.8 + i * 2.54, 2.54]]).concat('7 6 5 4 3 2 1 0'.split(' ').map((n, i) => [n, [45.72 + i * 2.54, 2.54]])));
@@ -77,5 +77,8 @@ export const EC = { back: 7.88, front: 7.36, w: 11.7, d: 12, h: 4.5 }, encTop = 
 ART.ec11 = ART.enc2 = [17, 17, () => `<g transform="translate(8.5 8.6)">${encTop(0)}</g>`];
 export const buzzTop = () => C(0, 0, 6, 'url(#blk)', 'class="ol"') + C(0, 0, 1.1, '#050607') + T(-3.8, .8, 3, '+', '#e4e6e7');
 export const npnTop = () => `<path d="M-2.2 -1.1H2.2A2.4 2.4 0 1 1 -2.2 -1.1Z" fill="#26292c" class="ol"/>`; // The flat side is at the back
-export const res5 = v => R(-3.25, -1.12, 6.5, 2.24, '#79aecb', .8, 'class="ol"') + BANDX[5].map((b, i) => R(b[0], -1.12, b[1] - b[0], 2.24, HUEC[v[i]])).join('');
-for (const k of ['r220', 'r1000', 'r10000']) ART[k] = [20, 2.8, () => L('M.4 1.4H19.6', '#a9aeb3', .55) + `<g transform="translate(10 1.4)">${res5(SHAPES[k].m3[1])}</g>`];
+export const res5 = v => R(-3.25, -1.12, 6.5, 2.24, v.length == 5 ? '#79aecb' : '#dcc091', .8, 'class="ol"') + BANDX[v.length].map((b, i) => R(b[0], -1.12, b[1] - b[0], 2.24, HUEC[v[i]])).join('');
+const drawRes = v => [20, 2.8, () => L('M.4 1.4H19.6', '#a9aeb3', .55) + `<g transform="translate(10 1.4)">${res5(v)}</g>`, [5, -.3, 10, 3.4]];
+for (const k in SHAPES) if (SHAPES[k].m3?.[0] == 'res') ART[k] = drawRes(SHAPES[k].m3[1]);
+// Any other resistor: its record says only its size, and the stripes follow from that. The drawing gets a name of its own, such as ohm-4700. Stripes say only three digits, so a size with more of them gets no picture.
+export const lookOfOhm = ohm => { if (Math.abs(+ohm.toPrecision(3) - ohm) > 1e-9 * ohm) return ''; const k = 'ohm-' + ohm; if (!SHAPES[k]) { const v = bandsFor(ohm, 5); SHAPES[k] = { m3: ['res', v], m3d: SHAPE3 }; ART[k] = drawRes(v); } return k; };

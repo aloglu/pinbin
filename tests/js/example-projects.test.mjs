@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T3 from '../../pinbin/static/vendor/three.module.min.js';
-import { takeFits } from '../../pinbin/static/js/engine/fit.js';
+import { FIT, takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { sample, text } from './load.mjs';
 import { clashes } from '../../pinbin/static/js/engine/clearance.js';
 import { COLORS, DESK, P, PINS, PLAN, WORDS, holders, inkOn, taken, takenSay } from '../../pinbin/static/js/engine/core.js';
@@ -74,6 +74,13 @@ test('steps: safe order, unique names, nothing forgotten', () => each((pr, v) =>
   if (pr == KADRAN) { const bat = first(s => s.t == 'Plug in the battery'); assert.ok(last(s => s.wire) < bat && usb < bat && first(s => s.t == 'Measure the battery plug') < bat && first(s => s.t == 'Tape under the battery') < bat); assert.match(S[bat].b, /switch is OFF.*USB is out/); assert.ok(S.slice(usb, bat).some(s => /^Unplug USB/.test(s.t))); }
   else if (pr.data.stages.length > 1) { const off = S.findIndex((s, i) => i > usb && /^Unplug/.test(s.t)); assert.ok(off < S.findLastIndex(id('g')) && S.slice(off).findIndex(id('g')) < S.slice(off).findIndex(id('s')) && S.slice(off).findIndex(id('s')) < S.slice(off).findIndex(id('p'))); assert.ok(S.slice(off).findIndex(id('p')) < S.slice(off).findIndex(s => /^Beep test/.test(s.t)) && S.slice(off).findIndex(s => /^Beep test/.test(s.t)) < S.slice(off).findIndex(s => /^(Plug in|Connect the USB)/.test(s.t))); }
 }));
+test('no text says what this person’s own copy looks like, because Pinbin has not seen it', () => {
+  for (const [k, f] of Object.entries(FIT)) assert.doesNotMatch(JSON.stringify([f.checks, f.help, f.put, f.test, f.why, f.again, f.off, f.start]) || '', /your (own )?(photo|copy)/i, k);
+  for (const [k, l] of Object.entries(SRC)) assert.doesNotMatch(l.join(' '), /your (own )?(photo|copy)|your board is/i, k);
+  assert.deepEqual(FIT.lcd.checks.map(c => c[0]), ['check'], 'the order of the pins of a screen stays open until the person reads it');
+  const [, title, say] = FIT.lcd.checks[0]; assert.match(title, /^Read the names/); assert.ok(say.includes(`${LCD.pins.slice(0, 3).join(', ')} and ${LCD.pins[3]}, in this order`), 'the same order as in the picture'); assert.match(say, /different, do not connect the screen/);
+  const help = Object.fromEntries(FIT.uno.help.map(([t, b, on]) => [t, [b, on]])); assert.match(help['The app shows the word “signature”'][0], /another chip.* your agent/); assert.deepEqual(help['The app shows the word “signature”'][1], ['uno']); assert.match(help['The computer does not find the Arduino'][0], /another USB cable.*driver/); assert.deepEqual(help['The computer does not find the Arduino'][1], ['usb']);
+});
 test('records, links and sources exist', () => each((pr, v) => {
   const ids = new Set(M3.make(pr.id).it.map(o => o.userData.id)), word = t => { for (const w of String(t).matchAll(/\[\[([^\]|]+)/g)) assert.ok(WORDS[w[1][0].toUpperCase() + w[1].slice(1)], w[1]); };
   for (const [k] of pr.needs) { assert.ok(P[k], k); if (k == pr.data.wire) continue; assert.ok(ART[k], 'flat drawing of ' + k); assert.ok(M3.make(k), '3D of ' + k); word(P[k].what + P[k].care + (P[k].facts || []).map(f => f[2]).join() + (PINS[k] || []).map(p => p.say).join()); }

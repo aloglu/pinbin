@@ -45,7 +45,6 @@ export function flatBoard(pr, on, gone) {
 Object.assign(ART, {
   round: [38, 45, () => `<g transform="translate(19 19)">${roundTop()}</g>`],
   aht: [15.4, 13, () => R(0, 0, 15.4, 11.6, '#55277a', .3, 'class="ol"') + R(2.6, 2.6, 3.2, 3.2, '#f0efe9', .2) + R(9.4, 2.8, 2.6, 2.2, '#c3c7cb', .2) + seq(4, i => C(3.9 + i * 2.54, 10, .8, '#d9ae4a')) + T(7.7, 8.2, 1.2, 'VIN GND SCL SDA')],
-  r220000: [20, 2.8, () => L('M.4 1.4H19.6', LEGS, .55) + `<g transform="translate(10 1.4)">${res5([2, 2, 0, 3, 1])}</g>`],
   c104: [6, 10, () => L('M1.7 5V9.6M4.3 5V9.6', LEGS, .5) + R(.6, .4, 4.8, 5, '#eab628', 1.4, 'class="ol"') + T(3, 3.6, 1.9, '104', '#241c08')],
   pb: [50, 70, () => `<g transform="translate(25 35)">${boardTop(PADS.pb.board)}</g>`], spacer: [20, 5, () => R(.5, .5, 18, 3.8, '#e6e4dc', .4, 'class="ol"')],
 });

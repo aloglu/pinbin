@@ -25,7 +25,7 @@ export const SHAPES = {
   mm: { say: 'pin-to-pin wires', m3: ['own'] },
   mf: { say: 'pin-to-socket wires', m3: ['own'] },
   link: { m3: ['own'] },
-  usbb: { say: 'USB cable', m3: ['own'] },
+  usbb: { bends: 1, say: 'USB cable', m3: ['own'] },
   xiao: { m3: ['own'], m3d: PHOTO3 },
   round: { m3: ['own'], m3d: GUIDE3, undrawn: 'bottom' },
   kcap: { m3: ['own'], m3d: ['From your photos', 'Your photos gave the shape and the colors. Its width comes from the shop. Its height is an estimate.'] },
@@ -51,6 +51,11 @@ export const SHAPES = {
   'perf-4x6': { m3: ['own'], m3d: BOARD3 }, 'perf-5x10': { m3: ['own'], m3d: BOARD3 },
   pot10k: { m3: ['own'], m3d: SHEETPHOTO3 }, servo: { m3: ['own'], m3d: SHEETPHOTO3 }, stepper: { m3: ['own'], m3d: SHEETPHOTO3 }, tilt: { m3: ['own'], m3d: SHEETPHOTO3 }, coin: { m3: ['own'], m3d: ['From a shop page', 'A shop page of the same type gave the size and the distance of the legs. The rest follows the photo that you confirmed.'] },
   keypad: { m3: ['own'], m3d: SHEETPHOTO3 }, 'ir-remote': { m3: ['own'], m3d: ['From a shop page', 'The shop page of the same remote control gave the size. The rest follows the photo that you confirmed.'] },
+  // ---- Resistors that you have only with four stripes, or with one. All others get their picture from their size, in parts/boards.js
+  r0: { m3: ['res', [0]], m3d: SHAPE3 },
+  r1: { m3: ['res', [1, 0, 10, 10]], m3d: SHAPE3 },
+  'r4-7': { m3: ['res', [4, 7, 10, 10]], m3d: SHAPE3 },
+  r820: { m3: ['res', [8, 2, 1, 10]], m3d: SHAPE3 },
   // ---- Families. The first word of m3 is the family in parts/families.js, and the rest is the size of this part.
   'bread-big': { say: 'full-size breadboards', m3: ['bread', 'full'], m3d: ['From a maker’s sheet', 'The sheet of a board with 830 holes gave the size and the place of each hole. The long lines can be the other way around on yours, so look at the + and the − on your board.'] },
   'bread-red': { m3: ['bread', 'mini', '#cf1822'], m3d: MINI3 },

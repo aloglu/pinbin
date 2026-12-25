@@ -38,6 +38,7 @@ test('two drawers never have one name', () => {
 
 test('a drawer is too small for a part, or nobody knows', () => {
   assert.deepEqual(get(`sizeOf('uno')`), [75, 54]); // 74.8 × 53.34 mm: static/js/engine/drawing.js
+  assert.equal(get(`sizeOf('usbb')`), null, 'a cable bends, so nobody knows');
   const large = (...a) => get(`tooLarge('uno', ${J(q(1, 'x', ...a))})`);
   assert.equal(large(45, 35, 90), true); assert.equal(large(54, 40, 140), false); assert.equal(large(140, 40, 54), false, 'it can lie the other way too'); assert.equal(large(), null); assert.equal(get(`tooLarge('nothing', ${J(q(1, 'x', 1, 1, 1))})`), null);
   assert.deepEqual(get(`large(P.uno, { w: 45, h: 35, d: 90 })`), [75, 54]); assert.equal(get(`large(P.uno, { w: 145, h: 35, d: 90 })`), null);

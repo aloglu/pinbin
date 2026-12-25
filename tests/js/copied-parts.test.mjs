@@ -64,7 +64,7 @@ test('each model says what it was made from', () => {
 });
 
 const NEW = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10'];
-test('each part from pico2.js and desk.js has a flat drawing, and each pin is on it', () => {
+test('each part from pico2.js and modules.js has a flat drawing, and each pin is on it', () => {
   for (const k of NEW) {
     const d = js(`draw('${k}')`); assert.ok(d.length > 200 && !/NaN|undefined/.test(d), k); const [w, h] = get(`ART['${k}'].slice(0, 2)`);
     for (const p of get(`PINS['${k}'] || []`)) { assert.ok(p.x >= -.01 && p.x <= w && p.y >= 0 && p.y <= h, `${k} ${p.name}`); assert.ok(p.say.length > 20 && p.role, `${k} ${p.name}`); }
@@ -117,4 +117,13 @@ test('solder boards: the number of holes, and all of them are on the board and a
 test('grooves go around evenly, and the cap with a screw has none in its hole', () => {
   const l = get('gearLine(10, 8, .6, .4, .5)'), low = l.filter(p => Math.hypot(...p) < 7.9); assert.equal(low.length, 20); assert.ok(low.every(([x]) => Math.abs(x) > 1.5)); // The hole is at x 0
   for (const p of l) near(Math.min(...l.map(q => Math.hypot(q[0] + p[0], q[1] - p[1]))), 0, .001); // Left and right are the same
+});
+
+test('every resistor has a picture: its size gives the stripes', () => {
+  const look = r => get(`(p => [p.look, SHAPES[p.look]?.m3])(partOf(${JSON.stringify({ owned: 1, ...r })}))`);
+  assert.deepEqual(look({ id: 'r470', fit: { ohm: 470 } }), ['ohm-470', ['res', [4, 7, 0, 0, 1]]]); // Yellow, purple, black, black, brown
+  assert.deepEqual(look({ id: 'any', fit: { ohm: 1e6 } }), ['ohm-1000000', ['res', [1, 0, 0, 4, 1]]]); assert.ok(js(`draw('ohm-470')`).includes('#79aecb'));
+  assert.deepEqual(look({ id: 'r820', fit: { ohm: 820 } }), ['r820', ['res', [8, 2, 1, 10]]], 'a drawing of its own comes first'); assert.ok(!js(`draw('r820')`).includes('#79aecb'), 'four stripes: not a blue one');
+  assert.equal(look({ id: 'ledx', fit: {} })[0], ''); assert.equal(look({ id: 'odd', fit: { ohm: 471.23 } })[0], '', 'stripes cannot say this size');
+  assert.equal(js(`(draw('r0').match(/<rect/g) || []).length`), 2); // The body and one black stripe
 });
