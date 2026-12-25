@@ -81,7 +81,7 @@ def unpack(file, to):
 
 
 def restore(store, photos, new, old):
-    """Puts what is in the folder new in place of everything. old: the folder for a copy of what was there."""
+    """Puts what is in the folder new in place of everything. old: the folder for a copy of what was there. Returns the number of this change."""
     with store.still():
         n = store.version()
         save(store, photos, old / f"before-restore-{n}.zip")
@@ -92,7 +92,7 @@ def restore(store, photos, new, old):
                 if (photos / name).exists():
                     (photos / name).replace(before / name)
                 (new / "photos" / name).replace(photos / name)
-            store.replace(new / "pinbin.db")
+            change = store.replace(new / "pinbin.db")
         except BaseException:  # The old records are still there, so they get their own photos back
             for f in before.iterdir():
                 f.replace(photos / f.name)
@@ -102,3 +102,4 @@ def restore(store, photos, new, old):
                 f.unlink()
         for f in sorted(old.glob("before-restore-*.zip"), key=lambda f: f.stat().st_mtime)[:-KEEP]:
             f.unlink()
+        return change

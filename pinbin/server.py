@@ -23,6 +23,7 @@ from .access import Access, cookie_name
 from .engine import Trouble
 from .keys import Keys, Refused
 from .kinds import PLACES, TYPES, Invalid
+from .log import Log, everything
 from .mcp import Agent
 from .oauth import OAuth, Wrong
 from .share import Links, shown
@@ -102,7 +103,11 @@ def sign_in(app, keys):
     @app.post("/api/sign-in")
     async def finish(request: Request):
         credential, = await fields(request, "credential")
-        return stay(JSONResponse({}), keys.sign_in(credential))
+        try:
+            return stay(JSONResponse({}), keys.sign_in(credential))
+        except Refused:
+            keys.log.refused()
+            raise
 
     # A new passkey needs a session, or a code from the server
     @app.post("/api/passkeys/ask")
@@ -221,6 +226,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
     store = Store(folder / "pinbin.db")
     store.backup(folder / "backups")
     keys = Keys(folder / "access.db", url) if url else None
+    log = keys.log if keys else Log(folder / "access.db")
     links = Links(folder / "access.db")
 
     work = Work(store)
@@ -322,12 +328,14 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
 
     @app.post("/api/links/{id}")
     def start_link(id: str):
-        links.start(store.all(), id)
+        if links.start(store.all(), id):
+            log.note("link started", record=id, **store.called(id))
         return links.all()
 
     @app.delete("/api/links/{id}")
     def stop_link(id: str):
-        links.stop(id)
+        if links.stop(id):
+            log.note("link stopped", record=id, **(store.called(id) or {}))
         return links.all()
 
     # Everything under /share is open to everybody. See access.py. So nothing but this may stand there
@@ -351,6 +359,10 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
     def history(record: str | None = None, before: int | None = Query(None, le=1 << 60), limit: int = Query(50, ge=1, le=200)):
         return store.history(record, limit, before)
 
+    @app.get("/api/log")
+    def all_history(changes: int | None = Query(None, le=1 << 60), events: int | None = Query(None, le=1 << 60), limit: int = Query(50, ge=1, le=1000)):
+        return JSONResponse(everything(store, log, limit, changes, events), headers={"Cache-Control": "no-store"})
+
     @app.post("/api/changes")
     async def change(request: Request):
         body = await sent(request)
@@ -369,6 +381,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
         file = waiting / f"{uuid4().hex}.zip"
         with alone:
             backup.save(store, photos, file)
+        log.note("backup saved")
         return FileResponse(file, filename=f"pinbin-{date.today()}.zip", headers={"Cache-Control": "no-store"}, background=BackgroundTask(file.unlink))
 
     def waits(new):  # Only the newest one
@@ -404,7 +417,8 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
             if not new:
                 raise Missing("Pinbin does not have this file any more. Choose it again.")
             try:
-                backup.restore(store, photos, new, folder / "backups")
+                n = backup.restore(store, photos, new, folder / "backups")
+                log.note("restored", change=n, until=store.history(limit=1, before=n)[0]["at"])
             finally:
                 shutil.rmtree(new, ignore_errors=True)
         return store.all()
@@ -415,7 +429,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
             message = await sent(request)
         except Invalid as e:
             return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(e)}}, 400)
-        answer = await run_in_threadpool(agent.answer, message, address(request))
+        answer = await run_in_threadpool(agent.answer, message, address(request), request.state.agent or "")
         if answer is None:
             return Response(status_code=202)
         return JSONResponse(answer, 400 if answer.get("error", {}).get("code") == -32600 else 200)

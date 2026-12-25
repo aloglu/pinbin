@@ -17,6 +17,7 @@ import { NEW, nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, showArchive, step } from './list.js';
 import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing, write, written } from './actions.js';
 import { forgetName, naming, removeSpot, saveSpot, spotWork } from './places.js';
+import { older } from './log.js';
 import { putPart, showGap } from './missing.js';
 import { decide, lookIn, moveTo } from './organizers.js';
 import { editing, forgetEdit, inEditor, isPress, nextDrawer, removeOrganizer, saveOrganizer, unsaved } from './organizer-edit.js';
@@ -76,6 +77,7 @@ document.addEventListener('click', e => {
   else if (d.o == 'keep' || d.o == 'drop') decide(d.o == 'keep', d.at);
   else if (d.o) { if (isPress(d.o)) inEditor(d.o, d.at); else putPress[d.o](d.at); }
   else if (d.archive !== undefined) { ST.archive = b.ariaExpanded != 'true'; list(); showArchive(); }
+  else if (d.older !== undefined) older();
   else if (d.restore !== undefined) chooseBackup();
   else if (d.passkey) removePasskey(d.passkey);
   else if (d.rename) renamePasskey(d.rename);

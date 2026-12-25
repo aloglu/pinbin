@@ -93,8 +93,9 @@ const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building:
 
 export function didSay(d) {
   if (d.do == 'count') return `${d.was} → ${d.now} owned`;
+  if (d.kind == 'draft') return { create: 'New draft', edit: 'New version of the draft', remove: 'Draft deleted', restore: 'Draft brought back' }[d.do];
   if (d.do != 'edit') return { create: { buy: 'On the To Buy list', build: 'Started' }[d.kind] || 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
   const short = v => typeof v == 'number' || v?.place || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : k == 'note' && v ? unmarked(v) : k == 'place' && v ? placeSay(v) : k == 'suggest' && v ? placeSay(v.place) : v;
-  return Object.entries(d.set).filter(([k, [, now]]) => k != 'suggest' || now || !d.set.place).map(([k, [was, now]]) =>
+  return Object.entries(d.set).filter(([k, [, now]]) => k != 'suggest' || now || !d.set.place).map(([k, [was, now]]) => k == 'archived' ? now ? 'Put in the archive' : 'Brought back from the archive' :
     now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${say(k, was)} → ${say(k, now)}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${say(k, now)}`).join(', ');
 }

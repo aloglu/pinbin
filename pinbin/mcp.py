@@ -73,8 +73,8 @@ class Agent:
 
     # ---- The protocol
 
-    def answer(self, m, site=""):
-        """The answer to one message, or None if it needs none. site: the address of Pinbin, for links."""
+    def answer(self, m, site="", name=""):
+        """The answer to one message, or None if it needs none. site: the address of Pinbin, for links. name: which agent asks, for the history."""
         if not isinstance(m, dict) or m.get("jsonrpc") != "2.0" or not isinstance(m.get("method"), str):
             if isinstance(m, dict) and "method" not in m and "id" in m and ("result" in m or "error" in m):
                 return None  # An answer to a question. Pinbin never asks one.
@@ -93,17 +93,17 @@ class Agent:
         if method == "tools/list":
             return _result(id, {"tools": TOOLS})
         if method == "tools/call":
-            return self._call(id, params, site)
+            return self._call(id, params, site, name)
         return _error(id, -32601, f"Pinbin does not know {method[:80]}")
 
-    def _call(self, id, params, site):
+    def _call(self, id, params, site, who):
         name, args = params.get("name"), params.get("arguments") or {}
         if not isinstance(name, str) or name not in self.tools:
             return _error(id, -32602, f"There is no such tool. Use: {', '.join(self.tools)}")
         schema = next(t for t in TOOLS if t["name"] == name)["inputSchema"]
         try:
             _fits(args, schema)
-            text, bad = self.tools[name](**{("dry" if k == "try" else k): v for k, v in args.items()}, **({"site": site} if name in ("change", "read", "look") else {})), False
+            text, bad = self.tools[name](**{("dry" if k == "try" else k): v for k, v in args.items()}, **({"site": site} if name in ("change", "read", "look") else {}), **({"actor": f"agent {who}".strip()} if name == "change" else {})), False
         except (Invalid, Conflict, Missing, Trouble) as e:
             text, bad = str(e), True
         except Exception:  # A mistake in Pinbin. The agent must know that nothing was saved, and the log keeps the reason.
@@ -174,14 +174,14 @@ class Agent:
     def _tell(self, workshop, id):
         return self.work.engine.ask({"do": "tell", "workshop": workshop, "project": id}) or f"Pinbin cannot show {id}, because a part that it needs has no record."
 
-    def change(self, ref, message, actions, dry=False, draft=False, site=""):
+    def change(self, ref, message, actions, dry=False, draft=False, site="", actor="agent"):
         hints = _hints(actions)
         tail = "\n\nWords that this person can find hard. Read guide(\"words\"), and write them again:\n" + "\n".join(f"- {h}" for h in hints) if hints else ""
         if dry and draft:
             raise Invalid("Use try or draft, not both")
         if draft:
             self.before_change()
-            done = self.work.draft(ref, "agent", message, actions)
+            done = self.work.draft(ref, actor, message, actions)
             id, now = done["id"], self.store.all()
             path = next((d["path"] for d in now["draft"] if d["id"] == id), None)
             if not path:  # The answer to the first request got lost, and the person was faster than the second one
@@ -189,13 +189,13 @@ class Agent:
             return (f"Draft {id} waits for the person. Nothing else has changed. Give them this link: {site}/drafts/{path}\n"
                     f"They press Keep or Delete there, or they tell you what to change.\n\n{self._tell(now, id)}{tail}")
         if dry:
-            after, did, told = self.work.dry("agent", message, actions)
+            after, did, told = self.work.dry(actor, message, actions)
             out = ["Nothing is saved. This is what would happen.", *(_did(e) for e in did[:60]), *_homeless(after, did), *self._large(after, did)]
             for id, t in told.items():
                 out += ["", f"Layout: {'a new one' if t['layout'] == 'new' else 'it stays as it is'}.", self._tell(after, id)]
             return "\n".join(out) + tail
         self.before_change()
-        done = self.work.change(ref, "agent", message, actions)
+        done = self.work.change(ref, actor, message, actions)
         if done["again"]:
             return f"This was saved before, as change {done['change']}. Nothing was saved twice."
         out = [f"Saved as change {done['change']}. The person sees it now."]

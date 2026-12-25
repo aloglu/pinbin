@@ -26,6 +26,7 @@ from webauthn.helpers.structs import (
 )
 
 from .kinds import Invalid
+from .log import Log
 from .store import Missing
 
 SCHEMA = """
@@ -66,6 +67,7 @@ class Keys:
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)
+        self.log = Log(path)
         self._secret, self._used = secrets.token_bytes(32), {}  # For the numbers that a device signs. A new start of Pinbin makes the old ones worthless
 
     def _one(self, sql, *args):
@@ -108,7 +110,7 @@ class Keys:
     def sign_in(self, credential):
         """Checks the answer of the device, and returns a new session."""
         number = self._take(credential)
-        row = self._one("SELECT id, public, count FROM passkeys WHERE id = ?", str(credential.get("id")))
+        row = self._one("SELECT id, public, count, name FROM passkeys WHERE id = ?", str(credential.get("id")))
         if not row:
             raise Refused("Pinbin does not know this passkey. Somebody removed it, or it belongs to another Pinbin.")
         try:
@@ -119,6 +121,7 @@ class Keys:
             raise Refused("Pinbin could not check this passkey. Try again.") from None
         with self._lock:
             self._db.execute("UPDATE passkeys SET count = ?, used = ? WHERE id = ?", (done.new_sign_count, int(time.time()), row[0]))
+            self.log.note("signed in", name=row[3])
             return self.start(row[0])
 
     def ask_new(self):
@@ -146,21 +149,28 @@ class Keys:
             if self._one("SELECT 1 FROM passkeys WHERE id = ?", id):
                 raise Refused("Pinbin has this passkey already.")
             self._db.execute("INSERT INTO passkeys VALUES (?, ?, ?, ?, ?, ?)", (id, new.credential_public_key, new.sign_count, _name(name), now, now))
+            self.log.note("passkey added", name=_name(name))
         return id
 
     def rename(self, id, name):
         with self._lock:
-            if not self._db.execute("UPDATE passkeys SET name = ? WHERE id = ?", (_name(name), id)).rowcount:
+            was, new = self._one("SELECT name FROM passkeys WHERE id = ?", id), _name(name)
+            if not was:
                 raise Missing("This passkey is gone already.")
+            if was[0] != new:
+                self._db.execute("UPDATE passkeys SET name = ? WHERE id = ?", (new, id))
+                self.log.note("passkey renamed", was=was[0], name=new)
 
     def remove(self, id):
         """Every device that signed in with this passkey is out too."""
         with self._lock:
-            if not self._one("SELECT 1 FROM passkeys WHERE id = ?", id):
+            was = self._one("SELECT name FROM passkeys WHERE id = ?", id)
+            if not was:
                 raise Missing("This passkey is gone already.")
             if self._one("SELECT count(*) FROM passkeys")[0] == 1:
                 raise Invalid("This is your last passkey. Add another one first.")
             self._db.execute("DELETE FROM passkeys WHERE id = ?", (id,))
+            self.log.note("passkey removed", name=was[0])
 
     # ---- Sessions: a device that signed in
 
@@ -184,7 +194,10 @@ class Keys:
 
     def sign_out(self, token):
         with self._lock:
+            was = self._one("SELECT name FROM sessions JOIN passkeys ON passkey = id WHERE hash = ?", hashed(token))
             self._db.execute("DELETE FROM sessions WHERE hash = ?", (hashed(token),))
+            if was:
+                self.log.note("signed out", name=was[0])
 
     # ---- The code that makes a passkey without a sign-in. Only somebody who has the server can get one
 
@@ -195,6 +208,7 @@ class Keys:
             self._db.execute("DELETE FROM code")
             self._db.execute("INSERT INTO code VALUES (?, ?, 0)", (hashed(code), int(time.time()) + CODE))
             self._db.execute("COMMIT")
+            self.log.note("code made")
         return code
 
     def check_code(self, code, use=False):
@@ -205,6 +219,7 @@ class Keys:
             good = row and row[1] >= time.time() and row[2] < TRIES and hmac.compare_digest(row[0], hashed(code))
             if not good:
                 self._db.execute("UPDATE code SET wrong = wrong + 1")
+                self.log.refused()
                 raise Refused(WRONG_CODE)
             if use:
                 self._db.execute("DELETE FROM code")
@@ -212,13 +227,13 @@ class Keys:
     # ---- Agents that the person allowed: see oauth.py
 
     def agent(self, key):
-        """Is this the key of an agent?"""
+        """The name of the agent that has this key, or None."""
         now = int(time.time())
-        row = self._one("SELECT a.id, a.used FROM agents a JOIN tokens t ON t.agent = a.id WHERE t.hash = ? AND NOT t.refresh AND t.until > ?", hashed(key), now)
+        row = self._one("SELECT a.id, a.used, a.name FROM agents a JOIN tokens t ON t.agent = a.id WHERE t.hash = ? AND NOT t.refresh AND t.until > ?", hashed(key), now)
         if row and row[1] < now - MINUTE:
             with self._lock:
                 self._db.execute("UPDATE agents SET used = ? WHERE id = ?", (now, row[0]))
-        return bool(row)
+        return row and row[2]
 
     def secret(self):
         """For everything that Pinbin signs for an agent. It stays the same after a new start."""
@@ -232,6 +247,7 @@ class Keys:
             # The column hash is from the first day, when the person could make a key by hand. Now it only needs something that is not there yet
             id = self._db.execute("INSERT INTO agents (hash, name, made, used) VALUES (?, ?, ?, 0)", (secrets.token_hex(32), name, int(time.time()))).lastrowid
             self._db.execute("INSERT INTO allowed VALUES (?, ?, ?)", (id, hashed(client), site))
+            self.log.note("agent allowed", name=name, site=site)
         return id
 
     def save_tokens(self, agent, access, access_for, refresh, refresh_for, old=None):
@@ -251,20 +267,26 @@ class Keys:
         return self._one("SELECT t.agent, t.used FROM tokens t JOIN allowed a ON a.agent = t.agent WHERE t.hash = ? AND t.refresh AND t.until > ? AND a.client = ?", hashed(token), int(time.time()), hashed(client))
 
     def end_agent(self, id):
-        with self._lock:
-            self._db.execute("DELETE FROM agents WHERE id = ?", (id,))
+        """Somebody used an old key again, so nobody can say who the right one is."""
+        self._end("agent stopped", "id = ?", id)
 
     def remove_agent(self, id):
+        if not self._end("agent removed", "id = ?", id):
+            raise Missing("This agent is gone already.")
+
+    def _end(self, what, which, *args):
         with self._lock:
-            if not self._db.execute("DELETE FROM agents WHERE id = ?", (id,)).rowcount:
-                raise Missing("This agent is gone already.")
+            gone = self._db.execute(f"DELETE FROM agents WHERE {which} RETURNING name", args).fetchall()
+            for name, in gone:
+                self.log.note(what, name=name)
+        return gone
 
     # ---- For the page
 
     def all(self, here=None):
         """here: the passkey that this device used"""
         with self._lock:  # An agent that did not ask for new keys in time cannot come back, so it goes from the list
-            self._db.execute("DELETE FROM agents WHERE id NOT IN (SELECT agent FROM tokens WHERE until > ?)", (int(time.time()),))
+            self._end("agent expired", "id NOT IN (SELECT agent FROM tokens WHERE until > ?)", int(time.time()))
             return {"passkeys": [{"id": i, "name": n, "used": u, "here": i == here} for i, n, u in self._db.execute("SELECT id, name, used FROM passkeys ORDER BY made, rowid")],
                     "agents": [{"id": i, "name": n, "used": u, "site": s} for i, n, u, s in self._db.execute("SELECT id, name, used, site FROM agents JOIN allowed ON agent = id ORDER BY id")]}
 

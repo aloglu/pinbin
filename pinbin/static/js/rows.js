@@ -29,4 +29,6 @@ export const partRow = p => rowTo('part-' + p.id, () => called(p), () => esc(cou
 export const byKind = (l, one = p => `<li>${partRow(p)()}</li>`) => ST.types.map(t => { const of = l.filter(p => p.type == t); return of.length ? `<h3>${esc(t)}</h3><ul>${of.map(one).join('')}</ul>` : ''; }).join(''); // Parts below the names of their kinds, as in the list Parts
 export const buyRow = b => rowTo('buy-' + b.id, () => called(P[b.part]), () => b.want, () => pic(P[b.part]));
 export const button = (does, t, main, bad) => `<button class="b ${main ? 'k' : bad ? 'bad' : ''}" data-does="${does}">${t}</button>`;
+// Who did a change, and Undo on the right in the same line. When the change is undone, the place of the button stays, so nothing below it moves
+export const doneBy = (html, does, undone) => `<div class="who"><p>${html}</p>${does ? button(does, 'Undo') : undone ? '<button class="b free" disabled>Undo</button>' : ''}</div>`;
 export const goRow = (h, name, val1) => `<li><a class="r go" href="${urlOf(h)}" data-page="${h}"><span class="n">${name}</span><span class="v">${val1}</span></a></li>`;

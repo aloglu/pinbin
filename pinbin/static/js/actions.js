@@ -11,6 +11,7 @@ import { clamp } from './part-view.js';
 import { copyProgram, recolor } from './project-details.js';
 import { draftKey, rowOpen, tabsOf } from './details.js';
 import { placeFor } from './places.js';
+import { logNow } from './log.js';
 import { paint } from './page.js';
 
 // ---- What a person can change
@@ -78,6 +79,7 @@ export const DOES = {
   bin() { const { id, rev } = planNow().draft, { name } = planNow(); sure('Delete this draft', 'Only this plan goes away. Your parts and projects stay as they are.', 'Delete', () => change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && ST.here == 'project-' + id) closed('projects'); })); },
   archive() { const id = ST.cur[1], { name } = PLAN[id], archived = !isArchived(PLAN[id]); change(archived ? `Put ${name} in the archive` : `Brought ${name} back from the archive`, () => PROJECT[id] && [{ do: 'edit', id, rev: PROJECT[id].rev, set: { archived } }], archived ? `${name} is in the archive.` : `${name} is back in your projects.`); },
   apart() { const pr = PLAN[ST.cur[1]]; sure('I took it apart', `Pinbin clears the steps that you marked in ${pr.name}. Its parts are free for other projects.`, 'Clear the steps', () => takeApart(pr)); },
+  takeBack() { undo(logNow().id); },
   undo() { const c = HIST.rows[ST.sel[1]]; ST.sel = null; undo(c.id); },
 };
 export function arrive(ids, message) {
@@ -99,7 +101,7 @@ const TAB_OF = { strip: 'Holes', step: 'Steps', wire: 'Wires', obj: 'Parts', chk
 export function pick(k, i) {
   if ((rowOpen() || k == 'drawer') && ST.sel?.[0] == k && ST.sel[1] == i) { ST.sel = null; return paint(); } // The same row again closes it
   if (onPage()) ST.leaving ||= look0();
-  ST.shut = false; ST.term = null; ST.pal = false; ST.write = ''; ST.move = null; ST.sel = [k, k == 'obj' || k == 'edit' ? i : +i];
+  ST.shut = false; ST.term = null; ST.pal = false; ST.write = ''; ST.move = null; ST.sel = [k, ['obj', 'edit', 'log'].includes(k) ? i : +i];
   if (k == 'pin' && ST.cur[0] != 'find') ST.tab[key(ST.cur)] = tabsOf(partNow()).find(t => /^(Pins|Legs)$/.test(t)); // Also after a press on the picture
   if (TAB_OF[k]) ST.tab[key(ST.cur)] = TAB_OF[k];
   if (k == 'step') ST.at[ST.cur[1]] = +i;

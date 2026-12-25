@@ -488,6 +488,7 @@ a.r .th {
 }
 /* An arrow has one meaning: this row opens here. A row that leads to another page is blue */
 #rows .r[aria-expanded]::after,
+#rows [data-log]::after,
 [data-archive]::after {
   content: '';
   flex: none;
@@ -506,6 +507,13 @@ a.r .th {
 #rows .r[aria-expanded='true'] {
   border-bottom-color: transparent;
   background: var(--view);
+}
+/* History: two lines in each row, so it is a little higher. A row that does not open keeps the space of the arrow */
+#rows :is([data-k='log'], [data-log]) {
+  min-height: 60px;
+}
+#rows [data-log]::after {
+  visibility: hidden;
 }
 #rows [data-k='wire'][aria-expanded='true'] .v {
   visibility: hidden; /* Both ends stand right below. The space stays, so the name does not move */
@@ -1397,7 +1405,7 @@ a.t {
   padding: 0 22px 20px;
   color: var(--sub);
 }
-.set :is(.r, h3) {
+.set :is(.r, .un, h3) {
   padding-inline: 22px !important;
 }
 .set > :is(ul, .r, div:not(.tabs, .duo)):first-child {
@@ -2103,7 +2111,7 @@ a.t {
     border: 0;
   }
   .sets #rows .say,
-  .set :is(.r, h3) {
+  .set :is(.r, .un, h3) {
     padding-inline: 16px !important;
   }
   .sets #rows .wide + .acts {
@@ -2294,6 +2302,33 @@ a.t {
 #rows .un + .wide {
   border-top: 0;
   border-bottom: 1px solid var(--line);
+}
+/* History: the list of an open row has the color of the row, so it is clear where it ends */
+.inner {
+  background: var(--view);
+}
+#rows .inner a.r:hover {
+  background: color-mix(in srgb, var(--ink) 6%, var(--view));
+}
+.un:has(> .who) {
+  padding-bottom: 14px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.who:has(.b) { /* As high as two lines, so the list below does not move when the text gets shorter */
+  min-height: 48px;
+}
+.who p {
+  flex: 1;
+}
+.who .b {
+  flex: none;
+}
+.who .b.free { /* The change is undone. The place of the button stays */
+  visibility: hidden;
 }
 
 /* The picture, and the panel beside it */

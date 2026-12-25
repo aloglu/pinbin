@@ -21,5 +21,6 @@ export const I = {
 export const units = t => t.replace(/(\d) (?=(V|mA|mAh|A|mm|cm|m|kΩ|MΩ|Ω|nF|µF)(?![A-Za-z0-9]))/g, '$1\u00a0').replace(/(\d) × (?=\d)/g, '$1\u00a0×\u00a0');
 export const txt = t => words(units(mark(t)).replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, (all, w, l) => WORDS[cap0(w)] ? all : (l || '|' + w).slice(1))).replace(/class="word"/g, 'class="w"'); // Only words that Pinbin explains get a line under them
 export const lab = k => `<span class="s ${k}">${{ stop: 'Stop', check: 'Check first', none: 'No problem found' }[k]}</span>`;
+export const clock = at => new Date(at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const when = at => { const d = new Date(at), o = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }; if (d.getFullYear() != new Date().getFullYear()) o.year = 'numeric'; return d.toLocaleString('en-US', { ...o, hourCycle: 'h23' }); };
-export const who = c => ({ owner: 'You', agent: 'Your agent', import: 'Import from the old Pinbin' })[c.actor] || c.actor;
+export const who = c => ({ owner: 'You', agent: 'Your agent', import: 'Import from the old Pinbin' })[c.actor] || c.actor.replace(/^agent /, '');

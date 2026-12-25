@@ -12,12 +12,13 @@ import { boardOf, holesBody, readStrip } from './breadboard.js';
 import { historyOf } from './changes.js';
 import { NOW, flatSteps, isArchived, isDone, usesOf } from './projects.js';
 import { backLink, cameFrom, itemOf, key, nameOf, partNow, urlOf } from './router.js';
-import { button, goRow, num, partRow, row } from './rows.js';
+import { button, doneBy, goRow, num, partRow, row } from './rows.js';
 import { clamp, pinsOf } from './part-view.js';
 import { PROJECT_TABS, barsOf, oldMark, projectBody, readProject, stateRow, tally } from './project-details.js';
 import { shareButton } from './share.js';
 import { firstLine, markdown } from './markdown.js';
 import { settingBody } from './settings.js';
+import { readLog } from './log.js';
 import { drawersFor, partsOf } from './organizers.js';
 import { paint } from './page.js';
 
@@ -36,7 +37,7 @@ const title = name => itemOf(ST.cur)?.title?.() || name; // A page can have a fi
 // A page of Settings has the pages above it in one line with its title, so no title moves on the way in: Storage › Desk organizer
 const path = () => (itemOf(ST.cur).up || []).map(([h, t]) => `<a data-back="${h}" href="${urlOf(h)}">${esc(t)}</a>${I.r}`).join('');
 const detailsHead = name => small() ? '' : ST.cur[0] == 'set' ? `<header class="top"><div class="path">${path()}<h1>${title(name)}</h1></div><span class="go">${pageButtons()}</span></header>` : `<header class="top">${cameFrom() ? backLink(`<span>${esc(nameOf(cameFrom().split('/')[0]))}</span>`) : ''}<h1>${title(name)}</h1><span class="go">${pageButtons()}</span></header>`;
-export const rowOpen = () => ['edit', 'used', 'strip', 'fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
+export const rowOpen = () => ['edit', 'used', 'strip', 'fact', 'pin', 'past', 'wire', 'obj', 'chk', 'help', 'm3d', 'log'].includes(ST.sel?.[0]) && ST.cur[0] != 'find'; // The chosen row opens, and its explanation stands in it
 export function rowSay() {
   const { take = '', text, does = '', after = '' } = read(); // after: a row that leads to another page
   return `<div class="un">${take ? `<div class="take">${take}</div>` : ''}${text}${does ? `<p class="acts">${does}</p>` : ''}</div>${after}`;
@@ -89,6 +90,11 @@ export function tapWord(b) {
 }
 
 export const scroller = () => stacked() ? $('#pg') : $('#rows .sc');
+export function scrollFar(s, y, high = 0) { // Go there, also when what follows is too short for it: then empty space comes at the end
+  const box = $('#rows .sc'), end = s.scrollHeight > s.clientHeight || !box.lastElementChild ? s.scrollHeight : box.lastElementChild.getBoundingClientRect().bottom - s.getBoundingClientRect().top; // A short page is reported as high as the screen
+  const more = y + Math.max(high, s.clientHeight) - end; if (y > 0 && more > 0) box.insertAdjacentHTML('beforeend', `<div style="flex:none;height:${Math.ceil(more)}px"></div>`);
+  s.scrollTop = y;
+}
 export const nameIt = e => e.tagName + Object.entries(e.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('');
 const inPicture = ['pin', 'wire', 'obj', 'strip', 'step']; // On a phone, the picture comes along only for something that is in it
 export const gliding = () => !!ST.glide;
@@ -106,10 +112,7 @@ export function drawDetails(p, pr, name, fresh, back) { // back: how far the per
   ROOM = small() || ST.shut || ST.cur[0] == 'set' ? 0 : $('#rows').offsetWidth + 16; $('#main').style.setProperty('--room', ROOM + 'px');
   $$('#rows textarea').forEach(grow); bolden($('#rows'));
   if (across && $('#code')) $('#code').scrollLeft = across;
-  const s = scroller(), same = now == was0 && !fresh, to = y => { // Go there, also when what follows is too short for it
-    const more = y + Math.max(high, s.clientHeight) - s.scrollHeight; if (y > 0 && more > 0) $('#rows .sc').insertAdjacentHTML('beforeend', `<div style="flex:none;height:${Math.ceil(more)}px"></div>`);
-    s.scrollTop = y;
-  };
+  const s = scroller(), same = now == was0 && !fresh, to = y => scrollFar(s, y, high);
   let y = back ?? (same ? top : 0);
   to(y);
   const pressed = back === undefined && same && held && $('#rows ' + held[0]);
@@ -141,6 +144,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
   const p = partNow(), [k, i] = sel || [], b = ST.cur[0] == 'buy' && BUY[ST.cur[1]];
   if (ST.cur[0] == 'project') return readProject(PLAN[ST.cur[1]], k, i);
   if (ST.cur[0] == 'find') return readFind(i);
+  if (k == 'log') return readLog(i);
   if (k == 'edit') return NUMBERS[i] ? { text: stepper(i) } : field(i, ...FIELDS[i]);
   if (k == 'strip') { const s = readStrip(p, i); return { title: s.title, text: `<p><b>${s.title}.</b></p>${s.text}` }; }
   if (k == 'pin') { const l = pinsOf(p), q = l[i], use = p.look ? pinUse(p.look, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>' }; }
@@ -150,8 +154,8 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
   if (k == 'past') {
     const c = HIST.rows?.[i];
     if (c) {
-      const n = c.count - 1, undone = c.undone ? ' It is undone now.' : '';
-      return { title: c.did.map(didSay).map(esc).join('. '), text: `<p>${who(c)}, ${when(c.at)}. ${esc(c.message)}.${undone}</p>${n > 0 && !c.undone ? `<p>This change was also for ${n} other ${n == 1 ? 'record' : 'records'}. Undo takes back all of it.</p>` : ''}`, does: c.undone || c.did.some(d => d.do == 'create') ? '' : button('undo', 'Undo') };
+      const n = c.count - 1, does = c.undone || c.did.some(d => d.do == 'create') ? '' : 'undo';
+      return { title: c.did.map(didSay).map(esc).join('. '), text: doneBy(`${esc(who(c))}, ${when(c.at)}. ${esc(c.message)}.${n > 0 && does ? ` This change was also for ${n} other ${n == 1 ? 'record' : 'records'}. Undo takes back all of it.` : ''}`, does, c.undone) };
     }
   }
   if (b) {

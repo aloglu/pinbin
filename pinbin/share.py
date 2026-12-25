@@ -60,13 +60,14 @@ class Links:
             return row and row[0]
 
     def start(self, now, id):
-        """A second start gives the same link."""
+        """A second start gives the same link. Returns whether this one is new."""
         if not shown(now, id):
             raise Missing("Pinbin can share only parts and projects that are in it")
         with self._lock:
-            self._db.execute("INSERT OR IGNORE INTO links VALUES (?, ?, ?)",
-                             (id, secrets.token_urlsafe(16), datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+            return bool(self._db.execute("INSERT OR IGNORE INTO links VALUES (?, ?, ?)",
+                                         (id, secrets.token_urlsafe(16), datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))).rowcount)
 
     def stop(self, id):
+        """Returns whether there was a link."""
         with self._lock:
-            self._db.execute("DELETE FROM links WHERE record = ?", (id,))
+            return bool(self._db.execute("DELETE FROM links WHERE record = ?", (id,)).rowcount)

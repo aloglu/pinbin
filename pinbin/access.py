@@ -67,7 +67,7 @@ class Access(BaseHTTPMiddleware):
 
     async def refuse(self, request: Request):
         path, look = request.scope["path"], request.method in ("GET", "HEAD")  # Not request.url, because the sender chooses a part of that
-        request.state.passkey = None
+        request.state.passkey = request.state.agent = None
         if path == "/healthz" or path.startswith("/share/") and look:
             return None
         if not look and other_site(request):
@@ -76,7 +76,8 @@ class Access(BaseHTTPMiddleware):
             return None
         if path == "/mcp" and self.keys:
             kind, _, key = request.headers.get("authorization", "").partition(" ")
-            if kind.lower() == "bearer" and self.keys.agent(key.strip()) or self.certs and await self.cloudflare(request):
+            request.state.agent = kind.lower() == "bearer" and self.keys.agent(key.strip())
+            if request.state.agent or self.certs and await self.cloudflare(request):
                 return None
             more = ', error="invalid_token"' if key else ""  # An agent that sees this asks for a new key
             return JSONResponse({"detail": "The person must allow this agent first."}, 401, {"WWW-Authenticate": f'Bearer resource_metadata="{self.keys.url}/.well-known/oauth-protected-resource/mcp"{more}'})

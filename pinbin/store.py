@@ -79,6 +79,15 @@ def simple(name):
     return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
 
 
+def _brief(field, v):
+    """What the page History needs of a value: a number, a few words, or only that there is something."""
+    if field == "done" and v:
+        return len(v)
+    if field == "suggest" and v:
+        return {"place": v["place"]}
+    return True if isinstance(v, (dict, list)) or isinstance(v, str) and len(v) > 60 else v
+
+
 def boxes(parts):
     """The places that are no drawers, such as a box: the name -> how many parts are there. A box has no record. It is only a word in its parts."""
     many = Counter(p["place"] for p in parts if p.get("place") and not p["place"].startswith("@"))
@@ -211,6 +220,31 @@ class Store:
         return {"id": c["id"], "actor": c["actor"], "message": c["message"], "at": c["at"], "undoes": c["undoes"],
                 "undone": self._undone(c["id"]), "count": len({e["id"] for e in every}), "did": did}
 
+    def log(self, limit=50, before=None):
+        """The history of everything, for the page History. Each effect also says which page it is about, and the name there. Long values are only True."""
+        with self._lock:
+            rows, known = self.history(None, limit, before), {}
+            for c in rows:
+                if c["undoes"]:
+                    c["message"] = "Undo: " + self._db.execute("SELECT message FROM changes WHERE id = ?", (c["undoes"],)).fetchone()[0]
+            for d in (d for c in rows for d in c["did"]):
+                if d["id"] not in known:
+                    known[d["id"]] = self.called(d["id"])
+                d.update(known[d["id"]])
+                if "set" in d:
+                    d["set"] = {k: [_brief(k, v) for v in pair] for k, pair in d["set"].items()}
+            return rows
+
+    def called(self, id):
+        """The page of a record and its name, also when the record is gone: a row of To Buy is about its part, and a build or a draft about its project."""
+        with self._lock:
+            r = self._db.execute("SELECT v.data, r.kind FROM versions v JOIN records r ON r.id = v.record WHERE v.record = ? ORDER BY v.rev DESC LIMIT 1", (id,)).fetchone()
+            if not r:
+                return None
+            data = json.loads(r["data"])
+            other = data.get({"buy": "part", "build": "project", "draft": "project"}.get(r["kind"]))
+            return other and self.called(other) or {"on": id, "of": r["kind"], "name": data.get("name") or data["show"]["name"]}
+
     def _undone(self, change):
         """The change that undid this one, unless that one is undone as well."""
         last = self._db.execute("SELECT max(id) FROM changes WHERE undoes = ?", (change,)).fetchone()[0]
@@ -282,7 +316,7 @@ class Store:
             self._db.execute("VACUUM INTO ?", (str(to),))
 
     def replace(self, file):
-        """Puts the records of another file, with their history, in place of all records. It works completely, or not at all."""
+        """Puts the records of another file, with their history, in place of all records. It works completely, or not at all. Returns the number of this change."""
         with self._lock:
             n = self.version()
             self._db.execute("ATTACH ? AS new", (str(file),))
@@ -298,6 +332,7 @@ class Store:
                     self._db.execute("INSERT INTO changes (id, ref, actor, message, at, body) VALUES (?, ?, 'owner', 'Restored from a file', ?, '[]')",
                                      (max(n, self.version()) + 1, f"restore-{uuid4().hex}", _now()))
                     self._db.execute("COMMIT")
+                    return self.version()
                 except BaseException:
                     self._db.execute("ROLLBACK")
                     raise

@@ -124,6 +124,8 @@ class OAuth:
             with self._lock:
                 self._codes = {k: c for k, c in self._codes.items() if c["until"] > now}
                 self._codes[hashed(code)] = {**a, "until": now + CODE, "agent": None}
+        else:
+            self.keys.log.note("agent refused", name=a["name"], site=a["site"])
         back = {"code": code} if yes else {"error": "access_denied"}
         if a["state"] is not None:
             back["state"] = a["state"]

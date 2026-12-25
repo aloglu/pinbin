@@ -11,6 +11,7 @@ import { called } from './rows.js';
 import { showProject } from './project-view.js';
 import { VIEW, showHoles, showPart } from './part-view.js';
 import { drawDetails, past, tabNow, titleBar } from './details.js';
+import { readAll } from './log.js';
 import { KEEP, firstPage, list, rowsIn, searching, showInList } from './list.js';
 
 export function paint(resized) {
@@ -44,7 +45,7 @@ function draw1(resized) {
   $('#app').classList.toggle('shut', ST.shut && ST.cur?.[0] != 'set'); $('#app').classList.toggle('sets', ST.cur?.[0] == 'set'); $('#app').classList.toggle('full', ST.cur?.[0] == 'set' && !!itemOf(ST.cur).wide);
   if (!ST.cur || stacked() && !r) { ST.painted ||= 'list'; ST.returned = null; return; }
 
-  const now = key(ST.cur), fresh = ST.painted != now, p = partNow(), it = itemOf(ST.cur);
+  const now = key(ST.cur), fresh = ST.painted != now, came = fresh || !!ST.returned, p = partNow(), it = itemOf(ST.cur);
   if (fresh) { Object.assign(ST, { term: null, sel: ST.returned?.sel || null, pal: false }); }
   else if (ST.returned) Object.assign(ST, { term: null, sel: ST.returned.sel, pal: false });
   ST.painted = now;
@@ -53,6 +54,7 @@ function draw1(resized) {
   if (ST.cur[0] == 'find') { if (ST.sel?.[0] != 'pin') ST.sel = ['pin', 0]; ST.sel[1] = Math.min(ST.sel[1], FIND.v.length - 1); } // One stripe is always chosen
   showHoles(ST.sel?.[0] == 'strip');
   drawDetails(p, pr, name, fresh, ST.returned?.top); ST.returned = null;
+  if (now == 'set-history') readAll(came); // Each time when the person arrives, also from the list on a phone
   if (ST.cur[0] == 'set') return;
   if (pr) showProject(pr, fresh || resized == 'model' && !VIEW.moved); else showPart(p, fresh || resized == 'model' && !VIEW.moved);
   if (tabNow() == 'History') past(p.id);

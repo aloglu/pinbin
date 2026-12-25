@@ -91,6 +91,12 @@ export const signingIn = size => async t => {
     await p.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }); await p.tap('.door .b', 'Allow'); await p.is(`/does not answer/.test(document.querySelector('#said').innerText) && !document.querySelector('#yes').disabled`); await p.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   });
 
+  await t.test('History shows who came in, and it never shows a secret', async () => {
+    await p.go('/settings/history'); await p.is(`document.querySelector('#rows [data-log]')`); const l = (await p.evaluate(`return [...document.querySelectorAll('#rows [data-k=log], #rows [data-log]')].map(e => e.querySelector('.n').firstChild.data + ' | ' + (e.querySelector('small')?.textContent ?? ''))`)).reverse(); assert.ok(l.length > 12, l.join());
+    for (const want of ['Code for a new passkey | ', 'Passkey added | My computer', 'Passkey renamed | My computer → Desk <b>', 'Signed out | Desk <b>', 'Signed in | Desk <b>', 'Passkey added | Phone', 'Passkey removed | Desk <b>', 'Agent allowed | Test agent', 'Agent removed | Test agent', 'Agent refused | Test agent']) assert.ok(l.includes(want), `${want}: ${l.join(', ')}`);
+    assert.equal(l.filter(x => x.startsWith('Sign-in refused')).length, 1); assert.equal(await p.evaluate(`return document.querySelectorAll('#rows small b').length`), 0);
+  });
+
   for (const theme of ['light', 'dark']) await t.test(`each screen passes the audit, ${theme}`, async () => {
     const found = [], look = async name => { await wait(200); found.push(...(await auditPage(p)).map(f => `${name}: ${f.check}, ${f.where}, ${f.detail}`)); };
     await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'hover', value: size == 'phone' ? 'none' : 'hover' }, { name: 'pointer', value: size == 'phone' ? 'coarse' : 'fine' }] });
