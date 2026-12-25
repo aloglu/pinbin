@@ -1,0 +1,143 @@
+// The 3D model that comes with a part record: which numbers Pinbin takes, and what it draws from them.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { load, text } from './load.mjs';
+
+const EVERY = JSON.parse(readFileSync(new URL('../models/every-shape.json', import.meta.url), 'utf8')), SHAPE = EVERY.newshape;
+const js = await load(), get = x => JSON.parse(js(`JSON.stringify(${x})`)), wrong = (d, pins = EVERY.pins) => get(`wrongShape('x', ${JSON.stringify(d)}, ${JSON.stringify(pins)})`);
+const near = (a, b, d = .001) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`);
+const PLATE = { is: 'plate', size: [20, 10], high: 2 }, small = (items, more = {}) => ({ from: { title: 'A', text: 'B' }, size: [20, 10], items: [PLATE, ...items], ...more });
+const says = (d, re, pins = []) => { const l = wrong(d, pins); assert.ok(l.some(x => re.test(x)), `${re} is not in ${JSON.stringify(l)}`); }, fine = (d, pins = []) => assert.deepEqual(wrong(d, pins), []);
+
+test('a model with every kind of thing is right, and so is the example in the guide', () => {
+  fine(SHAPE, EVERY.pins);
+  const kinds = new Set(JSON.stringify(SHAPE).match(/"is":"\w+"/g).map(x => x.slice(6, -1))); assert.equal(kinds.size, 12);
+  const guide = text('guide/model.md'), d = JSON.parse(/```\n([^]*?)```/.exec(guide)[1]); fine(d, d.pins.map(p => ({ name: p.name })));
+  for (const k of kinds) assert.ok(guide.includes('`' + k + '`'), k); for (const m of get('MADE_OF')) assert.ok(guide.includes('`' + m + '`'), m);
+});
+
+test('a place: a turn goes to the right, a group moves its things, and the back is turned over like a page', () => {
+  const at = d => get(`laid(${JSON.stringify(d)}).flatMap(o => o.at)`);
+  const [a] = at({ items: [{ is: 'group', at: [10, 5, 1], turn: 90, items: [{ is: 'box', size: [2, 1, 1], at: [3, 0, 2], turn: 10 }] }] }); near(a.x, 10); near(a.y, 8); near(a.z, 3); near(a.a, 100); // Seen from above, right turns to the person
+  assert.equal(at({ items: [{ is: 'group', every: [[0, 0], [5, 0]], items: [{ is: 'pad', every: [[0, 0], [1, 0], [2, 0]], r: 1 }] }] }).length, 6);
+  const reach = i => get(`outer(${JSON.stringify({ size: [20, 10], thick: 1.6, items: [i] })})`).map(v => +v.toFixed(2));
+  assert.deepEqual(reach({ is: 'box', size: [2, 1, 3], at: [4, 5, 1] }), [4, 5, 1, 6, 6, 4]);
+  assert.deepEqual(reach({ is: 'box', size: [2, 1, 3], at: [4, 5], turn: 90 }), [3, 5, 0, 4, 7, 3]);
+  assert.deepEqual(reach({ is: 'box', side: 'back', size: [2, 1, 3], at: [4, 5, 1] }), [14, 5, -5.6, 16, 6, -2.6]);
+});
+
+test('the room of each thing', () => {
+  const room = i => get(`bounds(${JSON.stringify(i)})`).map(v => +v.toFixed(2) + 0), line = [[2, 0], [2, 5], [0, 6]];
+  for (const [i, want] of [[{ is: 'round', line }, [-2, -2, 0, 2, 2, 6]], [{ is: 'round', line, to: 'back' }, [-2, -6, -2, 2, 0, 2]], [{ is: 'round', line, to: 'front' }, [-2, 0, -2, 2, 6, 2]], [{ is: 'round', line, to: 'left' }, [-6, -2, -2, 0, 2, 2]], [{ is: 'round', line, to: 'right' }, [0, -2, -2, 6, 2, 2]],
+    [{ is: 'rail', line: [[0, 1], [4, 1], [4, 3]], long: 9 }, [0, 0, 1, 4, 9, 3]], [{ is: 'rail', line: [[0, 1], [4, 1], [4, 3]], long: 9, along: 'x' }, [0, 0, 1, 9, 4, 3]], [{ is: 'plate', line: [[1, 2], [5, 2], [5, 8]], high: 2 }, [1, 2, 0, 5, 8, 2]],
+    [{ is: 'pin', long: 6 }, [-.32, -.32, 0, .32, .32, 6]], [{ is: 'pin', long: 6, to: 'down', base: true }, [-1.25, -1.25, -6, 1.25, 1.25, 2.5]], [{ is: 'socket', n: 3, high: 8.5 }, [-1.27, -1.27, 0, 6.35, 1.27, 8.5]], [{ is: 'chip', size: [4, 5, 1], legs: 4 }, [-.85, 0, 0, 4.85, 5, 1.12]], [{ is: 'pad', r: 1 }, [-1, -1, 0, 1, 1, .04]], [{ is: 'joint', r: 1 }, [-1, -1, 0, 1, 1, 1.1]], [{ is: 'print', size: [3, 2] }, [0, 0, 0, 3, 2, .02]]])
+    assert.deepEqual(room(i), want, i.is + (i.to || i.along || ''));
+});
+
+test('the names of the pins must be the names of the record, on the part, each at its own place', () => {
+  const pin = (name, at, more) => ({ name, at, kind: 'sig', side: 'b', ...more }), of = (...pins) => small([], { pins }), A = [{ name: 'A' }, { name: 'B' }];
+  fine(of(pin('A', [5, 9, 1]), pin('B', [7.54, 9, 1])), A); fine(of(pin('A', [0, 0, 0]), pin('B', [20, 10, 2])), A);
+  says(of(pin('B', [5, 9, 1]), pin('A', [7.54, 9, 1])), /pins 0: the name is B, but this pin of the record is A/, A);
+  says(of(pin('A', [5, 9, 1])), /has 1 pins, and the part record has 2/, A); says(small([]), /has 0 pins/, A); says(of(pin('A', [5, 9, 1])), /has 1 pins, and the part record has 0/);
+  says(of(pin('A', [5, 9, 1]), pin('B', [5.1, 9.1, 1])), /B is at the same place as A/, A); fine(of(pin('A', [5, 9, 1]), pin('B', [5, 9, 1.4])), A);
+  for (const at of [[-.1, 5, 1], [20.1, 5, 1], [5, -.1, 1], [5, 10.1, 1], [5, 5, -1.1], [5, 5, 3.1]]) says(of(pin('A', at), pin('B', [9, 9, 1])), /A is not on the part/, A);
+  says(of(pin('A', [5, 9]), pin('B', [9, 9, 1])), /at must be/, A); says(of(pin('A', [5, 9, 1], { kind: 'power' }), pin('B', [9, 9, 1])), /kind must be/, A); says(of(pin('A', [5, 9, 1], { side: 'left' }), pin('B', [9, 9, 1])), /side says/, A); says(of(pin('A', [5, 9, 1], { x: 1 }), pin('B', [9, 9, 1])), /x is not a field/, A);
+  says(small([], { pins: 'A' }), /pins must be a list/, A); says(small([], { pins: [1, 2] }), /pins must be a list/, A);
+});
+
+test('size is the size of the real thing, because a drawer uses it', () => {
+  fine(small([{ is: 'box', size: [2, 2, 2], at: [19, 5] }])); says(small([{ is: 'box', size: [2, 2, 2], at: [19.1, 5] }]), /from x 0 to 21\.1/);
+  for (const at of [[-1.1, 5], [5, -1.1], [5, 9.1]]) says(small([{ is: 'box', size: [2, 2, 2], at }]), /Size is the whole part/);
+  says(small([], { size: [30, 10] }), /but the things are only from x 0 to 20/); says(small([], { size: [20, 14] }), /only from x/); says(small([{ is: 'box', size: [1, 1, 151] }]), /151 mm high/); fine(small([{ is: 'box', size: [1, 1, 150] }]));
+  for (const size of [[0, 10], [401, 10], [20], ['20', 10], 20, undefined]) says(small([], { size }), /size must be \[width, depth\]/);
+});
+
+test('what cannot be drawn is refused, and the message says where', () => {
+  for (const [i, re] of [[{ is: 'ball' }, /items 1: is must be one of/], [{ is: 'constructor' }, /is must be one of/], [5, /is must be one of/], [{ is: 'box' }, /items 1: size must be \[width, depth, height\]/], [{ is: 'box', size: [1, 1, 0] }, /size must be/], [{ is: 'box', size: [1, 1, 1], colour: 1 }, /colour is not a field/],
+    [{ is: 'box', size: [1, 1, 1], as: 'wood' }, /as must be one of/], [{ is: 'box', size: [1, 1, 1], color: 'red' }, /must look like #1b1c1e/], [{ is: 'box', size: [1, 1, 1], color: '#fff" onload="x' }, /must look like/], [{ is: 'box', size: [1, 1, 1], at: [1] }, /at must be/], [{ is: 'box', size: [1, 1, 1], every: [[1, 1], 5] }, /every must be/], [{ is: 'box', size: [1, 1, 1], at: [1, 1], every: [[1, 1]] }, /every must be/],
+    [{ is: 'box', size: [1, 1, 1], turn: 361 }, /turn must be/], [{ is: 'box', size: [1, 1, 1], side: 'left' }, /side can only be/], [{ is: 'group', items: [{ is: 'box', size: [1, 1, 1], side: 'back' }] }, /items 1: items 0: side can only be/], [{ is: 'group', items: [] }, /items must be a list/], [{ is: 'box', size: [2, 2, 2], bevel: 1 }, /bevel must be/], [{ is: 'box', size: [2, 4, 2], r: 1.1 }, /r must be/],
+    [{ is: 'plate', size: [2, 2] }, /high must be/], [{ is: 'plate', high: 1 }, /size must be \[width, depth\] in mm/], [{ is: 'plate', high: 1, line: [[0, 0], [4, 4], [4, 0], [0, 4]] }, /line crosses itself/], [{ is: 'plate', high: 1, line: [[0, 0], [4, 4]] }, /line must be 3/], [{ is: 'plate', high: 1, size: [4, 4], line: [[0, 0], [4, 0], [4, 4]] }, /not both/], [{ is: 'plate', high: 1, size: [4, 4], holes: [[0, 2, 1]] }, /holes must be/], [{ is: 'plate', high: 1, size: [4, 4], holes: [[1, 1, 3, 4]] }, /holes must be/], [{ is: 'plate', high: 1, size: [4, 4], bevel: .5 }, /bevel must be/], [{ is: 'plate', high: 1, size: [4, 4], r: 2.1 }, /r must be/],
+    [{ is: 'round', line: [[0, 0], [0, 5]] }, /line must be 2 or more points \[radius, height\]/], [{ is: 'round', line: [[-1, 0], [2, 5]] }, /radius/], [{ is: 'round', line: [[1, 0], [1, 5]], to: 'down' }, /to must be up, front/], [{ is: 'rail', line: [[0, 0], [2, 0], [2, 2]] }, /long must be/], [{ is: 'rail', line: [[0, 0], [2, 0], [2, 2]], long: 3, along: 'z' }, /along must be/], [{ is: 'rail', line: [[0, 0], [2, 0], [2, 2]], long: 3, holes: [[[5, 5], [6, 5], [6, 6]]] }, /holes must be/],
+    [{ is: 'pad', r: 0 }, /r must be the radius/], [{ is: 'pad', r: 1, hole: 1 }, /hole must be a radius smaller/], [{ is: 'pin', long: .5 }, /long must be 1/], [{ is: 'pin', long: 5, to: 'left' }, /to must be up or down/], [{ is: 'pin', long: 5, base: 1 }, /base must be/], [{ is: 'socket', n: 2.5, high: 8 }, /n must be/], [{ is: 'socket', n: 2, high: 5 }, /high must be 6/], [{ is: 'chip', size: [1, 1, 1], legs: 0 }, /legs must be/],
+    [{ is: 'print', size: [5, 5] }, /marks must be/], [{ is: 'print', size: [5, 5], marks: [['path', 'M0 0']] }, /marks 0: it must start with/], [{ is: 'print', size: [5, 5], marks: [['toString', 1]] }, /must start with/], [{ is: 'print', size: [5, 5], marks: [['text', 'é', 1, 1, 1]] }, /no sign for a character/], [{ is: 'print', size: [5, 5], marks: [['line', [[0, 0]], 1]] }, /write \["line", points, width, color\]/], [{ is: 'print', size: [5, 5], marks: [['dot', 1, 1, 1, '#123456', 5]] }, /write \["dot"/], [{ is: 'print', size: [5, 5], marks: [['words', 'a', 1, 1, 1, 0]] }, /write \["words"/], [{ is: 'print', size: [5, 5], every: Array(13).fill([0, 0]), marks: [['dot', 1, 1, 1]] }, /12 places at most/]])
+    says(small([i]), re);
+  let deep = { is: 'box', size: [1, 1, 1] }; for (let k = 0; k < 3; k++) deep = { is: 'group', items: [deep] }; fine(small([deep])); says(small([{ is: 'group', items: [deep] }]), /three deep/);
+  says(small([{ is: 'group', every: Array(60).fill([1, 1]), items: [{ is: 'pad', every: Array(60).fill([1, 1]), r: .5 }] }]), /it has 3601 things, and 2500 fit/);
+  says({ ...small([]), items: [{ is: 'print', size: [20, 10], marks: [['dot', 1, 1, 1]] }] }, /at least one thing with a height/); says(small([], { items: [] }), /items must be a list/); says(small([], { from: undefined }), /from must say/); says(small([], { from: { title: 'A', text: 'B', by: 'C' } }), /from must say/);
+  says(small([], { thick: -1 }), /thick must/); says(small([], { view: [0, 91] }), /view must/); says(small([], { unseen: ['under'] }), /unseen must/); says(small([], { script: 1 }), /script is not a field/); for (const d of [null, 5, 'x', [SHAPE]]) assert.equal(wrong(d).length, 1);
+  assert.equal(wrong(small(Array(20).fill({ is: 'ball' }))).at(-1), 'and 8 more');
+});
+
+test('what is inside an outline, and which outline crosses itself', () => {
+  const inside = (p, l) => get(`isIn(${JSON.stringify(p)}, ${JSON.stringify(l)})`), crossed = l => get(`crosses(${JSON.stringify(l)})`);
+  const diamond = [[10, 4], [16, 10], [10, 16], [4, 10]], tri = [[3, 2], [11, 4], [5, 12]], corner = [[2, 3], [12, 3], [12, 6], [6, 6], [6, 13], [2, 13]];
+  for (const [l, yes, no] of [[diamond, [[10, 10], [5, 10], [15, 10], [12, 7], [7, 12]], [[3, 10], [17, 10], [5, 5], [15, 5], [5, 15], [15, 15], [3, 4], [17, 4], [3, 16], [17, 16]]], [tri, [[4, 4], [10, 4], [6, 10], [5, 3]], [[11, 5], [3, 10], [9, 3], [8, 9], [2, 4], [12, 4]]], [corner, [[3, 12], [11, 4], [5, 5], [3, 6], [5, 6.5]], [[8, 8], [7, 6.5], [11, 12], [1, 4], [13, 4]]]]) {
+    for (const p of yes) assert.equal(inside(p, l), true, `${p} in ${JSON.stringify(l)}`); for (const p of no) assert.equal(inside(p, l), false, `${p} not in ${JSON.stringify(l)}`);
+  }
+  // The same outline from each of its points, and in both directions
+  const turns = l => l.flatMap((_, k) => { const t = [...l.slice(k), ...l.slice(0, k)]; return [t, [...t].reverse()]; });
+  const touch = [[2, 3], [12, 3], [12, 13], [7, 3], [2, 13]]; // One of its points lies on an edge, and nothing crosses
+  for (const l of [diamond, tri, corner, touch].flatMap(turns)) assert.equal(crossed(l), false, JSON.stringify(l));
+  for (const l of [[[2, 3], [12, 13], [12, 3], [2, 13]], [[2, 3], [12, 3], [12, 13], [7, 1], [2, 13]], [[5, 9], [9, 2], [13, 9], [4, 5], [14, 5]]].flatMap(turns)) assert.equal(crossed(l), true, JSON.stringify(l));
+});
+
+test('each number of a thing has its own limit', () => {
+  const L = [[1, 1], [9, 1], [9, 9], [1, 9]], plate = more => ({ is: 'plate', size: [20, 10], high: 2, ...more }), print = (...marks) => ({ is: 'print', size: [5, 5], marks }), rail = more => ({ is: 'rail', line: L, long: 5, ...more });
+  for (const i of [plate({ holes: [[.5, .5, 12, 9]] }), plate({ holes: [[3, 3, 2.9], [15, 5, 4]] }), { is: 'plate', line: L, high: 2, bevel: .9, holes: [[5, 5, 3]] }, plate({ every: Array(13).fill([0, 0]) }), rail(), rail({ along: 'x', holes: [[[2, 2], [4, 2], [4, 4]], [[5, 5], [8, 5], [8, 8]]] }), { is: 'pin', long: 5, at: [5, 5], base: false }, { is: 'joint', r: 1, at: [5, 5] },
+    print(['text', 'A', 1, 1, 1], ['text', 'A', 1, 1, 1, 90, '#123456', .2], ['words', 'A', 1, 1, 1, 3], ['line', [[0, 0], [1, 1]], .2], ['area', [[0, 0], [1, 0], [1, 1]]], ['frame', 1, 1, 2, 2, .2], ['dot', 1, 1, 1, '#ABCDEF'])]) fine(small([i]));
+  const bad = [[/holes must be/, ...[[.5, 5, 1], [19.5, 5, 1], [10, .5, 1], [10, 9.5, 1], [2, 2, 0], [2, 2, -1], [2, 2, 0, 1], [2, 2, 1, 0], [2, 2, -1, 1], [2, 2, 1, -1], [15, 2, 6, 2], [2, 5, 2, 6], [-1, 2, 3, 2], [2, -1, 3, 3], [2, 2], [2, 2, 1, 'a'], [2, 2, 1, 1, 1]].flatMap(q => [plate({ holes: [q] }), plate({ holes: [[5, 5, 1], q] })]), { is: 'plate', line: L, high: 2, holes: [[1, 5, 1]] }],
+    [/holes must be a list of points inside line/, ...[[[0, 2], [4, 2], [4, 4]], [[2, 2], [4, 4], [4, 2], [2, 4]], [[2, 2], [4, 4]], 5].flatMap(h => [rail({ holes: [h] }), rail({ holes: [[[2, 2], [4, 2], [4, 4]], h] })])], [/line must be 3/, rail({ line: [[1, 1], [2, 'a'], [3, 3]] }), rail({ line: 5 })], [/line crosses/, rail({ line: [[1, 1], [5, 5], [5, 1], [1, 5]] })],
+    [/bevel must be/, plate({ bevel: 1 }), { is: 'plate', size: [1, 1], high: 3, bevel: 1 }, { is: 'plate', line: L, high: 2, bevel: 1 }, { is: 'box', size: [4, 4, 1], bevel: 1 }], [/r must be at most/, { is: 'plate', size: [2, 4], high: 1, r: 1.5 }, { is: 'plate', line: L, high: 1, r: .1 }], [/r must be the radius/, { is: 'joint', r: 0 }, { is: 'joint', r: 21 }],
+    [/at must be \[x, y\]/, plate({ at: [1, 'a'] }), plate({ at: ['a', 1, 1] })], [/size must be/, { is: 'print', size: [5, 0], marks: [['dot', 1, 1, 1]] }, { is: 'box', size: [1, 0, 1] }], [/a color must/, ...['#12345678', 'x#123456', ['#123456'], 5].flatMap(color => [plate({ color }), plate({ edge: color })])],
+    [/write \["text"/, ...[['', 1, 1, 1], ['A', 'a', 1, 1], ['A', 1, 'a', 1], ['A', 1, 1, 0], ['A', 1, 1, 51], ['A', 1, 1, 1, 361], ['A', 1, 1, 1, 0, 'red'], ['A', 1, 1, 1, 0, '#123456', 0], [5, 1, 1, 1]].map(m => print(['text', ...m]))], [/write \["words"/, ...[['', 1, 1, 1, 1], ['A', 'a', 1, 1, 1], ['A', 1, 'a', 1, 1], ['A', 1, 1, 0, 1], ['A', 1, 1, 1], ['A', 1, 1, 1, 1, 'red']].map(m => print(['words', ...m]))],
+    [/write \["line"/, print(['line', [[0, 0], [1, 1]], 0]), print(['line', [[0, 0], [1, 1]], 1, 'red'])], [/write \["area"/, print(['area', [[0, 0], [1, 1]]]), print(['area', [[0, 0], [1, 1], [1, 'a']]]), print(['area', [[0, 0], [1, 0], [1, 1]], 'red'])], [/write \["frame"/, ...[['a', 1, 2, 2, 1], [1, 'a', 2, 2, 1], [1, 1, 0, 2, 1], [1, 1, 2, 0, 1], [1, 1, 2, 2, 0], [1, 1, 2, 2, 1, 'red']].map(m => print(['frame', ...m]))], [/write \["dot"/, ...[['a', 1, 1], [1, 'a', 1], [1, 1, 0], [1, 1, 1, 'red']].map(m => print(['dot', ...m]))]];
+  for (const [re, ...l] of bad) for (const i of l) says(small([i]), re);
+});
+
+test('each word that the guide allows is taken', () => {
+  fine(small([], { unseen: ['top', 'bottom', 'front', 'back', 'left', 'right'] })); const l = [[1, 0], [1, 5]];
+  const names = ['l', 'r', 't', 'b'], pins = names.map((side, k) => ({ name: side, at: [k * 2, 5, 1], side, kind: ['pow', 'gnd', 'sig', 'oth'][k] })); fine(small([], { pins }), names.map(name => ({ name })));
+  for (const i of [{ is: 'box', size: [2, 2, 2], bevel: .1, r: .5 }, { is: 'small', size: [2, 1, 1] }, { is: 'chip', size: [2, 2, 1], legs: 2 }, ...['up', 'front', 'back', 'left', 'right'].map(to => ({ is: 'round', line: l, to })), ...['up', 'down'].map(to => ({ is: 'pin', long: 1, to }))]) fine({ ...small([]), size: [20, 10], items: [PLATE, { ...i, at: [8, 5, 3] }] });
+  for (const is of ['chip', 'small', 'box']) says(small([{ is, legs: 2 }]), /size must be \[width, depth, height\]/); says({ ...small([]), items: [{ is: 'pad', r: 1 }] }, /at least one thing with a height/);
+});
+
+test('the limits of the whole model', () => {
+  assert.deepEqual(get(`wrongShape('x', ${JSON.stringify(small([]))})`), []); const box = (size, at) => ({ is: 'box', size, at }), only = (size, ...items) => ({ ...small([]), size, items });
+  for (const view of [[181, 5], [-181, 5], ['a', 5], [5, 'a'], [0, -1], [5]]) says(small([], { view }), /view must/); fine(small([], { view: [-180, 90], unseen: ['bottom', 'back'] })); says(small([], { unseen: ['top', 'under'] }), /unseen must/);
+  const pads = k => ({ is: 'pad', r: .5, every: Array(k).fill([5, 5]) }), full = small([{ is: 'group', every: Array(7).fill([1, 1]), items: [pads(357)] }]); fine(full); // 1 + 7 × 357 = 2500
+  says({ ...full, items: [...full.items, box([1, 1, 1], [5, 5])] }, /it has 2501 things/);
+  fine(only([20, 10], box([22, 12, 1], [-1, -1]))); fine(only([20, 10], box([18, 8, 1], [1, 1]))); // 1 mm on each side is right
+  for (const [size, at] of [[[18, 9, 1], [1.2, 0]], [[20, 8.5, 1], [0, 1.2]], [[18.8, 10, 1], [0, 0]], [[20, 8.8, 1], [0, 0]]]) says(only([20, 10], box(size, at)), /but the things are only from/);
+  says(small([box([1, 1, 160], [5, 5, -100])]), /it is 160 mm high, and 150 fit/); fine(small([box([1, 1, 150], [5, 5, -100])]));
+  const pin = (name, z) => ({ name, at: [5, 5, z], kind: 'sig', side: 'b' }); fine(small([], { pins: [pin('A', -1), pin('B', 3)] }), [{ name: 'A' }, { name: 'B' }]); says(small([], { pins: [pin('A', 1), 5] }), /pins must be a list/, [{ name: 'A' }, { name: 'B' }]);
+  const balls = k => wrong({ ...small([]), items: Array(k).fill({ is: 'ball' }) }); assert.equal(balls(12).length, 12); assert.ok(!/more$/.test(balls(12).at(-1))); assert.equal(balls(13).length, 13); assert.equal(balls(13).at(-1), 'and 1 more');
+});
+
+test('a part with its model: its own picture, its size, its words and its pins', async () => {
+  const { newshape, ...plain } = EVERY, rec = { id: 'thing', rev: 1, owned: 1, ...plain };
+  const page = await load({ part: [{ ...rec, shape: newshape }] }), g = x => JSON.parse(page(`JSON.stringify(${x} ?? null)`)), look = g('P.thing.look');
+  assert.match(look, /^own-thing-\w+$/); assert.deepEqual(g('P.thing.m3d'), ['A test', newshape.from.text]); assert.equal(g('P.thing.soon'), null); assert.equal(g('P.thing.two'), 1); assert.deepEqual(g('sizeOf(P.thing.look)'), [60, 40]);
+  assert.deepEqual(g('pinsOf(P.thing)').map(p => [p.name, p.x, p.y, p.z, p.g, p.side]), [['A', 6.27, 36, 8.5, 'pow', 'b'], ['B', 8.81, 36, 8.5, 'gnd', 'b']]);
+  const svg = page(`draw('${look}')`); assert.ok(svg.includes('Every shape &lt;&amp;&gt;') || svg.includes('Every shape &lt;&amp;>')); assert.ok(!/NaN|undefined/.test(svg)); assert.ok(page('art(P.thing)').includes('viewBox'));
+  page(`take({ version: 2, part: [${JSON.stringify({ ...rec, rev: 2, owned: 5, shape: newshape })}], buy: [], project: [], build: [] })`); assert.equal(g('P.thing.look'), look); // A new count is no new model
+  // The record got other names for its pins. A name must not stand at a wrong pin, so the picture has none, and the list still has them
+  page(`take({ version: 3, part: [${JSON.stringify({ ...rec, rev: 3, pins: [{ name: 'B' }, { name: 'A' }], shape: newshape })}], buy: [], project: [], build: [] })`); assert.equal(g(`PINS['${look}']`), null); assert.deepEqual(g('pinsOf(P.thing)').map(p => p.name), ['B', 'A']);
+});
+
+test('a new model waits: only the page of the part shows it', async () => {
+  const old = structuredClone(SHAPE); old.items[0].color = '#445566'; const { newshape, ...plain } = EVERY, rec = { id: 'thing', rev: 1, owned: 1, ...plain, shape: old, newshape };
+  const page = await load({ part: [rec] }), g = x => JSON.parse(page(`JSON.stringify(${x} ?? null)`)); assert.notEqual(g('P.thing.look'), g('P.thing.soon.look')); assert.equal(g('P.thing.soon.waits'), 1); assert.equal(g("P.thing.waits"), null);
+  page(`ST.cur = ['part', 'thing']`); assert.equal(g('partNow().look'), g('P.thing.soon.look')); page(`ST.cur = ['part', 'gone']`); assert.equal(page('partNow()'), undefined);
+  assert.match(page('partRow(P.thing)()'), /New model/); assert.ok(page(`draw(P.thing.look)`).includes('#445566'));
+});
+
+test('a model that nobody checked breaks nothing: no picture, no foreign code', async () => { // Such as one from a file that somebody changed
+  const bad = [{ size: [5, 5], items: [{ is: 'box', size: ['"><script>', 2, 2], color: '"><script>' }, { is: 'print', size: [5, 5], marks: [['words', '<script>', 1, 1, 1, 1, '"><b'], ['line', [['"><b', 1], [2, 2]], 1]] }] }, { items: 5, size: [1, 1] }, { size: null }, {}];
+  for (const shape of bad) { const page = await load({ part: [{ id: 'x', rev: 1, name: 'X', type: 'Tools', owned: 1, shape }] }); const look = page('P.x.look'); if (look) assert.ok(!/<script|<b|NaN/.test(page('draw(P.x.look)'))); }
+});
+
+test('History says it in words', () => {
+  const say = set => js(`didSay(${JSON.stringify({ do: 'edit', kind: 'part', id: 'x', set })})`);
+  assert.equal(say({ newshape: [null, true] }), 'New 3D model changed'); assert.equal(say({ newshape: [true, null] }), 'New 3D model cleared'); assert.equal(say({ shape: [null, true], newshape: [true, null] }), '3D model changed');
+});

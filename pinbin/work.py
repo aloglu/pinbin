@@ -3,6 +3,7 @@
 A project is only data. When the data or one of its parts changes, the engine looks at it again:
 - The layout stays if it is still right. Otherwise the planner makes a new one, and it becomes a part of the same change.
 - A project with a mistake is not saved. The answer says what is wrong.
+- A new 3D model of a part waits in its record until the person keeps it.
 - A draft is a change that waits. The person sees it as a project, and nothing else changes until they keep it.
 - A project that the person is building keeps its layout and its done steps. Otherwise the picture would not match the desk.
 """
@@ -15,7 +16,7 @@ from .kinds import Invalid
 from .store import Conflict, Missing
 
 DRAFT = re.compile(r"draft-\d+")
-NOT_FOR_PLANS = ("note", "place", "suggest", "photo", "owned", "count", "path")
+NOT_FOR_PLANS = ("note", "place", "suggest", "photo", "shape", "newshape", "owned", "count", "path")
 
 
 class Work:
@@ -82,9 +83,14 @@ class Work:
         a = asked[0]
         if set(a) != {"do", "id", "rev"}:
             raise Invalid("keep needs these fields: id, rev")
+        part = next((p for p in self.store.all()["part"] if p["id"] == a["id"] and "newshape" in p), None)
+        if part:
+            do = [{"do": "edit", "id": part["id"], "rev": a["rev"], "set": {"shape": part["newshape"], "newshape": {}}}]
+            self._shapes(do, self.store.dry(actor, message, do)[0])
+            return do, [], {}
         d = next((d for d in self.store.all()["draft"] if d["id"] == a["id"]), None)
         if d is None:
-            raise Missing(f"{a['id']} is not a draft")
+            raise Missing(f"{a['id']} is not a draft, and no new model waits for it")
         if a["rev"] != d["rev"]:
             raise Conflict("The draft changed in the meantime. Look at it again before you keep it.")
         _, more, told = self._look(actor, message, d["actions"], {d["project"]: d["show"]["plan"]})
@@ -105,7 +111,7 @@ class Work:
                 return True
             if a.get("do") == "edit" and isinstance(a.get("id"), str) and kinds.get(a["id"], "part") in ("part", "project"):  # A new record can come from an action before this one
                 return True
-            if a.get("do") == "create" and a.get("kind") == "part" and isinstance(a.get("data"), dict) and "fit" in a["data"]:
+            if a.get("do") == "create" and a.get("kind") == "part" and isinstance(a.get("data"), dict) and {"fit", "shape", "newshape"} & set(a["data"]):
                 return True
         return False
 
@@ -115,9 +121,12 @@ class Work:
             data = a.get("data", a.get("set")) if isinstance(a, dict) else None
             if isinstance(data, dict) and "plan" in data:
                 raise Invalid("Leave plan out. Pinbin makes the layout itself.")
+            if isinstance(data, dict) and data.get("shape"):
+                raise Invalid("A new 3D model waits for the person. Send it as newshape. It becomes shape when they keep it.")
         before = self.store.all()
         after, effects = self.store.dry(actor, message, actions)
         after["did"] = effects
+        self._shapes(actions, after)
         ids = self._touched(after, effects)
         # Parts with a new fit are checked as well when no project uses them yet
         fits = [e["id"] for e in effects if e["kind"] == "part" and (e["do"] in ("create", "restore") or "fit" in e.get("set", {}))]
@@ -145,6 +154,18 @@ class Work:
                 more.append({"do": "edit", "id": id, "rev": p["rev"], "set": {"plan": p["plan"]}})
             told[id] = {"layout": "new" if "plan" in new else "kept", "steps": len(new["steps"]), "check": new["check"]}
         return after, more, told
+
+    def _shapes(self, actions, after):
+        """Can each new 3D model be drawn, and does it have the pins of its part?"""
+        parts, all = {p["id"]: p for p in after["part"]}, []
+        for a in actions if isinstance(actions, list) else ():
+            data = a.get("data", a.get("set")) if isinstance(a, dict) else None
+            p = parts.get(a.get("id")) if isinstance(data, dict) and isinstance(a.get("id"), str) else None
+            if p:
+                all += [[p["id"], p[k], p.get("pins", [])] for k, when in (("shape", {"shape"}), ("newshape", {"newshape", "pins"})) if k in p and when & set(data)]
+        wrong = self.engine.ask({"do": "shapes", "all": all}) if all else []
+        if wrong:
+            raise Invalid("Not saved. " + " | ".join(wrong))
 
     @staticmethod
     def _touched(after, effects):
@@ -186,7 +207,7 @@ def _target(actions, projects):
         raise Invalid("A draft can only create or edit records. Counts and removals wait until the person keeps it.")
     l = {a["id"] for a in ok if isinstance(a.get("id"), str) and (a.get("kind") == "project" or a["do"] == "edit" and a["id"] in projects)}
     if len(l) != 1:
-        raise Invalid("A draft needs exactly one project. New and changed parts and rows for To Buy can come along.")
+        raise Invalid("A draft needs exactly one project. New and changed parts and rows for To Buy can come along. A new 3D model waits by itself: send it as newshape, without draft.")
     return l.pop()
 
 

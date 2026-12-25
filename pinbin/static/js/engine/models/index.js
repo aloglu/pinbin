@@ -133,7 +133,7 @@ export const models = T => {
   const own3 = MORE3({ T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, abs, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, join, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll });
   const color = id => /^led([rgybwo])/.exec(id)?.[1];
   const m3Of = id => SHAPES[id]?.m3;
-  const make = (id, d) => own3[id] ? own3[id](d) : own3.project?.(id) || own3.family?.(m3Of(id)) || (id == 'bands' ? bands3(d) : id == 'sonar' ? sonar() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' ? resistor3(m3Of(id)[1]) : color(id) ? led3(color(id)) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : null);
+  const make = (id, d) => m3Of(id)?.[0] == 'data' ? own3.data(m3Of(id)[1]) : own3[id] ? own3[id](d) : own3.project?.(id) || own3.family?.(m3Of(id)) || (id == 'bands' ? bands3(d) : id == 'sonar' ? sonar() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' ? resistor3(m3Of(id)[1]) : color(id) ? led3(color(id)) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : null);
 
   // ---- Fewer pieces to draw. Meshes of one thing with the same material become one mesh. The originals stay, out of sight: a tap, the flat sides and another wire color use them.
   const MANY = 3000, JOIN = ['position', 'normal', 'uv', 'color']; // MANY: copies of a shape with more corners than this together stay as they are

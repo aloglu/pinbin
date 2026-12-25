@@ -1,4 +1,5 @@
 // 3D models for the owner's real parts. The Arduino and the screen are measured on the owner's photos.
+import { OWN3 } from './own-shape.js';
 import { PITCH, marksC, silk } from '../drawing.js';
 import { BLACK, PINS, PLAN, RED, YEL } from '../core.js';
 import { EC, LCD, UNO } from '../parts/boards.js';
@@ -145,6 +146,7 @@ export function MORE3(K) {
      const g = group(); [[0, '#2a6fd0'], [7, '#2f9a4c'], [14, '#d8322b']].forEach(([z, c]) => { const s = (x, d, fe) => { const o = group(g, x, 1.3, z); o.rotation.z = d * pi / 2; bx(o, -1.24, 0, -1.24, 2.48, 14, 2.48, black(), .15, .1); if (!fe) mesh(o, pinGeo(7), gold(), 0, -3, 0); }; s(-40, -1, e); s(40, 1, f); cable(g, [[-26, 1.3, z], [-18, 1.4, z + 1], [-6, 1.2, z - 1.6], [8, 1.2, z + 1.8], [19, 1.4, z], [26, 1.3, z]], .72, pvc(c)); }); return { g, view: [-.3, .75] }; };
   const board = SOLDER3({ ...K, exact: E3.exact, desk: D3, enc3, sockets });
   return {
+    data: OWN3({ ...K, sockets }),
     project: k => { const id = /^project (\S+)/.exec(k)?.[1] || k, pr = PLAN[id]; return pr?.solder ? board.soldered(pr) : pr?.made ? desk(pr) : null; }, // The key of a project names its version too, so a new layout gets a new model
     uno() { const g = group(), u = uno(); u.rotation.y = -pi / 2; u.position.set(53.34, 0, 6.2); g.add(u); return { g, low: 3, pins: PINS.uno.map(p => [p.x, 8.5, p.y]), out: 5, view: [-.42, .6] }; },
     lcd() { const g = group(), s = lcd(null); g.add(s.g); return { g, pins: PINS.lcd.map((p, i) => [-1.2, s.pinY, p.y]), view: [-.28, .55], back: 1 }; },

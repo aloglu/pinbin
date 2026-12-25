@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const ROOT = new URL('../../', import.meta.url), SERVER = ['node/agent.js'], PAGE = ['static/js/resistor.js', 'static/js/breadboard.js', 'static/js/project-details.js', 'static/js/actions.js'];
+const ROOT = new URL('../../', import.meta.url), SERVER = ['node/agent.js', 'node/shape.js'], PAGE = ['static/js/resistor.js', 'static/js/breadboard.js', 'static/js/project-details.js', 'static/js/actions.js'];
 // Stryker switches one mistake on at a time and names it here. The modules run in a world of their own, so they need to hear it too. Without this, no mistake is ever on, and all of them survive.
 const mistake = process.env.__STRYKER_ACTIVE_MUTANT__ ? { process: { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } } } : {};
 const nothing = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }; // A page with nothing on it

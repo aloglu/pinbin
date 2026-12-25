@@ -21,9 +21,9 @@ export const pic = p => `<span class="l">${art(p)}</span>`;
 export const headRow = (t, more = '') => Object.assign(() => `<h3><span>${t}</span>${more}</h3>`, { head: 1 });
 export const rowTo = (h, ...a) => Object.assign(() => link(h, ...a.map(x => typeof x == 'function' ? x() : x)), { to: h }); // to: the page that it opens
 // Two parts can have the same name, such as two copies of one board with another chip. Then the model stands below it.
-const twins = p => p.model && Object.values(P).some(x => x != p && x.name.toLowerCase() == p.name.toLowerCase());
+const twins = p => p.model && Object.values(P).some(x => x.id != p.id && x.name.toLowerCase() == p.name.toLowerCase());
 export const called = p => units(esc(p.name)) + (twins(p) ? `<small class="md">${esc(p.model)}</small>` : '');
-export const partRow = p => rowTo('part-' + p.id, () => called(p), () => esc(countSay(p)), () => pic(p));
+export const partRow = p => rowTo('part-' + p.id, () => called(p), () => p.soon ? '<span class="s ask">New model</span>' : esc(countSay(p)), () => pic(p));
 export const byKind = (l, one = p => `<li>${partRow(p)()}</li>`) => ST.types.map(t => { const of = l.filter(p => p.type == t); return of.length ? `<h3>${esc(t)}</h3><ul>${of.map(one).join('')}</ul>` : ''; }).join(''); // Parts below the names of their kinds, as in the list Parts
 export const buyRow = b => rowTo('buy-' + b.id, () => called(P[b.part]), () => b.want, () => pic(P[b.part]));
 export const button = (does, t, main, bad) => `<button class="b ${main ? 'k' : bad ? 'bad' : ''}" data-does="${does}">${t}</button>`;

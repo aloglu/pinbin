@@ -3,6 +3,7 @@ import { P, cut } from './engine/core.js';
 import { SHAPES } from './engine/shapes.js';
 import { hasBands } from './engine/fit.js';
 import { lookOfOhm } from './engine/parts/boards.js';
+import { learn } from './engine/own-shape.js';
 import { unmarked } from './markdown.js';
 
 export const AFTER = []; // Later files add what must follow after new records
@@ -26,8 +27,9 @@ export function take(now) {
 
 // A record says what the part is. The drawing says how it looks.
 export function partOf(r) {
-  const own = r.look || r.id, look = SHAPES[own] ? own : hasBands(r.fit?.ohm) ? lookOfOhm(r.fit.ohm) : '';
-  return { ...SHAPES[look], ...r, look, what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) };
+  const own = r.look || r.id, look = r.shape && learn(r.id, r.shape, r.pins) || (SHAPES[own] ? own : hasBands(r.fit?.ohm) ? lookOfOhm(r.fit.ohm) : '');
+  const p = { ...SHAPES[look], ...r, look, what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) }, soon = r.newshape && learn(r.id, r.newshape, r.pins);
+  return soon ? { ...p, soon: { ...p, face: undefined, two: undefined, ...SHAPES[soon], look: soon, waits: 1 } } : p; // soon: the part with the new model that waits for the person. Only its own page shows it
 }
 
 // ---- Places. A place is a few words, or a drawer: @desk/7 is drawer number 7 of the organizer desk
@@ -89,7 +91,7 @@ export const FIELD = {
   look: 'Drawing', photo: 'Photo', place: 'Place', note: 'Note', count: 'Count in words', part: 'Part', want: 'Number to buy', state: 'State', order: 'Order', link: 'Shop page', price: 'Price',
   project: 'Project', variant: 'Variant', done: 'Steps', wires: 'Wire colors', fit: 'Legs and limits', say: 'Reason', actions: 'Changes', show: 'Project', parts: 'Changed parts',
   goal: 'Goal', about: 'About', board: 'Board', with: 'Parts', nets: 'Connections', apart: 'Distances', screen: 'Text on the screen', stages: 'First try', help: 'Help', checks: 'Checks', code: 'Program', plan: 'Layout',
-  solder: 'Parts to solder', wiring: 'What each wire does', tests: 'Beep tests', variants: 'Variants', wire: 'Wire', sources: 'Sources', trial: 'Earlier try', archived: 'Archive', rows: 'Drawers', suggest: 'Suggested place',
+  solder: 'Parts to solder', wiring: 'What each wire does', tests: 'Beep tests', variants: 'Variants', wire: 'Wire', sources: 'Sources', trial: 'Earlier try', archived: 'Archive', rows: 'Drawers', suggest: 'Suggested place', shape: '3D model', newshape: 'New 3D model',
 };
 const STATE = { buy: 'To buy', ordered: 'Ordered', arrived: 'Arrived', building: 'Started', built: 'Built', apart: 'Taken apart' };
 
@@ -98,6 +100,6 @@ export function didSay(d) {
   if (d.kind == 'draft') return { create: 'New draft', edit: 'New version of the draft', remove: 'Draft deleted', restore: 'Draft brought back' }[d.do];
   if (d.do != 'edit') return { create: { buy: 'On the To Buy list', build: 'Started' }[d.kind] || 'Added to Pinbin', remove: 'Removed', restore: 'Brought back' }[d.do];
   const short = v => typeof v == 'number' || v?.place || typeof v == 'string' && v.length < 40, say = (k, v) => k == 'state' ? STATE[v] : k == 'note' && v ? unmarked(v) : k == 'place' && v ? placeSay(v) : k == 'suggest' && v ? placeSay(v.place) : v;
-  return Object.entries(d.set).filter(([k, [, now]]) => k != 'suggest' || now || !d.set.place).map(([k, [was, now]]) => k == 'archived' ? now ? 'Put in the archive' : 'Brought back from the archive' :
+  return Object.entries(d.set).filter(([k, [, now]]) => (k != 'suggest' || now || !d.set.place) && (k != 'newshape' || now || !d.set.shape)).map(([k, [was, now]]) => k == 'archived' ? now ? 'Put in the archive' : 'Brought back from the archive' :
     now === null ? `${FIELD[k]} cleared` : !short(now) ? `${FIELD[k]} changed` : was !== null && short(was) && k != 'state' ? `${FIELD[k]}: ${say(k, was)} → ${say(k, now)}` : k == 'state' ? say(k, now) : `${FIELD[k]}: ${say(k, now)}`).join(', ');
 }

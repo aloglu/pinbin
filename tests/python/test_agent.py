@@ -2,14 +2,16 @@
 
 import copy
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from pinbin.engine import Engine, Trouble
-from pinbin.kinds import EXAMPLES
+from pinbin.kinds import EXAMPLES, KINDS
 from pinbin.mcp import INSTRUCTIONS, TOOLS, TOPICS
 from pinbin.server import create_app
+from pinbin.share import shown
 from pinbin.store import Store
 from tests.sample import fill
 
@@ -334,7 +336,7 @@ def test_a_draft_waits_and_then_becomes_a_project(web):
     assert [d["id"] for d in w["draft"]] == [id] and all(p["id"] != "dim" for p in w["project"])
     # And it can be deleted
     assert not change(web, {"do": "remove", "id": id, "rev": w["draft"][0]["rev"]})[1] and web.get("/api/workshop").json()["draft"] == []
-    assert change(web, {"do": "keep", "id": id, "rev": 4})[0] == f"{id} is not a draft"
+    assert change(web, {"do": "keep", "id": id, "rev": 4})[0] == f"{id} is not a draft, and no new model waits for it"
 
 
 def test_a_draft_of_a_change(web):
@@ -668,3 +670,60 @@ def test_wrong_limits_are_refused_also_for_a_part_that_no_project_uses(web):
     text, bad = change(web, {"do": "edit", "id": "odd", "rev": 1, "set": {"fit": {"legs": []}}})
     assert bad and "Not saved" in text and "fit" not in now(web, "part", "odd")
     assert not change(web, {"do": "edit", "id": "odd", "rev": 1, "set": {"fit": {"ohm": 470}}})[1]
+
+
+EVERY = json.loads((Path(__file__).parents[1] / "models" / "every-shape.json").read_text("utf-8"))
+
+
+def test_a_new_model_waits_and_the_person_keeps_it(web):
+    make = {"do": "create", "kind": "part", "id": "thing", "data": EVERY}
+    assert "This is what would happen" in change(web, make, **{"try": True})[0] and all(p["id"] != "thing" for p in web.get("/api/workshop").json()["part"])
+    text, bad = change(web, make)
+    assert not bad and "The new 3D model of Every shape waits" in text and "http://testserver/parts/every-shape" in text
+
+    def part():
+        return next(p for p in web.get("/api/workshop").json()["part"] if p["id"] == "thing")
+    assert part()["newshape"] == EVERY["newshape"] and "shape" not in part()
+    # The numbers are long, so an agent gets them only when it asks for them
+    assert "A 3D model with 23 things" in good(web, "read", ids=["thing"]) and '"every"' not in good(web, "read", ids=["thing"]) and '"every"' in good(web, "read", ids=["thing"], shapes=True)
+    # Nobody can go around the person, and nothing else keeps it
+    assert "Send it as newshape" in change(web, {"do": "edit", "id": "thing", "rev": 1, "set": {"shape": EVERY["newshape"]}})[0]
+    assert "Send it as newshape" in change(web, {**make, "id": "other", "data": {"name": "Other", "type": "Tools", "shape": EVERY["newshape"]}})[0]
+    assert "rev must be the version" in change(web, {"do": "keep", "id": "thing", "rev": 9})[0]
+    r = web.post("/api/changes", json={"ref": "page-model-1", "message": "Kept", "actions": [{"do": "keep", "id": "thing", "rev": 1}]})
+    assert r.status_code == 200 and part()["shape"] == EVERY["newshape"] and "newshape" not in part()
+    assert "no new model waits for it" in change(web, {"do": "keep", "id": "thing", "rev": 2})[0]
+    # Undo gives back the one that waits
+    n = r.json()["change"]
+    assert not change(web, {"do": "undo", "change": n})[1] and "newshape" in part() and "shape" not in part()
+    # The person deletes it
+    assert not change(web, {"do": "edit", "id": "thing", "rev": part()["rev"], "set": {"newshape": {}}})[1] and "newshape" not in part()
+
+
+def test_a_model_that_is_not_right_is_not_saved(web):
+    def send(shape, **more):
+        return change(web, {"do": "create", "kind": "part", "id": "thing", "data": {**EVERY, "newshape": shape, **more}})
+    ok = EVERY["newshape"]
+    for text, bad in (send({**ok, "size": [10, 10]}), send(ok, pins=[{"name": "B"}, {"name": "A"}]), send({**ok, "items": [{"is": "script"}]}), send([1]), send({**ok, "from": {"title": "x" * 61000, "text": "x"}})):
+        assert bad, text
+    assert "but this pin of the record is B" in send(ok, pins=[{"name": "B"}, {"name": "A"}])[0] and "is too long: at most 60000" in send({**ok, "from": {"title": "x" * 61000, "text": "x"}})[0]
+    assert all(p["id"] != "thing" for p in web.get("/api/workshop").json()["part"])
+    assert not send(ok)[1]
+    # Other pins now, while the model waits: the names would stand at wrong pins
+    assert "this pin of the record is C" in change(web, {"do": "edit", "id": "thing", "rev": 1, "set": {"pins": [{"name": "C"}, {"name": "B"}]}})[0]
+    assert not change(web, {"do": "keep", "id": "thing", "rev": 1})[1]
+    text, bad = change(web, {"do": "edit", "id": "thing", "rev": 2, "set": {"pins": [{"name": "C"}, {"name": "B"}]}})
+    assert not bad and "has no names at its pins now" in text
+    assert "without draft" in change(web, {"do": "edit", "id": "thing", "rev": 3, "set": {"note": "x"}}, draft=True)[0]
+
+
+def test_a_model_tells_its_size_to_a_drawer(web):
+    assert not change(web, {"do": "create", "kind": "organizer", "id": "desk", "data": {"name": "Desk", "rows": [[{"name": "A1", "w": 30, "h": 20, "d": 50}]]}}, {"do": "create", "kind": "part", "id": "thing", "data": EVERY})[1]
+    assert not change(web, {"do": "keep", "id": "thing", "rev": 1})[1]
+    text, bad = change(web, {"do": "edit", "id": "thing", "rev": 2, "set": {"place": "Desk, A1"}})
+    assert not bad and "Every shape is 60 × 40 mm" in text
+
+
+def test_a_visitor_sees_the_model_that_the_person_kept_and_not_the_new_one():
+    now = {**{k: [] for k in KINDS}, "part": [{"id": "x", "name": "X", "type": "Tools", "shape": {"a": 1}, "newshape": {"b": 1}}]}
+    assert shown(now, "x")[1]["part"][0] == {"id": "x", "name": "X", "type": "Tools", "shape": {"a": 1}}

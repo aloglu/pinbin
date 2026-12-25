@@ -139,13 +139,18 @@ Left for later: price comparison, calculators, a full glossary, models for more 
 <a id="parts-out-of-the-code"></a>
 **Parts leave the code, 26 December 2026.** The owner found that the models, pins, sizes and texts of their own parts are in the public code. That breaks their rule of 28 November 2026: facts about parts come from data through the MCP, never from the code. A stranger who installs Pinbin gets the owner’s parts. The agent had also written five more models into the code, against that rule and without a word about it. The order of the repair:
 
-1. **The five models are gone** (DHT11, LTR-323DB, red plugs, both USB cables). They were never committed. Done, with the owner’s yes. Not live.
-2. **No text says “Your photo shows…” in a check, a step or the help.** Pinbin said this to everybody. For the text screen it even said **No problem found**. It now says **Check first**: read the names on the screen. A test finds such texts. Done, with the owner’s yes. Not live.
-3. **The MCP accepts a model as data,** and the server checks it. Not started. In a test copy, a new model of the ESP32 board came through the MCP, from one shop photo and the maker’s sheet. The owner said “that is good enough”. This is the quality bar.
+1. **The five models are gone** (DHT11, LTR-323DB, red plugs, both USB cables). They were never committed. Done, with the owner’s yes. Live since 26 December 2026.
+2. **No text says “Your photo shows…” in a check, a step or the help.** Pinbin said this to everybody. For the text screen it even said **No problem found**. It now says **Check first**: read the names on the screen. A test finds such texts. Done, with the owner’s yes. Live since 26 December 2026 as `pinbin:checks`. To go back, use `compose.history.yaml`. It needs no copy of the data.
+3. **The MCP takes a 3D model as data.** Done, with the owner’s yes. Live since 26 December 2026 as `pinbin:shapes`. To go back, use `compose.checks.yaml`. Pinbin from before can show a part that has `newshape` or `shape`, but it refuses each change of that part (tested). So clear these fields first, or use the copy `before-shapes.db` from just before the update.
+   - An agent sends the model in the part record as `newshape`: sizes, places, colors and where each pin is. The guide “model” gives the format.
+   - `node/shape.js` checks it before Pinbin saves it: only known things and numbers in range, the size of the whole part, and each pin with the name that the record has. A model has at most 60,000 characters and 2500 things.
+   - **It waits for the owner.** The list says **New model**. The page of the part shows it with **Keep** and **Delete**. Only Keep moves it to `shape`, and the server refuses each other way.
+   - `engine/own-shape.js` draws it flat and `engine/models/own-shape.js` in 3D. Both know shapes and no part. If the pins of the record change later, the picture shows no names, so a name never stands at a wrong pin.
+   - **Weak point:** an agent without a browser cannot see its own model. The guide tells it to say so.
 4. **The owner’s parts move out of the code** into their own records: models, pins, voltages and checks. Not started. Compare each project before and after. The texts “From your photos” at a model go in this step, and so do the four resistors `r0`, `r1`, `r4-7` and `r820`, which have an entry in `shapes.js` because the owner has them with one or four stripes.
 5. **A test starts an empty Pinbin** and fails if one of the owner’s parts is in it. Not started.
 
-The owner gives clear photos of their real boards when the MCP can take models. Three smaller changes of the same day have the owner’s yes too. They are not live:
+The owner gives clear photos of their real boards when the MCP can take models. Three smaller changes of the same day have the owner’s yes too, and are live with step 2:
 
 - **Every resistor has a picture.** `lookOfOhm` makes it from `fit.ohm`. A size with more than three digits gets no picture, because stripes cannot say it.
 - **Chips** have wide legs near the body, as in TI drawing 4040049.
@@ -166,6 +171,8 @@ Built on 23 December 2026, after the owner saw a picture of both and said yes. T
 #### How a model is made
 
 The owner's rule: a model is made once and kept, so it must be good. **First effort goes to what a person touches, connects, reads or watches. Everything else that is visible is still there, accurate and well made.**
+
+**Since 26 December 2026, a new model is data.** Send it as `newshape` through the MCP, and follow the guide “model”. Never add one to the code. The rules below stay true for the work itself. Only steps 6 and 7 are for the models that are still in the code.
 
 1. **Judge the photos first, before any work.** Front and back from straight above, one long side, and the side with the plug or pins. Each name at a pin and the text on the chips can be read. Something gives the size. If one of these is missing, ask for that photo again at once and say what is wrong with it. The guide “part” tells every agent the same.
 2. **Take the outside size from the maker's drawing** and every place from the photo. Write the scale of the photo next to the numbers.

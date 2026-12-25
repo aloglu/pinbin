@@ -66,8 +66,10 @@ function detailsBody(p, pr, name) {
     return `${up}<div class="in"><h2>${r.title}</h2><div class="tx">${r.text}</div><p class="acts">${r.does}</p></div>${body()}`;
   }
   const l = cares(p);
-  return `${up}<div class="in"><p class="say">${txt(p.what) || 'Pinbin knows nothing about this part yet.'}</p>${l.map(c => `<div class="care">${c[3] == 'Check first' ? `<b>${c[0]}.</b> ` : ''}${txt(c[1])}${c[3] == 'Not checked' ? ' <b>Not checked.</b>' : ''}</div>`).join('')}</div>${groupsOf(p)}${strip}${body(tab)}`;
+  return `${up}<div class="in"><p class="say">${txt(p.what) || 'Pinbin knows nothing about this part yet.'}</p>${l.map(c => `<div class="care">${c[3] == 'Check first' ? `<b>${c[0]}.</b> ` : ''}${txt(c[1])}${c[3] == 'Not checked' ? ' <b>Not checked.</b>' : ''}</div>`).join('')}${p.waits ? newModel(p) : ''}</div>${groupsOf(p)}${strip}${body(tab)}`;
 }
+// The model that an agent sent stands in the picture, and waits here for a yes
+const newModel = p => `<div class="tx"><p><b>New 3D model.</b> ${esc(p.m3d[1])}</p><p>It is only a draft. Nothing is saved yet.</p></div><p class="acts">${button('dropModel', 'Delete', 0, 1)}${button('keepModel', 'Keep', 1)}</p>`;
 // Where the facts come from: each source with what it is and its website
 const srcList = p => `<ul class="srcs">${p.src.map(s => { const words = `<b>${esc(s.name)}</b>${s.say ? `<span>${esc(s.say)}</span>` : ''}${s.url ? `<small>${esc(siteOf(s.url))}</small>` : ''}`; return `<li>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${words}${I.out}</a>` : `<div>${words}</div>`}</li>`; }).join('')}</ul>`;
 // On a phone, the name of the open page stands in place of the lists, with the arrow back before it

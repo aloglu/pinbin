@@ -1,0 +1,45 @@
+// A new 3D model from an agent: it waits on the page of the part, and the person keeps or deletes it.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { saveCoverage } from './cdp.mjs';
+import { open, quiet, server } from './open.mjs';
+
+const EVERY = JSON.parse(readFileSync(new URL('../models/every-shape.json', import.meta.url), 'utf8'));
+export const NEW_MODEL = { do: 'create', kind: 'part', id: 'thing', data: EVERY };
+const SIZE = { desktop: 'desktop', phone: 'mobile-portrait' };
+
+export const newModel = size => async t => {
+  const url = await server(t), p = await open(url, SIZE[size], true); t.after(async () => { await saveCoverage(p); await p.close(); });
+  const saved = async f => { for (let i = 0; i < 200; i++) { const r = (await p.now())('thing'); if (r && f(r)) return r; await new Promise(r => setTimeout(r, 50)); } assert.fail('it is not saved'); };
+  const inList = async () => { await p.go('parts'); await p.find('every shape'); await p.is(`[...document.querySelectorAll('#ls a')].some(a => /Every shape/.test(a.innerText))`, 'its row'); return (await p.all('#ls a')).find(x => /Every shape/.test(x)); };
+  await p.other(NEW_MODEL, { do: 'add', id: 'thing', more: 2 });
+
+  await t.test('the list says that a new model waits', async () => { assert.match(await inList(), /New model/); });
+
+  await t.test('the page of the part shows it, with its names at the pins', async () => {
+    await p.go('/parts/every-shape'); await p.is('is3() && M3.cur?.ready', 'the 3D model');
+    assert.match(await p.text('#rows .in'), /New 3D model\. Every kind of thing, for a test\./);
+    assert.deepEqual(await p.evaluate(`const s = M3.cur.box.getSize(M3.V(0, 0, 0)); return [Math.round(s.x), Math.round(s.z), M3.pins().map(v => [v.x, v.y, v.z])]`), [61, 40, [[6.27, 8.5, 36], [8.81, 8.5, 36]]]); // As large as its numbers say
+    assert.equal(await p.evaluate(`return document.querySelector('#turn').checkVisibility()`), true); // It has a back
+    await p.tap('#mode button', 'Flat'); await p.is(`document.querySelector('#flat svg')`); assert.equal(await p.evaluate(`return document.querySelectorAll('#flat .pin').length`), 2); assert.match(await p.text('#flat'), /Every shape <&>/);
+    await p.tap('#sides button', 'Bottom'); await p.is('is3()', 'the side from below'); await p.tap('#mode button', '3D');
+  });
+
+  await t.test('Delete asks first, and the part stays', async () => {
+    await p.tap('#rows .acts button', 'Delete'); await p.is(`document.querySelector('#ask').open`); await p.tap('#ask .b', 'Cancel'); assert.ok((await p.now())('thing').newshape);
+    await p.tap('#rows .acts button', 'Delete'); await p.tap('#ask .b', 'Delete'); await saved(r => !r.newshape); await p.is(`!document.querySelector('#rows [data-does=keepModel]') && !isFlat() && !is3()`, 'the page without the model');
+    assert.equal((await p.now())('thing').owned, 2);
+    await p.tap('#toast button', 'Undo'); await saved(r => r.newshape); await p.is(`document.querySelector('#rows [data-does=keepModel]') && is3()`, 'the model again');
+  });
+
+  await t.test('Keep makes it the picture of the part, also in the list', async () => {
+    await p.tap('#rows .acts button', 'Keep'); await p.toast(/Every shape has its new 3D model/); const r = await saved(r => r.shape); assert.ok(!r.newshape); assert.deepEqual(r.shape, EVERY.newshape);
+    await p.is(`!document.querySelector('#rows [data-does=keepModel]') && is3()`, 'the model that stays');
+    await p.evaluate(`document.querySelector('#toast').hidden = true; return 1`); await p.tap('#rows .tabs button', 'Sources'); assert.match(await p.text('#rows [data-k=m3d]'), /3D model\s+A test/);
+    const row = await inList(); assert.match(row, /2 owned/); assert.doesNotMatch(row, /New model/);
+    assert.equal(await p.evaluate(`return !![...document.querySelectorAll('#ls a')].find(a => /Every shape/.test(a.innerText)).querySelector('svg.art')`), true);
+  });
+
+  await t.test('the part goes away while its page is open on another device', async () => { await p.go('/parts/every-shape'); const { rev } = (await p.now())('thing'); await p.other({ do: 'remove', id: 'thing', rev }); await p.evaluate('news(); return 1'); await p.is(`!document.querySelector('h1') || document.querySelector('h1').innerText != 'Every shape'`); });
+  quiet(p);
+};

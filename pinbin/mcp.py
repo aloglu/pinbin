@@ -18,7 +18,7 @@ from .store import Conflict, Missing, box_path, boxes, drawers, place_say
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 GUIDE = Path(__file__).parent / "guide"
-TOPICS = ("start", "words", "part", "project", "safety")
+TOPICS = ("start", "words", "part", "model", "project", "safety")
 
 INSTRUCTIONS = """Pinbin is the workshop of one person who is new to electronics: the parts that they own, a list of what to buy (the page calls it To Buy), and the projects that they build. The person decides. You keep the records and design the projects.
 1. Before your first change, read guide("start") and guide("safety"). Before you write a part or a project, also read guide("words") and the guide for it.
@@ -33,25 +33,26 @@ HARD = re.compile(r"return path|conduct|\bcurrent\b|(?<!short )\bcircuit|\bcontr
                   r"|\blogic|\bamplitude|\bpotential\b|\bresist(?:s|ance)\b|\bdissipat|\bcontinuity", re.I)
 # The same lists as in Settings: see static/js/missing.js
 MISSING = {"not-checked": lambda p: p.get("unsure"), "no-photo": lambda p: not p.get("photo"), "no-place": lambda p: not p.get("place")}
-NOT_WORDS = ("code", "url", "model", "photo", "look", "link", "ref", "legs", "id", "part", "price", "place", "order", "name", "role", "value")
+NOT_WORDS = ("shape", "newshape", "code", "url", "model", "photo", "look", "link", "ref", "legs", "id", "part", "price", "place", "order", "name", "role", "value")
 
 _ID = {"type": "string", "description": "The id of a record, for example ledr or buy-3"}
 TOOLS = [
     {"name": "guide", "title": "Read a guide", "description": "How to work with Pinbin. start: the records and how to change them. safety: rules for anything that the person builds. "
-     "words: how to write for this person. part: a part record, and how to describe a new part so that a project can use it. project: a project record, with a complete example.",
+     "words: how to write for this person. part: a part record, and how to describe a new part so that a project can use it. model: how to make the 3D model of a part, and send it. project: a project record, with a complete example.",
      "inputSchema": {"type": "object", "properties": {"topic": {"type": "string", "enum": list(TOPICS)}}, "required": ["topic"], "additionalProperties": False}},
     {"name": "look", "title": "Look around", "description": "A short list of what is in the workshop: parts with their counts, the To Buy list, the projects with their state, and Storage: the organizers with their drawers, and the other places, such as a box. "
      "Give words to find something, or a kind. Without both, you get everything. organizer means Storage. missing lists the parts that the person owns and whose record has a gap.",
      "inputSchema": {"type": "object", "properties": {"find": {"type": "string", "description": "Words, for example: red led"}, "kind": {"type": "string", "enum": ["part", "buy", "project", "draft", "organizer"]},
          "missing": {"type": "string", "enum": list(MISSING), "description": "not-checked: nobody checked its details"}}, "additionalProperties": False}},
     {"name": "read", "title": "Read records", "description": "Complete records by id, 1 to 10. For a project you also get what the person sees: checks, wires, pins, every step and which ones are done. For an organizer you also get what is in each drawer. To see what is in a box, use look with its name.",
-     "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": _ID, "minItems": 1, "maxItems": 10}}, "required": ["ids"], "additionalProperties": False}},
+     "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": _ID, "minItems": 1, "maxItems": 10},
+         "shapes": {"type": "boolean", "description": "Also every number of the 3D models that came with the parts. They are long, so ask for them only to change a model"}}, "required": ["ids"], "additionalProperties": False}},
     {"name": "change", "title": "Change the workshop", "description": "One change with one or more actions. All of them are saved, or none. Every change stays in the history and can be undone. "
      "With draft: true, one project and what it needs wait in Pinbin. The person sees it with pictures and steps, and presses Keep or Delete, or tells you what to change. Send the complete change again to replace the draft. "
      "With try: true, nothing is saved, and only you see what would happen. Both give you the steps and checks. Planning a new layout can take a minute. "
      "If you get no answer, send exactly the same again with the same ref: it is never saved twice.\n"
      'Actions: {"do":"create","kind":"part|buy|project|build|organizer","id":"small-letters","data":{…}} · {"do":"edit","id":…,"rev":the rev you read,"set":{only the fields that change; an empty text or list clears a field}} · '
-     '{"do":"count","id":part,"was":the count in Pinbin,"now":what the person counted} · {"do":"add","id":part,"more":number, also below 0} · {"do":"remove","id":…,"rev":…} · {"do":"restore","id":…} · {"do":"undo","change":number} · {"do":"keep","id":draft,"rev":…}, alone, and only when the person said so. To delete a draft, use remove.',
+     '{"do":"count","id":part,"was":the count in Pinbin,"now":what the person counted} · {"do":"add","id":part,"more":number, also below 0} · {"do":"remove","id":…,"rev":…} · {"do":"restore","id":…} · {"do":"undo","change":number} · {"do":"keep","id":a draft, or a part with a new 3D model,"rev":…}, alone, and only when the person said so. To delete a draft, use remove.',
      "inputSchema": {"type": "object", "properties": {
          "ref": {"type": "string", "description": "A new unique name for this change, 8 to 80 letters, numbers or . _ : - Use the same one only to send the same change again."},
          "message": {"type": "string", "description": "What you did and why, in one plain sentence for the person. At most 200 characters."},
@@ -149,7 +150,7 @@ class Agent:
                 out += ["", titles[k], *(found or ["Nothing"])]
         return "\n".join(out) if len(out) > 1 else f"Nothing in the workshop has these words: {find}"
 
-    def read(self, ids, site=""):
+    def read(self, ids, shapes=False, site=""):
         now = self.store.all()
         have = {r["id"]: (k, r) for k in ("part", "buy", "project", "draft", "build", "organizer") for r in now[k]}
         organizers = {o["id"]: o for o in now["organizer"]}
@@ -160,6 +161,7 @@ class Agent:
             kind, r = have[id]
             r = {**r, "place": place_say(r["place"], organizers)} if r.get("place") else r
             r = {**r, "suggest": {**r["suggest"], "place": place_say(_suggested(r), organizers)}} if kind == "part" and "suggest" in r else r
+            r = r if shapes else {**r, **{k: f"A 3D model with {_many(len(r[k]['items']), 'thing', 'things')}. To read it, use shapes: true" for k in ("shape", "newshape") if k in r}}
             body = f"{kind} {id}\n" + _json({k: v for k, v in r.items() if k not in ("plan", "show", "parts", "path")})
             if "path" in r:
                 body += f"\nIts page: {site}/{PLACES[kind]}/{r['path']}"
@@ -190,7 +192,7 @@ class Agent:
                     f"They press Keep or Delete there, or they tell you what to change.\n\n{self._tell(now, id)}{tail}")
         if dry:
             after, did, told = self.work.dry(actor, message, actions)
-            out = ["Nothing is saved. This is what would happen.", *(_did(e) for e in did[:60]), *_homeless(after, did), *self._large(after, did)]
+            out = ["Nothing is saved. This is what would happen.", *(_did(e) for e in did[:60]), *_homeless(after, did), *self._large(after, did), *_nameless(after, did)]
             for id, t in told.items():
                 out += ["", f"Layout: {'a new one' if t['layout'] == 'new' else 'it stays as it is'}.", self._tell(after, id)]
             return "\n".join(out) + tail
@@ -200,10 +202,12 @@ class Agent:
             return f"This was saved before, as change {done['change']}. Nothing was saved twice."
         out = [f"Saved as change {done['change']}. The person sees it now."]
         now, did = self.store.all(), self.store.history(limit=1, before=done["change"] + 1)[0]["did"]
-        out += [*_homeless(now, did), *self._large(now, did)]
+        out += [*_homeless(now, did), *self._large(now, did), *_nameless(now, did)]
         soon, new = _used(now, _suggested), {e["id"] for e in did if e["do"] == "create" or "suggest" in e.get("set", {})}
         out += [f"The suggestions wait in Pinbin, and nothing moves until the person presses Keep. Give them this link: {site}/{PLACES['organizer']}/{o['path']}"
                 for o in now["organizer"] if any(p["id"] in new for l in soon.get(o["id"], {}).values() for p in l)]
+        new = {e["id"] for e in did if e["do"] == "create" or e.get("set", {}).get("newshape", [None, None])[1]}
+        out += [f"The new 3D model of {p['name']} waits. The person sees it on this page, and presses Keep or Delete: {site}/{PLACES['part']}/{p['path']}" for p in now["part"] if "newshape" in p and p["id"] in new]
         for id, t in done["projects"].items():
             out.append(f"{id}: {t['steps']} steps. {'Pinbin made a new layout' if t['layout'] == 'new' else 'The layout stays'}. "
                        + (f"Tell the person what to check first: {'; '.join(t['check'])}." if t["check"] else "No check is open."))
@@ -217,7 +221,7 @@ class Agent:
             if m:
                 moved.append((parts[id], drawers(organizers[m[1]])[int(m[2])]))
         moved = [(p, q) for p, q in moved if {"w", "h", "d"} <= set(q)]
-        sizes = self.work.engine.ask({"do": "sizes", "all": [[p.get("look") or p["id"], {k: q[k] for k in "whd"}] for p, q in moved]}) if moved else []
+        sizes = self.work.engine.ask({"do": "sizes", "all": [[p["shape"]["size"] if "shape" in p else p.get("look") or p["id"], {k: q[k] for k in "whd"}] for p, q in moved]}) if moved else []
         return [f"Too large, so tell the person: {p['name']} is {size[0]} × {size[1]} mm, and {q['name']} is {_inside(q)}." for (p, q), size in zip(moved, sizes) if size]
 
     def history(self, id=None, limit=20, before=None):
@@ -271,6 +275,13 @@ def _homeless(now, did):
     names = {p["id"]: p["name"] for p in now["part"]}
     lost = [f"{names[e['id']]} ({e['id']})" for e in did if e["do"] == "edit" and e["kind"] == "part" and e["id"] in names and e["set"].get("place", ["", "@"])[1] is None and e["set"]["place"][0].startswith("@")]
     return [f"No place now, so tell the person: {', '.join(lost)}."] if lost and any(e["kind"] == "organizer" for e in did) else []
+
+
+def _nameless(now, did):
+    """The names stand at the pins of a 3D model only while both have the same pins."""
+    pins = {e["id"] for e in did if e["kind"] == "part" and "pins" in e.get("set", {})}
+    return [f"The picture of {p['name']} has no names at its pins now, because its pins changed. Send a new 3D model with the same pins." for p in now["part"]
+            if p["id"] in pins and "shape" in p and [q["name"] for q in p["shape"].get("pins", [])] != [q["name"] for q in p.get("pins", [])]]
 
 
 def _many(n, one, more):

@@ -12,7 +12,7 @@
 Only `name` and `type` are needed. If a part with this name exists, read “Another one of the same” in the guide “start” first. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Before you write a `place`, look which places exist, and use the same words. Read “Storage” in the guide “start”. A `note` can have simple Markdown: `**bold**`, `*italic*`, `# heading`, `- list` and `[name](https://…)`. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
 
 ## Its picture
-Pinbin makes the 3D model and the flat drawing itself, once for each kind of part, and keeps them. You cannot send a model, and Pinbin cannot store a photo that you send. Ask the person to keep the good photos for the model. A good model needs good photos of the person's own part, and the maker's drawing for the size.
+You make the 3D model of a part and send it as data. Read the guide “model” first. Pinbin draws it, and the person keeps or deletes it. Pinbin already draws resistors and other common small parts, so look at the part in Pinbin before you make a model. A good model needs good photos of the person's own part, and the maker's drawing for the size. Pinbin cannot store a photo that you send.
 
 If the person shows you photos of a part, look at them first, before any other work. All of this must be true:
 1. The front and the back are seen straight from above. One long side and the side with the plug or the pins are seen from the height of the table.

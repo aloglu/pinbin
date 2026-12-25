@@ -61,7 +61,7 @@ export function showPart(p, fresh) {
   $('#flat').hidden = mode == 'photo' || !mode;
   $('#sides').hidden = !d2 || ST.models == 'none';
   if (d2) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" data-bold="${cap0(s)}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');
-  $('#undrawn').hidden = !(d2 && p.undrawn == VIEW.face);
+  $('#undrawn').hidden = !(d2 && [p.undrawn].flat().includes(VIEW.face));
   $('#turn').hidden = mode != '3d' || !p.two || !M3;
   view.classList.toggle('ph', mode == 'photo'); view.classList.toggle('fr', p == FINDER);
 

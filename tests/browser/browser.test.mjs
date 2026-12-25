@@ -6,6 +6,7 @@ import * as ways from './ways.mjs';
 import { hands } from './hands.mjs';
 import { organizers } from './organizers.mjs';
 import { history } from './history.mjs';
+import { newModel } from './own-model.mjs';
 import { sharing } from './share.mjs';
 import { signingIn } from './keys.mjs';
 
@@ -22,6 +23,7 @@ const TESTS = [
   ['the model stays light', pages.light, BOTH],
   ['parts that come in families', pages.family, BOTH],
   ['parts that are copied from photos', pages.exact, BOTH],
+  ['a new model from the agent', newModel, BOTH],
   ['find a resistor and the holes of a breadboard', pages.tools, BOTH],
   ['Settings and the usual ways', pages.benchPages, BOTH],
   ['organizers with drawers', organizers, BOTH],
