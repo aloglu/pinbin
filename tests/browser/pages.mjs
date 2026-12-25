@@ -670,7 +670,8 @@ export const light = size => async t => {
 
   await t.test('a tap, another color and the flat sides still work', async () => {
     const wire = await p.evaluate(`pick('wire', 3); M3.render(); return PLAN.timer.wires()[3].id`), it = `M3.cur.it.find(o => o.userData.id == ${J(wire)})`;
-    const seen = await p.evaluate(`const v = document.querySelector('#view'), l = new Set(), g = v.clientWidth < 500 ? 5 : 9; for (let x = 5; x < v.clientWidth - 70; x += g) for (let y = 5; y < v.clientHeight; y += g) l.add(M3.at(x, y)?.id); return [...l]`); assert.ok(seen.includes(wire), seen.join());
+    const seen = await p.evaluate(`const v = document.querySelector('#view'), l = new Set(), g = v.clientWidth < 500 ? 5 : 9, far = 6 * g; // First points far from each other, then those between them. It ends at the wire, because each point takes long
+      for (let a = 5; a < 5 + far; a += g) for (let b = 5; b < 5 + far; b += g) for (let x = a; x < v.clientWidth - 70; x += far) for (let y = b; y < v.clientHeight; y += far) { l.add(M3.at(x, y)?.id); if (l.has(${J(wire)})) return [...l]; } return [...l]`); assert.ok(seen.includes(wire), seen.join());
     await p.evaluate(`document.querySelector('[data-pal]').click(); document.querySelector('[data-c=Purple]').click(); return 1`); await wait(300);
     assert.equal(await p.evaluate(`let n = 0; ${it}.traverseVisible(a => { if (a.material == ${it}.userData.paint(COLORS.Purple)) n++; }); return n`), 1); assert.equal(await p.evaluate(`return PLAN.timer.wires()[3].c == COLORS.Purple`), true);
     await p.evaluate(`setMode('flat'); setSide('front'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) > 250); assert.equal(await p.evaluate(`return M3.cur.it.every(o => o.userData.packs.every(a => !a.visible))`), true);

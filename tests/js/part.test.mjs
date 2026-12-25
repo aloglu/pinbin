@@ -13,8 +13,9 @@ test('without a part, all tests run in their order', () => {
   for (const none of [undefined, '']) assert.deepEqual(inPart(NAMES, none), NAMES);
 });
 
-test('a part starts with its longest test, and gets a short one when it has the least work', () => {
-  assert.deepEqual(inPart(NAMES, '1/3'), ['organizers with drawers, desktop', 'drafts, phone']);
+test('a long test is alone while other parts have less work', () => {
+  assert.deepEqual(inPart(NAMES, '1/5'), ['organizers with drawers, desktop']);
+  for (const i of [2, 3, 4, 5]) assert.ok(inPart(NAMES, `${i}/5`).length, `part ${i}`);
 });
 
 test('a part that does not exist stops the run', () => {

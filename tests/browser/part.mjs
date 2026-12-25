@@ -2,9 +2,9 @@
 
 // Seconds that each test took on a computer of GitHub on 26 December 2026. They only make the parts equally long: a wrong or missing number costs time, never a test
 const SECONDS = {
-  // These paint the 3D picture without a graphics chip, and use all of the computer. So they count for more than their time (211, 133, 116)
-  'the model stays light, desktop': 290, 'the model stays light, phone': 200, 'the picture follows the hand, desktop': 180,
-  'organizers with drawers, desktop': 133, 'organizers with drawers, phone': 74, 'Settings and the usual ways, desktop': 97, 'Settings and the usual ways': 54,
+  // These paint the 3D picture without a graphics chip, and use all of the computer. So they count for more than their time
+  'the picture follows the hand, desktop': 180, 'the model stays light': 90,
+  'organizers with drawers, desktop': 200, 'organizers with drawers, phone': 74, 'Settings and the usual ways, desktop': 97, 'Settings and the usual ways': 54,
   'addresses, and loading the page, desktop': 87, 'addresses, and loading the page': 46, 'a link for somebody else, phone': 80, 'a link for somebody else': 60,
   'parts and the list': 88, 'rows that open': 65, 'ways through Pinbin': 53, 'parts that are copied from photos, desktop': 61, 'parts that are copied from photos': 15,
   'audit of parts': 42, 'the sign-in with a passkey': 40, 'any way': 39, 'project pages': 38, 'the picture follows the hand': 35, 'the history of everything': 33,
