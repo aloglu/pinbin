@@ -576,6 +576,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-24 | With one picture only, the size buttons started 16 px further right than the names 3D, Flat and Photo | They start at the same line | The first try kept an empty place for each missing picture. The owner: this is not good design. They were right | `#mode[hidden] + #zoom` in `app.css` |
 | 2026-12-24 | A part could have a word such as “Some” instead of a count | A count is a number. Eight old records with a word show **Not counted** and an empty field, until the person counts | The owner: “Some” makes no sense, and nobody could bring it back | `count` in `kinds.py`. Remove the field when no record has it |
 | 2026-12-24 | A passkey got its name from the device | The person can name it at the start and rename it in Settings | The owner asked for it | `rename` in `keys.py` |
+| 2026-12-26 | One computer at GitHub runs all tests, in 23 minutes | Ten computers share the browser tests and one runs the others, in 4 minutes. The owner said yes | Each release cost the owner too much time, and their server is too weak for all tests. This is free for a public project, with 20 jobs at the same time ([limits](https://docs.github.com/en/actions/reference/limits)) | One job that runs `tests/run_all.sh`, as in `e83bc4b` |
 
 ## Design principles for every Pinbin screen
 
