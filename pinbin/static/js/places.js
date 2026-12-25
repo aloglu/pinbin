@@ -13,8 +13,8 @@ export const placeLike = (name, but) => places().find(t => t != but && t.toLower
 export const placeFor = (p, name) => placeLike(name, p.place && inPlace(p.place).length == 1 ? p.place : undefined);
 
 export function placesBody() {
-  const l = places(), none = inPlace('').length;
-  return `<li class="set"><h2>Places</h2><p>Where your parts are, such as a drawer or a box.${none ? ` ${parts(none)} ${none == 1 ? 'has' : 'have'} no place yet.` : ''}</p>${l.map(t => `<button class="r" data-place="${esc(t)}"><span class="n">${esc(t)}</span><span class="v">${parts(inPlace(t).length)}</span></button>`).join('')}<button class="r act" data-place=""><span class="n">New place</span></button></li>`;
+  const l = places();
+  return `<li class="set"><h2>Places</h2><p>Where your parts are, such as a drawer or a box.</p>${l.map(t => `<button class="r" data-place="${esc(t)}"><span class="n">${esc(t)}</span><span class="v">${parts(inPlace(t).length)}</span></button>`).join('')}<button class="r act" data-place=""><span class="n">New place</span></button></li>`;
 }
 
 // What changes: the parts that the person ticked or cleared, and with a new name every other part of this place too. A part that another device moved in the meantime stays where it is

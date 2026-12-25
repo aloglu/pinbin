@@ -31,6 +31,8 @@ INSTRUCTIONS = """Pinbin is the workshop of one person who is new to electronics
 
 HARD = re.compile(r"return path|conduct|\bcurrent\b|(?<!short )\bcircuit|\bcontroller|\boutput|\binput|\bpolarity|\bserial (?!adapter)|\bpulse"
                   r"|\blogic|\bamplitude|\bpotential\b|\bresist(?:s|ance)\b|\bdissipat|\bcontinuity", re.I)
+# The same lists as in Settings: see static/js/missing.js
+MISSING = {"not-checked": lambda p: p.get("unsure"), "no-photo": lambda p: not p.get("photo"), "no-place": lambda p: not p.get("place")}
 NOT_WORDS = ("code", "url", "model", "photo", "look", "link", "ref", "legs", "id", "part", "price", "place", "order", "name", "role", "value")
 
 _ID = {"type": "string", "description": "The id of a record, for example ledr or buy-3"}
@@ -39,8 +41,9 @@ TOOLS = [
      "words: how to write for this person. part: a part record, and how to describe a new part so that a project can use it. project: a project record, with a complete example.",
      "inputSchema": {"type": "object", "properties": {"topic": {"type": "string", "enum": list(TOPICS)}}, "required": ["topic"], "additionalProperties": False}},
     {"name": "look", "title": "Look around", "description": "A short list of what is in the workshop: parts with their counts, the To Buy list, and the projects with their state. "
-     "Give words to find something, or a kind. Without both, you get everything.",
-     "inputSchema": {"type": "object", "properties": {"find": {"type": "string", "description": "Words, for example: red led"}, "kind": {"type": "string", "enum": ["part", "buy", "project", "draft"]}}, "additionalProperties": False}},
+     "Give words to find something, or a kind. Without both, you get everything. missing lists the parts that the person owns and whose record has a gap.",
+     "inputSchema": {"type": "object", "properties": {"find": {"type": "string", "description": "Words, for example: red led"}, "kind": {"type": "string", "enum": ["part", "buy", "project", "draft"]},
+         "missing": {"type": "string", "enum": list(MISSING), "description": "not-checked: nobody checked its details"}}, "additionalProperties": False}},
     {"name": "read", "title": "Read records", "description": "Complete records by id, 1 to 10. For a project you also get what the person sees: checks, wires, pins, every step and which ones are done.",
      "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": _ID, "minItems": 1, "maxItems": 10}}, "required": ["ids"], "additionalProperties": False}},
     {"name": "change", "title": "Change the workshop", "description": "One change with one or more actions. All of them are saved, or none. Every change stays in the history and can be undone. "
@@ -114,7 +117,8 @@ class Agent:
         return (GUIDE / f"{topic}.md").read_text("utf-8").replace("{TYPES}", ", ".join(TYPES)).replace("{STATES}", ", ".join(STATES)).replace(
             "{EXAMPLE}", _example() if topic == "project" else "")
 
-    def look(self, find="", kind=None):
+    def look(self, find="", kind=None, missing=None):
+        kind = "part" if missing else kind
         now, words = self.store.all(), [re.compile(rf"(?<!\w){re.escape(w)}", re.I) for w in find.split()]  # From the start of a word: red is not in ordered
         names = {p["id"]: p["name"] for p in now["part"]}
         many = Counter(p["name"].casefold() for p in now["part"])  # The same name twice: the model tells them apart
@@ -122,7 +126,7 @@ class Agent:
         rows = {
             "part": [(f"{p['id']} | {p['name']}{', ' + p['model'] if many[p['name'].casefold()] > 1 and p.get('model') else ''} | {p['type']} | {'Not counted' if p.get('count') else p['owned']}" + (f" | {p['place']}" if p.get("place") else "")
                       + (" | details not checked" if p.get("unsure") else "") + (f" | on the To Buy list: {coming[p['id']]}" if p["id"] in coming else ""),
-                      f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"]],
+                      f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"] if not missing or (p["owned"] or p.get("count")) and MISSING[missing](p)],
             "buy": [(f"{b['id']} | {names.get(b['part'], b['part'])} ({b['part']}) | {b['want']} | {b['state']}" + (f" | {b['order']}" if b.get("order") else ""), "") for b in now["buy"]],
             "draft": [(f"{d['id']} | {d['show']['name']} | {d['project']} | {d['say']}", d["show"]["goal"]) for d in now["draft"]],
             "project": [(f"{p['id']} | {p['name']} | {_state(now, p['id'])}{', archived' if p.get('archived') else ''} | {p['goal']}", p.get("about", "")) for p in now["project"]],

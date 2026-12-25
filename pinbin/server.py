@@ -263,6 +263,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
     @app.get("/settings")
     @app.get("/find-a-resistor")
     @app.get("/find-a-resistor/{size}")
+    @app.get("/settings/{missing}")
     def a_list():
         return page()
 

@@ -82,6 +82,8 @@ export async function launchBrowser(more = []) {
     '--disable-dev-shm-usage',
     '--no-first-run',
     '--no-default-browser-check',
+    '--disable-extensions', // One that the computer adds to each new browser can open its own page in front, and a hidden page stops
+    '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', // A mouse, also on a computer where the hidden browser finds none. The phone profiles still get touch
     '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
     ...more,

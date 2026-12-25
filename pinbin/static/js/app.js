@@ -6,7 +6,7 @@ import { M3, boot3, stopModels } from './engine/models/index.js';
 import { FIND, findCount, findHash, findHue, findSize, ohmsOf, openFind } from './resistor.js';
 import { hooks } from './changes.js';
 import { forgetWants, saveWaiting } from './projects.js';
-import { entry, goBack, goTo, isList, itemOf, keepAt, key, keyOf, look0, onPage, pageOf, route, setQ, urlOf, went } from './router.js';
+import { entry, goBack, goTo, goUp, isList, itemOf, keepAt, key, keyOf, look0, onPage, pageOf, route, setQ, urlOf, went } from './router.js';
 import { planNow, stepNow } from './project-view.js';
 import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
@@ -38,6 +38,7 @@ document.addEventListener('click', e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return; // The browser opens another tab or window
     e.preventDefault(); saveCount();
     if (a.dataset.back !== undefined) return goBack();
+    if (a.dataset.up !== undefined) return goUp();
     const to = a.dataset.page;
     if (to == ST.list && !(small() && route())) return ST.q ? closeSearch() : null; // This list is open already. Another entry would make one press on Back do nothing
     if (onPage() && to == key(ST.cur)) { ST.shut = false; if (small()) { setQ(''); $('#find').blur(); } if (ST.entry.step !== undefined) { ST.home = true; goBack(); } else { if (ST.here != to) { ST.here = to; keepAt(); } paint('size'); } return; } // This page too. Beside a list, only the address changes

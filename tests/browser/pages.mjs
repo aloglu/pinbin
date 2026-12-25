@@ -305,7 +305,7 @@ export const use = size => async t => {
 // Every screen, checked for things such as small letters, weak colours, controls that are covered and text that is cut off
 const SEARCH = w => `openSearch(); const f = document.querySelector('#find'); f.value = '${w}'; f.dispatchEvent(new Event('input'))`, TAB = t => `document.querySelector('[data-tab=${t}]').click()`;
 const SCREENS = {
-  parts: [['list', ''], ['settings', 'settings'], ['a board', 'part-uno'], ['details away', 'part-uno', `const b = document.querySelector('#fold'); if (b.checkVisibility()) b.click()`], ['pin', 'part-uno', `pick('pin', 4)`], ['fact', 'part-uno', `pick('fact', 0)`], ['sources', 'part-uno', TAB('Sources')], ['similar', 'part-ledr', TAB('Similar')], ['history', 'part-uno', TAB('History')], ['flat', 'part-uno', `setMode('flat')`],
+  parts: [['list', ''], ['settings', 'settings'], ['no photo', 'no-photo'], ['all checked', 'not-checked'], ['a board', 'part-uno'], ['details away', 'part-uno', `const b = document.querySelector('#fold'); if (b.checkVisibility()) b.click()`], ['pin', 'part-uno', `pick('pin', 4)`], ['fact', 'part-uno', `pick('fact', 0)`], ['sources', 'part-uno', TAB('Sources')], ['similar', 'part-ledr', TAB('Similar')], ['history', 'part-uno', TAB('History')], ['flat', 'part-uno', `setMode('flat')`],
     ['four pins', 'part-finder'], ['long model', 'part-pins-15'], ['legs', 'part-ledr'], ['photo', 'part-charger'], ['no picture', 'part-box'], ['holes', 'part-bread', `document.querySelector('#rows [data-k=strip]').click()`], ['long line', 'part-bread', `pick('strip', 63)`], ['a note', 'part-uno', `pick('edit', 'note')`], ['a note to read', 'part-uno', `P.uno.note = '# Loose\\n**Red** and *black*, [shop](https://a.example)\\n- one\\n\\nhttps://a.example/' + 'long/'.repeat(20); pick('edit', 'note')`], ['a place', 'part-lcd', `pick('edit', 'place')`], ['a new place', 'part-lcd', `pick('edit', 'place'); write('place')`], ['places', 'settings', `openPlace('Drawer 2')`], ['no place yet', 'settings', `openPlace('')`], ['a count', 'part-uno', `pick('edit', 'owned')`], ['a resistor', 'find-resistor-220'], ['an unusual resistor', 'find-resistor-230'],
     ['to buy', 'to-buy'], ['a row to buy', 'buy-buy-4'], ['ordered', 'buy-buy-1'], ['remove', 'buy-buy-4', `DOES.remove()`], ['an order arrives', 'to-buy', `document.querySelector('[data-all]').click()`], ['search', '', `openSearch()`], ['found', 'part-uno', SEARCH('light')], ['nothing found', '', SEARCH('zebra')], ['message', 'part-uno', `toast('Note was changed on another device: “A long text that somebody wrote there”. Your text is not saved.', () => {}, 'Save mine')`]],
   projects: [['projects', 'projects'], ['archive', 'projects', `PROJECT.night.archived = true; ST.archive = true; ST.drawnRows = ''; paint()`], ['in the archive', 'project-night'], ['found in the archive', 'projects', SEARCH('night')], ['out of the archive', 'project-night', `delete PROJECT.night.archived; ST.archive = null; paint()`], ['draft', 'project-draft-1'], ['draft step', 'project-draft-1', `pick('step', 4)`], ['draft deletion', 'project-draft-1', `DOES.bin()`], ['project', 'project-night'], ['kadran', 'project-kadran'], ['variant', 'project-kadran', `document.querySelector('[data-v=v2]').click()`], ['turned', 'project-kadran', `document.querySelector('#turn').click()`],
@@ -842,6 +842,21 @@ export const benchPages = size => async t => {
       await p.evaluate(`localStorage.setItem('pinbin-settings', ${J(old)})`); await p.go(''); assert.equal(await p.evaluate(`return PREF.theme`), now);
     }
     await p.evaluate(`localStorage.removeItem('pinbin-settings')`);
+  });
+
+  await t.test('what is missing: each number opens its list, and a part leaves it', async () => {
+    const list = () => p.all('#ls a[data-page^="part-"]'), count = () => p.evaluate(`return +document.querySelector('.set [data-page="no-place"] .v').innerText`), gear = () => p.evaluate(`return document.querySelector('.gear').ariaCurrent ?? document.querySelector('.gear').getAttribute('aria-current')`);
+    await p.go(''); await p.tap('.gear'); const n = await count(), at = await p.evaluate(`return history.state.n`); assert.ok(n > 40); assert.equal(await p.evaluate(`return document.querySelectorAll('.set [data-page="not-checked"]').length`), 0); // Nobody owns the air sensor yet
+    await p.tap('.set [data-page="no-place"]'); await p.is(`location.pathname == '/settings/no-place'`); assert.match(await p.text('#ls .up'), new RegExp(`^No place\\s+${n}$`)); assert.equal(await gear(), 'true');
+    if (phone) await p.tap('#ls a[data-page="part-uno"]'); else { await p.tap('#ls a[data-page="part-uno"]'); await p.is(`ST.here == 'part-uno'`); assert.ok((await list()).some(x => /Arduino/.test(x))); }
+    await p.tap('#rows [data-k=edit][data-i=place]'); await p.evaluate(`const e = document.querySelector('#f-place'); e.value = 'Blue box'; e.dispatchEvent(new Event('change', { bubbles: true })); return 1`); await p.is(`P.uno.place == 'Blue box'`);
+    if (phone) { await p.tap('[data-back]'); await p.is(`ST.here == 'no-place'`); }
+    await p.is(`!document.querySelector('#ls a[data-page="part-uno"]')`); assert.match(await p.text('#ls .up'), new RegExp(`${n - 1}$`));
+    await p.tap('#ls .up'); await p.is(`ST.here == 'settings'`); assert.equal(await count(), n - 1); if (phone) assert.equal(await p.evaluate(`return history.state.n`), at, 'the arrow goes back');
+    await p.tap('.set [data-page="no-place"]'); await p.is(`ST.here == 'no-place'`); await p.tap('#ls .up'); await p.is(`ST.here == 'settings'`); if (phone) assert.equal(await p.evaluate(`return history.state.n`), at);
+    await p.go('/settings/no-photo'); await p.is(`/^No photo/.test(document.querySelector('#ls .up')?.innerText)`); // Typed, so there is no page before it
+    await p.tap('#ls .up'); await p.is(`location.pathname == '/settings' && !!document.querySelector('[role=radio]')`);
+    await p.other({ do: 'edit', id: 'uno', rev: (await p.now())('uno').rev, set: { place: '' } });
   });
 
   await t.test('a backup: download it, change something, and restore it', async () => {

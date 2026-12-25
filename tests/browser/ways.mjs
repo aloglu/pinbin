@@ -48,6 +48,13 @@ export const ways = size => async t => {
     for (let i = l.length - 2; i >= 0; i--) same(await back(), l[i], `back to list ${i}`);
   });
 
+  await t.test('a list of Settings, a part from it, and back', async () => {
+    await start('parts'); await press('#bar a[data-page="settings"]'); await p.evaluate(`document.querySelector('.set a[data-page="no-photo"]').scrollIntoView({ block: 'nearest' }); return 1`); const set = await seen(), list = await press('.set a[data-page="no-photo"]'); assert.deepEqual([list.hash, list.url], ['no-photo', '/settings/no-photo']);
+    const list1 = await far(300), row = await p.evaluate(`const b = document.querySelector('#ls').getBoundingClientRect(); return [...document.querySelectorAll('#ls a[data-page^=part-]')].find(e => { const r = e.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }).dataset.page`), part = await press(`#ls a[data-page="${row}"]`); assert.equal(part.hash, row); if (!phone) assert.equal(part.top, list1.top, 'the list stays');
+    if (phone) same(await arrow(), list1, 'the arrow'); else same(await back(), list1, 'Back'); same(await forward(), part, 'Forward'); same(await back(), list1, 'Back again');
+    const up = await press('#ls .up'); if (phone) { same(up, set, 'the arrow above the list'); assert.equal(up.at, set.at, 'it does not add a page'); } else assert.equal(up.hash, 'settings');
+  });
+
   await t.test('a project, its steps, and back', async () => {
     const list = await start('projects', 'project-night'), project = await press('#ls a[data-page="project-night"]'); assert.equal(project.page, 'Night light');
     let s = await press('#rows [data-start]'); assert.equal(s.step, 1); s = await press('#rows [aria-label="Next step"]'); s = await press('#rows [aria-label="Next step"]'); assert.equal(s.step, 3);

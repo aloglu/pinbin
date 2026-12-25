@@ -9,6 +9,7 @@ import { FINDER, findFor, ohmOf } from './resistor.js';
 import { inList, key, onPage, pageOf, setQ } from './router.js';
 import { buyRow, headRow, link, partRow } from './rows.js';
 import { settingsBody } from './settings.js';
+import { isMissing, missingRows } from './missing.js';
 import { sendListButton } from './share.js';
 import { findProjects, projectRows } from './project-details.js';
 
@@ -25,6 +26,7 @@ function rowsFor() {
     return rows;
   }
   if (ST.list == 'settings') return [];
+  if (isMissing(ST.list)) return missingRows(ST.list);
   if (ST.list == 'projects') return projectRows();
   const byPart = (a, b) => byName(P[a.part], P[b.part]);
   if (ST.list == 'to-buy') {
@@ -40,7 +42,7 @@ function rowsFor() {
 export function list(reset) {
   LS = rowsFor(); ST.drawnRows = ''; UP = LS[0]?.head ? 16 : 0;
   const n = LS.length, el = $('#ls ul');
-  $$('#bar [data-page]').forEach(a => a.setAttribute('aria-current', ST.list == a.dataset.page));
+  $$('#bar [data-page]').forEach(a => a.setAttribute('aria-current', (isMissing(ST.list) ? 'settings' : ST.list) == a.dataset.page));
   $('#hits').textContent = ST.q.trim() && `${n} ${n == 1 ? 'result' : 'results'}`;
   searching();
   el.style.height = n ? n * ROWH - UP + 'px' : 'auto';

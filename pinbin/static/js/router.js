@@ -7,6 +7,7 @@ import { $, small, stacked } from './dom.js';
 import { FINDER, openFind } from './resistor.js';
 import { line } from './changes.js';
 import { drafts, projects } from './projects.js';
+import { isMissing } from './missing.js';
 import { scroller } from './details.js';
 import { KEEP, LS, seek } from './list.js';
 import { saveCount } from './actions.js';
@@ -25,7 +26,7 @@ export const nameOf = h => { const [k, id] = pageOf(h) || []; return k == 'find'
 export function urlOf(h) {
   if (ST.guest) return location.pathname;
   const [k, id] = pageOf(h) || [];
-  if (!k) return '/' + (h || 'parts');
+  if (!k) return (isMissing(h) ? '/settings/' : '/') + (h || 'parts');
   if (k == 'find') return '/find-a-resistor' + h.replace(/^find-resistor-?/, '/').replace(/\/$/, '');
   const place = k == 'part' ? 'parts' : k == 'buy' ? 'to-buy' : DRAFTS[id] ? 'drafts' : 'projects';
   return `/${place}/${PLACES[place]()[id]?.path || id}`;
@@ -35,18 +36,19 @@ export function keyOf(path) { // The other way around. Nothing: there is no such
   const [, place, name] = /^\/([^/]*)\/?(.*)$/.exec(path) || [], all = PLACES[place]?.();
   if (!place) return 'parts';
   if (place == 'find-a-resistor') return 'find-resistor' + (name && '-' + name);
-  if (!name) return isList(place) ? place : '';
+  if (!name) return isList(place) && !isMissing(place) ? place : '';
+  if (place == 'settings') return isMissing(name) ? name : '';
   const id = Object.values(all || {}).find(r => r.path == name)?.id || name, h = `${{ parts: 'part', 'to-buy': 'buy' }[place] || 'project'}-${id}`;
   return all && itemOf(pageOf(h)) ? h : '';
 }
 
 // ---- Going somewhere, and back
 // HERE: the key of what the address shows. A place is what the browser’s Back leads to: a list, a page, or a page with “/step” when one step is open. Each entry of the browser’s history remembers
-// n: its number. way: the places before it. from, root: the page that opened it, and the first page of that row. page: what the details showed beside a list. step: the open step.
+// n: its number. up: the same number, if the person came from Settings to one of its lists. way: the places before it. from, root: the page that opened it, and the first page of that row. page: what the details showed beside a list. step: the open step.
 let PLACE = '';
 export const LIST_OF = { part: 'parts', find: 'parts', buy: 'to-buy', project: 'projects' };
 const LEFT = {}; // What each entry looked like when the person left it
-export const onPage = () => !!ST.cur && (!!route() || !small()), isList = x => !!LISTS[x] || x == 'settings';
+export const onPage = () => !!ST.cur && (!!route() || !small()), isList = x => Object.hasOwn(LISTS, x) || x == 'settings' || isMissing(x);
 const whereNow = () => onPage() ? key(ST.cur) + (ST.sel?.[0] == 'step' ? '/step' : '') : ST.list;
 const lsTop = () => $('#ls').clientHeight ? $('#ls').scrollTop : KEEP[ST.q ? 'found' : ST.list] || 0;
 export const look0 = () => ({ sel: ST.sel, top: scroller()?.scrollTop, list: ST.list, q: ST.q, ls: lsTop() });
@@ -69,7 +71,7 @@ export function moved() { // The address changed, or Back went to another entry 
     if (v.list && (solo || v.list != ST.list)) { ST.list = v.list; setQ(v.q); ST.listTop = v.ls; }
   } else { // A new place
     const from = r ? ST.opened && !isList(PLACE) ? PLACE : '' : solo ? '' : ST.entry.from;
-    ST.entry = { n: ST.entry.n + 1, way: [...ST.entry.way, PLACE].slice(-60), from, root: from && (ST.entry.root || from.split('/')[0]) };
+    ST.entry = { n: ST.entry.n + 1, way: [...ST.entry.way, PLACE].slice(-60), from, root: from && (ST.entry.root || from.split('/')[0]), ...isMissing(ST.here) && ST.list == 'settings' && { up: ST.entry.n + 1 } };
     delete LEFT[ST.entry.n];
     if (r) ST.returned = { sel: null, top: 0 }; else if (!solo && ST.sel?.[0] == 'step') ST.entry.step = ST.sel[1]; // Beside another list, the page stays as it is
     if (r && solo) setQ('');
@@ -95,6 +97,10 @@ export function goBack() {
   if (!t || Date.now() - ST.going < 600) return; // The browser needs a moment. A second press must not go farther
   if (i >= 0) { ST.going = Date.now(); return history.go(i - ST.entry.way.length); }
   if (ST.entry.step !== undefined) { ST.sel = ST.term = null; paint(); } else swap(t.split('/')[0]);
+}
+export function goUp() { // The arrow above a list of Settings. It never adds a page
+  if (ST.entry.up == ST.entry.n) { if (Date.now() - ST.going >= 600) { ST.going = Date.now(); history.back(); } return; }
+  ST.here = 'settings'; history.replaceState(entry(), '', urlOf(ST.here)); paint();
 }
 export const backLink = (inside = '') => { const t = backTo(), h = t.split('/')[0]; return t && `<a class="sq" data-back href="${urlOf(h)}" aria-label="Back to ${isList(h) ? 'the list' : esc(ST.entry.step !== undefined ? 'all steps' : nameOf(h))}">${I.l}${inside}</a>`; };
 export const inList = now => LS.findIndex(f => f.to == now);

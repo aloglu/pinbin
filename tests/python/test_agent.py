@@ -477,6 +477,19 @@ def test_a_draft_whose_layout_is_no_longer_right_cannot_be_kept(web, monkeypatch
     assert bad and "new draft" in text and now(web, "project", "night")["rev"] == 1
 
 
+def test_look_finds_what_is_missing(web):
+    def ids(what):
+        return [r.split(" | ")[0] for r in good(web, "look", missing=what).splitlines()[3:]]
+    assert ids("not-checked") == ["Nothing"]  # Nobody owns the air sensor yet
+    send = {"do": "count", "id": "aht", "was": 0, "now": 2}
+    assert not change(web, send)[1] and ids("not-checked") == ["aht"]
+    photo, place = ids("no-photo"), ids("no-place")
+    assert "uno" not in photo and "uno" in place and "lcd" in photo and "lcd" not in place
+    assert "ledy" in photo and "ledy" not in place  # Owned, but not counted
+    assert "pb" not in photo + place  # Not here yet
+    assert "TO BUY" not in good(web, "look", missing="no-photo") and "must be one of" in use(web, "look", missing="price")[0]
+
+
 def test_a_repeated_draft_gives_its_own_link_and_not_the_newest_one(web):
     def goal(project, ref):
         return change(web, {"do": "edit", "id": project, "rev": 1, "set": {"goal": "A test."}}, ref=ref, draft=True)

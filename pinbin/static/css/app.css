@@ -544,7 +544,7 @@ a.r .th {
 [data-archive][aria-expanded='true'] {
   background: var(--view);
 }
-[data-archive] > svg,
+:is([data-archive], .up) > svg,
 .s svg {
   flex: none;
   width: 20px;
@@ -1340,7 +1340,10 @@ a.t {
   height: auto;
   min-height: 52px;
 }
-.set [data-place]:not(.act) .n {
+.up .n {
+  font-weight: 600;
+}
+.set :is([data-place]:not(.act), .go) .n {
   color: var(--act);
 }
 .set h2 + p {
