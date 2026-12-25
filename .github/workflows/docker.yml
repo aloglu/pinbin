@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "test/**" # Tests a change before it goes to main
     tags:
       - "v*.*.*"
   # Run the tests on every pull request to main, before it is merged.
@@ -12,13 +13,24 @@ on:
       - main
   workflow_dispatch:
 
+# A newer push makes the tests of the older one useless
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  verify:
+  # Eleven computers share the tests: one for the code, ten for the browser. Chrome is on ubuntu-latest
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # Show every fault, not only the first
+      matrix:
+        part: [code, 1/10, 2/10, 3/10, 4/10, 5/10, 6/10, 7/10, 8/10, 9/10, 10/10]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -36,9 +48,49 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
-      # All tests: syntax, Python, Node, browser (Chrome is on ubuntu-latest) and coverage minimums.
-      - name: Run all tests
-        run: tests/run_all.sh
+      - name: Run this part
+        run: tests/run_all.sh --part ${{ matrix.part }} parts
+
+      - name: Keep the coverage of this part
+        uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ strategy.job-index }}
+          path: parts
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only when every part passed: the coverage of all parts together
+  verify:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Get the coverage of all parts
+        uses: actions/download-artifact@v8
+        with:
+          path: parts
+          pattern: part-*
+          merge-multiple: true
+
+      - name: Compare the coverage with the minimums
+        run: tests/run_all.sh --join parts
 
   build-and-push:
     needs: verify
