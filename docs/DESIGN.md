@@ -222,7 +222,7 @@ The owner's rule: a model is made once and kept, so it must be good. **First eff
 **Faults that only a picture shows, for the next 3D model:** a `lathe` profile must run from the outside inward, or its surface points the wrong way and is invisible. A print must lie clearly above the surface below it, and a rounded plate ends higher than its size says. Transparent boxes over each other look broken. Strong reflections make printed colors pale, so keep `envMapIntensity` near 0.35 to 0.5.
 
 <a id="curves-and-letters"></a>
-**Curves, letters, handles and windings** (27 December 2026). The owner sent nine models with faults. Four of the causes were in Pinbin, and not in the models. The owner looked at three new models with the changes below: “Yeah, looks great.”
+**Curves, letters, handles and windings** (27 December 2026). The owner sent nine models with faults. Four of the causes were in Pinbin, and not in the models. The owner looked at three new models with the changes below: “Yeah, looks great.” Live since the same day. New models were then sent as data, and they wait for **Keep**.
 
 - **Round things are round.** A circle has so many sides that nothing is more than 0.01 mm away from it (`sidesOf`). A line of points with small turns becomes a curve (`curved`). A turn of more than 37 degrees stays a corner. This also makes the models smoother that the owner kept before.
 - **Right letters.** A small letter was drawn as a capital, so **200m** on a meter became **200M**. Now small letters, accents and signs exist. Normal words use one of four fonts (`sans`, `narrow`, `serif`, `mono`) that come with Pinbin, so they look the same on each device. An agent can leave the width out. If words are far from their usual width, the agent gets a warning.
