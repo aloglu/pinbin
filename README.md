@@ -78,10 +78,11 @@ If you want a program to make copies by itself, let it copy the whole folder `da
 
 ## Change it
 
-`pinbin/` is the server, in Python with FastAPI and SQLite. `pinbin/static/` is the page, in plain JavaScript modules without a build step. `pinbin/node/` plans the layouts with the same code as the page. `tests/` has a folder for each language, and one for the browser.
+`pinbin/` is the server, in Python with FastAPI and SQLite. `pinbin/static/` is the page, in plain JavaScript modules without a build step. `pinbin/node/` plans the layouts and draws pictures of the 3D models for an agent, with the same code as the page. `tests/` has a folder for each language, and one for the browser.
 
 ```bash
 pip install -r requirements-dev.txt
+npm ci
 PINBIN_OPEN=1 PINBIN_DATA=data uvicorn pinbin.server:create_app --factory --port 8080
 tests/run_all.sh
 ```

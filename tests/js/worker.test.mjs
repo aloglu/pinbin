@@ -24,3 +24,8 @@ test('shapes and sizes', () => {
   assert.deepEqual(ask({ do: 'shapes', all: [] }), []); assert.ok(ask({ do: 'shapes', all: [['thing', {}, []]] }).length); const wide = all.part.find(p => p.id == 'uno');
   assert.deepEqual(ask({ do: 'sizes', all: [[wide, { w: 80, h: 60, d: 20 }], [wide, { w: 60, h: 40, d: 20 }]] }), [null, [75, 54]]); // Its drawing is 74.8 × 53.34 mm: tests/parts.json
 });
+test('picture: two pictures and what looks wrong, or null on a computer without the drawing package', () => {
+  const shape = { from: { title: 'Invented', text: 'For a test.' }, size: [10, 10], items: [{ is: 'box', size: [10, 10, 5], color: '#223344' }] }, r = ask({ do: 'picture', shape }); assert.equal(r.png.length, 2); assert.deepEqual(r.hints, []);
+  const without = 'data:text/javascript,' + encodeURIComponent(`import { register } from 'node:module'; register('data:text/javascript,' + encodeURIComponent("export const resolve = (s, c, next) => { if (s == '@napi-rs/canvas') throw new Error('not here'); return next(s, c); };"));`);
+  assert.equal(execFileSync(process.execPath, ['--no-warnings', '--import', without, WORKER], { input: JSON.stringify({ do: 'picture', shape }) }).toString(), 'null');
+});

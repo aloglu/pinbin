@@ -1,5 +1,6 @@
 """The agent's side: the protocol, the five tools, and what Pinbin refuses."""
 
+import base64
 import copy
 import json
 from pathlib import Path
@@ -715,6 +716,76 @@ def test_a_model_that_is_not_right_is_not_saved(web):
     text, bad = change(web, {"do": "edit", "id": "thing", "rev": 2, "set": {"pins": [{"name": "C"}, {"name": "B"}]}})
     assert not bad and "has no names at its pins now" in text
     assert "without draft" in change(web, {"do": "edit", "id": "thing", "rev": 3, "set": {"note": "x"}}, draft=True)[0]
+
+
+def answer(c, tool, **args):
+    """The text of an answer, and the pictures in it."""
+    r = ask(c, "tools/call", {"name": tool, "arguments": args}).json()["result"]
+    assert not r["isError"] and [x["type"] for x in r["content"]] == ["text", *["image"] * (len(r["content"]) - 1)], r["content"][0]["text"]
+    for x in r["content"][1:]:
+        assert x["mimeType"] == "image/png" and base64.b64decode(x["data"]).startswith(b"\x89PNG")
+    return r["content"][0]["text"], len(r["content"]) - 1
+
+
+def block(name, high=5, **more):
+    """An invented part. Its word lies on its top only if high is 5."""
+    items = [{"is": "box", "size": [10, 10, 5], "color": "#223344"}, {"is": "print", "size": [10, 10], "at": [0, 0, high], "marks": [["text", "TOP", 5, 5, 2]]}]
+    return {"do": "create", "kind": "part", "id": name.lower(), "data": {"name": name, "type": "Tools", "newshape": {"from": {"title": "Invented", "text": "For a test."}, "size": [10, 10], "items": items}, **more}}
+
+
+WRONG = "This looks wrong in the 3D model of {}. Correct it, or tell the person why it is right. It does not stop you:\n- items 1 (print): the words “TOP” lie on nothing"
+
+
+def test_an_agent_sees_its_model_before_it_sends_it(web):
+    def send(*actions, dry=False):
+        return answer(web, "change", ref=f"agent-ref-{next(REF)}", message="Test", actions=list(actions), **({"try": True} if dry else {}))
+    text, pictures = send(block("Good"), dry=True)
+    assert pictures == 2 and "Pictures 1 and 2: the 3D model of Good. Compare each side with the photos. If you see no pictures" in text and "looks wrong" not in text
+    text, pictures = send(block("Bad", 9), dry=True)
+    assert pictures == 2 and WRONG.format("Bad") in text
+    # An answer has room for two
+    text, pictures = send(block("Good"), block("Bad", 9), block("Third", 9), block("Fourth"), dry=True)
+    assert pictures == 4 and "Pictures 3 and 4: the 3D model of Bad" in text and "Not looked at, because an answer has room for two 3D models: Third, Fourth. Send fewer at a time." in text and WRONG.format("Third") not in text
+    # A warning is no refusal. The answer to the real change has no pictures again
+    text, pictures = send(block("Good"), block("Bad", 9), block("Third"))
+    assert pictures == 0 and "Saved as change" in text and WRONG.format("Bad") in text and "Pictures" not in text and "Third. Use read with pictures: true." in text
+    # A change of something else says nothing about the model that waits
+    text, pictures = send({"do": "edit", "id": "bad", "rev": 1, "set": {"note": "Blue"}}, dry=True)
+    assert pictures == 0 and "looks wrong" not in text
+    # A ready-made model looks right already
+    text, pictures = send({"do": "create", "kind": "part", "id": "row", "data": {"name": "Row", "type": "Tools", "newshape": {"ready": "pins", "n": 4}}}, dry=True)
+    assert pictures == 0 and "3D model" not in text
+
+
+def test_pictures_of_a_model_that_is_in_pinbin_already(web):
+    assert not change(web, block("Good"), block("Bad", 9))[1]
+    text, pictures = answer(web, "read", ids=["bad", "good"], pictures=True)
+    assert pictures == 4 and text.startswith("part bad\n") and "Pictures 1 and 2: the 3D model of Bad" in text and WRONG.format("Bad") in text
+    assert answer(web, "read", ids=["bad"])[1] == 0
+    text, pictures = answer(web, "read", ids=["ledr"], pictures=True)
+    assert pictures == 0 and "None of these records has a 3D model of its own" in text
+    # The one that the person kept, and then the new one that waits
+    assert not change(web, {"do": "keep", "id": "bad", "rev": 1})[1] and WRONG.format("Bad") in answer(web, "read", ids=["bad"], pictures=True)[0]
+    assert not change(web, {"do": "edit", "id": "bad", "rev": 2, "set": {"newshape": block("Bad")["data"]["newshape"]}})[1]
+    text, pictures = answer(web, "read", ids=["bad"], pictures=True)
+    assert pictures == 2 and "looks wrong" not in text
+
+
+@pytest.mark.parametrize("stops", [True, False])
+def test_a_computer_that_cannot_draw_pictures_still_saves(web, monkeypatch, stops):
+    known = Engine.ask
+
+    def asked(self, job):
+        if job["do"] != "picture":
+            return known(self, job)
+        if stops:
+            raise Trouble("The planner took too long, so nothing was saved.")
+    monkeypatch.setattr(Engine, "ask", asked)
+    text, bad = change(web, block("Good"), **{"try": True})
+    assert not bad and "Pinbin cannot draw pictures of the 3D model of Good here. Ask the person to compare it with their part." in text
+    text, bad = change(web, block("Good"))
+    assert not bad and "Saved as change" in text and "pictures" not in text and "nothing was saved" not in text
+    assert now(web, "part", "good")["newshape"]
 
 
 def test_a_model_tells_its_size_to_a_drawer(web):

@@ -2,15 +2,17 @@
 // { do: 'check', before, after, projects: [ids], fits: [ids], stay: [ids] }: is each project right, and which layout does it get? stay: these must keep theirs.
 // { do: 'shapes', all: [[id, shape, pins]] }: what is wrong with each 3D model that comes with a part.
 // { do: 'sizes', all: [[record, drawer]] }: the parts that are too large for their drawer, each with its two sides in mm, or null.
+// { do: 'picture', shape }: two pictures of a 3D model from all sides, and what looks wrong. null: this computer cannot draw them.
 // { do: 'tell', workshop, project }: everything that the page says about it, as text.
 import { readFileSync } from 'node:fs';
 import { partOf, take } from '../static/js/records.js';
 import { sizeOf, tooLarge } from '../static/js/engine/size.js';
 import { checkAll, tell } from './agent.js';
+import { picture } from './picture.js';
 import { wrongShape } from './shape.js';
 
 const EMPTY = { version: 1, part: [], buy: [], project: [], build: [] };
 const job = JSON.parse(readFileSync(0, 'utf8'));
 console.log = console.warn = console.error = () => {}; // Only the answer goes to standard output
 if (job.do == 'tell') take({ ...EMPTY, ...job.workshop });
-process.stdout.write(JSON.stringify(job.do == 'shapes' ? job.all.flatMap(a => wrongShape(...a)) : job.do == 'sizes' ? job.all.map(([r, drawer]) => { const { look } = partOf(r); return tooLarge(look, drawer) ? sizeOf(look) : null; }) : job.do == 'tell' ? tell(job.project) : checkAll(job.before, job.after, job.projects, job.fits, job.stay)));
+process.stdout.write(JSON.stringify(job.do == 'picture' ? await picture(job.shape) : job.do == 'shapes' ? job.all.flatMap(a => wrongShape(...a)) : job.do == 'sizes' ? job.all.map(([r, drawer]) => { const { look } = partOf(r); return tooLarge(look, drawer) ? sizeOf(look) : null; }) : job.do == 'tell' ? tell(job.project) : checkAll(job.before, job.after, job.projects, job.fits, job.stay)));

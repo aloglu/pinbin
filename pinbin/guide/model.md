@@ -31,11 +31,20 @@ For everything else, make the model as follows.
 4. If you do not know something, leave it out and say so in `from` and `unseen`. Never draw a guess as if you saw it. A height that you estimate is an estimate, so say so.
 
 ## Send it
-`{"do":"edit","id":"my-board","rev":3,"set":{"newshape":{…}}}`, or `newshape` in the data of a new part. It is a normal change, without `draft`. Use `try` first: Pinbin says what is wrong. The person then sees it on the page of the part, and presses Keep or Delete. `shape` is the model that they kept. To correct a model, send the whole model as `newshape` again.
+`{"do":"edit","id":"my-board","rev":3,"set":{"newshape":{…}}}`, or `newshape` in the data of a new part. It is a normal change, without `draft`. The person then sees it on the page of the part, and presses Keep or Delete. `shape` is the model that they kept. To correct a model, send the whole model as `newshape` again.
 
 The explanation of each pin comes from `role` and `say` of the part record, not from the model. Write what is missing there first, because the page shows nothing else at a pin.
 
-You cannot see the result in your answer. If you can use a browser, start Pinbin from its code on your own computer, send the model there first, and compare each side with the photos. If you cannot, tell the person, and ask them to compare it with their part.
+## Look at it before you send it
+Send the change with `try: true` first. Nothing is saved, and the answer has two pictures of your model:
+1. From above, from below, and each pin with its name.
+2. As the person sees it first, from behind, and from the four sides.
+
+Compare each side with the photos, and correct the model until it looks like the part of the person. Then send it without `try`. The answer also says what looks wrong: a pin in the air, a word that lies on nothing or that something covers, and a thing that is open where the person looks into it. This is a warning, and it does not stop you. No warning does not mean that the model is right, because Pinbin does not know the real part.
+
+An answer has room for the pictures of two models, so try one or two at a time. To see a model that is in Pinbin already, use `read` with `pictures: true`.
+
+Some apps do not show pictures to you. If you see none, never say that you compared the model. Tell the person, and ask them to compare it with their part.
 
 ```
 {"from": {"title": "From your photos", "text": "Your photos gave the place and the color of each part. The maker's sheet gave the size. The heights are estimates."},
@@ -80,7 +89,7 @@ Each thing has `is`, and `at` with `[x, y]` or `[x, y, z]`. For the same thing a
 | `ring` | `r`, `thick`, `long` | A ring of wire. `long`: how many degrees of it are there |
 | `tube` | `line`, `r`, `bend`, `soft` | A wire or a leg along points `[x, y, z]`. `bend`: the radius of its corners. `soft: true`: a cable with soft bends |
 | `sheet` | `size` or `r` | A thin colored surface without a height |
-| `faces` | `points`, `faces` | Any shape with flat sides. Each face names its corners by their number in `points` |
+| `faces` | `points`, `faces` | Any shape with flat sides. Each face names its corners by their number in `points`. Seen from outside, they go around against the clock, or the face is invisible |
 | `rail` | `line`, `long`, `along`, `holes` | One shape pulled along `y` or `x`: a USB socket. `line`: points `[across, height]`. `holes`: lists of points for its opening |
 | `chip` | `size`, `legs` | A black chip with bent legs on its left and right side. `legs`: how many on each side |
 | `small` | `size` | A small part on the board, with its metal ends and solder. `size` includes them. The color is the color of its middle |

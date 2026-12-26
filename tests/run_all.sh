@@ -6,7 +6,7 @@
 #   tests/run_all.sh --part code DIR   Python and JavaScript
 #   tests/run_all.sh --part 3/10 DIR   the third of ten parts of the browser tests
 #   tests/run_all.sh --join DIR        the coverage of all parts together
-# Needs: Python with requirements-dev.txt, Node 22 or later, g++, and Chromium or Chrome.
+# Needs: Python with requirements-dev.txt, Node 22 or later with the packages of "npm ci", g++, and Chromium or Chrome.
 # PYTHON and CHROMIUM_BIN can name other programs. BROWSERS is the number of browsers at the same time (3).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

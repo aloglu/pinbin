@@ -1,0 +1,56 @@
+// The pictures of a 3D model that an agent gets, and what looks wrong in them. Each model here is invented.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { alone, picture } from '../../pinbin/node/picture.js';
+
+const FROM = { title: 'Invented', text: 'For a test.' }, BOARD = { is: 'plate', size: [20, 10], at: [0, 0, -1.6], high: 1.6, as: 'board', color: '#123a7a' };
+const model = (items, more = {}) => ({ from: FROM, size: [20, 10], thick: 1.6, items: [BOARD, ...items], ...more }), hints = async (...a) => (await picture(model(...a))).hints;
+const none = async (...a) => assert.deepEqual(await hints(...a), []), one = async (re, ...a) => { const l = await hints(...a); assert.equal(l.length, 1, l.join('\n')); assert.match(l[0], re); };
+const P = [[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0], [0, 0, 4], [4, 0, 4], [4, 4, 4], [0, 4, 4]], OUT = [[4, 7, 6, 5], [0, 1, 2, 3], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]; // Seen from outside, the corners of each face go around against the clock
+const cube = (faces, more = {}) => ({ is: 'faces', points: P, faces, at: [6, 3, 0], color: '#cc3322', ...more }), text = (t, x, y, at = [0, 0, 0]) => ({ is: 'print', size: [20, 10], at, marks: [['text', t, x, y, 1.5]] });
+const pixels = async png => { const i = await loadImage(Buffer.from(png, 'base64')), c = createCanvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0); return { w: i.width, h: i.height, at: (u, v) => [...x.getImageData(u, v, 1, 1).data].slice(0, 3) }; };
+const count = (p, is, [x1, y1, x2, y2] = [0, 0, p.w, p.h]) => { let n = 0; for (let y = y1; y < y2; y += 2) for (let x = x1; x < x2; x += 2) if (is(p.at(x, y))) n++; return n; };
+const reds = ([r, g, b]) => r > 120 && g < 70 && b < 70, blues = ([r, g, b]) => b > r + 40;
+
+test('a thing with a face that is missing or turned around', async () => {
+  await none([cube(OUT)]); await one(/^The person looks into or through these things: items 1 \(faces\) in “From above”.*against the clock\.$/, [cube(OUT.map(f => [...f].reverse()))]); await one(/items 1 \(faces\)/, [cube(OUT.slice(1))]);
+  await one(/items 1: items 0 \(faces\)/, [{ is: 'group', at: [1, 1, 0], items: [cube(OUT.slice(1), { at: [2, 2, 0] })] }]);
+});
+
+test('a round thing and a rod that are open', async () => {
+  const round = line => ({ is: 'round', at: [10, 5, 0], line, as: 'black' });
+  await none([round([[0, 0], [3, 0], [3, 5], [0, 5]])]); await one(/items 1 \(round, black\).*An end is open/, [round([[3, 0], [3, 5]])]); await none([round([[2, 0], [3, 0], [3, 5], [2, 5], [2, 0]])]);
+  const rod = more => ({ is: 'rod', at: [10, 5, 0], r: 3, high: 5, ...more }); await none([rod()]); await none([rod({ hole: 2 })]); await one(/items 1 \(rod\).*Leave open out/, [rod({ open: true })]);
+});
+
+test('an opening in a rail and in a plate, and the ends of a wire: the page draws their inner sides', async () => {
+  const L = [[0, 0], [6, 0], [6, 3], [0, 3]], H = [[1, 1], [5, 1], [5, 2], [1, 2]];
+  for (const along of ['x', 'y']) for (const line of [L, [...L].reverse()]) for (const hole of [H, [...H].reverse()]) await none([{ is: 'rail', along, line, holes: [hole], long: 5, at: [7, 2, 0], as: 'steel' }]);
+  const O = [[0, 0], [8, 0], [8, 6], [0, 6]], I = [[2, 2], [6, 2], [6, 4], [2, 4]]; for (const line of [O, [...O].reverse()]) for (const hole of [I, [...I].reverse()]) await none([{ is: 'plate', line, holes: [hole], high: 3, at: [5, 2, 0], color: '#888888' }]);
+  for (const soft of [false, true]) await none([{ is: 'tube', line: [[4, 5, 2], [10, 5, 2], [16, 3, 4]], r: 1.5, soft, color: '#cc3322' }]);
+});
+
+test('words and marks that lie on nothing, and words that something covers', async () => {
+  await none([text('GOOD', 10, 5)]); await one(/^items 1 \(print\): the words “HIGH” lie on nothing: no surface is within 0\.4 mm below them\.$/, [text('HIGH', 10, 5, [0, 0, 2])]); await none([text('NEAR', 10, 5, [0, 0, .3])]);
+  await one(/: something covers the words “UNDER”\.$/, [text('UNDER', 10, 5), { is: 'box', size: [12, 6, 2], at: [4, 2, 0], color: '#222222' }]);
+  const dots = n => ({ is: 'print', size: [20, 10], at: [0, 0, 3], marks: Array.from({ length: n }, (_, k) => ['dot', 3 + k, 3, .4]) }); await one(/: 1 other mark lies on nothing/, [dots(1)]); await one(/: 2 other marks lie on nothing/, [dots(2)]);
+  await one(/the words “A” and 1 other mark lie on nothing/, [{ is: 'print', size: [20, 10], at: [0, 0, 3], marks: [['words', 'A', 3, 3, 1, 1], ['line', [[1, 1], [5, 1]], .3]] }]);
+  await none([{ ...text('BACK', 10, 5), side: 'back' }]); await one(/“BACK” lie on nothing/, [{ ...text('BACK', 10, 5, [0, 0, 2]), side: 'back' }]);
+});
+
+test('a pin beside the part, and one in the air', async () => {
+  const pin = (...at) => ({ pins: [{ name: 'SIG', at, kind: 'sig', side: 't' }] });
+  await none([], pin(5, 5, .5)); await one(/^the pin SIG is beside the part/, [], pin(5, 14, .5)); await one(/^the pin SIG is in the air: its z is 4, and the surface there is at 0\.$/, [], pin(5, 5, 4));
+  await none([], pin(5, 5, -1.6)); await one(/in the air: its z is -6, and the surface there is at -1\.6\./, [], pin(5, 5, -6));
+  const l = await hints([], { pins: Array.from({ length: 12 }, (_, k) => ({ name: `P${k}`, at: [5, 40 + k, 0], kind: 'sig', side: 'l' })) }); assert.equal(l.length, 9); assert.equal(l[8], 'and 4 more pins.');
+});
+
+test('the two pictures: colors, places, both sides and the names of the pins', async () => {
+  const d = model([cube(OUT, { at: [14, 3, 0] })], { unseen: ['left'], pins: [{ name: 'SIG', at: [3, 5, .2], kind: 'sig', side: 't' }] }), [a, b] = await Promise.all((await picture(d)).png.map(pixels)); assert.equal(a.w, 1500); assert.equal(b.w, 1500); assert.ok(a.h < 1400 && b.h < 1100);
+  const top = [14, 40, 742, 390], low = [758, 40, 1486, 390]; assert.ok(count(a, blues, top) > 5000 && count(a, blues, low) > 5000);
+  assert.equal(count(a, reds, [14, 40, 378, 390]), 0, 'the cube is on the right'); assert.ok(count(a, reds, [378, 40, 742, 390]) > 1000); assert.equal(count(a, reds, low), 0, 'the board covers it from below');
+  const bare = await pixels((await picture(model([cube(OUT, { at: [14, 3, 0] })]))).png[0]); assert.ok(a.h > bare.h + 100, 'a row more for the pins'); assert.ok(count(a, reds, [14, bare.h, 378, a.h]) > 5, 'a red ring at the pin');
+});
+
+test('the name of a thing inside groups', () => assert.deepEqual(alone([{ is: 'box' }, { is: 'group', items: [{ is: 'pad' }, { is: 'group', items: [{ is: 'round', as: 'tin' }] }] }]).map(t => t.say), ['items 0 (box)', 'items 1: items 0 (pad)', 'items 1: items 1: items 0 (round, tin)']));

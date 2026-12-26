@@ -46,7 +46,7 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+        run: pip install -r requirements-dev.txt && npm ci --omit=dev --no-audit --no-fund
 
       - name: Run this part
         run: tests/run_all.sh --part ${{ matrix.part }} parts

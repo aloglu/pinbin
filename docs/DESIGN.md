@@ -158,13 +158,20 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - The 5 V pin counts what the parts take from it, like the 3.3 V pin.
    - A resistor behind a signal pin counts its heat too.
    - `io` on a breadboard is the exact limit. Before, 0.3 V more was allowed, and no record said so.
-4. **Tests keep Pinbin empty and the public project clean.** Done, not pushed yet. There are three:
+4. **Tests keep Pinbin empty and the public project clean.** Done and pushed. It changes nothing on the live Pinbin. There are three:
    - **An empty start** (`test_public.py`, `records.test.mjs`, `tests/browser/empty.mjs`): a new Pinbin has no part, project, organizer or photo, and the tables in the code are empty. Each page says so in words.
    - **What the public files may hold** (`test_public.py`). No address of a shop or a maker, except for the parts of the two examples. Each other part in `tests/parts.json` must name the invented maker. No new photo, backup or other data file, and no mail address. A new exception is a decision that somebody writes into this test.
    - **The private check** (`tests/private.py`) compares every public file with a copy of a real workshop: names, notes, sentences and the numbers of the models. The copy stays in a private folder on the owner’s computer. GitHub cannot run this one, because the list of names would then be public. So run all tests on that computer before a push, with a new copy.
    - **What the private check found on its first run:** step 1 was not complete. The invented project `meter` still had about 110 sentences from a private project, one test had the name of that project, and some parts for the tests had sentences and names from real records. All of them are new now.
    - **Weak point:** it finds copies, not a similar idea in other words. A list of allowed words, `fine.txt`, stands in the private folder. Read each new line before you add it.
-5. **An agent sees its model before it sends it,** and hears about open ends, reversed faces and labels on nothing. A warning, never a refusal.
+5. **An agent sees its model before it sends it.** Done, not pushed and not live yet.
+   - **Two pictures** come with `try: true`: all sides, and each pin with its name. `read` with `pictures: true` shows a model that is in Pinbin already. An answer has room for two models, because one picture has up to 1 MB.
+   - **Warnings, never a refusal:** a pin in the air or beside the part, words that lie on nothing or that something covers, and a thing that is open or turned around where the person looks into it. They come as text too, also with the real change, because some apps do not show pictures to the agent.
+   - **`pinbin/node/picture.js`** draws them with the models of the page. It needs no browser and no graphics chip. It uses one package, `@napi-rs/canvas` (MIT, 35 MB), only for letters and PNG files. Without it, or when a model needs too much, Pinbin works as before and says that it has no pictures.
+   - **Memory:** the first version needed about 540 MB, and the live Pinbin can use 384 MB. Now each picture uses the same memory again. Models of a real workshop, also very large ones, passed in a container with 384 MB. The slowest took 17 seconds with one processor.
+   - **Tested with real agents:** Claude Code and Codex got the pictures and read a word in them. Not tested: claude.ai, ChatGPT and Gemini. Users report that ChatGPT often gets no pictures.
+   - **It also found two faults in the page itself**, both corrected in `own-shape.js`: the person looked through the walls of an opening in a `rail` along `x`, and a `tube` had open ends.
+   - **Weak point:** Pinbin does not know the real part. No warning does not mean that a model is right.
 6. **Labels around round things,** and the size limit in the guide “model”.
 7. **Small corrections and a list:** change one piece of a model, and find the parts that have no model or a model that waits. Also: on a phone, the name of a hole can cover the name of a leg in a step for solder.
 
@@ -590,6 +597,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-24 | A passkey got its name from the device | The person can name it at the start and rename it in Settings | The owner asked for it | `rename` in `keys.py` |
 | 2026-12-26 | One computer at GitHub runs all tests, in 23 minutes | Ten computers share the browser tests and one runs the others, in 4 minutes. The owner said yes | Each release took too much time. This is free for a public project, with 20 jobs at the same time ([limits](https://docs.github.com/en/actions/reference/limits)) | One job that runs `tests/run_all.sh`, as in `e83bc4b` |
 | 2026-12-26 | Models, pins and checks of the owner’s parts are in the code | [They leave the code](#parts-out-of-the-code), and agents send models as data through the MCP | The owner’s rule of 28 November 2026. A stranger got the owner’s parts and false texts | Only with the owner’s word |
+| 2026-12-26 | An agent made a model without seeing it | [Two pictures and warnings](#one-plan) come with `try` | Another agent said that this was its largest problem | Remove `_drawn` in `mcp.py`, `picture.js` and the package |
 
 ## Design principles for every Pinbin screen
 
