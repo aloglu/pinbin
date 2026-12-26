@@ -714,15 +714,18 @@ export const models = size => async t => {
   });
 
   await t.test('names stand outside the part, inside the view, and apart from each other', async () => {
-    const free = async (k, what, more) => {
-      await show(k, more); await p.is(`M3.has('${k}') && M3.cur?.ready && !view.classList.contains('soon')`, `${k}, ${what}`); await wait(200);
+    const open = async (k, what, more) => { await show(k, more); await p.is(`M3.has('${k}') && M3.cur?.ready && !view.classList.contains('soon')`, `${k}, ${what}`); };
+    const free = async (k, what) => {
       const [l, W] = await p.evaluate(`const v = view.getBoundingClientRect(); return [[...document.querySelectorAll(isFlat() && VIEW.face == 'top' ? '#flat .pin' : '#over .pin')].map(e => [e.querySelector('text')?.textContent, e.querySelector('.bx')?.getBoundingClientRect()]).filter(e => e[1]).map(([n, r]) => [n, r.left - v.left, r.top - v.top, r.right - v.left, r.bottom - v.top]), [v.width, v.height]]`);
       for (const [n, a, b, c, d] of l) assert.ok(a >= -1 && b >= -1 && c <= W[0] + 1 && d <= W[1] + 1, `${k}, ${what}: ${n} is outside`);
       l.forEach((a, i) => l.slice(i + 1).forEach(b => assert.ok(a[3] <= b[1] + 1 || b[3] <= a[1] + 1 || a[4] <= b[2] + 1 || b[4] <= a[2] + 1, `${k}, ${what}: ${a[0]} covers ${b[0]}`))); return l.map(e => e[0]);
     };
     const [two, one, edges] = ready.slice(-3), VIEWS = { flat: `setMode('flat'); setSide('top')`, below: `setMode('flat'); setSide('bottom')`, '3D': '' };
     for (const k of [two, one, edges]) for (const [what, more] of Object.entries(VIEWS)) {
-      const n = await p.evaluate(`return PINS['${k}'].map(q => q.name).sort()`), got = (await free(k, what, more)).sort();
+      await open(k, what, more); const n = await p.evaluate(`return PINS['${k}'].map(q => q.name).sort()`);
+      for (let i = 0; ; i++) { await wait(200); try { check(k, what, n, (await free(k, what)).sort()); break; } catch (e) { if (i == 40) throw e; } } // The model turns first, and a slow computer needs longer for that
+    }
+    function check(k, what, n, got) {
       if (k == two && what == '3D') assert.deepEqual(got, [], 'the part hides two rows of legs below it'); else if (k == edges && size == 'phone') assert.ok(got.every(q => n.includes(q)), 'on a phone, long rows have room for the chosen name only'); else assert.deepEqual(got, n, `${k}, ${what}`);
     }
   });
