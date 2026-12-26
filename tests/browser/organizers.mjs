@@ -62,7 +62,7 @@ export const organizers = size1 => async t => {
     await p.go('part-uno'); await p.tap('#rows [data-k=edit][data-i=place]'); const choose = v => p.evaluate(`const e = document.querySelector('#f-place'); e.value = ${J(v)}; e.dispatchEvent(new Event('change', { bubbles: true })); return 1`);
     await choose('@desk'); assert.match(await p.text('#rows .un .hint'), /Press a drawer to put the part in it/); assert.equal(await place('uno'), undefined, 'the choice of an organizer moves nothing');
     await p.tap('#rows [data-drawer="@desk/6"]'); await p.toast(/Place: Desk organizer, B1\.\s*Undo/); await until(() => place('uno'), '@desk/6'); assert.match(await p.text('#rows .un .hint'), /Press another drawer/);
-    await p.tap('#rows [data-drawer="@desk/2"]'); await p.toast(/A2\. The part is 75 × 54 mm\. That is too large for this drawer/); await until(() => place('uno'), '@desk/2'); await p.tap('#toast button', 'Undo'); await until(() => place('uno'), '@desk/6');
+    await p.tap('#rows [data-drawer="@desk/2"]'); await p.toast(/A2\. The part is 75 × 54 mm\. That is too large for this drawer/); await until(() => place('uno'), '@desk/2'); await p.tap('#toast button', 'Undo'); await until(() => place('uno'), '@desk/6'); await p.is(`!ST.pend && !Object.keys(SENT).length`); // The page draws itself again, and a press in that moment would get lost
     const s = await seen(), d = await press('#rows a[data-at]'); assert.equal(d.url, '/settings/storage/desk-organizer'); assert.match(await p.text('#rows .panel'), /B1\s+1 part\./); assert.equal((await back()).url, s.url); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place/);
     await choose(''); await until(() => place('uno'), undefined);
   });
