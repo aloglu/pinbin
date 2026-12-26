@@ -141,3 +141,15 @@ test('History says it in words', () => {
   const say = set => js(`didSay(${JSON.stringify({ do: 'edit', kind: 'part', id: 'x', set })})`);
   assert.equal(say({ newshape: [null, true] }), 'New 3D model changed'); assert.equal(say({ newshape: [true, null] }), 'New 3D model cleared'); assert.equal(say({ shape: [null, true], newshape: [true, null] }), '3D model changed');
 });
+
+test('a name stands at a pin only where the person can see that pin, and it covers no other name', () => {
+  const pin = (name, side, at) => ({ name, at, kind: 'sig', side }), learnt = (pins, more = {}) => { const d = small([], { thick: 1.6, pins, ...more }); return get(`PINS[learn('x', ${JSON.stringify(d)}, ${JSON.stringify(pins.map(p => ({ name: p.name })))})]`); };
+  const has = (k, pins, more) => learnt(pins, more).filter(p => p[k]).map(p => p.name);
+  const back = [pin('A', 'l', [1, 5, -1.6]), pin('B', 'l', [1, 7.5, -1.59]), pin('C', 'l', [1, 2, .1]), pin('D', 'l', [5, 5, -2])]; assert.deepEqual(has('under', back), ['A', 'D']); assert.deepEqual(has('inner', back), []); // A pin on the back takes no place at the front, and it is no neighbor there
+  assert.deepEqual(has('under', [pin('A', 'l', [1, 5, 0]), pin('B', 'l', [1, 7, .5])], { thick: 0 }), ['A']); // Without a board, the lowest place is z 0
+  const two = (side, x1, x2, y2 = 5.5, s2 = side) => has('inner', [pin('A', side, [x1, 5, .1]), pin('B', s2, [x2, y2, .1])]);
+  assert.deepEqual(two('l', 1, 4), ['B']); assert.deepEqual(two('l', 4, 1), ['A']); assert.deepEqual(two('r', 19, 16), ['B']); assert.deepEqual(two('r', 16, 19), ['A']); // The pin at the edge keeps its name, on both sides
+  assert.deepEqual(two('l', 1, 4, 6.25), []); assert.deepEqual(two('l', 1, 4, 3.76), ['B']); assert.deepEqual(two('l', 1, 4, 3.75), []); // The usual 2.54 mm between two pins is enough room
+  assert.deepEqual(two('l', 1, 1.5), []); assert.deepEqual(two('l', 1, 1.6), ['B']); assert.deepEqual(two('l', 1, 4, 5.5, 'r'), []); assert.deepEqual(two('b', 1, 4), []);
+  assert.deepEqual(learnt([pin('A', 'l', [1, 5, .1])])[0], { n: 1, name: 'A', role: '', say: '', g: 'sig', side: 'l', x: 1, y: 5, z: .1 });
+});

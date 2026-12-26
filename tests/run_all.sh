@@ -43,7 +43,7 @@ if [ "$WHAT" != code ] && [ "$WHAT" != join ]; then
   step "Browser: every page and every way, on a desktop and a phone"
   [ "$WHAT" = all ] || export PART="$WHAT"
   PINBIN_COVERAGE_DIR="$WORK/js" quiet npm run --silent test:browser
-  [ "$WHAT" = all ] || grep -E -A 2 '^    ok ' "$WORK/log" | grep -E '^    ok |duration_ms' # How long each test took: see tests/browser/part.mjs
+  [ "$WHAT" = all ] || grep -E -A 2 '^    ok ' "$WORK/log" | grep -E '^    ok |duration_ms' || true # How long each test took: see tests/browser/part.mjs. A newer Node writes another format, and then there is no list
 fi
 
 if [ "$WHAT" != all ] && [ "$WHAT" != join ]; then

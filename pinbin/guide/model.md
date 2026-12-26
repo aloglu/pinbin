@@ -11,6 +11,8 @@ A model is data in the part record: sizes, places and colors. Pinbin draws it in
 ## Send it
 `{"do":"edit","id":"my-board","rev":3,"set":{"newshape":{…}}}`, or `newshape` in the data of a new part. It is a normal change, without `draft`. Use `try` first: Pinbin says what is wrong. The person then sees it on the page of the part, and presses Keep or Delete. `shape` is the model that they kept. To correct a model, send the whole model as `newshape` again.
 
+The explanation of each pin comes from `role` and `say` of the part record, not from the model. Write what is missing there first, because the page shows nothing else at a pin.
+
 You cannot see the result in your answer. If you can use a browser, start Pinbin from its code on your own computer, send the model there first, and compare each side with the photos. If you cannot, tell the person, and ask them to compare it with their part.
 
 ```
@@ -36,7 +38,7 @@ Everything is in **mm**. x goes to the right, y goes toward the person, z goes u
 | `thick` | The thickness of the board. Things on the back start below it |
 | `view` | `[turn, tilt]` in degrees: how the person sees it first. Tilt 0 is from straight above, and 90 is from the side |
 | `unseen` | The sides that no photo shows: `top`, `bottom`, `front`, `back`, `left`, `right` |
-| `pins` | One for each pin of the record, in the same order and with the same name. `at`: the place where a wire goes on. `kind`: `pow`, `gnd`, `sig` or `oth`. `side`: where its name stands, `l`, `r`, `t` (above) or `b` (below). A wrong place makes the person connect a wrong pin, so compare each one with the photo |
+| `pins` | One for each pin of the record, in the same order and with the same name. `at`: the place where a wire goes on. `kind`: `pow`, `gnd`, `sig` or `oth`. `side`: where its name stands, `l`, `r`, `t` (above) or `b` (below). A wrong place makes the person connect a wrong pin, so compare each one with the photo. For a pin on the back of the board, z is `-thick` or lower: then its name appears only on that side. For a board with two long rows, turn the board so that the rows are left and right, or the names do not fit |
 | `items` | The things, up to 2500 with all copies |
 
 ## Things

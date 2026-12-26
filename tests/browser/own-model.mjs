@@ -40,6 +40,17 @@ export const newModel = size => async t => {
     assert.equal(await p.evaluate(`return !![...document.querySelectorAll('#ls a')].find(a => /Every shape/.test(a.innerText)).querySelector('svg.art')`), true);
   });
 
+  await t.test('a pin on the back has no name on the front, and a name covers no other name', async () => {
+    const pins = Array.from({ length: 9 }, (_, i) => ({ name: `P${i}`, at: [i < 5 ? 2 : 28, 3 + i % 5 * 5, .1], kind: 'sig', side: i < 5 ? 'l' : 'r' })).concat([{ name: 'BACK', at: [8, 8, -1.6], kind: 'pow', side: 'l' }, { name: 'INNER', at: [22, 4, .1], kind: 'oth', side: 'r' }]);
+    await p.other({ do: 'create', kind: 'part', id: 'rows', data: { name: 'Two rows', type: 'Boards', what: 'For a test.', pins: pins.map(q => ({ name: q.name })), newshape: { from: { title: 'A test', text: 'Two rows of pins.' }, size: [30, 26], thick: 1.6, view: [0, 1], pins, items: [{ is: 'plate', size: [30, 26], high: 1.6, at: [0, 0, -1.6] }, { is: 'box', side: 'back', size: [2, 2, 1], at: [21, 7] }] } } });
+    const row = pins.slice(0, 9).map(q => q.name), choose = n => p.evaluate(`pick('pin', ${n}); return 1`), names = where => `[...document.querySelectorAll('${where} .pin text:not(.ro)')].map(e => e.textContent).sort().join()`;
+    const shows = async (where, l) => { const want = [...l].sort().join(); await p.is(`${names(where)} == '${want}'`, want).catch(() => {}); assert.equal(await p.evaluate(`return ${names(where)}`), want); }; // The picture can draw its names one moment later
+    await p.go('/parts/two-rows'); await p.is('is3() && M3.cur?.ready', 'the 3D model'); await shows('#over', row);
+    await choose(10); await shows('#over', [...row, 'INNER']); await choose(9); await shows('#over', row);
+    const flat = size == 'phone' ? [] : row; // On a phone, this drawing has room for the chosen name only
+    await p.tap('#mode button', 'Flat'); await p.is(`document.querySelector('#flat svg')`); await shows('#flat', flat); await choose(10); await shows('#flat', [...flat, 'INNER']);
+  });
+
   await t.test('the part goes away while its page is open on another device', async () => { await p.go('/parts/every-shape'); const { rev } = (await p.now())('thing'); await p.other({ do: 'remove', id: 'thing', rev }); await p.evaluate('news(); return 1'); await p.is(`!document.querySelector('h1') || document.querySelector('h1').innerText != 'Every shape'`); });
   quiet(p);
 };

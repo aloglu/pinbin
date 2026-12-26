@@ -149,7 +149,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
   if (k == 'log') return readLog(i);
   if (k == 'edit') return NUMBERS[i] ? { text: stepper(i) } : field(i, ...FIELDS[i]);
   if (k == 'strip') { const s = readStrip(p, i); return { title: s.title, text: `<p><b>${s.title}.</b></p>${s.text}` }; }
-  if (k == 'pin') { const l = pinsOf(p), q = l[i], use = p.look ? pinUse(p.look, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>' }; }
+  if (k == 'pin') { const l = pinsOf(p), q = l[i], use = q.key || l.filter(o => o.name == q.name).length == 1 ? pinUse(p.id, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>' }; }
   if (k == 'fact') { const f = p.facts[i]; return { title: `${esc(f.name)}: ${esc(units(f.value))}`, text: `${f.say ? `<p>${txt(f.say)}</p>` : ''}${srcSay(p, f.src)}` }; }
   if (k == 'used') return { text: `<ul class="wide">${projectsOf(p).map(([h, name, say, n]) => h ? goRow(h, name, `${say} ${n}`) : `<li class="r"><span class="n">${name}</span><span class="v">${say} ${n}</span></li>`).join('')}</ul>` };
   if (k == 'm3d') return { title: `3D model: ${p.m3d[0].toLowerCase()}`, text: `<p>${p.m3d[1]}</p>` };

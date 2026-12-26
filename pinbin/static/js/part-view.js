@@ -94,7 +94,7 @@ export function figure(p) {
   const x0 = (W - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
   const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), own = p == FINDER && stripeNames(pins.map(q => x0 + q.x * s)), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
   const one = (q, i) => {
-    if (q.under) return [false, '']; // On the other side
+    if (q.under || q.inner && i != chosen) return [false, '']; // On the other side, or its name would cover another name
     const x = x0 + q.x * s, y = y0 + q.y * s, on = i == chosen, tw = q.name.length * 8.4 + 14;
     let line, box, text, touch;
     if (below) {
@@ -156,7 +156,7 @@ function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name 
   const flat = Math.abs(out[0][0] - q[0][0]) / Math.hypot(out[0][0] - q[0][0], out[0][1] - q[0][1]) > .6, all = gap >= 16 && flat;
   return pins.map((p, i) => {
     const on = i == chosen;
-    if (p.under ? !on || !M3.under() : !on && !all) return ''; // A pin on the back has its name only there, and only when it is chosen, because names are printed around it
+    if (p.under ? !on || !M3.under() : !on && (!all || p.inner)) return ''; // A pin on the back has its name only there, and only when it is chosen, because names are printed around it
     const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30, e = [q[i][0] + dx / l * far, q[i][1] + dy / l * far], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
     const box = [clamp(dx < 0 ? e[0] - w : e[0], LEFT0, W - w - 4 - room()), e[1] - h / 2, w, h];
     return [on, named(i, p.name, on, q[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];

@@ -237,3 +237,9 @@ test('the archive stands below the other projects, and nothing else changes', as
   assert.equal(d.js('usesOf("uno").length'), d.js('USES0')); assert.deepEqual([...d.js('holders("uno")')].map(x => x[0]), ['Night light']); // It has the parts, so they still count as used
   await set(undefined); assert.ok(rows().includes('project-night') && !rows().includes('archive'));
 });
+
+test('a pin of a board says what each project uses it for, but not when more pins have its name', async () => {
+  const d = await device(server()), [id, key, say] = JSON.parse(d.js(`JSON.stringify(Object.keys(P).flatMap(id => (PINS[P[id].look] || []).map(q => [id, q.key || q.name, pinUse(id, q.key || q.name)])).find(x => x[2]))`)); // Any part with a pin that a project uses
+  const read = l => d.js(`{ const p = P['${id}'], was = p.look; PINS.test = ${JSON.stringify(l)}.map((name, i) => ({ n: i + 1, name, role: '', say: '' })); p.look = 'test'; ST.cur = ['part', '${id}']; const t = read(['pin', 0]).text; p.look = was; t }`); // The part has its own drawing now, with another name
+  assert.match(say, /it is for/); assert.ok(read([key, 'X']).includes(say), read([key, 'X'])); assert.match(read([key, key]), /no explanation/); assert.match(read(['X', key]), /no explanation/);
+});

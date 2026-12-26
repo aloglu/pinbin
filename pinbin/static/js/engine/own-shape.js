@@ -77,7 +77,11 @@ export function learn(id, d, pins) { // The name of the drawing, or '' if these 
   try {
     const k = named(id, JSON.stringify(d)), [w, h] = d.size;
     if (!SHAPES[k]) { const s = flatShape(d); ART[k] = [no(w), no(h), () => s]; SHAPES[k] = { m3: ['data', d], m3d: [String(d.from?.title || 'From your agent'), String(d.from?.text || 'Your agent made this model.')], undrawn: d.unseen || [], ...laid(d).some(o => o.back) && !d.unseen?.includes('bottom') ? { two: 1 } : {} }; }
-    if (samePins(d, pins)) PINS[k] = (pins || []).map((p, i) => { const q = d.pins[i], [x, y, z] = xyz(q.at); return { n: i + 1, name: p.name, role: p.role || '', say: p.say || '', g: q.kind, side: q.side, x, y, z }; }); else delete PINS[k];
+    if (samePins(d, pins)) {
+      const l = d.pins.map((q, i) => { const [x, y, z] = xyz(q.at), p = pins[i]; return { n: i + 1, name: p.name, role: p.role || '', say: p.say || '', g: q.kind, side: q.side, x, y, z, ...z <= -no(d.thick) ? { under: 1 } : {} }; }); // A pin at the height of the back is under the board
+      const edge = q => q.side == 'l' ? q.x : no(d.size[0]) - q.x, close = (q, o) => !o.under && o.side == q.side && 'lr'.includes(q.side) && Math.abs(o.y - q.y) < 1.25 && edge(o) + .5 < edge(q);
+      PINS[k] = l.map(q => !q.under && l.some(o => close(q, o)) ? { ...q, inner: 1 } : q); // Its name would cover the name of a pin that is nearer to the edge
+    } else delete PINS[k];
     return k;
   } catch { return ''; }
 }
