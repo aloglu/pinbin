@@ -1859,25 +1859,32 @@ a.t {
 .fr .pin.on text {
   fill: var(--act);
 }
+.tag, /* The thing below can be white or black, in light and in dark colors. A black name with a white edge shows on both */
+.rg {
+  --on: #161616;
+  --edge: #fff;
+}
 .tag path {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--on);
   stroke-width: 1.5;
 }
 .tag .hl {
-  stroke: var(--bg);
+  stroke: var(--edge);
   stroke-width: 4;
 }
 .tag circle {
-  fill: var(--bg);
-  stroke: var(--ink);
+  fill: var(--edge);
+  stroke: var(--on);
   stroke-width: 2;
 }
 .tag rect {
-  fill: var(--ink);
+  fill: var(--on);
+  stroke: var(--edge);
+  stroke-width: 1.5;
 }
 .tag text {
-  fill: var(--bg);
+  fill: var(--edge);
   font-size: 15px;
   font-weight: 700;
 }
@@ -1894,16 +1901,16 @@ a.t {
 /* A ring around each hole, a line down from the part above it, and a dotted way for counting */
 .rg path {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--on);
   stroke-width: 2.5;
 }
 .rg .hl {
-  stroke: var(--bg);
+  stroke: var(--edge);
   stroke-width: 6;
 }
 .rg circle {
-  fill: var(--ink);
-  stroke: var(--bg);
+  fill: var(--on);
+  stroke: var(--edge);
   stroke-width: 1.5;
 }
 .rg .th {

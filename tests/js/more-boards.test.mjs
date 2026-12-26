@@ -43,7 +43,7 @@ test('the step that puts the board in names its four corners', () => {
 });
 test('the program gets the numbers of the pins, and the texts get their names', () => {
   const pr = made('LIGHT'), pin = PLANS['LIGHT slim'].pin.LIGHT.slice(2), n = +pin.slice(1); assert.match(pr.program, new RegExp(`const byte LIGHT = ${n};`)); assert.match(steps(pr).find(s => s.t == 'Test the lamp').res[2][2], new RegExp(`pin ${pin}\\.`));
-  assert.match(pr.wires().find(w => w.net == 'LIGHT').B, new RegExp(`the ${pin} pin of the slim board`)); assert.match(made('HEAT').program, /HEAT = A[01];/);
+  assert.match(pr.wires().find(w => w.net == 'LIGHT').B, new RegExp(`the ${pin} pin of the slim board`)); assert.deepEqual(pr.wires().find(w => w.net == 'LIGHT').pins, ['', pin]); // The picture shows this name next to the hole. A resistor has no printed name assert.match(made('HEAT').program, /HEAT = A[01];/);
 });
 test('two supplies: each has its own color, its own + line and its own beep test', () => {
   const pr = made('FAR'), w = t => pr.wires().find(x => x.t == t), pow = ['Board power, 3.3 V', 'Board power, 5 V'].map(w); assert.deepEqual(pow.map(x => x.b.slice(0, 2)), ['tp', 'bp']); assert.notEqual(pow[0].c, pow[1].c); assert.equal(w('Heat power').c, pow[0].c); assert.equal(w('Distance power').c, pow[1].c); assert.ok(!pr.wires().some(x => x.job == 'sig' && x.c == pow[0].c), 'no signal wire looks like power');

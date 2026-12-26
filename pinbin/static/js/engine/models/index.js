@@ -183,11 +183,12 @@ export const models = T => {
     const b = cur.box, W = host.clientWidth, H = host.clientHeight; eye.at.copy(b.getCenter(V(0, 0, 0))); [eye.a, eye.p] = face ? FACES[face] : cur.view; const c = cur.pts; cam.aspect = W / H; cam.updateProjectionMatrix(); eye.d = 4 * b.getSize(V(0, 0, 0)).length();
     for (let i = 0; i < 9; i++) { place(); const [x1, x2, y1, y2] = reach(c, W, H); eye.d *= Math.max((x2 - x1) / (W - m[0] - m[2]), (y2 - y1) / (H - m[1] - m[3])); place(); slide((x1 + x2) / 2 - (m[0] + (W - m[2])) / 2, (y1 + y2) / 2 - (m[1] + (H - m[3])) / 2); } cur.d = eye.d;
   }
+  const middle = m => { const W = host.clientWidth, H = host.clientHeight; for (let i = 0; i < 3; i++) { place(); const [x1, x2, y1, y2] = reach(cur.pts, W, H); slide((x1 + x2) / 2 - (m[0] + (W - m[2])) / 2, (y1 + y2) / 2 - (m[1] + (H - m[3])) / 2); } }; // The same place on the screen from farther away
   // The view that Pinbin chooses. cur.want: { ps: the points to show, view: [turn, tilt], pad, min: the least height in millimeters that stays in view }
   let anim = null, shown0 = ''; const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function settle(smooth) {
     const from = { ...eye, at: eye.at.clone() }, w = cur.want, sig = [host.clientWidth, host.clientHeight, cur.pad, cur.view, face].join(); if (!w?.ps || cur.dFor != sig) fit(); cur.dFor = sig; // With other points to show, only the distance of the whole thing counts here, and that stays the same
-    if (w) { const o = [cur.pts, cur.box, cur.view, cur.d]; if (w.ps) { cur.pts = w.ps; cur.box = new T.Box3().setFromPoints(w.ps); } cur.view = w.view; fit(w.pad || cur.pad); eye.d = Math.max(eye.d, w.min / 2 / Math.tan(cam.fov * pi / 360)); [cur.pts, cur.box, cur.view, cur.d] = o; }
+    if (w) { const o = [cur.pts, cur.box, cur.view, cur.d]; if (w.ps) { cur.pts = w.ps; cur.box = new T.Box3().setFromPoints(w.ps); } cur.view = w.view; fit(w.pad || cur.pad); const far = w.min / 2 / Math.tan(cam.fov * pi / 360); if (eye.d < far) { eye.d = far; middle(w.pad || cur.pad); } [cur.pts, cur.box, cur.view, cur.d] = o; }
     anim = null; if (!smooth || calm() || cur.w != host.clientWidth || cur.h != host.clientHeight) return; const to = { ...eye, at: eye.at.clone() }, turn = Math.round((from.a - to.a) / 2 / pi) * 2 * pi; from.a -= turn;
     if (Math.abs(from.a - to.a) + Math.abs(from.p - to.p) + Math.abs(Math.log(from.d / to.d)) + from.at.distanceTo(to.at) / to.d < .01) return; anim = { from, to, t: performance.now() }; Object.assign(eye, from, { at: from.at.clone() });
   }
@@ -195,14 +196,24 @@ export const models = T => {
   const look = (w, smooth) => { cur.want = w; if (!cur.moved) settle(smooth); draw3(); };
   const refit = () => { const v = cur.view; cur.view = [eye.a, eye.p]; fit(); cur.view = v; };
   const slide = (dx, dy) => { const k = 2 * eye.d * Math.tan(cam.fov * pi / 360) / host.clientHeight, r = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0), u = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 1); eye.at.addScaledVector(r, dx * k).addScaledVector(u, -dy * k); };
+  // Glass: the clear things stay in full color, and the others lie over them like glass. The picture with everything in it is kept, and it comes back over the clear things at .3 of its strength.
+  let shot = null, pane = null;
+  function seen() {
+    const { x, y } = gl.getDrawingBufferSize(new T.Vector2()); if (shot?.image.width != x || shot.image.height != y) { shot?.dispose(); shot = new T.FramebufferTexture(x, y); } gl.copyFramebufferToTexture(new T.Vector2(), shot);
+    pane ??= new T.ShaderMaterial({ uniforms: { shot: { value: null } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D shot; varying vec2 at; void main() { gl_FragColor = vec4(texture2D(shot, at).rgb, .3); }' }); pane.uniforms.shot.value = shot;
+  }
+  let cuts = null; const openings = ps => { // Discs that nobody sees, in front of everything. What comes later does not show there
+    if (!cuts) { cuts = new T.Scene(); const m = new T.ShaderMaterial({ colorWrite: false, depthFunc: T.AlwaysDepth, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = -gl_Position.w; }', fragmentShader: 'void main() { gl_FragColor = vec4(1.); }', side: T.DoubleSide }), g = new T.CircleGeometry(1.3, 24).rotateX(-pi / 2); for (let i = 0; i < 2; i++) { const o = new T.Mesh(g, m); o.frustumCulled = false; o.layers.enableAll(); cuts.add(o); } }
+    cuts.children.forEach((o, i) => { o.visible = !!ps[i]; if (ps[i]) o.position.copy(ps[i]); }); return cuts;
+  };
   function render() {
     dirty = 0; if (resting || !cur?.ready || !host?.isConnected) return; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; if (cur.w != W || cur.h != H) { gl.setSize(W, H, false); if (cur.w) { cam.aspect = W / H; cam.updateProjectionMatrix(); } if (!cur.moved) settle(); else if (cur.moved == 2) refit(); cur.w = W; cur.h = H; } if (anim) glide();
     place(); { const l = sun.target.position, y = Math.abs(sun.position.y - l.y) * (eye.p > pi / 2 ? -1 : 1); if (sun.position.y != l.y + y) { sun.position.y = l.y + y; shade = 1; } } const bg = getComputedStyle(host).backgroundColor, dark = new T.Color(bg).getHSL({}).l < .3; gl.setClearColor(new T.Color(bg), 1); veil.material.color.set(bg); if (face) { inkLine().color.set(dark ? '#fff' : '#000'); inkLine().opacity = dark ? .35 : .5; } floor.material.opacity = dark ? .55 : .26; gl.clear(); cam.layers.set(0); if (!face && shade) { gl.shadowMap.needsUpdate = true; shade = 0; } gl.render(scene, cam); // The shadow follows the things and the light, not the eye
    
-    if (cur.lit) { gl.render(vs, vc); gl.clearDepth();
+    if (cur.lit) { const clear = cur.glass; if (clear) seen(); veil.material.opacity = clear ? 1 : .8; gl.render(vs, vc); gl.clearDepth();
       // Nothing covers the chosen thing, except the board that it goes into: a pin inside a hole must not show through.
       if (!face) { scene.overrideMaterial = once('unseen', () => new T.MeshBasicMaterial({ colorWrite: false })); cam.layers.set(2); gl.render(scene, cam); scene.overrideMaterial = null; }
-      cam.layers.set(1); gl.render(scene, cam); cam.layers.set(0); } host.classList.remove('soon'); over?.(px);
+      cam.layers.set(1); gl.render(scene, cam); if (cur.open) { gl.render(openings(cur.open), cam); cam.layers.set(3); gl.render(scene, cam); } cam.layers.set(0); if (clear) { const m = veil.material; veil.material = pane; gl.render(vs, vc); veil.material = m; } } host.classList.remove('soon'); over?.(px);
   }
   const recolor = (plan, id, from, to) => { // A wire gets another color. The shape stays, so nothing has to be built again.
     for (const k in store) { const c = store[k], o = (k + ' ').replace('project ', '').startsWith(plan) && c.it?.find(x => x.userData.id == id && x.userData.paint); if (!o) continue; const was = !!c.flat; unpack(o); const a = o.userData.paint(from), b = o.userData.paint(to), l = []; dress(c, 0); o.traverse(m => m.isMesh && m.material == a && l.push(m)); for (const m of l) { m.material = b; m.userData.real = b; m.userData.caps?.forEach(q => m.remove(q)); m.userData.caps = undefined; } dress(c, 0); pack(o); dress(c, was); } draw3();
@@ -210,12 +221,29 @@ export const models = T => {
   const draw3 = () => { if (!dirty) dirty = requestAnimationFrame(render); };
   // The graphics chip needs a moment to get ready for new materials. The page does not wait for it, and the picture comes when it is ready.
   const ready = c => { if (c.ready !== undefined) return; c.ready = false; const go = () => { if (!c.ready) { c.ready = true; draw3(); } }; Promise.all([gl.compileAsync(scene, cam), ...c.letters || []]).then(go, go); setTimeout(go, 6000); };
-  // key: a part id, or a project. lit: ids to keep clear. gone: ids that are not there yet.
-  function show(el, key, { lit, up, side = null, gone = [], pad = [30, 24, 30, 24], over: o, data } = {}) {
+  // ids: these clear things do not stay clear. open: these stay clear, but they get an opening at each of the points ps, as wide as a ring
+  const dim = (ids = [], open = [], ps = []) => {
+    const on = new Set(cur.on.filter(id => !ids.includes(id))); cur.open = open.length ? ps : null;
+    cur.it?.forEach(x => { const id = x.userData.id, y = on.has(id), l = { 1: y && !open.includes(id), 2: !!x.userData.holes && !y, 3: y && open.includes(id) }; x.traverse(z => { for (const k in l) if (l[k]) z.layers.enable(+k); else z.layers.disable(+k); }); }); draw3();
+  };
+  // Which of these things stand between the eye and a point? A point counts as a small ring, as wide as a hole of a breadboard.
+  function before(ps, ids) {
+    place(); cur.g.updateMatrixWorld(); const r = new T.Raycaster(), l = cur.it.filter(o => o.visible && ids.includes(o.userData.id)), out = new Set(), to = V(0, 0, 0);
+    for (const p of ps) for (const [x, z] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { to.copy(p).add(V(x, 0, z)).sub(cam.position); r.far = to.length() - 1; r.set(cam.position, to.normalize()); for (const o of l) if (!out.has(o.userData.id) && r.intersectObject(o, true).length) out.add(o.userData.id); }
+    return [...out];
+  }
+  // The first of these turns where the thing itself covers no point, and what else covers one there. The view does not move. w: as for look
+  function clearest(w, turns, ps, id, others) {
+    const was = [{ ...eye, at: eye.at.clone() }, cur.want, anim], at = a => { cur.want = { ...w, view: [w.view[1] > pi / 2 ? pi - a : a, w.view[1]] }; settle(); return cur.want; };
+    const a = turns.find(a => { at(a); return !before(ps, [id]).length; }) ?? turns[0], best = at(a), over = before(ps, others); Object.assign(eye, was[0]); [, cur.want, anim] = was; place(); return [best, over];
+  }
+  const points = id => { const o = cur.it.find(o => o.userData.id == id), l = []; o?.updateMatrixWorld(true); o?.traverse(m => { const p = m.isMesh && m.geometry.attributes.position; if (p) for (let i = 0, d = Math.ceil(p.count / 90); i < p.count; i += d) l.push(V(0, 0, 0).fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); }); return l; }; // Some points on the surface of a thing
+  // key: a part id, or a project. lit: ids to keep clear. gone: ids that are not there yet. glass: the others stay visible over the clear things.
+  function show(el, key, { lit, up, side = null, gone = [], pad = [30, 24, 30, 24], over: o, data, glass } = {}) {
     if (!start()) return false; resting = false; host = el; over = o; const id = key; if (gl.domElement.parentNode != el) el.prepend(gl.domElement);
     const c = store[id] ||= (() => { letters = []; const m = make(key, data); m.letters = letters; m.sig = JSON.stringify(data); m.g.updateMatrixWorld(true); m.box = new T.Box3().setFromObject(m.g); m.pts = []; m.g.traverse(o => { if (!o.isMesh) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) m.pts.push(V(x, y, z).applyMatrix4(o.matrixWorld)); }); if (m.focus) { m.pts = []; const f = m.focus; for (const x of [f[0], f[3]]) for (const y of [f[1], f[4]]) for (const z of [f[2], f[5]]) m.pts.push(V(x, y, z)); } if (m.focus && m.it) m.box = new T.Box3().setFromPoints(m.pts); m.max ??= key == 'parking' || key == 'ledrig' ? 1.5 : 2.9; if (!m.set) things(m).forEach(pack); return m; })(); if (c.set && c.sig != JSON.stringify(data)) { c.set(data); c.sig = JSON.stringify(data); shade = 1; }
     if (cur != c) { if (cur) { scene.remove(cur.g); cur.kept = cur.moved && !face ? { moved: cur.moved, eye: { ...eye, at: eye.at.clone() } } : null; } const old = cur; cur = c; scene.add(c.g); const b = c.box, s = b.getSize(V(0, 0, 0)).length(), m = b.getCenter(V(0, 0, 0)); floor.position.y = b.min.y - .02; sun.position.copy(m).add(V(-.42, 1, -.3).setLength(s * 1.6)); sun.target.position.copy(m); Object.assign(sun.shadow.camera, { left: -s * .62, right: s * .62, top: s * .62, bottom: -s * .62, near: 1, far: s * 4 }); sun.shadow.camera.updateProjectionMatrix(); cam.near = s * .05; cam.far = s * 30; if (old?.it && c.it && old.moved && old.fam == c.fam) { c.moved = old.moved; c.d ??= old.d; cam.updateProjectionMatrix(); } else if (c.kept) { c.moved = c.kept.moved; Object.assign(eye, c.kept.eye); cam.updateProjectionMatrix(); } else c.moved = 0; c.w = 0; anim = null; }
-    if (!c.moved && String(c.pad) != String(pad)) c.w = 0; c.pad = pad; c.lit = lit ? 1 : 0; const on = new Set(lit || []); c.it?.forEach(x => { const y = on.has(x.userData.id); x.visible = !gone.includes(x.userData.id); x.position.y = (x.userData.y0 ??= x.position.y) + (up?.on.includes(x.userData.id) ? up.by : 0); x.traverse(z => { if (y) z.layers.enable(1); else z.layers.disable(1); if (x.userData.holes && !y) z.layers.enable(2); else z.layers.disable(2); }); }); const sig = JSON.stringify([id, gone, up]); if (sig != shown0) { shown0 = sig; shade = 1; } if (side || face) setFace(side); ready(c); draw3(); return true;
+    if (!c.moved && String(c.pad) != String(pad)) c.w = 0; c.pad = pad; c.lit = lit ? 1 : 0; c.glass = !!glass; c.on = lit || []; c.it?.forEach(x => { x.visible = !gone.includes(x.userData.id); x.position.y = (x.userData.y0 ??= x.position.y) + (up?.on.includes(x.userData.id) ? up.by : 0); }); dim(); const sig = JSON.stringify([id, gone, up]); if (sig != shown0) { shown0 = sig; shade = 1; } if (side || face) setFace(side); ready(c); draw3(); return true;
   }
   const mid = id => { const o = cur.it?.find(x => x.userData.id == id); return o?.userData.mid ? o.userData.mid : o ? new T.Box3().setFromObject(o).getCenter(V(0, 0, 0)) : null; };
   const zoom = (f, x, y) => { anim = null; cur.moved = 1; const d = eye.d; eye.d = Math.max(cur.d * .12, Math.min(cur.d * 2, eye.d * f)); if (x !== undefined) { const k = 1 - eye.d / d; slide((x - host.clientWidth / 2) * k, (y - host.clientHeight / 2) * k); } draw3(); };
@@ -228,5 +256,5 @@ export const models = T => {
   // The same thing seen from the other side, turned over like a page. The far edge stays at the top.
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
   const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
-  return { T, recolor, sees, look, eye, under, over2, plane, TOP, near, show, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
+  return { T, recolor, sees, dim, before, clearest, points, look, eye, under, over2, plane, TOP, near, show, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
 };

@@ -85,11 +85,12 @@ export function make(data, plan, code = '') {
   // ---- Words for a place. They come from the numbers, so they are right for every layout.
   const printed = o => o.f.printed ?? (o.p.fit && !o.p.fit.like && !o.p.fit.ohm && !o.f.row && o.f.legs.length > 2); // The names of its pins stand on it, as on a module. A record that says nothing about this: a part with a row of plain legs has none
   const legWord = (o, n) => { if (o.f.say?.[n]) return o.f.say[n]; if (printed(o)) return (o == B ? show('U.' + n) : n) + ' pin'; const r = (o.f.row || []).map(q => [q, hole(LEG[o.id + '.' + q])[0]]); if (!r.some(q => q[0] == n) || Math.abs(r[0][1] - r.at(-1)[1]) < 1) return ''; const i = r.sort((a, b) => a[1] - b[1]).findIndex(q => q[0] == n); return (r.length == 2 ? ['left', 'right'] : ['left', 'middle', 'right'])[i] + ' leg'; };
+  const legBy = (k, slot) => { const l = Object.entries(LEG).filter(([, h]) => stripOf(h) == stripOf(k)).map(([id, h]) => [...id.split('.'), h]), [id, n, h] = l.find(x => slot.startsWith(x[0] + '.')) || l[0] || []; return id ? [id == B.id ? B : all[id], n, h] : []; }; // The leg that this hole reaches: [its part, its name, its hole]
+  const pinBy = (k, slot) => { const [o, n] = k[1] == '.' ? [] : legBy(k, slot); return !o || !printed(o) ? '' : o == B ? show('U.' + n) : n; }; // The same, but only a name that stands on the part
   const say = (k, slot = '') => {
     if (k[1] == '.') { const o = boards[k[0]], n = k.slice(2), t = o.f.near?.[n]; return `${show(k)} on ${o.me}${t ? ', ' + t : ''}`; }
     if (/^[tb][np]/.test(k)) return `the ${k[1] == 'n' ? '−' : '+'} line at the ${k[0] == 't' ? 'back' : 'front'}${two && k[1] == 'p' ? ` (${voltSay(need.pows[+(k[0] == 'b')])})` : ''}`;
-    const l = Object.entries(LEG).filter(([, h]) => stripOf(h) == stripOf(k)).map(([id, h]) => [...id.split('.'), h]), [id, n, h] = l.find(x => slot.startsWith(x[0] + '.')) || l[0] || []; if (!id) return 'hole ' + k;
-    const o = id == B.id ? B : all[id], w = legWord(o, n); return `hole ${k}, ${ROWY[k[0]] < ROWY[h[0]] ? 'behind' : 'in front of'} ${w ? `the ${w} of ` : ''}${o.me}`;
+    const [o, n, h] = legBy(k, slot); if (!o) return 'hole ' + k; const w = legWord(o, n); return `hole ${k}, ${ROWY[k[0]] < ROWY[h[0]] ? 'behind' : 'in front of'} ${w ? `the ${w} of ` : ''}${o.me}`;
   };
   // ---- Wires
   const colors = {}; { let i = 0; for (const n in need.nets) if (!kindOf(n) && plan.wires.some(w => w.net == n)) { const own = two ? SIGNAL.filter(c => c != ORANGE) : SIGNAL; colors[n] = own[i++ % own.length]; } }
@@ -105,7 +106,7 @@ export function make(data, plan, code = '') {
     else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = new RegExp(`\\bpinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`); why = named(w.net, 'why') || own(...leg) || (out ? `${cap0(B.me)} turns ${o.me} on through this wire.` : `${cap0(B.me)} notices ${o.me} through this wire.`); }
     return { ...w, id: w.id || `${job[0]}-${w.slot.replace(/ /g, '_')}`, st, job, c: kindOf(w.net) ? w.net == 'GND' ? BLACK : two && w.net == low ? ORANGE : RED : colors[w.net], t, why };
   });
-  for (const w of base) { const l = base.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); Object.assign(w, { A: say(w.a, w.slot), B: say(w.b, w.slot) }); }
+  for (const w of base) { const l = base.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); Object.assign(w, { A: say(w.a, w.slot), B: say(w.b, w.slot), pins: [pinBy(w.a, w.slot), pinBy(w.b, w.slot)] }); }
   base.sort((a, b) => a.st - b.st || 'gsp'.indexOf(a.job[0]) - 'gsp'.indexOf(b.job[0]) || plan.order.indexOf(a.slot) - plan.order.indexOf(b.slot));
   const wires = () => asBuilt(data.id, base), wiresOf = id => base.filter(w => { const m = all[id].f.mark; return [w.a, w.b, w.pin || ''].some(k => m ? k.startsWith(m + '.') : Object.entries(LEG).some(([l, h]) => l.startsWith(id + '.') && stripOf(h) == stripOf(k))); }).map(w => w.id);
   // ---- Words with holes, sockets and colors in them

@@ -1,5 +1,6 @@
 // What a person does on each page of Pinbin, and what must happen.
 import assert from 'node:assert/strict';
+import { turned } from './wiring.mjs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -357,6 +358,12 @@ export const stepNames = size => async t => {
     }
   }
   assert.ok(words > 10, 'some steps show the way to a hole');
+  for (const id of ['meter', 'timer']) { // Also while the view turns, on a board for solder and with loose boards
+    await p.go('project-' + id); await p.evaluate(`setMode('3d'); ST.sel = null; pick('step', 1); return 1`); await p.is('is3() && M3.cur?.ready'); const [n, bad] = await p.evaluate(turned(0, 3)); assert.ok(n > 100, `${n} names`); assert.deepEqual(bad, [], id);
+  }
+  // A wire on a board for solder lies on its way. It does not hang above it, and the board gets lighter, because it is dark
+  await p.go('project-meter'); await p.evaluate(`setMode('3d'); ST.sel = null; pick('step', flatSteps(planNow()).findIndex(s => s.wire)); return 1`); await p.is('is3() && M3.cur?.ready');
+  assert.deepEqual(await p.evaluate(`M3.render(); const o = M3.cur.it.find(o => o.userData.id == wireNow().id); return [o.position.y, M3.cur.glass, document.querySelectorAll('#over .th').length]`), [0, false, 0]);
   // The words stay at their usual place. If a name is there, they take the nearest free one
   assert.deepEqual(await p.evaluate(`const holes = [[100, 100], [100, 120]], usual = [40, 88]; return [freePlace(usual, holes, 50, [], []), freePlace(usual, holes, 50, [[30, 80, 60, 28]], [])]`), [[40, 88], [28, 108]]); // Left of the second hole: directly below the name, and nearer than the right side
   quiet(p);

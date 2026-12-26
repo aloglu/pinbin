@@ -12,8 +12,10 @@ import { flatSteps, recordOf } from './projects.js';
 import { LEFT0, SIDES, VIEW, clamp, empty, is3, isFlat, room, settleFlat, soon, tools, view } from './part-view.js';
 import { air } from './details.js';
 import { pick } from './actions.js';
+import { HIGH, endOf, placeNames } from './place-names.js';
 
-const LIFT = 14, LEAST = 50; // Millimeters: how high a part hangs above its holes, and how much height stays in view
+const LIFT = 14, LEAST = 50; // Millimeters: how high a part or a wire hangs above its holes, and how much height stays in view
+const TURNS = [-.12, -.34, .3, -.6, .6]; // How the board can turn for a wire, the usual one first. A wire that runs from front to back covers its own hole at the usual one
 const big = (pr, id) => id == 'usb' || /:on$/.test(id) || pr.base.includes(id); // Too big to come close to
 let aimed = '', chosen0 = ''; // What the view was made for, and what was chosen then
 
@@ -25,8 +27,10 @@ export function wireNow() {
   const id = k == 'wire' ? pr.wires()[i]?.id : k == 'step' ? flatSteps(pr)[i]?.wire : null;
   return id ? pr.wires().find(w => w.id == id) : null;
 }
+const wireNames = (pr, w) => [w.a, w.b].map((k, i) => endName(pr, k) + (w.pins?.[i] ? ' · ' + w.pins[i] : '')); // The hole, and the name that stands at the pin next to it
 export const endName = (pr, k) => pr.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' + (k[1] == 'p' && pr.need?.pows?.length > 1 ? `, ${voltSay(pr.need.pows[+(k[0] == 'b')])}` : '') : k.replace(/^[UL]\./, ''));
 
+const riseNow = () => !planNow()?.solder && !!stepNow()?.wire; // A step shows the wire above its empty holes. On a board for solder, a wire lies on its way and a dark board hides a dark wire, so there it stays in its place and the board gets lighter
 function goneAt(pr, i) { // What is not there yet at this step. Unplugging takes the cable away again.
   const S = flatSteps(pr), all = new Set(S.flatMap(s => s.on)), now = new Set(pr.base);
   for (const s of S.slice(0, i + 1)) { if (/^Unplug/.test(s.t)) now.delete('usb'); (s.off || []).forEach(x => now.delete(x)); s.on.forEach(x => now.add(x)); }
@@ -41,7 +45,7 @@ function litNow() { // [what stays clear, or null for everything; what is not th
   if (k == 'chk') return [pr.checks()[i][3], []];
   if (k == 'help') return [pr.help()[i][2], []];
   if (k == 'var') return [pr.variants.find(v => v.id == ST.v[pr.id]).on, []];
-  if (k == 'step') { const s = flatSteps(pr)[i]; return [s.on.length ? s.wire ? withBoards(pr, s.on) : s.on : s.pts ? [] : null, goneAt(pr, i)]; }
+  if (k == 'step') { const S = flatSteps(pr), s = S[i], W = pr.wires().map(w => w.id); return [riseNow() ? [s.wire, ...new Set([...pr.base, ...S.flatMap(s => s.on)])].filter(id => id == s.wire || !W.includes(id)) : s.on.length ? s.wire ? withBoards(pr, s.on) : s.on : s.pts ? [] : null, goneAt(pr, i)]; } // The person counts holes for a wire, so the board and the parts stay clear
   return [null, []];
 }
 const screensOf = pr => pr.screens || []; // The loose boards that are not the main board
@@ -56,19 +60,24 @@ const sideNow = pr => { // Which side the chosen thing is on. null: it does not 
 
 // ---- Where the view goes
 function nearNow(pr) { // The contacts and the things to look at
-  const w = wireNow(), s = stepNow(), l = litNow()[0] || [], few = l.filter(id => !big(pr, id));
-  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && [pr.main?.id, ...pr.base.slice(1)].includes(l[0]) ? l : [], plug: s && pr.main?.f.seat && l.includes('usb') ? plugAt(pr.main.f, pr.usb) : null }; // plug: the end of the USB cable belongs to this step. The rest of the cable is too long
+  const w = wireNow(), s = stepNow(), l = litNow()[0] || [], few = (riseNow() ? [s.wire] : l).filter(id => !big(pr, id));
+  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && [pr.main?.id, ...pr.base.slice(1)].includes(l[0]) ? l : [], plug: s && !riseNow() && pr.main?.f.seat && l.includes('usb') ? plugAt(pr.main.f, pr.usb) : null }; // plug: the end of the USB cable belongs to this step. The rest of the cable is too long
 }
 const focusNow = pr => { const { pts, ids } = nearNow(pr); return pts.length ? pts.map(k => M3.V(...P3[pr.id](k))) : ids.map(M3.mid).filter(Boolean); };
 function aim(pr) {
-  const { pts, from, ids, plug } = nearNow(pr), [a, p] = stepNow()?.lift ? [-.3, .98] : M3.cur.view, look = ST.side ? [Math.PI - a, Math.PI - p] : [a, p], ps = [];
+  const { pts, from, ids, plug } = nearNow(pr), [a, p] = riseNow() ? [TURNS[0], .42] : stepNow()?.lift ? [-.3, .98] : M3.cur.view, look = ST.side ? [Math.PI - a, Math.PI - p] : [a, p], ps = [];
   if (!pts.length && !ids.length) return { view: look, min: 0 };
   for (const k of [...pts, ...from]) { const [x, y, z] = P3[pr.id](k); for (const d of [-6, 6]) ps.push(M3.V(x + d, y, z), M3.V(x, y, z + d)); }
   for (const [x, z] of plug || []) ps.push(M3.V(x, M3.TOP + pr.usb[2], z));
+  if (riseNow()) ps.push(...M3.points(ids[0]));
   const b = new M3.T.Box3();
-  M3.cur.it.filter(o => o.visible && ids.includes(o.userData.id)).forEach(o => b.expandByObject(o));
+  if (!riseNow()) M3.cur.it.filter(o => o.visible && ids.includes(o.userData.id)).forEach(o => b.expandByObject(o));
   if (!b.isEmpty()) for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) ps.push(M3.V(x, y, z));
-  return { ps, view: look, min: LEAST * (small() ? 1 : 1.5), pad: (small() ? [22, 22, 22, 46] : [60, 56, 60, 64]).map((v, i) => i == 2 ? v + room() : v) };
+  const w = { ps, view: look, min: LEAST * (small() ? 1 : 1.5), pad: (small() ? [22, 22, 22, 46] : [60, 56, 60, 64]).map((v, i) => i == 2 ? v + room() : v) };
+  if (!riseNow() || isFlat()) return w;
+  const at = pts.map(k => M3.V(...P3[pr.id](k))), own = [ids[0], pr.base[0], ...pts.map(k => k[1] == '.' && pr.loose?.[k[0]])], [best, over] = M3.clearest(w, TURNS, at, ids[0], litNow()[0].filter(id => !own.includes(id))), main = id => id == pr.main?.id;
+  M3.dim(over.filter(id => !main(id)), over.filter(main), at); // A part in front of a hole becomes glass. The main board stays clear, because the person reads the names on it, and only gets an opening
+  return best;
 }
 function spotOf(pr, [x, y]) { // Where a place in mm is in the flat drawing, in pixels
   const [a, b, w, h] = pr.box, W = view.clientWidth - room(), H = view.clientHeight, s = Math.min(W / w, H / h);
@@ -127,8 +136,8 @@ export function showProject(pr, fresh) {
   if (d3) {
     let [on, gone] = litNow();
     if (pr.screen) { const l = screensOf(pr); if (!screenOn()) gone = [...gone, ...l.map(i => i + ':on')]; if (on) on = [...on, ...l.filter(i => on.includes(i)).map(i => i + ':on')]; }
-    const up = stepNow()?.lift;
-    d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, up: up && { on: up, by: LIFT }, over: sceneNames, pad: (small() ? [4, 6, 0, 6] : [16, 20, 10, 16]).map((v, i) => (i == 2 ? v + room() : v) + air(W - room(), H)[i] / 2) });
+    const rise = riseNow(), up = rise ? from ? null : [stepNow().wire] : stepNow()?.lift;
+    d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, glass: rise, up: up && { on: up, by: LIFT }, over: sceneNames, pad: (small() ? [4, 6, 0, 6] : [16, 20, 10, 16]).map((v, i) => (i == 2 ? v + room() : v) + air(W - room(), H)[i] / 2) });
     if (!d3) stopModels();
   }
   view.classList.toggle('d3', d3);
@@ -137,6 +146,7 @@ export function showProject(pr, fresh) {
   view.setAttribute('aria-label', `${pr.name}. ${d3 && !from ? '3D model. Arrow keys turn it.' : `Flat drawing, ${VIEW.face}.`} Plus and minus change the size.`);
   if (two && moved && !flat) { const s = sideNow(pr); if (s !== null) ST.side = +s; else if (d3 && M3.cur.moved) ST.side = +M3.under(); }
   if (!d3) {
+    M3?.rest(); // A 3D picture that still waits would put its own rings over the flat drawing
     const [on, gone] = litNow();
     ST.drawnFlat = pr;
     $('#flat').innerHTML = `<svg class="art" viewBox="${pr.box.map(n2).join(' ')}" style="padding-right:${room()}px" role="img" aria-label="Wiring of ${esc(pr.name)}">${pr.flat(on, gone, wireNow()?.id, screenOn() ? pr.screen : null)}</svg>`;
@@ -155,10 +165,24 @@ export function showProject(pr, fresh) {
 }
 
 // ---- Rings and names
-function nameTag(x, y, t, o = {}) { // A name with a line to its point. o.dir: to the left (-1) or right (1). o.low: below the point. o.on: this many pixels to the right, because the name next to it had no room
-  const w = t.length * 8.6 + 16, W = view.clientWidth, by = o.low ? Math.min(view.clientHeight - 32, y + 22) : Math.max(4, y - 44), l0 = LEFT0, bx = clamp(x - w / 2 + (o.dir || 0) * (w / 2 + 14) + (o.on || 0), l0, Math.max(l0, W - w - 6 - room()));
-  const line = `M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(o.low ? by : by + 28)}`;
-  return `<g class="tag"><path class="hl" d="${line}"/><path d="${line}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`;
+// Each of these gives names with their usual places: { t: the words, at: the point, w: the width, box, end: where the line ends }. Then place-names.js looks for faults
+function nameTag(x, y, t, o = {}) { // o.dir: to the left (-1) or right (1). o.low: below the point. o.on: this many pixels to the right, because the name next to it had no room
+  const w = t.length * 8.6 + 16, by = o.low ? Math.min(view.clientHeight - 32, y + 22) : Math.max(4, y - 44), l0 = LEFT0, bx = clamp(x - w / 2 + (o.dir || 0) * (w / 2 + 14) + (o.on || 0), l0, Math.max(l0, view.clientWidth - w - 6 - room()));
+  return { t, at: [x, y], w, box: [bx, by], end: [bx + w / 2, o.low ? by : by + HIGH] };
+}
+let last = null; // The names of the picture before this one: { sig, off: for each name, how far its box is from its point, now: the same, but on its way there }
+function tags(l, px, legs, avoid) { // The names in their places. While somebody moves the view, each name stays with its point as long as it can, and then it slides to a better place
+  l.forEach((p, i) => { p.id = p.t + ' ' + l.slice(0, i).filter(q => q.t == p.t).length; }); // Both ends of a wire can have the same name
+  const moved = px ? M3.cur.moved : VIEW.moved; if (moved) l = l.filter(({ at: [x, y] }) => x > LEFT0 && y > 0 && x < view.clientWidth - room() && y < view.clientHeight); // The name of a hole outside the picture would only be in the way
+  if (!l.length) return '';
+  const sig = JSON.stringify([ST.cur, ST.sel, ST.v, !!px]), was = moved && last?.sig == sig ? last : null;
+  const n = placeNames(l, [LEFT0, 4, view.clientWidth - 6 - room(), view.clientHeight - 4], { legs, avoid, was: was && l.map(p => was.off[p.id]) }), off = n.map(p => [p.b[0] - p.at[0], p.b[1] - p.at[1]]);
+  const ease = was && !matchMedia('(prefers-reduced-motion: reduce)').matches, now = off.map((o, i) => o.map((v, j) => { const a = ease && was.now[n[i].id] ? was.now[n[i].id][j] : v; return Math.abs(v - a) < 1 ? v : a + (v - a) * .22; })), way = now.some((o, i) => o.some((v, j) => v != off[i][j]));
+  const byId = a => Object.fromEntries(n.map((p, i) => [p.id, a[i]])), next = last = { sig, off: { ...was?.off, ...byId(off) }, now: byId(now) }; if (way) requestAnimationFrame(() => { if (last == next) px ? M3.draw() : sceneNames(); });
+  return n.map((p, i) => {
+    const b = [p.at[0] + now[i][0], p.at[1] + now[i][1], p.w], [u, v] = way ? endOf(p.at, b) : p.e, d = `M${n2(p.at[0])} ${n2(p.at[1])}L${n2(u)} ${n2(v)}`;
+    return `<g class="tag"><path class="hl" d="${d}"/><path d="${d}"/><rect x="${n2(b[0])}" y="${n2(b[1])}" width="${n2(p.w)}" height="${HIGH}"/><text x="${n2(b[0] + p.w / 2)}" y="${n2(b[1] + 19.5)}" text-anchor="middle">${esc(p.t)}</text></g>`;
+  }).join('');
 }
 function pairOn(q, n, dir) { // Two names next to each other at an edge of the view: both move by what one of them has too little
   if (!dir(0)) return 0; const w = i => n[i].length * 8.6 + 16, l = dir(0) < 0 ? 0 : 1; return Math.min(0, view.clientWidth - 6 - room() - w(1 - l) - q[1 - l][0] - 14) || Math.max(0, LEFT0 - q[l][0] + 14 + w(l));
@@ -167,11 +191,10 @@ function pairOn(q, n, dir) { // Two names next to each other at an edge of the v
 function nameTags(q, n, flat, side) { // side: 1 or -1 puts the names of a column of holes on one side
   const W = view.clientWidth, H = view.clientHeight, o = q.map((p, i) => ({ x: p[0], y: p[1], t: n[i], w: n[i].length * 8.6 + 14 }));
   const low = Math.max(...o.map(p => p.y)), left = Math.min(...o.map(p => p.x)), right = Math.max(...o.map(p => p.x));
-  let s = '';
+  const s = [];
   const put = (p, x, y, ex, ey) => {
     y = clamp(y, 4, H - 32); x = clamp(x, LEFT0, Math.max(LEFT0, W - 6 - room() - p.w));
-    const d = `M${n2(p.x)} ${n2(p.y)}L${n2(ex)} ${n2(ey)}`;
-    s += `<g class="tag"><path class="hl" d="${d}"/><path d="${d}"/><rect x="${n2(x)}" y="${n2(y)}" width="${n2(p.w)}" height="28"/><text x="${n2(x + p.w / 2)}" y="${n2(y + 19.5)}" text-anchor="middle">${esc(p.t)}</text></g>`;
+    s.push({ t: p.t, at: [p.x, p.y], w: p.w, box: [x, y], end: [ex, ey] });
   };
   const spread = (l, at, size, gap) => { // Next to each other, as close to their points as they fit
     let e = -1e9;
@@ -219,23 +242,25 @@ export function sceneNames(px) { // px: from a 3D point to pixels. Without it, t
   };
   let out = '';
   if (w) {
-    const a = at(w.a), b = at(w.b), d = a[0] < b[0] ? -1 : 1, two = [endName(pr, w.a), endName(pr, w.b)], on = Math.abs(a[1] - b[1]) < 34 ? pairOn([a, b], two, i => i ? -d : d) : 0, r = w.k && w.k != 'link' ? 1.9 : 1.25;
-    out = nameTag(a[0], a[1], two[0], { dir: d, on }) + nameTag(b[0], b[1], two[1], { dir: -d, on }) + `<g class="rg">${ring(w.a, r)}${ring(w.b, r)}</g>`;
+    const a = at(w.a), b = at(w.b), d = a[0] < b[0] ? -1 : 1, two = wireNames(pr, w), on = Math.abs(a[1] - b[1]) < 34 ? pairOn([a, b], two, i => i ? -d : d) : 0, r = w.k && w.k != 'link' ? 1.9 : 1.25;
+    const rise = px && !isFlat() && riseNow(), dip = w.k == 'link' ? 3 : 6.5, hang = rise ? [w.a, w.b].map(k => [at(k, 0, 0, LIFT - dip), at(k)]) : [], names = tags([nameTag(a[0], a[1], two[0], { dir: d, on, low: rise }), nameTag(b[0], b[1], two[1], { dir: -d, on, low: rise })], px, hang, rise && M3.points(w.id).map(px));
+    out = `<g class="rg">${hang.map(l => line(way(l), 'th')).join('')}</g>` + names + `<g class="rg">${ring(w.a, r)}${ring(w.b, r)}</g>`;
   } else if (s?.pts) {
     const up = !!s.lift, q = s.pts.map(k => at(k)), n = s.pts.map(k => endName(pr, k)), c = s.path, under = px ? M3.under() : ST.side;
     const xs = q.map(p => p[0]), ys = q.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs), tall = Math.max(...ys) - Math.min(...ys), pair = q.length == 2;
     const column = up && wide < 60 && wide < tall && (pair || wide < 30) && (tall < 90 || !pair), side = Math.max(...xs) > W - 190 || c?.dc < 0 ? -1 : 1;
     const dir = i => !pair || !(wide < 130 || px && c?.dr < 0) ? 0 : q[i][0] < q[1 - i][0] || q[i][0] == q[1 - i][0] && i == 0 ? -1 : 1;
-    const names = new Set(n).size < n.length ? '' : column ? nameTags(q, n, !px, side) : q.length > 2 ? nameTags(q, n, !px) : q.map((p, i) => nameTag(p[0], p[1], n[i], { low: up && (px || !(c?.dr < 0)), dir: dir(i), on: pair && pairOn(q, n, dir) })).join('');
+    const legs = up && px ? s.pts.map(k => [at(k, 0, 0, LIFT - (s.dip || 3.2)), at(k)]) : [];
+    const names = tags(new Set(n).size < n.length ? [] : column ? nameTags(q, n, !px, side) : q.length > 2 ? nameTags(q, n, !px) : q.map((p, i) => nameTag(p[0], p[1], n[i], { low: up && (px || !(c?.dr < 0)), dir: dir(i), on: pair && pairOn(q, n, dir) })), px, legs);
     let count = '', say = '';
     if (c && !under) { // Count along the rows from a hole that is easy to find
       const [fc, fr] = c.from, tr = c.to[1], holes = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [fc, fr + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [fc + (i + 1) * Math.sign(c.dc), tr])].map(h => at(h));
       const words1 = [c.dr && `${Math.abs(c.dr)} ${c.dr < 0 ? 'up' : 'down'}`, c.dc && `${Math.abs(c.dc)} ${c.dc < 0 ? 'left' : 'right'}`].filter(Boolean).join(', '), p = holes[Math.round(Math.abs(c.dr || c.dc) / 2)];
-      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, [x, y] = freePlace([p[0] + dx, p[1] + (c.dr ? -12 : names ? -38 : 14)], holes, tw, boxesOf(names), [...q, ...linesOf(names), ...up && px ? s.pts.flatMap(k => [.25, .5, .75, 1].map(f => at(k, 0, 0, LIFT * f))) : []]); // Not on the legs that hang above the holes, and not on a line to a name
+      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, [x, y] = freePlace([p[0] + dx, p[1] + (c.dr ? -12 : names ? -38 : 14)], holes, tw, boxesOf(names), [...q, ...linesOf(names), ...legs.flatMap(([[a, b], [c, d]]) => [0, .3, .6].map(f => [a + (c - a) * f, b + (d - b) * f]))]); // Not on the legs that hang above the holes, and not on a line to a name
       count = line(way(holes), 'th') + holes.slice(0, -1).map((h, i) => `<circle cx="${n2(h[0])}" cy="${n2(h[1])}" r="${i ? 3.2 : 5.5}"/>`).join('');
       say = `<g class="tag"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(tw)}" height="24"/><text x="${n2(x + tw / 2)}" y="${n2(y + 17)}" text-anchor="middle">${words1}</text></g>`;
     }
-    if (up && px) count += s.pts.map(k => { const a = at(k, 0, 0, LIFT - (s.dip || 3.2)), b = at(k); return line(way([a, b]), 'th') + `<circle cx="${n2(b[0])}" cy="${n2(b[1])}" r="2.6"/>`; }).join('');
+    count += legs.map(([a, b]) => line(way([a, b]), 'th') + `<circle cx="${n2(b[0])}" cy="${n2(b[1])}" r="2.6"/>`).join('');
     out = names + `<g class="rg">${count}${s.pts.map(k => ring(k)).join('')}</g>` + say;
   }
   $('#over').innerHTML = out;
