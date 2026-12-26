@@ -13,7 +13,9 @@ const told = `(id => { const pr = PLAN[id]; return { needs: needsOf(pr).map(n =>
 for (const { id } of all.project) test(`a visitor sees the same ${id} as the owner`, async () => {
   const owner = await load({ ...all, build: [] }), guest = await load({ ...shown[id], project: shown[id].project });
   assert.deepEqual(plain(guest(told)(id)), plain(owner(told)(id)));
-  assert.deepEqual(shown[id].part.map(p => p.id).sort(), plain(guest(told)(id)).needs); // Every part that it needs, and no other one
+  const { needs } = plain(guest(told)(id)), lent = shown[id].part.flatMap(p => p.fit?.like || []); // A part can take its legs from another one
+  assert.deepEqual(shown[id].part.map(p => p.id).sort(), [...new Set([...needs, ...lent])].sort()); // Every part that it needs, and no other one
+  for (const p of shown[id].part) for (const x of p.src || []) assert.ok(x.url || Object.values(x).every(v => !v), 'a note of the owner in a source stays private');
 });
 
 test('the marks of the owner stay out of a shared page, and a visitor saves nothing', async () => {

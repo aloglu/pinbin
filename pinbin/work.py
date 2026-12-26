@@ -171,6 +171,7 @@ class Work:
     def _touched(after, effects):
         did = {e["id"]: e for e in effects if e["do"] != "count"}
         parts = {i for i, e in did.items() if e["kind"] == "part" and set(e.get("set", {"fit": 1})) - set(NOT_FOR_PLANS)}
+        parts |= {p["id"] for p in after["part"] if (p.get("fit") or {}).get("like") in parts}  # It stands like a part that changed
         plans = {i for i, e in did.items() if set(e.get("set", {"plan": 1})) != {"archived"}}  # The archive changes nothing on the desk
         return [p["id"] for p in after["project"] if p["id"] in plans or any(o["part"] in parts for o in p["with"].values()) or p["board"] in parts]
 

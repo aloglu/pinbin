@@ -6,10 +6,9 @@ const SECONDS = {
   'the picture follows the hand, desktop': 180, 'the model stays light': 90,
   'organizers with drawers, desktop': 200, 'organizers with drawers, phone': 74, 'Settings and the usual ways, desktop': 97, 'Settings and the usual ways': 54,
   'addresses, and loading the page, desktop': 87, 'addresses, and loading the page': 46, 'a link for somebody else, phone': 80, 'a link for somebody else': 60,
-  'parts and the list': 88, 'rows that open': 65, 'ways through Pinbin': 53, 'parts that are copied from photos, desktop': 61, 'parts that are copied from photos': 15,
+  'parts and the list': 88, 'rows that open': 65, 'ways through Pinbin': 53, 'every kind of model, desktop': 61, 'every kind of model': 15,
   'audit of parts': 42, 'the sign-in with a passkey': 40, 'any way': 39, 'project pages': 38, 'the picture follows the hand': 35, 'the history of everything': 33,
   'find a resistor and the holes of a breadboard': 31, 'what the agent adds': 28, 'audit of projects': 25, drafts: 24, 'project steps': 20,
-  'parts that come in families, desktop': 25, 'parts that come in families': 8,
 };
 const seconds = name => SECONDS[Object.keys(SECONDS).find(k => name.startsWith(k))] ?? 40; // The first one that fits
 

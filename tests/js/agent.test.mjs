@@ -20,17 +20,18 @@ test('the two examples have nothing wrong, and their layouts stay', () => {
 
 test('data of a project: each mistake is named', () => {
   for (const [path, v, expect] of [
-    ['board', 'nano', /only for the Arduino Uno/], ['with', {}, /1 to 20 things/], ['with', Object.fromEntries(Array.from({ length: 21 }, (_, i) => ['r' + i, night.with.led])), /1 to 20 things/],
+    ['board', 'nano', /board must be a main board that the parts know: uno\./], ['with', {}, /1 to 20 things/], ['with', Object.fromEntries(Array.from({ length: 21 }, (_, i) => ['r' + i, night.with.led])), /1 to 20 things/],
     ['stages', [], /1 to 4 stages/], ['stages', ['x'], /1 to 4 stages/], ['with.uno', night.with.led, /a word that Pinbin uses itself/], ['with.Led', night.with.led, /small letters/],
     ['with.led.color', 'red', /color is not a field/], ['with.led.part', 'aht', /aht cannot stand on a breadboard yet/], ['with.led.name', 'x'.repeat(31), /name must be text/], ['with.led.stage', 1, /number of a stage/], ['with.led.stage', '0', /number of a stage/],
     ['with.led.legs', null, /legs must say where/], ['with.led.legs.tip', 'GND', /it has no leg tip/], ['with.led.legs.plus', 'a b', /must go to a connection/], ['with.led.legs.plus', '(', /must go to a connection/], ['with.led.legs.plus', 5, /must go to a connection/], ['with.led.why', { plus: 5 }, /why must give/],
-    ['with.screen', { ...timer.with.lcd }, /must have the name lcd/], ['nets', { NOTHING: {} }, /nets can give a name/], ['nets.LIGHT', { color: 'red' }, /nets can give a name/], ['apart', [['led', 'nobody', 5]], /apart must be/], ['screen', ['a', 'b'], /screen must be/],
+    ['with.other', { ...timer.with.lcd }, null], ['nets', { NOTHING: {} }, /nets can give a name/], ['nets.LIGHT', { color: 'red' }, /nets can give a name/], ['apart', [['led', 'nobody', 5]], /apart must be/], ['screen', ['a', 'b'], /no thing in with is one/],
     ['stages.0.name', '', /needs a name/], ['stages.0.wait', 5, /wait must be text/], ['stages.0.last2', 'x', /last2 is not a field/], ['stages.0.on', ['nobody'], /on must be a list of/], ['stages.0.try', 'x', /try must be a list/], ['stages.0.try.0.t', 'x'.repeat(41), /at most 40/],
     ['stages.0.try.0.b', 'x'.repeat(331), /at most 330/], ['stages.0.try.0.on', ['nobody'], /on must be a list of/], ['stages.0.try.0.res', [['Works', 'yes', 'Good']], /res must be a list/], ['stages.1', { name: 'More' }, /last must say/],
     ['help', [['a', 'b', ['nobody']]], /help must be/], ['checks', [['maybe', 'a', 'b', []]], /checks must be/], ['code', 'int a;', /setup and loop/], ['code', undefined, /setup and loop/],
     ['code', night.code.replace('LIGHT, glow', '9, glow'), /uses a pin number in “analogWrite\(9”/], ['code', night.code.replace(/const (byte|int) LIGHT\s*=\s*\d+;/, '#define LIGHT 9'), /not #define/],
     ['code', night.code.replace('void setup', 'const byte FAN = 4;\nvoid setup').replace('pinMode(', 'pinMode(FAN, OUTPUT); pinMode('), /uses the pin FAN, but no leg/],
-  ]) assert.match(about(path, v), expect, path);
+  ]) if (expect) assert.match(about(path, v), expect, path); else assert.equal(about(path, v), '', path); // A screen can have any name
+  assert.match(about('with.other', timer.with.lcd, timer), /only one screen fits/); assert.match(about('with.led.part', 'uno'), /is a main board\. Name it in board/);
   assert.equal(about('about', undefined) + about('help', undefined) + about('nets', undefined) + about('apart', undefined) + about('stages.0.try', undefined), '', 'these can be left out');
 });
 
@@ -91,7 +92,7 @@ test('a board for solder keeps its layout, or nothing is saved', () => {
 });
 
 test('the steps before a change get the parts of that time, and those after it the new parts', async () => {
-  const one = await page(), led = part.find(p => p.id == 'ledr'), of = fit => ({ part: [...part, { ...led, id: 'lamp', name: 'Lamp', fit: { like: 'led', ...fit } }], project: [put(night, 'with.led.part', 'lamp'), kadran] });
+  const one = await page(), led = part.find(p => p.id == 'ledr'), of = fit => ({ part: [...part, { ...led, id: 'lamp', name: 'Lamp', fit: { like: 'ledr', ...fit } }], project: [put(night, 'with.led.part', 'lamp'), kadran] });
   const test = t => ({ test: { t, legs: ['plus', 'minus'], b: 'Touch both legs.', res: [['It lights', 'ok', 'Good.'], ['Nothing', 'stop', 'Turn it.']] } });
   const r = one(`checkAll(${J(of(test('Test the lamp')))}, ${J(of(test('Look at the lamp')))}, ['night', 'kadran'], ['lamp'], [])`), { night: n, kadran: k } = r.projects;
   assert.equal(say(r.wrong) + (n.wrong || '') + (k.wrong || ''), ''); assert.deepEqual([...k.old], [...k.steps]);
@@ -105,7 +106,7 @@ test('a resistor with an impossible value gets an answer, and no endless search'
 });
 
 test('the text screen: every letter has its dots, and other signs are refused', () => {
-  const dots = js('LCD.dots'), all = Array.from({ length: 94 }, (_, i) => String.fromCharCode(32 + i)).filter(c => c != '\\');
+  const dots = js('DOTS'), all = Array.from({ length: 94 }, (_, i) => String.fromCharCode(32 + i)).filter(c => c != '\\');
   for (const c of [...all, '°']) { assert.equal(dots[c]?.length, 5, c); assert.ok(c == ' ' || dots[c].some(x => x), `${c} is empty`); assert.ok(dots[c].every(x => x >= 0 && x < 256), c); }
   assert.equal(new Set(all.map(c => String(dots[c]))).size, all.length, 'no two letters look the same');
   // The dots of the maker’s sheet, HD44780U, table 4 (ROM code A00), from top to bottom
@@ -114,7 +115,7 @@ test('the text screen: every letter has its dots, and other signs are refused', 
   const say2 = f => { const d = structuredClone(timer); f(d); return say(js(`wrongData(${J(d)})`)); };
   assert.equal(say2(d => { d.screen = ['Room: 22.4 °C', 'Low 21.8 Hi 23.1']; }), '');
   assert.match(say2(d => { d.screen = ['Çay ☕', 'a~b']; }), /the text screen has no Ç ☕ ~\. .*also .*°/);
-  assert.match(say2(d => { d.screen = ['a'.repeat(17), '']; }), /at most 16/);
+  for (const l of [['a'.repeat(17), ''], ['a'], 'ab', ['a', 5]]) assert.match(say2(d => { d.screen = l; }), /screen must be the 2 lines on the text screen, each with at most 16/);
 });
 
 test('a project with only what it must have still gets all its pages', () => {
@@ -126,17 +127,17 @@ test('a project with only what it must have still gets all its pages', () => {
 const SONAR = { job: 'Distance', me: 'the distance sensor', legs: [['VCC', 0, 0], ['Trig', 1, 0], ['Echo', 2, 0], ['GND', 3, 0]], body: [{ x: 3.8, y: 2, w: 45, h: 8 }] };
 test('fit of a part: each mistake is named', () => {
   const wrong = (own, id = 'thing') => say(js(`wrongFit(${J(id)}, ${J(own)})`));
-  for (const ok of [{ ...SONAR, row: ['VCC', 'Trig'], flat: [0, 1], put: 'Turn the flat side {flat}.' }, SONAR, { ohm: 4700 }, { like: 'led', me: 'the green LED' }, { ...SONAR, volts: [4.5, 5.5], io: 5, gives: ['Echo'], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 15 }], tall: 20, turns: [0], row: ['VCC', 'GND'], say: { VCC: 'first leg' }, why: { VCC: 'Power.' }, put: 'Push it in.', checks: [['check', 'a', 'b']], help: [['a', 'b']], test: { t: 'Test it', legs: ['VCC', 'GND'], b: 'Do it.', res: [['No beep', 'ok', 'Good.']] } }])
+  for (const ok of [{ ...SONAR, row: ['VCC', 'Trig'], flat: [0, 1], put: 'Turn the flat side {flat}.' }, SONAR, { ohm: 4700 }, { like: 'ledr', me: 'the green LED' }, { ...SONAR, printed: false, needs: 5 }, { ...SONAR, volts: [4.5, 5.5], io: 5, gives: ['Echo'], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 15 }], tall: 20, turns: [0], row: ['VCC', 'GND'], say: { VCC: 'first leg' }, why: { VCC: 'Power.' }, put: 'Push it in.', checks: [['check', 'a', 'b']], help: [['a', 'b']], test: { t: 'Test it', legs: ['VCC', 'GND'], b: 'Do it.', res: [['No beep', 'ok', 'Good.']] } }])
     assert.equal(wrong(ok), '', J(ok));
   for (const [own, expect] of [
-    [[], /set of named fields/], [{ ...SONAR, size: 4 }, /size is not a field/], [{ like: 'motor' }, /like must be one of/], [{ like: 'uno' }, /like must be one of/], [{ ohm: 0 }, /ohm must be a number/], [{ ohm: 10, me: 'the x' }, /use only checks and help/],
+    [[], /set of named fields/], [{ ...SONAR, size: 4 }, /size is not a field/], [{ like: 'motor' }, /like must be the id of another part/], [{ like: 'box' }, /like must be the id/], [{ like: 'ledy' }, /like must be the id/], [{ like: 'uno' }, /legs must be a list/], [{ ...SONAR, printed: 1 }, /printed must be/], [{ ...SONAR, needs: '5' }, /needs must be a number/], [{ ohm: 0 }, /ohm must be a number/], [{ ohm: 10, me: 'the x' }, /use only checks and help/],
     [{ ...SONAR, legs: undefined }, /legs must be a list/], [{ ...SONAR, legs: [['a.b', 0, 0]] }, /legs must be a list/], [{ ...SONAR, legs: [['a', .5, 0]] }, /legs must be a list/], [{ ...SONAR, legs: [['a', 0, 0], ['a', 1, 0]] }, /legs must be a list/],
     [{ ...SONAR, legs: [['a', 1, 0]] }, /one leg must be at 0, 0/], [{ ...SONAR, legs: [['a', 0, 0], ['b', 0, 0]] }, /same hole/], [{ ...SONAR, body: [{ w: 5 }] }, /body must be/], [{ ...SONAR, body: 'rod' }, /body must be/], [{ ...SONAR, body: [{ a: [0], b: [0, 0], r: 1 }] }, /body must be/],
     [{ ...SONAR, job: '' }, /job must be/], [{ ...SONAR, me: 'sensor' }, /me must name it/], [{ ...SONAR, turns: [4] }, /turns must be/], [{ ...SONAR, gives: ['Out'] }, /gives must be a list of legs/], [{ ...SONAR, say: { Out: 'x' } }, /say must name legs/], [{ ...SONAR, why: { VCC: 5 } }, /why must give/],
     [{ ...SONAR, row: ['VCC', 'Trig'] }, /needs put/], [{ ...SONAR, flat: [1, 1] }, /flat must be/], [{ ...SONAR, flat: 'up' }, /flat must be/], [{ ...SONAR, tall: '20' }, /tall must be a number/], [{ ...SONAR, io: 0 }, /io must be a number/], [{ ...SONAR, volts: [5, 3] }, /volts must be/], [{ ...SONAR, volts: 5 }, /volts must be/], [{ ...SONAR, put: 5 }, /put must be text/], [{ ...SONAR, ways: [{ from: 'VCC', to: 'Out' }] }, /must be legs/],
     [{ ...SONAR, ways: [{ from: 'VCC', to: 'GND', ma: '9' }] }, /ma must be a number/], [{ ...SONAR, ways: 5 }, /ways must be a list/], [{ ...SONAR, test: { t: 'a' } }, /test needs/], [{ ...SONAR, checks: [['stop', 'a', 'b']] }, /checks must be/], [{ ...SONAR, help: ['a'] }, /help must be/],
   ]) assert.match(wrong(own), expect, J(own));
-  assert.match(wrong(SONAR, 'btn'), /Pinbin has its own numbers/);
+  assert.match(wrong({ like: 'thing' }), /like must be the id/, 'not itself');
 });
 
 test('power and signals of a part with its own numbers', () => {
@@ -147,7 +148,7 @@ test('power and signals of a part with its own numbers', () => {
   assert.match(checks({ ways: [{ from: '1', to: '2', ma: 450 }] }), /stop: Everything together needs too much/); assert.doesNotMatch(checks({ ways: [{ from: '1', to: '2', ma: 300 }] }), /too much/);
   assert.doesNotMatch(checks({ ways: [{ from: '1', to: '2', ma: 385 }] }), /too much/); assert.match(checks({ ways: [{ from: '1', to: '2', ma: 390 }] }), /too much/); // The LED takes 14 mA more
   assert.match(checks({ ways: [] }), /check: Pinbin has no numbers for the light sensor/);
-  const button = io => js(`{ const was = FIT.led; FIT.ledy = { ...was, io: ${io} }; const l = make({ ...PLAN.night.data, with: { ...PLAN.night.data.with, led: { part: 'ledy', legs: { plus: 'LIGHT', minus: 'GND' } } } }, PLAN.night.plan, PLAN.night.data.code).checks().map(c => c[1]); FIT.ledy = was; l.join('\\n') }`);
+  const button = io => js(`{ const was = FIT.ledr; FIT.ledy = { ...was, io: ${io} }; const l = make({ ...PLAN.night.data, with: { ...PLAN.night.data.with, led: { part: 'ledy', legs: { plus: 'LIGHT', minus: 'GND' } } } }, PLAN.night.plan, PLAN.night.data.code).checks().map(c => c[1]); FIT.ledy = was; l.join('\\n') }`);
   assert.match(button(3.3), /The Arduino sends too much to/); assert.doesNotMatch(button(5), /The Arduino sends too much/);
 });
 
@@ -210,7 +211,7 @@ test('what is open about a part stands in the project', async () => {
 });
 
 test('no layout: the answer says why', () => {
-  assert.equal(js(`badSay([['no pin', 'LIGHT'], ['joins', 'x', 'A', 'B'], ['too close', 'a', 'b'], ['no pin', 'LIGHT']])`), 'LIGHT: no pin of the Arduino can do this job, or two connections want the same pin. A and B touch. a and b do not fit next to each other');
+  assert.equal(js(`badSay([['no pin', 'LIGHT'], ['joins', 'x', 'A', 'B'], ['too close', 'a', 'b'], ['no pin', 'LIGHT']])`), 'LIGHT: no pin of the main board can do this job, or two connections want the same pin. A and B touch. a and b do not fit next to each other');
   const plan = text('node/planner.js'), kinds = [...plan.matchAll(/bad\.push\(\['([^']+)'/g)].map(m => m[1]);
   assert.ok(kinds.length > 5); for (const k of kinds) assert.ok(js(`'${k}' in BAD`), `${k} has no words`);
 });

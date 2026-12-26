@@ -2,6 +2,28 @@
 
 A model is data in the part record: sizes, places and colors. Pinbin draws it in 3D and flat. It waits until the person keeps it, so make it good.
 
+## Ready-made models
+Some common things look the same in every workshop. For these, send a name and the sizes instead of a model: `"newshape": {"ready": "pins", "n": 40}`. Use one only if the part of the person really looks like this. `from` can say where the sizes come from, as in the example below.
+
+| `ready` | It needs | It can have |
+|---|---|---|
+| `resistor` | `ohm` (0 for a bridge) | `stripes`: 4 or 5. A resistor with `"fit": {"ohm": …}` gets its picture by itself |
+| `led` | `color`: red, yellow, green, blue, white or orange | |
+| `pins` | `n` | `long` in mm, `bent`, `color` |
+| `sockets` | `n` | `bent`, `round` |
+| `capacitor` (a round can) | `text`, `wide`, `high` | |
+| `diode` | `wide`, `long`, `wire` (its thickness) | `text`, `color`, `band`, `glass` |
+| `to-92`, `to-220` | `text`, and `below` for `to-92` | |
+| `dip` | `n`: 8 to 28 legs, `text` | |
+| `button` (6 × 6 mm), `usb cable` (with a square plug) | | |
+| `screw` | `wide`, `long` | |
+| `post`, `cap`, `magnet` | `high`; `color`; `wide` and `high` | |
+| `battery` (flat, with two wires) | `text`, `size` `[length, width, thickness]` | `below` |
+| `wires` | `ends`: pin to pin, pin to socket, socket to socket or bent | |
+| `breadboard` | `size`: half, full, mini or mini with screws | `color` |
+
+For everything else, make the model as follows.
+
 ## Before you start
 1. Judge the photos with the four rules in “Its picture” in the guide “part”. If one is missing or not clear, ask for it. Do not make a model from a bad photo.
 2. Take the outside size from the maker's drawing. Take each place from the photo: find the scale from two pins with a known distance, and write down how you turn pixels into mm.
@@ -39,23 +61,33 @@ Everything is in **mm**. x goes to the right, y goes toward the person, z goes u
 | `view` | `[turn, tilt]` in degrees: how the person sees it first. Tilt 0 is from straight above, and 90 is from the side |
 | `unseen` | The sides that no photo shows: `top`, `bottom`, `front`, `back`, `left`, `right` |
 | `pins` | One for each pin of the record, in the same order and with the same name. `at`: the place where a wire goes on. `kind`: `pow`, `gnd`, `sig` or `oth`. `side`: where its name stands, `l`, `r`, `t` (above) or `b` (below). A wrong place makes the person connect a wrong pin, so compare each one with the photo. For a pin on the back of the board, z is `-thick` or lower: then its name appears only on that side. For a board with two long rows, turn the board so that the rows are left and right, or the names do not fit |
-| `items` | The things, up to 2500 with all copies |
+| `items` | The things, up to 5000 with all copies |
+| `two` | `true` if the person can turn it over. With things on the back, Pinbin knows this already |
+| `face` | The side that shows the most, if it is not the top. A list then shows this side: `front`, `back`, `left` or `right` |
+| `stuff` | Your own materials: `{"rubber": {"color": "#222222", "rough": 0.9}}`. Each can have `color`, `rough`, `metal`, `coat`, `gloss`, `shine`, `see` (how much of it you see, for glass) from 0 to 1, and `light` from 0 to 2. Then use its name in `as` |
+| `stand` | How it stands in a project. See the end of this guide |
 
 ## Things
-Each thing has `is`, and `at` with `[x, y]` or `[x, y, z]`. For the same thing at more places, use `every` with a list of places instead of `at`. `turn` turns it to the right, in degrees, around its place. `side: "back"` puts it under the board: turn the board over like a page of a book, and use the places that you then see. x starts at the left edge again, and z goes away from the board.
+Each thing has `is`, and `at` with `[x, y]` or `[x, y, z]`. For the same thing at more places, use `every` with a list of places instead of `at`. For rows of the same thing, use `grid`: `[columns, rows, mm to the next column, mm to the next row]`. `turn` turns it to the right, in degrees, around its place. `tilt` moves its top toward the person, and `roll` moves its top to the right. `side: "back"` puts it under the board: turn the board over like a page of a book, and use the places that you then see. x starts at the left edge again, and z goes away from the board.
 
 | `is` | Fields | What it is |
 |---|---|---|
-| `plate` | `size` or `line`, `high`, `holes`, `r`, `bevel`, `edge` | A flat piece: a board, a cover. `line`: the outline as points. `holes`: `[x, y, radius]` or `[x, y, width, depth]`. `edge`: the color of its sides |
+| `plate` | `size` or `line`, `high`, `holes`, `r`, `bevel`, `edge`, `taper`, `smooth` | A flat piece: a board, a cover. `line`: the outline as points. `holes`: `[x, y, radius]`, `[x, y, width, depth]` or a list of points. `edge`: the color of its sides. `taper`: how large its top is, such as 0.9 |
 | `box` | `size` `[width, depth, height]`, `r`, `bevel` | A box from its back left corner. `r`: round corners seen from above. `bevel`: a soft edge |
-| `round` | `line`, `to` | Something round: a knob, a can. `line`: points `[radius, height]` from the bottom to the top. `to`: where its top looks, `up`, `front`, `back`, `left` or `right` |
+| `round` | `line`, `to`, `sweep` | Something round: a knob, a can. `line`: points `[radius, height]` from the bottom to the top. `to`: where its top looks, `up`, `front`, `back`, `left` or `right`. `sweep`: `[first degree, how many degrees]` for only a piece of it |
+| `rod` | `r`, `high`, `r2`, `hole`, `sides`, `open`, `sweep` | A rod from the bottom up. `r2`: the radius at the top. `hole`: open in the middle, with this radius. `sides`: 6 for a nut |
+| `ball` | `size`, `half`, `square` | A ball or an egg around its middle. `square`: from 0.1 to 1, and a small number makes it more like a box |
+| `ring` | `r`, `thick`, `long` | A ring of wire. `long`: how many degrees of it are there |
+| `tube` | `line`, `r`, `bend`, `soft` | A wire or a leg along points `[x, y, z]`. `bend`: the radius of its corners. `soft: true`: a cable with soft bends |
+| `sheet` | `size` or `r` | A thin colored surface without a height |
+| `faces` | `points`, `faces` | Any shape with flat sides. Each face names its corners by their number in `points` |
 | `rail` | `line`, `long`, `along`, `holes` | One shape pulled along `y` or `x`: a USB socket. `line`: points `[across, height]`. `holes`: lists of points for its opening |
 | `chip` | `size`, `legs` | A black chip with bent legs on its left and right side. `legs`: how many on each side |
 | `small` | `size` | A small part on the board, with its metal ends and solder. `size` includes them. The color is the color of its middle |
 | `pin` | `long`, `to`, `base` | A pin that starts at `at` and goes `up` or `down`. `base: true`: the black plastic around it |
 | `socket` | `n`, `high` | A black row of `n` openings, 2.54 mm apart. `at` is the first opening. 8.5 mm is a usual height |
 | `pad`, `joint` | `r`, `hole` | A gold ring with a hole, and a drop of solder |
-| `print` | `size`, `marks` | What is printed on a surface. `at` has the height of this surface |
+| `print` | `size`, `marks`, `holes`, `bent`, `lit` | What is printed on a surface. `at` has the height of this surface. `bent`: the radius of a round thing that it goes around. `lit: true`: it shines, like a screen |
 | `group` | `items` | Things that belong together. Use it with `every` for two buttons that are the same |
 
 `as` says what a thing is made of: `board` (shiny circuit board), `satin` (dull circuit board), `gold`, `tin`, `steel`, `alu`, `metal`, `solder`, `black` (black plastic), `chip`, `plastic`, `glossy`, `glass`, `matte`. `color` is written as `#1b1c1e`. gold, tin, steel, alu, solder and chip have their own color.
@@ -63,6 +95,7 @@ Each thing has `is`, and `at` with `[x, y]` or `[x, y, z]`. For the same thing a
 A mark in `marks` is a list. The last values can be left out:
 - `["text", words, x, y, height, turn, color, line width]`: the thin letters of a circuit board. x is the middle, and y is the foot of the letters.
 - `["words", words, x, y, height, width, color]`: normal letters, as on a chip. x is the left end.
+- `["path", line, color, line width, x, y, scale, turn]`: a line in the letters of SVG, such as `"M0 0L5 0"`. Line width 0 fills it.
 - `["line", points, width, color]`, `["area", points, color]`, `["frame", x, y, width, height, line width, color]`, `["dot", x, y, radius, color]`.
 
 ## Look for these faults
@@ -70,3 +103,8 @@ A mark in `marks` is a list. The last values can be left out:
 - A socket that opens to the wrong side.
 - Two surfaces at the same height. A print must be 0.01 mm above the surface below it, and the print itself adds this.
 - Colors that are too light or too dark. Take them from the photo, from a place without a bright spot.
+
+## How it stands in a project
+In a project, a part stands in a breadboard or on a board for solder. `stand` shows this: `"stand": {"items": [...]}`, with the same things and materials. The place `0, 0, 0` is where the first leg of its `fit` goes into the hole, and x, y and z go as above. `{"is": "self", "at": [-7.46, -13.5, 11]}` is your whole model, and `turn`, `tilt` and `roll` turn it. Add what the model alone does not show, such as legs that go into the holes. A board that lies next to the breadboard has its corner at the back left at 0, 0, 0, and it needs a `stand` only if your model is turned.
+
+Each leg must be exactly at its hole, or the picture shows a wrong place. Legs are 2.54 mm apart, as in `fit`. Without `stand`, the project shows a plain block of the right size.

@@ -4,6 +4,7 @@
   "testRunner": "command",
   "commandRunner": { "command": "npm run test:js" },
   "mutate": [
+    "pinbin/node/fit-data.js",
     "pinbin/node/planner.js",
     "pinbin/node/shape.js",
     "pinbin/node/solder-data.js",

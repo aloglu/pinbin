@@ -50,7 +50,7 @@ export function wrongSolder(d) {
     d.variants.forEach((v, i) => {
       const at = `variant ${i}: `; ask.only(v, ['id', 'name', 'title', 'about', 'say', 'on', 'legs', 'wiring'], at); ask(typeof v.id == 'string' && KEY.test(v.id), at + 'id must be small letters and numbers');
       ask(isT(v.name, 30) && isT(v.title, 60) && isT(v.say), at + 'it needs a name, a title and a text, say'); texts(v, [['about', 120]], at); on(v.on, at); words(v.wiring, at + 'wiring');
-      ask(v.legs === undefined || isO(v.legs) && Object.entries(v.legs).every(([k, n]) => points.includes(k) && (n === null || nets[n])), `${at}legs must send a leg to another connection, or to null: { "xiao.D0": null }`);
+      ask(v.legs === undefined || isO(v.legs) && Object.entries(v.legs).every(([k, n]) => points.includes(k) && (n === null || nets[n])), `${at}legs must send a leg to another connection, or to null: { "board.D0": null }`);
     });
   }
 

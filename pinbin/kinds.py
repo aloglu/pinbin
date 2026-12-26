@@ -204,12 +204,12 @@ KINDS = {
         "facts": _rows(_FACT, 30),
         "pins": _rows(_PIN, 100),
         "src": _rows(_SOURCE, 31),  # Facts and checks point to a row of this list
-        "look": _text(40),  # Which drawing shows it. Empty: the drawing with the same id, or no drawing
+        "look": _text(40),  # From before 26 December 2026. Nothing reads it, but an old record can have it
         "photo": _photo,
         "place": _text(80),  # Words, such as Blue box, or a drawer. store.py turns “Desk organizer, A2” into the drawer
         "suggest": _suggest,  # A drawer that the agent suggests, and why. It waits until the person keeps or deletes it, or moves the part
-        "shape": _tree(60000, 14),  # Its own model: sizes, places and colors. ../node/shape.js checks what it means. Only Keep writes it
-        "newshape": _tree(60000, 14),  # A model that waits. The person sees it on the page of the part, and keeps or deletes it
+        "shape": _tree(90000, 14),  # Its own model: sizes, places and colors. ../node/shape.js checks what it means. Only Keep writes it
+        "newshape": _tree(90000, 14),  # A model that waits. The person sees it on the page of the part, and keeps or deletes it
         "fit": _tree(12000),  # Its legs, size and limits. A project needs them to use the part.
         "note": _text(2000),
         "count": _text(40),  # From the old Pinbin: words instead of a number, such as "Some". They only mean that nobody has counted yet. New ones are not needed

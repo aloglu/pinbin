@@ -46,11 +46,11 @@ test('search looks at the name first, then the other fields', () => {
   assert.deepEqual(found('  '), []);
 });
 
-test('a part takes its drawing by its own id or by the id that the record names', async () => {
-  const j = await load({ part: [part('uno', 'A'), part('my-red', 'B', { look: 'ledr' }), part('thing', 'C')] });
-  assert.equal(j('P.uno.look'), 'uno');
-  assert.equal(j('P["my-red"].look'), 'ledr');
-  assert.ok(j('P["my-red"].m3 === SHAPES.ledr.m3 && P["my-red"].two === SHAPES.ledr.two && !!SHAPES.ledr'));
+test('a part takes its drawing only from its own record, never from its name or its id', async () => {
+  const j = await load({ part: [part('uno', 'Arduino Uno'), part('my-red', 'B', { shape: { ready: 'led', color: 'red' } }), part('thing', 'C', { look: 'ledr' })] }); // look: from an older Pinbin
+  assert.equal(j('P.uno.look'), '');
+  assert.match(j('P["my-red"].look'), /^own-my-red-/);
+  assert.ok(j('P["my-red"].m3 === SHAPES[P["my-red"].look].m3 && P["my-red"].m3[0] == "led"'));
   assert.equal(j('P.thing.look'), '');
 });
 

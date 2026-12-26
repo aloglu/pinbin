@@ -1,7 +1,7 @@
 // What the page shows now. Every part of the page reads and changes this one object.
 export const ST = {
   // The page that is open
-  here: 'parts', // The key of what the address shows, such as parts or part-uno
+  here: 'parts', // The key of what the address shows, such as parts or part-led
   cur: null, // The page in the picture and the details: [kind, id]
   beside: null, // The last page that did not come from Settings. It comes back with the other lists
   painted: '', // The page that is on the screen now

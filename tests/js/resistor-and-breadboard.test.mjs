@@ -5,7 +5,7 @@ import { load } from './load.mjs';
 
 const part = (id, name, owned, more = {}) => ({ id, rev: 1, name, type: 'Small parts', owned, ...more });
 const js = await load({
-  part: [part('r220', 'Resistor, 220 Ω', 9), part('r470', 'Resistor, 470 Ω', 0, { fit: { ohm: 470 } }), part('odd', 'Resistor, 4.7 kΩ', 0, { count: 'Some' }), part('maybe', 'Resistor, 33 Ω', 0, { count: 'Maybe in your box' }), part('kit', 'Box of resistors, 600 pieces', 1), part('ldr', 'Light resistor board', 1), part('bread', 'Breadboard', 2), part('bread-big', 'Breadboard', 1), part('bread-red', 'Breadboard', 1)],
+  part: [part('r220', 'Resistor, 220 Ω', 9), part('r470', 'Resistor, 470 Ω', 0, { fit: { ohm: 470 } }), part('odd', 'Resistor, 4.7 kΩ', 0, { count: 'Some' }), part('maybe', 'Resistor, 33 Ω', 0, { count: 'Maybe in your box' }), part('kit', 'Box of resistors, 600 pieces', 1), part('ldr', 'Light resistor board', 1), part('bread', 'Breadboard', 2, { shape: { ready: 'breadboard', size: 'half' } }), part('bread-big', 'Breadboard', 1, { shape: { ready: 'breadboard', size: 'full' } }), part('bread-red', 'Breadboard', 1, { shape: { ready: 'breadboard', size: 'mini', color: '#b3282d' } })],
 }), get = x => JSON.parse(js(`JSON.stringify(${x})`));
 
 // The color code of IEC 60062: black 0, brown 1, red 2, orange 3, yellow 4, green 5, blue 6, violet 7, gray 8, white 9. Gold is ×0.1 or 5 %, silver ×0.01 or 10 %, brown 1 %, red 2 %.

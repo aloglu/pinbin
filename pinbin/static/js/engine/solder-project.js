@@ -3,7 +3,7 @@
 // A hole is [column, row], seen from the side with the parts. A point is a part and its leg, such as screen.VCC. The middle of the board is 0, 0, in millimeters.
 import { ST } from '../state.js';
 import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks } from './core.js';
-import { APART, act, meterStep } from './parts/boards.js';
+import { APART, act, meterStep } from './steps.js';
 import { legsAt } from './fit.js';
 import { solderElectric } from './solder-electric.js';
 import { PLAIN, padsOf } from './solder-fit.js';
@@ -31,7 +31,7 @@ export function makeSolder(data, plan) {
   const AT = {}, rowsOf = all.filter(o => o.f.row); // AT: the hole of each leg. A row of sockets has no points of its own, because the wires go to the pins of the board that stands in it
   for (const o of all) { const at = plan.place[o.id]; if (at?.mm || !o.f.legs) continue; if (!at) throw Error(`The layout has no place for ${o.id}`); for (const [n, x, y] of legsAt(o.f, at)) { if (o.f.row) (o.holes ||= []).push([x, y]); else AT[`${o.id}.${n}`] = [x, y]; } }
   const holeOf = k => Array.isArray(k) ? k : AT[k], mm = k => XY(holeOf(k)), split = k => { const [id, n] = k.split('.'); return [cast[id], n]; };
-  for (const [k, l] of Object.entries(data.sources || {})) SRC[`${data.id}/${k}`] = l;
+  for (const [k, l] of Object.entries(data.sources || {})) SRC[`${data.id}/${k}`] = Object.assign([...l], { own: 1 }); // own: it stays when the records change
   const src = keys => keys && keys.split(' ').map(k => data.sources?.[k] ? `${data.id}/${k}` : k).join(' ');
 
   // ---- Variants. Each one can send a leg somewhere else.

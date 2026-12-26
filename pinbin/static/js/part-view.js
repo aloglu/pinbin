@@ -70,7 +70,7 @@ export function showPart(p, fresh) {
   let d3 = false;
   if (W && H && M3 && (mode == '3d' || d2 && VIEW.face != 'top')) {
     if (soon(p, p.look, () => showPart(p, fresh || !VIEW.moved))) return;
-    const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : p.look == 'lcd' ? [thin ? 66 : 90, 20, thin ? 66 : 90, 20] : PINS[p.look]?.some(q => q.side == 't') ? [30, 60, 74, 60] : n && PINS[p.look][0].side == 'r' ? [16, 14, 136, 34] : n && PINS[p.look][0].side == 'l' ? [84, 14, PINS[p.look].some(q => q.side == 'r') ? 120 : 74, 34] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
+    const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : PINS[p.look]?.some(q => q.side == 't') ? [30, 60, 74, 60] : n && PINS[p.look][0].side == 'r' ? [16, 14, 136, 34] : n && PINS[p.look][0].side == 'l' ? [84, 14, PINS[p.look].some(q => q.side == 'r') ? 120 : 74, 34] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
     if (d2 && VIEW.face == 'bottom') [pad[0], pad[2]] = [Math.max(16, pad[2] - 58), Math.max(74, pad[0] + 58)]; // Seen from below, left and right change places. The buttons stay at the right
     const more = air(W - room(), H, n); pad[2] = Math.max(8, pad[2] - 58) + room(); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); if (roles() && n > 8) { pad[0] += 60; pad[2] += 60; }
     d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad, data: p.data });

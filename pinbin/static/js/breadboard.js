@@ -3,7 +3,7 @@ import { BREADS, PITCH, n2 } from './engine/drawing.js';
 import { lab, txt } from './text.js';
 import { row } from './rows.js';
 
-export const boardOf = p => p && (p.look == 'bread' ? BREADS.half : p.look && p.m3?.[0] == 'bread' ? BREADS[p.m3[1]] : null);
+export const boardOf = p => p?.look && p.m3?.[0] == 'bread' ? BREADS[p.m3[1]] : null;
 const STRIPS = new Map();
 export function stripsOf(b) { // The columns above the gap from left to right, those below it, the long lines, and the gap
   if (STRIPS.has(b)) return STRIPS.get(b);

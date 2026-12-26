@@ -222,7 +222,7 @@ def test_a_finished_build_without_marks_keeps_its_layout(web):
 def test_a_part_that_a_project_uses(web):
     """A new number in a part record goes through the checks of each project that uses it."""
     text, bad = change(web, {"do": "edit", "id": "ledy", "rev": 1, "set": {"fit": {"ohm": 5}}})
-    assert bad and "Pinbin has its own numbers" in text
+    assert bad and "Night light: with.led: it has no leg plus. Its legs: 1, 2" in text
     text, bad = change(web, {"do": "create", "kind": "part", "id": "odd", "data": {"name": "Odd", "type": "Sensors", "fit": {"legs": []}}})
     assert bad and "legs must be a list" in text
     text, bad = change(web, {"do": "edit", "id": "ledy", "rev": 1, "set": {"place": "Drawer 3"}})
@@ -250,7 +250,7 @@ def test_a_project_on_a_board_for_solder(web):
 
 def test_the_page_uses_the_same_rules(web):
     r = web.post("/api/changes", json={"ref": "page-ref-01", "message": "Test", "actions": [{"do": "edit", "id": "night", "rev": 1, "set": {"board": "nano"}}]})
-    assert r.status_code == 422 and "Arduino Uno" in r.json()["detail"]
+    assert r.status_code == 422 and "board must be a main board that the parts know: uno" in r.json()["detail"]
     r = web.post("/api/changes", json={"ref": "page-ref-02", "message": "Test", "actions": [{"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Light."}}]})
     assert r.status_code == 200 and set(r.json()) == {"change", "again", "workshop"}
 
@@ -367,7 +367,7 @@ def test_what_cannot_be_a_draft(web):
     ok = {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "A light."}}
     for actions, says in (([{"do": "add", "id": "ledr", "more": 1}], "only create or edit"), ([ok, {"do": "remove", "id": "ledr", "rev": 1}], "only create or edit"), ([R470], "exactly one project"),
                           ([ok, {"do": "edit", "id": "timer", "rev": 1, "set": {"goal": "x"}}], "exactly one project"), ([{**ok, "id": 5}], "exactly one project"), ([5], "only create or edit"),
-                          ([{"do": "keep", "id": "draft-9", "rev": 1}], "keep as the only action"), ([{**ok, "set": {"board": "nano"}}], "Arduino Uno"), ([{**ok, "set": {"plan": {}}}], "Leave plan out")):
+                          ([{"do": "keep", "id": "draft-9", "rev": 1}], "keep as the only action"), ([{**ok, "set": {"board": "nano"}}], "board must be a main board"), ([{**ok, "set": {"plan": {}}}], "Leave plan out")):
         text, bad = change(web, *actions, draft=True)
         assert bad and says in text, (actions, text)
     assert "not both" in change(web, ok, **{"draft": True, "try": True})[0]
@@ -559,11 +559,11 @@ def test_the_agent_moves_a_part_to_a_drawer(web):
 
 
 def test_the_server_knows_the_size_of_each_drawing():
-    """Each file with drawings must arrive on the server too, also when only the page needs its 3D models."""
+    """Its own model, a ready-made one, a resistor, a cable, which bends, and a part without a model."""
     tiny = {"w": 9, "h": 9, "d": 9}
-    # In this order: boards.js, families.js, pico2.js, modules.js, xiao-and-power.js, solder-drawing.js. Then a cable, which bends
-    assert Engine().ask({"do": "sizes", "all": [[k, tiny] for k in ("uno", "shift", "pico2", "seg4", "xiao", "aht", "usbb")]}) == [
-        [75, 54], [20, 9], [53, 21], [51, 19], [23, 18], [16, 13], None]
+    all = [{"id": "thing", "shape": EVERY["newshape"]}, {"id": "row", "shape": {"ready": "pins", "n": 40}}, {"id": "small", "fit": {"ohm": 220}}, {"id": "usbb", "shape": {"ready": "usb cable"}}, {"id": "plain"}]
+    assert Engine().ask({"do": "sizes", "all": [[r, tiny] for r in all]}) == [[60, 40], [102, 12], [20, 3], None, None]  # 40 × 2.54 mm is 101.6
+    assert Engine().ask({"do": "sizes", "all": [[all[0], {"w": 70, "h": 45, "d": 10}]]}) == [None]
 
 
 def test_the_agent_hears_about_a_wrong_drawer(web):
@@ -572,7 +572,7 @@ def test_the_agent_hears_about_a_wrong_drawer(web):
     text, bad = change(web, move)
     assert bad and "Desk organizer has no drawer B7. Its drawers are: A1, A2, Big things" in text
     move["set"]["place"] = "Desk organizer, A1"
-    said = "Too large, so tell the person: "  # The board is 74.8 × 53.34 mm: static/js/engine/drawing.js
+    said = "Too large, so tell the person: "  # The board is 74.8 × 53.34 mm: tests/parts.json
     text, bad = change(web, move, **{"try": True})
     assert not bad and said in text and "place" not in now(web, "part", "uno")
     text, bad = change(web, move)
@@ -685,7 +685,7 @@ def test_a_new_model_waits_and_the_person_keeps_it(web):
         return next(p for p in web.get("/api/workshop").json()["part"] if p["id"] == "thing")
     assert part()["newshape"] == EVERY["newshape"] and "shape" not in part()
     # The numbers are long, so an agent gets them only when it asks for them
-    assert "A 3D model with 23 things" in good(web, "read", ids=["thing"]) and '"every"' not in good(web, "read", ids=["thing"]) and '"every"' in good(web, "read", ids=["thing"], shapes=True)
+    assert "A 3D model with 35 things" in good(web, "read", ids=["thing"]) and '"every"' not in good(web, "read", ids=["thing"]) and '"every"' in good(web, "read", ids=["thing"], shapes=True)
     # Nobody can go around the person, and nothing else keeps it
     assert "Send it as newshape" in change(web, {"do": "edit", "id": "thing", "rev": 1, "set": {"shape": EVERY["newshape"]}})[0]
     assert "Send it as newshape" in change(web, {**make, "id": "other", "data": {"name": "Other", "type": "Tools", "shape": EVERY["newshape"]}})[0]
@@ -704,9 +704,9 @@ def test_a_model_that_is_not_right_is_not_saved(web):
     def send(shape, **more):
         return change(web, {"do": "create", "kind": "part", "id": "thing", "data": {**EVERY, "newshape": shape, **more}})
     ok = EVERY["newshape"]
-    for text, bad in (send({**ok, "size": [10, 10]}), send(ok, pins=[{"name": "B"}, {"name": "A"}]), send({**ok, "items": [{"is": "script"}]}), send([1]), send({**ok, "from": {"title": "x" * 61000, "text": "x"}})):
+    for text, bad in (send({**ok, "size": [10, 10]}), send(ok, pins=[{"name": "B"}, {"name": "A"}]), send({**ok, "items": [{"is": "script"}]}), send([1]), send({**ok, "from": {"title": "x" * 91000, "text": "x"}})):
         assert bad, text
-    assert "but this pin of the record is B" in send(ok, pins=[{"name": "B"}, {"name": "A"}])[0] and "is too long: at most 60000" in send({**ok, "from": {"title": "x" * 61000, "text": "x"}})[0]
+    assert "but this pin of the record is B" in send(ok, pins=[{"name": "B"}, {"name": "A"}])[0] and "is too long: at most 90000" in send({**ok, "from": {"title": "x" * 91000, "text": "x"}})[0]
     assert all(p["id"] != "thing" for p in web.get("/api/workshop").json()["part"])
     assert not send(ok)[1]
     # Other pins now, while the model waits: the names would stand at wrong pins
@@ -727,3 +727,26 @@ def test_a_model_tells_its_size_to_a_drawer(web):
 def test_a_visitor_sees_the_model_that_the_person_kept_and_not_the_new_one():
     now = {**{k: [] for k in KINDS}, "part": [{"id": "x", "name": "X", "type": "Tools", "shape": {"a": 1}, "newshape": {"b": 1}}]}
     assert shown(now, "x")[1]["part"][0] == {"id": "x", "name": "X", "type": "Tools", "shape": {"a": 1}}
+
+
+def test_a_ready_made_model(web):
+    """It has a name and its sizes, so it is short. It waits for the person like every other model."""
+    row = {"do": "create", "kind": "part", "id": "row", "data": {"name": "Row of pins", "type": "Tools", "pins": [{"name": "A"}], "newshape": {"ready": "pins", "n": 40}}}
+    assert "n must be a whole number from 1 to 80" in change(web, {**row, "data": {**row["data"], "newshape": {"ready": "pins", "n": 81}}})[0]
+    text, bad = change(web, row)
+    assert not bad and "The new 3D model of Row of pins waits" in text and "The ready-made 3D model “pins”. To read it" in good(web, "read", ids=["row"])
+    assert not change(web, {"do": "keep", "id": "row", "rev": 1})[1]
+    text, bad = change(web, {"do": "edit", "id": "row", "rev": 2, "set": {"pins": [{"name": "B"}]}})
+    assert not bad and "has no names at its pins" not in text  # A ready-made model never had them
+
+
+def test_a_part_that_lends_its_legs(web):
+    """The lamp of a project takes its legs from another part. A change of that one goes through the checks of the project too."""
+    data = copy.deepcopy(NIGHT)
+    data["name"], data["with"]["led"]["part"] = "Lamp light", "lamp"
+    text, bad = change(web, {"do": "create", "kind": "part", "id": "lamp", "data": {"name": "Lamp", "type": "Lights and sound", "fit": {"like": "ledr", "me": "the lamp"}}}, {"do": "create", "kind": "project", "id": "other", "data": data})
+    assert not bad, text
+    led = now(web, "part", "ledr")
+    legs = [["in" if n == "plus" else n, *at] for n, *at in led["fit"]["legs"]]
+    text, bad = change(web, {"do": "edit", "id": "ledr", "rev": led["rev"], "set": {"fit": {"job": "Light", "me": "the LED", "legs": legs, "body": led["fit"]["body"]}}})
+    assert bad and "Lamp light: with.led: it has no leg plus" in text and now(web, "part", "ledr") == led

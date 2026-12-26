@@ -1,13 +1,12 @@
 // The electricity of a project on a board for solder: which voltage each point gets, for every position of a switch and with each button pressed. No project is named here.
-// The numbers of the parts are in solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
-import { P, and, cap0 } from './core.js';
-import { bandOhm } from './resistors.js';
+// The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
+import { and, cap0 } from './core.js';
 
 const CELL = [4.2, 3], USB = 5, OVER = .3, WATT = .25; // CELL: a full and an empty lithium cell. Adafruit’s page: 4.2 V is the most, and at 3.0 V the battery cuts itself off. OVER: how much more than its own supply a signal pin can take. All sheets here say 0.3 V. WATT: a normal small resistor
 const V = v => `${+v.toFixed(1)} V`, uniq = l => [...new Set(l)], NO = ' Do not solder. Your agent must correct the plan first.';
 
 // ---- What is connected, and what the person can move. Each part has ways: a resistor (ohm), a contact that closes (press, or at: a position of a switch), or a capacitor (cap), which lets nothing through.
-export const waysOf = o => { const r = P[o.part].m3; return r?.[0] == 'res' ? [{ from: '1', to: '2', ohm: bandOhm(r[1]) }] : o.f.ways || []; };
+export const waysOf = o => o.f.ways || [];
 function choices(ways) { // The things that can be closed at the same time. First nothing, so the first mistake that is found has the fewest causes
   const parts = uniq(ways.filter(w => w.at).map(w => w.o)), press = ways.filter(w => w.press); let l = [[]];
   for (const o of parts) l = l.flatMap(c => [c, ...uniq(ways.filter(w => w.o == o && w.at).map(w => w.at)).map(at => [...c, ...ways.filter(w => w.o == o && w.at == at)])]);
@@ -72,7 +71,7 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     else if (top > hi) stop(`${cap0(o.me)} gets too much`, `It can get ${V(top)}, and it can take ${V(hi)}. More can break it.`, [o.id]);
     else if (!best.held(p)) stop(`${cap0(o.me)} gets its power through a resistor`, 'The resistor holds too much back, so the part does not work well.', [o.id]);
     else if (empty < lo) stop(`${cap0(o.me)} gets too little`, `It can get only ${V(empty)}, and it needs ${V(lo)}.`, [o.id]);
-    else { fed.push([o, best.held(p), top, empty]); if (cell && best.held(p).kind == '5V') check(`${cap0(o.me)} works only with USB`, `It gets its power from ${supply('5V')}. When only the battery gives power, there is nothing on that pin.`, [o.id], 'xiao'); }
+    else { fed.push([o, best.held(p), top, empty]); if (cell && best.held(p).kind == '5V') check(`${cap0(o.me)} works only with USB`, `It gets its power from ${supply('5V')}. When only the battery gives power, there is nothing on that pin.`, [o.id], brain.part); }
     for (const q of legs(o)) if (q != n && q != 'GND' && full.some(s => s.of(net(o, q)) > (s.of(p) ?? 0) + OVER + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(full, s => s.of(net(o, q))))}. It can take only ${V(OVER)} more than ${o.me} gets.`, [`${o.id}.${q}`, o.id]);
   }
   for (const w of ways.filter(w => w.cap)) {
@@ -93,9 +92,9 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     const flow = Math.max(...[0, 3.3].flatMap(v => run(CELL[0], [{ net: n, v, kind: 'pin' }]).filter(s => s.held(n).kind == 'pin').map(s => Math.abs(s.out(n)) * 1000)));
     if (flow > pin.ma) stop(`${pinName(l[0])} must give too much`, `It can be about ${Math.round(flow)} mA, and a pin of ${brain.me} can give about ${pin.ma} mA. The resistor needs more Ω.`, [...on, ...near]);
     else if (top > .25 * 3.3 && top < 3.2) { // Resistors make a voltage in between, so the program must measure it. The sheet of the chip: below a quarter of 3.3 V is off, and above three quarters is on
-      if (!pin.measure.includes(l[0])) top < .75 * 3.3 && check(`${pinName(l[0])} cannot measure`, `It gets a voltage between plus and minus here. This pin only knows on and off. Use ${and(pin.measure.slice(0, 3))} or another pin that can measure.`, on, 'xiao');
-      else if (top > pin.reads) check(`${pinName(l[0])} cannot measure all of it`, `It can get ${V(top)}. Above ${V(pin.reads)}, the number stays the same.`, on, 'esp');
-      else good.push([`${pinName(l[0])} gets ${V(top)} at most`, `The resistors lower the voltage first. This pin can measure up to ${V(pin.reads)}, and more than ${V(3.3 + OVER)} can break it.`, [...on, ...near], 'esp']);
+      if (!pin.measure.includes(l[0])) top < .75 * 3.3 && check(`${pinName(l[0])} cannot measure`, `It gets a voltage between plus and minus here. This pin only knows on and off. Use ${and(pin.measure.slice(0, 3))} or another pin that can measure.`, on, brain.part);
+      else if (top > pin.reads) check(`${pinName(l[0])} cannot measure all of it`, `It can get ${V(top)}. Above ${V(pin.reads)}, the number stays the same.`, on, pin.src);
+      else good.push([`${pinName(l[0])} gets ${V(top)} at most`, `The resistors lower the voltage first. This pin can measure up to ${V(pin.reads)}, and more than ${V(3.3 + OVER)} can break it.`, [...on, ...near], pin.src]);
     }
   }
 
@@ -107,6 +106,6 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     const g = {}; for (const [o, s, top, empty] of fed) (g[top == empty ? V(top) : `${+empty.toFixed(1)} to ${V(top)}`] ||= []).push([o.me, s]);
     good.unshift(['No part gets too much voltage', `${Object.entries(g).map(([v, l]) => `${cap0(and(l.map(x => x[0])))} ${l.length > 1 ? 'get' : 'gets'} ${v}.`).join(' ')} ${fed.length > 1 ? 'Each of them' : 'It'} can take that.`, fed.map(f => f[0].id), uniq(fed.map(f => src(f[0])).filter(Boolean)).join(' ')]);
   }
-  if (eat.length) { const like = eat.filter(o => o.f.like); good.push(['The 3.3 V pin is strong enough', `${cap0(and(eat.map(o => o.me)))} ${eat.length > 1 ? 'need' : 'needs'} about ${Math.ceil(sum)} mA. ${cap0(brain.me)} has about ${brain.f.spare} mA left for them.${like.length ? ` The number for ${and(like.map(o => o.me))} comes from a similar one. Nobody has measured yours.` : ''}`, [brain.id, ...eat.map(o => o.id)], uniq(['xiaoc', ...like.map(o => o.f.like)]).join(' ')]); }
+  if (eat.length) { const like = eat.filter(o => o.f.like); good.push(['The 3.3 V pin is strong enough', `${cap0(and(eat.map(o => o.me)))} ${eat.length > 1 ? 'need' : 'needs'} about ${Math.ceil(sum)} mA. ${cap0(brain.me)} has about ${brain.f.spare} mA left for them.${like.length ? ` The number for ${and(like.map(o => o.me))} comes from a similar one. Nobody has measured yours.` : ''}`, [brain.id, ...eat.map(o => o.id)], uniq([brain.f.spareSrc, ...like.map(o => o.f.like)]).filter(Boolean).join(' ')]); }
   return [...L, ...good.map(([t, b, on, s]) => ['none', t, b, on, s])];
 }

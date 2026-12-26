@@ -168,7 +168,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
 }
 
 // ---- The details
-export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' ? [''] : [...pinsOf(p).length ? [/^led/.test(p.look) ? 'Legs' : 'Pins'] : [], ...!ST.guest && boardOf(p) ? ['Holes'] : [], ...p.src?.length || modelOf(p) ? ['Sources'] : [], ...ST.guest ? [] : ['History', ...similarTo(p, Object.values(P)).length ? ['Similar'] : []]];
+export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' ? [''] : [...pinsOf(p).length ? [p.m3?.[0] == 'led' ? 'Legs' : 'Pins'] : [], ...!ST.guest && boardOf(p) ? ['Holes'] : [], ...p.src?.length || modelOf(p) ? ['Sources'] : [], ...ST.guest ? [] : ['History', ...similarTo(p, Object.values(P)).length ? ['Similar'] : []]];
 const modelOf = p => !ST.guest && p.look && p.m3d;
 export const pinNow = () => ST.sel?.[0] == 'pin' ? ST.sel[1] : -1;
 export const tabNow = () => { const l = tabsOf(partNow()), t = ST.tab[key(ST.cur)]; return l.includes(t) ? t : l[0]; };

@@ -2,19 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P } from '../../pinbin/static/js/engine/core.js';
-import { takeFits } from '../../pinbin/static/js/engine/fit.js';
-import { bandsFor } from '../../pinbin/static/js/engine/resistors.js';
+import { PADS, takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { solderElectric, waysOf } from '../../pinbin/static/js/engine/solder-electric.js';
-import { PADS, padsOf } from '../../pinbin/static/js/engine/solder-fit.js';
+import { padsOf } from '../../pinbin/static/js/engine/solder-fit.js';
 import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
 import { SRC } from '../../pinbin/static/js/engine/sources.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { ST } from '../../pinbin/static/js/state.js';
 import { sample } from './load.mjs';
 
-const records = sample(); take({ draft: [], ...records }); takeFits();
+const records = sample(); take({ draft: [], ...records });
 const DATA = records.project.find(p => p.id == 'kadran'), COPY = structuredClone;
-for (const ohm of [47, 75, 100, 120, 1000, 10000, 47000, 75000, 100000]) P['t' + ohm] = { id: 't' + ohm, name: `Resistor ${ohm}`, m3: ['res', bandsFor(ohm, 5)] };
+for (const ohm of [47, 75, 100, 120, 1000, 10000, 47000, 75000, 100000]) P['t' + ohm] = { id: 't' + ohm, name: `Resistor ${ohm}`, fit: { ohm } };
+takeFits();
 const res = (ohm, a, b) => ({ part: ohm == 220000 ? 'r220000' : 't' + ohm, legs: { 1: a, 2: b } });
 // Only the connections count here, so no layout is necessary
 function look(things) {
@@ -34,7 +34,7 @@ test('Kadran has no Stop, and the numbers are right', () => {
   assert.match(t, /Pin D5 of the XIAO gets 2\.1 V at most/); // 4.2 V through two equal resistors
   assert.match(t, /Plus goes to plus of the big capacitor\. .*It gets 3\.3 V, and it can take 25 V/); assert.match(t, /need about 34 mA\. The XIAO has about 260 mA left/); // 31.2 + 0.98 + 1.12 is 33.3. 600 - 340 is 260
   assert.match(t, /comes from a similar one\. Nobody has measured yours/); assert.equal(l.length, 4);
-  assert.deepEqual(l.map(c => c[4]), ['aht20 bmp280 gc9', undefined, 'esp', 'xiaoc round']); assert.match(t, /more than 3\.6 V can break it/);
+  assert.deepEqual(l.map(c => c[4]), ['aht/1 aht/2 round/1', undefined, 'xiao/3', 'xiao/2 round/2']); assert.match(t, /more than 3\.6 V can break it/);
 });
 test('the page shows these checks, for every variant, and marks the wires', () => {
   const K = makeSolder(DATA, DATA.plan); for (const v of ['v2', 'd0']) { ST.v.kadran = v; const C = K.checks(), W = K.wires(); assert.deepEqual(C.filter(c => c[0] == 'stop'), []); assert.match(C.map(c => c[0]).join(), /^(check,)+none(,none)+$/); const d5 = C.find(c => /^Pin D5/.test(c[1])); assert.equal(d5[3].filter(i => W.some(w => w.id == i && [w.a, w.b].includes('xiao.D5'))).length, W.filter(w => [w.a, w.b].includes('xiao.D5')).length); for (const c of C) for (const i of c[3] || []) assert.ok(!i.includes('.') || W.some(w => w.id == i), i); }

@@ -13,7 +13,7 @@ import { air } from './details.js';
 import { pick } from './actions.js';
 
 const LIFT = 14, LEAST = 50; // Millimeters: how high a part hangs above its holes, and how much height stays in view
-const BIG = ['uno', 'bread', 'lcd', 'lcdon', 'pb', 'usb']; // Too big to come close to
+const big = (pr, id) => id == 'usb' || /:on$/.test(id) || pr.base.includes(id); // Too big to come close to
 let aimed = '', chosen0 = ''; // What the view was made for, and what was chosen then
 
 export const planNow = () => ST.cur?.[0] == 'project' ? PLAN[ST.cur[1]] : null;
@@ -43,7 +43,8 @@ function litNow() { // [what stays clear, or null for everything; what is not th
   if (k == 'step') { const s = flatSteps(pr)[i]; return [s.on.length ? s.wire ? withBoards(pr, s.on) : s.on : s.pts ? [] : null, goneAt(pr, i)]; }
   return [null, []];
 }
-const screenOn = () => { const [k, i] = ST.sel || []; return k == 'step' ? !goneAt(planNow(), i).includes('usb') : !k || k == 'obj' && i == 'lcd'; }; // The screen is dark until the cable is in
+const screensOf = pr => pr.solder ? [] : pr.base.slice(2); // The loose boards that are not the main board
+const screenOn = () => { const [k, i] = ST.sel || []; return k == 'step' ? !goneAt(planNow(), i).includes('usb') : !k || k == 'obj' && !!screensOf(planNow()).includes(i); }; // The screen is dark until the cable is in
 const sideNow = pr => { // Which side the chosen thing is on. null: it does not matter
   const [k, i] = ST.sel || [], w = wireNow();
   if (w) return w.under ?? null;
@@ -54,8 +55,8 @@ const sideNow = pr => { // Which side the chosen thing is on. null: it does not 
 
 // ---- Where the view goes
 function nearNow(pr) { // The contacts and the things to look at
-  const w = wireNow(), s = stepNow(), l = litNow()[0] || [], few = l.filter(id => !BIG.includes(id));
-  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && /^(lcd|uno)$/.test(l[0]) ? l : [] };
+  const w = wireNow(), s = stepNow(), l = litNow()[0] || [], few = l.filter(id => !big(pr, id));
+  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && pr.base.slice(1).includes(l[0]) ? l : [] };
 }
 const focusNow = pr => { const { pts, ids } = nearNow(pr); return pts.length ? pts.map(k => M3.V(...P3[pr.id](k))) : ids.map(M3.mid).filter(Boolean); };
 function aim(pr) {
@@ -121,7 +122,7 @@ export function showProject(pr, fresh) {
   if (d3 && soon(pr, pr.key3?.() || pr.id, () => showProject(pr, fresh || !VIEW.moved))) { chosen0 = ''; return; }
   if (d3) {
     let [on, gone] = litNow();
-    if (pr.screen) { if (!screenOn()) gone = [...gone, 'lcdon']; if (on?.includes('lcd')) on = [...on, 'lcdon']; }
+    if (pr.screen) { const l = screensOf(pr); if (!screenOn()) gone = [...gone, ...l.map(i => i + ':on')]; if (on) on = [...on, ...l.filter(i => on.includes(i)).map(i => i + ':on')]; }
     const up = stepNow()?.lift;
     d3 = M3.show(view, pr.key3?.() || pr.id, { side: from, lit: on, gone, up: up && { on: up, by: LIFT }, over: sceneNames, pad: (small() ? [4, 6, 0, 6] : [16, 20, 10, 16]).map((v, i) => (i == 2 ? v + room() : v) + air(W - room(), H)[i] / 2) });
     if (!d3) stopModels();

@@ -161,7 +161,7 @@ class Agent:
             kind, r = have[id]
             r = {**r, "place": place_say(r["place"], organizers)} if r.get("place") else r
             r = {**r, "suggest": {**r["suggest"], "place": place_say(_suggested(r), organizers)}} if kind == "part" and "suggest" in r else r
-            r = r if shapes else {**r, **{k: f"A 3D model with {_many(len(r[k]['items']), 'thing', 'things')}. To read it, use shapes: true" for k in ("shape", "newshape") if k in r}}
+            r = r if shapes else {**r, **{k: f"{_model(r[k])}. To read it, use shapes: true" for k in ("shape", "newshape") if k in r}}
             body = f"{kind} {id}\n" + _json({k: v for k, v in r.items() if k not in ("plan", "show", "parts", "path")})
             if "path" in r:
                 body += f"\nIts page: {site}/{PLACES[kind]}/{r['path']}"
@@ -221,7 +221,7 @@ class Agent:
             if m:
                 moved.append((parts[id], drawers(organizers[m[1]])[int(m[2])]))
         moved = [(p, q) for p, q in moved if {"w", "h", "d"} <= set(q)]
-        sizes = self.work.engine.ask({"do": "sizes", "all": [[p["shape"]["size"] if "shape" in p else p.get("look") or p["id"], {k: q[k] for k in "whd"}] for p, q in moved]}) if moved else []
+        sizes = self.work.engine.ask({"do": "sizes", "all": [[{k: p[k] for k in ("id", "shape", "fit") if k in p}, {k: q[k] for k in "whd"}] for p, q in moved]}) if moved else []
         return [f"Too large, so tell the person: {p['name']} is {size[0]} × {size[1]} mm, and {q['name']} is {_inside(q)}." for (p, q), size in zip(moved, sizes) if size]
 
     def history(self, id=None, limit=20, before=None):
@@ -281,7 +281,11 @@ def _nameless(now, did):
     """The names stand at the pins of a 3D model only while both have the same pins."""
     pins = {e["id"] for e in did if e["kind"] == "part" and "pins" in e.get("set", {})}
     return [f"The picture of {p['name']} has no names at its pins now, because its pins changed. Send a new 3D model with the same pins." for p in now["part"]
-            if p["id"] in pins and "shape" in p and [q["name"] for q in p["shape"].get("pins", [])] != [q["name"] for q in p.get("pins", [])]]
+            if p["id"] in pins and "ready" not in p.get("shape", {"ready": 1}) and [q["name"] for q in p["shape"].get("pins", [])] != [q["name"] for q in p.get("pins", [])]]
+
+
+def _model(shape):
+    return f"The ready-made 3D model “{shape['ready']}”" if "ready" in shape else f"A 3D model with {_many(len(shape['items']), 'thing', 'things')}"
 
 
 def _many(n, one, more):

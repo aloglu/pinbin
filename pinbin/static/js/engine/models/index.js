@@ -1,7 +1,5 @@
 // Realistic 3D models, in millimeters. x and z are the drawing’s x and y. y is the height.
-// Pins and holes come from PINS and hole(), so flat and 3D cannot disagree.
 import { BREADS, PITCH } from '../drawing.js';
-import { PINS } from '../core.js';
 import { SHAPES } from '../shapes.js';
 import { BANDX, HUEC, bandsFor } from '../resistors.js';
 import { MORE3 } from './boards.js';
@@ -16,7 +14,7 @@ export const models = T => {
   const std = (c, r, m = 0, o = {}) => once('m' + c + r + m + JSON.stringify(o), () => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o }));
   const phy = (c, r, o = {}) => once('p' + c + r + JSON.stringify(o), () => new T.MeshPhysicalMaterial({ color: c, roughness: r, ...o }));
   const mask = c => phy(c, .55, { clearcoat: .35, clearcoatRoughness: .3, specularIntensity: .5 }), gold = () => std('#e6b554', .3, 1), tin = () => std('#d3d5d7', .28, 1), alu = () => std('#dcdee0', .36, 1), steel = () => std('#bfc3c6', .24, 1);
-  const solder = () => std('#c9ccce', .2, 1), black = () => std('#1b1c1e', .55), epoxy = () => std('#232427', .72), abs = () => std('#f4f2ec', .5), pvc = c => phy(c, .42, { clearcoat: .35, clearcoatRoughness: .4 });
+  const solder = () => std('#c9ccce', .2, 1), black = () => std('#1b1c1e', .55), epoxy = () => std('#232427', .72), pvc = c => phy(c, .42, { clearcoat: .35, clearcoatRoughness: .4 });
   const vert = (r, side) => once('v' + r + side, () => new T.MeshStandardMaterial({ vertexColors: true, roughness: r, side: side || T.FrontSide }));
   // ---- Shapes
   const mesh = (g, geo, m, x = 0, y = 0, z = 0) => { const a = new T.Mesh(geo, m); a.position.set(x, y, z); a.castShadow = a.receiveShadow = true; g.add(a); return a; };
@@ -41,12 +39,7 @@ export const models = T => {
     const a = mesh(g, new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, ...o }), w / 2, y, h / 2); a.rotation.x = -pi / 2; a.castShadow = false; return a;
   };
   const ink = (k, x, y, s, t, c = '#f4f4f0', w = 600) => { k.save(); k.translate(x, y); k.scale(s / 40, s / 40); k.fillStyle = c; k.font = `${w} 40px Arial, 'Liberation Sans', Helvetica, sans-serif`; k.fillText(t, 0, 0); k.restore(); };
-  const smd = (g, x, y, z, w = 1.6, d = .8, c = '#1f2022', h = .5) => { const e = w * .24; bx(g, x, y, z, e, h, d, solder(), .06, .05); bx(g, x + w - e, y, z, e, h, d, solder(), .06, .05); bx(g, x + e * .9, y, z + .02, w - 1.8 * e, h * .94, d - .04, std(c, .6), .05, .04); };
   const legs = (g, x, y, z, w, d, n, h, m = tin()) => many(g, once('gull', () => { const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(.75, 0); s.lineTo(.75, .16); s.lineTo(.45, .16); s.lineTo(.3, .9); s.lineTo(-.4, .9); s.lineTo(-.4, .74); s.lineTo(.17, .74); s.lineTo(.3, 0); const e = new T.ExtrudeGeometry(s, { depth: .4, bevelEnabled: false }); e.translate(0, 0, -.2); return e; }), m, Array.from({ length: n }, (_, i) => [x + w, y, z + (i + .5) * d / n]));
-  const chip3 = (g, x, y, z, w, d, n, h, name, sub = '') => { // Black chip with bent legs on both sides
-    bx(g, x, y + .12, z, w, h, d, epoxy(), .1, .1); legs(g, x, y, z, w, d, n, h); const o = group(g, x + w, 0, z + d); o.rotation.y = pi; legs(o, 0, y, 0, w, d, n, h);
-    print(group(g, x, 0, z), w, d, y + h + .125, k => { k.fillStyle = '#111214'; k.beginPath(); k.arc(w * .2, .8, .3, 0, 7); k.fill(); k.translate(w / 2, d / 2); k.rotate(-pi / 2); ink(k, 0, 0, 1.15, name, '#a9acaf', 400); ink(k, 0, 1.2, .9, sub, '#a9acaf', 400); });
-  };
   const flip = (g, w) => { const b = group(g, w, 0, 0); b.rotation.z = pi; return b; }; // Draw on the underside
   const pinGeo = (l, w = .62) => once('pin' + l + w, () => { const e = new T.CylinderGeometry(w * .707, w * .707, l - .8, 4), t = new T.CylinderGeometry(w * .707, w * .3, .8, 4); e.rotateY(pi / 4); t.rotateY(pi / 4); e.translate(0, .4, 0); t.translate(0, -l / 2 + .4, 0); return join([e, t]); });
   const join = gs => { const p = [], n = [], c = []; let hc = false; for (let g of gs) { hc ||= !!g.attributes.color; g = g.index ? g.toNonIndexed() : g; p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); if (g.attributes.color) c.push(...g.attributes.color.array); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); if (hc) g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g; };
@@ -54,33 +47,9 @@ export const models = T => {
   const ring = (r, i) => once('ring' + r + i, () => { const s = new T.Shape(); s.absarc(0, 0, r, 0, 2 * pi); const h = new T.Path(); h.absarc(0, 0, i, 0, 2 * pi, true); s.holes.push(h); return plate(s, .035, { curveSegments: 20 }); });
   const holeAt = (s, x, y, r) => { const h = new T.Path(); h.absarc(x, y, r, 0, 2 * pi, true); s.holes.push(h); };
 
-  // ---- Distance sensor, HC-SR04. The board’s top is at y 0.
-  function sonar() {
-    const g = group(), W = 45, D = 20, t = 1.6, s = round(0, 0, W, D, .6), m = [[2.2, 2.2], [42.8, 2.2], [2.2, 17.8], [42.8, 17.8]]; m.forEach(p => holeAt(s, ...p, .95));
-    mesh(g, plate(s, t), mask('#0f4f9e'), 0, -t, 0); const pads = PINS.sonar.map(p => [p.x, 0, 17.4]);
-    print(g, W, D, .012, k => {
-      k.strokeStyle = '#2a6cb9'; k.lineWidth = .28; k.lineJoin = 'round'; k.beginPath(); for (const p of [[18.7, 17, 18.7, 13.6, 17.6, 12.4], [21.2, 17, 21.2, 12], [23.8, 17, 23.8, 13.2, 25.2, 12], [26.3, 17, 26.3, 14.4, 28.4, 12.2, 28.4, 8.6], [17.8, 8, 19.4, 9.4, 25.6, 9.4, 27, 8]]) { k.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) k.lineTo(p[i], p[i + 1]); } k.stroke();
-      ink(k, 22.5, 2.5, 2, 'HC-SR04'); PINS.sonar.forEach((p, i) => { k.save(); k.translate(p.x, 15.6); ink(k, 0, 0, .98, p.name); k.restore(); }); ink(k, 18.7, 9.2, 1.5, 'T'); ink(k, 26.3, 9.2, 1.5, 'R');
-      k.strokeStyle = '#f4f4f0'; k.lineWidth = .16; k.strokeRect(17.1, 16.1, 10.8, 2.6); for (const p of m) { k.beginPath(); k.arc(...p, 1.55, 0, 7); k.stroke(); }
-    }, 32);
-    many(g, ring(.88, .5), gold(), pads); many(g, joint(.72), solder(), pads);
-    const can = x => {
-      const c = group(g, x, 0, 10); lathe(c, [[7.7, 0], [8, .25], [8, 11.5], [7.85, 11.85], [7.55, 12], [6.75, 12], [6.5, 11.8], [6.45, 10.9]], alu(), 0, 0, 0, 72); cyl(c, 0, 8.4, 0, 6.5, .1, std('#17181a', .9)); lathe(c, [[0, 9.3], [2.9, 10.3], [3, 10.4], [2.8, 10.4], [0, 9.5]], std('#b9bcbf', .4, 1, { side: T.DoubleSide }));
-      const q = 640, cv = document.createElement('canvas'); cv.width = cv.height = q; const k = cv.getContext('2d'), n = 23, u = q / n; for (let i = 0; i <= n; i++) for (const [a, b] of [[0, 1], [1, 0]]) { const G = a ? k.createLinearGradient(0, i * u - u * .22, 0, i * u + u * .22) : k.createLinearGradient(i * u - u * .22, 0, i * u + u * .22, 0); G.addColorStop(0, '#4d5053'); G.addColorStop(.45, '#d9dbdd'); G.addColorStop(1, '#5b5e61'); k.fillStyle = G; if (a) k.fillRect(0, i * u - u * .2, q, u * .4); else k.fillRect(i * u - u * .2, 0, u * .4, q); }
-      const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; const d = mesh(c, new T.CircleGeometry(6.5, 48), new T.MeshStandardMaterial({ map: tx, transparent: true, roughness: .45, metalness: .75 }), 0, 11.35, 0); d.rotation.x = -pi / 2;
-    }; can(9.7); can(35.3);
-    { const s = round(17.9, 3.5, 9.2, 3.9, 1.95); mesh(g, plate(round(17.4, 3, 10.2, 4.9, 2.4), .4), steel(), 0, 0, 0); const e = new T.ExtrudeGeometry(s, { depth: 3, bevelSize: .25, bevelThickness: .3, bevelSegments: 3, curveSegments: 14 }); e.rotateX(pi / 2); e.translate(0, 3.3, 0); mesh(g, e, steel()); print(group(g, 17.9, 0, 3.5), 9.2, 3.9, 3.62, k => ink(k, 4.6, 2.5, 1.5, '4.000', '#5d6165', 400), 30); }
-    [[18.3, 11, '#8a6a45'], [20.9, 11, '#1f2022'], [23.5, 11, '#1f2022'], [18.9, 12.9, '#1f2022'], [22, 13.2, '#8a6a45'], [24.6, 13.2, '#1f2022']].forEach(p => smd(g, p[0], 0, p[1], 1.6, .8, p[2]));
-    const b = flip(g, W); b.position.y = -t; // Underside: chips, small parts and the black strip that holds the pins
-    chip3(b, 6, 0, 5, 4, 8.7, 7, 1.4, 'LM324', ''); chip3(b, 20.6, 0, 3.4, 4, 8.7, 7, 1.4, 'EM78P153'); chip3(b, 34.4, 0, 4.6, 4, 9.9, 8, 1.4, 'MAX232');
-    [[12.8, 6], [12.8, 8], [12.8, 10], [12.8, 12], [16, 5], [16, 7], [16, 9.4], [28, 5], [28, 7], [28, 9], [28, 11], [31, 6], [31, 8.4]].forEach((p, i) => smd(b, p[0], 0, p[1], 1.6, .8, i % 3 ? '#1f2022' : '#9c7a50')); many(b, ring(.88, .5), gold(), PINS.sonar.map(p => [W - p.x, 0, 17.4]));
-    PINS.sonar.forEach(p => { bx(g, p.x - 1.25, -t - 2.5, 16.2, 2.5, 2.5, 2.5, black(), .35, .12); const n = mesh(g, pinGeo(9.6), gold(), p.x, -t - 1.25, 21.6); n.rotation.x = -pi / 2; });
-    return { g, pins: PINS.sonar.map(p => [p.x, -t - 1.25, 24.8]), view: [-.42, .78] };
-  }
-
   // ---- Breadboard. The top is at y 8.5 and every hole has real depth.
   const TOP = 8.5;
-  function bread(o = BREADS.half, color = '#f3f1ea') { // o: one of BREADS in ../parts/families.js
+  function bread(o = BREADS.half, color = '#f3f1ea') { // o: one of BREADS in ../drawing.js
     const g = group(), { W, D, top: TOP, x0 } = o, xAt = c => x0 + c * PITCH, out = [[], [], []], deep = [[], [], []]; let [P, N, K] = out; const rows = o.rows, rails = o.rails.map(r => r[0]), xs = Array.from({ length: o.n }, (_, i) => xAt(i + 1)), h = o.wide || .72, n = .47, dy = o.deep || .45;
     const base = new T.Color(color), q = (a, b, c, d, s1 = 1, s2 = s1) => { const u = V(...b).sub(V(...a)), w = V(...d).sub(V(...a)), m = u.cross(w).normalize(); for (const [p, s] of [[a, s1], [b, s1], [c, s2], [a, s1], [c, s2], [d, s2]]) { P.push(...p); N.push(m.x, m.y, m.z); K.push(base.r * s, base.g * s, base.b * s); } };
     const flat = (x1, z1, x2, z2, y = TOP, s = 1) => { if (x2 - x1 > 20) { let x = x1; for (const e of [...xs.flatMap(v => [v - h, v + h]), x2]) { flat(x, z1, e, z2, y, s); x = e; } return; } if (x2 - x1 > 1e-4 && z2 - z1 > 1e-4) q([x1, y, z2], [x2, y, z2], [x2, y, z1], [x1, y, z1], s); };
@@ -110,7 +79,7 @@ export const models = T => {
     L.setAttribute('color', new T.Float32BufferAttribute(col, 3)); const a = mesh(g, L, vert(.42), x, y, z); a.rotation.z = -pi / 2;
     v.forEach((c, i) => { if (c < 10) return; const [p, q] = bands[i], r = lathe(g, Array.from({ length: 7 }, (_, k) => { const u = p + (q - p) * k / 6; return [sm(u) + .012, u]; }), std(c == 10 ? '#d9a02c' : '#c3c7ca', .34, 1), x, y, z, 40); r.rotation.z = -pi / 2; }); return a; // Gold and silver are metal paint
   }
-  const resistor3 = ohm => { const g = group(); resBody(g, ohm, 0, 0, 0); lead(g, [[-15, 0, 0], [15, 0, 0]]); return { g, low: 1.15, view: [-.3, .8] }; };
+  const res3 = ohm => { const g = group(); resBody(g, ohm, 0, 0, 0); lead(g, [[-15, 0, 0], [15, 0, 0]]); return { g, low: 1.15, view: [-.3, .8] }; };
   const LEDC = { r: '#c00a06', g: '#07802a', y: '#e0a000', b: '#0d36b8', w: '#e9eef2', o: '#d94e04' };
   function ledTop(g, c, x, y, z, k = 1, mat = null) { // 5 mm head. The flat edge is on the short-leg side (+x)
     const h = group(g, x, y, z); h.scale.setScalar(k); const m = mat || once('led' + c, () => new T.MeshPhysicalMaterial({ color: LEDC[c], roughness: .12, transparent: true, opacity: c == 'w' ? .6 : .88, clearcoat: 1, clearcoatRoughness: .06, emissive: LEDC[c], emissiveIntensity: .1 }));
@@ -118,7 +87,7 @@ export const models = T => {
     const pr = [[2.5, 1], [2.5, 6.1]]; for (let i = 1; i <= 14; i++) { const t = i / 14 * pi / 2; pr.push([2.5 * Math.cos(t), 6.1 + 2.5 * Math.sin(t)]); } const d = lathe(h, pr, m); d.renderOrder = 3;
     bx(h, .25, .4, -.6, 1.5, 3.6, 1.2, tin(), .2, .05); lathe(h, [[0, 4], [.55, 4], [1, 4.8], [.85, 4.8], [.45, 4.25], [0, 4.25]], tin(), .85, 0, 0, 20); bx(h, -1.7, .4, -.35, .7, 3.9, .7, tin(), .1, .05);
   }
-  const led3 = (c, k = 1) => { const g = group(), u = group(g); ledTop(u, c, 0, 0, 0, k); lead(u, [[-1.27, .6, 0], [-1.27, -25, 0]], tin(), .25); lead(u, [[1.27, .6, 0], [1.27, -22.5, 0]], tin(), .25); u.rotation.x = -pi / 2; return { g, low: 2.9 * k, pins: [[-1.27, 0, 24], [1.27, 0, 21.5]], view: [-.35, .8] }; };
+  const led3 = (c, k = 1) => { const g = group(), u = group(g); ledTop(u, c[0], 0, 0, 0, k); lead(u, [[-1.27, .6, 0], [-1.27, -25, 0]], tin(), .25); lead(u, [[1.27, .6, 0], [1.27, -22.5, 0]], tin(), .25); u.rotation.x = -pi / 2; return { g, low: 2.9 * k, pins: [[-1.27, 0, 24], [1.27, 0, 21.5]], view: [-.35, .8] }; };
   const dip3 = (n, name) => { const g = group(), l = n / 2 * 2.54 - .5, w = 6.35; bx(g, 0, 0, 0, w, 3.3, l, epoxy(), .12, .25); const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(1.05, 0); s.lineTo(1.2, -5.6); s.lineTo(.95, -5.6); s.lineTo(.8, -.25); s.lineTo(0, -.25); const wide = new T.Shape(); [[0, 0], [1.05, 0], [1.108, -2.2], [.858, -2.2], [.8, -.25], [0, -.25]].forEach((p, i) => i ? wide.lineTo(...p) : wide.moveTo(...p)); const cut = (s, d) => new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), e = join([cut(s, .46), cut(wide, 1.52)]); // TI drawing 4040049 (JEDEC MS-001): 1.14 to 1.78 mm wide near the body, and 0.38 to 0.53 mm at the end
     const f = e.clone(); f.rotateY(pi); const z = Array.from({ length: n / 2 }, (_, i) => l / 2 + (i - (n / 2 - 1) / 2) * 2.54); many(g, e, tin(), z.map(q => [w - .1, 1.7, q])); many(g, f, tin(), z.map(q => [.1, 1.7, q])); print(g, w, l, 3.31, k => { k.fillStyle = '#0d0e0f'; k.beginPath(); k.arc(w / 2, 0, 1, 0, 7); k.fill(); k.beginPath(); k.arc(1.1, 1.3, .4, 0, 7); k.fill(); k.translate(w / 2, l / 2); k.rotate(-pi / 2); ink(k, 0, .6, Math.min(1.7, l / name.length * 1.3), name, '#b4b7b9', 400); }, 40); return { g, low: 3.9, view: [-.55, .8] }; };
   const ely3 = (name, d, h) => { const g = group(), u = group(g); const sl = std('#1d2c55', .35), p = [[d / 2 - .5, 0], [d / 2 - .1, .3], [d / 2, .7], [d / 2, 1.5], [d / 2 - .3, 1.9], [d / 2 - .3, 2.1], [d / 2, 2.5], [d / 2, h - .5], [d / 2 - .4, h]]; lathe(u, p, sl); cyl(u, 0, h - .3, 0, d / 2 - .4, .25, alu()); cyl(u, 0, 0, 0, d / 2 - .5, .3, black()); const s = mesh(u, new T.CylinderGeometry(d / 2 + .015, d / 2 + .015, h - 3.1, 24, 1, true, pi / 2 - .45, .9), std('#cdd4e4', .4), 0, 2.6 + (h - 3.1) / 2, 0); s.castShadow = false; { const l = h - 3.4, w = d * .78, t = print(u, l, w, 0, k => ink(k, l / 2, w / 2 + .55, Math.min(1.75, l / name.length * 1.55), name, '#dfe4ef', 500), 50), e = new T.CylinderGeometry(d / 2 + .012, d / 2 + .012, l, 24, 1, true, -.78, 1.56), q = e.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, q.getY(i), 1 - q.getX(i)); t.geometry.dispose(); t.geometry = e; t.rotation.set(0, 0, 0); t.position.set(0, 2.4 + l / 2, 0); } lead(u, [[-d / 5, .2, 0], [-d / 5, -16, 0]]); lead(u, [[d / 5, .2, 0], [d / 5, -13.5, 0]]); u.rotation.x = -pi / 2; return { g, low: d / 2, view: [.62, .8] }; };
@@ -130,10 +99,8 @@ export const models = T => {
     m.set = c => { dropAll(u); resBody(u, c, 0, 0, 0); m.pins = BANDX[c.length].map(b => [(b[0] + b[1]) / 2, 0, 1.1]); }; m.set(v); return m;
   }
   // The parts and the projects of the other files here
-  const own3 = MORE3({ T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, abs, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, smd, legs, chip3, flip, pinGeo, join, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll });
-  const color = id => /^led([rgybwo])/.exec(id)?.[1];
-  const m3Of = id => SHAPES[id]?.m3;
-  const make = (id, d) => m3Of(id)?.[0] == 'data' ? own3.data(m3Of(id)[1]) : own3[id] ? own3[id](d) : own3.project?.(id) || own3.family?.(m3Of(id)) || (id == 'bands' ? bands3(d) : id == 'sonar' ? sonar() : id == 'bread' ? bread() : m3Of(id)?.[0] == 'res' ? resistor3(m3Of(id)[1]) : color(id) ? led3(color(id)) : m3Of(id)?.[0] == 'dip' ? dip3(...m3Of(id).slice(1)) : m3Of(id)?.[0] == 'ely' ? ely3(...m3Of(id).slice(1)) : null);
+  const own3 = MORE3({ T, V, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, pvc, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, print, ink, legs, flip, pinGeo, join, joint, ring, holeAt, TOP, bread, lead, resBody, ledTop, dropAll, res3, led3, dip3, ely3 });
+  const make = (id, d) => { const m3 = SHAPES[id]?.m3; return !m3 ? own3.project(id) || (id == 'bands' ? bands3(d) : null) : m3[0] == 'data' ? own3.data(m3[1]) : own3.family(m3); };
 
   // ---- Fewer pieces to draw. Meshes of one thing with the same material become one mesh. The originals stay, out of sight: a tap, the flat sides and another wire color use them.
   const MANY = 3000, JOIN = ['position', 'normal', 'uv', 'color']; // MANY: copies of a shape with more corners than this together stay as they are

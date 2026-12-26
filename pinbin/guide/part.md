@@ -12,7 +12,7 @@
 Only `name` and `type` are needed. If a part with this name exists, read “Another one of the same” in the guide “start” first. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Before you write a `place`, look which places exist, and use the same words. Read “Storage” in the guide “start”. A `note` can have simple Markdown: `**bold**`, `*italic*`, `# heading`, `- list` and `[name](https://…)`. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
 
 ## Its picture
-You make the 3D model of a part and send it as data. Read the guide “model” first. Pinbin draws it, and the person keeps or deletes it. Pinbin already draws resistors and other common small parts, so look at the part in Pinbin before you make a model. A good model needs good photos of the person's own part, and the maker's drawing for the size. Pinbin cannot store a photo that you send.
+You make the 3D model of a part and send it as data. Read the guide “model” first. Pinbin draws it, and the person keeps or deletes it. Common small things, such as LEDs, pins and jumper wires, have ready-made models, and that guide names them. Pinbin knows no other part by itself. A good model needs good photos of the person's own part, and the maker's drawing for the size. Pinbin cannot store a photo that you send.
 
 If the person shows you photos of a part, look at them first, before any other work. All of this must be true:
 1. The front and the back are seen straight from above. One long side and the side with the plug or the pins are seen from the height of the table.
@@ -25,10 +25,10 @@ If something is missing, tell the person immediately. Say which photo you need a
 If the part in the photos differs from the record, tell the person, and trust the names on their own part.
 
 ## fit: how it stands on the breadboard
-A project can use a part only if Pinbin knows its legs and its size. Pinbin already knows `uno`, `lcd` (text screen, 16 × 2, with four wires), `ledr`, `ledy`, `btn`, `ldr`, `buzz`, `ec11`, `npn`, `r220`, `r1000` and `r10000`. Leave `fit` out of those. For another part, use the first of these that is right:
+A project can use a part only if its record says where its legs are and how large it is. `read` the part first, because it can have a `fit` already. If not, use the first of these that is right:
 
 1. **Any resistor with wire legs**: `"fit": {"ohm": 4700}`. That is all.
-2. **The same thing in another kind**: `"fit": {"like": "led", "me": "the green LED", "ways": [{"from": "plus", "to": "minus", "one": 1, "v": 2.1, "max": 20}]}`. You can use `like` with led, btn, ldr, buzz, ec11 and npn. Fields that you add replace the old ones. Only use it if size and legs are the same.
+2. **The same thing in another kind**: `"fit": {"like": "red-led", "me": "the green LED", "ways": [{"from": "plus", "to": "minus", "one": 1, "v": 2.1, "max": 20}]}`. `like` is the id of another part in this workshop that has its own complete `fit`. Fields that you add replace the ones of that part. Only use it if size and legs are the same.
 3. **Its own numbers**, from the drawing in the maker's sheet:
 
 | Field | Meaning |
@@ -42,8 +42,10 @@ A project can use a part only if Pinbin knows its legs and its size. Pinbin alre
 | `row` | For a part without names on it: its legs in one row, from left to right. The texts then say “left leg”. It also needs `put`, because the wrong way around can break it or burn the person. |
 | `flat` | Where its flat side looks: `[0, 1]` is toward the person, and `[0, -1]` is away. Then write `{flat}` in `put`: “Turn the flat side {flat}.” |
 | `say` | What the person calls a leg: `{"plus": "long leg"}`. The names of a module stand on it, so it needs no `say`. |
+| `printed` | `false` if the names of its pins do not stand on the part, as on a button with four legs. Without this field, Pinbin takes it that a part with three or more legs and no `row` has them, and the texts say “VCC pin” |
 | `free` | Legs that stay without a wire |
 | `volts` | `[4.5, 5.5]`: the power that it takes |
+| `needs` | The volts of the main board that it needs, such as `5`. Pinbin gives a Stop with another main board |
 | `io` | The highest voltage that its signal pins take. Always set it for a 3.3 V module. |
 | `gives` | Legs that the module itself drives, such as `["Echo"]` |
 | `ways` | How electricity goes through it: `[{"from": "VCC", "to": "GND", "one": 1, "ma": 15}]`. `ma`: what it uses at most. `ohm`: a resistor. `v` and `max`: for a light, the volts that it takes away and the most mA that it survives. `one`: one direction only. `press`: only while it is pressed. Without `ways`, the page says that nobody has checked this part. |
@@ -51,10 +53,42 @@ A project can use a part only if Pinbin knows its legs and its size. Pinbin alre
 | `put` | How to push it in. Name each pin with its hole: `VCC goes into {VCC}, …`. Leave it out for a simple module, and Pinbin writes this. |
 | `why` | For a leg, why its wire is there: `{"Trig": "…"}` |
 | `test` | A test without power: `{"t": "Test the button", "legs": ["r", "q"], "b": "Push a wire into {1} and one into {2}. …", "res": [["No beep", "", "…"], ["When pressed", "ok", "…"]]}` |
-| `checks` | `[["check", "Title", "Text"]]`. Use `check` for something to look at, and `none` for something that you confirmed. |
-| `help` | `[["What the person sees", "What to do"]]`. The first thing to do is always: unplug the USB cable. |
+| `checks` | `[["check", "Title", "Text"]]`. Use `check` for something to look at, and `none` for something that you confirmed. A fourth value is the row in `src` that proves it: `0` is the first row. |
+| `help` | `[["What the person sees", "What to do"]]`. The first thing to do is always: unplug the USB cable. A third value `"usb"` shows the USB cable in the picture too. |
 
-A module with a row of pins stands in the breadboard with that row. All its legs must fit into holes that are 2.54 mm apart. A module with sockets, loose wires or thick pins cannot be used yet.
+A module with a row of pins stands in the breadboard with that row. All its legs must fit into holes that are 2.54 mm apart. A module with sockets, loose wires or thick pins cannot be used yet, except as one of the next two.
+
+### A main board
+A board that lies next to the breadboard, with sockets for jumper wires. It runs the program and gives the power. Pinbin can plan only for a board whose pins work with 5 V. It has `job`, `me`, `why` and `help` as above, and `board` instead of `legs` and `body`. All places are in mm from its corner at the back left.
+```
+{"job": "Board", "me": "the main board", "board": {
+ "at": [-70, 0], "size": [60, 50], "high": [12, 8], "room": [25, 4, 4, 4], "slide": [-10, 0, -40, 40],
+ "pins": {"GND": [20, 48], "5V": [22.54, 48], "2": [40, 2], "3": [42.54, 2], "A0": [30, 48]},
+ "hubs": {"GND": ["GND"], "5V": ["5V"]}, "volts": 5, "pinMax": 20, "all": 200,
+ "can": {"any": ["2", "3", "A0"], "notice": ["2", "3"], "dim": ["3"], "measure": ["A0"]},
+ "usb": [0, 15, 5], "light": "ON", "again": "press the button RESET one time",
+ "start": [{"t": "Send the program", "b": "Copy the program. …", "copy": true}]}}
+```
+| Field | Meaning |
+|---|---|
+| `at`, `size` | Its place next to the breadboard, and its size. The breadboard is 84 × 54 mm, and its corner at the back left is `0, 0`, so a board on its left has a negative x |
+| `high` | The top of the board above the table, and the end of a wire above that |
+| `room` | Free space around it: left, back, right, front. A cable needs more |
+| `slide` | How far Pinbin may move it: left, right, back, front |
+| `hubs` | The pins for ground and for 5 V |
+| `same` | Pins that are one contact: `[["SDA", "A4"]]` |
+| `can` | What each pin can do: on and off (`any`), `attachInterrupt` (`notice`), `analogWrite` (`dim`), `analogRead` (`measure`). From the maker's page. Leave out the pins that the USB cable or a light on the board uses |
+| `pinMax`, `all` | How many mA one pin can give for a long time, and all pins together. Not the highest value that it survives |
+| `near` | What stands next to a pin that is hard to find: `{"GND": "next to 13"}` |
+| `usb` | The place of its USB socket: x, y, and its height above the board |
+| `light`, `again`, `off` | The light that is on when it has power, how to start the program again, and one more thing to unplug |
+| `start` | The steps that send the program. `url`: `["https://…", "Words on the button"]`. `copy: true`: the button that copies the program |
+
+### A screen with four wires
+A text screen that lies behind the breadboard and has pins for sockets. It has `needs`, `why`, `checks` and `help` as above, and `screen` with `at`, `size`, `pins`, `high`, `room` and `slide` as for a main board. `sight` is the strip in front of it that stays free: `[x, y, width, depth]`. `shows` is where its letters are, so that a picture can show them: `{"at": [x, y, height], "size": [width, depth], "cols": 16, "rows": 2, "first": [x, y], "step": [x, y], "glow": ["#2f55e0"]}`.
+
+### On a board for solder
+The field `solder` in `fit` says how the part sits on a board that the person solders. Pinbin can show such a project, but it cannot plan a new one yet, so a new part does not need it. Do not remove it from a part that has it.
 
 ## Places in a text
 Pinbin fills these in, so a text is right for every layout. Never write a hole or a pin yourself.

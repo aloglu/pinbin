@@ -2,8 +2,7 @@
 import { P, cut } from './engine/core.js';
 import { SHAPES } from './engine/shapes.js';
 import { hasBands } from './engine/fit.js';
-import { lookOfOhm } from './engine/parts/boards.js';
-import { learn } from './engine/own-shape.js';
+import { learn, lookOfOhm } from './engine/own-shape.js';
 import { unmarked } from './markdown.js';
 
 export const AFTER = []; // Later files add what must follow after new records
@@ -25,9 +24,9 @@ export function take(now) {
   AFTER.forEach(f => f());
 }
 
-// A record says what the part is. The drawing says how it looks.
+// A record says what the part is, and it brings its own model. Without one, Pinbin knows only how a resistor looks
 export function partOf(r) {
-  const own = r.look || r.id, look = r.shape && learn(r.id, r.shape, r.pins) || (SHAPES[own] ? own : hasBands(r.fit?.ohm) ? lookOfOhm(r.fit.ohm) : '');
+  const look = r.shape && learn(r.id, r.shape, r.pins) || (hasBands(r.fit?.ohm) ? lookOfOhm(r.fit.ohm) : '');
   const p = { ...SHAPES[look], ...r, look, what: r.what || '', care: r.care || '', own: r.owned, ord: sum(Object.values(BUY).filter(b => b.part == r.id && b.state == 'ordered')) }, soon = r.newshape && learn(r.id, r.newshape, r.pins);
   return soon ? { ...p, soon: { ...p, face: undefined, two: undefined, ...SHAPES[soon], look: soon, waits: 1 } } : p; // soon: the part with the new model that waits for the person. Only its own page shows it
 }

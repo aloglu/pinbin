@@ -10,6 +10,7 @@ from pinbin.kinds import EXAMPLES, from_files
 from pinbin.store import Store
 
 KADRAN = from_files(Path(__file__).parent / "projects" / "kadran")  # A project on a board for solder
+DATA = json.loads((Path(__file__).parent / "parts.json").read_text("utf-8"))  # Plain models, legs and limits for the parts below. Pinbin itself knows no part
 LED = "A small light. Electricity can go through it one way only: in at the long leg, out at the short leg."
 PARTS = [
     ("uno", 1, {"name": "Arduino Uno, copy", "type": "Boards", "model": "CH340", "what": "A small computer on a board. It runs one program: yours.",
@@ -24,7 +25,7 @@ PARTS = [
     ("c104", 3, {"name": "Small capacitor, 100 nF", "type": "Small parts", "what": "It holds a little electricity, like a very small water tank."}),
     ("charger", 1, {"name": "Battery charger", "type": "Power", "what": "This board charges one battery.", "photo": "sample.png",
                     "pins": [{"name": "B+", "role": "Battery plus"}, {"name": "B-", "role": "Battery minus", "say": "Connect this one first."}]}),
-    ("finder", 1, {"name": "Distance finder, HC-SR04", "type": "Sensors", "look": "sonar", "what": "It measures how far away something is."}),
+    ("finder", 1, {"name": "Distance finder, HC-SR04", "type": "Sensors", "what": "It measures how far away something is."}),
     ("pins-15", 2, {"name": "Row of 40 long pins", "type": "Wires and sockets", "what": "You can break off as many pins as you need."}),
     ("box", 1, {"name": "Clear box", "type": "Tools", "what": "It keeps small parts apart."}),
     *[(f"screw-{n}", n, {"name": f"Screw, {n} mm", "type": "Screws and covers", "what": "It holds two things together."}) for n in range(1, 41)],
@@ -73,12 +74,12 @@ def fill(folder, projects=False, draft=False):
     im.save(folder / "photos" / "sample.png")
     s = Store(folder / "pinbin.db")
     s.apply("sample-parts", "import", "Sample workshop", [a for i, n, d in PARTS for a in (
-        {"do": "create", "kind": "part", "id": i, "data": d}, {"do": "add", "id": i, "more": n})])
+        {"do": "create", "kind": "part", "id": i, "data": {**DATA.get(i, {}), **d}}, {"do": "add", "id": i, "more": n})])
     s.apply("sample-buys", "import", "Sample shopping list", [
         {"do": "create", "kind": "buy", "id": i, "data": {"part": p, "want": n, "state": st, "order": o}} for i, p, n, st, o in BUYS])
     if projects:
         s.apply("sample-projects", "import", "Parts for the projects", [a for i, n, t, name in MORE for a in (
-            {"do": "create", "kind": "part", "id": i, "data": {"name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
+            {"do": "create", "kind": "part", "id": i, "data": {**DATA.get(i, {}), "name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
             {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "enc2", "want": 2, "state": "ordered"}},
             *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in [*EXAMPLES.items(), KADRAN])])
     if draft:  # A dimmer night light with a new part. The layout is the known one, because the resistor has the same size.

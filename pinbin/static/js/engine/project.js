@@ -1,11 +1,11 @@
 // From a project's data to everything on its page: wires, steps, checks, help, drawings and the program. No project is named here.
-// The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records in fit.js.
+// The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records, as fit.js reads them.
 import { ROWY, hole, railHas } from './drawing.js';
 import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, val } from './core.js';
 import { srcKeys } from './sources.js';
-import { APART, OFF, act, meterStep, place } from './parts/boards.js';
+import { APART, OFF, act, meterStep, place } from './steps.js';
 import { awayFrom, clashes } from './clearance.js';
-import { FIT, QUARTER, ROW_AT, legsAt, shapesAt } from './fit.js';
+import { FIT, QUARTER, ROW_AT, hasBands, legsAt, shapesAt } from './fit.js';
 import { flatOf } from './project-drawing.js';
 
 const stripOf = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1), HUB = { GND: 'gnd', '5V': 'pow' };
@@ -22,6 +22,7 @@ export function castOf(data) {
 export const says = (program, net, f) => new RegExp(`\\b${f}\\s*\\(\\s*(?:digitalPinToInterrupt\\s*\\(\\s*)?${net}\\b`).test(program);
 // The program without the words in comments and texts. Each sign keeps its place
 const bare = program => program.replace(/(\x22|\x27)(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+const isRes = o => hasBands(o.p.fit?.ohm);
 const isPin = (program, net) => new RegExp(`\\b${net}\\s*=\\s*A?\\d+\\s*;`).test(program);
 const jobOf = (program, net) => says(program, net, 'attachInterrupt') ? 'notice' : says(program, net, 'analogRead') ? 'measure' : says(program, net, 'analogWrite') ? 'dim' : 'any';
 
@@ -57,6 +58,8 @@ export function withHello(data, program) {
   return { program: program.slice(0, to) + (closed ? '\n' : '') + code + program.slice(to), glows: glowsOf(data, program).filter(g => g.pin) };
 }
 
+// Every breadboard can have this, so it does not depend on a record
+const BREAD = { checks: [['check', 'The long lines must not be cut', 'On some breadboards, the long lines stop in the middle. Some parts would then have no ground. The beep test in Get ready finds this.', '']] };
 export function make(data, plan, code = '') {
   const hello = withHello(data, code); code = hello.program;
   const all = castOf(data), cast = Object.values(all), B = { id: data.board, f: FIT[data.board], ...FIT[data.board], stage: 0 }, need = needOf(data, code), parts = cast.filter(o => !o.f.mark), loose = cast.filter(o => o.f.mark), boards = Object.fromEntries([B, ...loose].map(o => [o.f.mark, o]));
@@ -65,7 +68,7 @@ export function make(data, plan, code = '') {
   const show = k => k[1] == '.' ? k.slice(2).replace(/^(GND)\d$/, '$1') : '', pinOf = n => show(plan.pin?.[n] || '');
   const shapes = parts.flatMap(o => shapesAt(o.f, placeOf(o)).map(s => [o, s]));
   // ---- Words for a place. They come from the numbers, so they are right for every layout.
-  const printed = o => o.p.fit && !o.p.fit.like && !o.p.fit.ohm && !o.f.row && o.f.legs.length > 2; // A module has the names of its pins on it. A part with a row of plain legs has none
+  const printed = o => o.f.printed ?? (o.p.fit && !o.p.fit.like && !o.p.fit.ohm && !o.f.row && o.f.legs.length > 2); // The names of its pins stand on it, as on a module. A record that says nothing about this: a part with a row of plain legs has none
   const legWord = (o, n) => { if (o.f.say?.[n]) return o.f.say[n]; if (printed(o)) return n + ' pin'; const r = (o.f.row || []).map(q => [q, hole(LEG[o.id + '.' + q])[0]]); if (!r.some(q => q[0] == n) || Math.abs(r[0][1] - r.at(-1)[1]) < 1) return ''; const i = r.sort((a, b) => a[1] - b[1]).findIndex(q => q[0] == n); return (r.length == 2 ? ['left', 'right'] : ['left', 'middle', 'right'])[i] + ' leg'; };
   const say = (k, slot) => {
     if (k[1] == '.') { const o = boards[k[0]], n = k.slice(2), t = o.f.near?.[n]; return `${show(k)} on ${o.me}${t ? ', ' + t : ''}`; }
@@ -75,15 +78,15 @@ export function make(data, plan, code = '') {
   };
   // ---- Wires
   const colors = {}; { let i = 0; for (const n in need.nets) if (!HUB[n] && plan.wires.some(w => w.net == n)) colors[n] = SIGNAL[i++ % SIGNAL.length]; }
-  const drives = n => { const seen = new Set([n]); let at = [n]; while (at.length) { const o = parts.find(o => o.f.ways?.some(w => at.includes(o.legs[w.from]) || at.includes(o.legs[w.to])) && !/^r\d/.test(o.part)); if (o) return o; const more = parts.filter(o => Object.values(o.legs).some(q => at.includes(q))).flatMap(o => Object.values(o.legs)).filter(q => !HUB[q] && !seen.has(q)); more.forEach(q => seen.add(q)); at = more; } return null; }; // The first real part behind the resistors
+  const drives = n => { const seen = new Set([n]); let at = [n]; while (at.length) { const o = parts.find(o => o.f.ways?.some(w => at.includes(o.legs[w.from]) || at.includes(o.legs[w.to])) && !isRes(o)); if (o) return o; const more = parts.filter(o => Object.values(o.legs).some(q => at.includes(q))).flatMap(o => Object.values(o.legs)).filter(q => !HUB[q] && !seen.has(q)); more.forEach(q => seen.add(q)); at = more; } return null; }; // The first real part behind the resistors
   const own = (o, n) => all[o]?.f.why?.[n] && fill(all[o].f.why[n], all[o]), named = (net, x) => data.nets?.[net]?.[x];
   const base = plan.wires.map(w => {
     const job = HUB[w.net] || 'sig', st = w.st ?? need.nets[w.net].stage ?? 0, off = w.slot[1] == '.' ? boards[w.slot[0]] : null, [i, n] = w.slot.split('.'), rail = w.slot.startsWith('in ') ? w.slot.slice(3) : ''; let t, why;
-    if (rail) { t = `${B.job} ${job == 'gnd' ? 'ground' : 'power'}` + (plan.wires.filter(v => v.net == w.net && v.slot.startsWith('in ')).length > 1 ? rail[0] == 't' ? ', back' : ', front' : ''); why = B.f.why[w.net]; }
+    if (rail) { t = `${B.job} ${job == 'gnd' ? 'ground' : 'power'}` + (plan.wires.filter(v => v.net == w.net && v.slot.startsWith('in ')).length > 1 ? rail[0] == 't' ? ', back' : ', front' : ''); why = B.f.why?.[w.net] || ''; }
     else if (off) { t = job == 'sig' ? `${off.job}, ${n}` : `${off.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = off.f.why?.[n] || ''; }
     else if (job != 'sig') { const o = all[i]; t = `${o.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = o.why?.[n] || own(i, n) || (job == 'gnd' ? `It is the way back for the electricity that goes through ${o.me}.` : `${cap0(o.me)} gets its power from here.`); }
     else if (/<$/.test(w.slot)) { t = `Between ${named(w.net, 'name') || 'two parts'}`; why = 'It connects two parts that do not sit next to each other.'; const e = [w.a, w.b].map(k => Object.entries(LEG).find(l => stripOf(l[1]) == stripOf(k))?.[0].split('.')[0]).map(q => all[q]?.job); t = `${e[0]} to ${low0(e[1] || '')}`; }
-    else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = says(code, w.net, 'pinMode') && new RegExp(`pinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`); why = named(w.net, 'why') || own(...leg) || (out ? `The Arduino turns ${o.me} on through this wire.` : `The Arduino notices ${o.me} through this wire.`); }
+    else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = says(code, w.net, 'pinMode') && new RegExp(`pinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`); why = named(w.net, 'why') || own(...leg) || (out ? `${cap0(B.me)} turns ${o.me} on through this wire.` : `${cap0(B.me)} notices ${o.me} through this wire.`); }
     return { ...w, id: w.id || `${job[0]}-${w.slot.replace(/ /g, '_')}`, st, job, c: HUB[w.net] ? w.net == 'GND' ? BLACK : RED : colors[w.net], t, why };
   });
   for (const w of base) { const l = base.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); Object.assign(w, { A: say(w.a, w.slot), B: say(w.b, w.slot) }); }
@@ -117,32 +120,32 @@ export function make(data, plan, code = '') {
   const beep = t => {
     if (![...rails].some(r => r[1] == 'p')) { const g = B.f.hubs.GND.map(p => `${B.mark}.${p}`).find(k => !taken.has(k)), v = `${B.mark}.${B.f.hubs['5V'][0]}`; return act(t, `Push a wire into ${say(v, '')}. Push another one into ${say(g, '')}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }); } // No + line in this plan
     const h = testRails(); return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}. Touch both wires with the meter.`, ['bread'], { pts: h, res: APART(1) }); };
-  const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], { ...(s.screen ? { lcd: 1 } : {}), ...(s.res ? { res: s.res } : {}) })), glow = loose.filter(o => o.f.glows && !o.stage);
+  const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], s.res ? { res: s.res } : {})), glow = loose.filter(o => o.f.shows && !o.stage);
   const steps = () => {
     const W = wires(), of = (st, j) => W.filter(w => w.st == st && w.job == j).map(wireStep), S0 = data.stages[0], group = (t, l) => l.length ? [[t, l]] : [];
-    const plug = act('Plug in the USB cable', `Connect the Arduino to your computer. Look at its ON light${glow.length ? ' and at ' + listOf(glow.map(o => o.me)) : ''}. ${S0.wait || ''}`.trim(), ['usb', B.id, ...glow.map(o => o.id)], { res: glow.length ? [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], ['Only ON', 'stop', 'Unplug. See Checks for help.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] : [['Heat or a smell', 'stop', OFF], ['ON lights up', 'ok', 'Go on.'], ['ON stays dark', 'stop', 'Unplug. Repeat the beep test.']] });
+    const plug = act('Plug in the USB cable', `Connect ${B.me} to your computer. Look at its ${B.f.light} light${glow.length ? ' and at ' + listOf(glow.map(o => o.me)) : ''}. ${S0.wait || ''}`.trim(), ['usb', B.id, ...glow.map(o => o.id)], { res: glow.length ? [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], [`Only ${B.f.light}`, 'stop', 'Unplug. See Checks for help.'], [`${B.f.light} stays dark`, 'stop', 'Unplug. Repeat the beep test.']] : [['Heat or a smell', 'stop', OFF], [`${B.f.light} lights up`, 'ok', 'Go on.'], [`${B.f.light} stays dark`, 'stop', 'Unplug. Repeat the beep test.']] });
     return [
       ['Get ready', [
-        act('Unplug everything', `Pull out the USB cable. ${B.f.off} Without power, a wrong wire cannot break anything while you build.`),
+        act('Unplug everything', `Pull out the USB cable. ${B.f.off ? B.f.off + ' ' : ''}Without power, a wrong wire cannot break anything while you build.`),
         act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers. If the + and − lines on your board are in another order, follow the signs on your board, not the picture.', ['bread']),
         meterStep(), lineTest(),
       ]],
       ['Push in the parts', parts.filter(o => !o.stage).flatMap(putStep)],
       ...group('Ground wires', of(0, 'gnd')), ...group('Signal wires', of(0, 'sig')), ...group('Power wires', of(0, 'pow')),
       ['Check before you add power', [act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', W.filter(w => !w.st).map(w => w.id)), beep('Beep test from + to −')]],
-      [S0.name || 'First try', [plug, ...B.f.start, ...helloStep(0), ...extra(S0.try)]],
-      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', 'Never add parts while the power is on.'), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), beep('Beep test again'), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !/^r\d/.test(o.part)).map(o => o.id), ...(s.on || [])], { lcd: 1 }), ...helloStep(i + 1), ...extra(s.try)]]),
+      [S0.name || 'First try', [plug, ...B.f.start.map(({ t, b, ...o }) => act(t, b, ['usb', B.id], o)), ...helloStep(0), ...extra(S0.try)]],
+      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', 'Never add parts while the power is on.'), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), beep('Beep test again'), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !isRes(o)).map(o => o.id), ...(s.on || [])]), ...helloStep(i + 1), ...extra(s.try)]]),
     ];
   };
   // ---- Checks: what is wrong stands first, then what needs a look, then what is right and why
   const pr = {
     made: 1, id: data.id, name: data.name, goal: data.goal, saved: data.about || '', screen: data.screen, data, plan, need, cast: all, loose: Object.fromEntries(Object.values(boards).map(o => [o.f.mark, o.id])),
     program: code.replace(/\b(\w+)(\s*=\s*)(A?\d+)(\s*;)/g, (t, n, a, v, z) => plan.pin?.[n] ? n + a + pinOf(n) + z : t), wires, steps, point, seats: Object.entries(LEG).map(([l, k]) => [l.split('.')[0], k]), LEG, wiresOf, moved,
-    show: k => k[1] == '.' ? show(k) : '', base: ['bread', B.id, ...loose.map(o => o.id)], part: { usb: 'usbb', lcdon: 'lcd', ...Object.fromEntries(cast.map(o => [o.id, o.part])) },
+    show: k => k[1] == '.' ? show(k) : '', base: ['bread', B.id, ...loose.map(o => o.id)], part: { usb: 'usbb', ...Object.fromEntries(cast.map(o => [o.id, o.part])) },
     bodies: () => [...shapes.map(([o, s]) => s.w ? { id: o.id, p: [s.x, s.y], w: s.w, h: s.h } : { id: o.id, a: s.a, b: s.b, r: s.r }), ...pr.wires().filter(w => w.k == 'link').map(w => ({ id: w.id, wire: 1, a: hole(w.a), b: hole(w.b), r: .62 }))],
     checks() {
       const nameOf = id => pr.wires().find(w => w.id == id)?.t || all[id].name, stop = clashes(pr).map(([a, k, b]) => ['stop', `${nameOf(a)} is in the way of ${nameOf(b)}`, `Both need the place at ${k}. Do not build this part. Tell your agent.`, [a, b]]), E = electric(pr), L = [];
-      for (const o of [B, ...cast, { id: 'bread', f: FIT.bread }]) for (const [k, t, b, src] of o.f.checks || []) { const was = L.find(c => c[1] == t); if (was) was[3].push(o.id); else L.push([k, t, b, o.f.mark && o != B ? [o.id, ...wiresOf(o.id)] : [o.id], src]); }
+      for (const o of [B, ...cast, { id: 'bread', f: BREAD }]) for (const [k, t, b, src] of o.f.checks || []) { const was = L.find(c => c[1] == t); if (was) was[3].push(o.id); else L.push([k, t, b, o.f.mark && o != B ? [o.id, ...wiresOf(o.id)] : [o.id], src]); }
       for (const o of parts) if (o.p.fit) { // Its numbers come from an agent, and its record can say what is open
         if (o.p.unsure) L.push(['check', `Nobody has checked your ${o.p.name.split(',')[0]}`, `Your agent has not compared your own part with the maker’s page. Read what is printed on it, and look at its legs. If anything differs from this plan, stop and tell your agent.`, [o.id]]);
         for (const c of o.p.check || []) L.push(['check', c.title, c.say, [o.id], src2([o])]);
@@ -150,7 +153,7 @@ export function make(data, plan, code = '') {
       const l = [...stop, ...E, ...L, ...(data.checks || []).map(([k, t, b, on, src]) => [k, fill(t), fill(b), on, src])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]); return colorChecks(pr, l.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(c => c[0]));
     },
     help() { // First the boards that show whether it works at all, then this project, then its parts
-      const l = [], mine = (data.help || []).map(([t, b, on]) => [fill(t), fill(b), on.flatMap(i => all[i] || i == B.id ? [i] : base.filter(w => w.net == i).map(w => w.id))]); for (const o of [...loose, 0, ...parts, B]) if (!o) l.push(...mine); else for (const [t, b, on] of o.f.help || []) { const n = fill(t, o), x = l.some(h => h[0] == n) ? `${n}: ${low0(o.name)}` : n; l.push([x, fill(b, o), Array.isArray(on) ? [...on, o.id] : on == 'only' || o == B ? [o.id] : [o.id, ...wiresOf(o.id)]]); } return l; },
+      const l = [], mine = (data.help || []).map(([t, b, on]) => [fill(t), fill(b), on.flatMap(i => all[i] || i == B.id ? [i] : base.filter(w => w.net == i).map(w => w.id))]); for (const o of [...loose, 0, ...parts, B]) if (!o) l.push(...mine); else for (const [t, b, on] of o.f.help || []) { const n = fill(t, o), x = l.some(h => h[0] == n) ? `${n}: ${low0(o.name)}` : n; l.push([x, fill(b, o), on == 'usb' ? ['usb', o.id] : on == 'only' || o == B ? [o.id] : [o.id, ...wiresOf(o.id)]]); } return l; },
   };
   { const n = {}, add = (k, id) => (n[k] ||= []).push(id); add(B.id, B.id); loose.forEach(o => add(o.part, o.id)); add('bread', 'bread'); parts.forEach(o => add(o.part, o.id)); for (const k of ['mf', 'mm', 'link']) base.filter(w => w.k == k).forEach(w => add(k, w.id)); add('usbb', 'usb'); pr.obj = n; pr.needs = Object.entries(n).map(([k, l]) => [k, l.length]); }
   { const r = need.rooms(plan.desk || {}).filter(q => q[0] != 'bread').map(([id]) => { const o = Object.values(boards).find(o => o.id == id), [x, y] = moved(o); return [x, y, x + o.f.size[0], y + o.f.size[1]]; }), l = [[0, 0, 84, 54], ...r], x = Math.min(...l.map(q => q[0])) - 9, y = Math.min(...l.map(q => q[1])) - 4; pr.box = [x, y, Math.max(...l.map(q => q[2])) + 5 - x, Math.max(...l.map(q => q[3])) + 4 - y].map(v => +v.toFixed(1)); }
@@ -159,7 +162,7 @@ export function make(data, plan, code = '') {
 }
 
 // ---- Electricity. Follow every way from plus or from a pin that gives power to minus, and add up what is in between. This does not use the planner.
-// A pin gives power after pinMode(…, OUTPUT). In the program of the Arduino Uno, analogWrite and tone also do this, and so does a servo: servo.attach(pin).
+// A pin gives power after pinMode(…, OUTPUT). In an Arduino program, analogWrite and tone also do this, and so does a servo: servo.attach(pin).
 export function electric(pr) {
   const { data, cast } = pr, program = bare(pr.program), B = FIT[data.board], V = B.volts, parts = Object.values(cast), L = [], mode = (n, m) => new RegExp(`\\b(?:pinMode|attach)\\s*\\(\\s*${n}\\s*,\\s*${m}`).test(program),
     out = n => mode(n, 'OUTPUT') || says(program, n, '(?:analogWrite|tone)') || /\bServo\b/.test(program) && says(program, n, 'attach') && !mode(n, 'INPUT'), ma = i => `${+i.toPrecision(2)} mA`, stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]);
@@ -181,10 +184,10 @@ export function electric(pr) {
       stop(`${cap0(listOf(load.length ? load : on.map(id => cast[id].me)))} need more than a pin can give`, `They are on the same pin. Together they need about ${ma(i)}, and a pin of ${B.me} can give ${B.pinMax} mA. Each needs its own pin, or a transistor in between.`, on); break;
     }
   }
-  { // Many small things together. USB 2.0 gives a device 500 mA at most, and the board needs some of that itself. ATmega328P sheet: 200 mA for all pins together.
+  { // Many small things together. USB 2.0 gives a device 500 mA at most, and the board needs some of that itself. all: what all pins of the main board can give together, from the sheet of its chip.
     const sum = l => { const most = {}; for (const f of l) most[f.src + f.q[0].o.id] = Math.max(most[f.src + f.q[0].o.id] || 0, f.i); return Object.values(most).reduce((s, v) => s + (isFinite(v) ? v : 0), 0); }, all = sum(facts), own = sum(facts.filter(f => f.src != '5V')), on = [...new Set(facts.flatMap(f => f.ids))];
     if (all > 400) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives 400 mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
-    else if (own > 200) stop('The pins together give too much', `It is about ${Math.round(own)} mA, and all pins of ${B.me} together can give 200 mA.`, on);
+    else if (B.all && own > B.all) stop('The pins together give too much', `It is about ${Math.round(own)} mA, and all pins of ${B.me} together can give ${B.all} mA.`, on);
   }
   for (const o of parts) {
     for (const [n] of o.f.legs || []) if (!o.legs[n] && !o.f.free?.includes(n)) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where leg ${n} goes.`, [o.id]);
@@ -199,8 +202,8 @@ export function electric(pr) {
   if (!L.some(l => l[0] == 'stop')) { // What is right, with the numbers
     for (const f of facts) for (const e of f.q) {
       const wire = pr.wires().filter(w => w.net == f.src && !HUB[w.net]).map(w => w.id), src = l => [...new Set(l.flatMap(srcKeys))].slice(0, 2).join(' ');
-      if (e.max) once('ok' + e.o.id, () => L.push(['none', `${cap0(e.o.me)} has a resistor`, `With ${val(f.ohm, 'Ω')}, about ${Math.round(f.i)} mA goes through ${e.o.me}. It can take ${e.max} mA${f.pin ? `, and a pin of ${B.me} can give ${B.pinMax} mA` : ''}.`, [...f.ids, ...wire], src([e.o]) + ' uno']));
-      if (e.gate) { const load = facts.find(g => g != f && g.q.some(x => x.o == e.o && !x.gate))?.q.find(x => x.ma || x.max)?.o; if (load) once('ok' + e.o.id, () => L.push(['none', `${cap0(load.me)} does not load the pin`, `The pin sends only about ${Math.round(f.i)} mA into ${e.o.me}. ${cap0(load.me)} gets its power from the + line.${load.f.open ? ' ' + load.f.open : ''}`, [load.id, ...f.ids, ...wire], src([load]) + ' uno'])); }
+      if (e.max) once('ok' + e.o.id, () => L.push(['none', `${cap0(e.o.me)} has a resistor`, `With ${val(f.ohm, 'Ω')}, about ${Math.round(f.i)} mA goes through ${e.o.me}. It can take ${e.max} mA${f.pin ? `, and a pin of ${B.me} can give ${B.pinMax} mA` : ''}.`, [...f.ids, ...wire], src([e.o]) + ' ' + data.board]));
+      if (e.gate) { const load = facts.find(g => g != f && g.q.some(x => x.o == e.o && !x.gate))?.q.find(x => x.ma || x.max)?.o; if (load) once('ok' + e.o.id, () => L.push(['none', `${cap0(load.me)} does not load the pin`, `The pin sends only about ${Math.round(f.i)} mA into ${e.o.me}. ${cap0(load.me)} gets its power from the + line.${load.f.open ? ' ' + load.f.open : ''}`, [load.id, ...f.ids, ...wire], src([load]) + ' ' + data.board])); }
       if (e.sense) once('ok' + e.o.id, () => L.push(['none', `Almost nothing goes through ${e.o.me}`, `Even in bright light, it is ${ma(f.i)} at most. The ${val(f.ohm, 'Ω')} resistor holds the rest back.`, f.ids, src([e.o])]));
     }
     const hands = parts.filter(o => o.f.hand && !ways.some(w => w[1].some(e => e.o == o))), one = hands.length == 1; if (hands.length) L.push(['none', `${cap0(listOf(hands.map(o => o.me)))} get${one ? 's' : ''} no power wire`, `${one ? 'It only connects' : 'They only connect'} a signal wire to ground when you use ${one ? 'it' : 'them'}. No wire brings ${one ? 'it' : 'them'} power, so a wrong turn cannot break ${one ? 'it' : 'them'}.`, hands.flatMap(o => [o.id, ...pr.wiresOf(o.id)]), src2(hands)]);

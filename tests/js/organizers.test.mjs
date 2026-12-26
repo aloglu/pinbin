@@ -6,7 +6,7 @@ import { load } from './load.mjs';
 const part = (id, name, more = {}) => ({ id, rev: 1, name, type: 'Small parts', owned: 1, ...more });
 const q = (id, name, w, h, d) => ({ id, name, ...w && { w, h, d } });
 const WORKSHOP = { part: [
-  part('uno', 'Arduino Uno', { type: 'Boards', place: '@desk/3', look: 'uno' }), part('red', 'LED, red', { place: '@desk/1' }), part('blue', 'LED, blue', { place: '@desk/1' }), part('btn', 'Button', { place: '@desk/1' }),
+  part('uno', 'Arduino Uno', { type: 'Boards', place: '@desk/3', shape: { from: { title: 'A', text: 'B' }, size: [53.34, 74.8], items: [{ is: 'plate', size: [53.34, 74.8], high: 1.6 }] } }), part('red', 'LED, red', { place: '@desk/1' }), part('blue', 'LED, blue', { place: '@desk/1' }), part('btn', 'Button', { place: '@desk/1' }),
   part('box', 'Clear box', { place: 'Blue box' }), part('lost', 'Fan', { place: '@desk/9' }), part('new', 'Buzzer', { suggest: { place: '@desk/2', why: 'Sound <b>' } }), part('two', 'Motor', { place: 'Blue box', suggest: { place: '@desk/2' } }),
 ], buy: [], organizer: [{ id: 'desk', rev: 1, path: 'desk-organizer', name: 'Desk & co', rows: [[q(1, 'A1', 50, 40, 140), q(2, 'A2', 100, 40, 140)], [q(3, 'Big things')]] }] };
 const js = await load(WORKSHOP), get = code => JSON.parse(js(`JSON.stringify(${code})`)), J = JSON.stringify;
@@ -37,9 +37,9 @@ test('two drawers never have one name', () => {
 });
 
 test('a drawer is too small for a part, or nobody knows', () => {
-  assert.deepEqual(get(`sizeOf('uno')`), [75, 54]); // 74.8 × 53.34 mm: static/js/engine/drawing.js
-  assert.equal(get(`sizeOf('usbb')`), null, 'a cable bends, so nobody knows');
-  const large = (...a) => get(`tooLarge('uno', ${J(q(1, 'x', ...a))})`);
+  assert.deepEqual(get(`sizeOf(P.uno.look)`), [75, 54]); // 74.8 × 53.34 mm
+  assert.equal(get(`sizeOf(learn('usbb', { ready: 'usb cable' }))`), null, 'a cable bends, so nobody knows');
+  const large = (...a) => get(`tooLarge(P.uno.look, ${J(q(1, 'x', ...a))})`);
   assert.equal(large(45, 35, 90), true); assert.equal(large(54, 40, 140), false); assert.equal(large(140, 40, 54), false, 'it can lie the other way too'); assert.equal(large(), null); assert.equal(get(`tooLarge('nothing', ${J(q(1, 'x', 1, 1, 1))})`), null);
   assert.deepEqual(get(`large(P.uno, { w: 45, h: 35, d: 90 })`), [75, 54]); assert.equal(get(`large(P.uno, { w: 145, h: 35, d: 90 })`), null);
 });

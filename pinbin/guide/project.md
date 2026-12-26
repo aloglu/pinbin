@@ -5,6 +5,7 @@ You send what the project is. Pinbin decides where each part goes, and writes th
 ## How to work
 1. Talk with the person until the goal is clear. Then `look` at what they own. Use those parts first. If something is missing, say so before you design around it, and offer to put it on the To Buy list.
 2. `read` each part. If its `fit` is missing or it says `unsure`, solve that first, with the maker's sheet.
+   A project on a breadboard also needs records with exactly these ids: `bread` (breadboard, half size), `usbb` (the USB cable), `mm` (jumper wire, pin to pin), `mf` (jumper wire, pin to socket) and `link` (short wire, bent). If one is missing, create it first, with the count that the person tells you.
 3. Write the program. Then `change` with `"draft": true`: one project, and in the same change the parts and rows for To Buy that it needs. You get the steps, wires and checks. Read every step as the person would.
 4. Correct what is wrong, and send the complete change again. The draft gets the new version, on the person's screen too.
 5. Give the person the link. Tell them what the project does, what they need to buy, and which checks are open. They see it with all its pictures, and press **Keep** or **Delete**, or they tell you what to change.
@@ -17,11 +18,11 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 |---|---|
 | `name`, `goal` | `Night light`. The goal is one sentence: what the person gets. |
 | `about` | How they use it, and what it needs: power, solder, other tools. |
-| `board` | `"uno"`. A project with `"pb"`, a board for solder, has other fields. See the end of this guide. |
-| `with` | The things, each with its own short name: `{"led": {"part": "ledy", "name": "Yellow LED", "legs": {"plus": "lamp", "minus": "GND"}}}`. `legs` says to which **connection** each leg goes. Two legs with the same connection are joined. The text screen must be called `lcd`. |
+| `board` | The id of the main board: a part whose `fit` has `board`. A project on a board for solder has other fields. See the end of this guide. |
+| `with` | The things, each with its own short name: `{"led": {"part": "ledy", "name": "Yellow LED", "legs": {"plus": "lamp", "minus": "GND"}}}`. `legs` says to which **connection** each leg goes. Two legs with the same connection are joined. |
 | `with.….stage` | 0, or a later stage. Then the person adds this thing after the first part works. |
 | `with.….job`, `me`, `why` | Only if two things would get the same name, or if a leg has a special reason here. |
-| `nets` | A name or a reason for a connection: `{"LIGHT": {"name": "Light", "why": "The Arduino turns the light on through this wire."}}` |
+| `nets` | A name or a reason for a connection: `{"LIGHT": {"name": "Light", "why": "The main board turns the light on through this wire."}}` |
 | `stages` | At least one: `[{"name": "First try", "wait"?: "…", "try": [steps]}]`. A later stage also needs `last`: what to do after the USB cable is in again. |
 | `try` | What the person does after the program runs: `{"t": "Cover the sensor", "b": "…", "on": ["ldr"], "res": [["Stays off", "", "What to do"], ["Goes on", "ok", "It works."]]}`. In `res`, the second word is `ok`, `stop` or empty. |
 | `apart` | Things that must keep a distance, in millimeters: `[["led", "ldr", 25]]` |
@@ -35,7 +36,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 - `GND` and `5V` are the two power lines. `SDA` and `SCL` are for a screen or a sensor that uses these two wires.
 - A connection to a pin has the **same name in the program**, as a constant with a number: `const byte LIGHT = 9;`. Pinbin may choose another pin, and it then corrects the number in the program. It reads from the program what a pin must do: `analogRead`, `analogWrite`, `attachInterrupt`, `pinMode`. So use the name, never the number.
 - A name that is not in the program is only a joint between two parts, for example `lamp` between a resistor and an LED.
-- Pins 0, 1 and 13 are never used. There are 15 others, and SDA and SCL use none of them.
+- `can` in the `fit` of the main board lists the pins that Pinbin can use, and what each of them can do.
 
 ## The program
 - Every pin that the program reads needs something to rest on: `INPUT_PULLUP` for a button to `GND`, or a resistor.
@@ -52,7 +53,7 @@ In `help`, `checks`, `t` and `b`, name a place as `{led.plus}`, `{at led.minus}`
 - After you change the program of a project that is built, tell the person to copy it and send it to the Arduino again.
 
 ## A project on a board for solder
-Pinbin can show a project with `"board": "pb"`, but it **cannot plan a new one yet**. You can change its words, such as `goal`, `about`, `wiring`, `help` and `checks`. A change of `with` or of a connection needs another layout, so Pinbin refuses it. Tell the person, and do not look for a way around it.
+Pinbin can show a project whose `board` is a board for solder, but it **cannot plan a new one yet**. You can change its words, such as `goal`, `about`, `wiring`, `help` and `checks`. A change of `with` or of a connection needs another layout, so Pinbin refuses it. Tell the person, and do not look for a way around it.
 
 `solder` is the order of the parts, and `wiring` says what each wire is for. `tests` are beep tests before power, and `stages` say what comes after that. The battery always comes in the last stage. In a text, use `{at slide.1}` for a hole, `{pin KNOB_CLK}` for a pin and `{way c47.plus c47.minus}` for the way from one leg to the other. Never write a hole or a pin yourself.
 

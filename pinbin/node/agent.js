@@ -2,8 +2,8 @@
 // First: is the data complete and plain? Every message says what to change.
 import { P, PLAN, RESULT, cap0, colorOf, needsOf, slug, takenSay } from '../static/js/engine/core.js';
 import { plain } from '../static/js/text.js';
-import { LCD } from '../static/js/engine/parts/boards.js';
-import { FIT, KNOWS, fitOf, takeFits } from '../static/js/engine/fit.js';
+import { DOTS } from '../static/js/engine/dots.js';
+import { FIT, fitOf, takeFits } from '../static/js/engine/fit.js';
 import { needOf, withHello } from '../static/js/engine/project.js';
 import { isBoard } from '../static/js/engine/solder-fit.js';
 import { take } from '../static/js/records.js';
@@ -12,66 +12,30 @@ import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
 import { planner } from './planner.js';
 import { wrongSolder } from './solder-data.js';
+import { wrongFit } from './fit-data.js';
 
-const FIT_FIELDS = ['like', 'ohm', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'volts', 'io', 'gives', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open'];
-export function wrongFit(id, own) { // The field fit of a part record
-  const ask = asker(`fit of ${id}`);
-  if (!ask(isO(own), 'it must be a set of named fields')) return ask.bad;
-  ask.only(own, FIT_FIELDS);
-  if (KNOWS.includes(id)) ask(false, 'Pinbin has its own numbers for this part, so leave fit out');
-  if (own.like !== undefined && !ask(KNOWS.includes(own.like) && FIT[own.like].legs && !FIT[own.like].mark, `like must be one of: ${KNOWS.filter(k => FIT[k].legs && !FIT[k].mark).join(', ')}`)) return ask.bad;
-  if (own.ohm !== undefined) { ask(isN(own.ohm, 1, 1e7), 'ohm must be a number from 1 to 10000000'); ask(Object.keys(own).every(k => ['ohm', 'checks', 'help'].includes(k)), 'with ohm, use only checks and help. Pinbin knows the rest of a resistor'); }
-  if (ask.bad.length) return ask.bad;
-  const f = fitOf(own), names = Array.isArray(f.legs) ? f.legs.map(l => l?.[0]) : [], leg = n => names.includes(n), legs = (l, k) => ask(l === undefined || Array.isArray(l) && l.every(leg), `${k} must be a list of legs: ${names.join(', ')}`);
-  if (!own.ohm) {
-    if (!ask(Array.isArray(f.legs) && f.legs.length && f.legs.length <= 40 && f.legs.every(l => Array.isArray(l) && l.length == 3 && LEG.test(l[0]) && Number.isInteger(l[1]) && Number.isInteger(l[2]) && Math.abs(l[1]) < 30 && Math.abs(l[2]) < 12) && new Set(names).size == names.length, 'legs must be a list of [name, x, y]. x and y are whole holes from the first leg. A name has letters, numbers or _')) return ask.bad;
-    ask(f.legs.some(l => l[1] == 0 && l[2] == 0), 'one leg must be at 0, 0'); ask(new Set(f.legs.map(l => l[1] + ',' + l[2])).size == names.length, 'two legs are in the same hole');
-    ask(Array.isArray(f.body) && f.body.length && f.body.length <= 6 && f.body.every(b => isO(b) && ('w' in b ? isN(b.x, -80, 80) && isN(b.y, -60, 60) && isN(b.w, .5, 90) && isN(b.h, .5, 70) : Array.isArray(b.a) && Array.isArray(b.b) && [...b.a, ...b.b].length == 4 && [...b.a, ...b.b].every(v => isN(v, -80, 80)) && isN(b.r, .2, 30))), 'body must be a list of { x, y, w, h } or { a: [x, y], b: [x, y], r } in millimeters from the first leg. One hole is 2.54 mm');
-    ask(isT(f.job, 24), 'job must be one or two words, for example Sensor'); ask(isT(f.me, 40) && f.me.startsWith('the '), 'me must name it in a sentence, for example "the distance sensor"');
-  }
-  ask(f.turns === undefined || Array.isArray(f.turns) && f.turns.length && f.turns.every(t => [0, 1, 2, 3].includes(t)), 'turns must be a list of quarter turns from 0 to 3'); f.turns ||= [0, 2];
-  for (const k of ['row', 'free', 'gives']) legs(f[k], k);
-  ask(f.say === undefined || isO(f.say) && Object.entries(f.say).every(([k, v]) => leg(k) && isT(v, 24)), 'say must name legs, for example { "plus": "long leg" }');
-  ask(f.why === undefined || isO(f.why) && Object.entries(f.why).every(([k, v]) => leg(k) && isT(v)), 'why must give a sentence for a leg');
-  ask(f.flat === undefined || Array.isArray(f.flat) && f.flat.length == 2 && f.flat.every(Number.isInteger) && Math.abs(f.flat[0]) + Math.abs(f.flat[1]) == 1, 'flat must be the direction of the flat side: [0, 1] is toward the person, and [0, -1] is away');
-  ask(own.ohm || !(f.legs.length > 2 && f.row) || f.put, 'a part with three or more plain legs needs put. Say which way around it goes, for example with {flat}');
-  for (const [k, a, b] of [['tall', .5, 60], ['finger', 0, 20], ['clear', 0, 20], ['io', 1, 24]]) ask(f[k] === undefined || isN(f[k], a, b), `${k} must be a number from ${a} to ${b}`);
-  ask(f.volts === undefined || Array.isArray(f.volts) && f.volts.length == 2 && f.volts.every(v => isN(v, 1, 60)) && f.volts[0] <= f.volts[1], 'volts must be [lowest, highest], from the maker’s sheet');
-  for (const k of ['put', 'open']) ask(f[k] === undefined || isT(f[k]), `${k} must be text with at most 330 characters`);
-  if (ask(f.ways === undefined || Array.isArray(f.ways) && f.ways.every(isO), 'ways must be a list')) for (const w of f.ways || []) {
-    ask.only(w, ['from', 'to', 'ohm', 'v', 'max', 'ma', 'one', 'press', 'gate', 'sense'], 'ways: ');
-    ask(leg(w.from) && leg(w.to), 'ways: from and to must be legs'); for (const k of ['ohm', 'v', 'max', 'ma']) ask(w[k] === undefined || isN(w[k], 0, 1e7), `ways: ${k} must be a number`);
-  }
-  const t = f.test;
-  if (t !== undefined && ask(isO(t), 'test must be a set of named fields')) { ask.only(t, ['t', 'legs', 'b', 'res', 'ohms'], 'test: '); ask(isT(t.t, 40) && isT(t.b) && Array.isArray(t.legs) && t.legs.length == 2 && t.legs.every(leg) && t.res, 'test needs t, b, two legs, and res'); ask.results(t.res, 'test: '); }
-  ask(f.checks === undefined || Array.isArray(f.checks) && f.checks.every(c => Array.isArray(c) && ['check', 'none'].includes(c[0]) && isT(c[1], 60) && isT(c[2]) && c.length < 5), 'checks must be a list of ["check" or "none", title, text]');
-  ask(f.help === undefined || Array.isArray(f.help) && f.help.every(h => Array.isArray(h) && isT(h[0], 70) && isT(h[1], 420)), 'help must be a list of [problem, what to do]');
-  if (!ask.bad.length) FIT[id] = f;
-  return ask.bad;
-}
-
-const RESERVED = ['uno', 'bread', 'usb', 'lcdon', 'me', 'flat', 'side', 'pin', 'at', 'color', 'colour'];
+const RESERVED = ['bread', 'usb', 'me', 'flat', 'side', 'pin', 'at', 'color', 'colour'];
 export function wrongData(d) { // The data of a project, before the planner sees it
   const ask = asker(d.name || d.id), t = d.with;
-  ask(d.board == 'uno', 'Pinbin can plan only for the Arduino Uno (board: "uno") on one half-size breadboard. Other boards and batteries are not possible yet');
+  const main = Object.keys(FIT).filter(k => FIT[k].mark == 'U'); if (!ask(main.includes(d.board), `board must be a main board that the parts know: ${main.join(', ') || 'none yet'}. A part becomes one when its fit has the field board. The guide "part" says how. Pinbin plans for one half-size breadboard, and batteries are not possible yet`)) return ask.bad;
   if (!ask(Object.keys(t).length > 0 && Object.keys(t).length <= 20, 'with must hold 1 to 20 things')) return ask.bad;
   ask(Array.isArray(d.stages) && d.stages.length && d.stages.length <= 4 && d.stages.every(isO), 'stages must be a list with 1 to 4 stages'); if (ask.bad.length) return ask.bad;
   for (const [id, o] of Object.entries(t)) {
     const at = `with.${id}: `, f = FIT[o.part];
-    ask(KEY.test(id) && !RESERVED.includes(id), at + 'use small letters and numbers for the name, at most 12, and not a word that Pinbin uses itself'); ask.only(o, ['part', 'name', 'job', 'me', 'stage', 'legs', 'why'], at);
-    if (!ask(f?.legs, `${at}${o.part} cannot stand on a breadboard yet. Give its part record the field fit. The guide "part" says how`)) continue;
-    if (f.mark) ask(id == 'lcd', at + 'the screen must have the name lcd');
+    ask(KEY.test(id) && !RESERVED.includes(id) && id != d.board, at + 'use small letters and numbers for the name, at most 12, and not a word that Pinbin uses itself'); ask.only(o, ['part', 'name', 'job', 'me', 'stage', 'legs', 'why'], at);
+    if (!ask(f?.mark != 'U', `${at}${o.part} is a main board. Name it in board`) || !ask(f?.legs, `${at}${o.part} cannot stand on a breadboard yet. Give its part record the field fit. The guide "part" says how`)) continue;
     for (const [k, n] of [['name', 30], ['job', 24], ['me', 40]]) ask(o[k] === undefined || isT(o[k], n), `${at}${k} must be text with at most ${n} characters`);
     ask(o.stage === undefined || Number.isInteger(o.stage) && o.stage >= 0 && o.stage < d.stages.length, at + 'stage must be the number of a stage. The first one is 0');
     if (ask(isO(o.legs), at + 'legs must say where each leg goes, for example { "plus": "LIGHT", "minus": "GND" }')) for (const [l, n] of Object.entries(o.legs)) { ask(f.legs.some(x => x[0] == l), `${at}it has no leg ${l}. Its legs: ${f.legs.map(x => x[0]).join(', ')}`); ask(typeof n == 'string' && (NET.test(n) || n == '5V'), `${at}${l} must go to a connection: GND, 5V, or a name with letters, numbers and _`); }
     ask(o.why === undefined || isO(o.why) && Object.values(o.why).every(v => isT(v)), at + 'why must give a sentence for a leg');
   }
   ask(Object.values(t).filter(o => FIT[o.part]?.mark).length < 2, 'only one screen fits');
-  const nets = new Set(Object.values(t).flatMap(o => isO(o.legs) ? Object.values(o.legs) : [])), known = [...Object.keys(t), 'uno', 'bread', 'usb'], on = (l, at) => ask(l === undefined || Array.isArray(l) && l.every(x => known.includes(x)), `${at}on must be a list of: ${known.join(', ')}`);
+  const nets = new Set(Object.values(t).flatMap(o => isO(o.legs) ? Object.values(o.legs) : [])), known = [...Object.keys(t), d.board, 'bread', 'usb'], on = (l, at) => ask(l === undefined || Array.isArray(l) && l.every(x => known.includes(x)), `${at}on must be a list of: ${known.join(', ')}`);
   ask(d.nets === undefined || isO(d.nets) && Object.entries(d.nets).every(([k, v]) => nets.has(k) && isO(v) && Object.keys(v).every(x => ['name', 'why'].includes(x) && isT(v[x]))), `nets can give a name and a why to: ${[...nets].join(', ')}`);
   ask(d.apart === undefined || Array.isArray(d.apart) && d.apart.every(a => Array.isArray(a) && a.length == 3 && t[a[0]] && t[a[1]] && !FIT[t[a[0]].part]?.mark && !FIT[t[a[1]].part]?.mark && isN(a[2], 1, 60)), 'apart must be a list of [thing, thing, millimeters]');
-  if (d.screen !== undefined && ask(t.lcd && Array.isArray(d.screen) && d.screen.length == 2 && d.screen.every(l => typeof l == 'string' && l.length <= 16), 'screen must be the two lines on the text screen, each with at most 16 characters')) {
-    const no = [...new Set(d.screen.join(''))].filter(c => !LCD.dots[c]); ask(!no.length, `the text screen has no ${no.join(' ')}. It has English letters, numbers, the usual signs except \\ and ~, and also ${Object.keys(LCD.dots).filter(c => c > '~').join(' ')}`);
+  const show = Object.values(t).map(o => FIT[o.part]?.shows).find(Boolean);
+  if (d.screen !== undefined && ask(show, 'screen gives the words on a text screen, and no thing in with is one. The fit of a text screen has the field shows') && ask(Array.isArray(d.screen) && d.screen.length == show.rows && d.screen.every(l => typeof l == 'string' && l.length <= show.cols), `screen must be the ${show.rows} lines on the text screen, each with at most ${show.cols} characters`)) {
+    const no = [...new Set(d.screen.join(''))].filter(c => !DOTS[c]); ask(!no.length, `the text screen has no ${no.join(' ')}. It has English letters, numbers, the usual signs except \\ and ~, and also ${Object.keys(DOTS).filter(c => c > '~').join(' ')}`);
   }
   d.stages.forEach((s, i) => {
     const at = `stage ${i}: `; ask.only(s, ['name', 'wait', 'last', 'on', 'try'], at); on(s.on, at); ask(isT(s.name, 40), at + 'it needs a name'); for (const k of ['wait', 'last']) ask(s[k] === undefined || isT(s[k]), `${at}${k} must be text`); ask(!i || s.last, at + 'last must say what to do after the USB cable is in');
@@ -89,7 +53,7 @@ export function wrongData(d) { // The data of a project, before the planner sees
 }
 
 // Why no layout is possible, in words
-export const BAD = { 'no pin': (a, n) => `${a}: no pin of the Arduino can do this job, or two connections want the same pin`, 'not joined': a => `${a}: its points do not come together`, joins: (a, b, c) => `${b} and ${c} touch`, 'too close': (a, b) => `${a} and ${b} do not fit next to each other`, 'too near': (a, b) => `${a} and ${b} are not far enough apart`, covers: (a, k, b) => `${a} covers a hole that ${b} needs`, 'same place': (k, a, b) => `${a} and ${b} need the same hole`, cross: (a, b) => `${a} and ${b} cross`, 'too long': a => `${a} is too long` };
+export const BAD = { 'no pin': (a, n) => `${a}: no pin of the main board can do this job, or two connections want the same pin`, 'not joined': a => `${a}: its points do not come together`, joins: (a, b, c) => `${b} and ${c} touch`, 'too close': (a, b) => `${a} and ${b} do not fit next to each other`, 'too near': (a, b) => `${a} and ${b} are not far enough apart`, covers: (a, k, b) => `${a} covers a hole that ${b} needs`, 'same place': (k, a, b) => `${a} and ${b} need the same hole`, cross: (a, b) => `${a} and ${b} cross`, 'too long': a => `${a} is too long` };
 export const badSay = l => [...new Set(l.map(b => BAD[b[0]](...b.slice(1))))].slice(0, 6).join('. ');
 
 export function layoutOf(d, start, stay) { // The old layout if it is still right, or a new one. stay: the person built with the old one, so do not look for another
@@ -111,7 +75,7 @@ const HUB_NET = n => !!n.hub;
 
 // A board for solder keeps its layout. Pinbin can check one, but it cannot plan a new one yet
 function solderLayout(d) {
-  if (!d.plan) return { wrong: [`${d.name}: Pinbin cannot plan a new board for solder yet. Use board: "uno" and a breadboard`] };
+  if (!d.plan) return { wrong: [`${d.name}: Pinbin cannot plan a new board for solder yet. Use a main board and a breadboard`] };
   const l = planOf(d, d.plan).wrong();
   return l.length ? { wrong: [`${d.name}: this change needs another layout, and Pinbin cannot plan a board for solder yet. ${l.slice(0, 6).join('. ')}`] } : { plan: d.plan, kept: true };
 }
@@ -123,7 +87,7 @@ function eachVariant(pr, f) { // Everything of a project, once for each variant
 }
 
 export function checkOne(d, stay) {
-  const solder = isBoard(d.board), fits = Object.values(P).filter(p => p.fit && Object.values(d.with).some(o => o.part == p.id)).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : solder ? wrongSolder(d) : wrongData(d);
+  const solder = isBoard(d.board), used = [d.board, ...Object.values(d.with).map(o => o.part)], fits = Object.values(P).filter(p => p.fit && (used.includes(p.id) || used.some(u => P[u]?.fit?.like == p.id))).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : solder ? wrongSolder(d) : wrongData(d);
   if (wrong.length) return { wrong };
   try {
     const L = solder ? solderLayout(d) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. Use fewer or smaller parts, or change the connections.`] };

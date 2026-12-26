@@ -15,8 +15,7 @@ export const row = (k, i, name, val = '', lead = '') => {
 };
 export const link = (h, name, val = '', lead = '') => `<a class="r" href="${urlOf(h)}" data-page="${h}">${lead}<span class="n">${name}</span>${val ? `<span class="v">${val}</span>` : ''}</a>`;
 export const num = n => `<span class="l num">${n}</span>`;
-const CROP = { npn: [0, 0, 5.4, 6], link: [0, 0, 22, 12], lcd: [0, 0, 82, 36], ledr: [0, 0, 6.2, 6.4], ledy: [0, 0, 6.2, 6.4], ldr: [0, 0, 6, 6] };
-export const art = p => p.look ? (CROP[p.look] ||= ART[p.look][3]) ? `<svg class="art" viewBox="${CROP[p.look].join(' ')}" aria-hidden="true">${draw(p.look)}</svg>` : svgOf(p.look, .6) : p.photo ? `<img class="th" src="/photos/${p.photo}" alt="" loading="lazy">` : '';
+export const art = p => p.look ? ART[p.look][3] ? `<svg class="art" viewBox="${ART[p.look][3].join(' ')}" aria-hidden="true">${ART[p.look][4] || draw(p.look)}</svg>` : svgOf(p.look, .6) : p.photo ? `<img class="th" src="/photos/${p.photo}" alt="" loading="lazy">` : '';
 export const pic = p => `<span class="l">${art(p)}</span>`;
 export const headRow = (t, more = '') => Object.assign(() => `<h3><span>${t}</span>${more}</h3>`, { head: 1 });
 export const rowTo = (h, ...a) => Object.assign(() => link(h, ...a.map(x => typeof x == 'function' ? x() : x)), { to: h }); // to: the page that it opens

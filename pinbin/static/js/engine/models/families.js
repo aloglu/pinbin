@@ -1,9 +1,10 @@
 // The 3D models of the families in ../parts/families.js. Sizes are in millimeters. A part lies or stands as it would on a desk, and in the same position as its flat drawing.
 import { BREADS, PITCH } from '../drawing.js';
+import { BLACK, RED, YEL } from '../core.js';
 import { wide } from '../parts/families.js';
 
 export function FAM3(K) {
-  const { T, pi, std, phy, gold, tin, steel, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, cable, print, ink, pinGeo, join, holeAt, lead, sockets, bread, npn, lay, pair } = K;
+  const { T, pi, std, phy, gold, tin, steel, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, cable, print, ink, pinGeo, join, holeAt, lead, sockets, bread, npn, res3, led3, dip3, ely3, pvc, plug, link } = K;
   const line = n => Array.from({ length: n }, (_, i) => PITCH / 2 + i * PITCH), shape = (g, m, at) => { const e = g.children.at(-1); e.removeFromParent(); return many(g, e.geometry, m, at); }; // The last mesh becomes many copies
   const plastic = c => std(c, .5);
 
@@ -45,7 +46,7 @@ export function FAM3(K) {
     return { g, low: r, view: [-.3, .8] };
   }
 
-  const to92 = (a, b) => { const o = npn(-13.5, 3.6, 1, [a, b]), g = lay(o); g.rotation.y = 0; return { g, view: [-.35, .7] }; };
+  const to92 = (a, b) => { const g = group(), o = npn(-13.5, 3.6, 1, [a, b]); o.rotation.x = -pi / 2; g.add(o); return { g, view: [-.35, .7] }; };
 
   // JEDEC TO-220AB: 10.2 mm wide, a hole of 3.7 mm, and legs 2.54 mm apart. It lies on its metal back.
   function to220(name) {
@@ -69,9 +70,9 @@ export function FAM3(K) {
   const magnet = (d, h) => { const g = group(), r = d / 2, b = Math.min(.18, h / 4); lathe(g, [[0, 0], [r - b, 0], [r, b], [r, h - b], [r - b, h], [0, h]], std('#d8dadd', .16, 1), 0, 0, 0, 80); return { g, view: [-.4, .95] }; };
 
   // w × h × t: the number of the battery says its size. PX502251 is 5.0 mm thick, 22 mm wide and 51 mm long.
-  function lipo(name, w, h, t) {
+  function lipo(name, w, h, t, low) {
     const g = group(), f = std('#b9bbbd', .42, .55), amber = std('#c46a08', .3, 0, { transparent: true, opacity: .9 }); bx(g, 3.6, 0, .4, w - 3.6, t, h - .8, f, 1.4, 1.1); for (const z of [.1, h - .5]) bx(g, 3.6, .8, z, w - 3.6, t * .6, .4, f, .1, .08); bx(g, 0, .3, .2, 4.8, t - .6, h - .4, amber, .8, .5);
-    print(group(g, 6, 0, h / 2 - 6), w - 8, 12, t + .015, k => { ink(k, (w - 8) / 2, 5, 3, name, '#222427', 500); ink(k, (w - 8) / 2, 9, 2.2, '3.7 V   500 mAh', '#222427', 400); }, 30);
+    print(group(g, 6, 0, h / 2 - 6), w - 8, 12, t + .015, k => { ink(k, (w - 8) / 2, 5, 3, name, '#222427', 500); ink(k, (w - 8) / 2, 9, 2.2, low, '#222427', 400); }, 30);
     [['#b81410', .30], ['#17181a', .44]].forEach(([c, q], i) => { const z = h * q; cable(g, [[1.4, t / 2, z], [-4, t / 2, z], [-10 - i * 1.6, 1.4, z + 5], [-9 - i * 1.6, .7, h + 1 + i], [4, .7, h + 6 + i * 1.7], [24, .7, h + 5 + i * 1.7]], .65, phy(c, .42)); cyl(g, 0, 0, 0, .3, 3, tin()); const e = g.children.at(-1); e.rotation.z = pi / 2; e.position.set(25.3, .7, h + 5 + i * 1.7); });
     return { g, view: [-.4, .8] };
   }
@@ -79,7 +80,16 @@ export function FAM3(K) {
     const g = group(); bx(g, -3, .2, -3, 6, 2.9, 6, black(), .3, .12); bx(g, -2.8, 3, -2.8, 5.6, .35, 5.6, steel(), .3, .08); for (const x of [-2.1, 2.1]) for (const z of [-2.1, 2.1]) cyl(g, x, 3.3, z, .4, .2, black()); cyl(g, 0, 3.2, 0, 1.75, 1.1, std('#17181a', .5), 1.7);
     for (const x of [-1, 1]) for (const z of [-2.25, 2.25]) { bx(g, x < 0 ? -3.4 : 2.7, 1.1, z - .35, .7, .3, .7, tin(), .1, .06); bx(g, x < 0 ? -3.4 : 3.1, -3.4, z - .35, .3, 4.7, .7, tin(), .1, .06); } return { g, view: [-.5, .8] };
   };
-  const boards = (k, c = '#f3f1ea') => ({ g: bread(BREADS[k], c).g, view: k == 'full' ? [-.5, .7] : [-.42, .75] });
-  const made = { bread: boards, pins, sockets: socks, diode, to92, to220, screw, post, cap, magnet, lipo, tact };
-  return { family: m => made[m?.[0]]?.(...m.slice(1)), ff: () => pair(1, 1) };
+  // Jumper wires with a pin or a socket at each end, and short wires that somebody bent
+  function wires(k) {
+    const g = group(); if (k == 'bent') { [[0, 24, RED], [6, 15, BLACK], [12, 9, YEL]].forEach(([z, l, c]) => g.add(link({ c }, [0, 3, z], [l, 3, z]))); return { g, view: [-.4, .85] }; }
+    const end = { 'pin to pin': [0, 0], 'pin to socket': [0, 1], 'socket to socket': [1, 1] }[k];
+    [[0, '#2a6fd0'], [7, '#2f9a4c'], [14, '#d8322b']].forEach(([z, c]) => { const s = (x, d, open) => { const o = group(g, x, 1.3, z); o.rotation.z = d * pi / 2; bx(o, -1.24, 0, -1.24, 2.48, 14, 2.48, black(), .15, .1); if (!open) mesh(o, pinGeo(7), gold(), 0, -3, 0); }; s(-40, -1, end[0]); s(40, 1, end[1]); cable(g, [[-26, 1.3, z], [-18, 1.4, z + 1], [-6, 1.2, z - 1.6], [8, 1.2, z + 1.8], [19, 1.4, z], [26, 1.3, z]], .72, pvc(c)); }); return { g, view: [-.3, .75] };
+  }
+  function usb() { // One square plug, type B, and one flat plug, type A
+    const g = group(), p = plug(), m = std('#1c1d1f', .55); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, m); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] };
+  }
+  const boards = (k, c = '#f3f1ea') => ({ g: bread(BREADS[k], c).g, view: k == 'full' ? [-.5, .7] : k == 'half' ? [-.4, .72] : [-.42, .75] });
+  const made = { bread: boards, res: res3, led: led3, dip: dip3, ely: ely3, wires, usb, pins, sockets: socks, diode, to92, to220, screw, post, cap, magnet, lipo, tact };
+  return m => made[m[0]]?.(...m.slice(1)) || null;
 }

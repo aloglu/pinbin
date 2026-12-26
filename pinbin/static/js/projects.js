@@ -33,7 +33,7 @@ function remake() { // After each change of the records. Only a project that is 
   for (const id in MADE) if (!PROJECT[id] && !DRAFTS[id]) { delete MADE[id]; delete PLAN[id]; }
   DESK.splice(0, DESK.length, ...Object.values(PROJECT).filter(d => d.trial).map(d => ({ name: d.trial.name, of: d.id, has: Object.entries(d.trial.has) })));
   for (const d of Object.values(PROJECT)) {
-    const sig = JSON.stringify([madeIn(d), ...Object.values(d.with).map(o => [o.part, P[o.part]?.rev])]);
+    const sig = JSON.stringify([madeIn(d), P[d.board]?.rev, ...Object.values(d.with).flatMap(o => [o.part, P[o.part]?.rev, P[P[o.part]?.fit?.like]?.rev])]);
     if (!d.plan || MADE[d.id] == sig) continue;
     delete PLAN[d.id];
     try { PLAN[d.id] = stateOfDone(planOf(d)); PLAN[d.id].key3 = () => `project ${d.id} ${sig} ${ST.v[d.id] || ''}`; } catch (e) { console.warn(e); } // It needs a part that has no record
@@ -46,8 +46,9 @@ function remakeDrafts() {
   for (const d of Object.values(DRAFTS)) {
     const was = {}, sig = `${d.rev} ${VERSION}`;
     DRAFT_OF[d.id] = d.project;
+    const new1 = (r, now = P[r.id]) => partOf(now?.shape ? { ...r, shape: now.shape } : r); // A draft cannot change a model, so the one of today counts
     if (MADE[d.id] != sig) {
-      for (const r of d.parts || []) { if (P[r.id] && !P[r.id].ghost) was[r.id] = P[r.id]; delete P[r.id]; P[r.id] = partOf(r); }
+      for (const r of d.parts || []) { if (P[r.id] && !P[r.id].ghost) was[r.id] = P[r.id]; const p = new1(r); delete P[r.id]; P[r.id] = p; }
       takeFits();
       delete PLAN[d.id];
       try { PLAN[d.id] = Object.assign(stateOfDone(planOf({ ...d.show, id: d.id })), { draft: d, key3: () => `project ${d.id} ${d.rev} ${ST.v[d.id] || ''}` }); } catch (e) { console.warn(e); }
@@ -55,7 +56,7 @@ function remakeDrafts() {
       for (const r of d.parts || []) { delete P[r.id]; if (was[r.id]) P[r.id] = was[r.id]; }
       takeFits();
     }
-    for (const r of d.parts || []) if (!P[r.id]) Object.defineProperty(P, r.id, { value: { ...partOf(r), ghost: 1 }, configurable: true, enumerable: false, writable: true }); // Its name and picture. No list shows it.
+    for (const r of d.parts || []) if (!P[r.id]) Object.defineProperty(P, r.id, { value: { ...new1(r), ghost: 1 }, configurable: true, enumerable: false, writable: true }); // Its name and picture. No list shows it.
   }
 }
 export const drafts = () => Object.values(PLAN).filter(pr => pr.draft);

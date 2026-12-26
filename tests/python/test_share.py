@@ -54,7 +54,7 @@ def test_a_visitor_gets_no_private_field(web):
     change(web, {"do": "edit", "id": "ledr", "rev": now["ledr"]["rev"], "set": {"place": SECRET, "note": SECRET, "count": SECRET, "photo": SECRET + ".png"}},
            {"do": "edit", "id": "uno", "rev": now["uno"]["rev"], "set": {"place": SECRET, "note": SECRET, "count": SECRET, "photo": SECRET + ".png"}},
            {"do": "create", "kind": "buy", "id": "buy-99", "data": {"part": "ledr", "want": 1, "state": "buy", "note": SECRET}})
-    for id, fields in (("ledr", {"id", "name", "type", "what", "care"}), ("uno", {"id", "name", "type", "model", "what", "care", "check", "facts", "src"})):
+    for id, fields in (("ledr", {"id", "name", "type", "what", "care", "src", "pins", "shape", "fit"}), ("uno", {"id", "name", "type", "model", "what", "care", "check", "facts", "src", "pins", "shape", "fit"})):
         r = web.get(share(web, id))
         d = inside(r)
         assert SECRET not in r.text and "4321" not in json.dumps(d)
@@ -89,9 +89,18 @@ def test_a_new_field_stays_private():
 def test_what_a_project_needs():
     """Exactly these parts leave Pinbin with a project. tests/js/share.test.mjs compares them with what the page draws."""
     plan = {"wires": [{"k": "mm"}, {"k": "link"}, {"k": "mm"}]}
-    assert needs({"board": "uno", "with": {"a": {"part": "ledr"}, "b": {"part": "ledr"}}, "plan": plan}) == ["uno", "ledr", "bread", "usbb", "mm", "link"]
-    assert needs({"board": "uno", "with": {}}) == ["uno", "bread", "usbb"]
-    assert needs({"board": "pb", "with": {"a": {"part": "xiao"}}, "solder": [1], "wire": "wire-30", "plan": plan}) == ["pb", "xiao", "wire-30"]
+    assert needs({"board": "uno", "with": {"a": {"part": "ledr"}, "b": {"part": "ledr"}}, "plan": plan}, {}) == ["uno", "ledr", "bread", "usbb", "mm", "link"]
+    assert needs({"board": "uno", "with": {}}, {}) == ["uno", "bread", "usbb"]
+    assert needs({"board": "pb", "with": {"a": {"part": "xiao"}}, "solder": [1], "wire": "wire-30", "plan": plan}, {}) == ["pb", "xiao", "wire-30"]
+    # A part that takes its legs from another one needs that one too, once, and only if it is there
+    lamp = {"board": "uno", "with": {"a": {"part": "lamp"}, "b": {"part": "ledr"}}, "solder": [1]}
+    assert needs(lamp, {"lamp": {"fit": {"like": "ledr"}}, "ledr": {"fit": {}}}) == ["uno", "lamp", "ledr"] and needs({**lamp, "with": {"a": {"part": "lamp"}}}, {"lamp": {"fit": {"like": "gone"}}}) == ["uno", "lamp"]
+
+
+def test_a_source_without_an_address_stays_private():
+    """The checks of a project name a source by its row. So its row stays, and its words do not."""
+    now = {"part": [{"id": "a", "name": "A", "type": "Tools", "src": [{"name": "My notes", "say": "Private", "url": ""}, {"name": "Sheet", "url": "https://x.example"}]}], "project": [{"id": "p", "name": "P", "board": "a", "solder": [], "with": {}}]}
+    assert shown(now, "p")[1]["part"][0]["src"] == [{"name": ""}, {"name": "Sheet", "url": "https://x.example"}]
 
 
 def test_the_page_of_a_visitor(web):

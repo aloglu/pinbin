@@ -19,7 +19,7 @@ import { paint } from './page.js';
 export const itemOf = r => { const [k, id] = r || []; return k == 'set' ? settingOf(id) : k == 'find' ? id == 'resistor' && FINDER : k == 'part' ? P[id]?.ghost ? null : P[id] : k == 'project' ? [...drafts(), ...projects()].find(pr => pr.id == id) : BUY[id] && BUY[id].state != 'arrived' ? BUY[id] : null; };
 export const partNow = () => ST.cur && (ST.cur[0] == 'find' ? FINDER : ST.cur[0] == 'part' ? P[ST.cur[1]]?.soon || P[ST.cur[1]] : P[BUY[ST.cur[1]]?.part]); // On the page of a project: nothing
 
-// Inside the page, a page has a key, such as part-uno or project-draft-3, because an id never changes. Outside, it has an address with its name: /parts/arduino-uno-copy.
+// Inside the page, a page has a key, such as part-led or project-draft-3, because an id never changes. Outside, it has an address with its name: /parts/red-light-5-mm.
 const LISTS = { parts: 'Parts', projects: 'Projects', 'to-buy': 'To Buy' }, PLACES = { parts: () => P, projects: () => PROJECT, drafts: () => DRAFTS, 'to-buy': () => BUY };
 const OLD = { places: 'set-storage', missing: 'set-incomplete', colours: 'set-colors' }; // The names of three pages until 25 December 2026. A saved address still works
 export const pageOf = h => { const m = /^(find)-(resistor)(?:-|$)/.exec(h) || /^(set)-(incomplete)(?:-|$)/.exec(h) || /^(part|buy|project|set)-(.+)$/.exec(h || ''); return m && [m[1], m[2]]; };

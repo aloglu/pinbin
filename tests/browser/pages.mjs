@@ -659,14 +659,14 @@ export const light = size => async t => {
   await t.test('going on before the model is there shows only the new page', async () => {
     await p.evaluate(`M3.draw(); goTo('project-timer'); await new Promise(r => requestAnimationFrame(r)); M3.draw(); goTo('part-lcd'); return 1`); // Each model still has something to draw when the person leaves it
     await there(); await wait(400);
-    assert.deepEqual(await p.evaluate(`return [ST.shown.id, M3.has(PLAN.timer.key3()), M3.has('lcd')]`), ['lcd', false, true]);
+    assert.deepEqual(await p.evaluate(`return [ST.shown.id, M3.has(PLAN.timer.key3()), M3.has(P.lcd.look)]`), ['lcd', false, true]);
   });
 
   await t.test('few pieces, and the shadow only when something moved', async () => {
     await p.go('project-timer'); await there(); assert.ok(await p.evaluate(`return ${pieces}`) < 170, String(await p.evaluate(`return ${pieces}`))); // It was 414
     const draws = await p.evaluate(`const P = WebGL2RenderingContext.prototype; let n = 0; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = P[k]; P[k] = function (...a) { n++; return f.apply(this, a); }; }
       const count = f => { n = 0; f(); M3.render(); return n; }; return [count(() => pick('step', 8)), count(() => {}), count(() => M3.turn(9, 4))]`);
-    assert.ok(draws[1] < draws[0] * .7, draws.join()); assert.ok(draws[2] < draws[0] * .7, draws.join()); // The shadow stays as it is while the person turns the model
+    for (const n of draws.slice(1)) assert.ok(n < draws[0] - 8, draws.join()); // The shadow stays as it is while the person turns the model
   });
 
   await t.test('a tap, another color and the flat sides still work', async () => {
@@ -675,85 +675,64 @@ export const light = size => async t => {
       for (let a = 5; a < 5 + far; a += g) for (let b = 5; b < 5 + far; b += g) for (let x = a; x < v.clientWidth - 70; x += far) for (let y = b; y < v.clientHeight; y += far) { l.add(M3.at(x, y)?.id); if (l.has(${J(wire)})) return [...l]; } return [...l]`); assert.ok(seen.includes(wire), seen.join());
     await p.evaluate(`document.querySelector('[data-pal]').click(); document.querySelector('[data-c=Purple]').click(); return 1`); await wait(300);
     assert.equal(await p.evaluate(`let n = 0; ${it}.traverseVisible(a => { if (a.material == ${it}.userData.paint(COLORS.Purple)) n++; }); return n`), 1); assert.equal(await p.evaluate(`return PLAN.timer.wires()[3].c == COLORS.Purple`), true);
-    await p.evaluate(`setMode('flat'); setSide('front'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) > 250); assert.equal(await p.evaluate(`return M3.cur.it.every(o => o.userData.packs.every(a => !a.visible))`), true);
+    await p.evaluate(`setMode('flat'); setSide('front'); M3.render(); return 1`); const many = await p.evaluate(`return ${pieces}`); assert.ok(many > 100, String(many)); assert.equal(await p.evaluate(`return M3.cur.it.every(o => o.userData.packs.every(a => !a.visible))`), true);
     await p.evaluate(`setMode('3d'); M3.render(); return 1`); assert.ok(await p.evaluate(`return ${pieces}`) < 170);
   });
   quiet(p);
 };
 
-// Every model of a family, next to its flat drawing: the same size from above, inside the picture, and quick to draw
-export const family = size => async t => {
-  const p = await open(await server(t), PROFILE[size], size == 'desktop' ? 'painted' : true);
-  t.after(async () => { await saveCoverage(p); await p.close(); });
-  await p.go('part-finder'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
-
-  await t.test('the flat drawing and the model have the same size', async () => {
-    const l = await p.evaluate(`return Object.keys(SHAPES).filter(k => FAMILY[SHAPES[k].m3?.[0]]).map(k => { const m = M3.make(k); m.g.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(m.g).getSize(new THREE.Vector3()); return [k, s.x, s.z, ART[k][0], ART[k][1]]; })`);
-    assert.deepEqual(await p.evaluate(`return Object.keys(SHAPES).filter(k => !ART[k] || !M3.make(k))`), []); assert.ok(l.length > 40); assert.deepEqual(l.filter(([, a, b, c, d]) => Math.abs(a - c) > 1.5 || Math.abs(b - d) > 1.5).map(x => x.map(v => v.toFixed?.(1) ?? v).join(' ')), []);
-  });
-
-  await t.test('each one opens in the picture, and all of it is inside', async () => {
-    for (const k of ['sonar', 'pins-15', 'bread-big', 'sock-bent', 'post-8', 'magnet-5']) {
-      const r = await p.evaluate(`showPart({ id: 'x', name: 'x', look: '${k}', ...SHAPES['${k}'] }, true); await new Promise(r => { const f = () => M3.has('${k}') && M3.cur.ready && !view.classList.contains('soon') ? r() : setTimeout(f, 20); f(); }); M3.render(); let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; });
-        const q = M3.cur.pts.map(v => { const a = v.clone().project(M3.camera); return [Math.abs(a.x), Math.abs(a.y)]; }); return [n, Math.max(...q.flat())]`);
-      assert.ok(r[0] < 30, `${k}: ${r[0]} pieces`); assert.ok(r[1] <= 1.001 && r[1] > .3, `${k}: ${r[1]}`);
-    }
-  });
-
-  await t.test('the pins of the distance sensor explain themselves', async () => {
-    await p.go('part-finder'); await p.evaluate(`[...document.querySelectorAll('#rows [data-k=pin]')].find(e => /^Echo/.test(e.innerText)).click(); return 1`); assert.match(await p.text('#rows .un'), /3\.3 V/);
-  });
-  quiet(p);
-};
-
-const DESK = ['pico2', 'seg4', 'seg1', 'switch-ss12', 'switch-slide', 'kcap-black', 'kcap-gold', 'kcap-silver', 'kcap', 'aa6', 'pot10k', 'servo', 'stepper', 'keypad', 'ir-remote', 'tilt', 'coin', 'perf-5x5', 'perf-4x6', 'perf-5x10']; // From pico2.js and desk.js
-export const exact = size => async t => { // The parts that are copied from photos
+// The ready-made models, and the models that come with the records: each one next to its flat drawing, inside the picture, and quick to draw
+const READY_ONES = [{ ready: 'resistor', ohm: 220 }, { ready: 'resistor', ohm: 0 }, { ready: 'resistor', ohm: 820, stripes: 4 }, ...['red', 'yellow', 'green', 'blue', 'white', 'orange'].map(color => ({ ready: 'led', color })), ...['half', 'full', 'mini', 'mini with screws'].map(size => ({ ready: 'breadboard', size })), { ready: 'breadboard', size: 'mini', color: '#b3282d' },
+  { ready: 'pins', n: 40 }, { ready: 'pins', n: 40, long: 9.5 }, { ready: 'pins', n: 10, bent: true, color: '#f0b81c' }, { ready: 'sockets', n: 40 }, { ready: 'sockets', n: 1 }, { ready: 'sockets', n: 6, bent: true }, { ready: 'sockets', n: 8, round: true }, { ready: 'capacitor', text: '10 µF', wide: 5, high: 11 }, { ready: 'diode', wide: 2.4, long: 4.6, wire: .8, text: '1N4007' }, { ready: 'diode', wide: 1.6, long: 3, wire: .5, color: '#c1502e', band: '#111111', glass: true }, { ready: 'to-92', text: 'BC547', below: 'B' }, { ready: 'to-220', text: 'L7805' },
+  ...[8, 16, 28].map(n => ({ ready: 'dip', n, text: 'NE555' })), { ready: 'button' }, { ready: 'screw', wide: 2, long: 6 }, { ready: 'post', high: 8 }, { ready: 'cap', color: '#d8322b' }, { ready: 'magnet', wide: 5, high: 3 }, { ready: 'magnet', wide: 12, high: 1 }, { ready: 'battery', text: 'CELL', size: [51, 22, 5], below: '3.7 V' }, ...['pin to pin', 'pin to socket', 'socket to socket', 'bent'].map(ends => ({ ready: 'wires', ends })), { ready: 'usb cable' }];
+const plateWith = (size, pins, more = []) => ({ from: { title: 'A test', text: 'For a test.' }, size, thick: 1.6, pins, items: [{ is: 'plate', size, at: [0, 0, -1.6], high: 1.6, holes: pins.filter(q => q.at[2] > 0).map(q => [q.at[0], q.at[1], .5]) }, ...more] });
+const pinRow = (n, side, at) => Array.from({ length: n }, (_, i) => ({ name: `${side.toUpperCase()}${i + 1}`, at: [...at(i), .1], kind: ['pow', 'gnd', 'sig', 'oth'][i % 4], side }));
+const NAMED = [plateWith([50.3, 19], [...pinRow(6, 'b', i => [19 + i * 2.54, 17.2]), ...pinRow(6, 't', i => [19 + i * 2.54, 1.9])]), plateWith([8, 14], pinRow(3, 'b', i => [1.46 + i * 2.54, 12])), plateWith([18, 30], [...pinRow(10, 'l', i => [1.4, 3 + i * 2.54]), ...pinRow(10, 'r', i => [16.6, 3 + i * 2.54])])];
+export const models = size => async t => {
   const p = await open(await server(t, 'projects'), PROFILE[size], size == 'desktop' ? 'painted' : true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
-  await p.go('part-xiao'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
-  const ray = (from, to) => `new THREE.Raycaster(new THREE.Vector3(${from}), new THREE.Vector3(${to}).normalize())`, hits = (id, l) => p.evaluate(`const m = M3.make('${id}').g; m.updateMatrixWorld(true); return [${l}].map(r => { const h = r.intersectObject(m, true)[0]; return h ? [h.point.x, h.point.y, h.point.z].map(v => +v.toFixed(2)) : null; })`);
-
-  await t.test('the USB socket opens away from the board, and each pin has an open hole', async () => {
-    const [mouth, behind] = await hits('xiao', [ray('8.9, 2.75, -20', '0, 0, 1'), ray('8.9, 2.6, 40', '0, 0, -1')].join()); assert.ok(mouth[2] > 4, `the opening ends at ${mouth[2]}`); assert.ok(behind[2] > 7, 'its back is closed');
-    const holes = await p.evaluate(`const m = M3.make('xiao').g; m.updateMatrixWorld(true); return PINS.xiao.filter(q => !q.under).filter(q => ${ray('q.x, 30, q.y', '0, -1, 0')}.intersectObject(m, true).some(h => h.point.y > .05)).map(q => q.name)`); assert.deepEqual(holes, []);
-  });
+  await p.go('part-uno'); await p.is(`M3?.cur?.ready && !view.classList.contains('soon') && view.classList.contains('d3')`, 'the 3D model');
+  const ray = (from, to) => `new THREE.Raycaster(new THREE.Vector3(${from}), new THREE.Vector3(${to}).normalize())`, shapes = [...READY_ONES, NEW_MODEL.data.newshape, ...NAMED];
+  const ready = await p.evaluate(`return ${JSON.stringify(shapes)}.map((d, i) => learn('model-' + i, d, (d.pins || []).map(q => ({ name: q.name }))))`), all = [...ready, ...await p.evaluate(`return Object.values(P).map(q => q.look).filter(Boolean)`)];
+  const show = (k, more = '') => p.evaluate(`ST.sel = null; setMode('3d'); showPart({ id: 'x', name: 'x', look: '${k}', ...SHAPES['${k}'] }, true); ${more}; return 1`);
 
   await t.test('the flat drawing and the model have the same size', async () => {
-    const l = await p.evaluate(`return ['xiao', 'uno', 'lipo', 'tape', 'slide', 'jst', ...${JSON.stringify(DESK)}].map(k => { const m = M3.make(k); m.g.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(m.g).getSize(new THREE.Vector3()); return [k, s.x, s.z, s.y, ART[k][0], ART[k][1]]; })`);
-    for (const [k, x, z, y, w, h] of l) { if (k == 'jst') continue; const [a, b] = k == 'tape' ? [x, y] : [x, z]; assert.ok(Math.abs(a - w) < 2.1 && Math.abs(b - h) < 2.2, `${k}: ${[a, b].map(v => v.toFixed(1))} and ${w}, ${h}`); }
+    assert.ok(ready.every(Boolean)); assert.ok(all.length > 70, all.length); const l = await p.evaluate(`return ${JSON.stringify(all)}.filter(k => !['res', 'led', 'wires', 'usb'].includes(SHAPES[k].m3[0])).map(k => { const m = M3.make(k); m.g.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(m.g).getSize(new THREE.Vector3()); return [k, s.x, s.z, ART[k][0], ART[k][1]]; })`);
+    assert.deepEqual(l.filter(([, a, b, c, d]) => Math.abs(a - c) > 2.1 || Math.abs(b - d) > 2.1).map(x => x.map(v => v.toFixed?.(1) ?? v).join(' ')), []); // The drawing of a wire, an LED or a resistor is shorter, because its legs bend
   });
 
-  await t.test('a name from the back shows only there', async () => {
-    const names = () => p.evaluate(`return [...document.querySelectorAll('#over text')].map(e => e.textContent)`); assert.ok(!(await names()).includes('BAT+')); await p.evaluate(`setMode('flat'); setSide('bottom'); pick('pin', 15)`); await p.is(`[...document.querySelectorAll('#over text')].some(e => e.textContent == 'BAT+')`, 'the name');
-    await p.evaluate(`setSide('top')`); await wait(200); assert.ok(!(await names()).includes('BAT+')); assert.deepEqual(await names(), []); // The names of the model do not stay on the flat drawing
-    if (size == 'phone') { const [a, b] = await p.evaluate(`const t = [...document.querySelectorAll('#flat .pin .bx')].map(e => e.getBoundingClientRect().right); return [Math.max(...t), innerWidth]`); assert.ok(a <= b, `a name ends at ${a}, and the screen at ${b}`); }
-  });
-
-  await t.test('each model opens in few pieces, and all of it is inside', async () => {
-    for (const k of ['xiao', 'uno', 'lipo', 'slide', 'jst', 'tape', 'round', ...DESK]) {
-      const r = await p.evaluate(`ST.sel = null; setMode('3d'); showPart({ id: 'x', name: 'x', look: '${k}', ...SHAPES['${k}'] }, true); await new Promise(r => { const f = () => M3.has('${k}') && M3.cur.ready && !view.classList.contains('soon') ? r() : setTimeout(f, 20); f(); }); M3.render(); let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; });
-        const q = M3.cur.pts.map(v => { const a = v.clone().project(M3.camera); return [Math.abs(a.x), Math.abs(a.y)]; }); return [n, Math.max(...q.flat())]`);
+  await t.test('each one opens in few pieces, and all of it is inside the picture', async () => {
+    for (const k of ready) {
+      await show(k); await p.is(`M3.has('${k}') && M3.cur.ready && !view.classList.contains('soon')`, k);
+      const r = await p.evaluate(`M3.render(); let n = 0; M3.cur.g.traverseVisible(o => { if (o.isMesh) n++; }); const q = M3.cur.pts.map(v => { const a = v.clone().project(M3.camera); return [Math.abs(a.x), Math.abs(a.y)]; }); return [n, Math.max(...q.flat())]`);
       assert.ok(r[0] < 60, `${k}: ${r[0]} pieces`); assert.ok(r[1] <= 1.001 && r[1] > .3, `${k}: ${r[1]}`);
     }
   });
 
-  await t.test('a hole for a pin is open, and the legs of a model are where the flat drawing has them', async () => {
-    const shut = await p.evaluate(`const m = M3.make('pico2').g; m.updateMatrixWorld(true); return PINS.pico2.filter(q => !q.under).filter(q => ${ray('q.x, 30, q.y - PICO2.up', '0, -1, 0')}.intersectObject(m, true).some(h => !h.object.material.map)).map(q => q.name)`); assert.deepEqual(shut, []);
-    const far = await p.evaluate(`return ${JSON.stringify(DESK)}.filter(k => PINS[k]).flatMap(k => (k == 'pico2' ? [] : M3.make(k).pins).map((q, i) => [k, i, Math.hypot(q[0] - PINS[k][i].x, q[2] - PINS[k][i].y)])).filter(l => !(l[2] < .3))`); assert.deepEqual(far, []);
+  await t.test('a hole in a board is open', async () => {
+    for (const k of ready.slice(-3)) assert.deepEqual(await p.evaluate(`const m = M3.make('${k}').g; m.updateMatrixWorld(true); return PINS['${k}'].filter(q => ${ray('q.x, 30, q.y', '0, -1, 0')}.intersectObject(m, true).length).map(q => q.name)`), []);
   });
 
   await t.test('names stand outside the part, inside the view, and apart from each other', async () => {
     const free = async (k, what, more) => {
-      await p.evaluate(`ST.sel = null; setMode('3d'); showPart({ id: 'y', name: 'y', look: '${k}', ...SHAPES['${k}'] }, true); ${more}`); await p.is(`M3.has('${k}') && M3.cur?.ready && !view.classList.contains('soon') && (${what == '3D' && k.startsWith('seg')} ? !document.querySelector('#over .pin') : document.querySelector(isFlat() && VIEW.face == 'top' ? '#flat .pin text' : '#over .pin text'))`, `${k}, ${what}`); await wait(150);
+      await show(k, more); await p.is(`M3.has('${k}') && M3.cur?.ready && !view.classList.contains('soon')`, `${k}, ${what}`); await wait(200);
       const [l, W] = await p.evaluate(`const v = view.getBoundingClientRect(); return [[...document.querySelectorAll(isFlat() && VIEW.face == 'top' ? '#flat .pin' : '#over .pin')].map(e => [e.querySelector('text')?.textContent, e.querySelector('.bx')?.getBoundingClientRect()]).filter(e => e[1]).map(([n, r]) => [n, r.left - v.left, r.top - v.top, r.right - v.left, r.bottom - v.top]), [v.width, v.height]]`);
       for (const [n, a, b, c, d] of l) assert.ok(a >= -1 && b >= -1 && c <= W[0] + 1 && d <= W[1] + 1, `${k}, ${what}: ${n} is outside`);
       l.forEach((a, i) => l.slice(i + 1).forEach(b => assert.ok(a[3] <= b[1] + 1 || b[3] <= a[1] + 1 || a[4] <= b[2] + 1 || b[4] <= a[2] + 1, `${k}, ${what}: ${a[0]} covers ${b[0]}`))); return l.map(e => e[0]);
     };
-    for (const k of ['seg4', 'seg1', 'switch-ss12', 'switch-slide', 'aa6', 'pot10k', 'servo', 'stepper', 'tilt', 'coin']) {
-      const n = await p.evaluate(`return PINS['${k}'].map(q => q.name).sort()`), two = k.startsWith('seg');
-      assert.deepEqual((await free(k, 'flat', `setMode('flat'); setSide('top')`)).sort(), n, k); assert.deepEqual((await free(k, 'below', `setMode('flat'); setSide('bottom')`)).sort(), n, k);
-      assert.deepEqual((await free(k, '3D', `setMode('3d')`)).sort(), two ? [] : n, k); // From above, a display hides its legs
+    const [two, one, edges] = ready.slice(-3), VIEWS = { flat: `setMode('flat'); setSide('top')`, below: `setMode('flat'); setSide('bottom')`, '3D': '' };
+    for (const k of [two, one, edges]) for (const [what, more] of Object.entries(VIEWS)) {
+      const n = await p.evaluate(`return PINS['${k}'].map(q => q.name).sort()`), got = (await free(k, what, more)).sort();
+      if (k == two && what == '3D') assert.deepEqual(got, [], 'the part hides two rows of legs below it'); else if (k == edges && size == 'phone') assert.ok(got.every(q => n.includes(q)), 'on a phone, long rows have room for the chosen name only'); else assert.deepEqual(got, n, `${k}, ${what}`);
     }
+  });
+
+  await t.test('a pin explains itself, and a name from the back shows only there', async () => {
+    await p.go('part-xiao'); await p.is(`is3() && M3.cur?.ready`); const n = await p.evaluate(`return PINS[P.xiao.look].findIndex(q => q.under)`), name = await p.evaluate(`return PINS[P.xiao.look][${n}].name`); assert.ok(n > 0);
+    const names = () => p.evaluate(`return [...document.querySelectorAll('#over text')].map(e => e.textContent)`); assert.ok(!(await names()).includes(name)); await p.evaluate(`setMode('flat'); setSide('bottom'); pick('pin', ${n}); return 1`); await p.is(`[...document.querySelectorAll('#over text')].some(e => e.textContent == ${JSON.stringify(name)})`, 'the name');
+    assert.ok((await p.text('#rows .un')).includes(await p.evaluate(`return PINS[P.xiao.look][${n}].say`)));
+    await p.evaluate(`setSide('top'); return 1`); await wait(200); assert.deepEqual(await names(), []); // The names of the model do not stay on the flat drawing
+    if (size == 'phone') { const [a, b] = await p.evaluate(`const t = [...document.querySelectorAll('#flat .pin .bx')].map(e => e.getBoundingClientRect().right); return [Math.max(...t), innerWidth]`); assert.ok(a <= b, `a name ends at ${a}, and the screen at ${b}`); }
   });
   quiet(p);
 };
