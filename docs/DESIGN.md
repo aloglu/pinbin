@@ -345,7 +345,7 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 - **Still open for the breadboard.** Several searches with different seeds do not end equally well.
 
 <a id="more-boards"></a>
-**More kinds of main boards** (built on 26 December 2026, after the owner’s go). Before this, Pinbin planned only for a 5 V board that lies next to the breadboard. Now the record of any board says what it needs, and no board is in the code.
+**More kinds of main boards** (live since 26 December 2026, with the owner’s yes). Before this, Pinbin planned only for a 5 V board that lies next to the breadboard. Now the record of any board says what it needs, and no board is in the code.
 
 - **Always in the breadboard, with its front up.** A board with pins has `legs` and `body`, like any part. It stands at the left end of the breadboard, and its USB socket looks to the left. So the person sees its names, its buttons and its light.
 - **Wide boards.** If the two rows of pins are 10 holes apart, as on many ESP32 boards, only one row keeps free holes. The planner then uses only the pins of that row (`wideSeats`, `openOnly`). It tries both places of the board. If a project needs pins from both rows, the agent hears which pins are free and which connections find none.
