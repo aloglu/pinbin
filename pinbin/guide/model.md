@@ -89,8 +89,10 @@ Each thing has `is`, and `at` with `[x, y]` or `[x, y, z]`. For the same thing a
 | `ball` | `size`, `half`, `square` | A ball or an egg around its middle. `square`: from 0.1 to 1, and a small number makes it more like a box |
 | `ring` | `r`, `thick`, `long` | A ring of wire. `long`: how many degrees of it are there |
 | `tube` | `line`, `r`, `bend`, `soft` | A wire or a leg along points `[x, y, z]`. `bend`: the radius of its corners. `soft: true`: a cable with soft bends |
+| `body` | `line`, `square`, `flat`, `sweep` | Something soft that a hand holds: the handle of a tool, a grip, a bottle that lies. `line`: 2 to 60 points `[x, y, z, width, height]` through its middle. Its size changes softly from point to point. See below |
+| `coil` | `r`, `hole`, `high`, `thick`, `wide`, `woven`, `end` | Wire or tape that is wound around a reel. See below |
 | `sheet` | `size` or `r` | A thin colored surface without a height |
-| `faces` | `points`, `faces` | Any shape with flat sides. Each face names its corners by their number in `points`. Seen from outside, they go around against the clock, or the face is invisible |
+| `faces` | `points`, `faces`, `smooth` | Any shape with flat sides. Each face names its corners by their number in `points`. Seen from outside, they go around against the clock, or the face is invisible. `smooth`: `true` makes small turns between the faces soft, and `false` keeps every edge. With 40 faces or more, they are soft without it |
 | `rail` | `line`, `long`, `along`, `holes` | One shape pulled along `y` or `x`: a USB socket. `line`: points `[across, height]`. `holes`: lists of points for its opening |
 | `chip` | `size`, `legs` | A black chip with bent legs on its left and right side. `legs`: how many on each side |
 | `small` | `size` | A small part on the board, with its metal ends and solder. `size` includes them. The color is the color of its middle |
@@ -103,10 +105,27 @@ Each thing has `is`, and `at` with `[x, y]` or `[x, y, z]`. For the same thing a
 `as` says what a thing is made of: `board` (shiny circuit board), `satin` (dull circuit board), `gold`, `tin`, `steel`, `alu`, `metal`, `solder`, `black` (black plastic), `chip`, `plastic`, `glossy`, `glass`, `matte`. `color` is written as `#1b1c1e`. gold, tin, steel, alu, solder and chip have their own color.
 
 A mark in `marks` is a list. The last values can be left out:
-- `["text", words, x, y, height, turn, color, line width]`: the thin letters of a circuit board. x is the middle, and y is the foot of the letters.
-- `["words", words, x, y, height, width, color]`: normal letters, as on a chip. x is the left end.
+- `["text", words, x, y, height, turn, color, line width, width]`: the thin letters of a circuit board. x is the middle, and y is the foot of the letters.
+- `["words", words, x, y, height, width, color, turn, weight, slanted, font]`: normal letters, as on a chip or a label. x is the left end. Give `null` as the width, and the words get their usual width. Give a number only if you measured it in the photo. `weight` is 400 or 700 (bold), and `slanted` is 1 or 0. `font` is `sans` (the usual one), `narrow`, `serif` or `mono`. Choose the one that looks most like the photo.
+- `["around", words, x, y, radius, height, middle, color, "in" or "out", font, weight, slanted, degrees]`: words around the point x, y. `middle` is where the middle of the words stands, in degrees: 0 is at the top, 90 at the right and 180 at the bottom. `radius` goes to the foot of the letters. `"in"`: their feet look to the middle, as at the top of a coin. `"out"`: their feet look away from it, as at the bottom of a coin. `degrees` is how much of the circle the words fill. Without it, they get their usual width.
 - `["path", line, color, line width, x, y, scale, turn]`: a line in the letters of SVG, such as `"M0 0L5 0"`. Line width 0 fills it.
 - `["line", points, width, color]`, `["area", points, color]`, `["frame", x, y, width, height, line width, color]`, `["dot", x, y, radius, color]`.
+
+Small letters and capitals are not the same. **200m** and **200M** on a meter are two different things, so copy each letter as the photo shows it. In `text` and `words`, `height` is the size of the font: a capital is about 0.7 of it in `words`, and the full height in `text`.
+
+## Curves
+A line of points with small turns becomes a soft curve, in `plate`, `rail`, `round` and `holes`. A turn of more than 37 degrees stays a corner, and so does the end of a long straight side. So 8 to 12 points are enough for a round corner.
+
+## A handle, a wire on a reel and a tape
+- **A handle.** Measure its width at each place in the photo, and put a point there. Put points close together where the width changes fast, such as at a ridge or a thumb guard. `square`: 1 is round, and a smaller number makes it more like a box. `flat: true` cuts both ends off. For a handle in two colors, use two bodies: the inner one, and a cover that is 0.5 mm larger. `sweep` `[first degree, how many degrees]` draws only a part of the way around: 0 is up, and 90 is to the right for somebody who goes along the line.
+- **Two handles that are the same** get the same numbers. Turn the second one with `"roll": 180`, or count its x from the other side.
+- **Wire or tape on a reel.** `at` is the middle of the winding, at its lower side. `r` is the radius of the whole winding, `hole` the radius of the reel inside, and `high` how much of the reel it covers. `thick` is the thickness of the wire. For a tape, `wide` is its width, and `woven: true` is a woven copper tape. `end` draws the loose end: 1 to 40 points `[x, y, z]` from the middle of the reel, and the first one lies outside the winding. Draw the two sides of the reel yourself, with `round` or `rod`:
+```
+{"is": "group", "at": [20, 20, 0], "items": [
+  {"is": "rod", "r": 20, "hole": 6, "high": 1.5, "as": "plastic", "color": "#e8e4d8"},
+  {"is": "coil", "at": [0, 0, 1.5], "r": 16, "hole": 7, "high": 14, "thick": 0.8, "as": "plastic", "color": "#2a7ab8", "end": [[17, 4, 6], [20, 10, 4]]},
+  {"is": "rod", "at": [0, 0, 15.5], "r": 20, "hole": 6, "high": 1.5, "as": "plastic", "color": "#e8e4d8"}]}
+```
 
 ## A label around something round
 `bent` is the radius of the round thing. `along` is its direction, as the print lies before you turn it: `x` (the usual one) or `y`. The middle of the print touches the round thing, and its sides go down around it. A print can go around once, so its width is at most 6.28 × `bent`.

@@ -2,7 +2,8 @@
 // The model itself comes from the same code as the page. Only the light is simpler here.
 // Without the package @napi-rs/canvas, Pinbin works as before, and there are only no pictures.
 import { SHAPES } from '../static/js/engine/shapes.js';
-import { bentAt, laid, moved, outer } from '../static/js/engine/own-shape.js';
+import { FONTS, slants, wide } from '../static/js/engine/letters.js';
+import { bentAt, laid, marksOf, moved, outer } from '../static/js/engine/own-shape.js';
 
 const FINE = 2, LIGHT = [-.36, .86, .36], PAPER = '#eceef0', INK = '#1b1c1e', RED = '#c22a1f';
 // How each picture looks at the part: to the right, up, and toward the person. In three.js, y goes up and z toward the person
@@ -18,7 +19,8 @@ let tools; // three.js, the canvas and the models of the page. false: the canvas
 async function ready() {
   if (tools !== undefined) return tools;
   let c; try { c = await import('@napi-rs/canvas'); } catch { return tools = false; }
-  for (const f of ['latin', 'latin-ext']) c.GlobalFonts.registerFromPath(new URL(`../static/fonts/atkinson-hyperlegible-next-${f}-wght-normal.woff2`, import.meta.url).pathname, 'Arial');
+  const font = (f, name) => c.GlobalFonts.registerFromPath(new URL(`../static/fonts/print-${f}.woff2`, import.meta.url).pathname, name); font('sans-400', 'Arial');
+  for (const f of FONTS) for (const w of [400, 700]) { font(`${f}-${w}`, 'Print ' + f); if (slants(f)) font(`${f}-${w}-slanted`, `Print ${f} slanted`); } // The same letters as on the page
   globalThis.document ??= { createElement: () => c.createCanvas(1, 1) }; globalThis.Path2D ??= c.Path2D;
   const T = await import('../static/vendor/three.module.min.js'), { models } = await import('../static/js/engine/models/index.js'), M3 = models(T);
   return tools = { T, canvas: c.createCanvas, clean: c.clearAllCache, make: d => { SHAPES.picture = { m3: ['data', d] }; return M3.make('picture').g; } };
@@ -120,8 +122,13 @@ function hollow(things, views) {
   const by = new Map(); for (const [i, l] of [...out].sort((a, b) => a[0] - b[0])) { const k = Object.hasOwn(CLOSE, things[i].i.is) ? things[i].i.is : ''; by.set(k, [...by.get(k) || [], `${things[i].say} in ${quoted(l.map(v => SAY[v]), 2)}`]); }
   return [...by].map(([k, l]) => `The person looks into or through these things: ${few(l)}. ${CLOSE[k]}`);
 }
+const naturalOf = ([t, , , h, , , , weight, slanted, font]) => h * wide(String(t), FONTS.includes(font) ? font : 'sans', weight || 400, slanted); // As wide as the font makes these words
+function pressed(things) { // Words whose width is a guess: far from the width that the font gives them
+  return things.flatMap(({ i, say }) => i.is != 'print' ? [] : i.marks.filter(m => m[0] == 'words' && m[5]).map(m => [m, m[5] / naturalOf(m.slice(1))]).filter(([, k]) => k < .6 || k > 1.7).map(([m, k]) => `${say}: the words ${quoted([m[1]])} are ${k < 1 ? 'pressed' : 'pulled'} to ${Math.round(k * 100)}% of their usual width. Look at the photo again: the height, the width or the font is not right. The width null keeps the usual one.`)).slice(0, 4);
+}
 const spotsOf = ([kind, ...a]) => { // Some points of a mark, and its words
-  if (kind == 'text' || kind == 'words') { const [t, x, y, h, w] = a, wide = kind == 'words' ? w : String(t).length * h * .75, turn = (kind == 'words' ? a[6] : w) * RAD || 0, from = kind == 'words' ? 0 : -wide / 2; return [[.1, .3, .5, .7, .9].map(k => { const u = from + k * wide, v = -h * .4; return [x + u * Math.cos(turn) - v * Math.sin(turn), y + u * Math.sin(turn) + v * Math.cos(turn)]; }), String(t)]; }
+  if (kind == 'text' || kind == 'words') { const [t, x, y, h, w] = a, wide = kind == 'words' ? w ?? naturalOf(a) : String(t).length * h * .75, turn = (kind == 'words' ? a[6] : w) * RAD || 0, from = kind == 'words' ? 0 : -wide / 2; return [[.1, .3, .5, .7, .9].map(k => { const u = from + k * wide, v = -h * .4; return [x + u * Math.cos(turn) - v * Math.sin(turn), y + u * Math.sin(turn) + v * Math.cos(turn)]; }), String(t)]; }
+  if (kind == 'around') return [marksOf([[kind, ...a]], String).map(({ x, y, l, r, s }) => [x + l / 2 * Math.cos(r * RAD) + s * .35 * Math.sin(r * RAD), y + l / 2 * Math.sin(r * RAD) - s * .35 * Math.cos(r * RAD)]), String(a[0])]; // The middle of each letter
   if (kind == 'line' || kind == 'area') return [a[0]]; if (kind == 'dot') return [[[a[0], a[1]]]]; if (kind == 'frame') return [[[a[0], a[1]], [a[0] + a[2], a[1]], [a[0] + a[2], a[1] + a[3]], [a[0], a[1] + a[3]]]]; return [[]]; // The points of a path are not known here
 };
 const under = (v, p, reach = 0) => { // The highest surface near this point, seen from the side of this picture. Nothing: null
@@ -177,5 +184,5 @@ export async function picture(d) { // null: no pictures on this computer
       if (side == 't' || side == 'b') k.rotate(-Math.PI / 2); k.textAlign = before ? 'right' : 'left'; k.fillText(p.name, before ? -R - 4 : R + 4, 4.5); k.restore();
     }
   };
-  return { png: [sheet(rows.slice(0, -2)), sheet(rows.slice(-2))], hints: [...loosePins(d, views), ...labels(d, things, views), ...hollow(things, views)] };
+  return { png: [sheet(rows.slice(0, -2)), sheet(rows.slice(-2))], hints: [...loosePins(d, views), ...labels(d, things, views), ...pressed(things), ...hollow(things, views)] };
 }

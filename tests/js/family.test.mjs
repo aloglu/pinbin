@@ -31,7 +31,7 @@ test('the letters of a board: middle, foot, height and turn are where the caller
   const [x0, x1, y0, y1] = box(get(`silk('GND', 10, 20, 1.2)`)); near((x0 + x1) / 2, 10); near(y1, 20); near(y0, 18.8);
   const [a, b, c, d] = box(get(`silk('GND', 10, 20, 1.2, 90)`)); near(a, 10); near(b, 11.2); near((c + d) / 2, 20); // It reads from top to bottom, and its foot is at the left
   const w = box(get(`silk('GND', 10, 20, 1.2, 0, { l: 5 })`)); near(w[1] - w[0], 5);
-  assert.equal(js(`silk('RoHS', 0, 0)[1].d`), js('SILK.o')); assert.equal(js(`silk('vcc', 0, 0)[0].d`), js('SILK.V'));
+  assert.equal(js(`silk('RoHS', 0, 0)[1].d`), js('SILK.o')); assert.equal(js(`silk('vcc', 0, 0)[0].d`), js('SILK.v')); assert.notEqual(js('SILK.v'), js('SILK.V')); // A small letter stays small
 });
 
 test('breadboards: size and number of holes', () => {

@@ -1,6 +1,7 @@
 // Checks the 3D model that comes with a part record. Each message says what to change.
 // A model that passes can be drawn: flat and in 3D, on a small phone too, and each name stands at a pin that is on the part.
 import { MADE_OF, STUFF, canPrint, inPath, laid, outer, spots } from '../static/js/engine/own-shape.js';
+import { FONTS, unknown } from '../static/js/engine/letters.js';
 import { READY } from '../static/js/engine/parts/families.js';
 import { asker, isL, isN, isO, isT } from './asker.js';
 
@@ -22,17 +23,20 @@ export function isIn([x, y], l) { let yes = false; l.forEach((a, i) => { const b
 
 const COMMON = ['is', 'at', 'every', 'grid', 'turn', 'tilt', 'roll', 'side'], LOOK = ['as', 'color'];
 const FIELDS = { group: ['items'], self: [], plate: ['line', 'size', 'high', 'holes', 'r', 'bevel', 'inset', 'smooth', 'taper', 'edge', ...LOOK], box: ['size', 'r', 'bevel', ...LOOK], round: ['line', 'to', 'sweep', ...LOOK], rail: ['line', 'holes', 'along', 'long', ...LOOK], pad: ['r', 'hole'], joint: ['r'], pin: ['long', 'to', 'base', ...LOOK], socket: ['n', 'high'], chip: ['size', 'legs'], small: ['size', ...LOOK], print: ['size', 'marks', 'holes', 'bent', 'along', 'lit', 'as'],
-  rod: ['r', 'r2', 'high', 'hole', 'sides', 'open', 'sweep', ...LOOK], sheet: ['size', 'r', ...LOOK], ball: ['size', 'half', 'square', ...LOOK], ring: ['r', 'thick', 'long', ...LOOK], tube: ['line', 'r', 'bend', 'soft', ...LOOK], faces: ['points', 'faces', ...LOOK] };
+  rod: ['r', 'r2', 'high', 'hole', 'sides', 'open', 'sweep', ...LOOK], sheet: ['size', 'r', ...LOOK], ball: ['size', 'half', 'square', ...LOOK], ring: ['r', 'thick', 'long', ...LOOK], tube: ['line', 'r', 'bend', 'soft', ...LOOK], faces: ['points', 'faces', 'smooth', ...LOOK],
+  body: ['line', 'square', 'sweep', 'flat', ...LOOK], coil: ['r', 'hole', 'high', 'thick', 'wide', 'woven', 'end', ...LOOK] };
 const MARKS = { // What stands after the kind of a mark
   text: [6, 'text, x, y, height, turn, color, line width, width', ([t, x, y, h, a, c, w, l]) => isT(t, 40) && nums([x, y], 2) && n(h, .1, 50) && (a === undefined || n(a, -360, 360)) && tone(c) && (w === undefined || w === null || n(w, .02, 10)) && (l === undefined || n(l, .1, MOST.mm))],
-  words: [6, 'text, x, y, height, width, color, turn, weight, 1 for slanted', ([t, x, y, h, w, c, a, b, s]) => isT(t, 60) && nums([x, y], 2) && n(h, .1, 50) && n(w, .1, MOST.mm) && tone(c) && (a === undefined || n(a, -360, 360)) && [undefined, 400, 700].includes(b) && [undefined, 0, 1].includes(s)],
+  words: [6, 'text, x, y, height, width or null, color, turn, weight, 1 for slanted, font', ([t, x, y, h, w, c, a, b, s, f]) => isT(t, 60) && nums([x, y], 2) && n(h, .1, 50) && (none(w) || n(w, .1, MOST.mm)) && tone(c) && (none(a) || n(a, -360, 360)) && face(b, s, f)],
+  around: [6, 'text, x, y, radius, height, middle in degrees, color, in or out, font, weight, 1 for slanted, degrees from the first to the last letter', ([t, x, y, r, h, m, c, o, f, b, s, all]) => isT(t, 90) && nums([x, y], 2) && over(r) && n(h, .1, 50) && n(m, -360, 360) && tone(c) && (none(o) || ['in', 'out'].includes(o)) && face(b, s, f) && (none(all) || n(all, 1, 360))],
   path: [2, 'line, color, line width, x, y, scale, turn', ([d, c, w, x, y, s, a]) => typeof d == 'string' && d.length <= MOST.way && /^M/.test(d) && inPath(d) == d && tone(c) && (w === undefined || n(w, 0, 50)) && [x, y].every(v => v === undefined || n(v)) && (s === undefined || n(s, .0001, 1000)) && (a === undefined || n(a, -360, 360))],
   line: [3, 'points, width, color', ([l, w, c]) => points(l, 2) && n(w, .02, 20) && tone(c)],
   area: [2, 'points, color', ([l, c]) => points(l) && tone(c)],
   frame: [6, 'x, y, width, height, line width, color', ([x, y, w, h, l, c]) => nums([x, y], 2) && over(w) && over(h) && n(l, .02, 20) && tone(c)],
   dot: [4, 'x, y, radius, color', ([x, y, r, c]) => nums([x, y], 2) && n(r, .02, 200) && tone(c)],
 };
-const tone = c => c === undefined || typeof c == 'string' && CLEAR.test(c), solid = c => c === undefined || typeof c == 'string' && HEX.test(c);
+const none = v => v === undefined || v === null, face = (weight, slanted, font) => (none(weight) || [400, 700].includes(weight)) && (none(slanted) || [0, 1].includes(slanted)) && (none(font) || FONTS.includes(font)); // null keeps the usual one
+const tone = c => none(c) || typeof c == 'string' && CLEAR.test(c), solid = c => c === undefined || typeof c == 'string' && HEX.test(c);
 
 function wrongThing(ask, i, at, deep, made) { // made: the names of the materials
   const can = Object.keys(FIELDS).filter(k => k != 'self' || at.startsWith('stand') && !deep); if (!ask(isO(i) && can.includes(i.is), `${at}is must be one of: ${can.join(', ')}`)) return;
@@ -63,6 +67,16 @@ function wrongThing(ask, i, at, deep, made) { // made: the names of the material
   if (i.is == 'ring') { ask(over(i.r) && over(i.thick) && i.thick < 2 * i.r, `${at}r must be the radius of the ring, and thick the thickness of its wire`); ask(i.long === undefined || n(i.long, 1, 360), `${at}long must be how many degrees of the ring are there`); }
   if (i.is == 'tube') { ask(isL(i.line, 150, 2) && i.line.every(p => nums(p, 3)), `${at}line must be 2 to 150 points [x, y, z]`); ask(over(i.r), `${at}r must be the radius in mm`); ask(i.bend === undefined || n(i.bend, 0, 50), `${at}bend must be the radius of its corners in mm`); ask([undefined, true, false].includes(i.soft), `${at}soft must be true or false`); }
   if (i.is == 'faces') ask(isL(i.points, MOST.points, 3) && i.points.every(p => nums(p, 3)) && isL(i.faces, 800) && i.faces.every(f => Array.isArray(f) && f.length > 2 && f.length < 9 && f.every(k => Number.isInteger(k) && i.points[k])), `${at}points must be a list of [x, y, z], and faces a list of flat pieces. Each one names its corners by their number in points`);
+  if (i.is == 'faces') ask([undefined, true, false].includes(i.smooth), `${at}smooth must be true or false`);
+  if (i.is == 'body') {
+    ask(isL(i.line, 60, 2) && i.line.every(p => nums(p, 5) && p[3] > 0 && p[4] > 0) && i.line.every((p, k) => !k || Math.hypot(p[0] - i.line[k - 1][0], p[1] - i.line[k - 1][1], p[2] - i.line[k - 1][2]) > .05), `${at}line must be 2 to 60 points [x, y, z, width, height] in mm, each at another place`);
+    ask(i.square === undefined || n(i.square, .1, 1), `${at}square must be 0.1 to 1. A small number makes it more like a box`); ask([undefined, true, false].includes(i.flat), `${at}flat must be true or false`);
+  }
+  if (i.is == 'coil') {
+    const size = ask(over(i.r) && n(i.thick, .02, i.r / 2), `${at}r must be the radius of the whole winding, and thick the thickness of the wire or tape`) & ask(over(i.high), `${at}high must be how much of the reel the winding covers, in mm`) & ask(i.wide === undefined || n(i.wide, .1, over(i.high) ? i.high : 0), `${at}wide must be the width of a tape, and at most high. Leave it out for a round wire`);
+    if (size) ask(i.high / (i.wide || i.thick) <= 200, `${at}it has more than 200 turns next to each other. Make thick larger`); ask(i.hole === undefined || n(i.hole, .01, i.r - (i.thick || 0)), `${at}hole must be the radius of the reel inside the winding`); ask([undefined, true, false].includes(i.woven) && !(i.woven && !i.wide), `${at}woven must be true or false, and only with wide`);
+    if (i.end !== undefined && size) ask(isL(i.end, 40) && i.end.every(p => nums(p, 3)) && Math.hypot(i.end[0][0], i.end[0][1]) > i.r + i.thick / 2, `${at}end must be 1 to 40 points [x, y, z] from the middle of the reel. The first one lies outside the winding`);
+  }
   if (i.is == 'rail') { ask(over(i.long), `${at}long must be a length in mm`); ask(i.along === undefined || ['x', 'y'].includes(i.along), `${at}along must be x or y`); if (outline(i.line, 'line')) ask(i.holes === undefined || isL(i.holes, 20) && i.holes.every(h => points(h) && !crosses(h) && h.every(p => isIn(p, i.line))), `${at}each of the holes must be a list of points inside line`); }
   if (i.is == 'pad' || i.is == 'joint') { ask(n(i.r, .05, 20), `${at}r must be the radius in mm`); ask(i.hole === undefined || n(i.hole, .01, i.r - .01), `${at}hole must be a radius smaller than r`); }
   if (i.is == 'pin') { ask(n(i.long, 1, 100), `${at}long must be 1 to 100 mm`); ask([undefined, 'up', 'down'].includes(i.to), `${at}to must be up or down`); ask([undefined, true, false].includes(i.base), `${at}base must be true or false`); }
@@ -70,7 +84,7 @@ function wrongThing(ask, i, at, deep, made) { // made: the names of the material
   if (i.is == 'chip') ask(Number.isInteger(i.legs) && n(i.legs, 1, 60), `${at}legs must be the number of legs on each side, 1 to 60`);
   if (i.is == 'print' && ask(isL(i.marks, MOST.marks), `${at}marks must be a list with 1 to ${MOST.marks} marks`)) i.marks.forEach((m, k) => {
     if (!ask(Array.isArray(m) && Object.hasOwn(MARKS, m[0]), `${at}marks ${k}: it must start with one of: ${Object.keys(MARKS).join(', ')}`)) return;
-    const [, say, good] = MARKS[m[0]]; ask(m.length <= say.split(', ').length + 1 && good(m.slice(1)), `${at}marks ${k}: write ["${m[0]}", ${say}]`); if (m[0] == 'text' && isT(m[1], 40)) ask(canPrint(m[1]), `${at}marks ${k}: these letters have no sign for a character in “${m[1]}”. Use words`);
+    const [, say, good] = MARKS[m[0]]; ask(m.length <= say.split(', ').length + 1 && good(m.slice(1)), `${at}marks ${k}: write ["${m[0]}", ${say}]`); if (m[0] == 'text' && isT(m[1], 40)) ask(canPrint(m[1]), `${at}marks ${k}: these letters have no sign for a character in “${m[1]}”. Use words`); else if (['words', 'around'].includes(m[0]) && isT(m[1], 90)) ask(!unknown(m[1]).length, `${at}marks ${k}: no font has the sign “${unknown(m[1]).join(' ')}”. Draw it with path`);
   });
   ask(!flat || i.is != 'print' || spots(i).length < 13, `${at}a print can stand at 12 places at most`);
 }

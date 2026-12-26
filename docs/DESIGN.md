@@ -221,6 +221,16 @@ The owner's rule: a model is made once and kept, so it must be good. **First eff
 
 **Faults that only a picture shows, for the next 3D model:** a `lathe` profile must run from the outside inward, or its surface points the wrong way and is invisible. A print must lie clearly above the surface below it, and a rounded plate ends higher than its size says. Transparent boxes over each other look broken. Strong reflections make printed colors pale, so keep `envMapIntensity` near 0.35 to 0.5.
 
+<a id="curves-and-letters"></a>
+**Curves, letters, handles and windings** (27 December 2026). The owner sent nine models with faults. Four of the causes were in Pinbin, and not in the models. The owner looked at three new models with the changes below: “Yeah, looks great.”
+
+- **Round things are round.** A circle has so many sides that nothing is more than 0.01 mm away from it (`sidesOf`). A line of points with small turns becomes a curve (`curved`). A turn of more than 37 degrees stays a corner. This also makes the models smoother that the owner kept before.
+- **Right letters.** A small letter was drawn as a capital, so **200m** on a meter became **200M**. Now small letters, accents and signs exist. Normal words use one of four fonts (`sans`, `narrow`, `serif`, `mono`) that come with Pinbin, so they look the same on each device. An agent can leave the width out. If words are far from their usual width, the agent gets a warning.
+- **Four new things for agents:** `body` (a handle), `coil` (wire or tape on a reel, with its loose end), the mark `around` (words around a point), and `smooth` for `faces`. The numbers are in `engine/curves.js`, and the page, the flat drawing and the pictures for an agent all use them.
+- **Faults that only the page showed.** When the letters came late, a print with a hole was wiped out. A clear place of a print hid the words below it from some sides. In the flat drawing, a print lost the wrong piece at its hole, and a rim hid a label that lies deeper. Tests find all four.
+- **A photo as the label** was not chosen. It is exact, but it also shows glare, shadows and damage, and it cannot be read close up.
+- **How to trace.** Make the photo straight first (four corners to a rectangle). Measure words and curves in it, and trace a logo as a `path`. Measure a handle at right angles to its own line, not by rows. Two handles that are the same get the same numbers.
+
 Photos of real parts stay outside the repository.
 
 **Deferred.** Offer comparison, refunds and replacements, detailed permissions, export permissions, first-test and per-mode clearances, and physical fit checks. 3D models are illustrations.
@@ -634,6 +644,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-26 | Only a 5 V board that lies next to the breadboard | [Any main board](#more-boards), also with 3.3 V and with pins. A board with pins always stands in the breadboard with its front up, also a wide one | The owner wants a good product for everyone, and most small boards are like this. They rejected a board that lies on its face, sockets from below, and two breadboards | Refuse a board with `legs` in `node/fit-data.js` |
 | 2026-12-26 | One size of breadboard | A project can name a [full-size one](#more-boards) | The owner asked for it. A wide board leaves little room | Remove the field `bread` |
 | 2026-12-26 | The planner knew only the outline of a part | It also knows its height, and leads no wire through a high part | The owner saw wires that went through a sensor | Remove `over` in `planner.js` and `clearance.js` |
+| 2026-12-27 | Letters of a model are capitals, or the font of the device. Curves have the points that the agent sent | [Small letters, four fonts, soft curves, handles and windings](#curves-and-letters) | The owner found nine models with such faults. The causes were in Pinbin | The commit of this row. Models that use `body`, `coil` or `around` need new data then |
 
 ## Design principles for every Pinbin screen
 

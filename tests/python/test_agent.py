@@ -686,7 +686,7 @@ def test_a_new_model_waits_and_the_person_keeps_it(web):
         return next(p for p in web.get("/api/workshop").json()["part"] if p["id"] == "thing")
     assert part()["newshape"] == EVERY["newshape"] and "shape" not in part()
     # The numbers are long, so an agent gets them only when it asks for them
-    assert "A 3D model with 35 things" in good(web, "read", ids=["thing"]) and '"every"' not in good(web, "read", ids=["thing"]) and '"every"' in good(web, "read", ids=["thing"], shapes=True)
+    assert f"A 3D model with {len(EVERY['newshape']['items'])} things" in good(web, "read", ids=["thing"]) and '"every"' not in good(web, "read", ids=["thing"]) and '"every"' in good(web, "read", ids=["thing"], shapes=True)
     # Nobody can go around the person, and nothing else keeps it
     assert "Send it as newshape" in change(web, {"do": "edit", "id": "thing", "rev": 1, "set": {"shape": EVERY["newshape"]}})[0]
     assert "Send it as newshape" in change(web, {**make, "id": "other", "data": {"name": "Other", "type": "Tools", "shape": EVERY["newshape"]}})[0]

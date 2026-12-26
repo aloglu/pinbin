@@ -43,6 +43,21 @@ test('words and marks that lie on nothing, and words that something covers', asy
   await none([{ ...text('BACK', 10, 5), side: 'back' }]); await one(/“BACK” lie on nothing/, [{ ...text('BACK', 10, 5, [0, 0, 2]), side: 'back' }]);
 });
 
+test('words around a point: on the part, in the air and covered', async () => {
+  const round = (at, more = 0) => ({ is: 'print', size: [20, 10], at, marks: [['around', 'ROUND', 10, 5, 3, 1.5, more, '#ffffff']] }); await none([round([0, 0, 0])]); await one(/the words “ROUND” lie on nothing/, [round([0, 0, 2])]);
+  await one(/covers the words “ROUND”/, [round([0, 0, 0]), { is: 'box', size: [10, 4.9, 1], at: [5, 0, 0], color: '#222222' }]); await none([round([0, 0, 0], 180), { is: 'box', size: [10, 1.6, 1], at: [5, 0, 0], color: '#222222' }]);
+});
+
+test('words that are far from the usual width of their font', async () => {
+  const say = (t, w, ...more) => ({ is: 'print', size: [20, 10], marks: [['words', t, 1, 5, 2, w, '#ffffff', 0, ...more]] }), own = 2 * (3 * .556 + .833); // 200m, from the table of Arial
+  await none([say('200m', own)]); await none([say('200m', null)]); await none([say('200m', own * .7)]); await one(/^items 1 \(print\): the words “200m” are pressed to 50% of their usual width\..*null keeps/, [say('200m', own / 2)]); await one(/pulled to 200%/, [say('200m', own * 2)]);
+  await one(/pressed to 5\d%/, [say('ilil', 1, 400, 0, 'sans')]); await none([say('ilil', 4 * 1.2, 400, 0, 'mono')]); assert.equal((await hints(Array(9).fill(say('200m', own / 2)))).length, 4);
+});
+
+test('the example in the guide with a wire on a reel is right', async () => {
+  const items = [JSON.parse([...file('guide/model.md').matchAll(/```\n([^]*?)```/g)].map(m => m[1]).find(t => t.includes('"coil"')))], d = { from: FROM, size: [40, 40], items }; assert.deepEqual(wrongShape('x', d, []), []); assert.deepEqual((await picture(d)).hints, []);
+});
+
 test('a label around something round: on it, in the air, with the wrong direction, and all the way around', async () => {
   const can = { is: 'round', at: [10, 5, 0], line: [[0, 0], [4, 0], [4, 12], [0, 12]], as: 'black' }, W = 8 * Math.PI - .01, label = (w, more, turn = 0) => ({ is: 'group', at: [10, 5, 0], turn, items: [{ is: 'print', size: [w, 6], at: [-w / 2, 4, 9], tilt: 90, bent: 4, along: 'y', marks: [['area', [[0, 0], [w, 0], [w, 6], [0, 6]], '#c21f1f'], ['words', 'LABEL', w / 2 - 4, 4, 3, 8, '#ffffff']], ...more }] });
   await none([can, label(10)]); await none([can, label(10, {}, 90)]); await one(/the words “LABEL” and 1 other mark lie on nothing: .* use bent and along\.$/, [can, label(10, { bent: 40 })]); await one(/“LABEL”.* lie on nothing/, [can, label(10, { along: 'x' })]); await one(/“LABEL”.* lie on nothing/, [can, label(10, { at: [-5, 5, 9] })]);
@@ -52,7 +67,7 @@ test('a label around something round: on it, in the air, with the wrong directio
 });
 
 test('the can in the guide: it is right, and its label is where the guide says', async () => {
-  const can = JSON.parse([...file('guide/model.md').matchAll(/```\n([^]*?)```/g)][1][1]), at = async turn => { const c = structuredClone(can), p = c.items[1].items[0]; c.items[1].turn = turn; p.marks.push(['area', [[0, 0], [20, 0], [20, 3], [0, 3]], '#c21f1f']); const d = { from: FROM, size: [22, 22], items: [{ ...c, at: [11, 11, 0] }] }; assert.deepEqual(wrongShape('x', d, []), []); const r = await picture(d); assert.deepEqual(r.hints, []); const s = await pixels(r.png[1]); return [0, 1, 2, 3].map(k => count(s, reds, [14 + k * 371, s.h - 340, 14 + k * 371 + 357, s.h])); };
+  const can = JSON.parse([...file('guide/model.md').matchAll(/```\n([^]*?)```/g)].map(m => m[1]).find(t => t.includes('"bent"'))), at = async turn => { const c = structuredClone(can), p = c.items[1].items[0]; c.items[1].turn = turn; p.marks.push(['area', [[0, 0], [20, 0], [20, 3], [0, 3]], '#c21f1f']); const d = { from: FROM, size: [22, 22], items: [{ ...c, at: [11, 11, 0] }] }; assert.deepEqual(wrongShape('x', d, []), []); const r = await picture(d); assert.deepEqual(r.hints, []); const s = await pixels(r.png[1]); return [0, 1, 2, 3].map(k => count(s, reds, [14 + k * 371, s.h - 340, 14 + k * 371 + 357, s.h])); };
   for (const [turn, side] of [[0, 0], [180, 1], [90, 2], [270, 3]]) { const l = await at(turn); assert.equal(l.indexOf(Math.max(...l)), side, `turn ${turn}: ${l}`); } // The pictures: front, back, left, right
 });
 

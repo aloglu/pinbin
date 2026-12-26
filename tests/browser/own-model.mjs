@@ -25,6 +25,12 @@ export const newModel = size => async t => {
     await p.tap('#sides button', 'Bottom'); await p.is('is3()', 'the side from below'); await p.tap('#mode button', '3D');
   });
 
+  await t.test('the letters are there in their own font, also after the page loads again', async () => { // The fonts come after the first picture. A print with a hole was once wiped out when they came
+    await p.go('/parts/every-shape'); await p.is('is3() && M3.cur?.ready', 'the 3D model');
+    const seen = await p.evaluate(`const l = []; M3.cur.g.traverse(o => { const c = o.material?.map?.image; if (!c?.getContext) return; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 128) n++; l.push([n, o.material.alphaTest]); }); return { l, fonts: ['400 20px "Print narrow"', '700 20px "Print serif slanted"'].map(f => [...document.fonts].some(x => x.status == 'loaded' && f.includes(x.family.replaceAll('"', '')))) }`);
+    assert.ok(seen.l.length >= 4); for (const [n, clear] of seen.l) { assert.ok(n > 50, `a print is empty: ${JSON.stringify(seen.l)}`); assert.ok(clear > 0, 'a clear place of a print hides nothing below it'); } assert.ok(seen.fonts[0] && seen.fonts[1], JSON.stringify(seen.fonts));
+  });
+
   await t.test('Delete asks first, and the part stays', async () => {
     await p.tap('#rows .acts button', 'Delete'); await p.is(`document.querySelector('#ask').open`); await p.tap('#ask .b', 'Cancel'); assert.ok((await p.now())('thing').newshape);
     await p.tap('#rows .acts button', 'Delete'); await p.tap('#ask .b', 'Delete'); await saved(r => !r.newshape); await p.is(`!document.querySelector('#rows [data-does=keepModel]') && !isFlat() && !is3()`, 'the page without the model');
