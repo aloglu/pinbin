@@ -5,7 +5,7 @@ import { load } from './load.mjs';
 
 const part = (id, name, owned, more = {}) => ({ id, rev: 1, name, type: 'Small parts', owned, ...more });
 const js = await load({
-  part: [part('r220', 'Resistor, 220 Ω', 9), part('r470', 'Resistor, 470 Ω', 0, { fit: { ohm: 470 } }), part('odd', 'Resistor, 4.7 kΩ', 0, { count: 'Some' }), part('maybe', 'Resistor, 33 Ω', 0, { count: 'Maybe in your box' }), part('kit', 'Box of resistors, 600 pieces', 1), part('ldr', 'Light resistor board', 1), part('bread', 'Breadboard', 2, { shape: { ready: 'breadboard', size: 'half' } }), part('bread-big', 'Breadboard', 1, { shape: { ready: 'breadboard', size: 'full' } }), part('bread-red', 'Breadboard', 1, { shape: { ready: 'breadboard', size: 'mini', color: '#b3282d' } })],
+  part: [part('r220', 'Resistor, 220 Ω', 9), part('r470', 'Resistor, 470 Ω', 0, { fit: { ohm: 470 } }), part('odd', 'Resistor, 4.7 kΩ', 0, { count: 'Some' }), part('maybe', 'Resistor, 33 Ω', 0, { count: 'Maybe in your box' }), part('kit', 'Box of resistors, 300 pieces', 1), part('ldr', 'Light resistor board', 1), part('bread', 'Breadboard', 2, { shape: { ready: 'breadboard', size: 'half' } }), part('bread-long', 'Breadboard', 1, { shape: { ready: 'breadboard', size: 'full' } }), part('bread-tiny', 'Breadboard', 1, { shape: { ready: 'breadboard', size: 'mini', color: '#b3282d' } })],
 }), get = x => JSON.parse(js(`JSON.stringify(${x})`));
 
 // The color code of IEC 60062: black 0, brown 1, red 2, orange 3, yellow 4, green 5, blue 6, violet 7, gray 8, white 9. Gold is ×0.1 or 5 %, silver ×0.01 or 10 %, brown 1 %, red 2 %.
@@ -51,7 +51,7 @@ test('it names the part that the person owns, and says when there is none', () =
   assert.equal(clean(said(470).title), '470 Ω. You own none.');
   assert.equal(clean(said(4700).title), '4.7 kΩ. Not counted yet.');
   assert.equal(clean(said(33).title), '33 Ω. Not counted yet.');
-  const none = said(560); assert.equal(clean(none.title), '560 Ω'); assert.match(none.text, /Look in your box of resistors, 600 pieces\./); assert.match(none.does, /part-kit/);
+  const none = said(560); assert.equal(clean(none.title), '560 Ω'); assert.match(none.text, /Look in your box of resistors, 300 pieces\./); assert.match(none.does, /part-kit/);
   assert.match(get('(FIND.v = [2, 3, 0, 0, 1], findHue(1, 3), readFind(0).text)'), /not a usual size/); // 230 Ω is in no usual row of sizes
   assert.match(get('(FIND.v = [2, 2, 0, 0, 1], FIND.typed = "22x", readFind(0).text)'), /cannot read this size/);
   assert.equal(get('isResistor(P.ldr)'), false); assert.equal(get('isResistor(P.kit)'), true);
@@ -83,7 +83,7 @@ test('the metal joins the right holes on each kind of breadboard', () => { // 40
 test('names of holes agree with the board, and the lines have their warning', () => {
   const ten = get('readStrip(P.bread, 39)'), at = get('stripsOf(BREADS.half)[39].at'); assert.match(ten.title, /a10 to e10/); assert.deepEqual(at.at(-1), get("hole('a10')")); assert.deepEqual(at[0], get("hole('e10')"));
   assert.match(get('readStrip(P.bread, 0).title'), /f1 to j1/); assert.deepEqual(get('stripsOf(BREADS.half)[0].at[0]'), get("hole('j1')"));
-  assert.match(get("readStrip(P['bread-red'], 3).title"), /^These five/); // No names are printed on it
+  assert.match(get("readStrip(P['bread-tiny'], 3).title"), /^These five/); // No names are printed on it
   const l = get('stripsOf(BREADS.half)').map((s, i) => [s, i]).filter(([s]) => /us$/.test(s.k));
   assert.deepEqual(l.map(([s]) => [s.k, s.front]), [['minus', false], ['plus', false], ['minus', true], ['plus', true]]); assert.deepEqual(l[3][0].at[0], get("hole('bp1')"));
   for (const [, i] of l) assert.match(get(`readStrip(P.bread, ${i}).text`), /cut the line in the middle.*A beep: one line. Silence: two lines/);

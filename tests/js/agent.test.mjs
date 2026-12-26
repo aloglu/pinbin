@@ -85,11 +85,11 @@ test('a board for solder: the battery has a socket, and there are only a few swi
 test('a board for solder keeps its layout, or nothing is saved', () => {
   const one = d => js(`checkOne(${J(d)}, false)`), was = js('ST.v.meter');
   const r = one(meter); assert.equal(r.wrong, undefined, J(r.wrong)); assert.equal(r.plan, undefined); assert.ok(r.steps.length > 60); assert.equal(js('ST.v.meter'), was, 'the chosen variant stays');
-  for (const t of ['screen-restart', 'hold-the-screen-s-restart-pin']) assert.ok(r.steps.includes(t), 'the steps of every variant'); assert.ok(r.check.includes('The program must change first'));
+  for (const t of ['screen-restart', 'keep-rst-at-3-3-v']) assert.ok(r.steps.includes(t), 'the steps of every variant'); assert.ok(r.check.includes('This variant needs a change in the program'));
   assert.match(say(one(put(meter, 'plan', undefined)).wrong), /cannot plan a new board for solder yet/);
   const other = structuredClone(meter); Object.assign(other.with.main.legs, { P8: 'TURN_B', P9: 'TURN_A' }); assert.match(say(one(other).wrong), /needs another layout, and Pinbin cannot plan a board for solder yet\. .*joined/);
   assert.match(say(one(put(meter, 'about', 'Look at {at nobody.1}.')).wrong), /nothing is called nobody\.1/); assert.match(say(one(put(meter, 'variants.1.about', '{pin NOTHING}')).wrong), /no pin is connected to NOTHING/, 'also in a variant that nobody looks at');
-  assert.match(say(one(put(meter, 'solder.1.t', 'Two 100 kΩ resistors')).wrong), /two steps have the same title: two-100-k-resistors/); assert.match(say(one(put(meter, 'checks.0.0', 'stop')).wrong), /Stop\. The battery plug/);
+  assert.match(say(one(put(meter, 'solder.1.t', 'Two 100 kΩ resistors')).wrong), /two steps have the same title: two-100-k-resistors/); assert.match(say(one(put(meter, 'checks.0.0', 'stop')).wrong), /Stop\. The plug of a battery/);
   assert.match(say(one(put(meter, 'with.rowup.n', undefined)).wrong), /n must say/);
 });
 
@@ -115,7 +115,7 @@ test('the text screen: every letter has its dots, and other signs are refused', 
   const draw = c => Array.from({ length: 7 }, (_, y) => [...dots[c]].map(x => x >> y & 1 ? '#' : '.').join('')).join(' ');
   assert.equal(draw('H'), '#...# #...# #...# ##### #...# #...# #...#'); assert.equal(draw('R'), '####. #...# #...# ####. #.#.. #..#. #...#'); assert.equal(draw('L'), '#.... #.... #.... #.... #.... #.... #####');
   const say2 = f => { const d = structuredClone(timer); f(d); return say(js(`wrongData(${J(d)})`)); };
-  assert.equal(say2(d => { d.screen = ['Room: 22.4 °C', 'Low 21.8 Hi 23.1']; }), '');
+  assert.equal(say2(d => { d.screen = ['Water: 40.5 °C', 'Now 3 Soon 12']; }), '');
   assert.match(say2(d => { d.screen = ['Çay ☕', 'a~b']; }), /the text screen has no Ç ☕ ~\. .*also .*°/);
   for (const l of [['a'.repeat(17), ''], ['a'], 'ab', ['a', 5]]) assert.match(say2(d => { d.screen = l; }), /screen must be the 2 lines on the text screen, each with at most 16/);
 });

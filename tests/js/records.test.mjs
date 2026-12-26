@@ -17,6 +17,12 @@ const WORKSHOP = {
 const js = await load(WORKSHOP);
 const found = q => [...js(`search(${JSON.stringify(q)})`)];
 
+test('the code itself knows no part, no drawing, no pin, no source and no project', async () => { // Everything comes from the records of the person
+  const TABLES = ['P', 'PLAN', 'PINS', 'ART', 'SHAPES', 'FIT', 'PADS', 'SRC', 'ORG'], empty = await load(), has = Object.fromEntries(TABLES.map(t => [t, [...empty(`Object.keys(${t})`)]]).filter(([, l]) => l.length));
+  assert.deepEqual(has, { PINS: ['bands'], ART: ['bands'] }, 'only the resistor of the tool that reads the stripes'); assert.deepEqual([...empty(`search('a')`)], []); assert.deepEqual([...empty('places()')], []);
+  assert.equal(js('Object.keys(P).length'), WORKSHOP.part.length);
+});
+
 test('the count says what is there, then what is on its way', () => {
   const says = id => js(`countSay(P['${id}'])`);
   assert.equal(says('res'), '20 owned');
@@ -28,7 +34,7 @@ test('the count says what is there, then what is on its way', () => {
 
 test('similar parts are the same kind of thing', () => {
   const kin = (name, names) => [...js(`similarTo({ id: 'me', name: ${JSON.stringify(name)}, type: 'A' }, ${JSON.stringify(names.map((n, i) => ({ id: 'x' + i, name: n, type: 'A' })).concat({ id: 'me', name, type: 'A' }, { id: 'far', name, type: 'B' }))}).map(x => x.name)`)];
-  assert.deepEqual(kin('Red LED, 5 mm', ['Buzzer', 'Yellow LED, 5 mm', 'Box of LEDs, 118 pieces']), ['Box of LEDs, 118 pieces', 'Yellow LED, 5 mm', 'Buzzer']); // The same kind first
+  assert.deepEqual(kin('Red LED, 5 mm', ['Buzzer', 'Yellow LED, 5 mm', 'Box of LEDs, 90 pieces']), ['Box of LEDs, 90 pieces', 'Yellow LED, 5 mm', 'Buzzer']); // The same kind first
   const eight = ['Brush', 'Meter', 'Solder', 'Stand', 'Tweezers', 'Cutter', 'Mat', 'Iron'];
   assert.equal(kin('Pump', eight).length, 8);
   assert.deepEqual(kin('Pump', [...eight, 'Glue']), []); // Too many other things

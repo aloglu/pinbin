@@ -881,7 +881,7 @@ export const benchPages = size => async t => {
 
   await t.test('a part: its name, its pins, and back to the list', async () => {
     await p.go('parts'); await p.tap('#ls a[data-page="part-uno"]'); await p.is(`document.querySelector('h1')?.innerText == 'Arduino Uno'`);
-    assert.equal(await p.evaluate(`return document.querySelectorAll('h1').length`), 1); assert.equal(await shown('#ls'), !phone); assert.match(await p.text('#rows .say'), /small computer/); assert.match(await p.text('#rows .care'), /small light is weak/);
+    assert.equal(await p.evaluate(`return document.querySelectorAll('h1').length`), 1); assert.equal(await shown('#ls'), !phone); assert.match(await p.text('#rows .say'), /what your program says/); assert.match(await p.text('#rows .care'), /small light is weak/);
     await p.tap('#rows [data-k=pin][data-i="3"]'); await p.is(`document.querySelector('#rows .un')`); assert.ok((await p.text('#rows .un')).length > 20); assert.equal(await p.evaluate(`return document.querySelectorAll('#rows [aria-expanded=true]').length`), 1);
     if (phone) assert.ok(await p.evaluate(`const m = document.querySelector('#view').getBoundingClientRect(), r = document.querySelector('#rows .un').getBoundingClientRect(); return m.top >= 0 && r.top >= m.bottom && r.top < innerHeight`)); // The picture and the explanation are both on the screen
     await p.tap('#rows [data-k=pin][data-i="3"]'); await p.is(`!document.querySelector('#rows .un')`); // The same row closes it

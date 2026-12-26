@@ -75,7 +75,7 @@ export function search(q, index = INDEX) {
 
 const ORDER = new Intl.Collator('en', { numeric: true }).compare; // Much faster than localeCompare, which makes a new one for every pair
 export const byName = (a, b) => ORDER(a.name, b.name);
-// What a thing is called: “LED” for “Red LED, 5 mm”, and “resistor” for “Box of resistors, 600 pieces”
+// What a thing is called: “LED” for “Red LED, 5 mm”, and “resistor” for “Box of resistors, 300 pieces”
 const nounOf = p => p.name.split(',')[0].trim().split(/\s+/).at(-1).toLowerCase().replace(/s$/, '');
 export function similarTo(p, all) { // The same kind of thing first. A small group shows the rest too. A large one mixes too many things: a meter and a brush are both tools
   const group = all.filter(x => x.type == p.type && x.id != p.id).sort(byName), is = x => nounOf(x) == nounOf(p);

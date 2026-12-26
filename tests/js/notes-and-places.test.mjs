@@ -31,7 +31,7 @@ test('links', () => {
   assert.equal(md('See [the *shop*](https://a.example/x_y_z).'), `<p>See ${link('https://a.example/x_y_z', 'the *shop*')}.</p>`);
   assert.equal(md('**[Shop](https://a.example)**'), `<p><b>${link('https://a.example', 'Shop')}</b></p>`);
   assert.equal(md('Go to https://a.example/b_c_d?e=1&f=2.'), `<p>Go to ${link('https://a.example/b_c_d?e=1&amp;f=2', 'https://a.example/b_c_d?e=1&amp;f=2')}.</p>`);
-  assert.equal(md('[W](https://en.wikipedia.org/wiki/Fuse_(electrical))'), `<p>${link('https://en.wikipedia.org/wiki/Fuse_(electrical)', 'W')}</p>`);
+  assert.equal(md('[W](https://a.example/wiki/Fuse_(electrical))'), `<p>${link('https://a.example/wiki/Fuse_(electrical)', 'W')}</p>`);
   assert.equal(md('**https://a.example**'), `<p><b>${link('https://a.example', 'https://a.example')}</b></p>`);
 });
 

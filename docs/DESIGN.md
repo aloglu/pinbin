@@ -141,7 +141,7 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - **What was compared,** before and after: the texts of all projects, the pictures of the parts from 4 sides, the projects in 3D and flat, and the pictures in the lists.
    - **New code and new records went live together,** because the new code shows a part without a model until its record has one. The old image cannot read these records, so go back only with a copy of the data.
    - **What a stranger still gets:** the two example projects in `pinbin/examples/`, and the simple shapes above. Old versions on GitHub keep the parts for good.
-5. **A test starts an empty Pinbin** and fails if one of the owner’s parts is in it. Not started. It is step 4 of [the plan](#one-plan).
+5. **A test starts an empty Pinbin** and fails if one of the owner’s parts is in it. Done. It is step 4 of [the plan](#one-plan).
 
 <a id="one-plan"></a>
 **One plan, 26 December 2026.** Two lists of open work became one. The owner approved this order and said to start. Each push and each change to the live Pinbin still needs their yes.
@@ -158,7 +158,12 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - The 5 V pin counts what the parts take from it, like the 3.3 V pin.
    - A resistor behind a signal pin counts its heat too.
    - `io` on a breadboard is the exact limit. Before, 0.3 V more was allowed, and no record said so.
-4. **A test starts an empty Pinbin.** It also searches the test files.
+4. **Tests keep Pinbin empty and the public project clean.** Done, not pushed yet. There are three:
+   - **An empty start** (`test_public.py`, `records.test.mjs`, `tests/browser/empty.mjs`): a new Pinbin has no part, project, organizer or photo, and the tables in the code are empty. Each page says so in words.
+   - **What the public files may hold** (`test_public.py`). No address of a shop or a maker, except for the parts of the two examples. Each other part in `tests/parts.json` must name the invented maker. No new photo, backup or other data file, and no mail address. A new exception is a decision that somebody writes into this test.
+   - **The private check** (`tests/private.py`) compares every public file with a copy of a real workshop: names, notes, sentences and the numbers of the models. The copy stays in a private folder on the owner’s computer. GitHub cannot run this one, because the list of names would then be public. So run all tests on that computer before a push, with a new copy.
+   - **What the private check found on its first run:** step 1 was not complete. The invented project `meter` still had about 110 sentences from a private project, one test had the name of that project, and some parts for the tests had sentences and names from real records. All of them are new now.
+   - **Weak point:** it finds copies, not a similar idea in other words. A list of allowed words, `fine.txt`, stands in the private folder. Read each new line before you add it.
 5. **An agent sees its model before it sends it,** and hears about open ends, reversed faces and labels on nothing. A warning, never a refusal.
 6. **Labels around round things,** and the size limit in the guide “model”.
 7. **Small corrections and a list:** change one piece of a model, and find the parts that have no model or a model that waits. Also: on a phone, the name of a hole can cover the name of a leg in a step for solder.

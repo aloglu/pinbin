@@ -58,7 +58,7 @@ test('the variants differ in one wire', () => {
   for (const x of METER.variants) as(x.id, () => { const ids = METER.wires().map(w => w.id); assert.ok(x.on.length == 1 && x.on.every(i => ids.includes(i)), x.id); });
 });
 test('a capacitor stands next to the part that names it, and its wires go straight there', () => {
-  const D = (a, c) => Math.hypot(AT[a][0] - AT[c][0], AT[a][1] - AT[c][1]), caps = ['caphalf.1', 'capsensor.1', 'capscreen.1'], near = (c, l) => Math.min(...l.map(k => D(c, k))), x = k => 15 - AT[k][0], w = /next to the resistors, on the (left|right)$/.exec(METER.legSay('caphalf.1', 1))[1];
+  const D = (a, c) => Math.hypot(AT[a][0] - AT[c][0], AT[a][1] - AT[c][1]), caps = ['caphalf.1', 'capsensor.1', 'capscreen.1'], near = (c, l) => Math.min(...l.map(k => D(c, k))), x = k => 15 - AT[k][0], w = /beside the resistor pair, on the (left|right)$/.exec(METER.legSay('caphalf.1', 1))[1];
   for (const k of ['caphalf.1', 'caphalf.2']) for (const o of ['capscreen.1', 'capscreen.2']) assert.ok(w == 'left' ? x(k) < x(o) : x(k) > x(o)); assert.ok(near('caphalf.1', ['r1.1', 'r1.2', 'r2.1', 'r2.2']) < 3);
   for (const [me, l] of [['capsensor.1', ['sensor.VIN', 'sensor.GND']], ['capscreen.1', ['screen.VCC', 'screen.GND']]]) for (const c of caps) if (c != me) assert.ok(near(me, l) < near(c, l), `${me} and ${c}`);
   for (const v of V) { const W = wires(v).map(w => [w.a, w.b].sort().join()); for (const p of [['screen.VCC', 'capscreen.1'], ['capscreen.2', 'screen.GND'], ['capsensor.1', 'sensor.VIN'], ['capsensor.2', 'sensor.GND']]) assert.ok(W.includes(p.sort().join()), p.join()); }
@@ -69,10 +69,10 @@ test('the name of a leg is right from both sides', () => { // Left and right swa
   assert.deepEqual(['switch.1', 'switch.2', 'switch.3', 'batsock.plus', 'main.P2', 'knob.GND2'].map(k => METER.legSay(k, 1)), ['the top leg of the switch', 'the middle leg of the switch', 'the bottom leg of the switch', 'plus of the battery socket', 'P2 of the main board', 'the second GND of the knob']);
 });
 // The steps for the small parts say which way the second leg goes
-const second = pr => { let n = 0; for (const s of flat(pr).filter(s => /^Solder the parts/.test(s.g))) { const m = /It goes (\d) holes? (?:to the )?(up|down|left|right)|The other goes (\d) holes? (?:to the )?(up|down|left|right)|Minus goes into the hole (below|above|to the left|to the right)/.exec(s.b); if (!m || s.on.length > 1) continue; n++;
+const second = pr => { let n = 0; for (const s of flat(pr).filter(s => /^Solder the parts/.test(s.g))) { const m = /(?:It|Minus) goes (\d) holes? (?:to the )?(up|down|left|right)|The other goes (\d) holes? (?:to the )?(up|down|left|right)|Next comes minus, in the hole (below|above|to the left|to the right)/.exec(s.b); if (!m || s.on.length > 1) continue; n++;
   const d = +(m[1] || m[3] || 1), w = m[2] || m[4] || { below: 'down', above: 'up', 'to the left': 'left', 'to the right': 'right' }[m[5]], [p, q] = pr.cast[s.on[0]].f.legs.map(l => pr.AT[`${s.on[0]}.${l[0]}`]); assert.deepEqual([q[0] - p[0], q[1] - p[1]], { up: [0, -d], down: [0, d], left: [-d, 0], right: [d, 0] }[w], s.t); } return n; };
 test('the steps for the small parts say the right way for the second leg, also after a turn', () => {
-  assert.equal(second(METER), 6); const S = flat(METER); assert.doesNotMatch(S.find(s => s.t == 'Sensor').b, /next to the sensor/, 'a part is not placed by its own place'); for (const s of S.filter(s => /^Solder the parts/.test(s.g))) assert.doesNotMatch(s.b, /capacitor next to/, s.t);
+  assert.equal(second(METER), 6); const S = flat(METER); assert.doesNotMatch(S.find(s => s.t == 'Sensor').b, /beside the sensor/, 'a part is not placed by its own place'); for (const s of S.filter(s => /^Solder the parts/.test(s.g))) assert.doesNotMatch(s.b, /capacitor (next to|beside)/, s.t);
   for (const turn of [0, 1, 2, 3]) assert.equal(second(made((d, p) => { for (const id of ['caphalf', 'big', 'batsock', 'mainsock']) p.place[id].turn = turn; })), 6, turn);
 });
 test('the words for a hole lead to that hole', () => { // Follow the count from a corner or part, as a person does
@@ -82,10 +82,10 @@ test('the words for a hole lead to that hole', () => { // Follow the count from 
   assert.equal(spot('screen.CLK', 0, ['rowscreen']), 'the middle hole of the screen socket');
   for (const w of METER.wires()) for (const t of [w.A, w.B]) assert.doesNotMatch(t, /corner/, 'the back has better places to count from');
 });
-test('the program goes in before the USB test, and the knob gets a test before the battery', () => { for (const v of V) as(v, () => { const T = flat(METER).map(s => s.t), at = t => { const i = T.indexOf(t); assert.ok(i >= 0, t); return i; }, order = ['Put the program on the main board', 'Solder the plug to the main board', 'Connect the USB cable', 'Try the knob', 'Unplug USB and take the screen out', 'Plug in the battery'].map(at); assert.deepEqual(order, [...order].sort((a, c) => a - c)); }); });
+test('the program goes in before the USB test, and the knob gets a test before the battery', () => { for (const v of V) as(v, () => { const T = flat(METER).map(s => s.t), at = t => { const i = T.indexOf(t); assert.ok(i >= 0, t); return i; }, order = ['Put the program on the main board', 'Solder the plug to the main board', 'Plug in the USB cable', 'Try the knob', 'Unplug USB, then the screen', 'Battery in'].map(at); assert.deepEqual(order, [...order].sort((a, c) => a - c)); }); });
 test('a variant has its own steps, checks, words and wires', () => {
-  as('b', () => { const S = flat(METER), i = S.findIndex(s => /RST_PIN to -1/.test(s.b)); assert.ok(i > 0 && i < S.findIndex(s => /^Connect the USB/.test(s.t))); assert.ok(S.some(s => s.t == 'Restart pin of the screen')); assert.ok(METER.checks().some(c => c[1] == 'The program must change first')); assert.match(METER.saved, /This is B\./); assert.equal(METER.wires().find(w => w.b == 'screen.RST').t, 'Hold the screen’s restart pin'); });
-  const S = flat(METER); assert.ok(!S.some(s => /-1\b/.test(s.b) || s.t == 'Restart pin of the screen')); assert.ok(!METER.checks().some(c => c[1] == 'The program must change first')); assert.match(METER.saved, /This is A\./); assert.equal(METER.wires().find(w => w.b == 'screen.RST').t, 'Screen restart');
+  as('b', () => { const S = flat(METER), i = S.findIndex(s => /RST_PIN to -1/.test(s.b)); assert.ok(i > 0 && i < S.findIndex(s => /^Plug in the USB/.test(s.t))); assert.ok(S.some(s => s.t == 'RST at the screen')); assert.ok(METER.checks().some(c => c[1] == 'This variant needs a change in the program')); assert.match(METER.saved, /This is B\./); assert.equal(METER.wires().find(w => w.b == 'screen.RST').t, 'Keep RST at 3.3 V'); });
+  const S = flat(METER); assert.ok(!S.some(s => /-1\b/.test(s.b) || s.t == 'RST at the screen')); assert.ok(!METER.checks().some(c => c[1] == 'This variant needs a change in the program')); assert.match(METER.saved, /This is A\./); assert.equal(METER.wires().find(w => w.b == 'screen.RST').t, 'Screen restart');
   for (const v of V) as(v, () => { assert.deepEqual(stops(METER), [], v); assert.ok(METER.checks().some(c => c[1] == 'Plus and minus do not touch')); });
 });
 test('a mistake in the wires gives Stop, and no comfort next to it', () => {
@@ -106,7 +106,7 @@ test('a layout with a mistake is found, for every variant', () => {
 test('words with places in them follow the layout', () => {
   const b = pr => flat(pr).find(s => s.t == 'Big capacitor').b, was = b(METER), now = b(made((d, p) => { p.place.big.y = 7; }))
   assert.notEqual(was, now); for (const t of [was, now]) assert.doesNotMatch(t, /[{}]|undefined/);
-  assert.match(flat(METER).find(s => s.t == 'Battery measurement').b, /Pin P2 measures/);
+  assert.match(flat(METER).find(s => s.t == 'Battery measurement').b, /shared voltage with P2/);
   for (const [t, re] of [['{at nobody.1}', /nothing is called nobody\.1/], ['{pin NOTHING}', /no pin is connected to NOTHING/], ['{jump a b}', /nothing is called jump a b/]]) assert.throws(() => made(d => { d.about = t; }).saved, re);
   assert.match(made(d => { d.about = '{end main.P2} {next batsock.plus batsock.minus} {way r1.1 r1.2}'; }).saved, /^P2 of the main board \(the \w+ hole from the (left|right) in the upper row\) the hole below it 4 holes to the right$/);
 });

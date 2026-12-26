@@ -389,7 +389,7 @@ def paths(s):
 
 
 @pytest.mark.parametrize("name, path", [
-    ("Arduino Uno, copy", "arduino-uno-copy"), ("Text screen, 16 × 2", "text-screen-16x2"), ("Resistor, 4.7 kΩ", "resistor-4.7-kohm"),
+    ("Motor board, small", "motor-board-small"), ("Text screen, 16 × 2", "text-screen-16x2"), ("Resistor, 4.7 kΩ", "resistor-4.7-kohm"),
     ("Capacitor, 47 µF", "capacitor-47-uf"), ("Capacitor, 47 μF", "capacitor-47-uf"), ("Resistor, 220 \u2126", "resistor-220-ohm"), ("Işık sensörü", "isik-sensoru"),
     ("Pro’sKit A+B", "proskit-a-plus-b"), ("A/B: ../x?#%", "a-b-x-percent"), ("…", ""), ("x" * 100, "x" * 80)])
 def test_a_name_makes_a_readable_address(name, path):

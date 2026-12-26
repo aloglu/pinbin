@@ -11,22 +11,22 @@ from pinbin.store import Store
 
 METER = from_files(Path(__file__).parent / "projects" / "meter")  # An invented project on a board for solder. Nobody builds it
 DATA = json.loads((Path(__file__).parent / "parts.json").read_text("utf-8"))  # Plain blocks, legs and limits for the parts below. They are invented, or they belong to the two examples of Pinbin. Pinbin itself knows no part
-LED = "A small light. Electricity can go through it one way only: in at the long leg, out at the short leg."
+LED = "A light with two legs. The long leg is plus and the short leg is minus. The other way around, it stays dark."
 PARTS = [
-    ("uno", 1, {"name": "Arduino Uno", "type": "Boards", "model": "R3", "what": "A small computer on a board. It runs one program: yours.",
-                "care": "A pin can give 20 mA. That is enough for one small light, but not for a motor.", "photo": "sample.png",
-                "facts": [{"name": "Power in", "value": "USB, 5 V", "say": "The square USB socket gives it power and programs.", "src": 0}, {"name": "Each pin gives", "value": "20 mA"}],
+    ("uno", 1, {"name": "Arduino Uno", "type": "Boards", "model": "R3", "what": "The computer of a project. It does what your program says, again and again.",
+                "care": "One pin is strong enough for one light, up to 20 mA. A motor needs more.", "photo": "sample.png",
+                "facts": [{"name": "Power in", "value": "USB, 5 V", "say": "One cable for both: power, and new programs.", "src": 0}, {"name": "Each pin gives", "value": "20 mA"}],
                 "check": [{"title": "The small light is weak", "say": "This is a warning for the tests. Look at it closely."}],
                 "src": [{"name": "Arduino Uno pins", "url": "https://docs.arduino.cc/", "say": "The maker’s own document"}]}),
-    ("lcd", 1, {"name": "Text screen, 16 × 2", "type": "Screens", "what": "It shows two lines of 16 letters.", "care": "It needs 5 V.", "place": "Blue box"}),
-    ("ledr", 5, {"name": "Red LED, 5 mm", "type": "Lights and sound", "what": LED, "care": "Always use a [[resistor]] with it.", "place": "Drawer 2"}),
+    ("lcd", 1, {"name": "Text screen, 16 × 2", "type": "Screens", "what": "It has room for 32 letters, in two lines.", "care": "It needs 5 V.", "place": "Blue box"}),
+    ("ledr", 5, {"name": "Red LED, 5 mm", "type": "Lights and sound", "what": LED, "care": "It needs a [[resistor]], or it burns.", "place": "Drawer 2"}),
     ("ledy", 0, {"name": "Yellow LED, 5 mm", "type": "Lights and sound", "what": LED, "count": "Some", "place": "Drawer 2"}),
-    ("sensor-a", 0, {"name": "Air sensor", "type": "Sensors", "what": "It measures the temperature.", "care": "Read the small letters on your board first.", "unsure": True}),
-    ("c104", 3, {"name": "Small capacitor, 100 nF", "type": "Small parts", "what": "It holds a little electricity, like a very small water tank."}),
+    ("sensor-a", 0, {"name": "Air sensor", "type": "Sensors", "what": "It measures the temperature.", "care": "Compare the names of its pins with the plan.", "unsure": True}),
+    ("c104", 3, {"name": "Small capacitor, 100 nF", "type": "Small parts", "what": "It stores a little electricity and gives it back very quickly."}),
     ("charger", 1, {"name": "Battery charger", "type": "Power", "what": "This board charges one battery.", "photo": "sample.png",
                     "pins": [{"name": "B+", "role": "Battery plus"}, {"name": "B-", "role": "Battery minus", "say": "Connect this one first."}]}),
-    ("finder", 1, {"name": "Distance finder", "type": "Sensors", "what": "It measures how far away something is."}),
-    ("long-pins", 2, {"name": "Row of 40 long pins", "type": "Wires and sockets", "what": "You can break off as many pins as you need."}),
+    ("finder", 1, {"name": "Distance finder", "type": "Sensors", "what": "It sees how near your hand is."}),
+    ("long-pins", 2, {"name": "Row of 40 long pins", "type": "Wires and sockets", "what": "Break it by hand at the length that you want."}),
     ("box", 1, {"name": "Clear box", "type": "Tools", "what": "It keeps small parts apart."}),
     *[(f"screw-{n}", n, {"name": f"Screw, {n} mm", "type": "Screws and covers", "what": "It holds two things together."}) for n in range(1, 41)],
 ]

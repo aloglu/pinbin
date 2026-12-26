@@ -19,7 +19,7 @@ export const newCode = url => execFileSync(PY, ['-m', 'pinbin.code'], { cwd: ROO
 export async function server(t, ...what) { // 'keys': only a passkey opens it. A browser takes passkeys at localhost, but not at a number
   const keys = what[0] == 'keys' && !!what.shift(), dir = mkdtempSync(path.join(tmpdir(), 'pinbin-page-')), port = await free(), url = `http://${keys ? 'localhost' : '127.0.0.1'}:${port}`;
   FOLDER.set(url, dir);
-  execFileSync(PY, ['-m', 'tests.sample', dir, ...what], { cwd: ROOT });
+  if (what[0] != 'empty') execFileSync(PY, ['-m', 'tests.sample', dir, ...what], { cwd: ROOT }); // 'empty': as a stranger gets it
   const c = spawn(PY, [...COVER, '-m', 'uvicorn', 'pinbin.server:create_app', '--factory', '--host', '127.0.0.1', '--port', port], { cwd: ROOT, env: { ...process.env, PINBIN_DATA: dir, ...keys ? { PINBIN_URL: url } : { PINBIN_OPEN: '1' } }, stdio: ['ignore', 'ignore', 'pipe'] }), unguard = guard(c, dir);
   t.after(async () => { unguard(); const gone = new Promise(r => c.once('exit', r)); c.kill('SIGTERM'); await gone; rmSync(dir, { recursive: true, force: true }); });
   let log = ''; c.stderr.on('data', d => log += d);

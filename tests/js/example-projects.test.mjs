@@ -65,7 +65,7 @@ test('steps: safe order, unique names, nothing forgotten', () => each((pr, v) =>
   for (const w of W) assert.equal(S.filter(s => s.on.includes(w.id) && s.wire).length, 1, v + w.id); const base = !pr.solder ? s => S.indexOf(s) < first(s => /^Plug in/.test(s.t)) : () => true;
   const G = S.filter(base), at = (f, l) => l ? G.findLastIndex(f) : G.findIndex(f); assert.ok(at(id('g'), 1) < at(id('s')) && at(id('s'), 1) < at(id('p')), v); assert.match(S[0].t, /^(Unplug|Keep the battery and USB away)/);
   const usb = first(s => /^(Plug in the USB|Connect the USB)/.test(s.t)); assert.ok(usb > at(id('p'), 1)); assert.ok(S.slice(at(id('p'), 1), usb).some(s => s.res?.some(x => x[0] == 'Keeps beeping' && x[1] == 'stop')), 'a beep test comes before power');
-  if (pr == METER) { const bat = first(s => s.t == 'Plug in the battery'); assert.ok(last(s => s.wire) < bat && usb < bat && first(s => s.t == 'Measure the battery plug') < bat && first(s => s.t == 'Tape under the battery') < bat); assert.match(S[bat].b, /switch is OFF.*USB is out/); assert.ok(S.slice(usb, bat).some(s => /^Unplug USB/.test(s.t))); }
+  if (pr == METER) { const bat = first(s => s.t == 'Battery in'); assert.ok(last(s => s.wire) < bat && usb < bat && first(s => s.t == 'Check the battery plug') < bat && first(s => s.t == 'A bed of tape') < bat); assert.match(S[bat].b, /^Look first: USB out, switch at OFF\./); assert.ok(S.slice(usb, bat).some(s => /^Unplug USB/.test(s.t))); }
   else if (pr.data.stages.length > 1) { const off = S.findIndex((s, i) => i > usb && /^Unplug/.test(s.t)); assert.ok(off < S.findLastIndex(id('g')) && S.slice(off).findIndex(id('g')) < S.slice(off).findIndex(id('s')) && S.slice(off).findIndex(id('s')) < S.slice(off).findIndex(id('p'))); assert.ok(S.slice(off).findIndex(id('p')) < S.slice(off).findIndex(s => /^Beep test/.test(s.t)) && S.slice(off).findIndex(s => /^Beep test/.test(s.t)) < S.slice(off).findIndex(s => /^(Plug in|Connect the USB)/.test(s.t))); }
 }));
 test('help of a main board can show the USB cable too', () => {
@@ -129,7 +129,7 @@ test('a red ground wire or a black power wire is a warning, never a Stop', () =>
     own(k, Object.fromEntries([...g, ...p].map(w => [w.id, 'Yellow'])), () => assert.equal(pr.checks().length, n)); }
 });
 test('texts name a wire by its job and its ends, not by a color that the person can change', () => {
-  const C = /\b(black|red|blue|green|yellow|white|orange|brown|purple|gray|colored|color) (wires?|cables?)\b/i, real = /^own-board-a\S* BAT|Solder the plug to the main board|Measure the battery plug/, hue = /both do nothing/; // The battery really has a red and a black wire
+  const C = /\b(black|red|blue|green|yellow|white|orange|brown|purple|gray|colored|color) (wires?|cables?)\b/i, real = /^own-board-a\S* BAT|Solder the plug to the main board|Check the battery plug/, hue = /both do nothing/; // The battery really has a red and a black wire
   for (const [id, t] of texts()) if (!real.test(id) && !hue.test(id + t)) assert.ok(!C.test(t) || /The knob and the button both/.test(id) || /pull the \w+ wire out of A0/.test(t), `${id}: ${t}`);
 });
 
