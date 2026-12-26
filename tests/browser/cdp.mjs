@@ -144,7 +144,10 @@ export async function launchBrowser(more = []) {
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const id = nextId++;
-      pending.set(id, { resolve, reject });
+      // A browser that never answers must not stop all tests without a word
+      const late = setTimeout(() => { if (pending.delete(id) && ws.readyState == 1) reject(new Error(`The browser gave no answer to ${method} in 3 minutes`)); }, 180000);
+      late.unref();
+      pending.set(id, { resolve: (r) => { clearTimeout(late); resolve(r); }, reject: (e) => { clearTimeout(late); reject(e); } });
       ws.send(JSON.stringify({ id, method, params }));
     });
 

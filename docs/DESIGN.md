@@ -107,6 +107,12 @@ Left for later: price comparison, calculators, a full glossary, models for more 
 - **`pinbin/node/solder-planner.js` is not connected.** Only tests use it. Connect it when the agent may plan a new board for solder, or remove it.
 - **A new layout takes 8 to 20 seconds.** Two searches at the same time would halve that, but they take two processors.
 
+**Second audit, 26 December 2026.** It covers the sign-in, the links, agents, saving, undo, the backup, the checks for solder, and the pages with a copy of the live records.
+
+- **A correction of a model could get lost.** An agent read a part, and the part then got a new place or name. Pinbin said “Saved”, but it saved the old model. Now [pieces.py](../pinbin/pieces.py) compares the model that the agent read with the one from now. If they are the same, the correction is saved. If not, Pinbin refuses it and says why. The test had the wrong rule too.
+- **The record of the wire could break a project for solder.** The project names its wire outside its list of parts, so nothing looked at the project again. The check in `_touched` in [work.py](../pinbin/work.py) now includes the wire.
+- **Open, for the owner:** each saved change sends the whole workshop back, about 1.8 MB, and models are most of it. It grows with every model. The idea is to send a model only when a page needs it. This is a large change, so it waits for a yes.
+
 **Models, 23 December 2026.** Common parts have a standard shape, so they need no photos: pin and socket rows, breadboards, capacitors, diodes, transistors, screws, posts, button caps, magnets, a battery, a small button, a chip, socket-to-socket wires and the distance sensor.
 
 - **A family, not one model for each part.** `engine/parts/families.js` holds the flat drawing of each family, and `engine/models/families.js` its 3D model. A record picks one with its sizes, such as `{"ready": "pins", "n": 40, "long": 9.5}`. Never add a part there.

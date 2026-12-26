@@ -274,6 +274,11 @@ class Store:
             out.append({"id": s["part"], "kind": "part", "do": "count", "was": before, "now": before + s["delta"]})
         return out
 
+    def earlier(self, record, rev):
+        """What a record was in one of its versions."""
+        with self._lock:
+            return json.loads(self._version(record, rev)["data"])
+
     def _version(self, record, rev):
         return self._db.execute("SELECT * FROM versions WHERE record = ? AND rev = ?", (record, rev)).fetchone()
 

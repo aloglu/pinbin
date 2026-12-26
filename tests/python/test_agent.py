@@ -835,6 +835,32 @@ def test_an_agent_changes_only_some_pieces_of_a_model(web):
     assert not change(web, {"do": "undo", "change": n})[1] and len(model()["items"]) == 3
 
 
+def test_the_record_of_the_wire_cannot_break_a_project(web):
+    """The project names its wire in a field of its own, not in its list of parts."""
+    before = now(web, "part", "wire-a")
+    text, bad = change(web, {"do": "edit", "id": "wire-a", "rev": before["rev"], "set": {"type": "Tools"}})
+    assert bad and "Test meter: wire must be the id of a part record of the kind Wires and sockets" in text and now(web, "part", "wire-a") == before
+    text, bad = change(web, {"do": "edit", "id": "wire-a", "rev": before["rev"], "set": {"what": "Another thin wire."}})
+    assert not bad and "meter" in text
+
+
+def test_a_correction_with_an_older_version_is_never_lost(web):
+    """Pinbin once said Saved here, and the correction was gone."""
+    def send(rev, color, **more):
+        return change(web, {"do": "model", "id": "good", "rev": rev, "pieces": [{"at": "items 0", "set": {"color": color}}]}, **more)
+    assert not change(web, block("Good"))[1]
+    assert not change(web, {"do": "edit", "id": "good", "rev": 1, "set": {"note": "New words"}})[1] and now(web, "part", "good")["rev"] == 2
+    assert not send(1, "#111111", **{"try": True})[1] and not send(1, "#111111")[1]
+    good = now(web, "part", "good")
+    assert good["newshape"]["items"][0]["color"] == "#111111" and good["note"] == "New words"
+    text, bad = send(2, "#222222")  # Another model came after version 2
+    assert bad and "The 3D model of Good changed" in text.replace("good", "Good") and now(web, "part", "good") == good
+    # The person keeps the model. It is still the one that the agent read
+    assert not change(web, {"do": "keep", "id": "good", "rev": good["rev"]})[1] and not send(good["rev"], "#333333")[1]
+    kept = now(web, "part", "good")
+    assert kept["newshape"]["items"][0]["color"] == "#333333" and kept["shape"] == good["newshape"]
+
+
 def test_a_piece_that_is_not_right_changes_nothing(web):
     group = {"is": "group", "items": [{"is": "box", "size": [10, 10, 5]}]}
     data = {**block("Good")["data"]["newshape"], "stand": {"items": [{"is": "self", "at": [0, 0, 0]}]}}

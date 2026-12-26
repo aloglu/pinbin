@@ -39,7 +39,7 @@ class Work:
         return {**self.store.apply(ref, actor, message, actions), "projects": {}}
 
     def _whole(self, actor, message, actions):
-        do = with_pieces(actions, self.store.all()["part"])
+        do = with_pieces(actions, self.store.all()["part"], self.store.earlier)
         return (do, *self._look(actor, message, do)[1:])
 
     def _settled(self, look, save):
@@ -56,7 +56,7 @@ class Work:
         """The same, but nothing is saved. Returns the workshop as it would be, what the actions do, and the projects."""
         _not_a_draft(actions)
         with self._one:
-            after, _, told = self._look(actor, message, with_pieces(actions, self.store.all()["part"]))
+            after, _, told = self._look(actor, message, with_pieces(actions, self.store.all()["part"], self.store.earlier))
             return after, after.pop("did"), told
 
     def draft(self, ref, actor, message, actions):
@@ -178,7 +178,7 @@ class Work:
         parts = {i for i, e in did.items() if e["kind"] == "part" and set(e.get("set", {"fit": 1})) - set(NOT_FOR_PLANS)}
         parts |= {p["id"] for p in after["part"] if (p.get("fit") or {}).get("like") in parts}  # It stands like a part that changed
         plans = {i for i, e in did.items() if set(e.get("set", {"plan": 1})) != {"archived"}}  # The archive changes nothing on the desk
-        return [p["id"] for p in after["project"] if p["id"] in plans or any(o["part"] in parts for o in p["with"].values()) or p["board"] in parts]
+        return [p["id"] for p in after["project"] if p["id"] in plans or parts & {p["board"], p.get("wire"), *(o["part"] for o in p["with"].values())}]
 
     @staticmethod
     def _keep_the_desk(after, project, new):

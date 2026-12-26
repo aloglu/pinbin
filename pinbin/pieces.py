@@ -4,32 +4,41 @@ import copy
 import re
 
 from .kinds import Invalid
-from .store import Missing
+from .store import Conflict, Missing
 
 STEP = re.compile(r"(items|marks|pins) (\d{1,4})(?: \([^)]*\))?|(stand)")  # As in the messages of Pinbin: items 3: items 0 (round, black)
 LISTS = ("items", "marks", "pins")
 HOW = 'Write each piece as {"at": "items 5", "set": {the fields that change}}, or with "put": the new thing, or with "remove": true, or as {"at": "items", "add": [new things]}'
 
 
-def with_pieces(actions, parts):
-    """The same actions, and each action “model” becomes an edit with the whole new model."""
+def with_pieces(actions, parts, earlier):
+    """The same actions, and each action “model” becomes an edit with the whole new model. earlier(id, rev) is the record as the agent read it."""
     if not isinstance(actions, list):
         return actions
     have = {p["id"]: p for p in parts}
-    return [_edit(a, have, n) if isinstance(a, dict) and a.get("do") == "model" else a for n, a in enumerate(actions, 1)]
+    return [_edit(a, have, earlier, n) if isinstance(a, dict) and a.get("do") == "model" else a for n, a in enumerate(actions, 1)]
 
 
-def _edit(a, have, n):
+def _edit(a, have, earlier, n):
     if set(a) != {"do", "id", "rev", "pieces"}:
         raise Invalid(f"action {n}: model needs these fields: id, rev, pieces")
     part = have.get(a["id"]) if isinstance(a["id"], str) else None
     if not part:
         raise Missing(f"action {n}: {a['id']} is not a part")
-    now = part.get("newshape") or part.get("shape") or {}
+    now = _model(part)
     if "items" not in now:
         raise Invalid(f"action {n}: {a['id']} has no 3D model with pieces. Send the whole model as newshape")
-    old = a["rev"] != part["rev"]  # The numbers can mean other things now. The store refuses this change and says why
-    return {"do": "edit", "id": a["id"], "rev": a["rev"], "set": {"newshape": now if old else _changed(now, a["pieces"], f"action {n}: ")}}
+    rev = a["rev"]
+    if type(rev) is not int or not 1 <= rev <= part["rev"]:
+        raise Invalid(f"action {n}: rev must be the version that you read, from 1 to {part['rev']}")
+    if rev < part["rev"] and _model(earlier(a["id"], rev)) != now:  # The numbers can mean other things now. A new place or a new name changes no number
+        raise Conflict(f"action {n}: The 3D model of {a['id']} changed since you read it. Read it again with shapes: true, and use the new numbers")
+    return {"do": "edit", "id": a["id"], "rev": part["rev"], "set": {"newshape": _changed(now, a["pieces"], f"action {n}: ")}}
+
+
+def _model(part):
+    """The one that waits, or else the one that the person kept."""
+    return part.get("newshape") or part.get("shape") or {}
 
 
 def _changed(model, pieces, say):
