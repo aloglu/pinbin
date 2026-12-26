@@ -46,7 +46,7 @@ function pieces({ T }, g, n) {
 export const alone = (items, say = 'items', wrap = i => i) => items.flatMap((i, n) => i.is == 'group' ? alone(i.items, `${say} ${n}: items`, x => wrap({ ...i, items: [x] })) : [{ i, item: wrap(i), say: `${say} ${n} (${i.is}${i.as ? ', ' + i.as : ''})` }]);
 
 // ---- One picture: each point gets the nearest surface
-const FULL = 65535, SHINE = Float32Array.from({ length: 4096 }, (_, k) => { const v = k / 4095; return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055); }), shine = v => SHINE[v >> 4], light = v => Math.min(1, v) * FULL; // From light to the number in the picture
+const FULL = 65535, WHITE = 55000, SHINE = Float32Array.from({ length: 4096 }, (_, k) => { const v = k / 4095; return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055); }), shine = v => SHINE[v >> 4], light = v => Math.min(1, v) * FULL; // From light to the number in the picture
 function smaller(map, ratio) { // The print in about the size of the picture, or thin lines break. Each point is the middle of k × k points
   const k = Math.max(1, Math.floor(ratio)), { w: W, h: H, d: all } = map; if (k == 1) return map; if (map.last?.k == k) return map.last;
   const w = Math.max(1, Math.floor(W / k)), h = Math.max(1, Math.floor(H / k));
@@ -89,7 +89,7 @@ function paint(t, meshes, [r, u, f], W, H, scale, mid) {
           const tu = wa * m.uv[a * 2] + wb * m.uv[b * 2] + wc * m.uv[c * 2], tv = 1 - (wa * m.uv[a * 2 + 1] + wb * m.uv[b * 2 + 1] + wc * m.uv[c * 2 + 1]), q = (Math.min(tex.h - 1, Math.max(0, Math.floor(tv * tex.h))) * tex.w + Math.min(tex.w - 1, Math.max(0, Math.floor(tu * tex.w)))) * 4;
           see = tex.d[q + 3] / 255; if (!see) continue; cr = (tex.d[q] / 255) ** 2.2; cg = (tex.d[q + 1] / 255) ** 2.2; cb = (tex.d[q + 2] / 255) ** 2.2;
         }
-        const e = o * 3; cr = light(cr * l); cg = light(cg * l); cb = light(cb * l); if (late) { rgb[e] += (cr - rgb[e]) * see; rgb[e + 1] += (cg - rgb[e + 1]) * see; rgb[e + 2] += (cb - rgb[e + 2]) * see; if (near[o] < -1e8) { near[o] = z; who[o] = -2; } } else { rgb[e] = cr; rgb[e + 1] = cg; rgb[e + 2] = cb; near[o] = z; who[o] = m.n; }
+        const e = o * 3; cr = light(cr * l); cg = light(cg * l); cb = light(cb * l); if (late) { if (near[o] < -1e8) rgb[e] = rgb[e + 1] = rgb[e + 2] = WHITE; rgb[e] += (cr - rgb[e]) * see; rgb[e + 1] += (cg - rgb[e + 1]) * see; rgb[e + 2] += (cb - rgb[e + 2]) * see; if (near[o] < -1e8) { near[o] = z; who[o] = -2; } } else { rgb[e] = cr; rgb[e + 1] = cg; rgb[e + 2] = cb; near[o] = z; who[o] = m.n; }
       } }
     }
   };
@@ -138,7 +138,8 @@ function labels(d, things, views) { // Print that lies on nothing, and words tha
         const [p, n] = i.bent ? bentAt(i, x, y) : [[x, y, 0], [0, 0, 1]], q = world(p), up = world(p.map((v, k) => v + n[k])).map((v, k) => v - q[k]), v = sides.find(v => dot(v.f, up) > (i.bent ? .94 : .999)); if (!v) return null;
         const s = under(v, q), g = s === null ? 9 : dot(q, v.f) - s; return g < -3 && !v.f[1] ? null : g; // Another thing stands far in front of this side: the person can turn the part
       };
-      for (const m of i.marks) { const [l, words] = spotsOf(m), gap = l.map(high).filter(g => g !== null); if (!gap.length) continue; if (gap.filter(g => g > LOOSE).length >= gap.length * much) words ? air.push(words) : more++; else if (words && gap.filter(g => g < (i.bent ? -.15 : -.05)).length >= gap.length * much) hidden.push(words); }
+      const drawn = ([x, y]) => x >= 0 && y >= 0 && x <= i.size[0] && y <= i.size[1] && !(i.holes || []).some(([u, v, r]) => Math.hypot(x - u, y - v) < r); // The print ends at its edge and at its holes
+      for (const m of i.marks) { const [l, words] = spotsOf(m), gap = l.filter(drawn).map(high).filter(g => g !== null); if (!gap.length) continue; if (gap.filter(g => g > LOOSE).length >= gap.length * much) words ? air.push(words) : more++; else if (words && gap.filter(g => g < (i.bent ? -.15 : -.05)).length >= gap.length * much) hidden.push(words); }
     }
     if (air.length || more) out.push(`${say}: ${[air.length && `the words ${quoted(air)}`, more && `${more} other mark${more > 1 ? 's' : ''}`].filter(Boolean).join(' and ')} ${air.length || more > 1 ? 'lie' : 'lies'} on nothing: no surface is within ${LOOSE} mm below them.${curved && air.length ? ' For a label around something round, use bent and along.' : ''}`);
     if (hidden.length) out.push(`${say}: something covers the words ${quoted(hidden)}.`);

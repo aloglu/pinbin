@@ -38,6 +38,8 @@ test('words and marks that lie on nothing, and words that something covers', asy
   await one(/: something covers the words “UNDER”\.$/, [text('UNDER', 10, 5), { is: 'box', size: [12, 6, 2], at: [4, 2, 0], color: '#222222' }]);
   const dots = n => ({ is: 'print', size: [20, 10], at: [0, 0, 3], marks: Array.from({ length: n }, (_, k) => ['dot', 3 + k, 3, .4]) }); await one(/: 1 other mark lies on nothing/, [dots(1)]); await one(/: 2 other marks lie on nothing/, [dots(2)]);
   await one(/the words “A” and 1 other mark lie on nothing/, [{ is: 'print', size: [20, 10], at: [0, 0, 3], marks: [['words', 'A', 3, 3, 1, 1], ['line', [[1, 1], [5, 1]], .3]] }]);
+  const box = { is: 'box', size: [9, 10, 2], at: [11, 0, 0], color: '#222222' }, small = marks => ({ is: 'print', size: [8, 10], at: [0, 0, 0], holes: [[4, 5, 1.5]], marks }); await none([box, small([['text', 'AWAY', 15, 5, 1.5], ['line', [[12, 2], [18, 2]], .3]])]); await one(/covers the words “UNDER”/, [box, { ...text('UNDER', 15, 5), holes: [[4, 5, 1.5]] }]); // Nobody sees a mark beside the print
+  const hole = { ...BOARD, holes: [[4, 5, 1.5]] }, ring = [['dot', 4, 5, 2.2]]; assert.deepEqual((await picture({ ...model([small(ring)]), items: [hole, small(ring)] })).hints, []); assert.match((await picture({ ...model([]), items: [hole, { ...small(ring), holes: undefined }] })).hints[0], /1 other mark lies on nothing/); // A ring around a hole
   await none([{ ...text('BACK', 10, 5), side: 'back' }]); await one(/“BACK” lie on nothing/, [{ ...text('BACK', 10, 5, [0, 0, 2]), side: 'back' }]);
 });
 
@@ -52,6 +54,11 @@ test('a label around something round: on it, in the air, with the wrong directio
 test('the can in the guide: it is right, and its label is where the guide says', async () => {
   const can = JSON.parse([...file('guide/model.md').matchAll(/```\n([^]*?)```/g)][1][1]), at = async turn => { const c = structuredClone(can), p = c.items[1].items[0]; c.items[1].turn = turn; p.marks.push(['area', [[0, 0], [20, 0], [20, 3], [0, 3]], '#c21f1f']); const d = { from: FROM, size: [22, 22], items: [{ ...c, at: [11, 11, 0] }] }; assert.deepEqual(wrongShape('x', d, []), []); const r = await picture(d); assert.deepEqual(r.hints, []); const s = await pixels(r.png[1]); return [0, 1, 2, 3].map(k => count(s, reds, [14 + k * 371, s.h - 340, 14 + k * 371 + 357, s.h])); };
   for (const [turn, side] of [[0, 0], [180, 1], [90, 2], [270, 3]]) { const l = await at(turn); assert.equal(l.indexOf(Math.max(...l)), side, `turn ${turn}: ${l}`); } // The pictures: front, back, left, right
+});
+
+test('glass with nothing behind it is light, and shows nothing of the model before it', async () => {
+  const glass = { ...model([]), stuff: { pane: { color: '#ffffff', see: 0.3 } }, items: [{ is: 'box', size: [20, 10, 4], at: [0, 0, 0], as: 'pane' }] }, red = model([cube(OUT, { at: [8, 3, 0] })]); assert.deepEqual(wrongShape('x', glass, []), []);
+  const first = (await picture(glass)).png; await picture(red); const again = (await picture(glass)).png; assert.deepEqual(again, first); const p = await pixels(first[0]); assert.ok(p.at(378, 200).every(v => v > 200), String(p.at(378, 200)));
 });
 
 test('a pin beside the part, and one in the air', async () => {

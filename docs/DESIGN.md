@@ -178,7 +178,7 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - The warnings of step 5 look at round labels too: in the air, covered, or bent in the wrong direction.
    - The guide “model” has an example of a can, and a test checks that example. It also has the size limit of 90,000 characters, with ways to make a model shorter. The error says how long the model is.
    - **Weak point:** a label follows a tube with the same width everywhere. It does not follow a cone or a ball.
-7. **Small corrections and a list.** Done, not pushed and not live yet.
+7. **Small corrections and a list.** Done and live. Later, a check of real models found two faults in step 5: glass showed colors of the picture before it, and a mark beside its print or in a hole gave a false warning. Both are corrected with tests, but not pushed and not live yet.
    - **One piece of a model:** the action `model` with `pieces` (`pinbin/pieces.py`). A place has the same name as in the messages, such as `items 3: marks 0`. Pinbin makes a normal new model from it, so every check, the pictures of `try` and the wait for **Keep** stay the same.
    - **Two lists for agents:** `look` with `missing: "no-model"` and `missing: "new-model"`. A resistor counts as a part with a picture. The page does not have these lists.
    - **Words on names:** in 6 of the 66 steps of the test project, words such as “2 down” covered the name of a leg on a phone. In one step this also happened on a desktop. Now they take the nearest free place (`freePlace`). A browser test looks at each step of each project.
