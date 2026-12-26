@@ -3,9 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FIT, fitOf, plugAt, seatsOf, takeFits } from '../../pinbin/static/js/engine/fit.js';
-import { castOf, electric, make, powersOf } from '../../pinbin/static/js/engine/project.js';
+import { FIT, ROW_AT, fitOf, plugAt, seatsOf, takeFits } from '../../pinbin/static/js/engine/fit.js';
+import { castOf, electric, make, needOf, powersOf } from '../../pinbin/static/js/engine/project.js';
 import { clashes } from '../../pinbin/static/js/engine/clearance.js';
+import { hole } from '../../pinbin/static/js/engine/drawing.js';
+import { planner } from '../../pinbin/node/planner.js';
 import { take } from '../../pinbin/static/js/records.js';
 import * as M from './more-boards.mjs';
 
@@ -52,4 +54,28 @@ test('exactly the most volts after two resistors is no mistake', () => {
 });
 test('a part with the same volts as the pins notices their signal', () => {
   other('far', { volts: [3, 5.5], hears: undefined }, () => { const notice = v => titles(said('FAR', d => { d.with.far.legs.VCC = v; }), /notice/); assert.deepEqual(notice('3V3'), []); assert.deepEqual(notice('5V'), ['Does the distance sensor notice 3.3 V?']); });
+});
+test('the planner sees a body that lies over the hole of a wire', () => {
+  // A small extra body of 1 × 1 mm next to a hole that a wire uses. d: how many mm lie between them
+  const plan = PLANS['HEAT slim'], bad = (id, k, d, y = 0) => { const p = plan.place[id], from = hole(ROW_AT[p.y] + p.x), at = hole(k); assert.equal(p.turn, 0); return other(id, { body: [...FIT[id].body, { x: at[0] - from[0] + .5 + d, y: at[1] - from[1] + y, w: 1, h: 1 }] }, () => { const n = { ...copy(M.HEAT), board: 'slim' }; return planner(needOf(n, n.code)).judge(copy(plan)).bad.filter(b => b[0] == 'covers' && b[1] == id && b[2] == (y ? 'path' : k)).length > 0; }); };
+  const jump = plan.wires.find(w => w.k == 'mm').a, link = plan.wires.find(w => w.k == 'link'), mid = Math.abs(hole(link.b)[1] - hole(link.a)[1]) / 2;
+  assert.deepEqual([bad('push', jump, 1.23), bad('push', jump, 1.25)], [true, false], 'the black end of a jumper wire'); assert.deepEqual([bad('slim', jump, 1.08), bad('slim', jump, 1.1)], [true, false], 'it may press a little against the main board');
+  assert.deepEqual([bad('push', link.a, .39), bad('push', link.a, .41)], [true, false], 'the end of a short wire'); assert.equal(hole(link.a)[0], hole(link.b)[0]); assert.ok(mid > 1); const y = Math.sign(hole(link.b)[1] - hole(link.a)[1]) * mid; assert.deepEqual([bad('push', link.a, .61, y), bad('push', link.a, .63, y)], [true, false], 'the middle of a short wire');
+});
+test('what a supply can give: exactly enough is enough, and only its own parts count', () => {
+  const at = spare => other('slim', { spare }, () => said('FAR').filter(c => /is not enough/.test(c[1])).map(c => [c[1].replaceAll('\u00a0', ' '), [...c[3]].sort().join()])); // 5 V: the distance sensor, 15 mA. 3.3 V: the heat sensor 2 mA, and the lamp (3.3 − 2) / 300 Ω = 4.3 mA over a pin
+  assert.deepEqual(at({ '5V': 15, '3V3': 7 }), []); assert.deepEqual(at({ '5V': 14.9 }), [['The 5 V of the slim board is not enough', 'far']]); assert.deepEqual(at({ '3V3': 6 }), [['The 3.3 V of the slim board is not enough', 'hold,lamp,warm']], 'what the pins give comes from the 3.3 V too');
+});
+test('a part at the lowest or the highest volts that it can take', () => {
+  const at = volts => other('far', { volts }, () => said('FAR').filter(c => /does not fit/.test(c[1])).map(c => [c[2].replaceAll('\u00a0', ' '), c[3]])); assert.deepEqual([at([5, 6]), at([4, 5]), at([5, 5])], [[], [], []]);
+  const [[a, on]] = at([5.1, 6]), [[b]] = at([4.8, 4.8]); assert.match(a, /made for 5\.1 to 6 V\./); assert.deepEqual(on, ['far']); assert.match(b, /made for 4\.8 V\./);
+});
+test('only resistors lower the volts on a pin', () => {
+  const direct = d => { d.with.far.legs.Echo = 'ECHO'; delete d.with.top; delete d.with.low; }; assert.deepEqual(titles(said('FAR', d => { direct(d); d.with.push = { part: 'push', name: 'Button', legs: { x: 'ECHO', y: 'GND' } }; }), /volts for pin|get too many/), ['Too many volts for pin D6'], 'a button to ground is open most of the time');
+  // From Echo to the pin: 1000 Ω in one piece, or 300 + 300 Ω. The way with fewer Ω counts: 5 × 1800 / 2400 = 3.75 V. The order in the record does not matter
+  const ways = { top: ['r1000', 'high', 'ECHO'], one: ['r300', 'high', 'mid'], two: ['r300', 'mid', 'ECHO'] }; for (const l of [['top', 'one', 'two'], ['one', 'two', 'top'], ['two', 'top', 'one']]) assert.deepEqual(titles(said('FAR', d => { delete d.with.top; for (const k of l) d.with[k] = { part: ways[k][0], name: k, legs: { 1: ways[k][1], 2: ways[k][2] } }; }), /volts for pin/), ['Too many volts for pin D6'], l.join());
+});
+test('a wire to a pin of the main board that nothing uses', () => {
+  const d = { ...copy(M.LIGHT), board: 'slim' }, plan = copy(PLANS['LIGHT slim']), pr = make(d, copy(plan), d.code), used = new Set([...Object.values(pr.LEG), ...pr.wires().flatMap(w => [w.a, w.b])]), rows = k => [...(k[0] <= 'e' ? 'abcde' : 'fghij')].map(r => r + k.slice(1)), spare = k => rows(k).find(h => !used.has(h)), free = ['D7', 'D8', 'D9', 'D3', 'D4'].find(n => !Object.values(plan.pin).includes('U.' + n));
+  const stops = p => make(d, p, d.code).checks().filter(c => c[0] == 'stop').map(c => c[1]); assert.deepEqual(stops(copy(plan)), []); const more = copy(plan); more.wires.push({ ...more.wires.find(w => w.net == 'LIGHT'), slot: 'more', k: 'link', a: spare(pr.LEG['slim.' + plan.pin.LIGHT.slice(2)]), b: spare(pr.LEG['slim.' + free]) }); assert.ok(stops(more).includes('Two connections touch'));
 });
