@@ -48,7 +48,7 @@ export const organizers = size1 => async t => {
   await t.test('put parts in a drawer', async () => {
     await p.other(ORGANIZER); await p.go('/settings/storage/desk-organizer'); await p.tap('.drawer[data-i="1"]'); assert.match(await p.text('#rows .panel'), /A1\s+Empty\. Inside: 45 mm wide, 35 mm high, 90 mm deep/);
     await press('#rows .panel a.k'); assert.equal(await at(), '/settings/storage/desk-organizer/1'); assert.match(await p.text('#rows .say'), /does not know how thick a part is/); assert.equal(await p.evaluate(`return document.querySelector('[data-o=put]').disabled`), true);
-    await field('[data-o-find]', 'resistor'); assert.deepEqual((await p.all('#rows .tick .n')).map(x => x.split('\n')[0]).sort(), ['Resistor, 1 kΩ', 'Resistor, 10 kΩ', 'Resistor, 220 kΩ', 'Resistor, 220 Ω']);
+    await field('[data-o-find]', 'resistor'); assert.deepEqual((await p.all('#rows .tick .n')).map(x => x.split('\n')[0]).sort(), ['Resistor, 1 kΩ', 'Resistor, 10 kΩ', 'Resistor, 100 kΩ', 'Resistor, 220 Ω']);
     await p.tap('[data-o=kind]', 'Choose all 4'); await p.tap('[data-tick=r220]'); assert.match(await p.text('#rows .tray'), /A1\s+3 parts, 3 new/); assert.equal(await p.evaluate(`return [...document.querySelectorAll('[data-o=put]')].some(b => b.disabled)`), false); await field('[data-o-find]', 'arduino'); await p.tap('[data-o=only][data-at=all]'); assert.match(await p.text('#rows .tick'), /Too large: 75 × 54 mm/);
     await field('[data-o-find]', 'zebra'); assert.match(await p.text('#rows .results'), /Nothing matches “zebra”/); await p.tap('[data-o=put]'); await p.toast(/3 parts moved to A1/); await p.is(`location.pathname == '/settings/storage/desk-organizer'`);
     assert.match(await p.text('#rows .panel'), /A1\s+3 parts/); await until(() => place('r1000'), '@desk/1'); assert.equal(await place('r220'), undefined);
@@ -90,7 +90,7 @@ export const organizers = size1 => async t => {
   });
 
   await t.test('the way in and out moves no word: Storage, an organizer, its editor, a drawer and a box', async () => {
-    if (!phone) await p.send('Emulation.setDeviceMetricsOverride', { width: 2000, height: 1030, deviceScaleFactor: 1.27, mobile: false }); // The screen of the owner. A shift of half a pixel shows there
+    if (!phone) await p.send('Emulation.setDeviceMetricsOverride', { width: 2000, height: 1030, deviceScaleFactor: 1.27, mobile: false }); // A wide screen that is not scaled by a whole number. A shift of half a pixel shows there
     // Where the words stand, and not only their boxes. A field shows its words in its middle, 1 or 0.5 pixel higher because of the space below them
     const look = () => p.evaluate(`const e = [...document.querySelectorAll('#open h1, #rows .path h1')].find(x => x.checkVisibility()), i = e.querySelector('input'), g = document.createRange(), at = x => { g.selectNodeContents(x); const b = g.getBoundingClientRect(); return [b.left, b.top + b.height / 2]; }, s = i && getComputedStyle(i), b = i?.getBoundingClientRect(), n = v => +v.toFixed(2);
       return { title: (i ? [b.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), b.top + (b.height - parseFloat(s.paddingBottom)) / 2] : at(e)).map(n), first: document.querySelector('#rows .path') ? at(document.querySelector('#rows .path').firstElementChild).map(n) : null, bar: document.querySelector('#bar').getBoundingClientRect().top, drawers: [...document.querySelectorAll('#rows .front .drawer')].map(x => x.getBoundingClientRect()).map(x => [x.left, x.top, x.width, x.height].map(n)) }`);

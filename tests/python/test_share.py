@@ -91,7 +91,7 @@ def test_what_a_project_needs():
     plan = {"wires": [{"k": "mm"}, {"k": "link"}, {"k": "mm"}]}
     assert needs({"board": "uno", "with": {"a": {"part": "ledr"}, "b": {"part": "ledr"}}, "plan": plan}, {}) == ["uno", "ledr", "bread", "usbb", "mm", "link"]
     assert needs({"board": "uno", "with": {}}, {}) == ["uno", "bread", "usbb"]
-    assert needs({"board": "pb", "with": {"a": {"part": "xiao"}}, "solder": [1], "wire": "wire-30", "plan": plan}, {}) == ["pb", "xiao", "wire-30"]
+    assert needs({"board": "pcb-a", "with": {"a": {"part": "board-a"}}, "solder": [1], "wire": "wire-a", "plan": plan}, {}) == ["pcb-a", "board-a", "wire-a"]
     # A part that takes its legs from another one needs that one too, once, and only if it is there
     lamp = {"board": "uno", "with": {"a": {"part": "lamp"}, "b": {"part": "ledr"}}, "solder": [1]}
     assert needs(lamp, {"lamp": {"fit": {"like": "ledr"}}, "ledr": {"fit": {}}}) == ["uno", "lamp", "ledr"] and needs({**lamp, "with": {"a": {"part": "lamp"}}}, {"lamp": {"fit": {"like": "gone"}}}) == ["uno", "lamp"]

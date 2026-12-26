@@ -143,7 +143,7 @@ Left for later: price comparison, calculators, a full glossary, models for more 
 2. **No text says “Your photo shows…” in a check, a step or the help.** Pinbin said this to everybody. For the text screen it even said **No problem found**. It now says **Check first**: read the names on the screen. A test finds such texts. Done, with the owner’s yes. Live since 26 December 2026 as `pinbin:checks`. To go back, use `compose.history.yaml`. It needs no copy of the data.
 3. **The MCP takes a 3D model as data.** Done, with the owner’s yes. Live since 26 December 2026 as `pinbin:shapes`. To go back, use `compose.checks.yaml`. Pinbin from before can show a part that has `newshape` or `shape`, but it refuses each change of that part (tested). So clear these fields first, or use the copy `before-shapes.db` from just before the update.
    - An agent sends the model in the part record as `newshape`: sizes, places, colors and where each pin is. The guide “model” gives the format.
-   - `node/shape.js` checks it before Pinbin saves it: only known things and numbers in range, the size of the whole part, and each pin with the name that the record has. A model has at most 60,000 characters and 2500 things.
+   - `node/shape.js` checks it before Pinbin saves it: only known things and numbers in range, the size of the whole part, and each pin with the name that the record has. A model has at most 90,000 characters and 5000 things. The guide “model” does not say 90,000 yet: step 6 of the plan below.
    - **It waits for the owner.** The list says **New model**. The page of the part shows it with **Keep** and **Delete**. Only Keep moves it to `shape`, and the server refuses each other way.
    - `engine/own-shape.js` draws it flat and `engine/models/own-shape.js` in 3D. Both know shapes and no part. If the pins of the record change later, the picture shows no names, so a name never stands at a wrong pin.
    - **Weak point:** an agent without a browser cannot see its own model. The guide tells it to say so.
@@ -156,8 +156,19 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - **`fit` can say more too:** `board` (a main board), `screen` (a text screen), `solder` (how it sits on a board for solder), `like` (it stands like another part) and `printed`. `node/fit-data.js` checks all of them.
    - **What was compared:** the texts of all projects, the pictures of 95 parts from 4 sides, the 4 projects in 3D and flat, and the pictures in the lists, each before and after. The steps and the layouts are the same. Three things differ on purpose. The projects show the models of the Uno and the XIAO that the owner kept. The flat pictures come from the models. Night light shows 2 points to check and Knob timer 8, because open points in the owner’s own records count now.
    - **The code and the records went live together,** because the new code shows a part without a model until its record has one. 99 records got their model, legs, limits, pins and sources, as five normal changes that History shows. The old image cannot read these records, so go back only with the copy of the data.
-   - **What a stranger still gets:** the two example projects in `pinbin/examples/`, and the simple shapes above. `tests/parts.json` has plain blocks with the legs and limits of some parts, only for the tests. Old versions on GitHub keep the parts for good.
-5. **A test starts an empty Pinbin** and fails if one of the owner’s parts is in it. Not started.
+   - **What a stranger still gets:** the two example projects in `pinbin/examples/`, and the simple shapes above. The test files still had facts of the owner until [the next step](#one-plan). Old versions on GitHub keep the parts for good.
+5. **A test starts an empty Pinbin** and fails if one of the owner’s parts is in it. Not started. It is step 4 of the plan below.
+
+<a id="one-plan"></a>
+**One plan, 26 December 2026.** Two lists of open work became one. The owner approved this order and said to start. Each push and each change to the live Pinbin still needs their yes.
+
+1. **The public project is clean.** Done on the local build, in one commit. The owner’s data left the test files: the project Kadran, their sources, notes, dates and shops. `tests/projects/meter/` is an invented project for solder, and `tests/parts.json` has invented parts with simple numbers. The tests work out each expected number from them. The two examples in `pinbin/examples/` lost the state of the owner’s own builds. They need an Arduino Uno and common parts, so the tests keep the legs and limits of these, from the makers’ pages. **Not clean:** this file and `AGENTS.md` still name parts, dates and projects of the owner, and old versions on GitHub keep everything.
+2. **Close the gaps in the tests** that the mutation tests found in `project.js`, `fit.js` and `solder-*.js`.
+3. **Fixed numbers leave `solder-electric.js`** and go into the records. This changes safety checks and live records, so the owner sees the result first.
+4. **A test starts an empty Pinbin.** It also searches the test files.
+5. **An agent sees its model before it sends it,** and hears about open ends, reversed faces and labels on nothing. A warning, never a refusal.
+6. **Labels around round things,** and the size limit in the guide “model”.
+7. **Small corrections and a list:** change one piece of a model, and find the parts that have no model or a model that waits. Also: on a phone, the name of a hole can cover the name of a leg in a step for solder.
 
 The owner gives clear photos of their real boards when the MCP can take models. Three smaller changes of the same day have the owner’s yes too, and are live with step 2:
 
@@ -342,7 +353,7 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 - **Both variants share every wire but one.** RST goes to D0 in V2, and to 3.3 V in the variant. So the owner can change one into the other later.
 - **Pins.** The pins of the screen, the button and the battery measurement stay as the desk test and the program use them. No program uses the pins for turning the knob and for the air sensor yet, so the planner chose among D2, D6, D7 and D9. The knob never gets D6, because the XIAO writes on it when it starts. A check on the page names the new pins.
 - **Words.** The page makes the wires, their order, their names and the hole words from the plan. Each wire starts at a point that already has solder. Left and right swap when the board lies on its face.
-- **Tests.** [solder-project.test.mjs](../tests/js/solder-project.test.mjs) measures every wire again with separate code and gives the check each kind of mistake. [solder.test.mjs](../tests/js/solder.test.mjs) plans a small board that is not Kadran.
+- **Tests.** [solder-project.test.mjs](../tests/js/solder-project.test.mjs) measures every wire again with separate code and gives the check each kind of mistake. [solder.test.mjs](../tests/js/solder.test.mjs) plans a small board that lives only there.
 - **Limits.** Nobody has soldered this plan. The big parts stay where the guide puts them.
 
 <a id="solder-project"></a>
@@ -353,7 +364,7 @@ Kadran needs a knob that can be pressed, so it uses a blue one. A step tests its
 - **The safe order is not in the data.** Pinbin always makes it: tests without power, parts, ground, signals, power wires, beep tests, USB, and the battery last. The server refuses a battery in an earlier stage.
 - **Nothing on the page was meant to change.** The old and the new Kadran were compared for both variants: every step, text, wire, check and help line, every flat drawing pixel by pixel, and the size of every 3D part. The few differences are small: in the variant with D0 free, “Pins next to each other” now comes after the test of the restart pin, and the check “Plus and minus do not touch” lights every ground and power wire.
 - **An agent can change the words of such a project.** A change that needs another layout is refused, for every variant. Pinbin cannot plan a new board for solder yet. The planner exists, but it does not know yet which parts may move or where nothing may go. **Ask the owner before this is built.**
-- **Kadran belongs to the owner's workshop, not to Pinbin.** It comes into the live Pinbin once, as a normal new record. Do this right after the update, because the new version does not bring Kadran with it. Its build record stays. A new workshop starts with Night light and Knob timer. The copy in `tests/projects/kadran/` is for the tests.
+- **Kadran belongs to the owner's workshop, not to Pinbin.** It comes into the live Pinbin once, as a normal new record. Do this right after the update, because the new version does not bring Kadran with it. Its build record stays. A new workshop starts with Night light and Knob timer. Since 26 December 2026, the tests use [an invented project](#one-plan) instead of a copy.
 
 <a id="solder-electricity"></a>
 **The electricity of a project for solder (approved, built and live since 24 December 2026).** [solder-electric.js](../pinbin/static/js/engine/solder-electric.js) works out the voltage at each point, for every variant, every position of the switches, and with each button pressed alone and all together. It counts with a full battery (4.2 V) and an empty one (3.0 V). It looks at the connections. Whether the wires make these connections is an older check.

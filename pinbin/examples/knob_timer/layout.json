@@ -1,4 +1,4 @@
-{"note": "How Knob timer stands on the desk since 22 December 2026. A person made this layout. Do not replace it with a planned one.",
+{"note": "A person made this layout. Do not replace it with a planned one.",
  "place": {"ec11": {"x": 5, "y": 6, "turn": 0, "span": 0}, "btn": {"x": 10, "y": 7, "turn": 0, "span": 0}, "led": {"x": 18, "y": 5, "turn": 0, "span": 0}, "r220": {"x": 14, "y": 7, "turn": 0, "span": 4}, "buzz": {"x": 24, "y": 14, "turn": 0, "span": 0}, "npn": {"x": 28, "y": 11, "turn": 0, "span": 0}, "r1000": {"x": 28, "y": 6, "turn": 1, "span": 4}},
  "desk": {}, "pin": {"SDA": "U.SDA", "SCL": "U.SCL", "KNOB_1": "U.2", "KNOB_2": "U.3", "BUTTON": "U.A0", "LIGHT": "U.9", "BUZZER": "U.8"},
  "wires": [{"id": "g1", "slot": "in tn", "net": "GND", "a": "U.GND", "b": "tn1", "k": "mm", "st": 0},

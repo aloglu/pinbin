@@ -77,7 +77,7 @@ class RuleTests(unittest.TestCase):
 
 
 # The texts that are in Pinbin itself. A text is a string of six words or more. ${x} counts as one word.
-KNOWN = {"GND", "LED", "XIAO", "SDA", "SCL", "CLK", "RST", "VIN", "VCC", "BAT", "SWCLK", "SWDIO", "POWER"}  # Names that are printed on the boards
+KNOWN = {"GND", "LED", "SDA", "SCL", "CLK", "RST", "VIN", "VCC", "BAT", "SWCLK", "SWDIO", "POWER"}  # Names that are printed on the boards
 STRING = re.compile(r"(?P<q>['`\"])(?P<s>(?:\\.|(?!(?P=q)).)*?)(?P=q)", re.DOTALL)
 PLACE = re.compile(r"\$\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}")
 

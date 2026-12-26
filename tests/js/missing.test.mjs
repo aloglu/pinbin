@@ -6,13 +6,13 @@ import { load, python } from './load.mjs';
 const part = (id, name, type, more = {}) => ({ id, rev: 1, name, type, owned: 1, ...more }), full = { photo: 'a.webp', place: 'Blue box' };
 const WORKSHOP = { part: [
   part('uno', 'Arduino', 'Boards', full), part('led', 'Red LED', 'Lights', { photo: 'b.webp' }), part('some', 'Box of LEDs', 'Lights', { owned: 0, count: 'Some', place: 'Blue box' }),
-  part('aht', 'Air sensor', 'Sensors', { ...full, unsure: true }), part('soon', 'Fan', 'Lights', { owned: 0, unsure: true }),
+  part('air', 'Air sensor', 'Sensors', { ...full, unsure: true }), part('soon', 'Fan', 'Lights', { owned: 0, unsure: true }),
 ], buy: [] };
 const js = await load(WORKSHOP); js(`ST.types = ['Boards', 'Lights', 'Sensors']`);
 const ids = k => [...js(`missing('${k}').map(p => p.id)`)];
 
 test('only parts that the person owns count, also without a number', () => {
-  assert.deepEqual(ids('not-checked'), ['aht']);
+  assert.deepEqual(ids('not-checked'), ['air']);
   assert.deepEqual(ids('no-photo'), ['some']);
   assert.deepEqual(ids('no-place'), ['led']);
 });
@@ -20,7 +20,7 @@ test('only parts that the person owns count, also without a number', () => {
 test('Settings says how many parts have a gap, and each gap has a tab with its number', async () => {
   const tabs = () => [...js('missingBody()').matchAll(/data-gap="([^"]+)".*?aria-pressed="(\w+)".*?<small>(\d+)/g)].map(m => m.slice(1).join(' '));
   js(`ST.here = 'set-incomplete'`); assert.deepEqual(tabs(), ['not-checked true 1', 'no-photo false 1', 'no-place false 1']); assert.equal(js('missingSay()'), '3 parts');
-  js(`P.aht.unsure = false`); assert.deepEqual(tabs(), ['not-checked false 0', 'no-photo true 1', 'no-place false 1']); js(`P.aht.unsure = true`); // The first one with a part is open
+  js(`P.air.unsure = false`); assert.deepEqual(tabs(), ['not-checked false 0', 'no-photo true 1', 'no-place false 1']); js(`P.air.unsure = true`); // The first one with a part is open
   js(`P.some.place = ''`); assert.equal(js('missingSay()'), '3 parts', 'a part with two gaps counts once'); js(`P.some.place = 'Blue box'`);
   const all = await load({ part: [part('uno', 'Arduino', 'Boards', full)], buy: [] }); assert.equal(all('missingSay()'), 'Nothing'); all(`ST.types = ['Boards']; ST.here = 'set-incomplete'`); assert.match(all('missingBody()'), /class="none0"/); assert.doesNotMatch(all('missingBody()'), /<a /);
 });

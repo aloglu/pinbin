@@ -19,14 +19,14 @@ for (const { id } of all.project) test(`a visitor sees the same ${id} as the own
 });
 
 test('the marks of the owner stay out of a shared page, and a visitor saves nothing', async () => {
-  const kept = { 'pinbin-want': JSON.stringify({ kadran: { done: { 'solder-safely': true }, variant: 'd0' } }) }, asked = [];
-  const run = await load(shown.kadran, { localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, fetch: async u => { asked.push(u); throw Error(); } }), before = kept['pinbin-want'];
-  run(`ST.guest = 'project-kadran'; forgetWants(); syncBuilds()`);
-  assert.equal(run('NOW.kadran.count'), 0);
-  const [first, second] = plain(run('PLAN.kadran.variants.map(v => v.id)'));
-  assert.equal(run('ST.v.kadran'), first);
-  run(`want('kadran', { variant: '${second}' }, 'x'); syncBuilds(); saveWaiting(); news()`); await run('line');
-  assert.equal(run('ST.v.kadran'), second); // They can look at the other variant
+  const kept = { 'pinbin-want': JSON.stringify({ meter: { done: { 'solder-safely': true }, variant: 'b' } }) }, asked = [];
+  const run = await load(shown.meter, { localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, fetch: async u => { asked.push(u); throw Error(); } }), before = kept['pinbin-want'];
+  run(`ST.guest = 'project-meter'; forgetWants(); syncBuilds()`);
+  assert.equal(run('NOW.meter.count'), 0);
+  const [first, second] = plain(run('PLAN.meter.variants.map(v => v.id)'));
+  assert.equal(run('ST.v.meter'), first);
+  run(`want('meter', { variant: '${second}' }, 'x'); syncBuilds(); saveWaiting(); news()`); await run('line');
+  assert.equal(run('ST.v.meter'), second); // They can look at the other variant
   assert.deepEqual(asked, []); assert.equal(kept['pinbin-want'], before);
 });
 

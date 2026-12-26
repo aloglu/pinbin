@@ -118,13 +118,13 @@ def test_the_agent_hears_the_same_state_as_the_person(web):
 def test_look_and_read(web):
     everything = good(web, "look")
     for x in ("PARTS", "TO BUY", "PROJECTS", "ledr | Red LED, 5 mm | Lights and sound | 5 | Drawer 2", "ledy | Yellow LED, 5 mm | Lights and sound | Not counted | Drawer 2 | on the To Buy list: ordered",
-              "aht | Air sensor | Sensors | 0 | details not checked", "night | Night light | not started", "kadran |"):
+              "sensor-a | Air sensor | Sensors | 0 | details not checked", "night | Night light | not started", "meter |"):
         assert x in everything, x
     red = good(web, "look", find="red led")
     assert "ledr" in red and "ledy" not in red.split("TO BUY")[0] and "PROJECTS" not in red
     assert "TO BUY" not in good(web, "look", kind="project") and "Nothing in the workshop" in good(web, "look", find="submarine")
-    text = good(web, "read", ids=["ledy", "buy-1", "night", "kadran"])
-    assert '"rev": 1' in text and "Used in: Night light (night)" in text and "1. [ ] Unplug everything (unplug-everything)" in text and "## Pins that Pinbin chose" in text and "# Kadran (kadran)" in text
+    text = good(web, "read", ids=["ledy", "buy-1", "night", "meter"])
+    assert '"rev": 1' in text and "Used in: Night light (night)" in text and "1. [ ] Unplug everything (unplug-everything)" in text and "## Pins that Pinbin chose" in text and "# Test meter (meter)" in text
     assert '"plan"' not in text and "void setup()" in text
 
 
@@ -183,7 +183,7 @@ def test_a_new_project_with_a_new_part(web):
     # One undo takes back all of it, also the layout that Pinbin added
     last = json.loads(good(web, "history", limit=1))
     assert not change(web, {"do": "undo", "change": last["id"]})[1]
-    assert [p["id"] for p in web.get("/api/workshop").json()["project"]] == ["night", "timer", "kadran"]
+    assert [p["id"] for p in web.get("/api/workshop").json()["project"]] == ["night", "timer", "meter"]
 
 
 def test_the_picture_always_matches_the_desk(web):
@@ -231,19 +231,19 @@ def test_a_part_that_a_project_uses(web):
 
 def test_a_project_on_a_board_for_solder(web):
     """Its words can change. Its layout stays, because Pinbin cannot plan another one yet."""
-    r = now(web, "project", "kadran")
-    text, bad = change(web, {"do": "edit", "id": "kadran", "rev": 1, "set": {"goal": "A clock for the desk."}})
-    assert not bad and "kadran" in text and now(web, "project", "kadran") == {**r, "rev": 2, "goal": "A clock for the desk."}
+    r = now(web, "project", "meter")
+    text, bad = change(web, {"do": "edit", "id": "meter", "rev": 1, "set": {"goal": "It shows the heat of a room."}})
+    assert not bad and "meter" in text and now(web, "project", "meter") == {**r, "rev": 2, "goal": "It shows the heat of a room."}
     parts = copy.deepcopy(r["with"])
-    parts["xiao"]["legs"]["D7"], parts["xiao"]["legs"]["D9"] = "KNOB_DT", "KNOB_CLK"
-    text, bad = change(web, {"do": "edit", "id": "kadran", "rev": 2, "set": {"with": parts}})
-    assert bad and "cannot plan a board for solder yet" in text and now(web, "project", "kadran")["rev"] == 2
+    parts["main"]["legs"]["P8"], parts["main"]["legs"]["P9"] = "TURN_B", "TURN_A"
+    text, bad = change(web, {"do": "edit", "id": "meter", "rev": 2, "set": {"with": parts}})
+    assert bad and "cannot plan a board for solder yet" in text and now(web, "project", "meter")["rev"] == 2
     data = {k: v for k, v in r.items() if k not in ("id", "rev", "path", "plan")}
     text, bad = change(web, {"do": "create", "kind": "project", "id": "clock", "data": {**data, "name": "Clock"}})
     assert bad and "cannot plan a new board for solder yet" in text
-    for id in ("pb", "wire-30", "slide"):  # The board, the wire, and a part of it
+    for id in ("pcb-a", "wire-a", "switch-a"):  # The board, the wire, and a part of it
         text, bad = change(web, {"do": "remove", "id": id, "rev": 1})
-        assert bad and "Kadran uses it" in text, id
+        assert bad and "Test meter uses it" in text, id
     text, bad = change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"code": ""}})
     assert bad and "setup and loop" in text
 
@@ -488,12 +488,12 @@ def test_look_finds_what_is_missing(web):
     def ids(what):
         return [r.split(" | ")[0] for r in good(web, "look", missing=what).splitlines()[3:]]
     assert ids("not-checked") == ["Nothing"]  # Nobody owns the air sensor yet
-    send = {"do": "count", "id": "aht", "was": 0, "now": 2}
-    assert not change(web, send)[1] and ids("not-checked") == ["aht"]
+    send = {"do": "count", "id": "sensor-a", "was": 0, "now": 2}
+    assert not change(web, send)[1] and ids("not-checked") == ["sensor-a"]
     photo, place = ids("no-photo"), ids("no-place")
     assert "uno" not in photo and "uno" in place and "lcd" in photo and "lcd" not in place
     assert "ledy" in photo and "ledy" not in place  # Owned, but not counted
-    assert "pb" not in photo + place  # Not here yet
+    assert "pcb-a" not in photo + place  # Not here yet
     assert "TO BUY" not in good(web, "look", missing="no-photo") and "must be one of" in use(web, "look", missing="price")[0]
 
 

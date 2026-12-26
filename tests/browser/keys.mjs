@@ -23,11 +23,11 @@ export const signingIn = size => async t => {
   let at;
 
   await t.test('the first passkey needs a code from the server', async () => {
-    await visit('/parts/arduino-uno-copy'); await door('#code');
+    await visit('/parts/arduino-uno'); await door('#code');
     assert.deepEqual(await seen('#in, #lost'), []); assert.equal(await p.evaluate(`return document.activeElement.id`), 'code');
     await p.write('#code', '1234'); await p.tap('.door .b', 'Make a passkey'); await p.is(`document.querySelector('#said').innerText`); assert.match(await said(), /code/);
-    await p.write('#code', newCode(url)); assert.match(await p.evaluate(`return document.querySelector('#name').value`), /, Chrome$/); await p.write('#name', 'My  computer'); await p.key('Enter'); await inside('/parts/arduino-uno-copy');
-    await p.send('Page.reload'); await wait(300); await inside('/parts/arduino-uno-copy');
+    await p.write('#code', newCode(url)); assert.match(await p.evaluate(`return document.querySelector('#name').value`), /, Chrome$/); await p.write('#name', 'My  computer'); await p.key('Enter'); await inside('/parts/arduino-uno');
+    await p.send('Page.reload'); await wait(300); await inside('/parts/arduino-uno');
   });
 
   await t.test('Settings shows it, and the last one stays', async () => {
@@ -109,8 +109,8 @@ export const signingIn = size => async t => {
   });
 
   await t.test('somebody ended the sign-in on another device: nothing is lost without a word', async () => {
-    await p.go('/parts/arduino-uno-copy'); await p.evaluate(`return fetch('/api/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.status)`);
-    await p.evaluate(`refresh(); return 1`); await p.toast(/You are signed out/); await p.tap('#toast button', 'Sign in'); await door(); await p.tap('#in'); await inside('/parts/arduino-uno-copy');
+    await p.go('/parts/arduino-uno'); await p.evaluate(`return fetch('/api/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.status)`);
+    await p.evaluate(`refresh(); return 1`); await p.toast(/You are signed out/); await p.tap('#toast button', 'Sign in'); await door(); await p.tap('#in'); await inside('/parts/arduino-uno');
     quiet({ errors: p.errors.filter(e => !/^40[013] |ERR_INTERNET/.test(e)) });
   });
 };

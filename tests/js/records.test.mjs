@@ -10,9 +10,9 @@ const WORKSHOP = {
     part('res', 'Resistor, 220 Ω', { owned: 20, what: 'It holds electricity back.', place: 'Blue box' }),
     part('res2', 'Resistor, 2.2 kΩ', { owned: 3 }),
     part('led', 'Red LED', { owned: 5, type: 'Lights and sound', what: 'It needs a [[resistor]] of [[Ground|the blue]] kind.', note: 'From the old lamp' }),
-    part('kit', 'Box of screws', { count: 'About 100' }), part('aht', 'Air sensor'), part('cap', 'Capacitor'), part('fan', 'Fan'), part('uno', 'Arduino', { model: 'CH340' }),
+    part('kit', 'Box of screws', { count: 'About 100' }), part('air', 'Air sensor'), part('cap', 'Capacitor'), part('fan', 'Fan'), part('uno', 'Arduino', { model: 'CH340' }),
   ],
-  buy: [buy('b1', 'aht', 2, 'ordered', 'Blue shop'), buy('b2', 'aht', 1, 'ordered', ''), buy('b3', 'cap', 9, 'buy', ''), buy('b4', 'fan', 1, 'arrived', ''), buy('b5', 'res', 9, 'ordered', '')],
+  buy: [buy('b1', 'air', 2, 'ordered', 'Blue shop'), buy('b2', 'air', 1, 'ordered', ''), buy('b3', 'cap', 9, 'buy', ''), buy('b4', 'fan', 1, 'arrived', ''), buy('b5', 'res', 9, 'ordered', '')],
 };
 const js = await load(WORKSHOP);
 const found = q => [...js(`search(${JSON.stringify(q)})`)];
@@ -21,7 +21,7 @@ test('the count says what is there, then what is on its way', () => {
   const says = id => js(`countSay(P['${id}'])`);
   assert.equal(says('res'), '20 owned');
   assert.equal(says('kit'), 'Not counted');
-  assert.equal(says('aht'), '3 ordered');
+  assert.equal(says('air'), '3 ordered');
   assert.equal(says('cap'), 'To buy');
   assert.equal(says('fan'), 'None'); // It arrived, and then somebody counted none
 });

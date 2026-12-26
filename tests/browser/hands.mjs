@@ -31,7 +31,7 @@ export const hands = size => async t => {
 
   // A failure says what the page felt
   const felt = async (ok, what) => { try { await ok(); } catch (e) { throw Error(`${what}: ${e.message} The page felt: ${await p.evaluate(`return TOUCHED.join(', ') || 'nothing'`)}`); } };
-  for (const page of ['part-xiao', 'project-night', 'project-kadran']) await t.test(`${page}: a drag turns the model, and Reset brings it back`, async () => {
+  for (const page of ['part-board-a', 'project-night', 'project-meter']) await t.test(`${page}: a drag turns the model, and Reset brings it back`, async () => {
     await ready(page); const was = await eye(), sel = await chosen(); assert.equal(await start(), 'true');
     await drag([80, 24]); const now = await eye(); assert.ok(was.a - now.a > .4, `it turned by ${was.a - now.a}`); assert.ok(was.p - now.p > .1); assert.equal(now.d, was.d); // To the right turns it to the right
     assert.equal(await chosen(), sel, 'a drag chooses nothing'); await p.is(`document.querySelector('#reset').ariaDisabled == 'false'`);
@@ -40,19 +40,19 @@ export const hands = size => async t => {
 
   await t.test('a tap chooses what is under the finger', async () => {
     const find = js => p.evaluate(`const b = view.getBoundingClientRect(); for (let y = 30; y < b.height - 10; y += 6) for (let x = 20; x < b.width - room() - 20; x += 6) { const f = ${js}; if (f) return [[b.x + x, b.y + y], f]; }`);
-    await ready('part-xiao'); const [at, pin] = await find(`(i => i >= 0 && 'pin,' + i)(M3.near(x, y, 4))`); await tapAt(at); await felt(() => p.is(`ST.sel?.join() == '${pin}'`), `a tap at ${at}`);
+    await ready('part-board-a'); const [at, pin] = await find(`(i => i >= 0 && 'pin,' + i)(M3.near(x, y, 4))`); await tapAt(at); await felt(() => p.is(`ST.sel?.join() == '${pin}'`), `a tap at ${at}`);
     await ready('project-night'); const [on, id] = await find(`(o => o?.k == 'obj' && o.id == 'ldr' && o.id)(M3.at(x, y))`); await tapAt(on); await felt(() => p.is(`ST.sel?.join() == 'obj,${id}'`), `a tap at ${on}`);
   });
 
   await t.test('the flat picture: closer first, and then a drag moves it', async () => {
-    await ready('part-xiao'); await p.tap('#mode [data-mode=flat]'); await p.is(`isFlat() && document.querySelector('#flat svg')`); const at = () => p.evaluate(`return [VIEW.x, VIEW.y, VIEW.k]`);
+    await ready('part-board-a'); await p.tap('#mode [data-mode=flat]'); await p.is(`isFlat() && document.querySelector('#flat svg')`); const at = () => p.evaluate(`return [VIEW.x, VIEW.y, VIEW.k]`);
     const was = await at(); await drag([60, 20]); assert.deepEqual(await at(), was, 'all of it is in the picture already');
     if (phone) await two(80, 200); else await p.tap('[data-z=".77"]'); const big = await at(); await felt(() => assert.ok(big[2] > was[2]), 'closer'); await drag([60, 20]); const now = await at(); near(now[0] - big[0], 52.5, 9); near(now[1] - big[1], 17.5, 4); // The first 7 pixels only decide if it is a tap
   });
   quiet(p); p = await start1();
 
   await t.test(phone ? 'two fingers move the model and change its size' : 'the wheel, the right button and the arrow keys', async () => {
-    await ready('part-xiao'); const was = await eye(), far = (a, b) => Math.hypot(...a.at.map((v, i) => v - b.at[i]));
+    await ready('part-board-a'); const was = await eye(), far = (a, b) => Math.hypot(...a.at.map((v, i) => v - b.at[i]));
     if (phone) {
       await two(80, 200); const big = await eye(); assert.ok(big.d < was.d * .7, 'apart: closer'); assert.equal(big.a, was.a); await two(200, 80); assert.ok((await eye()).d > big.d * 1.4, 'together: farther');
       const at = await eye(); await two(120, 120, [60, 20]); const moved = await eye(); assert.ok(far(moved, at) > 1); assert.equal(moved.a, at.a); near(moved.d, at.d, at.d * .02);

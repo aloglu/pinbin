@@ -1,5 +1,5 @@
 {
-  "id": "night", "name": "Night light", "state": "Built", "done": 1, "board": "uno", "program": "night_light",
+  "id": "night", "name": "Night light", "board": "uno", "program": "night_light",
   "goal": "A small light that comes on when the room gets dark.",
   "about": "You choose how dark the room must be: press the button at that moment, and it remembers. It runs from USB. It needs no battery and no solder.",
   "with": {

@@ -366,7 +366,7 @@ def test_a_build_keeps_the_done_steps(s):
 
 
 def test_what_a_build_can_hold():
-    ok = {"project": "kadran", "state": "building", "variant": "d0", "done": ["a-1"], "wires": {"bat.p<-x-1": "Gray"}}
+    ok = {"project": "meter", "state": "building", "variant": "b", "done": ["a-1"], "wires": {"bat.p<-x-1": "Gray"}}
     assert check("build", ok) == ok
     assert check("build", {**ok, "wires": {"w1": "Grey"}})  # The spelling until 25 December 2026
     for bad in ({"project": ""}, {"project": None}, {"state": "ready"}, {"done": "a"}, {"done": ["A b"]}, {"done": [5]}, {"done": [""]}, {"done": ["a"] * 301},

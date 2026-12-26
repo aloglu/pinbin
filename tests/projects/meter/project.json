@@ -1,0 +1,122 @@
+{
+  "id": "meter", "name": "Test meter", "board": "pcb-a", "wire": "wire-a",
+  "goal": "It shows how warm a room is.",
+  "about": "This project is only for the tests of Pinbin. Its parts do not exist. {variant}",
+  "with": {
+    "r1": { "part": "r100000", "legs": { "1": "ON", "2": "HALF" } },
+    "r2": { "part": "r100000", "legs": { "1": "HALF", "2": "GND" } },
+    "caphalf": { "part": "c104", "for": "for the battery measurement", "by": "next to the resistors, on the {side capscreen}", "legs": { "1": "HALF", "2": "GND" } },
+    "capsensor": { "part": "c104", "for": "for the sensor", "by": "next to the sensor", "helps": "sensor", "legs": { "1": "3V3", "2": "GND" } },
+    "capscreen": { "part": "c104", "for": "for the screen", "by": "next to the screen socket", "helps": "screen", "legs": { "1": "3V3", "2": "GND" } },
+    "big": { "part": "cap-big", "legs": { "plus": "3V3", "minus": "GND" } },
+    "switch": { "part": "switch-a", "legs": { "2": "BATP", "3": "ON" } },
+    "batsock": { "part": "socket-a", "me": "the battery socket", "tag": "Battery", "legs": { "plus": "BATP", "minus": "BATN" } },
+    "mainsock": { "part": "socket-a", "me": "the second socket", "tag": "Board", "legs": { "plus": "ON", "minus": "BATN" } },
+    "rowup": { "part": "row-a", "n": 6, "me": "the upper row" },
+    "rowlow": { "part": "row-a", "n": 6, "me": "the lower row" },
+    "rowscreen": { "part": "row-a", "n": 5, "me": "the screen socket" },
+    "sensor": { "part": "sensor-a", "legs": { "VIN": "3V3", "GND": "GND", "OUT": "HEAT" } },
+    "knob": { "part": "knob-a", "legs": { "A": "TURN_A", "GND": "GND", "B": "TURN_B", "SW": "PRESS", "GND2": "GND" },
+      "test": "Do this before you solder it. Touch the two legs that stand alone with the meter, and press the knob." },
+    "cap": { "part": "cap-a", "on": "knob" },
+    "main": { "part": "board-a", "plug": "mainsock", "legs": { "GND": "GND", "3V3": "3V3", "P1": "HEAT", "P2": "HALF", "P3": "CLK", "P4": "DATA", "P5": "RST", "P7": "PRESS", "P8": "TURN_A", "P9": "TURN_B" } },
+    "screen": { "part": "screen-a", "legs": { "RST": "RST", "DATA": "DATA", "CLK": "CLK", "GND": "GND", "VCC": "3V3" } },
+    "tape": { "part": "tape-a" }, "bat": { "part": "battery-a", "plug": "batsock" }, "post": { "part": "post-a", "n": 4 }
+  },
+  "nets": { "BATN": { "job": "ground" }, "BATP": { "job": "power" }, "ON": { "job": "power" }, "3V3": { "job": "power" }, "HALF": { "name": "Battery measurement", "why": "It carries half of the battery voltage.", "color": "Gray" } },
+  "variants": [
+    { "id": "a", "name": "A", "title": "A: the program restarts the screen", "about": "This is A.", "on": ["screen.RST"],
+      "say": "A wire goes from pin P5 to RST on the screen. The program can then restart the screen." },
+    { "id": "b", "name": "B, P5 free", "title": "B: pin P5 is free", "about": "This is B.", "on": ["screen.RST"], "legs": { "main.P5": null, "screen.RST": "3V3" },
+      "say": "RST on the screen gets 3.3 V all the time, so pin P5 is free. One wire goes to another place.",
+      "wiring": { "screen.RST": ["Hold the screen’s restart pin", "This pin must have 3.3 V while the screen works. Here a wire does it, so P5 is free."] } }
+  ],
+  "solder": [
+    { "on": ["r1", "r2"], "t": "Two 100 kΩ resistors", "b": "They lie in one row. The left leg goes into {at r1.1}. Its other leg goes {way r1.1 r1.2}. The second resistor starts in the next hole. Either way around works." },
+    { "on": ["caphalf"], "t": "Small capacitor for the battery measurement" },
+    { "on": ["capsensor"], "t": "Small capacitor for the sensor" },
+    { "on": ["capscreen"], "t": "Small capacitor for the screen" },
+    { "on": ["big"], "t": "Big capacitor" },
+    { "on": ["switch"], "t": "Switch", "b": "Its three legs go into the left column: {at 1}, and the two holes below it. The lever points out of the board." },
+    { "on": ["batsock"], "t": "Battery socket" },
+    { "on": ["mainsock"], "t": "Second socket, for the main board", "b": "Plus goes into {at plus}. Minus goes into {next plus minus}. Turn it the same way as the battery socket." },
+    { "on": ["rowlow"], "t": "Lower row for the main board", "pts": ["main.5V", "main.P9"], "b": "Cut a row of six holes. Its right end goes into {at main.P9}. The rest goes to the left, in the same row." },
+    { "on": ["rowup"], "t": "Upper row for the main board", "pts": ["main.P1", "main.P6"], "b": "It goes 5 rows above the first one, in the same columns. Solder one end first, then the rest." },
+    { "on": ["rowscreen"], "t": "Screen socket", "pts": ["screen.RST", "screen.VCC"], "b": "Its right end goes into {at screen.VCC}. The rest goes to the left, in the same row." },
+    { "on": ["sensor"], "t": "Sensor", "b": "Read the letters on the sensor. From top to bottom, they must be VIN, GND, OUT. VIN goes into {at VIN}." },
+    { "on": ["knob"], "t": "Knob", "b": "The middle one of the three legs goes into {at GND}. The two other legs go 5 rows lower." }
+  ],
+  "wiring": {
+    "screen.GND": ["Screen ground", "It is the way back for the electricity that the screen uses."],
+    "caphalf.2": ["Ground for the battery measurement", "The small capacitor needs ground to keep the measurement calm."],
+    "r2.2": ["Ground of the resistors", "The two resistors end at ground. Without it, the battery measurement is wrong."],
+    "capscreen.2": ["Ground of the screen capacitor", "This capacitor helps the screen. Its other leg gets 3.3 V later."],
+    "big.minus": ["Ground of the big capacitor", "Its minus leg belongs to ground. The pale stripe marks this leg."],
+    "capsensor.2": ["Ground of the sensor capacitor", "This capacitor helps the sensor. Its other leg gets 3.3 V later."],
+    "sensor.GND": ["Sensor ground", "It is the way back for the electricity that the sensor uses."],
+    "knob.GND": ["Knob ground", "The knob needs ground to show that it turns."],
+    "knob.GND2": ["Ground of the knob button", "The button inside the knob has a ground leg of its own."],
+    "mainsock.minus": ["Battery minus", "It is the way back to the battery."],
+    "main r2": ["Battery measurement", "Pin {pin HALF} measures half of the battery voltage here.", "Gray"],
+    "caphalf r1": ["Capacitor of the battery measurement", "The small capacitor keeps the battery measurement calm.", "Gray"],
+    "r1 r2": ["Join the two resistors", "Between them, the battery voltage is only half.", "Gray"],
+    "screen.DATA": ["Screen, DATA", "It carries the picture to the screen.", "Yellow"],
+    "screen.CLK": ["Screen, CLK", "It keeps the messages in step, like a drum.", "Orange"],
+    "screen.RST": ["Screen restart", "The program can restart the screen through this wire.", "White"],
+    "knob.A": ["Knob, A", "It tells the main board that the knob turns.", "Brown"],
+    "knob.B": ["Knob, B", "With A, it shows the direction in which you turn the knob.", "Orange"],
+    "knob.SW": ["Knob button", "It tells the main board that you pressed the knob.", "Purple"],
+    "sensor.OUT": ["Sensor, OUT", "It brings the measurements to the main board.", "Blue"],
+    "screen.VCC": ["Screen power", "It brings 3.3 V to the screen."],
+    "capscreen.1": ["Power of the screen capacitor", "When the screen needs more electricity for a moment, this capacitor helps out."],
+    "big.plus": ["Power of the big capacitor", "It takes 3.3 V to the plus leg. The pale stripe marks the other leg."],
+    "capsensor.1": ["Power of the sensor capacitor", "When the sensor needs more electricity for a moment, this capacitor helps out."],
+    "sensor.VIN": ["Sensor power", "It brings 3.3 V to the sensor."],
+    "switch.2": ["Battery plus to the switch", "The electricity of the battery goes through the switch first."],
+    "r1.1": ["Battery voltage to the resistors", "With the switch ON, the main board can measure the battery."],
+    "mainsock.plus": ["Switch to the main board", "With the switch ON, the battery feeds the main board."]
+  },
+  "tests": [
+    { "t": "Battery plus and minus", "a": "batsock.plus", "b": "batsock.minus", "say": "Put the switch to ON.", "res": "apart" },
+    { "t": "The switch", "a": "batsock.plus", "b": "mainsock.plus", "say": "Move the switch to ON, then to OFF.", "res": [["No beep", "", "Solder is missing. Look at the switch and its wires."], ["Only when ON", "ok", "The switch works."], ["Keeps beeping", "stop", "Solder joins two legs. Remove it."]] },
+    { "t": "Restart pin of the screen", "only": "b", "a": "screen.RST", "b": "screen.VCC", "res": [["No beep", "", "The wire between them is missing or loose."], ["Keeps beeping", "ok", "One wire joins them. Both points then have 3.3 V."], ["On and off", "", "The wire is loose. Solder it again."]] }
+  ],
+  "stages": [
+    { "name": "First try, without the battery", "try": [
+      { "t": "Put the program on the main board", "only": "a", "on": ["main"], "side": "front", "b": "Connect only the main board to the computer. Send the program. Then take USB out." },
+      { "t": "Put the program on the main board", "only": "b", "on": ["main"], "side": "front", "src": "sheet", "b": "Connect only the main board to the computer. In the program, change RST_PIN to -1. Send the program. Then take USB out." },
+      { "t": "Solder the plug to the main board", "on": ["main"], "b": "On the back of the main board, solder red to BAT+ and black to BAT−. No solder may join the two pads." },
+      { "t": "Put the main board in", "on": ["main"], "lift": ["main"], "pts": ["main.P1", "main.P6", "main.5V", "main.P9"], "side": "front", "b": "Push its plug into the second socket. Then push the board into its two rows. P1 is at the top left." },
+      { "t": "Put the screen in", "on": ["screen"], "lift": ["screen"], "pts": ["screen.RST", "screen.VCC"], "side": "front", "b": "RST is on the left and VCC is on the right." },
+      { "t": "Put the cap on the knob", "on": ["cap", "knob"], "lift": ["cap"], "side": "front", "b": "Push the cap onto the knob." },
+      { "t": "Connect the USB cable", "on": ["main", "screen"], "b": "The battery is still away, and the switch is OFF. Look at the screen.", "res": [["Heat or a smell", "stop", "Unplug immediately."], ["A number", "ok", "Go on."], ["It stays dark", "stop", "Unplug. Check the wires of the screen."]] },
+      { "t": "Try the knob", "on": ["knob", "knob.A", "knob.B", "knob.SW"], "side": "front", "b": "Turn the knob one click to the right. Then press it once.", "res": [["The number moves", "ok", "The knob works."], ["Nothing", "stop", "Unplug. Check the wires of the knob."], ["It goes back", "", "The wires A and B are swapped."]] },
+      { "t": "Unplug USB and take the screen out", "on": ["rowscreen"], "off": ["screen"], "b": "The battery goes under the screen. Lift the screen straight up." }
+    ] },
+    { "name": "Add the battery last", "try": [
+      { "t": "Tape under the battery", "on": ["tape"], "b": "Cut all legs on the back short first. Then cover the holes under the battery with tape." },
+      { "t": "Measure the battery plug", "on": ["batsock"], "b": "Set your meter to DC volts. Hold red on the red wire and black on the black wire. Then compare the plug with the socket: red must go to plus.", "res": [["3.0–4.2 V", "ok", "The number is right."], ["A minus sign", "stop", "Plus and minus are swapped."], ["Another number", "stop", "Do not use this battery."]] },
+      { "t": "Plug in the battery", "on": ["bat", "batsock"], "b": "The switch is OFF, and USB is out. Push the plug into the battery socket. Nothing may press on the battery." },
+      { "t": "Measure at P2", "pts": ["main.P2", "main.GND"], "side": "back", "b": "Set your meter to DC volts. Red goes to P2 and black goes to GND, as in the picture. Put the switch to ON, then to OFF.", "res": [["ON: 1.5–2.1 V", "ok", "This is half of the battery."], ["OFF: almost 0", "ok", "The switch cuts the battery off."], ["Anything else", "stop", "Leave the switch OFF. Look for the mistake."]] },
+      { "t": "Put the screen back", "on": ["screen"], "b": "The switch is OFF. Push the screen in, then switch ON." },
+      { "t": "Back cover", "on": ["post"], "b": "Switch OFF. Screw the four posts to the back." }
+    ] }
+  ],
+  "checks": [
+    ["check", "The battery plug can be the wrong way around", "Sellers do not agree on which side is plus. The wrong way around can start a fire. Measure the plug before you push it in.", ["batsock", "bat"], "sheet"],
+    ["check", "The sensor can have another pin order", "This plan needs VIN, GND, OUT. Read the letters on yours before you solder it.", ["sensor", "sensor.VIN", "sensor.GND", "sensor.OUT"], "note"],
+    ["check", "The program must change first", "The program still uses pin P5 for the screen. Change one line, as the steps say.", ["screen.RST", "screen"], "sheet", "b"],
+    ["check", "Two pins read the knob", "The program reads the knob on {pin TURN_A} and {pin TURN_B}, and its button on {pin PRESS}.", ["main", "knob", "knob.A", "knob.B"], "sheet board-a"],
+    ["none", "The names of the pins are right", "The names come from the drawing of the main board.", ["main"], "board-a/1"]
+  ],
+  "help": [
+    ["Something gets hot or smells", "Unplug USB and put the switch to OFF. If the battery is hot, do not touch it. Keep other people away.", ["bat", "main"]],
+    ["The screen stays dark", "Unplug USB and switch OFF. Then check the wires to VCC and GND of the screen.", ["screen", "screen.VCC", "screen.GND"]],
+    ["The battery does not charge", "It charges only when USB is in and the switch is ON.", ["switch", "switch.2", "mainsock.plus"]]
+  ],
+  "sources": {
+    "sheet": ["Test plan of the meter", "https://maker.example/meter", "Invented for the tests"],
+    "note": ["A note for the tests", "", "It has no address, so a visitor does not see it"]
+  },
+  "trial": { "name": "the first try of the meter", "has": { "board-a": 1, "screen-a": 1, "btn": 1, "bread": 1, "mf": 7 } }
+}

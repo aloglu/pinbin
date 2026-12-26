@@ -58,7 +58,7 @@ export async function open(url, profile, models) { // models: nothing for a page
   if (profile == 'mobile-portrait') await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 664, deviceScaleFactor: 2, mobile: true }); // As high as a page inside Safari on an iPhone
   const p = {
     ...c, errors, url,
-    go: async h => { // part-uno, or an address such as /parts/arduino-uno-copy
+    go: async h => { // part-uno, or an address such as /parts/arduino-uno
        await saveCoverage(c); await c.send('Page.navigate', { url: 'about:blank' }); await c.send('Page.navigate', { url: h.startsWith('/') || /^(projects|to-buy|settings)$/.test(h) ? url + '/' + h.replace(/^\//, '') : `${url}/#${h}` }); await c.waitFor(PAGE_READY, 'the page'); await wait(150); },
     is: (js, what = js) => c.waitFor(js, what, 20000),
     text: sel => c.evaluate(`return document.querySelector(${J(sel)})?.innerText.replaceAll('\\u00a0', ' ') ?? null`),

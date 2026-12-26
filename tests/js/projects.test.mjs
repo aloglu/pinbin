@@ -37,9 +37,9 @@ async function device(s, kept = {}, parts = s.part) {
 
 test('all projects are there, and the state of each follows from the records', async () => {
   const d = await device(server());
-  assert.deepEqual([...d.js('projects().map(p => p.id)')].sort(), ['kadran', 'night', 'timer']);
+  assert.deepEqual([...d.js('projects().map(p => p.id)')].sort(), ['meter', 'night', 'timer']);
   assert.equal(d.state('night'), 'Not started');
-  assert.equal(d.state('kadran'), 'Waits for parts');
+  assert.equal(d.state('meter'), 'Waits for parts');
   assert.equal((await device(server([{ id: 'b', rev: 1, project: 'timer', state: 'apart' }]))).state('timer'), 'Taken apart');
   assert.equal((await device(server([{ id: 'b', rev: 1, project: 'timer', state: 'built' }]))).state('timer'), 'Built');
 });
@@ -127,14 +127,14 @@ test('a color is kept, and the color of the plan is not', async () => {
 
 test('the other variant keeps the steps that both have, and names the wires that must go', async () => {
   const s = server(), d = await device(s);
-  await d.done('kadran', 0);
-  const only = d.js(`(() => { const t = () => PLAN.kadran.wires().map(w => w.t), a = t(); ST.v.kadran = 'd0'; const b = t(); ST.v.kadran = 'v2'; return a.filter(x => !b.includes(x)); })()`);
+  await d.done('meter', 0);
+  const only = d.js(`(() => { const t = () => PLAN.meter.wires().map(w => w.t), a = t(); ST.v.meter = 'b'; const b = t(); ST.v.meter = 'a'; return a.filter(x => !b.includes(x)); })()`);
   assert.ok(only.length > 0);
-  await d.js(`want('kadran', { done: { [slug(${JSON.stringify(only[0])})]: true } }, 'x')`);
-  await d.js(`want('kadran', { variant: 'd0' }, 'Variant')`);
-  assert.equal(s.build[0].variant, 'd0');
-  assert.match(d.state('kadran'), /^Step 2 /);
-  assert.deepEqual([...d.js('leftOver(PLAN.kadran)')], [only[0]]);
+  await d.js(`want('meter', { done: { [slug(${JSON.stringify(only[0])})]: true } }, 'x')`);
+  await d.js(`want('meter', { variant: 'b' }, 'Variant')`);
+  assert.equal(s.build[0].variant, 'b');
+  assert.match(d.state('meter'), /^Step 2 /);
+  assert.deepEqual([...d.js('leftOver(PLAN.meter)')], [only[0]]);
 });
 
 test('a project that is built has its parts, and another project says so', async () => {
@@ -150,15 +150,15 @@ test('a project that is built has its parts, and another project says so', async
 
 test('a project without a part record is left out, and the others stay', async () => {
   const d = await device(server(), {}, part.filter(p => p.id != 'lcd'));
-  assert.deepEqual([...d.js('projects().map(p => p.id)')].sort(), ['kadran', 'night']);
+  assert.deepEqual([...d.js('projects().map(p => p.id)')].sort(), ['meter', 'night']);
 });
 
 test('the parts of a project say how many there are', async () => {
   const d = await device(server()), say = (id, n) => d.js(`haveSay(P['${id}'], ${n})`);
   assert.equal(say('btn', 1), '1 of 4');
-  assert.equal(say('enc2', 1), '2 ordered');
+  assert.equal(say('knob-a', 1), '2 ordered');
   assert.equal(say('ledy', 1), '1, not counted');
-  assert.equal(say('pb', 1), 'None');
+  assert.equal(say('pcb-a', 1), 'None');
 });
 
 test('the server accepts each step, wire and variant of each project', async () => {
@@ -178,7 +178,7 @@ test('a project that comes in, changes or goes shows at once', async () => {
   assert.ok([...now({ project: [{ ...night, rev: 9, goal: 'Another goal' }] })].some(n => n.endsWith('Another goal')));
   assert.notEqual(d.js('PLAN.night.key3()'), key, 'a new version gets a new 3D model');
   const desk = () => JSON.parse(d.js('JSON.stringify(DESK)')); assert.deepEqual(desk(), []);
-  now({}); assert.deepEqual(desk().map(t => [t.of, t.has.length]), [['kadran', 5]], 'an earlier try comes from the record of its project');
+  now({}); assert.deepEqual(desk().map(t => [t.of, t.has.length]), [['meter', 5]], 'an earlier try comes from the record of its project');
   assert.deepEqual([...now({ project: [] })], []);
 });
 
@@ -215,7 +215,7 @@ test('steps and wires are made once, and again when something changes', async ()
   assert.equal(same(), true);
   d.js("globalThis.W0 = PLAN.night.wires(); const w = W0.find(w => !w.bare); globalThis.ID = w.id; ST.wire.night = { [w.id]: 'Purple' }");
   assert.deepEqual([d.js('PLAN.night.wires() == W0'), d.js('PLAN.night.wires().find(w => w.id == ID).c == COLORS.Purple'), same()], [false, true, true]);
-  d.js("globalThis.K0 = PLAN.kadran.steps(); ST.v.kadran = PLAN.kadran.variants[1].id"); assert.equal(d.js('PLAN.kadran.steps() == K0'), false);
+  d.js("globalThis.K0 = PLAN.meter.steps(); ST.v.meter = PLAN.meter.variants[1].id"); assert.equal(d.js('PLAN.meter.steps() == K0'), false);
   assert.throws(() => d.js('PLAN.night.steps().push(1)'), /extensible|read only|frozen/); // Everybody gets the same list, so nobody may change it
 });
 

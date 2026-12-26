@@ -93,8 +93,8 @@ export const ways = size => async t => {
   await t.test('search from an open page', async () => {
     await start('parts'); await press('#ls a[data-page="part-uno"]'); await p.find('led'); const found = await seen(); assert.match(found.list, /results$/);
     await press('#ls a[data-page="part-ledr"]'); const s = await back(); if (phone) same(s, found); else assert.deepEqual([s.page, s.query], [found.page, 'led']);
-    await press('#clr'); assert.equal(await p.evaluate(`return document.querySelector('h1').textContent`), 'Arduino Uno, copy');
-    if (phone) { await p.find('uno'); assert.equal((await press('#ls a[data-page="part-uno"]')).page, 'Arduino Uno, copy', 'the page that is open already'); }
+    await press('#clr'); assert.equal(await p.evaluate(`return document.querySelector('h1').textContent`), 'Arduino Uno');
+    if (phone) { await p.find('uno'); assert.equal((await press('#ls a[data-page="part-uno"]')).page, 'Arduino Uno', 'the page that is open already'); }
   });
 
   await t.test('To Buy, its part, and back. A removed row leaves its page', async () => {
@@ -132,7 +132,7 @@ export const ways = size => async t => {
     await t.test('the details can go away, and come back with the next choice', async () => {
       await start('part-uno'); const see = () => p.evaluate(`return document.querySelector('#rows').checkVisibility()`), room = () => p.evaluate(`return room()`), before = await room(); assert.ok(before > 300);
       await p.tap('#fold'); assert.equal(await see(), false); assert.equal(await room(), 0); await p.tap('#fold'); assert.equal(await see(), true); assert.equal(await room(), before);
-      await p.tap('#fold'); await p.tap('#ls a[data-page="part-xiao"]'); assert.equal(await see(), true); await p.tap('#fold'); await p.evaluate(`pick('pin', 2); return 1`); assert.equal(await see(), true);
+      await p.tap('#fold'); await p.tap('#ls a[data-page="part-board-a"]'); assert.equal(await see(), true); await p.tap('#fold'); await p.evaluate(`pick('pin', 2); return 1`); assert.equal(await see(), true);
     });
     await t.test('the details never cover a button of the picture', async () => {
       for (const w of [900, 1024, 1440, 2000]) {
@@ -172,14 +172,14 @@ export const rowsOpen = size => async t => {
   });
 
   await t.test('a row with enough space does not move at all, open or closed, also when another one closes above it', async () => {
-    await start('project-kadran'); await press('[data-tab=Wires]'); const l = await all('wire'), a = at('wire', l[2]), b = at('wire', l[4]);
+    await start('project-meter'); await press('[data-tab=Wires]'); const l = await all('wire'), a = at('wire', l[2]), b = at('wire', l[9]);
     await press(a); await p.evaluate(`scroller().scrollTop += document.querySelector(${J(b)}).getBoundingClientRect().top - ${phone ? 420 : 500}; return 1`); await still();
     if (size == 'sideways') return; // Too low for two open rows
     const y = await place(b); const near = (a, what) => assert.ok(Math.abs(a - y) <= 1, `${what}: ${a}, not ${y}`); await press(b); near(await place(b), 'open'); assert.equal(await p.evaluate(`return document.querySelectorAll('#rows .un').length`), 1); await press(b); near(await place(b), 'closed');
   });
 
   await t.test('the wires, parts and checks of a project', async () => {
-    await start('project-kadran'); for (const [tab, k] of [['Wires', 'wire'], ['Parts', 'obj'], ['Checks', 'chk']]) { await press(`[data-tab=${tab}]`); await walk(k, tab); }
+    await start('project-meter'); for (const [tab, k] of [['Wires', 'wire'], ['Parts', 'obj'], ['Checks', 'chk']]) { await press(`[data-tab=${tab}]`); await walk(k, tab); }
   });
 
   await t.test('the tabs stay where they are, also when the next one is short', async () => {
@@ -223,7 +223,7 @@ export const arriving = size => async t => {
   t.after(async () => { await saveCoverage(p); await p.close(); });
 
   await t.test('each page has an address with its name, and links from before still work', async () => {
-    for (const [h, want, title] of [['', '/parts', ''], ['shopping', '/to-buy', ''], ['part-uno', '/parts/arduino-uno-copy', 'Arduino Uno, copy'], ['/parts/uno', '/parts/arduino-uno-copy', 'Arduino Uno, copy'], ['/projects/night-light', '/projects/night-light', 'Night light'], ['project-draft-1', '/drafts/dim-light', 'Dim light'], ['/find-a-resistor/220', '/find-a-resistor/220', 'Find a resistor'], ['buy-buy-4', '/to-buy/screw-3-mm', '']]) {
+    for (const [h, want, title] of [['', '/parts', ''], ['shopping', '/to-buy', ''], ['part-uno', '/parts/arduino-uno', 'Arduino Uno'], ['/parts/uno', '/parts/arduino-uno', 'Arduino Uno'], ['/projects/night-light', '/projects/night-light', 'Night light'], ['project-draft-1', '/drafts/dim-light', 'Dim light'], ['/find-a-resistor/220', '/find-a-resistor/220', 'Find a resistor'], ['buy-buy-4', '/to-buy/screw-3-mm', '']]) {
       await p.go(h); assert.equal(await path(), want); if (title) { assert.equal(await p.text('h1'), title); assert.equal(await p.evaluate('return document.title'), title + ' · Pinbin'); }
     }
   });
@@ -240,15 +240,15 @@ export const arriving = size => async t => {
   });
 
   await t.test('two parts with one name: each has its own address, and the model tells them apart', async () => {
-    const { name, type } = (await p.now())('uno'); await p.other({ do: 'create', kind: 'part', id: 'uno-b', data: { name, type, model: 'With the chip CH340' } });
-    await p.go('parts'); const l = (await p.all('#ls a')).filter(x => x.startsWith(name)); assert.equal(l.length, 2); assert.ok(l.some(x => /With the chip CH340/.test(x)), l.join('|'));
-    await p.go('part-uno-b'); assert.equal(await path(), '/parts/arduino-uno-copy-2'); assert.match(await p.text('h1'), /With the chip CH340/);
+    const { name, type } = (await p.now())('uno'); await p.other({ do: 'create', kind: 'part', id: 'uno-b', data: { name, type, model: 'With another chip' } });
+    await p.go('parts'); const l = (await p.all('#ls a')).filter(x => x.startsWith(name)); assert.equal(l.length, 2); assert.ok(l.some(x => /With another chip/.test(x)), l.join('|'));
+    await p.go('part-uno-b'); assert.equal(await path(), '/parts/arduino-uno-2'); assert.match(await p.text('h1'), /With another chip/);
     assert.ok(await p.evaluate(`const h = document.querySelector('h1').getBoundingClientRect(), b = document.querySelector('${phone ? '#bar' : '#rows'}').getBoundingClientRect(); return h.top >= b.top && h.bottom <= b.bottom && h.right <= b.right`));
     await p.other({ do: 'remove', id: 'uno-b', rev: 1 });
   });
 
   await t.test('a press with Ctrl leaves the link to the browser, so it opens a tab', async () => {
-    await p.go('parts'); assert.deepEqual(await p.evaluate(`const a = document.querySelector('#ls a[data-page="part-uno"]'); let kept; addEventListener('click', e => { kept = !e.defaultPrevented; e.preventDefault(); }, { once: true }); a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })); return [kept, ST.here, a.getAttribute('href')]`), [true, 'parts', '/parts/arduino-uno-copy']);
+    await p.go('parts'); assert.deepEqual(await p.evaluate(`const a = document.querySelector('#ls a[data-page="part-uno"]'); let kept; addEventListener('click', e => { kept = !e.defaultPrevented; e.preventDefault(); }, { once: true }); a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })); return [kept, ST.here, a.getAttribute('href')]`), [true, 'parts', '/parts/arduino-uno']);
   });
 
   await t.test('loading the page: it appears once, in one piece, and the flat drawing never comes before the model', async () => {
@@ -256,7 +256,7 @@ export const arriving = size => async t => {
       try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) SHIFT += e.value; })).observe({ type: 'layout-shift', buffered: true }); } catch { /* This browser does not count it */ }
       const box = s => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height].map(Math.round).join(' '); };
       const look = () => { const a = document.querySelector('#app'); if (a && a.checkVisibility({ visibilityProperty: true, opacityProperty: true })) { const s = JSON.stringify({ bar: box('#bar'), seek: box('#seek'), view: box('#view'), rows: box('#rows'), flat: !!document.querySelector('#flat')?.innerHTML }); if (SEEN.at(-1) != s) SEEN.push(s); } requestAnimationFrame(look); }; look(); }` });
-    for (const h of ['/parts/arduino-uno-copy', '/projects/night-light', '/parts', '/settings']) {
+    for (const h of ['/parts/arduino-uno', '/projects/night-light', '/parts', '/settings']) {
       await p.send('Page.navigate', { url: url + h }); await p.is(`document.readyState == 'complete' && window.READY && ST.painted && SEEN.length && (stacked() && !route() || ST.cur[0] == 'set' || is3())`, h); /* SEEN: a slow computer can need a moment for its first picture */ await new Promise(r => setTimeout(r, 400));
       const [l, shift] = await p.evaluate(`return [SEEN.map(x => JSON.parse(x)), SHIFT]`); assert.equal(l.length, 1, `${h}: ${JSON.stringify(l)}`); assert.equal(l[0].flat, false, h); assert.ok(shift < .001, `${h}: ${shift}`);
     }
@@ -265,12 +265,12 @@ export const arriving = size => async t => {
 
   await t.test('a finger or a mouse leaves no ring, the keyboard shows one', async () => { // The owner saw a blue ring around the row after going back
     const ring = () => p.evaluate(`return [...document.querySelectorAll('*')].filter(e => { const s = getComputedStyle(e); return s.outlineStyle != 'none' && parseFloat(s.outlineWidth) > 0; }).map(e => e.id || e.className || e.tagName)`);
-    await p.go('parts'); await p.tap('#ls a[data-page="part-xiao"]'); await p.is(`ST.here == 'part-xiao'`); await new Promise(r => setTimeout(r, 200)); assert.deepEqual(await ring(), []);
+    await p.go('parts'); await p.tap('#ls a[data-page="part-board-a"]'); await p.is(`ST.here == 'part-board-a'`); await new Promise(r => setTimeout(r, 200)); assert.deepEqual(await ring(), []);
     await p.tap('#rows [data-k=pin][data-i="2"]'); assert.deepEqual(await ring(), []);
     await p.evaluate(`history.back(); return 1`); await p.is(`ST.here == 'parts'`); await new Promise(r => setTimeout(r, 300)); assert.deepEqual(await ring(), []);
     if (phone) assert.equal(await p.evaluate(`return document.querySelectorAll('#ls [aria-current=true]').length`), 0); // And no row looks chosen
     await p.key('Tab'); assert.equal((await ring()).length, 1);
-    await p.tap('#ls a[data-page="part-xiao"]'); await new Promise(r => setTimeout(r, 200)); assert.deepEqual(await ring(), []);
+    await p.tap('#ls a[data-page="part-board-a"]'); await new Promise(r => setTimeout(r, 200)); assert.deepEqual(await ring(), []);
   });
   quiet(p);
 };

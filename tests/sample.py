@@ -9,47 +9,46 @@ from PIL import Image, ImageDraw
 from pinbin.kinds import EXAMPLES, from_files
 from pinbin.store import Store
 
-KADRAN = from_files(Path(__file__).parent / "projects" / "kadran")  # A project on a board for solder
-DATA = json.loads((Path(__file__).parent / "parts.json").read_text("utf-8"))  # Plain models, legs and limits for the parts below. Pinbin itself knows no part
+METER = from_files(Path(__file__).parent / "projects" / "meter")  # An invented project on a board for solder. Nobody builds it
+DATA = json.loads((Path(__file__).parent / "parts.json").read_text("utf-8"))  # Plain blocks, legs and limits for the parts below. They are invented, or they belong to the two examples of Pinbin. Pinbin itself knows no part
 LED = "A small light. Electricity can go through it one way only: in at the long leg, out at the short leg."
 PARTS = [
-    ("uno", 1, {"name": "Arduino Uno, copy", "type": "Boards", "model": "CH340", "what": "A small computer on a board. It runs one program: yours.",
+    ("uno", 1, {"name": "Arduino Uno", "type": "Boards", "model": "R3", "what": "A small computer on a board. It runs one program: yours.",
                 "care": "A pin can give 20 mA. That is enough for one small light, but not for a motor.", "photo": "sample.png",
                 "facts": [{"name": "Power in", "value": "USB, 5 V", "say": "The square USB socket gives it power and programs.", "src": 0}, {"name": "Each pin gives", "value": "20 mA"}],
-                "check": [{"title": "Your chip is a newer version", "say": "Your computer can refuse to send programs to it."}],
+                "check": [{"title": "The small light is weak", "say": "This is a warning for the tests. Look at it closely."}],
                 "src": [{"name": "Arduino Uno pins", "url": "https://docs.arduino.cc/", "say": "The maker’s own document"}]}),
     ("lcd", 1, {"name": "Text screen, 16 × 2", "type": "Screens", "what": "It shows two lines of 16 letters.", "care": "It needs 5 V.", "place": "Blue box"}),
     ("ledr", 5, {"name": "Red LED, 5 mm", "type": "Lights and sound", "what": LED, "care": "Always use a [[resistor]] with it.", "place": "Drawer 2"}),
     ("ledy", 0, {"name": "Yellow LED, 5 mm", "type": "Lights and sound", "what": LED, "count": "Some", "place": "Drawer 2"}),
-    ("aht", 0, {"name": "Air sensor", "type": "Sensors", "what": "It measures the temperature.", "care": "Read the small letters on your board first.", "unsure": True}),
+    ("sensor-a", 0, {"name": "Air sensor", "type": "Sensors", "what": "It measures the temperature.", "care": "Read the small letters on your board first.", "unsure": True}),
     ("c104", 3, {"name": "Small capacitor, 100 nF", "type": "Small parts", "what": "It holds a little electricity, like a very small water tank."}),
     ("charger", 1, {"name": "Battery charger", "type": "Power", "what": "This board charges one battery.", "photo": "sample.png",
                     "pins": [{"name": "B+", "role": "Battery plus"}, {"name": "B-", "role": "Battery minus", "say": "Connect this one first."}]}),
-    ("finder", 1, {"name": "Distance finder, HC-SR04", "type": "Sensors", "what": "It measures how far away something is."}),
-    ("pins-15", 2, {"name": "Row of 40 long pins", "type": "Wires and sockets", "what": "You can break off as many pins as you need."}),
+    ("finder", 1, {"name": "Distance finder", "type": "Sensors", "what": "It measures how far away something is."}),
+    ("long-pins", 2, {"name": "Row of 40 long pins", "type": "Wires and sockets", "what": "You can break off as many pins as you need."}),
     ("box", 1, {"name": "Clear box", "type": "Tools", "what": "It keeps small parts apart."}),
     *[(f"screw-{n}", n, {"name": f"Screw, {n} mm", "type": "Screws and covers", "what": "It holds two things together."}) for n in range(1, 41)],
 ]
-BUYS = [("buy-1", "aht", 1, "ordered", "Blue shop"), ("buy-2", "c104", 20, "ordered", "Blue shop"), ("buy-3", "ledy", 10, "ordered", ""),
+BUYS = [("buy-1", "sensor-a", 1, "ordered", "Blue shop"), ("buy-2", "c104", 20, "ordered", "Blue shop"), ("buy-3", "ledy", 10, "ordered", ""),
         ("buy-4", "screw-3", 2, "buy", "")]
 
 # With "projects", also every part that the three projects need: the id, how many, the kind, and the name
 MORE = [tuple(x.split("|")) for x in """
-xiao|1|Boards|XIAO ESP32-S3
-round|1|Screens|Round screen, 1.28 inch
-enc2|0|Buttons and knobs|Turning knob with button, blue
-kcap|1|Buttons and knobs|Black cap for the knob
-slide|4|Buttons and knobs|Slide switch
-pb|0|Boards to build on|Board for solder, 5 × 7 cm
-r220000|2|Small parts|Resistor, 220 kΩ
-c47|20|Small parts|Capacitor, 47 µF
-jst|20|Wires and sockets|Battery socket and plug
-sockets|2|Wires and sockets|Socket row, 40 holes
-wire-30|0|Wires and sockets|Very thin wire, yellow
-lipo|2|Power|Battery, 500 mAh
-tape|1|Screws and covers|Yellow heat tape
-spacer|0|Screws and covers|Hard support block
-post-8|12|Screws and covers|Brass post, 8 mm
+board-a|1|Boards|Test board A
+screen-a|1|Screens|Test screen A
+knob-a|0|Buttons and knobs|Test knob A
+cap-a|1|Buttons and knobs|Test cap for the knob
+switch-a|3|Buttons and knobs|Test switch A
+pcb-a|0|Boards to build on|Test board for solder
+r100000|5|Small parts|Resistor, 100 kΩ
+cap-big|5|Small parts|Capacitor, 10 µF
+socket-a|5|Wires and sockets|Test socket and plug
+row-a|2|Wires and sockets|Row of 40 sockets
+wire-a|0|Wires and sockets|Thin wire
+battery-a|1|Power|Test battery A
+tape-a|1|Screws and covers|Tape
+post-a|5|Screws and covers|Post, 6 mm
 bread|2|Boards to build on|Breadboard, half size
 ldr|2|Sensors|Light sensor, 5 mm
 r10000|9|Small parts|Resistor, 10 kΩ
@@ -60,9 +59,9 @@ mm|30|Wires and sockets|Jumper wire, pin to pin
 mf|20|Wires and sockets|Jumper wire, pin to socket
 link|40|Wires and sockets|Short wire, bent
 usbb|1|Wires and sockets|USB cable, type B
-ec11|1|Buttons and knobs|Turning knob, black
+ec11|1|Buttons and knobs|Turning knob
 buzz|2|Lights and sound|Buzzer, 5 V
-npn|10|Small parts|Transistor, 2N2222
+npn|10|Small parts|Transistor
 """.strip().splitlines()]
 
 
@@ -80,8 +79,8 @@ def fill(folder, projects=False, draft=False):
     if projects:
         s.apply("sample-projects", "import", "Parts for the projects", [a for i, n, t, name in MORE for a in (
             {"do": "create", "kind": "part", "id": i, "data": {**DATA.get(i, {}), "name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
-            {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "enc2", "want": 2, "state": "ordered"}},
-            *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in [*EXAMPLES.items(), KADRAN])])
+            {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "knob-a", "want": 2, "state": "ordered"}},
+            *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in [*EXAMPLES.items(), METER])])
     if draft:  # A dimmer night light with a new part. The layout is the known one, because the resistor has the same size.
         show, r470 = json.loads(json.dumps(EXAMPLES["night"])), {"name": "Resistor, 470 Ω", "type": "Small parts", "what": "It holds more electricity back.", "fit": {"ohm": 470}}
         show |= {"name": "Dim light", "goal": "A softer light that comes on when the room gets dark."}

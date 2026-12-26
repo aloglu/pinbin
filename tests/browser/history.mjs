@@ -24,7 +24,7 @@ export const history = size => async t => {
   });
 
   await t.test('an open row and its list are one block, and Undo stands at its right edge', async () => {
-    await open('From another device'); assert.deepEqual(await p.evaluate(`return [...document.querySelectorAll('#rows .inner .r')].map(e => e.innerText.replace(/\\s*\\n\\s*/g, ' | ').replaceAll('\\u00a0', ' '))`), ['Red LED, 5 mm | Drawer 2 → Desk organizer, A1', 'Arduino Uno, copy | Desk organizer, B1']);
+    await open('From another device'); assert.deepEqual(await p.evaluate(`return [...document.querySelectorAll('#rows .inner .r')].map(e => e.innerText.replace(/\\s*\\n\\s*/g, ' | ').replaceAll('\\u00a0', ' '))`), ['Red LED, 5 mm | Drawer 2 → Desk organizer, A1', 'Arduino Uno | Desk organizer, B1']);
     const [colors, right] = await p.evaluate(`const g = e => document.querySelector('#rows ' + e), c = e => getComputedStyle(g(e)).backgroundColor, x = e => Math.round(g(e).getBoundingClientRect().right); return [[c('[aria-expanded=true]'), c('.un'), c('.inner')], [x('.who .b'), x('.inner .v')]]`);
     assert.equal(new Set(colors).size, 1, colors.join()); assert.equal(right[0], right[1]);
   });

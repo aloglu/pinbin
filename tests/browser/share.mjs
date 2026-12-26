@@ -71,19 +71,19 @@ export const sharing = size => async t => {
   });
 
   await t.test('a visitor sees one part, without counts and places', async () => {
-    for (const id of ['uno', 'bread', 'box', 'kadran']) await fetch(`${url}/api/links/${id}`, { method: 'POST' });
+    for (const id of ['uno', 'bread', 'box', 'meter']) await fetch(`${url}/api/links/${id}`, { method: 'POST' });
     await visit('uno'); assert.deepEqual(await seen('#rows [data-f], #rows [data-does], #rows .go'), []); assert.deepEqual(await seen('#rows h3'), ['About this part']); assert.deepEqual(await seen('.tabs button'), ['Pins', 'Sources']);
     assert.match(await p.text('#rows'), /Power in/); await p.tap('#rows [data-k=pin]'); await p.is(`document.querySelector('.un')`);
     await visit('bread'); await p.is('is3()', 'the 3D model'); assert.deepEqual(await seen('.tabs button'), []);
     await visit('box'); assert.deepEqual(await seen('.tabs button'), []);
-    await visit('kadran'); await p.tap('[data-v]:not([aria-pressed=true])'); await p.is(`document.querySelectorAll('[data-v]')[1].ariaPressed == 'true'`); await p.tap('[data-start]'); await step(1);
+    await visit('meter'); await p.tap('[data-v]:not([aria-pressed=true])'); await p.is(`document.querySelectorAll('[data-v]')[1].ariaPressed == 'true'`); await p.tap('[data-start]'); await step(1);
   });
 
   for (const theme of ['light', 'dark']) await t.test(`each screen passes the audit, ${theme}`, async () => {
     const found = [], look = async name => { await wait(200); found.push(...(await auditPage(p)).map(f => `${name}: ${f.check}, ${f.where}, ${f.detail}`)); };
     await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
     await p.go('project-night'); await p.tap('[data-share]'); await p.is(`${window1} && document.querySelector('#share-link')`); await look('the link'); await p.tap('#ask .off'); await p.is(`/you get a new link/.test(document.querySelector('#ask').innerText)`); await look('stop'); await p.tap('#ask .b', 'Cancel');
-    for (const id of ['night', 'kadran', 'uno', 'bread', 'box']) { await visit(id); if (id != 'box') await p.is('is3()', 'the 3D model'); await look(id); }
+    for (const id of ['night', 'meter', 'uno', 'bread', 'box']) { await visit(id); if (id != 'box') await p.is('is3()', 'the 3D model'); await look(id); }
     await visit('night'); await p.tap('[data-start]'); await step(1); await look('a step');
     assert.deepEqual(found, []);
   });

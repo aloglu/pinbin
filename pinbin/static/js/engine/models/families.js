@@ -69,7 +69,7 @@ export function FAM3(K) {
   };
   const magnet = (d, h) => { const g = group(), r = d / 2, b = Math.min(.18, h / 4); lathe(g, [[0, 0], [r - b, 0], [r, b], [r, h - b], [r - b, h], [0, h]], std('#d8dadd', .16, 1), 0, 0, 0, 80); return { g, view: [-.4, .95] }; };
 
-  // w × h × t: the number of the battery says its size. PX502251 is 5.0 mm thick, 22 mm wide and 51 mm long.
+  // w × h × t: the number on a battery often says its size. 402030 is 4.0 mm thick, 20 mm wide and 30 mm long.
   function lipo(name, w, h, t, low) {
     const g = group(), f = std('#b9bbbd', .42, .55), amber = std('#c46a08', .3, 0, { transparent: true, opacity: .9 }); bx(g, 3.6, 0, .4, w - 3.6, t, h - .8, f, 1.4, 1.1); for (const z of [.1, h - .5]) bx(g, 3.6, .8, z, w - 3.6, t * .6, .4, f, .1, .08); bx(g, 0, .3, .2, 4.8, t - .6, h - .4, amber, .8, .5);
     print(group(g, 6, 0, h / 2 - 6), w - 8, 12, t + .015, k => { ink(k, (w - 8) / 2, 5, 3, name, '#222427', 500); ink(k, (w - 8) / 2, 9, 2.2, low, '#222427', 400); }, 30);

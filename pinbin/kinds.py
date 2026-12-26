@@ -20,7 +20,7 @@ COLORS = ("Black", "Red", "Blue", "Green", "Yellow", "White", "Orange", "Brown",
 def from_files(folder):
     """A project that is saved as files: its data, its layout, and its program if it has one. Returns its id and the record."""
     data, program = json.loads((folder / "project.json").read_text("utf-8")), folder / f"{folder.name}.ino"
-    return data["id"], {k: v for k, v in data.items() if k not in ("id", "state", "done", "program")} | {
+    return data["id"], {k: v for k, v in data.items() if k not in ("id", "program")} | {
         "plan": json.loads((folder / "layout.json").read_text("utf-8"))} | ({"code": program.read_text("utf-8").strip()} if program.exists() else {})
 
 
