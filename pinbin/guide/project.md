@@ -5,7 +5,7 @@ You send what the project is. Pinbin decides where each part goes, and writes th
 ## How to work
 1. Talk with the person until the goal is clear. Then `look` at what they own. Use those parts first. If something is missing, say so before you design around it, and offer to put it on the To Buy list.
 2. `read` each part. If its `fit` is missing or it says `unsure`, solve that first, with the maker's sheet.
-   A project on a breadboard also needs records with exactly these ids: `bread` (breadboard, half size), `usbb` (the USB cable), `mm` (jumper wire, pin to pin), `mf` (jumper wire, pin to socket) and `link` (short wire, bent). If one is missing, create it first, with the count that the person tells you.
+   A project on a breadboard also needs records with exactly these ids: `bread` (breadboard, half size, unless the project names another one), `usbb` (the USB cable with the square plug, unless the board names another cable), `mm` (jumper wire, pin to pin), `mf` (jumper wire, pin to socket), and `link` (short wire, bent). If one is missing, create it first, with the count that the person tells you.
 3. Write the program. Then `change` with `"draft": true`: one project, and in the same change the parts and rows for To Buy that it needs. You get the steps, wires and checks. Read every step as the person would.
 4. Correct what is wrong, and send the complete change again. The draft gets the new version, on the person's screen too.
 5. Give the person the link. Tell them what the project does, what they need to buy, and which checks are open. They see it with all its pictures, and press **Keep** or **Delete**, or they tell you what to change.
@@ -19,6 +19,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 | `name`, `goal` | `Night light`. The goal is one sentence: what the person gets. |
 | `about` | How they use it, and what it needs: power, solder, other tools. |
 | `board` | The id of the main board: a part whose `fit` has `board`. A project on a board for solder has other fields. See the end of this guide. |
+| `bread` | Only for a full-size breadboard: the id of a part whose `shape` is the ready-made breadboard with the size `full`. Without this field, Pinbin plans with a half-size one. |
 | `with` | The things, each with its own short name: `{"led": {"part": "ledy", "name": "Yellow LED", "legs": {"plus": "lamp", "minus": "GND"}}}`. `legs` says to which **connection** each leg goes. Two legs with the same connection are joined. |
 | `with.….stage` | 0, or a later stage. Then the person adds this thing after the first part works. |
 | `with.….job`, `me`, `why` | Only if two things would get the same name, or if a leg has a special reason here. |
@@ -33,10 +34,16 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 | `archived` | `true` puts the project in the archive, below the other projects. Its steps stay, and its parts still count as used. Only if the person asks for it. |
 
 ## Connections
-- `GND` and `5V` are the two power lines. `SDA` and `SCL` are for a screen or a sensor that uses these two wires.
+- `GND` is ground. Each power of the main board has its volts as the name, such as `5V` or `3V3`. `hubs` in the `fit` of the main board lists them. Give each part the power that its sheet asks for. Never connect two powers. Pinbin gives each power its own + line, so a project can use two at most. `SDA` and `SCL` are for a screen or a sensor that uses these two wires.
 - A connection to a pin has the **same name in the program**, as a constant with a number: `const byte LIGHT = 9;`. Pinbin may choose another pin, and it then corrects the number in the program. It reads from the program what a pin must do: `analogRead`, `analogWrite`, `attachInterrupt`, `pinMode`. So use the name, never the number.
 - A name that is not in the program is only a joint between two parts, for example `lamp` between a resistor and an LED.
 - `can` in the `fit` of the main board lists the pins that Pinbin can use, and what each of them can do.
+
+## A board with 3.3 V
+Many small boards send 3.3 V, and their pins break at 5 V. Pinbin checks this, but only with the numbers in the records (`most`, `volts`, `gives`, `sends`, `hears`).
+- If a part can work with 3.3 V, give it `3V3`. Then nothing else is necessary.
+- If a part needs 5 V and sends a signal back, two resistors must lower that signal. 1 kΩ from the part to the pin and 2 kΩ from the pin to `GND` make 3.3 V from 5 V. Give the leg its own connection, such as `echo5`, and the pin the name in the program.
+- If a part needs 5 V and does not notice 3.3 V, it needs another part in between. Say so.
 
 ## The program
 - Every pin that the program reads needs something to rest on: `INPUT_PULLUP` for a button to `GND`, or a resistor.
@@ -50,7 +57,7 @@ In `help`, `checks`, `t` and `b`, name a place as `{led.plus}`, `{at led.minus}`
 ## Later changes
 - An edit keeps the layout if it is still right.
 - While the person builds, or after they built it, a change that needs another layout is refused. So is a change of the title of a step that they did. Ask them. Often a second project with its own id is better.
-- After you change the program of a project that is built, tell the person to copy it and send it to the Arduino again.
+- After you change the program of a project that is built, tell the person to copy it and send it to the main board again.
 
 ## A project on a board for solder
 Pinbin can show a project whose `board` is a board for solder, but it **cannot plan a new one yet**. You can change its words, such as `goal`, `about`, `wiring`, `help` and `checks`. A change of `with` or of a connection needs another layout, so Pinbin refuses it. Tell the person, and do not look for a way around it.

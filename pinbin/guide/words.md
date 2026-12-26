@@ -17,6 +17,6 @@ The person is new to electronics and reads English as plain text. The owner of t
 | LDR. Its resistance decreases with incident light. | It lets more electricity through when it is bright, and less when it is dark. |
 | Current-limiting resistor for the LED. | It holds the electricity back, like a narrow piece in a water pipe. Without it, the light burns out. |
 | Connect the cathode to GND. | The short leg goes into the line with the minus sign. |
-| Debounced tactile input. | You press it, and the Arduino notices. |
+| Debounced tactile input. | You press it, and the main board notices. |
 
 Pinbin explains some words itself. Write `[[resistor]]` or `[[ground]]`, and the person can press the word.

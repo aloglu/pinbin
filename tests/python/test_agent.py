@@ -941,3 +941,100 @@ def test_a_part_that_lends_its_legs(web):
     legs = [["in" if n == "plus" else n, *at] for n, *at in led["fit"]["legs"]]
     text, bad = change(web, {"do": "edit", "id": "ledr", "rev": led["rev"], "set": {"fit": {"job": "Light", "me": "the LED", "legs": legs, "body": led["fit"]["body"]}}})
     assert bad and "Lamp light: with.led: it has no leg plus" in text and now(web, "part", "ledr") == led
+
+
+def test_a_board_from_the_guide_gets_a_project(web):
+    """An agent sends a 3.3 V board with pins, as the guide shows it, and a project for it. Nothing about this board is in Pinbin itself."""
+    fit = json.loads(good(web, "guide", topic="part").split("### A main board")[1].split("```")[1])
+    data = {"name": "Small light", "board": "small", "goal": "A light that you turn on with a button.", "stages": [{"name": "First try"}], "with": {
+        "led": {"part": "ledr", "legs": {"plus": "glow", "minus": "GND"}}, "hold": {"part": "r220", "legs": {"1": "LIGHT", "2": "glow"}}},
+        "code": "const byte LIGHT = 1;\nvoid setup() {\n  pinMode(LIGHT, OUTPUT);\n}\nvoid loop() { digitalWrite(LIGHT, HIGH); }"}
+    board = {"do": "create", "kind": "part", "id": "small", "data": {"name": "Small board", "type": "Boards", "fit": fit}}
+    project = {"do": "create", "kind": "project", "id": "small-light", "data": data}
+    text, bad = change(web, board, project, draft=True)
+    assert bad and "it needs a part record with the id usbc. Create it first" in text  # Its socket is not the square one, so the cable with the square plug does not help
+    cable = {"do": "create", "kind": "part", "id": "usbc", "data": {"name": "USB-C cable", "type": "Wires and sockets", "newshape": {"ready": "usb cable", "plug": "C"}}}
+    text, bad = change(web, board, cable, project, draft=True)
+    assert not bad, text
+    assert "usbc: needs 1" in text and "usbb" not in text
+    assert "Its USB socket looks to the left. At the back, 5V goes into" in text and "3V3" not in text.split("## Wires")[0].split("## Pins")[0]
+    wrong = copy.deepcopy(board)
+    del wrong["data"]["fit"]["board"]["most"]
+    text, bad = change(web, wrong)
+    assert bad and "most must be the most volts that a signal pin can take" in text
+
+
+def test_a_model_that_floats_above_the_breadboard(web):
+    """The person saw a sensor that hung in the air. Now the agent hears it before it sends the model."""
+    def send(z):
+        shape = {"from": {"title": "Invented", "text": "For a test."}, "size": [10, 10], "items": [{"is": "box", "size": [10, 10, 5], "color": "#223344"}, {"is": "pin", "every": [[1.27, 1.27, 0], [3.81, 1.27, 0]], "to": "down", "long": 6}],
+                 "stand": {"items": [{"is": "self", "at": [-1.27, -1.27, z]}]}}
+        fit = {"job": "Eye", "me": "the eye", "legs": [["a", 0, 0], ["b", 1, 0]], "body": [{"x": 3.7, "y": 3.7, "w": 10, "h": 10}]}
+        return answer(web, "change", ref=f"agent-ref-{next(REF)}", message="Test", **{"try": True}, actions=[{"do": "create", "kind": "part", "id": "eye", "data": {"name": "Eye", "type": "Tools", "newshape": shape, "fit": fit}}])[0]
+    assert "looks wrong" not in send(2)
+    text = send(12)
+    assert "This looks wrong in the 3D model of Eye" in text and "stand: nothing goes into the hole of a, b" in text and "so the part floats" in text
+
+
+def test_a_project_on_a_long_breadboard(web):
+    """The project names its breadboard. Another part that is no breadboard gets a reason, not a picture."""
+    long = {"do": "create", "kind": "part", "id": "long", "data": {"name": "Long breadboard", "type": "Boards", "newshape": {"ready": "breadboard", "size": "full"}}}
+    text, bad = change(web, long)
+    assert not bad, text
+    data = {"name": "Long light", "board": "uno", "bread": "long", "goal": "A light.", "stages": [{"name": "First try"}], "with": {"led": {"part": "ledr", "legs": {"plus": "glow", "minus": "GND"}}, "hold": {"part": "r220", "legs": {"1": "LIGHT", "2": "glow"}}},
+            "code": "const byte LIGHT = 9;\nvoid setup() {\n  pinMode(LIGHT, OUTPUT);\n}\nvoid loop() { digitalWrite(LIGHT, HIGH); }"}
+    text, bad = change(web, {"do": "create", "kind": "project", "id": "long-light", "data": {**data, "bread": "ledr"}})
+    assert bad and "bread must be the id of a breadboard whose model is ready-made" in text
+    text, bad = change(web, {"do": "create", "kind": "project", "id": "long-light", "data": data})
+    assert not bad, text
+    assert now(web, "project", "long-light")["bread"] == "long"
+    # The size of the breadboard is part of the layout. Its picture waits for the person, but a shorter one does not fit any more
+    rev = now(web, "part", "long")["rev"]
+    text, bad = change(web, {"do": "edit", "id": "long", "rev": rev, "set": {"newshape": {}}})
+    assert bad and "bread must be the id" in text
+    assert not change(web, {"do": "keep", "id": "long", "rev": rev})[1] and now(web, "part", "long")["shape"] == {"ready": "breadboard", "size": "full"}
+    text, bad = change(web, {"do": "edit", "id": "long", "rev": rev + 1, "set": {"newshape": {"ready": "breadboard", "size": "half"}}})
+    assert not bad, text  # The kept one counts until the person keeps the new one
+
+
+def eye(high):
+    return {"from": {"title": "Invented", "text": "For a test."}, "size": [5, 5], "items": [{"is": "box", "size": [5, 5, high]}], "stand": {"items": [{"is": "self"}]}}
+
+
+@pytest.mark.parametrize("says", ["kept", "other", "wrong", "slow", "desk"])
+def test_a_higher_model_looks_at_the_projects_of_its_part(web, monkeypatch, says):
+    """A wire must not go through a high part, and only the model knows the height. But a model is never refused because of a project."""
+    work, before, jobs = web.app.state.work, now(web, "project", "night"), []
+    real = work.engine.ask
+
+    def ask(job):
+        if job["do"] != "check":
+            return real(job)
+        jobs.append(job)
+        if says == "slow":
+            raise Trouble("The planner took too long, so nothing was saved.")
+        said = real(job)
+        if says == "other":
+            said["projects"]["night"]["plan"] = {**before["plan"], "score": 1}
+        return {**said, "projects": {i: {"wrong": ["No layout"], "old": []} for i in said["projects"]}} if says == "wrong" else said
+    if says == "desk":
+        night_on_the_desk(web)
+    monkeypatch.setattr(work.engine, "ask", ask)
+    ldr = now(web, "part", "ldr")
+    text, bad = change(web, {"do": "edit", "id": "ldr", "rev": ldr["rev"], "set": {"newshape": eye(12)}})
+    assert not bad and now(web, "part", "ldr")["newshape"] == eye(12), text
+    assert now(web, "project", "night")["plan"].get("score") == (1 if says == "other" else before["plan"].get("score")) and ("new layout" in text.lower()) == (says == "other")
+    if says == "desk":
+        assert "night" not in [i for j in jobs for i in j["projects"]], "the picture matches the desk"
+        return
+    assert [("night" in j["projects"], j["stay"], j["fits"]) for j in jobs] == [(True, [], [])]
+    models = {p["id"] for p in jobs[0]["after"]["part"] if "newshape" in p or "shape" in p}
+    assert "ldr" in models and models <= {"bread", *(o["part"] for p in jobs[0]["after"]["project"] for o in p["with"].values()), *(p["board"] for p in jobs[0]["after"]["project"])}, "only the models that matter, so that the question stays small"
+
+
+def test_the_person_keeps_a_model_and_its_projects_stay_right(web):
+    ldr = now(web, "part", "ldr")
+    assert not change(web, {"do": "edit", "id": "ldr", "rev": ldr["rev"], "set": {"newshape": eye(30)}})[1]
+    plan = now(web, "project", "night")["plan"]
+    assert not change(web, {"do": "keep", "id": "ldr", "rev": ldr["rev"] + 1})[1]
+    assert now(web, "part", "ldr")["shape"] == eye(30) and now(web, "project", "night")["plan"] == plan

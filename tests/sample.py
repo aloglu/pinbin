@@ -1,4 +1,4 @@
-"""A small workshop that nobody owns, for the browser tests. Usage: python -m tests.sample DATA_DIR [projects [draft]]"""
+"""A small workshop that nobody owns, for the browser tests. Usage: python -m tests.sample DATA_DIR [projects [draft]], or DATA_DIR RECORDS.json for only these records"""
 
 import json
 import sys
@@ -65,6 +65,15 @@ npn|10|Small parts|Transistor
 """.strip().splitlines()]
 
 
+def add(folder, file):
+    """More records from a file, such as the invented boards of tests/js/more-boards.mjs. Their layouts are known, so nobody waits for the planner."""
+    more, s = json.loads(Path(file).read_text("utf-8")), Store(Path(folder) / "pinbin.db")
+    bare = lambda r: {k: v for k, v in r.items() if k not in ("id", "rev", "owned")}
+    s.apply("sample-more", "import", "More records", [a for r in more["part"] for a in (
+        {"do": "create", "kind": "part", "id": r["id"], "data": bare(r)}, {"do": "add", "id": r["id"], "more": r["owned"]})] + [{"do": "create", "kind": "project", "id": r["id"], "data": bare(r)} for r in more["project"]] + [{"do": "create", "kind": "draft", "id": r["id"], "data": bare(r)} for r in more.get("draft", [])])
+    s.close()
+
+
 def fill(folder, projects=False, draft=False):
     folder = Path(folder)
     (folder / "photos").mkdir(parents=True, exist_ok=True)
@@ -94,4 +103,8 @@ def fill(folder, projects=False, draft=False):
 
 
 if __name__ == "__main__":
-    fill(sys.argv[1], "projects" in sys.argv, "draft" in sys.argv)
+    files = [a for a in sys.argv[2:] if a.endswith(".json")]
+    if not files:
+        fill(sys.argv[1], "projects" in sys.argv, "draft" in sys.argv)
+    for file in files:
+        add(sys.argv[1], file)

@@ -3,7 +3,7 @@ import { OWN3 } from './own-shape.js';
 import { PITCH } from '../drawing.js';
 import { BLACK, P, PLAN } from '../core.js';
 import { DOTS } from '../dots.js';
-import { FIT, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt } from '../fit.js';
+import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, socketOf } from '../fit.js';
 import { FAM3 } from './families.js';
 import { SOLDER3 } from './solder-board.js';
 
@@ -18,7 +18,9 @@ export function MORE3(K) {
   const npn = (d, up, s, say) => { // s: the flat side looks to -z or +z
     const g = group(), a = .55, q = new T.Shape(); q.absarc(0, 0, 2.35, -a, pi + a); q.closePath(); const m = mesh(g, plate(q, 4.6, { curveSegments: 40, bevelEnabled: true, bevelSize: .1, bevelThickness: .1, bevelSegments: 2 }), epoxy(), 0, up, 0); m.rotation.y = s < 0 ? 0 : pi; const w = group(g, 0, up + 2.4, s * 1.34); const c = print(w, 4, 3.6, 0, k => { say.forEach((t, i) => ink(k, 2, 1.5 + i * 1.3, 1.05, t, '#a9acaf', 400)); }, 60); c.rotation.set(0, s < 0 ? pi : 0, 0); c.position.set(0, 0, 0);
     for (const x of [-1, 0, 1]) lead(g, [[x * 2.54, d, 0], [x * 2.54, .6, 0], [x * 1.27, 2.4, 0], [x * 1.27, up + .4, 0]], tin(), .24); return g; };
-  const plug = () => { const g = group(); bx(g, 0, -5.25, -5.85, 12, 10.5, 11.7, steel(), .2, .2); bx(g, -17, -6.2, -6.8, 18, 12.4, 13.6, std('#1c1d1f', .5), 2, .9); lathe(g, [[2.4, 0], [3.4, 0], [2.9, 6], [2.4, 9], [0, 9]], black(), 0, 0, 0, 24).rotation.z = pi / 2; g.children.at(-1).position.set(-17, 0, 0); return g; };
+  const plug = (kind = 'B') => { // Its body ends at x = 0, the metal goes on to the right, and the cable starts at the left
+    const g = group(), { metal: [w, h, l], body: [a, b, c], front, wire } = PLUGS[kind]; bx(g, -.5, -h / 2, -w / 2, l + .5, h, w, steel(), kind == 'C' ? h / 2 - .05 : .2, .1);
+    bx(g, -c, -b / 2, -a / 2, c, b, a, std('#1c1d1f', .5), 2, .9); lathe(g, [[wire + .1, 0], [wire + 1.1, 0], [wire + .6, 6], [wire + .1, 9], [0, 9]], black(), 0, 0, 0, 24).rotation.z = pi / 2; g.children.at(-1).position.set(-c, 0, 0); g.userData = { front, back: -c - 7, wire }; return g; };
   // ---- Wires. A jumper wire has a black sleeve at each end.
   const sleeve = (g, x, y, z) => { bx(g, x - 1.24, y + .1, z - 1.24, 2.48, 14, 2.48, black(), .15, .1); mesh(g, pinGeo(7), gold(), x, y - 3, z); };
   const coat = c => pvc(c == BLACK ? '#17181a' : c);
@@ -46,15 +48,18 @@ export function MORE3(K) {
   };
   // ---- A whole project on the desk, from its plan
   function desk(pr) {
-    const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); return o; }, F = Object.fromEntries(Object.entries(pr.loose).map(([m, id]) => [m, FIT[pr.cast[id]?.part || id]]));
+    const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); return o; }, F = Object.fromEntries(Object.entries(pr.loose).map(([m, id]) => [m, (pr.cast[id] || pr.main).f])), M = pr.main;
     P3[pr.id] = k => { const [x, z] = pr.point(k); return [x, k[1] == '.' ? F[k[0]].high[0] + F[k[0]].high[1] : TOP, z]; };
-    put('obj', 'bread', bread().g).userData.holes = 1;
+    const table = bread(pr.grid).g; table.position.x = pr.grid.left; put('obj', 'bread', table).userData.holes = 1;
+    if (M.f.seat) { // A main board with pins stands in the breadboard
+      const f = M.f, at = pr.plan.place[M.id], [x, z] = holeMm(at.x, at.y), q = group(), d = P[M.id].m3?.[0] == 'data' && P[M.id].m3[1], l = d && seatOf(d, f); q.position.set(x, TOP, z); q.rotation.y = -f.turns[0] * pi / 2; q.add(l ? own.standing(d, l) : block({ f }, { span: 0 })); put('obj', M.id, q);
+    }
     for (const [m, id] of Object.entries(pr.loose)) { // Loose boards, with their corner at the place that their record names
       const f = F[m], [x, z] = pr.moved({ f }), d = P[pr.cast[id]?.part || id].m3?.[1], s = d?.items ? own.standing(d, d.stand?.items || [{ is: 'self' }]) : slab(f); s.position.set(x, f.high[0], z); put('obj', id, s).userData.holes = +(m == 'U');
       if (f.shows && pr.screen) { const on = letters(f.shows, pr.screen); on.position.copy(s.position); put('obj', id + ':on', on); } // What shows only while the power is on
     }
     for (const o of Object.values(pr.cast)) if (!o.f.mark) { const at = pr.plan.place[o.id], q = group(), [x, z] = holeMm(at.x, at.y); q.position.set(x, TOP, z); q.rotation.y = -at.turn * pi / 2; q.add(standOf(o, at)); put('obj', o.id, q); }
-    { const f = FIT[pr.data.board], [ux, uz] = pr.moved({ f }), y0 = f.high[0] + f.usb[2], q = group(), p = plug(); p.position.set(ux + f.usb[0] - 12, y0, uz + f.usb[1]); q.add(p); const x = p.position.x - 24, z = p.position.z; cable(q, [[x + 4, y0, z], [x - 14, 6, z + 2], [x - 50, 2.6, z + 30], [x - 110, 2.6, z + 44], [x - 220, 2.6, z + 30]], 2.3, std('#1c1d1f', .55)); put('obj', 'usb', q); }
+    { const [ux, uz, up] = pr.usb, y0 = up + (M.f.seat ? TOP : 0), q = group(), p = plug(socketOf(M.f)), { front, back, wire } = p.userData; p.position.set(ux - front, y0, uz); q.add(p); const x = p.position.x + back, z = p.position.z; cable(q, [[x + 4, y0, z], [x - 14, 6, z + 2], [x - 50, 2.6, z + 30], [x - 110, 2.6, z + 44], [x - 220, 2.6, z + 30]], wire, std('#1c1d1f', .55)); put('obj', 'usb', q); }
     pr.wires().forEach(w => { const a = P3[pr.id](w.a), b = P3[pr.id](w.b); put('wire', w.id, w.k == 'link' ? link(w, a, b) : jumper(w, a, b, pr.path(w))); });
     const [x, y, w, h] = pr.box; return { g, it, fam: pr.id, max: 1.5, view: [-.13, .56], focus: [x + 1, 0, y + 4, x + w - 1, 24, y + h + 2] };
   }

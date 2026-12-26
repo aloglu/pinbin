@@ -3,7 +3,9 @@
 // Bodies are in millimeters, seen from above: a box { x, y, w, h } around its middle, or a rod { a, b, r }. Turn 0 is as described here, and each turn is a quarter to the right.
 // In a text, {C} is the hole of leg C, {at C} the hole of its wire, {pin C} its socket on the board, {side A B} where these legs are, {me} the part.
 import { PITCH, ROWY } from './drawing.js';
+import { SLEEVE, TOUCH, awayFrom } from './clearance.js';
 import { P, val } from './core.js';
+import { heights } from './own-shape.js';
 import { HUE, bandOhm, bandsFor } from './resistors.js';
 import { rowsOf, takeSources } from './sources.js';
 
@@ -17,16 +19,55 @@ export const hasBands = ohm => ohm >= 1 && ohm <= 1e7;
 // ---- A loose board lies next to the breadboard. Each contact has a name and a place. The letter in front of the name says which board it is: U is the main board, and L is a screen.
 // Four wires leave a screen to the left, side by side. The upper ones make the wider loop, so they lie inside each other. Seen from above. y0: the first pin.
 const loop = y0 => (a, b) => { const s = a[0] - 7.1, R = 14 - (a[1] - y0), bend = q => [s - 4 + R * Math.cos(q * Math.PI), y0 + 14 - R * Math.sin(q * Math.PI)]; return b[0] > s ? [[s + .5, a[1]], bend(.5), bend(.75), bend(1), bend(1.25), [b[0], b[1] - 4], b] : [[s + .5, a[1]], [s - 4, a[1]], [b[0] + 8, a[1] + 6 + (R - 6.4) * .8], [b[0], b[1] - 6], b]; };
+// ---- Power. A connection with the name 5V or 3V3 is a supply, and its name says how many volts it has.
+export const voltsOf = n => { const m = /^(\d+)V(\d*)$/.exec(n); return m ? +`${m[1]}.${m[2] || 0}` : 0; }, kindOf = n => n == 'GND' ? 'gnd' : voltsOf(n) ? 'pow' : '', voltSay = n => `${voltsOf(n)} V`;
 const loose = ({ pins, ...o }, mark) => ({ same: [], start: [], ...o, mark, pin: pins });
 // What the record says, as the engine uses it. ohm: any resistor. like: the fit of another part in the workshop, and the other fields replace its fields.
 export function fitOf({ like, ohm, board, screen, solder: _solder, ...own }, id = '') {
   const f = { ...(hasBands(ohm) ? resistorFit(ohm) : like && P[like]?.fit && !P[like].fit.like ? fitOf(P[like].fit, like) : {}), ...own };
   if (f.checks) f.checks = f.checks.map(([k, t, b, src]) => [k, t, b, typeof src == 'string' ? src : rowsOf(id, src)]);
   if (Array.isArray(f.legs)) f.turns ||= [0, 2];
-  if (board) Object.assign(f, loose(board, 'U'));
+  if (board && !f.legs) Object.assign(f, loose(board, 'U'));
+  if (board && Array.isArray(f.legs)) { Object.assign(f, { same: [], start: [], ...board, mark: 'U', seat: 1, spans: undefined }); if (Array.isArray(f.body) && Array.isArray(f.usb)) f.turns = [usbLeft(f)]; }
   if (screen) Object.assign(f, loose(screen, 'L'), { wire: 'mf', legs: Object.keys(screen.pins).map(n => [n]), path: loop(screen.at[1] + Math.min(...Object.values(screen.pins).map(p => p[1]))) });
   return f;
 }
+// ---- The USB socket of a main board, and the plug of its cable. Sizes in mm. metal: width, height and length of the metal of the plug, for mini, micro and C from the table of the USB standards (en.wikipedia.org/wiki/USB_hardware).
+// body: width, height and length of what the hand holds. For micro, the width and height are the most that the standard allows. The other bodies are usual sizes, not from a standard. front: how far the body stays from the middle of the socket
+export const PLUGS = {
+  B: { metal: [11.7, 10.5, 11], body: [13.6, 12.4, 18], front: 11, wire: 2.3 }, mini: { metal: [6.8, 3, 6.8], body: [10.6, 8, 17], front: 4.8, wire: 1.9 },
+  micro: { metal: [6.85, 1.8, 5.4], body: [10.6, 8.5, 17], front: 3.2, wire: 1.8 }, C: { metal: [8.25, 2.4, 6.5], body: [12, 6, 18], front: 4, wire: 1.8 },
+};
+export const plugAt = (f, [x, y]) => { const { body: [w, , l], front } = PLUGS[socketOf(f)]; return [[x - front - l, y - w / 2], [x - front - l, y + w / 2]]; }; // The two back corners of the plug. x, y: the middle of the socket
+export const socketOf = f => f.socket || 'B', cableOf = f => f.cable || 'usbb'; // A record without these words is a board with the square socket
+
+// ---- A main board with pins. It stands in the breadboard with them, at the left end. Its USB socket always looks to the left.
+const boxOf = (f, t) => { const l = bodyOf(f).flatMap(o => o.w ? [[o.x - o.w / 2, o.y - o.h / 2], [o.x + o.w / 2, o.y + o.h / 2]] : [o.a, o.b].flatMap(([x, y]) => [[x - o.r, y - o.r], [x + o.r, y + o.r]])).map(p => QUARTER(p, t)), k = i => l.map(p => p[i]); return [Math.min(...k(0)), Math.min(...k(1)), Math.max(...k(0)), Math.max(...k(1))]; };
+function usbLeft(f) { const far = t => { const [x0, , x1] = boxOf(f, t); return QUARTER(f.usb, t)[0] - (x0 + x1) / 2; }; return [0, 1, 2, 3].reduce((a, t) => far(t) < far(a) - .01 ? t : a, 0); }
+export const seatX = f => 1 - Math.min(...f.legs.map(([, x, y]) => QUARTER([x, y], f.turns[0])[0])); // The first column of the breadboard is under its first pins
+export function seatRows(f) { // The rows where it can stand: all pins in holes, and no two of them in one strip
+  const l = f.legs.map(([, x, y]) => QUARTER([x, y], f.turns[0]));
+  return Array.from({ length: 40 }, (_, i) => i - 15).filter(y => { const s = l.map(([u, v]) => { const r = ROW_AT[y + v]; return r && !r[1] && (r < 'f' ? 'lo' : 'hi') + u; }); return s.every(Boolean) && new Set(s).size == s.length; });
+}
+// The pins that keep a free hole for a wire, for each row where the board can stand: [[row, the names of the pins]]. A wide board covers all holes next to some of its pins.
+export const seatsOf = f => seatRows(f).map(y => {
+  const p = { x: seatX(f), y, turn: f.turns[0] }, on = shapesAt(f, p), legs = legsAt(f, p), room = (x, r) => { const h = holeMm(x, r); return on.every(s => awayFrom(s.w ? { ...s, p: [s.x, s.y] } : s, h) >= SLEEVE - TOUCH); };
+  return [y, new Set(legs.filter(([, x, v]) => ['jihgf', 'edcba'].map(l => [...l].map(q => ROWY[q])).find(l => l.includes(v)).some(r => !legs.some(l => l[1] == x && l[2] == r) && room(x, r))).map(l => l[0]))];
+});
+export const wideSeats = f => { const l = seatsOf(f); return l.some(([, pins]) => pins.size == f.legs.length) ? null : l; }; // null: somewhere each pin keeps a free hole, so nothing limits the plan
+// The items of a model that show how a main board stands, with its first pin at 0, 0. A model can say it, or its pins say it, if their names are the names of the legs.
+export function seatOf(d, f) {
+  if (d.stand) return d.stand.items; const once = l => l.filter((a, i) => l.every((b, j) => i == j || a[0] != b[0])), at = Object.fromEntries(once((d.pins || []).map(p => [p.name, p.at]))), l = once(f.legs.map(q => [q[0], q[1] * PITCH, q[2] * PITCH])).filter(q => at[q[0]]); if (l.length < 2) return null;
+  for (let t = 0; t < 4; t++) { const m = l.map(([n, x, y]) => { const [u, v] = QUARTER(at[n], t); return [x - u, y - v]; }), [x, y] = m[0]; if (m.every(p => Math.hypot(p[0] - x, p[1] - y) < 1)) return [{ is: 'self', at: [x, y, 2.5 + (d.thick || 1.6)], turn: t * 90 }]; }
+  return null;
+}
+
+// How high a part is above the holes. Its model shows it, also one that still waits for the person. The higher one counts, so that no wire is wrong after Keep or Delete. Without a model that stands, its record says it in tall. Otherwise Pinbin draws a block of 6 mm.
+export function highOf(o) {
+  const l = [o.p, o.p?.soon].flatMap(p => { const [is, d] = p?.m3 || [], l = is == 'data' && (o.f.usb ? seatOf(d, o.f) : d.stand?.items); return l ? [heights(d, l)[1]] : []; });
+  return l.length ? Math.max(...l) : inLed(o) ? 14.3 : o.f.tall || 6;
+}
+
 export function takeFits() {
   for (const l of [FIT, PADS]) for (const id of Object.keys(l)) delete l[id];
   takeSources(Object.values(P));

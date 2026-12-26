@@ -1,9 +1,9 @@
 // Checks the field fit of a part record: where its legs are, what it can take, and the words for its steps. Each message says what to change.
 import { P } from '../static/js/engine/core.js';
-import { FIT, fitOf } from '../static/js/engine/fit.js';
-import { LEG, asker, isL, isN, isO, isT } from './asker.js';
+import { FIT, PLUGS, fitOf, kindOf, voltsOf, seatsOf } from '../static/js/engine/fit.js';
+import { LEG, NET, asker, isL, isN, isO, isT } from './asker.js';
 
-const FIELDS = ['like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'gives', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'solder'];
+const FIELDS = ['like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'solder'];
 const PIN = /^[\w.~+-]{1,10}$/, nums = (l, n, a = -300, b = 300) => Array.isArray(l) && l.length == n && l.every(v => isN(v, a, b)), one = v => [undefined, 1, true].includes(v);
 const LOOSE = ['at', 'size', 'pins', 'high', 'room', 'slide'];
 
@@ -19,7 +19,7 @@ function kit(ask, id, names) { // The questions that a breadboard and a board fo
 }
 const legsOk = (ask, l, k, n) => { // n: a leg can stand at "n", a place that the layout chooses
   const names = Array.isArray(l) ? l.map(q => q?.[0]) : [];
-  return ask(Array.isArray(l) && l.length && l.length <= 40 && l.every(q => Array.isArray(q) && q.length == 3 && LEG.test(q[0]) && (Number.isInteger(q[1]) || n && q[1] == 'n') && Number.isInteger(q[2]) && !(Math.abs(q[1]) >= 30) && Math.abs(q[2]) < 12) && new Set(names).size == names.length, `${k} must be a list of [name, x, y]. x and y are whole holes from the first leg. A name has letters, numbers or _`)
+  return ask(Array.isArray(l) && l.length && l.length <= 60 && l.every(q => Array.isArray(q) && q.length == 3 && LEG.test(q[0]) && (Number.isInteger(q[1]) || n && q[1] == 'n') && Number.isInteger(q[2]) && !(Math.abs(q[1]) >= 30) && Math.abs(q[2]) < 16) && new Set(names).size == names.length, `${k} must be a list of [name, x, y]. x and y are whole holes from the first leg. A name has letters, numbers or _`)
     && ask(l.some(q => q[1] == 0 && q[2] == 0), `${k}: one leg must be at 0, 0`) & ask(new Set(l.map(q => q[1] + ',' + q[2])).size == names.length, `${k}: two legs are in the same hole`);
 };
 function looseBoard(ask, b, k, more) { // A board that lies next to the breadboard. All places are in mm from its corner at the back on the left
@@ -39,12 +39,15 @@ export function wrongFit(id, own) {
   if (own.ohm !== undefined) { ask(isN(own.ohm, 1, 1e7), 'ohm must be a number from 1 to 10000000'); ask(own.watt === undefined || isN(own.watt, .01, 50), 'watt must be how many W the resistor can take, such as 0.25, from the page of its maker or shop'); ask(Object.keys(own).every(k => ['ohm', 'watt', 'checks', 'help'].includes(k)), 'with ohm, use only watt, checks and help. Pinbin knows the rest of a resistor'); }
   ask(!(own.board && own.screen), 'a part can be a main board or a screen, not both');
   if (ask.bad.length) return ask.bad;
-  const f = fitOf(own, id), loose = own.board || own.screen, plain = !own.ohm && !loose && (own.legs !== undefined || own.like !== undefined || !own.solder), names = Array.isArray(f.legs) ? f.legs.map(l => l?.[0]) : own.board ? Object.keys(own.board.pins || {}) : [], q = kit(ask, id, names);
-  if (own.board && !mainBoard(ask, own.board, q, Object.keys(own.board.pins || {}))) return ask.bad;
+  const f = fitOf(own, id), loose = own.board || own.screen, plain = !own.ohm && (!loose || own.board && own.legs !== undefined) && (own.legs !== undefined || own.like !== undefined || !own.solder), names = Array.isArray(f.legs) ? f.legs.map(l => l?.[0]) : own.board ? Object.keys(own.board.pins || {}) : [], q = kit(ask, id, names);
+  const stands = own.board && own.legs !== undefined; // A main board with pins that go into a breadboard
+  if (own.board && !stands && !mainBoard(ask, own.board, q, Object.keys(own.board.pins || {}))) return ask.bad;
   if (own.screen && !screen(ask, own.screen)) return ask.bad;
   if (plain) {
     if (!legsOk(ask, f.legs, 'legs')) return ask.bad;
     ask(Array.isArray(f.body) && f.body.length && f.body.length <= 6 && f.body.every(b => isO(b) && ('w' in b ? isN(b.x, -80, 80) && isN(b.y, -60, 60) && isN(b.w, .5, 90) && isN(b.h, .5, 70) : Array.isArray(b.a) && Array.isArray(b.b) && [...b.a, ...b.b].length == 4 && [...b.a, ...b.b].every(v => isN(v, -80, 80)) && isN(b.r, .2, 30))), 'body must be a list of { x, y, w, h } or { a: [x, y], b: [x, y], r } in millimeters from the first leg. One hole is 2.54 mm');
+    if (stands && (ask.bad.length || !mainBoard(ask, own.board, q, names, own))) return ask.bad;
+    ask(!stands || seatsOf(f).some(s => s[1].size), 'legs: this board cannot stand in a breadboard, because no pin would keep a free hole for a wire. Its two rows of pins must be 3 to 10 holes apart, and its body must not cover the next hole');
     ask(f.legs.length < 3 || !f.row || f.put, 'a part with three or more plain legs needs put. Say which way around it goes, for example with {flat}');
   }
   if (plain || loose) { ask(isT(f.job, 24), 'job must be one or two words, for example Sensor'); ask(isT(f.me, 40) && f.me.startsWith('the '), 'me must name it in a sentence, for example "the distance sensor"'); }
@@ -53,7 +56,7 @@ export function wrongFit(id, own) {
   q.say(f.say, 'say'); ask(f.why === undefined || isO(f.why) && Object.entries(f.why).every(([k, v]) => q.leg(k) && isT(v)), 'why must give a sentence for a leg');
   ask(f.flat === undefined || Array.isArray(f.flat) && f.flat.length == 2 && f.flat.every(Number.isInteger) && Math.abs(f.flat[0]) + Math.abs(f.flat[1]) == 1, 'flat must be the direction of the flat side: [0, 1] is toward the person, and [0, -1] is away');
   ask([undefined, true, false].includes(f.printed), 'printed must be true or false'); ask(one(f.hand) && one(f.hello), 'hand and hello must be true, or not there');
-  for (const [k, a, b] of [['tall', .5, 60], ['finger', 0, 20], ['clear', 0, 20], ['io', 1, 24], ['needs', 1, 24]]) ask(f[k] === undefined || isN(f[k], a, b), `${k} must be a number from ${a} to ${b}`);
+  for (const [k, a, b] of [['tall', .5, 60], ['finger', 0, 20], ['clear', 0, 20], ['io', 1, 24], ['hears', .1, 24], ['sends', .1, 24], ['needs', 1, 24]]) ask(f[k] === undefined || isN(f[k], a, b), `${k} must be a number from ${a} to ${b}`);
   if (!own.board) ask(f.volts === undefined || nums(f.volts, 2, 1, 60) && f.volts[0] <= f.volts[1], 'volts must be [lowest, highest], from the maker’s sheet');
   for (const k of ['put', 'open']) ask(f[k] === undefined || isT(f[k]), `${k} must be text with at most 330 characters`);
   q.ways(f.ways, []); q.test(f.test, 1);
@@ -64,15 +67,28 @@ export function wrongFit(id, own) {
   return ask.bad;
 }
 
-function mainBoard(ask, b, q, pins) {
-  if (!looseBoard(ask, b, 'board', ['same', 'hubs', 'volts', 'pinMax', 'all', 'can', 'near', 'usb', 'light', 'again', 'off', 'start'])) return false;
-  const list = l => isL(l, 40) && l.every(p => pins.includes(p)), at = 'board: ';
-  ask(b.volts == 5, at + 'volts must be 5. Pinbin can plan only for a main board whose pins work with 5 V'); ask(isO(b.hubs) && list(b.hubs.GND) && list(b.hubs['5V']) && Object.keys(b.hubs).length == 2, at + 'hubs must list the pins for ground and for 5 V: { "GND": ["GND"], "5V": ["5V"] }');
-  ask(isO(b.can) && Object.keys(b.can).every(k => ['any', 'notice', 'dim', 'measure'].includes(k)) && ['any', 'notice', 'dim', 'measure'].every(k => list(b.can[k])), at + 'can must list pins for four jobs: any (on and off), notice (attachInterrupt), dim (analogWrite) and measure (analogRead). Take them from the maker’s page');
+const BOARD = ['same', 'hubs', 'volts', 'most', 'spare', 'self', 'bus', 'num', 'pinMax', 'all', 'can', 'near', 'usb', 'socket', 'cable', 'light', 'again', 'off', 'start'];
+function mainBoard(ask, b, q, pins, own) { // own: the fit of a board that stands in the breadboard. Its legs say where its pins are
+  const at = 'board: ', list = l => isL(l, 40) && l.every(p => pins.includes(p)), JOBS = ['any', 'notice', 'dim', 'measure'];
+  if (!own && !looseBoard(ask, b, 'board', BOARD)) return false;
+  if (own) { if (!ask(isO(b), 'board must be a set of named fields')) return false; const no = LOOSE.filter(k => b[k] !== undefined); ask(!no.length, `${at}leave out ${no.join(', ')}. The fields legs and body of this fit say where its pins are`); ask.only(b, [...LOOSE, ...BOARD], at); }
+  ask(isN(b.volts, 1, 24), at + 'volts must be how many volts its signal pins give, such as 3.3 or 5, from the maker’s page');
+  const hubs = isO(b.hubs) ? Object.keys(b.hubs) : [], pows = hubs.filter(n => kindOf(n) == 'pow'), good = hubs.length > 1 && list(b.hubs.GND) && pows.length == hubs.length - 1 && pows.length < 4 && hubs.every(n => list(b.hubs[n]));
+  if (ask(good, at + 'hubs must list the pins for ground and for each power that the board gives, with its volts as the name: { "GND": ["GND"], "5V": ["5V"], "3V3": ["3V3"] }')) {
+    ask(pows.some(n => voltsOf(n) == b.volts), `${at}one power in hubs must have the volts of the signal pins, such as 3V3 for 3.3 V`);
+    const all = hubs.flatMap(n => b.hubs[n]); ask(new Set(all).size == all.length, at + 'hubs: a pin is in two lists');
+    ask(b.most !== undefined || pows.every(n => voltsOf(n) <= b.volts), at + 'most must be the most volts that a signal pin can take, from the sheet of its chip, because this board also gives more volts');
+    if (ask(b.spare === undefined || isO(b.spare) && Object.entries(b.spare).every(([n, v]) => pows.includes(n) && isN(v, 1, 5000)), at + 'spare must be how many mA a power pin has left for other parts: { "3V3": 300 }')) { const no = pows.filter(n => voltsOf(n) != 5 && !b.spare?.[n]); ask(!no.length, `${at}spare must also say how many mA ${no.join(' and ')} has left for other parts, from the maker’s page`); }
+  }
+  ask(b.most === undefined || isN(b.most, b.volts, 60), at + 'most must be the most volts that a signal pin can take. It is not lower than volts'); ask(b.self === undefined || isN(b.self, 1, 450), at + 'self must be the most mA that the board needs for itself, from the maker’s page');
+  const can = ask(isO(b.can) && Object.keys(b.can).every(k => JOBS.includes(k)) && JOBS.every(k => list(b.can[k])), at + 'can must list pins for four jobs: any (on and off), notice (attachInterrupt), dim (analogWrite) and measure (analogRead). Take them from the maker’s page');
+  const bus = ask(b.bus === undefined || isO(b.bus) && Object.entries(b.bus).every(([n, p]) => NET.test(n) && !kindOf(n) && pins.includes(p)), at + 'bus must say which pin a connection with a fixed name uses: { "SDA": "D21", "SCL": "D22" }');
+  if (can && good) { const power = hubs.flatMap(n => b.hubs[n]), no = [...new Set([...JOBS.flatMap(k => b.can[k]), ...bus ? Object.values(b.bus || {}) : []])]; ask(!no.some(p => power.includes(p)), at + 'can and bus must not name a pin for power or ground');
+    if (ask(b.num === undefined || isO(b.num) && Object.entries(b.num).every(([p, n]) => pins.includes(p) && Number.isInteger(n) && isN(n, 0, 200)), at + 'num must be the number of a pin in the program: { "D21": 21 }')) { const none = no.filter(p => !/^A?\d+$/.test(p) && b.num?.[p] === undefined); ask(!own || !none.length, `${at}num must also give the number in the program for ${none.slice(0, 12).join(', ')}`); } }
   ask(b.same === undefined || isL(b.same, 20, 0) && b.same.every(l => list(l) && l.length > 1), at + 'same must be a list of pins that are one contact, such as [["SDA", "A4"]]. The first name is the name of the connection');
   ask(isN(b.pinMax, 1, 500), at + 'pinMax must be how many mA one pin can give for a long time'); ask(b.all === undefined || isN(b.all, 1, 5000), at + 'all must be how many mA all pins together can give');
   ask(b.near === undefined || isO(b.near) && Object.entries(b.near).every(([k, v]) => pins.includes(k) && isT(v, 40)), at + 'near must say what is next to a pin that is hard to find: { "GND": "next to 13" }');
-  ask(nums(b.usb, 3), at + 'usb must be the place of its USB socket in mm: [x, y, height above the board]'); ask(isT(b.light, 20), at + 'light must be the name of the light that is on when it has power, such as ON'); ask(isT(b.again, 200), at + 'again must say how the person starts the program again'); ask(b.off === undefined || isT(b.off, 200), at + 'off must be one more thing to do when everything is unplugged');
+  ask(nums(b.usb, 3), at + (own ? 'usb must be the middle of its USB socket in mm from the first leg: [x, y, height above the board]' : 'usb must be the place of its USB socket in mm: [x, y, height above the board]')); ask(b.socket === undefined && !own || Object.hasOwn(PLUGS, b.socket), at + `socket must be the kind of its USB socket: ${Object.keys(PLUGS).join(', ')}. Look at a photo of the board or at the page of the maker`); ask(b.cable === undefined ? !b.socket || b.socket == 'B' : isT(b.cable, 20), at + 'cable must be the id of the part record of its USB cable. Only a board with the square socket B can leave it out'); ask(b.light === undefined || isT(b.light, 20), at + 'light must be the name of the light that is on when it has power, such as ON. Leave it out if the board has none'); ask(isT(b.again, 200), at + 'again must say how the person starts the program again'); ask(b.off === undefined || isT(b.off, 200), at + 'off must be one more thing to do when everything is unplugged');
   ask(isL(b.start, 6) && b.start.every(s => isO(s) && Object.keys(s).every(k => ['t', 'b', 'url', 'copy'].includes(k)) && isT(s.t, 40) && isT(s.b) && one(s.copy) && (s.url === undefined || isL(s.url, 2, 2) && /^https:\/\/\S+$/.test(s.url[0]) && isT(s.url[1], 30))), at + 'start must be the steps that send the program: [{ "t": title, "b": text, "url": [address, words on the button], "copy": true for the button that copies the program }]');
   return !ask.bad.length;
 }

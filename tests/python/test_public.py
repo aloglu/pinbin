@@ -70,7 +70,7 @@ def test_the_parts_of_the_tests_are_invented():
 def test_no_photo_backup_or_other_data():
     """A new file of another kind is a decision: is it Pinbin, or is it somebody's workshop?"""
     known = r"""pinbin/examples/\w+/(project|layout)\.json|pinbin/static/icons/icon-[\w-]+\.png|pinbin/static/icon\.svg|pinbin/static/app\.webmanifest|pinbin/static/fonts/.*
-        |tests/(parts|coverage_min)\.json|tests/projects/meter/(project|layout)\.json|tests/models/every-shape\.json|tests/js/(knob_timer\.planned|meter-texts|solder-checks)\.json|tests/js/programs/.*
+        |tests/(parts|coverage_min)\.json|tests/projects/meter/(project|layout)\.json|tests/models/every-shape\.json|tests/js/(knob_timer\.planned|more-boards\.plans|meter-texts|solder-checks)\.json|tests/js/programs/.*
         |(package|package-lock|stryker\.config)\.json|\.github/workflows/docker\.yml|LICENSE|Dockerfile|\.env\.example|\.gitignore|\.dockerignore|.*/three-LICENSE\.txt|(compose\.yaml|mise\.toml|pyproject\.toml|requirements(-dev)?\.txt)"""
     code = re.compile(r".*\.(js|mjs|py|css|html|md|ino|sh)|" + re.sub(r"\s", "", known))
     assert [f for f in FILES if not code.fullmatch(f)] == []

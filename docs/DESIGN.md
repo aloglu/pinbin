@@ -63,7 +63,7 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - **New checks:** the power that a part takes, a 3.3 V part on a 5 V pin, 400 mA for everything together, 200 mA for all pins together, and what one pin gives to everything on it. A pin gives power if the program sets it with `pinMode`, `analogWrite`, `tone` or a servo. The program must name its pins, because Pinbin chooses them.
 - **The words of the agent** get hints from the plain language check and the list of hard words. They do not stop a change. Text from an agent never becomes a part of the page, and a browser test proves it.
 - **An open page shows an agent’s change** within 15 seconds, and an open project within 5.
-- **Limits, on purpose:** only an Arduino Uno on one half-size breadboard with USB power. No photos from the agent. Pinbin does not compile a program.
+- **Limits, on purpose:** one breadboard, half-size or [full-size](#more-boards), with USB power. At first only an Arduino Uno, and since 26 December 2026 [any main board](#more-boards) whose record is complete. No photos from the agent. Pinbin does not compile a program.
 
 **Drafts, approved and built on 23 December 2026.** An agent’s plan can be seen in Pinbin before anything is saved.
 
@@ -344,6 +344,23 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 - **What the pictures taught.** The first results had few crossings, but wires hung in front of the knob and then in front of the screen. Numbers alone did not show it. Look at each new kind of layout in 3D before you trust the score.
 - **Still open for the breadboard.** Several searches with different seeds do not end equally well.
 
+<a id="more-boards"></a>
+**More kinds of main boards** (built on 26 December 2026, after the owner’s go). Before this, Pinbin planned only for a 5 V board that lies next to the breadboard. Now the record of any board says what it needs, and no board is in the code.
+
+- **Always in the breadboard, with its front up.** A board with pins has `legs` and `body`, like any part. It stands at the left end of the breadboard, and its USB socket looks to the left. So the person sees its names, its buttons and its light.
+- **Wide boards.** If the two rows of pins are 10 holes apart, as on many ESP32 boards, only one row keeps free holes. The planner then uses only the pins of that row (`wideSeats`, `openOnly`). It tries both places of the board. If a project needs pins from both rows, the agent hears which pins are free and which connections find none.
+- **A tight place.** Next to a wide board, the hole is 1.14 mm from its edge, and the black end of a wire needs 1.24 mm. So the black end may press a little against the main board (`TOUCH`). Nobody tested this on a real breadboard yet.
+- **Rejected by the owner on 26 December 2026:** the board next to the breadboard on sockets (nobody sees its pins), the board upside down (nobody sees its names), and one row of pins in each of two breadboards.
+- **Full-size breadboard.** A project can name its breadboard in `bread`. Its record needs the ready-made model with the size half or full. Column 1 is at the same place in both, so a longer one only goes on to the right. The planner first tries the 30 columns next to the main board. If no layout fits on the half-size one, the agent hears about the full-size one.
+- **Wires know the height of each part.** The owner saw wires that went through a distance sensor. Now each part has its height from its model (`highOf`), and a wire in the air never crosses a part that is higher than 17 mm (`AIR`). The check on the page (`clashes`) says it too. A model that floats above its holes or sinks into the breadboard gives the agent a warning ([stand.js](../pinbin/node/stand.js)).
+- **The right USB cable.** The record of a board says its kind of USB socket (`socket`: B, mini, micro or C) and which part is its cable (`cable`). The picture, the parts list and To Buy use that cable. Before, each project asked for the square one, type B. The owner saw it. A board with pins must say it. A record without it has the square socket. The step with the cable now shows the whole plug.
+- **Models reach the planner.** The server sends the models of a project’s parts to the planner, because they say how high each part is. A new, higher model can give a project another layout. A project that is on the desk keeps its layout, and the page shows such a wire as **Stop**.
+- **Time.** A wide board or a long breadboard takes three deep searches, about 30 seconds. The server waits 75.
+- **Volts.** The name of a supply says its volts (`5V`, `3V3`). With two supplies, the one of the signal pins gets the + line at the back and the other one the + line at the front. The wires of the lower one are orange, and three beep tests check each line against ground and the two lines against each other.
+- **New checks.** Too many volts at a pin (`most`), also through two resistors that lower them. A part that does not say which pins send (`gives`), or how many volts it needs to notice a signal (`hears`). Two supplies that touch. What a supply has left (`spare`), and what the board takes itself (`self`).
+- **Not done:** two breadboards, power from a battery, and a part that joins the signals of two supplies. Nobody has built such a project yet.
+- The invented boards are in `tests/js/more-boards.mjs`, with their layouts beside it.
+
 <a id="solder-planner"></a>
 **The solder board has its own planner (built on 23 December 2026, not in the app).**
 
@@ -370,7 +387,7 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 - **The numbers are in the record of the part** (`fit`), and their sheets in `src`. No number of a part is in the code. The guide “part” explains each field. If one is missing, Pinbin says so with **Check first** and does not guess. Without a voltage it says nothing good at all. A record from before 26 December 2026 has only the names of its pins, so it gets these messages until an agent adds the numbers.
 - **When two sources differ, the lower limit counts.** The page of a maker can promise more than the circuit drawing of the same board allows, and the chip on the board takes a part of it. If some copies of a board lower the voltage and some do not, the lowest limit of its chips counts.
 - **Not covered:** the program, the plug of a real battery, the soldering, and the short high current when power comes on.
-- **Before a part that works with 5 V comes in,** its signals to a 3.3 V board need a check.
+- **Before a part that works with 5 V comes in,** its signals to a 3.3 V board need a check. On a breadboard, this check is there since 26 December 2026.
 
 **One foundation for every project (approved and built on 23 December 2026).** The owner asked if the planner works for any project or only for the timer. The honest answer was: the planner did, but its list, the texts and the 3D scene were written by hand. The owner approved this order: sizes and pins with the parts, then steps, texts and scene from the plan, then a new project with nothing prepared by hand.
 
@@ -384,7 +401,7 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 - **The long lines were wrong.** The board model mirrored them. Now both sides have the same order: with a in front and 1 on the left, − is behind + on both sides. Every wire names a line by its sign. The step “Turn the breadboard” says to follow the signs on the real board if they differ. The lesson: never draw a common part from memory, and compare it with a photo first.
 - **Parts in use.** A built project keeps its parts. A project that needs more than is free says so next to Start, in Parts and in Checks. Pinbin says nothing when the number that the person has is not exact or when parts are ordered. A project that is taken apart frees its parts.
 - **Proof 3, only in the tests.** Two buttons, two LEDs and a part with only a size. It found a real gap: the planner expected every project to use the + line. A part without a drawing appears as a plain block of its true size.
-- **Limits.** One Arduino Uno, one half-size breadboard, 5 V, and two stages (such as “Add the sound”). It does not add up the power of a whole project. The dictionary examples still belong to Knob timer.
+- **Limits at that time.** One Arduino Uno, one half-size breadboard, 5 V, and two stages (such as “Add the sound”). It does not add up the power of a whole project. The dictionary examples still belong to Knob timer.
 
 **Open questions.** What shows at a glance where a wire goes? Is a view that moves by itself helpful or annoying? Do both plans read well with busy hands? Should Done marks sync between devices?
 
@@ -613,6 +630,9 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-26 | Models, pins and checks of the owner’s parts are in the code | [They leave the code](#parts-out-of-the-code), and agents send models as data through the MCP | The owner’s rule of 28 November 2026. A stranger got the owner’s parts and false texts | Only with the owner’s word |
 | 2026-12-26 | An agent made a model without seeing it | [Two pictures and warnings](#one-plan) come with `try` | Another agent said that this was its largest problem | Remove `_drawn` in `mcp.py`, `picture.js` and the package |
 | 2026-12-26 | A label bends around a lying thing only | [`along` chooses the direction](#one-plan) | A can that stands could not have its label | Remove `along`. Models that use it need a new label then |
+| 2026-12-26 | Only a 5 V board that lies next to the breadboard | [Any main board](#more-boards), also with 3.3 V and with pins. A board with pins always stands in the breadboard with its front up, also a wide one | The owner wants a good product for everyone, and most small boards are like this. They rejected a board that lies on its face, sockets from below, and two breadboards | Refuse a board with `legs` in `node/fit-data.js` |
+| 2026-12-26 | One size of breadboard | A project can name a [full-size one](#more-boards) | The owner asked for it. A wide board leaves little room | Remove the field `bread` |
+| 2026-12-26 | The planner knew only the outline of a part | It also knows its height, and leads no wire through a high part | The owner saw wires that went through a sensor | Remove `over` in `planner.js` and `clearance.js` |
 
 ## Design principles for every Pinbin screen
 

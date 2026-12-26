@@ -21,13 +21,13 @@ const times = (a, b) => [0, 3, 6].flatMap(r => [0, 1, 2].map(c => a[r] * b[c] + 
 export const moved = (o, [x, y, z]) => { if (o.m) return [0, 3, 6].map((r, k) => [o.x, o.y, o.z][k] + o.m[r] * x + o.m[r + 1] * y + o.m[r + 2] * z); const c = Math.cos(o.a * RAD), s = Math.sin(o.a * RAD); return [o.x + x * c - y * s, o.y + x * s + y * c, o.z + z]; };
 
 // Each thing once for each place: { i: the thing, at: [{ x, y, z, a }], back }. m: its nine numbers, only if it is not upright. A group puts its own things around its place
-export function laid(d, items = d.items, m) { // items: other things that use the same materials, such as the part as it stands in a project. m: the whole part is turned
-  const out = [], put = (i, base, back) => {
+export function laid(d, items = d.items, m, both) { // items: other things that use the same materials, such as the part as it stands in a project. m: the whole part is turned. both: also the back of a part that stands in a project, which nobody sees from above
+  const out = [], under = [], put = (i, base, back) => {
     const lean = i.tilt || i.roll, at = base.flatMap(b => spots(i).map(p => { const [x, y, z] = moved(b, xyz(p)), a = b.a + no(i.turn); return { x, y, z, a, ...b.m || lean ? { m: times(b.m || turned(b.a, 0, 0), turned(no(i.turn), no(i.tilt), no(i.roll))) } : {} }; }));
-    if (i.is == 'group') for (const x of i.items || []) put(x, at, back); else if (i.is == 'self') { for (const x of d.items) if (x.side != 'back') put(x, at, back); } else out.push({ i, at, back });
+    if (i.is == 'group') for (const x of i.items || []) put(x, at, back); else if (i.is == 'self') { const W = no(d.size?.[0]), t = no(d.thick); for (const x of d.items) if (x.side != 'back') put(x, at, back); else if (both) for (const o of at) { const [p, q, r] = moved(o, [W, 0, -t]); under.push([x, { x: p, y: q, z: r, a: 0, m: times(o.m || turned(o.a, 0, 0), turned(0, 0, 180)) }]); } } else out.push({ i, at, back });
   };
   for (const i of items || []) put(i, [{ x: 0, y: 0, z: 0, a: 0, ...m ? { m } : {} }], i.side == 'back');
-  return out;
+  for (const [i, o] of under) put(i, [o], false); return out;
 }
 
 // The room that a thing takes around its own place: [x1, y1, z1, x2, y2, z2]
@@ -55,6 +55,7 @@ export function bounds(i) {
   if (i.bent) { const [u, v] = around3(i); return across(i) ? [0, h / 2 - u, -v, w, h / 2 + u, .02] : [w / 2 - u, 0, -v, w / 2 + u, h, .02]; }
   return [0, 0, 0, w, h, i.is == 'print' ? .02 : t];
 }
+export const heights = (d, items) => { const l = laid(d, items, undefined, 1).flatMap(({ i, at }) => { const r = bounds(i); return at.flatMap(o => corners(o, r).map(q => q[2])); }); return l.length ? span(l) : [0, 0]; }; // The lowest and the highest point of a part as it stands in a project. The holes are at 0
 // All of that on the part itself, seen from the front, also for a thing on the back
 export function outer(d) {
   const W = no(d.size[0]), under = no(d.thick), all = [1 / 0, 1 / 0, 1 / 0, -1 / 0, -1 / 0, -1 / 0];

@@ -8,7 +8,7 @@ import { BANDX, HUEC, bandsFor } from '../resistors.js';
 const BODY = '#1d1f21', LEAD = '#a9aeb3', SHINE = '#d9dcde';
 
 // ---- Breadboards. BREADS in drawing.js has their sizes.
-function breadTop(k, color = '#f3f1ea') {
+export function breadTop(k, color = '#f3f1ea') {
   const b = BREADS[k], half = b.wide || .5, railAt = z => b.rails.some(r => r[0] == z); let h = '';
   for (const z of b.rows) for (let c = 1; c <= b.n; c++) if (!railAt(z) || b.has(c)) h += `M${n2(b.x0 + c * PITCH - half)} ${n2(z - half)}h${half * 2}v${half * 2}h${-half * 2}z`;
   let s = sh(0, 0, b.W, b.D, 1.2, 1.2) + R(0, 0, b.W, b.D, color, 1, 'class="ol"');
@@ -28,7 +28,7 @@ export const FAMILY = {
   led: c => [6.2, 18, () => led(...LIGHTS[c].slice(1)), [0, 0, 6.2, 6.4]],
   wires: k => k == 'bent' ? [22, 12, () => [[1, '#d8322b', 20], [5, '#22262a', 14], [9, '#f0b81c', 8]].map(([y, c, w]) => L(`M1 ${y}H${w}`, '#b7bcc1', .6) + L(`M2.4 ${y}H${w - 1.4}`, c, 1.4)).join(''), [0, 0, 22, 12]]
     : [40, 16, () => k == 'pin to pin' ? jumper(['#d8322b', '#1d2022', '#2a6fd0', '#f0b81c', '#2f9a4c'], 0) : k == 'pin to socket' ? jumper(['#8b4a22', '#d8322b', '#ef8b22', '#7d43a8', '#e9ebea'], 1) : jumper([BLUE, GREEN, RED, YEL, ORANGE], 2)],
-  usb: () => [48, 22, () => L('M14 6C26 6 18 16 30 16H36', '#1b1d1f', 4) + R(.4, 1, 8, 10, 'url(#mt)', .8, 'class="ol"') + R(7, 0, 13, 12, 'url(#blk)', 1.4, 'class="ol"') + R(33, 12, 7, 8, 'url(#blk)', 1, 'class="ol"') + R(40, 13.4, 6, 5.2, 'url(#mt)', .4, 'class="ol"')],
+  usb: kind => [48, 22, () => L('M14 6C26 6 18 16 30 16H36', '#1b1d1f', 4) + (kind ? R(...{ mini: [1.2, 2.6, 7, 6.8], micro: [2.6, 2.6, 5.6, 6.8], C: [1.5, 1.9, 6.7, 8.2] }[kind], 'url(#mt)', kind == 'C' ? 1 : .4, 'class="ol"') + R(8, kind == 'C' ? 0 : .7, 13, kind == 'C' ? 12 : 10.6, 'url(#blk)', 1.4, 'class="ol"') : R(.4, 1, 8, 10, 'url(#mt)', .8, 'class="ol"') + R(7, 0, 13, 12, 'url(#blk)', 1.4, 'class="ol"')) + R(33, 12, 7, 8, 'url(#blk)', 1, 'class="ol"') + R(40, 13.4, 6, 5.2, 'url(#mt)', .4, 'class="ol"')],
   bread: (k, color) => k == 'half' ? [BREADS.half.W, BREADS.half.D, breadboard] : [BREADS[k].W, BREADS[k].D, () => breadTop(k, color), [0, 0, 36, 24]],
   pins(n, { c = BODY, long = 6.1, short = 3, bent } = {}) {
     const a = bent ? 2.1 : long, b = bent ? 6 : short, h = a + 2.5 + b; // The long ends look to the back, and the bent row looks to the person
@@ -72,7 +72,7 @@ export const READY = {
   magnet: { needs: { wide: mm(2, 60), high: mm(.5, 40) }, m3: d => ['magnet', d.wide, d.high] },
   battery: { needs: { text: text(16), size: { size: 1 } }, can: { below: text(24) }, m3: d => ['lipo', d.text, ...d.size, d.below || ''] }, // A flat one with two wires
   wires: { needs: { ends: one('pin to pin', 'pin to socket', 'socket to socket', 'bent') }, m3: d => ['wires', d.ends] },
-  'usb cable': { needs: {}, m3: () => ['usb'] }, // With a square plug, type B
+  'usb cable': { needs: {}, can: { plug: one('B', 'mini', 'micro', 'C') }, m3: d => ['usb', ...d.plug && d.plug != 'B' ? [d.plug] : []] }, // The plug for the board. Without it: the square one, type B
 };
 // Where the names of its pins stand, when the record has as many: [x, y, kind, side]
 export const PLACES = { led: [[1.73, 17, 'pow', 'b'], [4.27, 14.6, 'gnd', 'b']] };

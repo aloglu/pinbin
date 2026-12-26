@@ -11,13 +11,14 @@ A project is only data. When the data or one of its parts changes, the engine lo
 import re
 import threading
 
-from .engine import Engine
+from .engine import Engine, Trouble
 from .kinds import Invalid
 from .pieces import with_pieces
 from .store import Conflict, Missing
 
 DRAFT = re.compile(r"draft-\d+")
-NOT_FOR_PLANS = ("note", "place", "suggest", "photo", "shape", "newshape", "owned", "count", "path")
+MODELS = ("shape", "newshape")  # A model says how high a part is, and how long a breadboard is
+NOT_FOR_PLANS = ("note", "place", "suggest", "photo", *MODELS, "owned", "count", "path")
 
 
 class Work:
@@ -91,8 +92,7 @@ class Work:
         part = next((p for p in self.store.all()["part"] if p["id"] == a["id"] and "newshape" in p), None)
         if part:
             do = [{"do": "edit", "id": part["id"], "rev": a["rev"], "set": {"shape": part["newshape"], "newshape": {}}}]
-            self._shapes(do, self.store.dry(actor, message, do)[0])
-            return do, [], {}
+            return do, *self._look(actor, message, do, kept=True)[1:]
         d = next((d for d in self.store.all()["draft"] if d["id"] == a["id"]), None)
         if d is None:
             raise Missing(f"{a['id']} is not a draft, and no new model waits for it")
@@ -120,13 +120,13 @@ class Work:
                 return True
         return False
 
-    def _look(self, actor, message, actions, start=None):
-        """start: the layout that a draft has for its project."""
+    def _look(self, actor, message, actions, start=None, kept=False):
+        """start: the layout that a draft has for its project. kept: the person keeps a model."""
         for a in actions if isinstance(actions, list) else ():
             data = a.get("data", a.get("set")) if isinstance(a, dict) else None
             if isinstance(data, dict) and "plan" in data:
                 raise Invalid("Leave plan out. Pinbin makes the layout itself.")
-            if isinstance(data, dict) and data.get("shape"):
+            if isinstance(data, dict) and data.get("shape") and not kept:
                 raise Invalid("A new 3D model waits for the person. Send it as newshape. It becomes shape when they keep it.")
         before = self.store.all()
         after, effects = self.store.dry(actor, message, actions)
@@ -136,9 +136,10 @@ class Work:
         # Parts with a new fit are checked as well when no project uses them yet
         fits = [e["id"] for e in effects if e["kind"] == "part" and (e["do"] in ("create", "restore") or "fit" in e.get("set", {}))]
         fits = [p["id"] for p in after["part"] if p["id"] in fits and "fit" in p]
-        if not ids and not fits:
-            return after, [], {}
         desk = {b["project"] for b in after["build"] if _on_the_desk(b)}  # These are on the real desk now
+        higher = [i for i in self._users(after, _models(effects)) if i not in ids and i not in desk]
+        if not ids and not fits:
+            return after, *self._higher(before, after, higher)
         saved, was = ({p["id"]: p.get("plan") for p in w["project"]} for w in (after, before))
         for p in after["project"]:
             if (start or {}).get(p["id"]):
@@ -158,7 +159,23 @@ class Work:
             if p["plan"] != saved[id]:
                 more.append({"do": "edit", "id": id, "rev": p["rev"], "set": {"plan": p["plan"]}})
             told[id] = {"layout": "new" if "plan" in new else "kept", "steps": len(new["steps"]), "check": new["check"]}
-        return after, more, told
+        also, them = self._higher(before, after, higher)
+        return after, more + also, {**told, **them}
+
+    def _higher(self, before, after, ids):
+        """A new model can be higher, and then a wire goes through it. These projects get another layout if there is one. A model is never refused for this: the page shows the wire as Stop."""
+        more, told = [], {}
+        try:
+            said = self.engine.ask({"do": "check", "before": _small(before, ids), "after": _small(after, ids), "projects": ids, "fits": [], "stay": []})["projects"] if ids else {}
+        except Trouble:
+            said = {}
+        for p in after["project"]:
+            new = said.get(p["id"], {})
+            if "plan" in new:
+                p["plan"] = new["plan"]
+                more.append({"do": "edit", "id": p["id"], "rev": p["rev"], "set": {"plan": new["plan"]}})
+                told[p["id"]] = {"layout": "new", "steps": len(new["steps"]), "check": new["check"]}
+        return more, told
 
     def _shapes(self, actions, after):
         """Can each new 3D model be drawn, and does it have the pins of its part?"""
@@ -178,7 +195,12 @@ class Work:
         parts = {i for i, e in did.items() if e["kind"] == "part" and set(e.get("set", {"fit": 1})) - set(NOT_FOR_PLANS)}
         parts |= {p["id"] for p in after["part"] if (p.get("fit") or {}).get("like") in parts}  # It stands like a part that changed
         plans = {i for i, e in did.items() if set(e.get("set", {"plan": 1})) != {"archived"}}  # The archive changes nothing on the desk
-        return [p["id"] for p in after["project"] if p["id"] in plans or parts & {p["board"], p.get("wire"), *(o["part"] for o in p["with"].values())}]
+        long = _models(effects)  # Another model can make a breadboard shorter
+        return [p["id"] for p in after["project"] if p["id"] in plans or p.get("bread", "bread") in long and "solder" not in p or p["id"] in Work._users(after, parts)]
+
+    @staticmethod
+    def _users(after, parts):
+        return [p["id"] for p in after["project"] if parts & {p["board"], p.get("wire"), *(o["part"] for o in p["with"].values())}]
 
     @staticmethod
     def _keep_the_desk(after, project, new):
@@ -222,7 +244,14 @@ def _on_the_desk(build):
     return build["state"] == "built" or build["state"] == "building" and bool(build.get("done"))
 
 
+def _models(effects):
+    """The parts that get another 3D model, or lose one."""
+    return {e["id"] for e in effects if e["kind"] == "part" and set(MODELS) & set(e.get("set", {}))}
+
+
 def _small(workshop, ids):
-    """Only what the engine needs. The same question then has the same answer, also after a count changed."""
-    return {"part": [{k: v for k, v in p.items() if k not in NOT_FOR_PLANS} | {"rev": 1, "owned": 0} for p in workshop["part"]],
-            "project": [{k: v for k, v in p.items() if k != "path"} | {"rev": 1} for p in workshop["project"] if p["id"] in ids]}
+    """Only what the engine needs. The same question then has the same answer, also after a count changed. It needs a model only for a part of these projects, and for each breadboard."""
+    show = [{k: v for k, v in p.items() if k != "path"} | {"rev": 1} for p in workshop["project"] if p["id"] in ids]
+    high = {i for p in show for i in (p["board"], *(o["part"] for o in p["with"].values()))}
+    keep = lambda p, k: k not in NOT_FOR_PLANS or k in MODELS and (p["id"] in high or p[k].get("ready") == "breadboard")
+    return {"part": [{k: v for k, v in p.items() if keep(p, k)} | {"rev": 1, "owned": 0} for p in workshop["part"]], "project": show}

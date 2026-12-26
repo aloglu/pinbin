@@ -44,7 +44,7 @@ Move a part or suggest a drawer:
 Only the person knows what is on the desk. Use `count` when they counted, and `add` when something came or went. A count is always a number. If they say “some”, ask how many. A close number is good enough. “Not counted” in a list means that the old records had only a word there.
 
 ## What Pinbin cannot do yet
-- It plans projects only for an **Arduino Uno on one half-size breadboard**, with power from USB. No battery, no motor from the pins of the Arduino, and no other main board. It can show a project on a board for solder, and you can change its words, but Pinbin cannot plan a new one.
+- It plans projects only on **one breadboard**, half size or full size, with power from USB. No battery, and no motor from the pins of the main board. Any main board works if its record says where its pins are and what they can do. The guide “part” says how. It can show a project on a board for solder, and you can change its words, but Pinbin cannot plan a new one.
 - It does not run or compile a program. If you can compile it yourself, do so. If you cannot, tell the person that nobody has tried it yet.
 - It takes no photos from you. But look at each photo that the person shows you, and say immediately if a better one is needed. The guide “part” says what a good photo shows.
 

@@ -2,6 +2,7 @@
 import { BREADS, PITCH } from '../drawing.js';
 import { BLACK, RED, YEL } from '../core.js';
 import { wide } from '../parts/families.js';
+import { PLUGS } from '../fit.js';
 
 export function FAM3(K) {
   const { T, pi, std, phy, gold, tin, steel, black, epoxy, mesh, group, round, plate, bx, cyl, lathe, many, cable, print, ink, pinGeo, join, holeAt, lead, sockets, bread, npn, res3, led3, dip3, ely3, pvc, plug, link } = K;
@@ -86,8 +87,8 @@ export function FAM3(K) {
     const end = { 'pin to pin': [0, 0], 'pin to socket': [0, 1], 'socket to socket': [1, 1] }[k];
     [[0, '#2a6fd0'], [7, '#2f9a4c'], [14, '#d8322b']].forEach(([z, c]) => { const s = (x, d, open) => { const o = group(g, x, 1.3, z); o.rotation.z = d * pi / 2; bx(o, -1.24, 0, -1.24, 2.48, 14, 2.48, black(), .15, .1); if (!open) mesh(o, pinGeo(7), gold(), 0, -3, 0); }; s(-40, -1, end[0]); s(40, 1, end[1]); cable(g, [[-26, 1.3, z], [-18, 1.4, z + 1], [-6, 1.2, z - 1.6], [8, 1.2, z + 1.8], [19, 1.4, z], [26, 1.3, z]], .72, pvc(c)); }); return { g, view: [-.3, .75] };
   }
-  function usb() { // One square plug, type B, and one flat plug, type A
-    const g = group(), p = plug(), m = std('#1c1d1f', .55); p.position.y = 6.2; g.add(p); cable(g, [[-24, 6.2, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], 2.3, m); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] };
+  function usb(kind) { // One plug for the board, and one flat plug, type A
+    const g = group(), p = plug(kind), { back, wire } = p.userData, y = PLUGS[kind || 'B'].body[1] / 2, m = std('#1c1d1f', .55); p.position.y = y; g.add(p); cable(g, [[back + 1, y, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], wire, m); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] };
   }
   const boards = (k, c = '#f3f1ea') => ({ g: bread(BREADS[k], c).g, view: k == 'full' ? [-.5, .7] : k == 'half' ? [-.4, .72] : [-.42, .75] });
   const made = { bread: boards, res: res3, led: led3, dip: dip3, ely: ely3, wires, usb, pins, sockets: socks, diode, to92, to220, screw, post, cap, magnet, lipo, tact };

@@ -21,13 +21,14 @@ export function jumper(cs, f) {
 export const PITCH = 2.54, ROWY = { tn: 0, tp: 1, j: 3, i: 4, h: 5, g: 6, f: 7, e: 10, d: 11, c: 12, b: 13, a: 14, bn: 16, bp: 17 }; // On both sides − is at the back and + at the front, and the two sides are not mirrored.
 const RAILS = [['tn', -1.35], ['tp', 1.35], ['bn', -1.35], ['bp', 1.35]]; // The long lines from back to front, and where the colored stripe of each one is
 export const railHas = c => c % 6; // A breadboard with 400 holes: each long line has 25, in groups of five. Their exact place is an estimate.
-export const hole = k => { const m = /^(tn|tp|bn|bp|[a-j])(\d+)$/.exec(k); if (!m || +m[2] < 1 || +m[2] > 30 || m[1][1] && !railHas(+m[2])) throw Error('No such hole ' + k); return [2.63 + m[2] * PITCH, 5.41 + ROWY[m[1]] * PITCH]; };
-// ---- Breadboards. rows: where each row is, in millimeters from the back. has: which columns of the long lines have a hole. wide, deep: the funnel of each hole.
+// b: which breadboard. Column 1 is always at the same place, so a longer one only goes on to the right
+export const hole = (k, b = BREADS.half) => { const m = /^(tn|tp|bn|bp|[a-j])(\d+)$/.exec(k); if (!m || +m[2] < 1 || +m[2] > b.n || m[1][1] && !b.has(+m[2])) throw Error('No such hole ' + k); return [2.63 + m[2] * PITCH, 5.41 + ROWY[m[1]] * PITCH]; };
+// ---- Breadboards. left: where its left edge is, if column 1 is at the place of hole(). rows: where each row is, in millimeters from the back. has: which columns of the long lines have a hole. wide, deep: the funnel of each hole.
 const rowsFrom = (z, n) => Array.from({ length: n }, (_, i) => z + i * PITCH), MINI = { W: 45.7, D: 35.6, top: 9.4, n: 17, x0: -.01, rows: [...rowsFrom(3.83, 5), ...rowsFrom(21.61, 5)], rails: [] };
 export const BREADS = {
-  half: { W: 84, D: 54, top: 8.5, n: 30, x0: 2.63, rows: Object.values(ROWY).map(r => 5.41 + r * PITCH), rails: RAILS.map(([r, d]) => [5.41 + ROWY[r] * PITCH, d, r[1] == 'p']), has: c => railHas(c), marks: [1, 5, 10, 15, 20, 25, 30] },
+  half: { left: 0, W: 84, D: 54, top: 8.5, n: 30, x0: 2.63, rows: Object.values(ROWY).map(r => 5.41 + r * PITCH), rails: RAILS.map(([r, d]) => [5.41 + ROWY[r] * PITCH, d, r[1] == 'p']), has: c => railHas(c), marks: [1, 5, 10, 15, 20, 25, 30] },
   // BB830 sheet: 63 columns, and 50 holes in each long line, in groups of five.
-  full: { W: 165.1, D: 54, top: 8.5, n: 63, x0: 1.27, rows: Object.values(ROWY).map(r => 5.41 + r * PITCH), rails: RAILS.map(([r, d]) => [5.41 + ROWY[r] * PITCH, d, r[1] == 'p']), has: c => c > 2 && c < 62 && (c - 2) % 6 != 0, marks: [1, ...Array.from({ length: 12 }, (_, i) => 5 + i * 5)] },
+  full: { left: 1.36, W: 165.1, D: 54, top: 8.5, n: 63, x0: 1.27, rows: Object.values(ROWY).map(r => 5.41 + r * PITCH), rails: RAILS.map(([r, d]) => [5.41 + ROWY[r] * PITCH, d, r[1] == 'p']), has: c => c > 2 && c < 62 && (c - 2) % 6 != 0, marks: [1, ...Array.from({ length: 12 }, (_, i) => 5 + i * 5)] },
   // BB170 sheet: 45.7 × 35.6 × 9.4 mm. slot: the closed groove in the middle, from left to right. screws: two holes for screws.
   mini: { ...MINI, wide: .98, deep: 1.7, slot: [9.6, 36.1] },
   screw: { ...MINI, wide: .62, deep: .4, slot: [8.6, 37.1], screws: [4.6, 41.1] },

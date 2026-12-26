@@ -10,6 +10,7 @@ import { newModel } from './own-model.mjs';
 import { sharing } from './share.mjs';
 import { signingIn } from './keys.mjs';
 import { empty } from './empty.mjs';
+import { boards } from './boards.mjs';
 
 const parent = process.ppid;
 setInterval(() => process.ppid == parent || process.exit(1), 1000).unref(); // When somebody kills the test run, this process stops too, and the guards in cdp.mjs clean up
@@ -31,6 +32,7 @@ const TESTS = [
   ['the history of everything', history, BOTH],
   ['the picture follows the hand', hands, BOTH],
   ['a link for somebody else', sharing, ALL],
+  ['more kinds of boards', boards, BOTH],
   ['a new Pinbin is empty', empty, BOTH],
   ['the sign-in with a passkey', signingIn, BOTH],
   ['ways through Pinbin', ways.ways, ALL],

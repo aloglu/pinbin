@@ -136,7 +136,7 @@ test('help: first the boards that show if it works at all, then the project, the
 });
 test('what the page and the pictures read', () => {
   const pr = made(); assert.deepEqual(pr.base, ['bread', 'main', 'pane']); assert.deepEqual(pr.loose, { U: 'main', L: 'pane' }); assert.deepEqual([pr.show('U.GND2'), pr.show('U.A0'), pr.show('a1')], ['GND', 'A0', '']);
-  assert.deepEqual(pr.part, { usb: 'usbb', pane: 'pane', eye: 'eye', pull: 'r10000', push: 'push', lamp: 'lamp', hold: 'r300', horn: 'horn', valve: 'valve', r1k: 'r1000' });
+  assert.deepEqual(pr.part, { usb: 'usbb', bread: 'bread', pane: 'pane', eye: 'eye', pull: 'r10000', push: 'push', lamp: 'lamp', hold: 'r300', horn: 'horn', valve: 'valve', r1k: 'r1000' });
   assert.deepEqual(Object.fromEntries(pr.needs), { main: 1, pane: 1, bread: 1, eye: 1, r10000: 1, push: 1, lamp: 1, r300: 1, horn: 1, valve: 1, r1000: 1, mf: 3, mm: 8, link: 5, usbb: 1 });
   assert.deepEqual(pr.box, [-69, -83, 158, 142]); // The pane is highest: −54 − 25 − 4. The tiny board is lowest: 0 + 5 + 50
   assert.match(pr.program, /^const byte EYE = A0;\nconst byte BUTTON = 5;\nconst byte LIGHT = 4;\nconst byte HORN = 3;$/m);
@@ -146,7 +146,7 @@ test('what the page and the pictures read', () => {
 test('names of the wires from the main board: back and front, only when there are two', () => {
   const pr = made((d, p) => p.wires.push({ slot: 'in bn', net: 'GND', a: 'U.GND2', b: 'bn1', k: 'mm' })); assert.deepEqual(pr.wires().filter(w => /^Tiny/.test(w.t)).map(w => [w.id, w.t, w.why]), [['g-in_bn', 'Tiny ground, front', 'Ground for all.'], ['g-in_tn', 'Tiny ground, back', 'Ground for all.'], ['p-in_tp', 'Tiny power', 'Plus for all.']]);
   assert.deepEqual(step(pr, 'Test the long lines').b, 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then do the same with the − line at the front and the + line at the back.');
-  other('main', { why: undefined }, () => assert.equal(wire(made(), 'g-in_tn').why, ''));
+  other('main', { why: undefined }, () => assert.equal(wire(made(), 'g-in_tn').why, 'It turns the whole − line into [[ground]].'));
 });
 test('the reason of a signal wire: from the project, from the leg, or from what the program does', () => {
   const why = (f, more) => wire(made(f, more), 's-LIGHT').why; assert.equal(why(d => { d.nets.LIGHT = { name: 'Light', why: 'From the project.' }; }), 'From the project.'); assert.equal(wire(made(d => { d.nets.LIGHT = { name: 'Light' }; }), 's-LIGHT').t, 'Light');

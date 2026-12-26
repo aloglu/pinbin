@@ -37,7 +37,7 @@ A project can use a part only if its record says where its legs are and how larg
 | `me` | How a sentence names it: `the distance sensor` |
 | `legs` | `[["VCC", 0, 0], ["Trig", 1, 0], ["Echo", 2, 0], ["GND", 3, 0]]`: name, and place in **holes** from the first leg. The second number goes to the right, and the third toward the person. Seen from above. The middle gap of the breadboard counts as two rows. |
 | `body` | What it covers, in **millimeters** from the first leg: `[{"x": 3.8, "y": 5, "w": 45, "h": 20}]`. x and y are the middle of the box. A round one is `{"a": [x, y], "b": [x, y], "r": radius}`. |
-| `tall` | Its height in millimeters |
+| `tall` | Its height above the breadboard in millimeters. Pinbin needs it only for a part without a model that has `stand`. No wire goes over a part that is higher than 17 mm |
 | `turns` | How it may stand: 0 is as described, and each turn is a quarter to the right. Usual: `[0, 2]` |
 | `row` | For a part without names on it: its legs in one row, from left to right. The texts then say “left leg”. It also needs `put`, because the wrong way around can break it or burn the person. |
 | `flat` | Where its flat side looks: `[0, 1]` is toward the person, and `[0, -1]` is away. Then write `{flat}` in `put`: “Turn the flat side {flat}.” |
@@ -47,42 +47,67 @@ A project can use a part only if its record says where its legs are and how larg
 | `volts` | `[4.5, 5.5]`: the power that it takes |
 | `needs` | The volts of the main board that it needs, such as `5`. Pinbin gives a Stop with another main board |
 | `io` | The highest voltage that its signal pins take. Always set it for a 3.3 V module. |
-| `gives` | Legs that the module itself drives, such as `["Echo"]` |
+| `gives` | Legs that the module itself drives, such as `["Echo"]`. If none does, write `[]`. A part with 5 V can break a pin of a 3.3 V board, and Pinbin needs this list to see it |
+| `sends` | How many volts those legs send, if it is not the same as its power: `3.3` |
+| `hears` | How many volts a signal must have, so that the part notices it. The sheet calls it V_IH. Pinbin compares it with what the pins of the main board send |
 | `ways` | How electricity goes through it: `[{"from": "VCC", "to": "GND", "one": 1, "ma": 15}]`. `ma`: what it uses at most. `ohm`: a resistor. `v` and `max`: for a light, the volts that it takes away and the most mA that it survives. `one`: one direction only. `press`: only while it is pressed. Without `ways`, the page says that nobody has checked this part. |
-| `hand`, `finger`, `clear` | 1 if the person touches it. Free millimeters around it for fingers, or for a sensor that must see. |
+| `hand`, `finger`, `clear` | 1 if the person touches it, or if it must see to the front, such as a distance sensor. Then no wire hangs in front of it. Turn 0 must then look to the front. Free millimeters around it for fingers, or for a sensor that must see. |
 | `put` | How to push it in. Name each pin with its hole: `VCC goes into {VCC}, …`. Leave it out for a simple module, and Pinbin writes this. |
 | `why` | For a leg, why its wire is there: `{"Trig": "…"}` |
 | `test` | A test without power: `{"t": "Test the button", "legs": ["r", "q"], "b": "Push a wire into {1} and one into {2}. …", "res": [["No beep", "", "…"], ["When pressed", "ok", "…"]]}` |
 | `checks` | `[["check", "Title", "Text"]]`. Use `check` for something to look at, and `none` for something that you confirmed. A fourth value is the row in `src` that proves it: `0` is the first row. |
 | `help` | `[["What the person sees", "What to do"]]`. The first thing to do is always: unplug the USB cable. A third value `"usb"` shows the USB cable in the picture too. |
 
-A module with a row of pins stands in the breadboard with that row. All its legs must fit into holes that are 2.54 mm apart. A module with sockets, loose wires or thick pins cannot be used yet, except as one of the next two.
+A module with a row of pins stands in the breadboard with that row. All its legs must fit into holes that are 2.54 mm apart. A module with sockets, loose wires or thick pins cannot be used yet, except as a main board or a screen.
 
 ### A main board
-A board that lies next to the breadboard, with sockets for jumper wires. It runs the program and gives the power. Pinbin can plan only for a board whose pins work with 5 V. It has `job`, `me`, `why` and `help` as above, and `board` instead of `legs` and `body`. All places are in mm from its corner at the back left.
+It runs the program and gives the power. It has `job`, `me`, `why` and `help` as above, and `board`. Its pins can give 5 V or fewer volts, such as 3.3 V. There are two kinds:
+
+**With pins below, as on a small board that goes into a breadboard.** Its `legs`, `body` and `tall` say where its pins are and what it covers, as for a module. Pinbin puts it at the left end of the breadboard, with the USB socket to the left. A board with its two rows of pins 10 holes apart is wide: only one of its rows keeps free holes. Pinbin then uses only the pins of one row, and it tells you if a project needs both. Rows that are further apart do not work. The pins must be soldered to the board. If they are not, tell the person before they start.
+```
+{"job": "Board", "me": "the main board", "tall": 8,
+ "legs": [["5V", 0, 0], ["GND", 1, 0], ["3V3", 2, 0], ["D3", 3, 0], ["D0", 0, 7], ["D1", 1, 7], ["D2", 2, 7], ["A0", 3, 7]],
+ "body": [{"x": 3.8, "y": 8.9, "w": 21, "h": 18}],
+ "board": {"hubs": {"GND": ["GND"], "3V3": ["3V3"], "5V": ["5V"]}, "volts": 3.3, "most": 3.6, "spare": {"3V3": 300}, "self": 100,
+  "pinMax": 20, "bus": {"SDA": "D1", "SCL": "D2"}, "num": {"D0": 10, "D1": 11, "D2": 12, "D3": 13},
+  "can": {"any": ["D0", "D1", "D2", "D3", "A0"], "notice": ["D0", "D1", "D2", "D3"], "dim": ["D0", "D3"], "measure": ["A0"]},
+  "usb": [-2, 8.9, 1.5], "socket": "C", "cable": "usbc", "again": "Press the small button RST one time.", "start": [{"t": "Send the program", "b": "Copy the program. …", "copy": true}]}}
+```
+**With sockets on top, for jumper wires.** It always lies next to the breadboard. It has no `legs` and no `body`. Its `board` also needs `at`, `size`, `high`, `room`, `slide` and `pins`, in mm from its corner at the back left.
 ```
 {"job": "Board", "me": "the main board", "board": {
  "at": [-70, 0], "size": [60, 50], "high": [12, 8], "room": [25, 4, 4, 4], "slide": [-10, 0, -40, 40],
  "pins": {"GND": [20, 48], "5V": [22.54, 48], "2": [40, 2], "3": [42.54, 2], "A0": [30, 48]},
  "hubs": {"GND": ["GND"], "5V": ["5V"]}, "volts": 5, "pinMax": 20, "all": 200,
  "can": {"any": ["2", "3", "A0"], "notice": ["2", "3"], "dim": ["3"], "measure": ["A0"]},
- "usb": [0, 15, 5], "light": "ON", "again": "press the button RESET one time",
+ "usb": [0, 15, 5], "light": "ON", "again": "Press the button RESET one time.",
  "start": [{"t": "Send the program", "b": "Copy the program. …", "copy": true}]}}
 ```
+Never copy a number from these examples. Take each one from the maker's page or from the sheet of the chip. A small board with the same name can have its pins in another order, so compare the names with the photo of the person's own board.
+
 | Field | Meaning |
 |---|---|
+| `hubs` | The pins for ground, and for each power that the board gives. The name of a power says its volts: `5V`, `3V3`. The pin itself can have another name: `"5V": ["VBUS"]`. Leave out a pin that gives power only from a battery |
+| `volts` | How many volts a signal pin sends. One power in `hubs` must have the same volts |
+| `most` | The most volts that a signal pin can take. A pin of a 3.3 V board often breaks at 5 V. Needed if the board gives a power with more volts than `volts` |
+| `spare` | How many mA a power pin has left for other parts: `{"3V3": 300}`. Needed for each power that is not 5 V |
+| `self` | The most mA that the board needs for itself. A board with Wi-Fi can need several hundred. Without it, Pinbin counts 100 |
+| `bus` | Which pin a connection with a fixed name uses: `{"SDA": "D1", "SCL": "D2"}` |
+| `num` | The number of a pin in the program, if the name on the board is not that number: `{"D1": 11}`. A name such as `7` or `A0` does not need it |
+| `can` | What each pin can do: on and off (`any`), `attachInterrupt` (`notice`), `analogWrite` (`dim`), `analogRead` (`measure`). Leave out each pin that the USB cable, the memory or a light on the board uses, or that must be free when the board starts. A pin that cannot send belongs only in `measure` |
+| `same` | Pins that are one contact: `[["SDA", "A4"]]` |
+| `pinMax`, `all` | How many mA one pin can give for a long time, and all pins together. Not the highest value that it survives |
+| `near` | What stands next to a pin that is hard to find: `{"GND": "next to 13"}` |
+| `usb` | The place of its USB socket in mm: x, y, and its height above the board. With `legs`, measure from the first leg |
+| `socket`, `cable` | The kind of its USB socket: `B` (square), `mini`, `micro` or `C`. Look at the photo or at the maker's page, because boards with the same name can differ. `cable` is the id of the part record of the matching cable. If there is none, create it, with the count that the person tells you. The cable must also carry data, because some cables only charge. A board with the square socket needs neither: its cable has the id `usbb` |
+| `light`, `again`, `off` | The light that is on when it has power, how to start the program again as a full sentence, and one more thing to unplug. Leave out `light` if it has none |
+| `start` | The steps that send the program. `url`: `["https://…", "Words on the button"]`. `copy: true`: the button that copies the program. If the person must first add the board in the app, that is the first step |
 | `at`, `size` | Its place next to the breadboard, and its size. The breadboard is 84 × 54 mm, and its corner at the back left is `0, 0`, so a board on its left has a negative x |
 | `high` | The top of the board above the table, and the end of a wire above that |
 | `room` | Free space around it: left, back, right, front. A cable needs more |
 | `slide` | How far Pinbin may move it: left, right, back, front |
-| `hubs` | The pins for ground and for 5 V |
-| `same` | Pins that are one contact: `[["SDA", "A4"]]` |
-| `can` | What each pin can do: on and off (`any`), `attachInterrupt` (`notice`), `analogWrite` (`dim`), `analogRead` (`measure`). From the maker's page. Leave out the pins that the USB cable or a light on the board uses |
-| `pinMax`, `all` | How many mA one pin can give for a long time, and all pins together. Not the highest value that it survives |
-| `near` | What stands next to a pin that is hard to find: `{"GND": "next to 13"}` |
-| `usb` | The place of its USB socket: x, y, and its height above the board |
-| `light`, `again`, `off` | The light that is on when it has power, how to start the program again, and one more thing to unplug |
-| `start` | The steps that send the program. `url`: `["https://…", "Words on the button"]`. `copy: true`: the button that copies the program |
+
+If two pins have the same name on the board, give the second one a number: `GND2`, `3V3_2`. The page shows the name without it.
 
 ### A screen with four wires
 A text screen that lies behind the breadboard and has pins for sockets. It has `needs`, `why`, `checks` and `help` as above, and `screen` with `at`, `size`, `pins`, `high`, `room` and `slide` as for a main board. `sight` is the strip in front of it that stays free: `[x, y, width, depth]`. `shows` is where its letters are, so that a picture can show them: `{"at": [x, y, height], "size": [width, depth], "cols": 16, "rows": 2, "first": [x, y], "step": [x, y], "glow": ["#2f55e0"]}`.
@@ -103,5 +128,5 @@ These numbers are for the checks of the electricity. Pinbin knows none of them b
 
 ## Places in a text
 Pinbin fills these in, so a text is right for every layout. Never write a hole or a pin yourself.
-- `{VCC}`: the hole of a leg. `{at VCC}`: the hole of its wire. `{pin Trig}`: the pin on the Arduino. `{me}` and `{Me}`: the part.
+- `{VCC}`: the hole of a leg. `{at VCC}`: the hole of its wire. `{pin Trig}`: the pin on the main board. `{me}` and `{Me}`: the part.
 - `{side VCC GND}`: “to the back”, where these legs are. In a test, `{1}` and `{2}` are the holes for the two test wires.

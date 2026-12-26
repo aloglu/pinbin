@@ -229,6 +229,7 @@ KINDS = {
         "goal": _text(90, True),
         "about": _text(330),
         "board": _text(20, True),
+        "bread": _text(20),  # The part record of the breadboard, if it is not the half-size one
         "with": _with,
         "nets": _tree(8000),
         "apart": _tree(1000),

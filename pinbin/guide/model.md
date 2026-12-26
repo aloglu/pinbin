@@ -15,7 +15,8 @@ Some common things look the same in every workshop. For these, send a name and t
 | `diode` | `wide`, `long`, `wire` (its thickness) | `text`, `color`, `band`, `glass` |
 | `to-92`, `to-220` | `text`, and `below` for `to-92` | |
 | `dip` | `n`: 8 to 28 legs, `text` | |
-| `button` (6 × 6 mm), `usb cable` (with a square plug) | | |
+| `button` (6 × 6 mm) | | |
+| `usb cable` | | `plug`, the end for the board: B, mini, micro or C. Without it, B, the square one |
 | `screw` | `wide`, `long` | |
 | `post`, `cap`, `magnet` | `high`; `color`; `wide` and `high` | |
 | `battery` (flat, with two wires) | `text`, `size` `[length, width, thickness]` | `below` |
@@ -152,4 +153,4 @@ Never leave out a pin, its name or a warning on the part to save room.
 ## How it stands in a project
 In a project, a part stands in a breadboard or on a board for solder. `stand` shows this: `"stand": {"items": [...]}`, with the same things and materials. The place `0, 0, 0` is where the first leg of its `fit` goes into the hole, and x, y and z go as above. `{"is": "self", "at": [-7.46, -13.5, 11]}` is your whole model, and `turn`, `tilt` and `roll` turn it. Add what the model alone does not show, such as legs that go into the holes. A board that lies next to the breadboard has its corner at the back left at 0, 0, 0, and it needs a `stand` only if your model is turned.
 
-Each leg must be exactly at its hole, or the picture shows a wrong place. Legs are 2.54 mm apart, as in `fit`. Without `stand`, the project shows a plain block of the right size.
+Each leg must be exactly at its hole, or the picture shows a wrong place. The surface of the breadboard is at z 0. Legs go down to about z -4, and the body stays above 0. If the part floats or sinks, the answer to your model says so. Legs are 2.54 mm apart, as in `fit`. Without `stand`, the project shows a plain block of the right size.

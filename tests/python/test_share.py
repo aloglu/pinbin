@@ -91,6 +91,9 @@ def test_what_a_project_needs():
     plan = {"wires": [{"k": "mm"}, {"k": "link"}, {"k": "mm"}]}
     assert needs({"board": "uno", "with": {"a": {"part": "ledr"}, "b": {"part": "ledr"}}, "plan": plan}, {}) == ["uno", "ledr", "bread", "usbb", "mm", "link"]
     assert needs({"board": "uno", "with": {}}, {}) == ["uno", "bread", "usbb"]
+    assert needs({"board": "uno", "with": {}, "bread": "long"}, {}) == ["uno", "long", "usbb"]  # A project can name a longer breadboard
+    small = {"small": {"fit": {"board": {"cable": "usbc"}}}, "copy": {"fit": {"like": "small"}}}  # A board names the cable for its own USB socket
+    assert needs({"board": "small", "with": {}}, small) == ["small", "bread", "usbc"] and needs({"board": "copy", "with": {}}, small) == ["copy", "bread", "usbc", "small"]
     assert needs({"board": "pcb-a", "with": {"a": {"part": "board-a"}}, "solder": [1], "wire": "wire-a", "plan": plan}, {}) == ["pcb-a", "board-a", "wire-a"]
     # A part that takes its legs from another one needs that one too, once, and only if it is there
     lamp = {"board": "uno", "with": {"a": {"part": "lamp"}, "b": {"part": "ledr"}}, "solder": [1]}

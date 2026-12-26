@@ -44,7 +44,9 @@ def needs(project, parts):
     """Every part that a project uses. A breadboard, its wires and the USB cable are not in the project's own list, and neither is a part that lends its legs to another one."""
     l = [project["board"], *(o["part"] for o in project["with"].values()), *([project["wire"]] if "wire" in project else [])]
     if "solder" not in project:
-        l += ["bread", "usbb", *(w["k"] for w in project.get("plan", {}).get("wires", []))]
+        board = parts.get(project["board"], {}).get("fit", {})
+        board = {**parts.get(board.get("like"), {}).get("fit", {}), **board}.get("board", {})
+        l += [project.get("bread", "bread"), board.get("cable", "usbb"), *(w["k"] for w in project.get("plan", {}).get("wires", []))]
     return list(dict.fromkeys(l + [parts[i]["fit"]["like"] for i in l if parts.get(i, {}).get("fit", {}).get("like") in parts]))
 
 

@@ -5,6 +5,7 @@ import { n2 } from './engine/drawing.js';
 import { P, PLAN, cap0, needsOf } from './engine/core.js';
 import { esc } from './text.js';
 import { $, $$, small } from './dom.js';
+import { plugAt, voltSay } from './engine/fit.js';
 import { P3 } from './engine/models/boards.js';
 import { M3, stopModels } from './engine/models/index.js';
 import { flatSteps, recordOf } from './projects.js';
@@ -24,14 +25,14 @@ export function wireNow() {
   const id = k == 'wire' ? pr.wires()[i]?.id : k == 'step' ? flatSteps(pr)[i]?.wire : null;
   return id ? pr.wires().find(w => w.id == id) : null;
 }
-export const endName = (pr, k) => pr.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' : k.replace(/^[UL]\./, ''));
+export const endName = (pr, k) => pr.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' + (k[1] == 'p' && pr.need?.pows?.length > 1 ? `, ${voltSay(pr.need.pows[+(k[0] == 'b')])}` : '') : k.replace(/^[UL]\./, ''));
 
 function goneAt(pr, i) { // What is not there yet at this step. Unplugging takes the cable away again.
   const S = flatSteps(pr), all = new Set(S.flatMap(s => s.on)), now = new Set(pr.base);
   for (const s of S.slice(0, i + 1)) { if (/^Unplug/.test(s.t)) now.delete('usb'); (s.off || []).forEach(x => now.delete(x)); s.on.forEach(x => now.add(x)); }
   return [...all].filter(x => !now.has(x));
 }
-const withBoards = (pr, ids) => ids.flatMap(id => { const w = pr.wires().find(x => x.id == id); return w ? [id, ...[w.a, w.b].flatMap(k => k[1] == '.' && pr.loose?.[k[0]] || [])] : [id]; });
+const withBoards = (pr, ids) => ids.flatMap(id => { const w = pr.wires().find(x => x.id == id); return w ? [id, ...[w.a, w.b].flatMap(k => k[1] == '.' && pr.loose?.[k[0]] || []), ...w.pin && !pr.loose.U ? [pr.main.id] : []] : [id]; });
 function litNow() { // [what stays clear, or null for everything; what is not there yet]
   const pr = planNow(), [k, i] = ST.sel || [];
   if (!pr) return [null, []];
@@ -43,7 +44,7 @@ function litNow() { // [what stays clear, or null for everything; what is not th
   if (k == 'step') { const s = flatSteps(pr)[i]; return [s.on.length ? s.wire ? withBoards(pr, s.on) : s.on : s.pts ? [] : null, goneAt(pr, i)]; }
   return [null, []];
 }
-const screensOf = pr => pr.solder ? [] : pr.base.slice(2); // The loose boards that are not the main board
+const screensOf = pr => pr.screens || []; // The loose boards that are not the main board
 const screenOn = () => { const [k, i] = ST.sel || []; return k == 'step' ? !goneAt(planNow(), i).includes('usb') : !k || k == 'obj' && !!screensOf(planNow()).includes(i); }; // The screen is dark until the cable is in
 const sideNow = pr => { // Which side the chosen thing is on. null: it does not matter
   const [k, i] = ST.sel || [], w = wireNow();
@@ -56,24 +57,27 @@ const sideNow = pr => { // Which side the chosen thing is on. null: it does not 
 // ---- Where the view goes
 function nearNow(pr) { // The contacts and the things to look at
   const w = wireNow(), s = stepNow(), l = litNow()[0] || [], few = l.filter(id => !big(pr, id));
-  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && pr.base.slice(1).includes(l[0]) ? l : [] };
+  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && [pr.main?.id, ...pr.base.slice(1)].includes(l[0]) ? l : [], plug: s && pr.main?.f.seat && l.includes('usb') ? plugAt(pr.main.f, pr.usb) : null }; // plug: the end of the USB cable belongs to this step. The rest of the cable is too long
 }
 const focusNow = pr => { const { pts, ids } = nearNow(pr); return pts.length ? pts.map(k => M3.V(...P3[pr.id](k))) : ids.map(M3.mid).filter(Boolean); };
 function aim(pr) {
-  const { pts, from, ids } = nearNow(pr), [a, p] = stepNow()?.lift ? [-.3, .98] : M3.cur.view, look = ST.side ? [Math.PI - a, Math.PI - p] : [a, p], ps = [];
+  const { pts, from, ids, plug } = nearNow(pr), [a, p] = stepNow()?.lift ? [-.3, .98] : M3.cur.view, look = ST.side ? [Math.PI - a, Math.PI - p] : [a, p], ps = [];
   if (!pts.length && !ids.length) return { view: look, min: 0 };
   for (const k of [...pts, ...from]) { const [x, y, z] = P3[pr.id](k); for (const d of [-6, 6]) ps.push(M3.V(x + d, y, z), M3.V(x, y, z + d)); }
+  for (const [x, z] of plug || []) ps.push(M3.V(x, M3.TOP + pr.usb[2], z));
   const b = new M3.T.Box3();
   M3.cur.it.filter(o => o.visible && ids.includes(o.userData.id)).forEach(o => b.expandByObject(o));
   if (!b.isEmpty()) for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) ps.push(M3.V(x, y, z));
   return { ps, view: look, min: LEAST * (small() ? 1 : 1.5), pad: (small() ? [22, 22, 22, 46] : [60, 56, 60, 64]).map((v, i) => i == 2 ? v + room() : v) };
 }
-function flatPoint(pr, k, dx = 0, dy = 0) { // Where a contact is in the flat drawing, in pixels
-  const [a, b, w, h] = pr.box, W = view.clientWidth - room(), H = view.clientHeight, s = Math.min(W / w, H / h), [x, y] = pr.point(k);
-  return [VIEW.x + VIEW.k * ((W - w * s) / 2 + (x + dx - a) * s), VIEW.y + VIEW.k * ((H - h * s) / 2 + (y + dy - b) * s)];
+function spotOf(pr, [x, y]) { // Where a place in mm is in the flat drawing, in pixels
+  const [a, b, w, h] = pr.box, W = view.clientWidth - room(), H = view.clientHeight, s = Math.min(W / w, H / h);
+  return [VIEW.x + VIEW.k * ((W - w * s) / 2 + (x - a) * s), VIEW.y + VIEW.k * ((H - h * s) / 2 + (y - b) * s)];
 }
+const flatPoint = (pr, k, dx = 0, dy = 0) => { const [x, y] = pr.point(k); return spotOf(pr, [x + dx, y + dy]); }; // The same for a contact
 function flatBox(pr) { // The same things in the flat drawing: [left, top, right, bottom] in pixels, before it gets bigger
-  const { pts, from, ids } = nearNow(pr), o = view.getBoundingClientRect(), q = [...pts, ...from].flatMap(k => [flatPoint(pr, k, -6, -6), flatPoint(pr, k, 6, 6)]);
+  const { pts, from, ids, plug } = nearNow(pr), o = view.getBoundingClientRect(), q = [...pts, ...from].flatMap(k => [flatPoint(pr, k, -6, -6), flatPoint(pr, k, 6, 6)]);
+  if (ids.length && plug) q.push(...plug.map(p => spotOf(pr, p)));
   for (const e of $$('#flat [data-w],#flat [data-k=obj]')) {
     const b = ids.includes(e.dataset.w || e.dataset.i) && e.getBoundingClientRect();
     if (b?.width) q.push([b.left - o.left, b.top - o.top], [b.right - o.left, b.bottom - o.top]);
@@ -151,10 +155,13 @@ export function showProject(pr, fresh) {
 }
 
 // ---- Rings and names
-function nameTag(x, y, t, o = {}) { // A name with a line to its point. o.dir: to the left (-1) or right (1). o.low: below the point
-  const w = t.length * 8.6 + 16, W = view.clientWidth, by = o.low ? Math.min(view.clientHeight - 32, y + 22) : Math.max(4, y - 44), l0 = LEFT0, bx = clamp(x - w / 2 + (o.dir || 0) * (w / 2 + 14), l0, Math.max(l0, W - w - 6 - room()));
+function nameTag(x, y, t, o = {}) { // A name with a line to its point. o.dir: to the left (-1) or right (1). o.low: below the point. o.on: this many pixels to the right, because the name next to it had no room
+  const w = t.length * 8.6 + 16, W = view.clientWidth, by = o.low ? Math.min(view.clientHeight - 32, y + 22) : Math.max(4, y - 44), l0 = LEFT0, bx = clamp(x - w / 2 + (o.dir || 0) * (w / 2 + 14) + (o.on || 0), l0, Math.max(l0, W - w - 6 - room()));
   const line = `M${n2(x)} ${n2(y)}L${n2(bx + w / 2)} ${n2(o.low ? by : by + 28)}`;
   return `<g class="tag"><path class="hl" d="${line}"/><path d="${line}"/><rect x="${n2(bx)}" y="${n2(by)}" width="${w}" height="28"/><text x="${n2(bx + w / 2)}" y="${n2(by + 19.5)}" text-anchor="middle">${esc(t)}</text></g>`;
+}
+function pairOn(q, n, dir) { // Two names next to each other at an edge of the view: both move by what one of them has too little
+  if (!dir(0)) return 0; const w = i => n[i].length * 8.6 + 16, l = dir(0) < 0 ? 0 : 1; return Math.min(0, view.clientWidth - 6 - room() - w(1 - l) - q[1 - l][0] - 14) || Math.max(0, LEFT0 - q[l][0] + 14 + w(l));
 }
 // Names of many holes. The front row has its names below. A row behind it has them at the side, or above in the flat drawing, so that no line crosses a hole.
 function nameTags(q, n, flat, side) { // side: 1 or -1 puts the names of a column of holes on one side
@@ -212,14 +219,14 @@ export function sceneNames(px) { // px: from a 3D point to pixels. Without it, t
   };
   let out = '';
   if (w) {
-    const a = at(w.a), b = at(w.b), d = a[0] < b[0] ? -1 : 1, r = w.k && w.k != 'link' ? 1.9 : 1.25;
-    out = nameTag(a[0], a[1], endName(pr, w.a), { dir: d }) + nameTag(b[0], b[1], endName(pr, w.b), { dir: -d }) + `<g class="rg">${ring(w.a, r)}${ring(w.b, r)}</g>`;
+    const a = at(w.a), b = at(w.b), d = a[0] < b[0] ? -1 : 1, two = [endName(pr, w.a), endName(pr, w.b)], on = Math.abs(a[1] - b[1]) < 34 ? pairOn([a, b], two, i => i ? -d : d) : 0, r = w.k && w.k != 'link' ? 1.9 : 1.25;
+    out = nameTag(a[0], a[1], two[0], { dir: d, on }) + nameTag(b[0], b[1], two[1], { dir: -d, on }) + `<g class="rg">${ring(w.a, r)}${ring(w.b, r)}</g>`;
   } else if (s?.pts) {
     const up = !!s.lift, q = s.pts.map(k => at(k)), n = s.pts.map(k => endName(pr, k)), c = s.path, under = px ? M3.under() : ST.side;
     const xs = q.map(p => p[0]), ys = q.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs), tall = Math.max(...ys) - Math.min(...ys), pair = q.length == 2;
     const column = up && wide < 60 && wide < tall && (pair || wide < 30) && (tall < 90 || !pair), side = Math.max(...xs) > W - 190 || c?.dc < 0 ? -1 : 1;
     const dir = i => !pair || !(wide < 130 || px && c?.dr < 0) ? 0 : q[i][0] < q[1 - i][0] || q[i][0] == q[1 - i][0] && i == 0 ? -1 : 1;
-    const names = new Set(n).size < n.length ? '' : column ? nameTags(q, n, !px, side) : q.length > 2 ? nameTags(q, n, !px) : q.map((p, i) => nameTag(p[0], p[1], n[i], { low: up && (px || !(c?.dr < 0)), dir: dir(i) })).join('');
+    const names = new Set(n).size < n.length ? '' : column ? nameTags(q, n, !px, side) : q.length > 2 ? nameTags(q, n, !px) : q.map((p, i) => nameTag(p[0], p[1], n[i], { low: up && (px || !(c?.dr < 0)), dir: dir(i), on: pair && pairOn(q, n, dir) })).join('');
     let count = '', say = '';
     if (c && !under) { // Count along the rows from a hole that is easy to find
       const [fc, fr] = c.from, tr = c.to[1], holes = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [fc, fr + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [fc + (i + 1) * Math.sign(c.dc), tr])].map(h => at(h));

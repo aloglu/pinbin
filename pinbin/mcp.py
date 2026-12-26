@@ -239,7 +239,7 @@ class Agent:
         says, images = [], []
         for p in parts[:2]:
             try:
-                got = self.work.engine.ask({"do": "picture", "shape": p.get("newshape") or p["shape"]})
+                got = self.work.engine.ask({"do": "picture", "shape": p.get("newshape") or p["shape"], "fit": p.get("fit")})
             except Trouble:  # The change itself is right, or saved already. Only the pictures are missing
                 got = None
             if not got:
