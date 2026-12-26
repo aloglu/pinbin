@@ -13,7 +13,7 @@ function choices(ways) { // The things that can be closed at the same time. Firs
   return l.flatMap(c => [c, ...press.map(w => [...c, w]), ...press.length > 1 ? [[...c, ...press]] : []]).sort((a, b) => a.length - b.length);
 }
 // The voltage of every connection when these contacts are closed. A connection without a voltage has nothing that holds it. fixed: the voltages that something gives.
-function solve(nets, closed, joined, fixed, ohms) {
+function solve(closed, joined, fixed, ohms) {
   const up = {}, root = n => up[n] === undefined ? n : root(up[n]), join = (a, b) => { a = root(a); b = root(b); if (a != b) up[a] = b; };
   for (const [a, b] of [...joined, ...closed.map(w => [w.a, w.b])]) join(a, b);
   const at = {}, clash = []; for (const s of fixed(root)) { const r = root(s.net), was = at[r]; if (was && was.kind != s.kind) clash.push([was, s]); at[r] ||= s; }
@@ -40,10 +40,10 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   for (const w of ways) if (w.a == w.b && !w.at) once(w.o.id, () => stop(`${cap0(w.o.me)} does nothing here`, `${cap0(legSay(`${w.o.id}.${w.from}`, 0))} and ${legSay(`${w.o.id}.${w.to}`, 0)} go to the same connection.`, [w.o.id]));
 
   // ---- What gives power. The battery input also gives power, because the board charges the battery there. Its minus is the ground of the board
-  const nets = uniq(parts.flatMap(o => legs(o).map(n => net(o, n)))), end = (o, n) => sock(o) && net(sock(o), n), [plus, minus, inPlus, inMinus] = [end(cell, 'plus'), end(cell, 'minus'), end(brain, 'plus'), end(brain, 'minus')], joined = inMinus ? [[inMinus, 'GND']] : [];
+  const end = (o, n) => sock(o) && net(sock(o), n), [plus, minus, inPlus, inMinus] = [end(cell, 'plus'), end(cell, 'minus'), end(brain, 'plus'), end(brain, 'minus')], joined = inMinus ? [[inMinus, 'GND']] : [];
   const given = v => root => { const g = root('GND'), l = [{ net: 'GND', v: 0, kind: 'minus', me: 'minus' }]; for (const n of brain?.f.supply || []) if (net(brain, n)) l.push({ net: n, v: n == '5V' ? USB : 3.3, kind: n, me: supply(n), on: brain.id });
     if (inPlus) l.push({ net: inPlus, v, kind: 'cell', me: `the battery input of ${brain.me}`, on: sock(brain).id }); if (plus && minus && root(minus) == g) l.push({ net: plus, v, kind: 'cell', me: cell.me, on: sock(cell).id }); return l; };
-  const ohms = ways.filter(w => w.ohm), run = (v, extra = []) => choices(ways.filter(w => w.press || w.at)).map(c => solve(nets, c, joined, root => [...given(v)(root), ...extra], ohms)), full = run(CELL[0]);
+  const ohms = ways.filter(w => w.ohm), run = (v, extra = []) => choices(ways.filter(w => w.press || w.at)).map(c => solve(c, joined, root => [...given(v)(root), ...extra], ohms)), full = run(CELL[0]);
 
   // ---- The battery, and shortcuts from plus to minus
   if (cell) {

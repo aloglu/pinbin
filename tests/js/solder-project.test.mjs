@@ -1,11 +1,13 @@
 // A project on a board for solder, from its data to its page. The example is invented and stands in tests/projects/. The connections are written here again by hand, and do not come from the code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { P } from '../../pinbin/static/js/engine/core.js';
+import { readFileSync } from 'node:fs';
+import { COLORS, P } from '../../pinbin/static/js/engine/core.js';
 import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { softPath } from '../../pinbin/static/js/engine/solder.js';
 import { isBoard, padsOf } from '../../pinbin/static/js/engine/solder-fit.js';
 import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
+import { SRC, takeSources } from '../../pinbin/static/js/engine/sources.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { ST } from '../../pinbin/static/js/state.js';
 import { sample } from './load.mjs';
@@ -125,4 +127,72 @@ test('a connection can have its own color, also in an old record with the Britis
   assert.ok(nets.length > 1); assert.ok(!colorIn(() => {}, net).includes(purple), 'without one, Pinbin chooses');
   for (const word of ['color', 'colour']) { const l = colorIn(n => { n[net] = { [word]: 'Purple' }; }, net); assert.ok(l.length); assert.ok(l.every(c => c == purple), word); }
   assert.ok(colorIn(n => { n[net] = { color: 'Purple' }; }, nets[1]).every(c => c != purple), 'the other connections keep theirs');
+});
+
+test('the sources of a project stay when the records change', () => {
+  const want = ['Test plan of the meter', 'https://maker.example/meter', 'Invented for the tests']; assert.deepEqual([...SRC['meter/sheet']], want);
+  takeSources(Object.values(P)); assert.deepEqual([...SRC['meter/sheet']], want); assert.deepEqual([...DATA.sources.sheet], want); assert.equal(DATA.sources.sheet.own, undefined, 'the data of the project did not change');
+});
+
+// ---- Every word that a person reads. A person compared each line of meter-texts.json with the layout: the side, the number of holes, the pin and the reason. If a text changes on purpose, change it there too
+const WORDS = JSON.parse(readFileSync(new URL('meter-texts.json', import.meta.url))), plain = o => JSON.parse(JSON.stringify(o)), colorName = c => Object.keys(COLORS).find(n => COLORS[n] == c) || 'bare', lines = l => l.map(w => [w.id, colorName(w.c), w.t, w.A, w.B, w.why]);
+test('every wire: its color, its name, both of its ends seen from the back, and its reason', () => {
+  assert.deepEqual(lines(wires('a')), WORDS.wires); const had = new Set(WORDS.wires.map(String)); assert.deepEqual(lines(wires('b')).filter(w => !had.has(String(w))), WORDS.onlyB.wires); assert.deepEqual(wires('a').filter(w => w.bare).map(w => [w.id, w.c]), [['s-r1.2', '#c3c7ca']]);
+});
+test('every step: what to do, what lights up and what each result means', () => {
+  const say = ([id, , t, A, B, why], first) => ({ t, b: `${first ? 'Turn the board over like a page. ' : ''}Solder one end to ${A}. The other goes to ${B}. ${why}`, on: [id], wire: id, why: first ? `First turn the board over like a page. Bend each wire as in the picture, so that it covers no point that you still need. ${why}` : why, under: true });
+  const read = v => as(v, () => plain(METER.steps())).map(([g, l]) => [g, l.map(({ c, ...s }) => s)]), want = WORDS.steps.map(([g, l]) => [g, l.map((s, i) => typeof s == 'string' ? say(WORDS.wires.find(w => w[0] == s), g.startsWith('Ground') && !i) : { t: s[0], b: s[1], on: s[2], ...s[3] })]);
+  assert.deepEqual(read('a'), want); const had = new Set(want.flatMap(g => g[1]).map(s => JSON.stringify(Object.entries(s).sort()))), fresh = read('b').flatMap(g => g[1]).filter(s => !s.wire && !had.has(JSON.stringify(Object.entries(s).sort()))); assert.deepEqual(fresh, WORDS.onlyB.steps.map(s => ({ t: s[0], b: s[1], on: s[2], ...s[3] })));
+  for (const v of V) as(v, () => { const W = METER.wires(); for (const s of METER.steps().flatMap(g => g[1])) if (s.wire) assert.equal(s.c, W.find(w => w.id == s.wire).c); });
+});
+test('every check, every help text and the name of every leg from both sides', () => as('a', () => {
+  assert.deepEqual(plain(METER.checks()), WORDS.checks); assert.deepEqual(plain(METER.help()), WORDS.help); assert.deepEqual(Object.keys(AT).map(k => [k, METER.show(k), METER.legSay(k, 0), METER.legSay(k, 1)]), WORDS.names); assert.equal(METER.show([3, 4]), '');
+}));
+test('what the project needs, and where its things are in the picture', () => {
+  assert.deepEqual(Object.fromEntries(METER.needs), { r100000: 2, c104: 3, 'cap-big': 1, 'switch-a': 1, 'socket-a': 2, 'row-a': 1, 'sensor-a': 1, 'knob-a': 1, 'battery-a': 1, 'cap-a': 1, 'board-a': 1, 'post-a': 4, 'screen-a': 1, 'tape-a': 1, 'pcb-a': 1, 'wire-a': 1 });
+  assert.deepEqual(METER.box, [-30, -34, 66, 68]); assert.deepEqual(METER.obj['row-a'], ['rowlow', 'rowup', 'rowscreen']); assert.deepEqual(METER.obj['pcb-a'], ['pcb-a']); assert.deepEqual(METER.obj['wire-a'], wires('a').filter(w => !w.bare).map(w => w.id)); assert.ok(Object.keys(METER.obj).includes('wire-a')); assert.equal(METER.part.rowup, 'row-a');
+  const was = ST.side, k = 'switch.1', [x, y] = METER.mm(k); try { ST.side = 0; assert.deepEqual([METER.point(k), METER.seenFromBack()], [[x, y], false]); ST.side = 1; assert.deepEqual([METER.point(k), METER.seenFromBack()], [[6 - x, y], true]); } finally { ST.side = was; } // The picture goes from −30 to 36, so its middle is 3
+});
+
+// ---- Other layouts and other words
+const noWords = d => { delete d.wiring; for (const n in d.nets) d.nets[n] = { job: d.nets[n].job }; for (const v of d.variants) delete v.wiring; };
+test('without words and colors from the project, a wire is named after its end, and each connection gets its own color', () => {
+  const W = made(noWords).wires(), sig = W.filter(w => w.job == 's' && !w.bare), nets = [...new Set(sig.map(w => w.net))]; assert.deepEqual(nets, ['HALF', 'DATA', 'CLK', 'RST', 'PRESS', 'TURN_A', 'TURN_B', 'HEAT']); assert.deepEqual(nets.map(n => [...new Set(sig.filter(w => w.net == n).map(w => colorName(w.c)))].join()), ['Blue', 'Yellow', 'Green', 'White', 'Brown', 'Orange', 'Purple', 'Gray']);
+  assert.deepEqual([...new Set(W.filter(w => w.job != 's').map(w => w.job + colorName(w.c)))], ['gBlack', 'pRed']); const of = id => { const w = W.find(q => q.id == id); return [w.t, w.why]; }; assert.deepEqual(of('s-sensor.OUT'), ['Sensor, OUT', 'It joins P1 of the main board and OUT of the sensor.']); assert.deepEqual(of('p-switch.2')[0], 'Switch');
+  assert.deepEqual(W.filter(w => /^Capacitor( |$)/.test(w.t)).map(w => w.t), W.filter(w => /^cap(half|sensor|screen)\./.test(w.b)).map((w, i) => `Capacitor ${i + 1}`), 'a plain part has no leg name, so the wires get numbers');
+});
+test('the names of plain legs come from their places', () => {
+  const names = (f, ...l) => { const pr = made(f); return l.flatMap(k => [pr.legSay(k, 0), pr.legSay(k, 1)]); }; assert.deepEqual(names((d, p) => { p.place.r2 = { x: 2, y: 17, turn: 0, span: 4 }; }, 'r1.1', 'r2.2'), ['the left leg of the resistor', 'the right leg of the resistor', 'the right leg of the resistor', 'the left leg of the resistor'], 'two rows are not one line');
+  assert.deepEqual(names((d, p) => { p.place.r1 = { x: 7, y: 12, turn: 0, span: 4 }; p.place.r2 = { x: 2, y: 12, turn: 0, span: 4 }; }, 'r1.1', 'r2.1'), ['the second resistor leg from the right', 'the second resistor leg from the left', 'the resistor leg at the left end', 'the resistor leg at the right end'], 'the line goes from left to right, in any order of the parts'); assert.deepEqual(names((d, p) => { p.place.r1 = { x: 2, y: 14, turn: 1, span: 4 }; p.place.r2 = { x: 7, y: 14, turn: 1, span: 4 }; }, 'r1.1', 'r1.2'), ['the upper leg of the resistor', 'the upper leg of the resistor', 'the lower leg of the resistor', 'the lower leg of the resistor']);
+  const across = [1, 3].map(turn => names((d, p) => { p.place.switch = { x: 5, y: 3, turn }; }, 'switch.1', 'switch.2', 'switch.3')), one = made((d, p) => { p.place.switch = { x: 5, y: 3, turn: 1 }; }).AT; assert.ok(one['switch.1'][0] != one['switch.3'][0] && one['switch.1'][1] == one['switch.3'][1]); const L = s => `the ${s} leg of the switch`, [a, b] = one['switch.1'][0] < one['switch.3'][0] ? ['left', 'right'] : ['right', 'left'];
+  assert.deepEqual(across, [[L(a), L(b), L('middle'), L('middle'), L(b), L(a)], [L(b), L(a), L('middle'), L('middle'), L(a), L(b)]]);
+  assert.match(made(d => { d.with.capscreen.by = 'on the {side caphalf}'; }).legSay('capscreen.1', 1), /on the left$/); assert.match(made(d => { d.with.capscreen.for = 'on the {side caphalf}'; }).legSay('capscreen.1', 0), /on the right$/); assert.match(made(d => { d.with.caphalf.for = 'on the {side capscreen}'; }).legSay('caphalf.1', 0), /on the left$/);
+  assert.deepEqual(Object.keys(METER.cast), ['r1', 'r2', 'caphalf', 'capsensor', 'capscreen', 'big', 'switch', 'batsock', 'mainsock', 'rowlow', 'rowup', 'rowscreen', 'sensor', 'knob', 'bat', 'cap', 'main', 'post', 'screen', 'tape'], 'first what you solder, then the rest from a to z'); assert.deepEqual(Object.keys(made(d => { d.with = Object.fromEntries(Object.entries(d.with).reverse()); }).cast), Object.keys(METER.cast), 'in any order of the data');
+});
+test('how a person finds a hole: the leg itself, a socket, or a count from the nearest thing', () => {
+  const say = (k, bk, have, pr = METER) => pr.from(k, bk, have).say, wide = made((d, p) => { d.with.rowlow.n = 14; p.place.rowlow.x = 1; }), odd = made((d, p) => { d.with.rowlow.n = 13; p.place.rowlow.x = 1; }); assert.equal(say('r1.1', 0, ['r1']), 'the resistor leg at the left end'); assert.equal(say('r1.1', 0, []), 'the hole 8 holes up and 1 hole right from the bottom left corner hole'); assert.equal(say('main.P2', 0, ['rowup', 'main']), 'the second hole from the left in the upper row');
+  const N = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh']; assert.deepEqual([...Array(14)].map((_, i) => say([i + 1, 19], 0, ['rowlow'], wide)), [...N.map(n => `the ${n} hole from the left in the lower row`), ...N.toReversed().map(n => `the ${n} hole from the right in the lower row`)]); assert.deepEqual([6, 7, 8].map(x => say([x, 19], 0, ['rowlow'], odd)), ['the sixth hole from the left in the lower row', 'the middle hole of the lower row', 'the sixth hole from the right in the lower row']);
+  for (const [bk, l] of [[0, ['left', 'right']], [1, ['right', 'left']]]) { assert.equal(say([7, 14], bk, ['rowup']), `the hole 1 hole ${l[0]} from the ${l[0]} end of the upper row`); assert.equal(say([14, 14], bk, ['rowup']), `the hole 1 hole ${l[1]} from the ${l[1]} end of the upper row`); assert.deepEqual([[1, 1], [14, 1], [1, 20], [14, 20]].map(h => METER.from(h, bk, [])), [['top', 0], ['top', 1], ['bottom', 0], ['bottom', 1]].map(([v, i]) => ({ say: `the ${v} ${l[i]} corner hole` }))); }
+  assert.equal(say([3, 13], 0, ['r1']), 'the hole 1 hole down and 1 hole right from the resistor leg at the left end');
+});
+test('{next …} and {way …} say the direction, near and far', () => {
+  const say = t => made(d => { d.about = t; }).saved; assert.equal(say('{next batsock.plus batsock.minus}; {next batsock.minus batsock.plus}; {next r1.2 r2.1}; {next r2.1 r1.2}'), 'the hole below it; the hole above it; the hole to the right of it; the hole to the left of it');
+  assert.equal(say('{next switch.1 switch.3}; {next switch.3 switch.1}; {next r1.1 r1.2}; {next r1.2 r1.1}'), 'the hole 2 holes down; the hole 2 holes up; the hole 4 holes to the right; the hole 4 holes to the left'); assert.equal(say('{way switch.1 switch.2}; {way switch.3 switch.1}; {way r1.1 r1.2}; {way r2.1 r1.2}'), '1 hole down; 2 holes up; 4 holes to the right; 1 hole to the left');
+});
+test('two long legs side by side need no wire of their own, and other points do', () => {
+  const bare = f => made(f).wires().find(w => w.id == 's-r1.2').bare; assert.equal(bare(() => {}), 1); assert.equal(bare((d, p) => { p.place.r2.x = 8; }), undefined); assert.equal(bare((d, p) => { p.place.r2.x = 8; p.place.r2.y = 13; }), undefined, 'not across a corner'); // Two to the right and one down is also no neighbor
+  const l = made((d, p) => { p.wires.a.find(w => w.b == 'r1.2').a = 'caphalf.1'; p.place.caphalf = { x: 6, y: 11, turn: 2, span: 2 }; }).wires().find(w => w.id == 's-r1.2'); assert.equal(l.bare, undefined, 'the leg of a small capacitor is too short');
+  const board = padsOf('board-a'), was = board.legs, swap = (a, b) => was.map(q => q[0] == a ? [b, q[1], q[2]] : q[0] == b ? [a, q[1], q[2]] : q), count = () => /Count carefully/.test(made(() => {}).wires().find(w => w.id == 'p-sensor.VIN').why); assert.ok(count()); try { board.legs = swap('GND', 'P9'); assert.ok(!count(), 'ground is far away'); board.legs = swap('GND', 'P4'); assert.ok(!count()); } finally { board.legs = was; }
+});
+test('a part outside the board, on each side', () => {
+  const out = (x, y) => made((d, p) => { Object.assign(p.place.capsensor, { x, y, turn: 0, span: 1 }); }).wrong().filter(t => /outside the board/.test(t)).length; assert.deepEqual([[1, 1], [13, 20], [0, 5], [-1, 5], [14, 5], [15, 5], [5, 0], [5, 21]].map(([x, y]) => out(x, y)), [0, 0, 1, 2, 1, 2, 2, 2]);
+});
+test('checks from the project stand in the order Stop, Check first, No problem found, and a wrong wire marks itself', () => {
+  const C = made(d => { d.checks.reverse(); }).checks().map(c => c[0]); assert.equal(C.join(' '), 'check check check none none none none none none none'); const pr = made((d, p) => { const w = p.wires.a.find(w => w.b == 'screen.DATA'); w.path = [METER.mm(w.a), METER.mm('main.P9'), METER.mm(w.b)]; d.checks.unshift(['none', 'x', 'y', []]); }), l = pr.checks(); assert.equal(l[0][0], 'stop'); assert.deepEqual(l.filter(c => c[0] == 'stop')[0][3], ['s-screen.DATA']); assert.ok(l.findIndex(c => c[1] == 'x') > l.findLastIndex(c => c[0] == 'check'));
+  const gone = made((d, p) => { p.wires.a = p.wires.a.filter(w => w.b != 'screen.DATA'); }).checks().filter(c => c[0] == 'stop'); assert.ok(gone.some(c => /^A wire does not join what this project needs\. Do not solder\./.test(c[2]) && c[3] === null));
+  const usb = made(d => { d.with.main.legs['5V'] = '3V3X'; d.with.main.legs.P6 = 'GND'; }).checks().filter(c => c[0] == 'check').map(c => c[1]); assert.ok(usb.includes('Pin P6 of the main board is on ground'));
+});
+test('a project without a battery and without words for its connections', () => {
+  const pr = made(d => { delete d.with.bat; d.stages.length = 1; delete d.nets; delete d.sources; d.wiring = {}; d.checks = [['none', 'A', 'B', [], 'board-a']]; d.tests = undefined; d.stages[0].try.push({ t: 'Lift', b: 'Both.', on: [], lift: ['cap', 'main'] }); }), S = flat(pr); assert.deepEqual([S[0].t, S[0].b], ['Keep USB away', 'You solder everything without power. The steps say when the cable comes in.']); assert.equal(S.find(s => s.t == 'Lift').dip, 7.4, 'one of the two goes into a socket');
+  assert.equal(pr.checks().find(c => c[1] == 'A')[4], 'board-a'); const F = METER.flat([], []); assert.ok(typeof F == 'string' && F.includes('<path')); assert.notEqual(METER.flat([], ['knob']), F, 'without the knob');
 });

@@ -1,6 +1,7 @@
 // The electricity of a project on a board for solder. The expected numbers are worked out by hand, from the invented limits in tests/parts.json: a pin gives 20 mA and measures up to 2.8 V, the 3.3 V pin has 200 mA left, the screen needs 30 mA and takes 2.5 to 3.5 V, and the sensor needs 2 mA and takes 2 to 3.6 V.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { P } from '../../pinbin/static/js/engine/core.js';
 import { PADS, takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { solderElectric, waysOf } from '../../pinbin/static/js/engine/solder-electric.js';
@@ -16,12 +17,13 @@ const DATA = records.project.find(p => p.id == 'meter'), COPY = structuredClone;
 for (const ohm of [47, 75, 100, 120, 150, 180, 1000, 10000, 47000, 75000]) P['t' + ohm] = { id: 't' + ohm, name: `Resistor ${ohm}`, fit: { ohm } };
 takeFits();
 const res = (ohm, a, b) => ({ part: ohm == 100000 ? 'r100000' : 't' + ohm, legs: { 1: a, 2: b } });
+const SAID = new Set(); // Every Stop and every Check first of this file, for the last test
 // Only the connections count here, so no layout is necessary
 function look(things) {
   const cast = Object.fromEntries(Object.entries(things).map(([id, o]) => [id, { legs: {}, ...o, id, f: padsOf(o.part), me: o.me || padsOf(o.part).me }]));
   const l = solderElectric({ all: Object.values(cast), cast, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => `${k.split('.')[1]} of ${cast[k.split('.')[0]].me}` });
   for (const c of l) { assert.ok(c[3].length, `${c[1]}: it marks nothing`); for (const i of c[3]) { const [id, leg] = i.split('.'); assert.ok(cast[id] && (!leg || cast[id].legs[leg]), `${c[1]}: ${i}`); } for (const s of (c[4] || '').split(' ').filter(Boolean)) assert.ok(SRC[s], s); } // Each check marks real things, and names real sources
-  return l;
+  for (const c of l) if (c[0] != 'none') SAID.add(`${c[0]}: ${c[1]}. ${c[2]}`.replaceAll('\u00a0', ' ')); return l;
 }
 const meter = f => { const t = COPY(DATA.with); f?.(t); return look(t); }, of = (l, k) => l.filter(c => c[0] == k), line = c => `${c[1]}. ${c[2]}`;
 const main = legs => ({ part: 'board-a', legs: { GND: 'GND', '3V3': '3V3', ...legs } }), small = things => look({ main: main(things.pins), ...Object.fromEntries(Object.entries(things).filter(([k]) => k != 'pins')) });
@@ -92,7 +94,7 @@ test('a part behind a switch', () => { // With the switch open, nothing holds it
 });
 test('a signal leg does not get more than the part itself', () => only(small({ pins: APINS, air: air({ OUT: 'A' }), bat: { part: 'battery-a', plug: 'b' }, b: { part: 'socket-a', legs: { plus: 'BAT', minus: 'N' } }, x: { part: 'socket-a', legs: { plus: 'BAT', minus: 'N' } }, main: { ...main({}), plug: 'x' }, r: res(1000, 'BAT', 'A') }), 'stop', /^The sensor gets too much at OUT\. This leg can get 4\.2 V/));
 test('a part on the 5 V pin has no power from the battery', () => { // The sensor cannot take 5 V, so its limit is higher in this test
-  const was = PADS['sensor-a'].gets; PADS['sensor-a'].gets = [['VIN', 2.2, 5.5]]; try { const l = meter(t => { t.main.legs['5V'] = '5V'; t.sensor.legs.VIN = '5V'; t.capsensor.legs[1] = '5V'; }); only(l, 'check', /^The sensor works only with USB/); quiet(small({ pins: { ...APINS, '5V': '5V' }, air: air({ VIN: '5V' }) })); } finally { PADS['sensor-a'].gets = was; }
+  const was = PADS['sensor-a'].gets; PADS['sensor-a'].gets = [['VIN', 2.2, 5.5]]; try { const l = meter(t => { t.main.legs['5V'] = '5V'; t.sensor.legs.VIN = '5V'; t.capsensor.legs[1] = '5V'; }); assert.match(line(only(l, 'check', /^The sensor works only with USB/)), /It gets its power from the 5 V pin of the main board\. When only the battery gives power, there is nothing on that pin\.$/); quiet(small({ pins: { ...APINS, '5V': '5V' }, air: air({ VIN: '5V' }) })); } finally { PADS['sensor-a'].gets = was; }
   const old = PADS['sensor-a'].gets; PADS['sensor-a'].gets = [['VIN', 3.1, 5.5]]; try { only(meter(t => { t.sensor.legs.VIN = 'ON'; t.capsensor.legs[1] = 'ON'; }), 'stop', /^The sensor gets too little\. It can get only 3 V, and it needs 3\.1 V/); } finally { PADS['sensor-a'].gets = old; }
   PADS['sensor-a'].gets = [['VIN', 2.2, 5.5]]; try { const t = of(meter(t => { t.sensor.legs.VIN = 'ON'; t.capsensor.legs[1] = 'ON'; }), 'none').map(line).join('\n'); assert.match(t, /The screen gets 3\.3 V\. The sensor gets 3 to 4\.2 V\./); assert.match(t, /The screen needs about 30 mA/, 'the sensor is not on the 3.3 V pin'); } finally { PADS['sensor-a'].gets = old; }
 });
@@ -117,6 +119,15 @@ test('a pin that measures', () => { // Two equal resistors halve the voltage: 5 
   quiet(d('P1', 100000, 100000)); assert.match(d('P1', 100000, 100000).map(line).join(), /Pin P1 of the main board gets 2\.5 V at most/);
   only(d('P6', 100000, 100000, '3V3'), 'check', /^Pin P6 of the main board cannot measure\. .*Use P1, P2 and P3/); quiet(d('P6', 10000, 100000, '3V3')); only(d('P1', 10000, 100000, '3V3'), 'check', /cannot measure all of it\. It can get 3 V/); // 1.65 V is nothing, and 3 V is on
   const l = d('P1', 47000, 75000); assert.deepEqual(of(l, 'check')[0][3], ['main.P1']); assert.deepEqual(d('P1', 100000, 100000)[0][3], ['main.P1', 'a', 'b'], 'it marks the two resistors');
+});
+test('a pin that measures exactly up to what it gets, and an end of the scale', () => { // 5 V through two equal resistors: 2.5 V
+  const { pin } = PADS['board-a'], was = pin.reads, two = () => small({ pins: { '5V': '5V', P1: 'S' }, a: res(100000, '5V', 'S'), b: res(100000, 'S', 'GND') });
+  try { pin.reads = 2.5; quiet(two()); pin.reads = 2.4; only(two(), 'check', /cannot measure all of it\. It can get 2\.5 V\. Above 2\.4 V/); } finally { pin.reads = was; }
+});
+test('what the 3.3 V pin gives, in words: which number comes from a similar part, and from which source', () => {
+  const said = (...l) => of(small({ pins: { ...SPINS, ...APINS }, ...Object.assign({}, ...l) }), 'none').find(c => c[1] == 'The 3.3 V pin is strong enough'), s = { s: screen() }, a = { a: air() };
+  assert.deepEqual(said(a), ['none', 'The 3.3 V pin is strong enough', 'The sensor needs about 2 mA. The main board has about 200 mA left for them.', ['main', 'a'], 'board-a/1']);
+  assert.deepEqual(said(s, a), ['none', 'The 3.3 V pin is strong enough', 'The screen and the sensor need about 32 mA. The main board has about 200 mA left for them. The number for the screen comes from a similar one. Nobody has measured yours.', ['main', 's', 'a'], 'board-a/1 screen-a/1']);
 });
 test('a chain of three resistors', () => { // 5 V over 1 k, 1 k and 1 k: 3.33 V and 1.67 V. Its first point goes to no pin
   const l = small({ pins: { '5V': '5V', P1: 'B' }, a: res(1000, '5V', 'A'), b: res(1000, 'A', 'B'), c: res(1000, 'B', 'GND') }); quiet(l); assert.match(l.map(line).join(), /P1 of the main board gets 1\.7 V at most/);
@@ -147,3 +158,18 @@ test('Pinbin knows what every part does with electricity, or says that it does n
   const { ways } = PADS.c104; delete PADS.c104.ways; try { only(small({ c: { part: 'c104', legs: { 1: '3V3', 2: 'GND' } } }), 'check', /^Pinbin has no numbers for the capacitor/); assert.ok(of(small({ pins: { P1: '3V3' }, c: { part: 'c104', legs: { 1: '3V3', 2: 'GND' } } }), 'check').length == 2, 'the other checks go on'); } finally { PADS.c104.ways = ways; }
 });
 test('a project without a main board', () => assert.deepEqual(look({ r: res(1000, 'A', 'GND'), j: { part: 'socket-a', legs: { plus: 'A', minus: 'GND' } } }), []));
+
+test('small things: a battery alone, a pin with other things around it, and a button that takes a pin to ground', () => {
+  only(meter(t => { delete t.bat.plug; }), 'stop', /^The battery does not reach|^The battery has no way back/); const c = of(meter(t => { t.more = res(10000, '3V3', 'GND'); }), 'none').find(c => /^Pin P2/.test(c[1])); assert.deepEqual(c[3], ['main.P2', 'r1', 'r2'], 'only the resistors at this pin');
+  quiet(small({ pins: { P7: 'B', P8: 'S' }, k: { part: 'knob-a', legs: { A: 'S', GND: 'GND', B: 'T', SW: 'B', GND2: 'GND' } }, r: res(150, '3V3', 'GND') })); // 22 mA go from plus to minus, and not through the pin
+  assert.ok(!of(small({ pins: { P2: 'S' }, a: res(47000, '3V3', 'S'), b: res(10000, 'S', 'GND') }), 'none').some(c => /^Pin P2/.test(c[1])), '0.6 V counts as off');
+  const K = PADS['knob-a'], was = K.ways; K.ways = [{ from: 'SW', to: 'GND2', press: 1 }]; try { only(small({ pins: { P1: 'A', P2: 'B' }, s: { part: 'switch-a', legs: { 2: '3V3', 3: 'M' } }, k: { part: 'knob-a', legs: { A: 'A', B: 'B', GND: 'GND', SW: 'M', GND2: 'GND' } } }), 'stop', /^Plus can touch minus\. When you use the switch and the knob, /); } finally { K.ways = was; }
+});
+test('exactly at a limit is still allowed', () => {
+  const at = (o, more, f) => { const was = { ...o }; Object.assign(o, more); try { return f(); } finally { Object.assign(o, was); } }, sensor = v => small({ pins: { ...APINS, '5V': '5V' }, air: air({ VIN: v }) }), five = (id, more, f) => at(PADS[id], more, f), cap = PADS['cap-big'].ways[0], { pin } = PADS['board-a'];
+  quiet(five('sensor-a', { gets: [['VIN', 3.3, 3.3]] }, () => sensor('3V3'))); quiet(five('sensor-a', { gets: [['VIN', 2, 5]] }, () => sensor('5V'))); quiet(at(cap, { cap: 5 }, () => small({ pins: { '5V': '5V' }, c: { part: 'cap-big', legs: { plus: '5V', minus: 'GND' } } })));
+  quiet(at(pin, { ma: 3.3 / 1000 * 1000 }, () => small({ pins: { P1: 'S' }, r: res(1000, 'S', 'GND') }))); const l = five('board-a', { spare: 32 }, () => meter()); quiet(l); only(five('board-a', { spare: 31 }, () => meter()), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 32 mA/);
+});
+test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too
+  const end = ' Do not solder. Your agent must correct the plan first.'; for (const s of SAID) assert.equal(s.startsWith('stop'), s.endsWith(end), s); assert.deepEqual([...SAID].map(s => s.replace(end, '')).sort(), JSON.parse(readFileSync(new URL('solder-checks.json', import.meta.url))));
+});
