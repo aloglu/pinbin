@@ -340,6 +340,27 @@ async function projectPage(t, size) {
   const build = async () => (await p.now())('build-night-1'), until = async (f, what) => { for (let i = 0; i < 80; i++) { if (f(await build())) return; await wait(50); } assert.fail(`${what}: ${J(await build())}`); };
   return { p, phone: size != 'desktop', build, until, step: n => p.is(`/^Step ${n} of/.test(document.querySelector('.at span')?.innerText)`, `step ${n}`) };
 }
+// In each step of each project, no name lies on another name: the legs, and the words for the way to the hole, such as 2 down
+export const stepNames = size => async t => {
+  const { p } = await projectPage(t, size); await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // The view is there at once
+  let words = 0;
+  for (const id of ['meter', 'night', 'timer']) {
+    await p.go('project-' + id); for (const mode of ['3d', 'flat']) {
+      await p.evaluate(`setMode('${mode}'); ST.sel = null; pick('step', 1); return 1`); await p.is(mode == '3d' ? 'is3() && M3.cur?.ready' : `document.querySelector('#flat svg')`, 'the picture');
+      const [ways, bad] = await p.evaluate(`const bad = [], two = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); let ways = 0;
+        for (let k = 0; k < flatSteps(planNow()).length; k++) {
+          ST.sel = null; pick('step', k); await two(); if (is3()) { M3.draw(); await two(); } if (stepNow().path) ways++;
+          const l = [...document.querySelectorAll('#over .tag')].map(g => [g.querySelector('text').textContent, g.querySelector('rect').getBoundingClientRect()]);
+          l.forEach(([a, r], i) => l.slice(i + 1).forEach(([b, q]) => { if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) bad.push('step ' + (k + 1) + ': ' + a + ' and ' + b); }));
+        } return [ways, bad]`);
+      words += ways; assert.deepEqual(bad, [], `${id}, ${mode}`);
+    }
+  }
+  assert.ok(words > 10, 'some steps show the way to a hole');
+  // The words stay at their usual place. If a name is there, they take the nearest free one
+  assert.deepEqual(await p.evaluate(`const holes = [[100, 100], [100, 120]], usual = [40, 88]; return [freePlace(usual, holes, 50, [], []), freePlace(usual, holes, 50, [[30, 80, 60, 28]], [])]`), [[40, 88], [28, 108]]); // Left of the second hole: directly below the name, and nearer than the right side
+  quiet(p);
+};
 export const projectSteps = size => async t => {
   const { p, phone, build, until, step } = await projectPage(t, size);
 

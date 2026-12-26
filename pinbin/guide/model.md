@@ -31,7 +31,7 @@ For everything else, make the model as follows.
 4. If you do not know something, leave it out and say so in `from` and `unseen`. Never draw a guess as if you saw it. A height that you estimate is an estimate, so say so.
 
 ## Send it
-`{"do":"edit","id":"my-board","rev":3,"set":{"newshape":{…}}}`, or `newshape` in the data of a new part. It is a normal change, without `draft`. The person then sees it on the page of the part, and presses Keep or Delete. `shape` is the model that they kept. To correct a model, send the whole model as `newshape` again.
+`{"do":"edit","id":"my-board","rev":3,"set":{"newshape":{…}}}`, or `newshape` in the data of a new part. It is a normal change, without `draft`. The person then sees it on the page of the part, and presses Keep or Delete. `shape` is the model that they kept. To correct a model, send the whole model as `newshape` again, or only the pieces that change, as below.
 
 The explanation of each pin comes from `role` and `say` of the part record, not from the model. Write what is missing there first, because the page shows nothing else at a pin.
 
@@ -120,6 +120,20 @@ A mark in `marks` is a list. The last values can be left out:
   `at` is `[-width / 2, radius, height of its top edge]`. `turn: 90` puts it on the left side, and `turn: 180` on the back.
 - **A battery or a roll that lies from left to right.** Its label looks up: `"bent": 5, "along": "x"`, with `at` `[x, middle of the battery - depth of the print / 2, height of its top]`.
 - A label bends around a tube with the same width everywhere. It cannot follow a cone or a ball. There, use a small flat print.
+
+## Change only some pieces
+After a model is in Pinbin, a small correction does not need the whole model again. The action `model` takes the new model that waits, or else the one that the person kept. The result waits for the person, like every new model. `try` shows it to you first:
+```
+{"do": "model", "id": "my-board", "rev": 4, "pieces": [
+  {"at": "items 3", "set": {"color": "#101114", "turn": null}},
+  {"at": "items 1: marks 0", "put": ["text", "VIN", 7.46, 11.6, 1]},
+  {"at": "items 5", "remove": true},
+  {"at": "items", "add": [{"is": "pad", "at": [3, 3], "r": 0.8, "hole": 0.5}]},
+  {"set": {"view": [-20, 45]}}]}
+```
+- `at` names a place as the messages of Pinbin do: `items 5`, `items 3: items 0`, `items 1: marks 0`, `pins 2` or `stand: items 0`. The first thing has the number 0. Without `at`, it is the model itself.
+- `set` changes some fields, and `null` takes a field away. `put` gives the whole new thing. `remove` takes it away. `add` puts new things at the end of a list.
+- Every number is the one from before this change, also after a `remove`. Read the numbers with `read` and `shapes: true`.
 
 ## If the model is too long
 A model has room for 90,000 characters, with its spaces. The answer says how many yours has. To make it shorter, without a loss for the person:

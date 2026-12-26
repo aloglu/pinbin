@@ -19,6 +19,7 @@ const TESTS = [
   ['parts and the list', pages.use, BOTH],
   ['project steps', pages.projectSteps, BOTH],
   ['project pages', pages.projectPages, BOTH],
+  ['the names in each step', pages.stepNames, BOTH],
   ['what the agent adds', pages.fromAgent, BOTH],
   ['drafts', pages.drafts, BOTH],
   ['the model stays light', pages.light, BOTH],

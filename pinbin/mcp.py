@@ -31,9 +31,11 @@ INSTRUCTIONS = """Pinbin is the workshop of one person who is new to electronics
 
 HARD = re.compile(r"return path|conduct|\bcurrent\b|(?<!short )\bcircuit|\bcontroller|\boutput|\binput|\bpolarity|\bserial (?!adapter)|\bpulse"
                   r"|\blogic|\bamplitude|\bpotential\b|\bresist(?:s|ance)\b|\bdissipat|\bcontinuity", re.I)
-# The same lists as in Settings: see static/js/missing.js
-MISSING = {"not-checked": lambda p: p.get("unsure"), "no-photo": lambda p: not p.get("photo"), "no-place": lambda p: not p.get("place")}
-NOT_WORDS = ("shape", "newshape", "code", "url", "model", "photo", "look", "link", "ref", "legs", "id", "part", "price", "place", "order", "name", "role", "value")
+# The first three are the lists in Settings too: see static/js/missing.js
+MISSING = {"not-checked": lambda p: p.get("unsure"), "no-photo": lambda p: not p.get("photo"), "no-place": lambda p: not p.get("place"),
+           "no-model": lambda p: not p.get("shape") and not p.get("newshape") and "ohm" not in (p.get("fit") or {}),  # Every resistor has a picture of its size
+           "new-model": lambda p: p.get("newshape")}
+NOT_WORDS = ("shape", "newshape", "code", "url", "model", "photo", "look", "link", "ref", "legs", "id", "part", "price", "place", "order", "name", "role", "value", "pieces")
 
 _ID = {"type": "string", "description": "The id of a record, for example ledr or buy-3"}
 TOOLS = [
@@ -41,9 +43,9 @@ TOOLS = [
      "words: how to write for this person. part: a part record, and how to describe a new part so that a project can use it. model: how to make the 3D model of a part, and send it. project: a project record, with a complete example.",
      "inputSchema": {"type": "object", "properties": {"topic": {"type": "string", "enum": list(TOPICS)}}, "required": ["topic"], "additionalProperties": False}},
     {"name": "look", "title": "Look around", "description": "A short list of what is in the workshop: parts with their counts, the To Buy list, the projects with their state, and Storage: the organizers with their drawers, and the other places, such as a box. "
-     "Give words to find something, or a kind. Without both, you get everything. organizer means Storage. missing lists the parts that the person owns and whose record has a gap.",
+     "Give words to find something, or a kind. Without both, you get everything. organizer means Storage. missing lists the parts that the person owns and whose record has a gap, or whose new 3D model waits.",
      "inputSchema": {"type": "object", "properties": {"find": {"type": "string", "description": "Words, for example: red led"}, "kind": {"type": "string", "enum": ["part", "buy", "project", "draft", "organizer"]},
-         "missing": {"type": "string", "enum": list(MISSING), "description": "not-checked: nobody checked its details"}}, "additionalProperties": False}},
+         "missing": {"type": "string", "enum": list(MISSING), "description": "not-checked: nobody checked its details. no-model: it has no 3D model. new-model: a new 3D model waits until the person keeps or deletes it"}}, "additionalProperties": False}},
     {"name": "read", "title": "Read records", "description": "Complete records by id, 1 to 10. For a project you also get what the person sees: checks, wires, pins, every step and which ones are done. For an organizer you also get what is in each drawer. To see what is in a box, use look with its name.",
      "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": _ID, "minItems": 1, "maxItems": 10},
          "shapes": {"type": "boolean", "description": "Also every number of the 3D models that came with the parts. They are long, so ask for them only to change a model"},
@@ -53,7 +55,7 @@ TOOLS = [
      "With try: true, nothing is saved, and only you see what would happen. For a new 3D model, you then get pictures of it from all sides. Both give you the steps and checks. Planning a new layout can take a minute. "
      "If you get no answer, send exactly the same again with the same ref: it is never saved twice.\n"
      'Actions: {"do":"create","kind":"part|buy|project|build|organizer","id":"small-letters","data":{…}} · {"do":"edit","id":…,"rev":the rev you read,"set":{only the fields that change; an empty text or list clears a field}} · '
-     '{"do":"count","id":part,"was":the count in Pinbin,"now":what the person counted} · {"do":"add","id":part,"more":number, also below 0} · {"do":"remove","id":…,"rev":…} · {"do":"restore","id":…} · {"do":"undo","change":number} · {"do":"keep","id":a draft, or a part with a new 3D model,"rev":…}, alone, and only when the person said so. To delete a draft, use remove.',
+     '{"do":"count","id":part,"was":the count in Pinbin,"now":what the person counted} · {"do":"model","id":part,"rev":…,"pieces":[…]}: change only some pieces of its 3D model, see guide("model") · {"do":"add","id":part,"more":number, also below 0} · {"do":"remove","id":…,"rev":…} · {"do":"restore","id":…} · {"do":"undo","change":number} · {"do":"keep","id":a draft, or a part with a new 3D model,"rev":…}, alone, and only when the person said so. To delete a draft, use remove.',
      "inputSchema": {"type": "object", "properties": {
          "ref": {"type": "string", "description": "A new unique name for this change, 8 to 80 letters, numbers or . _ : - Use the same one only to send the same change again."},
          "message": {"type": "string", "description": "What you did and why, in one plain sentence for the person. At most 200 characters."},
@@ -133,7 +135,7 @@ class Agent:
             "part": [(f"{p['id']} | {p['name']}{', ' + p['model'] if many[p['name'].casefold()] > 1 and p.get('model') else ''} | {p['type']} | {'Not counted' if p.get('count') else p['owned']}" + (f" | {place_say(p['place'], organizers)}" if p.get("place") else "")
                       + (f" | suggested: {place_say(p['suggest']['place'], organizers)}" if "suggest" in p else "")
                       + (" | details not checked" if p.get("unsure") else "") + (f" | on the To Buy list: {coming[p['id']]}" if p["id"] in coming else ""),
-                      f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"] if not missing or (p["owned"] or p.get("count")) and MISSING[missing](p)],
+                      f"{p.get('model', '')} {p.get('what', '')} {p.get('note', '')}") for p in now["part"] if not missing or (p["owned"] or p.get("count") or missing == "new-model") and MISSING[missing](p)],
             "buy": [(f"{b['id']} | {names.get(b['part'], b['part'])} ({b['part']}) | {b['want']} | {b['state']}" + (f" | {b['order']}" if b.get("order") else ""), "") for b in now["buy"]],
             "organizer": [(f"{o['id']} | {o['name']} | {_many(len(drawers(o)), 'drawer', 'drawers')}, {len(used.get(o['id'], ()))} with parts" + (f", {_many(sum(map(len, soon[o['id']].values())), 'suggestion waits', 'suggestions wait')}" if o["id"] in soon else ""), " ".join(q["name"] for q in drawers(o).values())) for o in now["organizer"]],
             "box": [(f"{t} | {_many(n, 'part', 'parts')}", "") for t, n in places.items()],

@@ -13,6 +13,7 @@ import threading
 
 from .engine import Engine
 from .kinds import Invalid
+from .pieces import with_pieces
 from .store import Conflict, Missing
 
 DRAFT = re.compile(r"draft-\d+")
@@ -33,9 +34,13 @@ class Work:
             if keep or self._deep(actions):
                 with self._one:
                     if not self.store.known(ref):  # The same request can come again while the first one still plans
-                        return self._settled(lambda: self._keep(actor, message, actions) if keep else (actions, *self._look(actor, message, actions)[1:]),
+                        return self._settled(lambda: self._keep(actor, message, actions) if keep else self._whole(actor, message, actions),
                                              lambda do, more, told: {**self.store.apply(ref, actor, message, do, more, asked=actions), "projects": told})
         return {**self.store.apply(ref, actor, message, actions), "projects": {}}
+
+    def _whole(self, actor, message, actions):
+        do = with_pieces(actions, self.store.all()["part"])
+        return (do, *self._look(actor, message, do)[1:])
 
     def _settled(self, look, save):
         """A search can take a minute, and the person goes on in this time. So look again if anything changed, and save only what fits the newest records.
@@ -51,7 +56,7 @@ class Work:
         """The same, but nothing is saved. Returns the workshop as it would be, what the actions do, and the projects."""
         _not_a_draft(actions)
         with self._one:
-            after, _, told = self._look(actor, message, actions)
+            after, _, told = self._look(actor, message, with_pieces(actions, self.store.all()["part"]))
             return after, after.pop("did"), told
 
     def draft(self, ref, actor, message, actions):
@@ -107,7 +112,7 @@ class Work:
         for a in actions:
             if not isinstance(a, dict):
                 continue
-            if a.get("do") in ("undo", "restore") or a.get("do") == "create" and a.get("kind") == "project":
+            if a.get("do") in ("undo", "restore", "model") or a.get("do") == "create" and a.get("kind") == "project":
                 return True
             if a.get("do") == "edit" and isinstance(a.get("id"), str) and kinds.get(a["id"], "part") in ("part", "project"):  # A new record can come from an action before this one
                 return True

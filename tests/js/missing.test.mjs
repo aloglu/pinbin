@@ -38,6 +38,6 @@ test('each page of Settings has an address, and other names have none', () => {
   assert.equal(js(`keyOf('/settings')`), 'settings');
 });
 
-test('an agent gets the same lists', () => {
-  assert.deepEqual(JSON.parse(python('import json; from pinbin.mcp import MISSING; print(json.dumps(list(MISSING)))')), [...js('Object.keys(MISSING)')]);
+test('an agent gets the same lists, and two more for the 3D models', () => {
+  assert.deepEqual(JSON.parse(python('import json; from pinbin.mcp import MISSING; print(json.dumps(list(MISSING)))')), [...js('Object.keys(MISSING)'), 'no-model', 'new-model']);
 });

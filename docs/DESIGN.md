@@ -127,7 +127,7 @@ Left for later: price comparison, calculators, a full glossary, models for more 
 2. **No text says “Your photo shows…” in a check, a step or the help.** Pinbin said this to everybody. For a text screen it even said **No problem found**. It now says **Check first**: read the names on the screen. A test finds such texts. Done.
 3. **The MCP takes a 3D model as data.** Done. Pinbin from before refuses each change of a part that has `newshape` or `shape`.
    - An agent sends the model in the part record as `newshape`: sizes, places, colors and where each pin is. The guide “model” gives the format.
-   - `node/shape.js` checks it before Pinbin saves it: only known things and numbers in range, the size of the whole part, and each pin with the name that the record has. A model has at most 90,000 characters and 5000 things. The guide “model” does not say 90,000 yet: step 6 of the plan below.
+   - `node/shape.js` checks it before Pinbin saves it: only known things and numbers in range, the size of the whole part, and each pin with the name that the record has. A model has at most 90,000 characters and 5000 things. The guide “model” says this too.
    - **It waits for the owner.** The list says **New model**. The page of the part shows it with **Keep** and **Delete**. Only Keep moves it to `shape`, and the server refuses each other way.
    - `engine/own-shape.js` draws it flat and `engine/models/own-shape.js` in 3D. Both know shapes and no part. If the pins of the record change later, the picture shows no names, so a name never stands at a wrong pin.
    - **Weak point:** an agent without a browser cannot see its own model. The guide tells it to say so.
@@ -172,13 +172,16 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - **Tested with real agents:** Claude Code and Codex got the pictures and read a word in them. Not tested: claude.ai, ChatGPT and Gemini. Users report that ChatGPT often gets no pictures.
    - **It also found two faults in the page itself**, both corrected in `own-shape.js`: the person looked through the walls of an opening in a `rail` along `x`, and a `tube` had open ends.
    - **Weak point:** Pinbin does not know the real part. No warning does not mean that a model is right.
-6. **Labels around round things.** Done, not pushed and not live yet.
+6. **Labels around round things.** Done and live, with the owner’s yes.
    - `bent` went around a round thing that lies from left to right only. Now `along: "y"` goes around a can that stands. One calculation, `bentAt`, serves the page, the flat drawing, the room of the thing and the warnings.
    - The label stays above the surface all the way around. Before, its sides were at the same height as the can. From above, only the half that somebody can see is drawn.
    - The warnings of step 5 look at round labels too: in the air, covered, or bent in the wrong direction.
    - The guide “model” has an example of a can, and a test checks that example. It also has the size limit of 90,000 characters, with ways to make a model shorter. The error says how long the model is.
    - **Weak point:** a label follows a tube with the same width everywhere. It does not follow a cone or a ball.
-7. **Small corrections and a list:** change one piece of a model, and find the parts that have no model or a model that waits. Also: on a phone, the name of a hole can cover the name of a leg in a step for solder.
+7. **Small corrections and a list.** Done, not pushed and not live yet.
+   - **One piece of a model:** the action `model` with `pieces` (`pinbin/pieces.py`). A place has the same name as in the messages, such as `items 3: marks 0`. Pinbin makes a normal new model from it, so every check, the pictures of `try` and the wait for **Keep** stay the same.
+   - **Two lists for agents:** `look` with `missing: "no-model"` and `missing: "new-model"`. A resistor counts as a part with a picture. The page does not have these lists.
+   - **Words on names:** in 6 of the 66 steps of the test project, words such as “2 down” covered the name of a leg on a phone. In one step this also happened on a desktop. Now they take the nearest free place (`freePlace`). A browser test looks at each step of each project.
 
 Three smaller changes of the same day are live too:
 

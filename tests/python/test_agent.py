@@ -788,6 +788,100 @@ def test_a_computer_that_cannot_draw_pictures_still_saves(web, monkeypatch, stop
     assert now(web, "part", "good")["newshape"]
 
 
+def test_look_finds_parts_without_a_model_and_new_models(web):
+    def ids(what):
+        return [r.split(" | ")[0] for r in good(web, "look", missing=what).splitlines()[3:]]
+    bare = {"do": "create", "kind": "part", "id": "bare", "data": {"name": "Bare", "type": "Tools"}}
+    ohms = {"do": "create", "kind": "part", "id": "ohms", "data": {"name": "Resistor 330", "type": "Tools", "fit": {"ohm": 330}}}
+    assert not change(web, bare, block("Good"), block("Later"), ohms, *({"do": "add", "id": i, "more": 1} for i in ("bare", "good", "ohms")))[1]
+    # A resistor has the picture of its size, and Later is not here yet, but its model waits
+    assert "bare" in ids("no-model") and not {"good", "later", "ohms"} & set(ids("no-model")) and set(ids("new-model")) == {"good", "later"}
+    assert not change(web, {"do": "keep", "id": "good", "rev": now(web, "part", "good")["rev"]})[1]
+    assert ids("new-model") == ["later"] and "good" not in ids("no-model")
+
+
+def test_an_agent_changes_only_some_pieces_of_a_model(web):
+    def model():
+        p = now(web, "part", "good")
+        return p.get("newshape") or p["shape"]
+
+    def send(*pieces, rev=None, **more):
+        return change(web, {"do": "model", "id": "good", "rev": now(web, "part", "good")["rev"] if rev is None else rev, "pieces": list(pieces)}, **more)
+    assert not change(web, block("Good"))[1] and not change(web, {"do": "keep", "id": "good", "rev": 1})[1]
+    first = copy.deepcopy(model())
+    # try saves nothing, and shows the pictures of the result
+    text, bad = send({"at": "items 0", "set": {"color": "#445566"}}, **{"try": True})
+    assert not bad and "the 3D model of Good" in text and model() == first
+    # Each number is the one from before the change. The kept model stays until the person keeps the new one
+    pad = {"is": "pad", "at": [2, 2, 5], "r": 1}
+    text, bad = send({"at": "items 0", "set": {"color": "#445566", "r": 1}}, {"at": "items 1 (print): marks 0", "put": ["text", "NEW", 5, 5, 2]}, {"at": "items", "add": [pad, pad]}, {"set": {"view": [10, 50]}})
+    assert not bad and "The new 3D model of Good waits" in text and now(web, "part", "good")["shape"] == first
+    want = copy.deepcopy(first)
+    want["items"][0].update(color="#445566", r=1)
+    want["items"][1]["marks"][0] = ["text", "NEW", 5, 5, 2]
+    want["items"] += [pad, pad]
+    want["view"] = [10, 50]
+    assert model() == want
+    # The next correction starts from the one that waits
+    assert not send({"at": "items 0", "remove": True}, {"at": "items 1", "set": {"at": [0, 0, 1]}}, {"at": "items 2", "remove": True}, {"at": "items", "add": [{"is": "box", "size": [10, 10, 1]}]}, {"set": {"view": None}})[1]
+    assert [i["is"] for i in model()["items"]] == ["print", "pad", "box"] and model()["items"][0]["at"] == [0, 0, 1] and "view" not in model()
+    # The same request again is not saved twice, although the numbers mean other things now
+    again = {"do": "model", "id": "good", "rev": now(web, "part", "good")["rev"], "pieces": [{"at": "items 1", "remove": True}]}
+    assert not change(web, again, ref="the-same-ref-1")[1]
+    text, bad = change(web, again, ref="the-same-ref-1")
+    assert not bad and "Nothing was saved twice" in text and len(model()["items"]) == 2
+    # Undo gives back the one from before
+    n = web.get("/api/workshop").json()["version"]
+    assert not change(web, {"do": "undo", "change": n})[1] and len(model()["items"]) == 3
+
+
+def test_a_piece_that_is_not_right_changes_nothing(web):
+    group = {"is": "group", "items": [{"is": "box", "size": [10, 10, 5]}]}
+    data = {**block("Good")["data"]["newshape"], "stand": {"items": [{"is": "self", "at": [0, 0, 0]}]}}
+    data["items"] = [*data["items"], group]
+    assert not change(web, {"do": "create", "kind": "part", "id": "good", "data": {"name": "Good", "type": "Tools", "newshape": data}}, {"do": "create", "kind": "part", "id": "row", "data": {"name": "Row", "type": "Tools", "newshape": {"ready": "pins", "n": 4}}})[1]
+    before = now(web, "part", "good")
+
+    def says(words, *pieces, **more):
+        text, bad = change(web, {"do": "model", "id": "good", "rev": 1, "pieces": list(pieces), **more})
+        assert bad and words in text, text
+        assert now(web, "part", "good") == before
+    says("Write each piece as", {"at": "items 0"})
+    says("Write each piece as", {"at": "items 0", "set": {"r": 1}, "remove": True})
+    says("Write each piece as", {"at": "items 0", "delete": True})
+    says("Write each piece as", {"at": "items 0", "remove": 1})
+    says("Write each piece as", {"at": "items 0", "set": [1]})
+    says("Write each piece as", {"at": "items", "add": {"is": "box"}})
+    says("Write each piece as", {"at": 5, "remove": True})
+    says("Write each piece as", 5)
+    says("1 to 200 pieces")
+    says("pieces 1: the model has no items 9", {"at": "items 0", "set": {"r": 1}}, {"at": "items 9", "remove": True})
+    says("the model has no items 0: items 0", {"at": "items 0: items 0", "remove": True})
+    says("the model has no pins 0", {"at": "pins 0", "remove": True})
+    says("at must be a place such as", {"at": "items -1", "remove": True})
+    says("at must be a place such as", {"at": "items 1: marks 0: marks 0", "remove": True})
+    says("at must be a place such as", {"at": "size", "put": [1, 1]})
+    says("add needs the list", {"at": "items 0", "add": []})
+    says("add needs the list", {"add": []})
+    says("cannot be there", {"at": "items 1: marks 0: marks", "add": [1]})
+    says("the whole model needs newshape", {"remove": True})
+    says("send the whole new one with put", {"at": "items 1: marks 0", "set": {"a": 1}})
+    says("items 0 is there twice", {"at": "items 0", "set": {"r": 1}}, {"at": "items 0", "remove": True})
+    says("the model is there twice", {"set": {"two": True}}, {"set": {"two": True}})
+    # The checks of every new model still count
+    says("is must be one of", {"at": "items", "add": [{"is": "script"}]})
+    says("these fields: id, rev, pieces", more=1)
+    text, bad = change(web, {"do": "model", "id": "good", "rev": 7, "pieces": [{"at": "items 9", "remove": True}]})
+    assert bad and "has no items" not in text and now(web, "part", "good") == before, text
+    for id, words in (("nobody", "nobody is not a part"), (5, "5 is not a part"), ("row", "has no 3D model with pieces")):
+        assert words in change(web, {"do": "model", "id": id, "rev": 1, "pieces": [{"at": "items 0", "remove": True}]})[0]
+    assert "only create or edit" in change(web, {"do": "model", "id": "good", "rev": 1, "pieces": []}, draft=True)[0]
+    # A thing in a group, and one in stand
+    assert not change(web, {"do": "model", "id": "good", "rev": 1, "pieces": [{"at": "items 2: items 0", "set": {"color": "#112233"}}, {"at": "stand: items 0", "set": {"at": [1, 1, 1]}}, {"at": "stand: items", "add": [{"is": "box", "size": [1, 1, 1]}]}]})[1]
+    new = now(web, "part", "good")["newshape"]
+    assert new["items"][2]["items"][0]["color"] == "#112233" and new["stand"]["items"][0]["at"] == [1, 1, 1] and len(new["stand"]["items"]) == 2
+
+
 def test_a_model_tells_its_size_to_a_drawer(web):
     assert not change(web, {"do": "create", "kind": "organizer", "id": "desk", "data": {"name": "Desk", "rows": [[{"name": "A1", "w": 30, "h": 20, "d": 50}]]}}, {"do": "create", "kind": "part", "id": "thing", "data": EVERY})[1]
     assert not change(web, {"do": "keep", "id": "thing", "rev": 1})[1]

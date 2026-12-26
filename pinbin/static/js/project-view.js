@@ -189,6 +189,17 @@ function nameTags(q, n, flat, side) { // side: 1 or -1 puts the names of a colum
   return s;
 }
 
+const boxesOf = tags => [...tags.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)].map(m => m.slice(1).map(Number));
+const linesOf = tags => [...tags.matchAll(/<path d="M(\S+) (\S+)L(\S+) (\S+)"/g)].flatMap(m => { const [a, b, c, d] = m.slice(1).map(Number); return [.2, .4, .6, .8].map(f => [a + (c - a) * f, b + (d - b) * f]); }); // Some points on the line of each name
+// The place for the words at the counted holes, such as 2 down. They stay at their usual place, unless they cover a name there. On a small screen, a place near another hole of the way can be free
+export function freePlace(usual, holes, w, names, points) { // points: what the words can cover only if there is no other place
+  const W = view.clientWidth, H = view.clientHeight, fit = ([x, y]) => [clamp(x, LEFT0, W - w - 6 - room()), clamp(y, 4, H - 26)], shared = (a, b, c, d) => Math.max(0, Math.min(a + b, c + d) - Math.max(a, c));
+  const covers = ([x, y]) => names.reduce((n, [u, v, b, h]) => n + shared(x, w, u, b) * shared(y, 24, v, h), 0), near = ([x, y]) => [...points, ...holes].reduce((n, h) => n + shared(x, w, h[0] - 6, 12) * shared(y, 24, h[1] - 6, 12), 0);
+  const at = fit(usual); if (!covers(at)) return at;
+  const l = holes.flatMap(([x, y]) => [[x + 22, y - 12], [x - w - 22, y - 12], [x - w / 2, y + 14], [x - w / 2, y - 38]]).map(fit), cost = l.map(p => 100 * covers(p) + near(p) + Math.hypot(p[0] - at[0], p[1] - at[1]) / 10);
+  return l[cost.indexOf(Math.min(...cost))];
+}
+
 export function sceneNames(px) { // px: from a 3D point to pixels. Without it, the flat drawing is on.
   const pr = planNow();
   if (!pr) return;
@@ -213,7 +224,7 @@ export function sceneNames(px) { // px: from a 3D point to pixels. Without it, t
     if (c && !under) { // Count along the rows from a hole that is easy to find
       const [fc, fr] = c.from, tr = c.to[1], holes = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [fc, fr + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [fc + (i + 1) * Math.sign(c.dc), tr])].map(h => at(h));
       const words1 = [c.dr && `${Math.abs(c.dr)} ${c.dr < 0 ? 'up' : 'down'}`, c.dc && `${Math.abs(c.dc)} ${c.dc < 0 ? 'left' : 'right'}`].filter(Boolean).join(', '), p = holes[Math.round(Math.abs(c.dr || c.dc) / 2)];
-      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, y = clamp(p[1] + (c.dr ? -12 : names ? -38 : 14), 4, H - 26), x = clamp(p[0] + dx, LEFT0, W - tw - 6 - room());
+      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, [x, y] = freePlace([p[0] + dx, p[1] + (c.dr ? -12 : names ? -38 : 14)], holes, tw, boxesOf(names), [...q, ...linesOf(names), ...up && px ? s.pts.flatMap(k => [.25, .5, .75, 1].map(f => at(k, 0, 0, LIFT * f))) : []]); // Not on the legs that hang above the holes, and not on a line to a name
       count = line(way(holes), 'th') + holes.slice(0, -1).map((h, i) => `<circle cx="${n2(h[0])}" cy="${n2(h[1])}" r="${i ? 3.2 : 5.5}"/>`).join('');
       say = `<g class="tag"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(tw)}" height="24"/><text x="${n2(x + tw / 2)}" y="${n2(y + 17)}" text-anchor="middle">${words1}</text></g>`;
     }
