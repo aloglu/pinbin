@@ -169,3 +169,7 @@ test('every LED blinks when the program starts, and a step says to look at it', 
   assert.match(run({ plus: '5V', minus: 'x' }, ino).program, /HIGH : LOW/, 'an LED from plus to the pin is dark when the pin is HIGH');
   assert.equal(run({ plus: 'x', minus: 'coil' }, ino).program, ino, 'behind a transistor, Pinbin does not guess'); assert.equal(run({ plus: 'x', minus: 'GND' }, 'const byte LIGHT = 5;').program, 'const byte LIGHT = 5;');
 });
+
+test('each project on a breadboard says that its long lines must not be cut, without a record for it', () => {
+  for (const id of ['night', 'timer']) { const l = PLAN[id].checks().filter(c => c[1] == 'The long lines must not be cut'); assert.equal(l.length, 1); assert.equal(l[0][0], 'check'); assert.match(l[0][2], /beep test in Get ready finds this/); assert.deepEqual([...l[0][3]], ['bread']); }
+});

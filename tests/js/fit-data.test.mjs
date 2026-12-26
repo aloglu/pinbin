@@ -77,3 +77,26 @@ test('the edges of a board, a screen and a plug', () => {
   each({ solder: { board: { cols: 20, rows: 14, size: [60, 40], most: 3, posts: [[27, 17, 3], [-27, 17, 3]] } } }, 'thing', [['solder.board.posts.1', [1, 2], /board needs/]]);
   const MAIN = { solder: { me: 'the board', legs: [['3V3', 0, 0], ['5V', 1, 0], ['GND', 2, 0], ['D1', 3, 0]], supply: ['3V3', '5V'], spare: 300, pin: { ma: 20, reads: 3.1, measure: ['D1'], src: 0 } } }; each(MAIN, 'thing', [['solder.supply', ['3V3', 'D1'], /a main board needs/], ['solder.pin.measure', ['D1', 'D9'], /a main board needs/]]);
 });
+
+test('the records become legs, limits and models, and nothing stays from before', async () => {
+  const part = (id, more) => ({ id, rev: 1, name: id, type: 'Tools', owned: 1, ...more }), LED = l => ({ job: 'Light', me: 'the light', legs: l, body: [{ x: 0, y: 0, r: 2, a: [0, 0], b: [1, 0] }] });
+  const go = await load({ part: [part('one', { fit: { ohm: 1 } }), part('ten', { fit: { ohm: 1e7 } }), part('low', { fit: { ohm: .5 } }), part('red', { fit: LED([['plus', 0, 0], ['minus', 1, 0]]) }), part('words', { fit: { job: 'A job' } }),
+    part('src', { src: [{ name: 'Notes', url: '' }, { name: 'Sheet', url: 'https://maker.example/a' }], fit: { ...LED([['a', 0, 0], ['b', 3, 0]]), checks: [['check', 'A', 'B', 1], ['check', 'C', 'D', ''], ['check', 'E', 'F']] } })] }), get = x => JSON.parse(go(`JSON.stringify(${x})`));
+  assert.deepEqual(get(`[0, .99, 1, 220, 1e7, 1e7 + 1, undefined].map(hasBands)`), [false, false, true, true, true, false, false]);
+  assert.deepEqual(get(`['one', 'ten', 'low', 'red', 'words'].map(k => [P[k].m3?.[0] ?? null, !!FIT[k], PADS[k]?.ways[0].ohm ?? null])`), [['res', true, 1], ['res', true, 1e7], [null, false, null], [null, true, null], [null, false, null]]);
+  assert.deepEqual(get(`FIT.src.checks.map(c => c[3])`), ['src/1', '', '']); assert.deepEqual(get(`FIT.src.turns`), [0, 2]);
+  go(`FIT.old = PADS.old = {}; takeFits()`); assert.deepEqual(get(`[FIT.old ?? null, PADS.old ?? null]`), [null, null]);
+  // The ready-made LED fits only two legs next to each other
+  const led = (l, m3 = ['led']) => get(`inLed({ p: ${J({ m3 })}, f: ${J({ legs: l })} })`);
+  assert.equal(led([['+', 0, 0], ['-', 1, 0]]), true); for (const l of [[['+', 0, 0], ['-', 2, 0]], [['+', 1, 0], ['-', 1, 0]], [['+', 0, 0], ['-', 1, 1]], [['+', 0, 0], ['-', 1, 0], ['x', 2, 0]]]) assert.equal(led(l), false, J(l)); assert.equal(led([['+', 0, 0], ['-', 1, 0]], ['dip', 8]), false); assert.equal(get(`inLed({ p: {}, f: { legs: [] } })`), false);
+});
+
+test('four wires of a screen lie next to each other, and none crosses another', async () => {
+  const go = await load({ part: [{ id: 'screen', rev: 1, name: 'screen', type: 'Tools', owned: 1, fit: SCREEN }] }), pins = Object.values(SCREEN.screen.pins), [X, Y] = SCREEN.screen.at, get = x => JSON.parse(go(`JSON.stringify(${x})`));
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), meet = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
+  for (const [what, to] of Object.entries({ right: i => [X + 12 + i * 8, 62], left: i => [X - 65 + i * 5, 60] })) {
+    const l = pins.map(([x, y], i) => get(`FIT.screen.path(${J([X + x, Y + y])}, ${J(to(i))})`));
+    l.forEach((w, i) => { assert.deepEqual(w.at(-1), to(i)); assert.deepEqual(w[0].map(v => +v.toFixed(3)), [+(X + pins[i][0] - 6.6).toFixed(3), +(Y + pins[i][1]).toFixed(3)], 'it leaves to the left'); assert.ok(w.slice(1, -2).every(q => q[0] < X), what + ': it goes around the screen'); });
+    l.forEach((v, i) => l.slice(i + 1).forEach((w, j) => { for (let a = 1; a < v.length; a++) for (let b = 1; b < w.length; b++) assert.ok(!meet(v[a - 1], v[a], w[b - 1], w[b]), `${what}: wires ${i} and ${i + 1 + j}`); }));
+  }
+});
