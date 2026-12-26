@@ -172,7 +172,12 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - **Tested with real agents:** Claude Code and Codex got the pictures and read a word in them. Not tested: claude.ai, ChatGPT and Gemini. Users report that ChatGPT often gets no pictures.
    - **It also found two faults in the page itself**, both corrected in `own-shape.js`: the person looked through the walls of an opening in a `rail` along `x`, and a `tube` had open ends.
    - **Weak point:** Pinbin does not know the real part. No warning does not mean that a model is right.
-6. **Labels around round things,** and the size limit in the guide “model”.
+6. **Labels around round things.** Done, not pushed and not live yet.
+   - `bent` went around a round thing that lies from left to right only. Now `along: "y"` goes around a can that stands. One calculation, `bentAt`, serves the page, the flat drawing, the room of the thing and the warnings.
+   - The label stays above the surface all the way around. Before, its sides were at the same height as the can. From above, only the half that somebody can see is drawn.
+   - The warnings of step 5 look at round labels too: in the air, covered, or bent in the wrong direction.
+   - The guide “model” has an example of a can, and a test checks that example. It also has the size limit of 90,000 characters, with ways to make a model shorter. The error says how long the model is.
+   - **Weak point:** a label follows a tube with the same width everywhere. It does not follow a cone or a ball.
 7. **Small corrections and a list:** change one piece of a model, and find the parts that have no model or a model that waits. Also: on a phone, the name of a hole can cover the name of a leg in a step for solder.
 
 Three smaller changes of the same day are live too:
@@ -598,6 +603,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 | 2026-12-26 | One computer at GitHub runs all tests, in 23 minutes | Ten computers share the browser tests and one runs the others, in 4 minutes. The owner said yes | Each release took too much time. This is free for a public project, with 20 jobs at the same time ([limits](https://docs.github.com/en/actions/reference/limits)) | One job that runs `tests/run_all.sh`, as in `e83bc4b` |
 | 2026-12-26 | Models, pins and checks of the owner’s parts are in the code | [They leave the code](#parts-out-of-the-code), and agents send models as data through the MCP | The owner’s rule of 28 November 2026. A stranger got the owner’s parts and false texts | Only with the owner’s word |
 | 2026-12-26 | An agent made a model without seeing it | [Two pictures and warnings](#one-plan) come with `try` | Another agent said that this was its largest problem | Remove `_drawn` in `mcp.py`, `picture.js` and the package |
+| 2026-12-26 | A label bends around a lying thing only | [`along` chooses the direction](#one-plan) | A can that stands could not have its label | Remove `along`. Models that use it need a new label then |
 
 ## Design principles for every Pinbin screen
 

@@ -32,7 +32,11 @@ export function laid(d, items = d.items, m) { // items: other things that use th
 
 // The room that a thing takes around its own place: [x1, y1, z1, x2, y2, z2]
 const span = l => [Math.min(...l), Math.max(...l)];
-const around3 = i => { const r = no(i.bent), a = Math.min(no(i.size[1]) / 2 / r, Math.PI), u = r * Math.sin(Math.min(a, Math.PI / 2)); return [u, r - r * Math.cos(a)]; }; // Print around something round: how far to each side, and how far down
+// Print around something round. The round thing goes along x, or along y. across: the side of the print that bends
+const across = i => i.along == 'y' ? 0 : 1, around3 = i => { const r = no(i.bent), half = no(i.size[across(i)]) / 2, a = Math.min(half / r, Math.PI), seen = Math.min(a, Math.PI / 2); return [r * Math.sin(seen), r - r * Math.cos(a), Math.min(half, r * seen)]; }; // How far to each side, how far down, and how much of each half somebody sees from above
+export function bentAt(i, x, y, lift = 0) { // Where a point of the print is, and where its surface looks. lift: a little above the round thing
+  const r = no(i.bent), n = across(i), half = no(i.size[n]) / 2, a = ([x, y][n] - half) / r, u = half + (r + lift) * Math.sin(a), z = (r + lift) * Math.cos(a) - r; return n ? [[x, u, z], [0, Math.sin(a), Math.cos(a)]] : [[u, y, z], [Math.sin(a), 0, Math.cos(a)]];
+}
 export function bounds(i) {
   const [w, h, t] = xyz(i.size), of = (l, k) => span(l.map(p => no(p[k])));
   if (i.is == 'plate') { const [a, b] = i.line ? of(i.line, 0) : [0, w], [c, e] = i.line ? of(i.line, 1) : [0, h]; return [a, c, 0, b, e, no(i.high)]; }
@@ -48,7 +52,7 @@ export function bounds(i) {
   if (i.is == 'faces') { const l = [0, 1, 2].map(k => of(i.points, k)); return [...l.map(q => q[0]), ...l.map(q => q[1])]; }
   if (i.is == 'tube') { const r = no(i.r), l = [0, 1, 2].map(k => of(i.line, k)); return [...l.map(q => q[0] - r), ...l.map(q => q[1] + r)]; }
   if (i.is == 'chip') return [-.85, 0, 0, w + .85, h, t + .12];
-  if (i.bent) { const [u, v] = around3(i); return [0, h / 2 - u, -v, w, h / 2 + u, .02]; }
+  if (i.bent) { const [u, v] = around3(i); return across(i) ? [0, h / 2 - u, -v, w, h / 2 + u, .02] : [w / 2 - u, 0, -v, w / 2 + u, h, .02]; }
   return [0, 0, 0, w, h, i.is == 'print' ? .02 : t];
 }
 // All of that on the part itself, seen from the front, also for a thing on the back
@@ -86,7 +90,11 @@ const DRAW = {
   sheet: (i, c, [, , , w, h]) => i.size ? R(0, 0, w, h, c) : C(0, 0, w, c),
   ball: (i, c, [, , , w, h]) => `<ellipse rx="${n2(w)}" ry="${n2(h)}" fill="${c}" ${OL}/>`,
   ring: (i, c) => `<circle r="${n2(no(i.r))}" fill="none" stroke="${c}" stroke-width="${n2(no(i.thick))}"/>`,
-  print: i => { const h = no(i.size[1]), k = i.bent ? 2 * around3(i)[0] / h : 1, m = marksF(marksOf(i.marks)), s = i.holes ? `<g style="clip-path: path(evenodd, 'M0 0H${no(i.size[0])}V${h}H0Z${i.holes.map(hole).join('')}')">${m}</g>` : m; return k == 1 ? s : `<g transform="translate(0 ${n2(h / 2 * (1 - k))}) scale(1 ${n2(k)})">${s}</g>`; },
+  print: i => {
+    const [w, h] = xyz(i.size), [u, , seen] = i.bent ? around3(i) : [], k = i.bent ? u / seen : 1, cut = i.bent && seen < no(i.size[across(i)]) / 2 - .001, m = marksF(marksOf(i.marks)); // Around something round, the print looks narrower, and its far side is not there
+    const room = !cut ? `M0 0H${w}V${h}H0Z` : across(i) ? `M0 ${n2(h / 2 - seen)}H${w}V${n2(h / 2 + seen)}H0Z` : `M${n2(w / 2 - seen)} 0H${n2(w / 2 + seen)}V${h}H${n2(w / 2 - seen)}Z`, s = i.holes || cut ? `<g style="clip-path: path(evenodd, '${room}${(i.holes || []).map(hole).join('')}')">${m}</g>` : m;
+    return k == 1 ? s : across(i) ? `<g transform="translate(0 ${n2(h / 2 * (1 - k))}) scale(1 ${n2(k)})">${s}</g>` : `<g transform="translate(${n2(w / 2 * (1 - k))} 0) scale(${n2(k)} 1)">${s}</g>`;
+  },
 };
 // The outline of a thing that is not upright: points on it, seen from above, and the line around them
 const round16 = (r, z) => Array.from({ length: 16 }, (_, k) => [r * Math.cos(k * Math.PI / 8), r * Math.sin(k * Math.PI / 8), z]), both = (l, a, b) => l.flatMap(([x, y]) => [[x, y, a], [x, y, b]]);

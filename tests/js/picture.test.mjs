@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { text as file } from './load.mjs';
+import { wrongShape } from '../../pinbin/node/shape.js';
 import { alone, picture } from '../../pinbin/node/picture.js';
 
 const FROM = { title: 'Invented', text: 'For a test.' }, BOARD = { is: 'plate', size: [20, 10], at: [0, 0, -1.6], high: 1.6, as: 'board', color: '#123a7a' };
@@ -37,6 +39,19 @@ test('words and marks that lie on nothing, and words that something covers', asy
   const dots = n => ({ is: 'print', size: [20, 10], at: [0, 0, 3], marks: Array.from({ length: n }, (_, k) => ['dot', 3 + k, 3, .4]) }); await one(/: 1 other mark lies on nothing/, [dots(1)]); await one(/: 2 other marks lie on nothing/, [dots(2)]);
   await one(/the words “A” and 1 other mark lie on nothing/, [{ is: 'print', size: [20, 10], at: [0, 0, 3], marks: [['words', 'A', 3, 3, 1, 1], ['line', [[1, 1], [5, 1]], .3]] }]);
   await none([{ ...text('BACK', 10, 5), side: 'back' }]); await one(/“BACK” lie on nothing/, [{ ...text('BACK', 10, 5, [0, 0, 2]), side: 'back' }]);
+});
+
+test('a label around something round: on it, in the air, with the wrong direction, and all the way around', async () => {
+  const can = { is: 'round', at: [10, 5, 0], line: [[0, 0], [4, 0], [4, 12], [0, 12]], as: 'black' }, W = 8 * Math.PI - .01, label = (w, more, turn = 0) => ({ is: 'group', at: [10, 5, 0], turn, items: [{ is: 'print', size: [w, 6], at: [-w / 2, 4, 9], tilt: 90, bent: 4, along: 'y', marks: [['area', [[0, 0], [w, 0], [w, 6], [0, 6]], '#c21f1f'], ['words', 'LABEL', w / 2 - 4, 4, 3, 8, '#ffffff']], ...more }] });
+  await none([can, label(10)]); await none([can, label(10, {}, 90)]); await one(/the words “LABEL” and 1 other mark lie on nothing: .* use bent and along\.$/, [can, label(10, { bent: 40 })]); await one(/“LABEL”.* lie on nothing/, [can, label(10, { along: 'x' })]); await one(/“LABEL”.* lie on nothing/, [can, label(10, { at: [-5, 5, 9] })]);
+  await one(/covers the words “LABEL”/, [can, label(10, { at: [-5, 3.7, 9] })]);
+  await none([can, label(W)]); const p = await pixels((await picture(model([can, label(W)]))).png[1]); // From each side, the label is red, and as strong as its color
+  for (let k = 0; k < 4; k++) { const x = Math.round(14 + k * (1430 / 4 + 14)); assert.ok(count(p, reds, [x, 500, Math.min(p.w, x + 357), p.h]) > 200, `side ${k}`); }
+});
+
+test('the can in the guide: it is right, and its label is where the guide says', async () => {
+  const can = JSON.parse([...file('guide/model.md').matchAll(/```\n([^]*?)```/g)][1][1]), at = async turn => { const c = structuredClone(can), p = c.items[1].items[0]; c.items[1].turn = turn; p.marks.push(['area', [[0, 0], [20, 0], [20, 3], [0, 3]], '#c21f1f']); const d = { from: FROM, size: [22, 22], items: [{ ...c, at: [11, 11, 0] }] }; assert.deepEqual(wrongShape('x', d, []), []); const r = await picture(d); assert.deepEqual(r.hints, []); const s = await pixels(r.png[1]); return [0, 1, 2, 3].map(k => count(s, reds, [14 + k * 371, s.h - 340, 14 + k * 371 + 357, s.h])); };
+  for (const [turn, side] of [[0, 0], [180, 1], [90, 2], [270, 3]]) { const l = await at(turn); assert.equal(l.indexOf(Math.max(...l)), side, `turn ${turn}: ${l}`); } // The pictures: front, back, left, right
 });
 
 test('a pin beside the part, and one in the air', async () => {

@@ -96,7 +96,7 @@ Each thing has `is`, and `at` with `[x, y]` or `[x, y, z]`. For the same thing a
 | `pin` | `long`, `to`, `base` | A pin that starts at `at` and goes `up` or `down`. `base: true`: the black plastic around it |
 | `socket` | `n`, `high` | A black row of `n` openings, 2.54 mm apart. `at` is the first opening. 8.5 mm is a usual height |
 | `pad`, `joint` | `r`, `hole` | A gold ring with a hole, and a drop of solder |
-| `print` | `size`, `marks`, `holes`, `bent`, `lit` | What is printed on a surface. `at` has the height of this surface. `bent`: the radius of a round thing that it goes around. `lit: true`: it shines, like a screen |
+| `print` | `size`, `marks`, `holes`, `bent`, `along`, `lit` | What is printed on a surface. `at` has the height of this surface. `bent` and `along`: a label around something round, see below. `lit: true`: it shines, like a screen |
 | `group` | `items` | Things that belong together. Use it with `every` for two buttons that are the same |
 
 `as` says what a thing is made of: `board` (shiny circuit board), `satin` (dull circuit board), `gold`, `tin`, `steel`, `alu`, `metal`, `solder`, `black` (black plastic), `chip`, `plastic`, `glossy`, `glass`, `matte`. `color` is written as `#1b1c1e`. gold, tin, steel, alu, solder and chip have their own color.
@@ -106,6 +106,28 @@ A mark in `marks` is a list. The last values can be left out:
 - `["words", words, x, y, height, width, color]`: normal letters, as on a chip. x is the left end.
 - `["path", line, color, line width, x, y, scale, turn]`: a line in the letters of SVG, such as `"M0 0L5 0"`. Line width 0 fills it.
 - `["line", points, width, color]`, `["area", points, color]`, `["frame", x, y, width, height, line width, color]`, `["dot", x, y, radius, color]`.
+
+## A label around something round
+`bent` is the radius of the round thing. `along` is its direction, as the print lies before you turn it: `x` (the usual one) or `y`. The middle of the print touches the round thing, and its sides go down around it. A print can go around once, so its width is at most 6.28 × `bent`.
+
+- **A can that stands.** The words go around it. Put the can and its label into a group with its middle at 0, 0. Then `turn` of the label's own group chooses the side that it looks to. This label is 20 mm wide and 12 mm high, on a can with a radius of 10 mm. Its top edge is at a height of 20 mm:
+```
+{"is": "group", "at": [12, 12, 0], "items": [
+  {"is": "round", "line": [[0, 0], [10, 0], [10, 26], [0, 26]], "as": "plastic", "color": "#e8e8e4"},
+  {"is": "group", "turn": 0, "items": [
+    {"is": "print", "size": [20, 12], "at": [-10, 10, 20], "tilt": 90, "bent": 10, "along": "y", "marks": [["words", "PASTE", 2, 7, 4, 16, "#1b1c1e"]]}]}]}
+```
+  `at` is `[-width / 2, radius, height of its top edge]`. `turn: 90` puts it on the left side, and `turn: 180` on the back.
+- **A battery or a roll that lies from left to right.** Its label looks up: `"bent": 5, "along": "x"`, with `at` `[x, middle of the battery - depth of the print / 2, height of its top]`.
+- A label bends around a tube with the same width everywhere. It cannot follow a cone or a ball. There, use a small flat print.
+
+## If the model is too long
+A model has room for 90,000 characters, with its spaces. The answer says how many yours has. To make it shorter, without a loss for the person:
+- Write numbers with at most two decimals. 0.01 mm is smaller than anybody can see.
+- Use `every` or `grid` for the same thing at many places, and a `group` for the same few things together.
+- Put many marks into one `print`. Use `path` for a long line: it is shorter than many `line` marks.
+- Leave out the points of a curve that nobody sees. 12 points are enough for a small round corner.
+Never leave out a pin, its name or a warning on the part to save room.
 
 ## Look for these faults
 - A name that is not next to its own pin, or that a part covers.

@@ -2,7 +2,7 @@
 // The model itself comes from the same code as the page. Only the light is simpler here.
 // Without the package @napi-rs/canvas, Pinbin works as before, and there are only no pictures.
 import { SHAPES } from '../static/js/engine/shapes.js';
-import { laid, moved, outer } from '../static/js/engine/own-shape.js';
+import { bentAt, laid, moved, outer } from '../static/js/engine/own-shape.js';
 
 const FINE = 2, LIGHT = [-.36, .86, .36], PAPER = '#eceef0', INK = '#1b1c1e', RED = '#c22a1f';
 // How each picture looks at the part: to the right, up, and toward the person. In three.js, y goes up and z toward the person
@@ -106,7 +106,10 @@ function paint(t, meshes, [r, u, f], W, H, scale, mid) {
   }
   k.putImageData(img, 0, 0); return { c, W, H, solid: f.includes(1) || f.includes(-1) ? solid : null, open, scale, at: p => [cx + scale * dot(p, r), cy - scale * dot(p, u), dot(p, f)], f };
 }
-const width3 = m => m.wide ??= (() => { const { p, uv, M } = m; let a = 0, b = 0; for (let i = 0; i < uv.length / 2; i++) { if (uv[i * 2] < uv[a * 2]) a = i; if (uv[i * 2] > uv[b * 2]) b = i; } const v = [0, 1, 2].map(k => p[a * 3 + k] - p[b * 3 + k]); return Math.hypot(...[0, 1, 2].map(k => M[k] * v[0] + M[k + 4] * v[1] + M[k + 8] * v[2])); })();
+const width3 = m => m.wide ??= (() => { // How wide the whole print is, in mm. One of its triangles says it, because the ends of a label can meet behind a can
+  const { p, uv, M } = m, l = [0, 1, 2].map(k => m.at ? m.at[m.start + k] : m.start + k), [a, b] = [[0, 1], [1, 2], [2, 0]].map(([x, y]) => [l[x], l[y]]).sort(([a, b], [c, d]) => Math.abs(uv[c * 2] - uv[d * 2]) - Math.abs(uv[a * 2] - uv[b * 2]) || Math.abs(uv[a * 2 + 1] - uv[b * 2 + 1]) - Math.abs(uv[c * 2 + 1] - uv[d * 2 + 1]))[0];
+  const v = [0, 1, 2].map(k => p[a * 3 + k] - p[b * 3 + k]); return Math.hypot(...[0, 1, 2].map(k => M[k] * v[0] + M[k + 4] * v[1] + M[k + 8] * v[2])) / Math.abs(uv[a * 2] - uv[b * 2]);
+})();
 
 // ---- What looks wrong. A word to the agent, and never a reason to refuse the model
 const LOOSE = .4, few = (l, n = 6) => l.slice(0, n).join(', ') + (l.length > n ? ` and ${l.length - n} more` : '');
@@ -125,15 +128,19 @@ const under = (v, p, reach = 0) => { // The highest surface near this point, see
   const [x, y] = v.at(p), n = Math.round(reach * v.scale); let top = -1e9; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const u = Math.floor(x) + i, w = Math.floor(y) + j; if (u >= 0 && w >= 0 && u < v.W && w < v.H) top = Math.max(top, v.solid[w * v.W + u]); } return top < -1e8 ? null : top;
 };
 function labels(d, things, views) { // Print that lies on nothing, and words that something covers
-  const out = [];
+  const out = [], sides = Object.values(views).filter(v => v.solid), curved = things.some(({ i }) => ['round', 'rod'].includes(i.is));
   for (const { i, item, say } of things) {
-    if (i.is != 'print' || i.bent) continue;
-    const air = [], hidden = []; let more = 0;
+    if (i.is != 'print') continue;
+    const air = [], hidden = [], much = i.bent ? .4 : .51; let more = 0; // On something round, only a part of a wrong print is in the air
     for (const { at, back } of laid(d, [item])) for (const o of at) {
-      const world = p => { const [x, y, z] = moved(o, p); return back ? [d.size[0] - x, -(d.thick || 0) - z, y] : [x, z, y]; }, zero = world([0, 0, 0]), up = world([0, 0, 1]).map((v, k) => v - zero[k]), v = Object.values(views).find(v => v.solid && dot(v.f, up) > .999); if (!v) continue;
-      for (const m of i.marks) { const [l, words] = spotsOf(m), gap = l.map(([x, y]) => { const p = world([x, y, 0]), s = under(v, p); return s === null ? 9 : dot(p, v.f) - s; }); if (!gap.length) continue; if (gap.filter(g => g > LOOSE).length > gap.length / 2) words ? air.push(words) : more++; else if (words && gap.filter(g => g < -.05).length > gap.length / 2) hidden.push(words); }
+      const world = p => { const [x, y, z] = moved(o, p); return back ? [d.size[0] - x, -(d.thick || 0) - z, y] : [x, z, y]; };
+      const high = ([x, y]) => { // How far this point is above the surface below it. null: no picture looks at it from the front
+        const [p, n] = i.bent ? bentAt(i, x, y) : [[x, y, 0], [0, 0, 1]], q = world(p), up = world(p.map((v, k) => v + n[k])).map((v, k) => v - q[k]), v = sides.find(v => dot(v.f, up) > (i.bent ? .94 : .999)); if (!v) return null;
+        const s = under(v, q), g = s === null ? 9 : dot(q, v.f) - s; return g < -3 && !v.f[1] ? null : g; // Another thing stands far in front of this side: the person can turn the part
+      };
+      for (const m of i.marks) { const [l, words] = spotsOf(m), gap = l.map(high).filter(g => g !== null); if (!gap.length) continue; if (gap.filter(g => g > LOOSE).length >= gap.length * much) words ? air.push(words) : more++; else if (words && gap.filter(g => g < (i.bent ? -.15 : -.05)).length >= gap.length * much) hidden.push(words); }
     }
-    if (air.length || more) out.push(`${say}: ${[air.length && `the words ${quoted(air)}`, more && `${more} other mark${more > 1 ? 's' : ''}`].filter(Boolean).join(' and ')} ${air.length || more > 1 ? 'lie' : 'lies'} on nothing: no surface is within ${LOOSE} mm below them.`);
+    if (air.length || more) out.push(`${say}: ${[air.length && `the words ${quoted(air)}`, more && `${more} other mark${more > 1 ? 's' : ''}`].filter(Boolean).join(' and ')} ${air.length || more > 1 ? 'lie' : 'lies'} on nothing: no surface is within ${LOOSE} mm below them.${curved && air.length ? ' For a label around something round, use bent and along.' : ''}`);
     if (hidden.length) out.push(`${say}: something covers the words ${quoted(hidden)}.`);
   }
   return out;

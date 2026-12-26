@@ -128,8 +128,9 @@ def _tree(most, deepest=8):
     def rule(v):
         if not isinstance(v, (dict, list)) or not plain(v, deepest):
             raise Invalid("must be plain data: names, lists, text and numbers")
-        if len(json.dumps(v)) > most:
-            raise Invalid(f"is too long: at most {most} characters")
+        long = len(json.dumps(v))
+        if long > most:
+            raise Invalid(f"is too long: at most {most} characters, and this has {long}")
         return v
     return rule
 

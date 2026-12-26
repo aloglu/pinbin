@@ -1,6 +1,6 @@
 // The 3D model of a part whose record brings it. See ../own-shape.js for the numbers. This file knows shapes, and it knows no part.
 import { marksC } from '../drawing.js';
-import { colorOf3, laid, marksOf } from '../own-shape.js';
+import { bentAt, colorOf3, laid, marksOf } from '../own-shape.js';
 
 export const OWN3 = K => {
   const { T, pi, std, phy, mask, gold, tin, alu, steel, solder, black, epoxy, mesh, group, round, plate, bx, many, print, legs, flip, pinGeo, joint, ring, holeAt, sockets, tube, V } = K;
@@ -31,7 +31,8 @@ export const OWN3 = K => {
     socket(o, i) { sockets(o, Array.from({ length: i.n }, (_, n) => [n * 2.54, 0]), 0, i.high); },
     print(o, i) { const [w, h] = i.size, p = print(o, w, h, .012, k => { marksC(k, marksOf(i.marks, String)); if (i.holes) { k.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of i.holes) { k.beginPath(); k.arc(x, y, r, 0, 2 * pi); k.fill(); } } }, Math.min(60, 2300 / Math.max(w, h)), stuff[i.as] ? { roughness: stuff[i.as].rough ?? .6, metalness: stuff[i.as].metal || 0, envMapIntensity: stuff[i.as].light ?? 1 } : {});
       if (i.lit) p.material = new T.MeshBasicMaterial({ map: p.material.map, transparent: true, toneMapped: false }); // A screen gives its own light
-      if (i.bent) { const e = new T.PlaneGeometry(w, h, 1, 40), a = e.attributes.position; for (let k = 0; k < a.count; k++) { const t = a.getY(k) / i.bent; a.setY(k, i.bent * Math.sin(t)); a.setZ(k, i.bent * Math.cos(t) - i.bent); } e.computeVertexNormals(); p.geometry.dispose(); p.geometry = e; } },
+      if (i.bent) { const up = i.along == 'y', n = Math.min(400, Math.max(8, Math.ceil((up ? w : h) / i.bent / 2 / Math.acos(Math.max(0, 1 - .003 / i.bent))))), e = new T.PlaneGeometry(w, h, up ? n : 1, up ? 1 : n), a = e.attributes.position; for (let k = 0; k < a.count; k++) { const [[x, y, z]] = bentAt(i, a.getX(k) + w / 2, h / 2 - a.getY(k), .012); a.setXYZ(k, x - w / 2, h / 2 - y, z - .012); } e.computeVertexNormals(); // So many pieces that no flat one goes into the round thing
+        p.geometry.dispose(); p.geometry = e; } },
   };
   // A cut-out has flat sides. This makes the round ones smooth, and sharp edges stay sharp
   const smoothed = (e, sharp = .8) => {
