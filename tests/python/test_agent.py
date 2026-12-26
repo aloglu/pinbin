@@ -1032,6 +1032,23 @@ def test_a_higher_model_looks_at_the_projects_of_its_part(web, monkeypatch, says
     assert "ldr" in models and models <= {"bread", *(o["part"] for p in jobs[0]["after"]["project"] for o in p["with"].values()), *(p["board"] for p in jobs[0]["after"]["project"])}, "only the models that matter, so that the question stays small"
 
 
+def test_what_the_engine_must_look_at(web, monkeypatch):
+    """Each model in a change, each project on a breadboard whose model changes, and a part that comes back."""
+    text, bad = change(web, {**block("Bad", 9), "data": {**block("Bad")["data"], "newshape": {"ready": "pins", "n": 81}}}, block("Good"))
+    assert bad and "n must be a whole number from 1 to 80" in text, "the first of two models is wrong"
+    work, jobs = web.app.state.work, []
+    real = work.engine.ask
+    monkeypatch.setattr(work.engine, "ask", lambda job: jobs.append(job) or real(job))
+    looked = lambda: [(set(j["projects"]), j["fits"]) for j in jobs if j["do"] == "check"]  # noqa: E731
+    assert not change(web, {"do": "edit", "id": "bread", "rev": now(web, "part", "bread")["rev"], "set": {"newshape": {"ready": "breadboard", "size": "half"}}})[1]
+    solder = {p["id"] for p in web.app.state.store.all()["project"] if "solder" in p}
+    assert solder and "night" in looked()[0][0] and not solder & looked()[0][0], "a project that names no breadboard stands on this one, and a board for solder does not"
+    assert not change(web, R470)[1] and not change(web, {"do": "remove", "id": "r470", "rev": 1})[1]
+    jobs.clear()
+    text, bad = change(web, {"do": "restore", "id": "r470"})
+    assert not bad and looked() == [(set(), ["r470"])], text
+
+
 def test_the_person_keeps_a_model_and_its_projects_stay_right(web):
     ldr = now(web, "part", "ldr")
     assert not change(web, {"do": "edit", "id": "ldr", "rev": ldr["rev"], "set": {"newshape": eye(30)}})[1]
