@@ -104,7 +104,8 @@ export const use = size => async t => {
     await choose(' new'); await p.write('#f-place', 'Drawer 9'); await p.key('Enter'); await p.toast(/Place: Drawer 9/); await saved('uno', 'place', 'Drawer 9');
     await p.is(`document.querySelector('#f-place').value == 'Drawer 9'`); assert.deepEqual(await options(), ['None', 'Blue box', 'Drawer 2', 'Drawer 9', 'New place…']);
     await choose(' new'); await p.write('#f-place', 'blue BOX'); await p.key('Enter'); await saved('uno', 'place', 'Blue box'); // The same place, not a second one
-    assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place/); await field('note'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Blue box/); assert.equal(await p.evaluate(`return !!document.querySelector('#f-place')`), false); // One row is open at a time
+    assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place/); await field('note'); await p.is(`/Blue box/.test(document.querySelector('#rows [data-k=edit][data-i=place]')?.innerText)`); // The server has it a moment before the page shows it
+    assert.equal(await p.evaluate(`return !!document.querySelector('#f-place')`), false); // One row is open at a time
     await field('place'); await choose(''); await p.toast(/Place cleared/); await saved('uno', 'place', undefined); await field('place'); assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /None/);
   });
 
