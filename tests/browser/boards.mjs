@@ -11,13 +11,15 @@ import { open, quiet, server } from './open.mjs';
 const PLANS = JSON.parse(readFileSync(new URL('../js/more-boards.plans.json', import.meta.url), 'utf8'));
 export const RECORDS = { part: M.parts.map(p => ({ ...p, type: 'Boards' })), project: Object.keys(PLANS).map(k => { const [what, board, bread] = k.split(' '), wide = board == 'wide'; return { ...M[what], id: M[what].id + (wide ? 'w' : '') + (bread ? 'l' : ''), name: M[what].name + (wide ? ', wide' : '') + (bread ? ', long' : ''), board, ...bread ? { bread } : {}, plan: PLANS[k] }; }) };
 
+RECORDS.part.push({ id: 'dark', rev: 1, owned: 1, type: 'Boards', name: 'Dark plate', shape: { from: { title: 'Invented', text: 'For a test.' }, size: [60, 40], thick: 1.6, stuff: { face: { coat: .33, rough: .44, color: '#111217' } }, items: [{ is: 'box', at: [0, 0, 0], size: [60, 40, 1.6], as: 'face' }] } });
+
 // A draft that brings its own main board: no other record knows this board yet
 { const fresh = v => JSON.parse(JSON.stringify(v).replaceAll('"slim"', '"fresh"')), show = fresh({ ...M.LIGHT, plan: PLANS['LIGHT slim'] }), { id, rev, owned, ...part } = { ...M.parts[0], id: 'fresh', name: 'Fresh board' }, { id: _id, plan: _plan, ...project } = show; delete show.id;
   RECORDS.draft = [{ id: 'draft-7', project: 'fresh-light', say: 'A light with a new board', show, parts: [{ ...part, id, rev, owned: 0 }], actions: [{ do: 'create', kind: 'part', id, data: part }, { do: 'create', kind: 'project', id: 'fresh-light', data: project }] }]; }
 const wideBoard = board => board == 'wide'; // USB-C. The slim one has Micro-USB
 export const boards = size => async t => {
   const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-boards-')), file = path.join(dir, 'boards.json'); writeFileSync(file, JSON.stringify(RECORDS)); t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const p = await open(await server(t, file), size == 'desktop' ? 'desktop' : 'mobile-portrait', true); t.after(async () => { await saveCoverage(p); await p.close(); });
+  const url = await server(t, file), p = await open(url, size == 'desktop' ? 'desktop' : 'mobile-portrait', true); t.after(async () => { await saveCoverage(p); await p.close(); });
   await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // The view is there at once
 
   for (const { id, board } of RECORDS.project) await t.test(`each step of ${id}, in 3D and flat`, async () => {
@@ -54,6 +56,14 @@ export const boards = size => async t => {
       await p.evaluate(`ST.sel = null; pick('step', 1); return 1`);
     }
     await p.go('part-slim'); await p.is(`/^Slim board/.test(document.querySelector('h1')?.innerText)`);
+  });
+  if (size == 'desktop') await t.test('a black board stays dark from every side', async () => {
+    const p = await open(url, 'desktop', 'painted'); await p.go('part-dark'); await p.evaluate(`setMode('3d'); return 1`); await p.is('is3() && M3.cur?.ready');
+    const l = await p.evaluate(`const c = document.querySelector('#view canvas'), t = document.createElement('canvas'), x = t.getContext('2d', { willReadFrequently: true }), l = []; t.width = t.height = 1; M3.render(); M3.cur.moved = 1;
+      for (let a = -3; a < 3.2; a += .4) for (const e of [.15, .35, .55, .75, .95]) { M3.eye.a = a; M3.eye.p = e; M3.render(); const m = Math.round(devicePixelRatio * 3), [u, v] = (() => { const s = M3.cur.box.getCenter(new THREE.Vector3()).project(M3.camera); return [(s.x + 1) / 2 * c.width, (1 - s.y) / 2 * c.height]; })(); x.drawImage(c, u - m, v - m, 2 * m, 2 * m, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; l.push(Math.round((d[0] + d[1] + d[2]) / 3)); }
+      return l`);
+    assert.ok(Math.max(...l) < 120 && Math.min(...l) < 45, `how bright its middle is, from 0 to 255: ${l}`); // With all of the reflections it was 169
+    quiet(p); await p.close();
   });
   quiet(p);
 };

@@ -98,7 +98,7 @@ Never copy a number from these examples. Take each one from the maker's page or 
 | `same` | Pins that are one contact: `[["SDA", "A4"]]` |
 | `pinMax`, `all` | How many mA one pin can give for a long time, and all pins together. Not the highest value that it survives |
 | `near` | What stands next to a pin that is hard to find: `{"GND": "next to 13"}` |
-| `usb` | The place of its USB socket in mm: x, y, and its height above the board. With `legs`, measure from the first leg |
+| `usb` | The place of its USB socket in mm: x, y, and its height above the face of the board. With `legs`, measure from the first leg |
 | `socket`, `cable` | The kind of its USB socket: `B` (square), `mini`, `micro` or `C`. Look at the photo or at the maker's page, because boards with the same name can differ. `cable` is the id of the part record of the matching cable. If there is none, create it, with the count that the person tells you. The cable must also carry data, because some cables only charge. A board with the square socket needs neither: its cable has the id `usbb` |
 | `light`, `again`, `off` | The light that is on when it has power, how to start the program again as a full sentence, and one more thing to unplug. Leave out `light` if it has none |
 | `start` | The steps that send the program. `url`: `["https://…", "Words on the button"]`. `copy: true`: the button that copies the program. If the person must first add the board in the app, that is the first step |

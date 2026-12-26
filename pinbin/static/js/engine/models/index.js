@@ -139,6 +139,9 @@ export const models = T => {
 
   // ---- Viewer: one canvas for every model
   let gl, scene, cam, sun, floor, veil, vs, vc, cur = null, host, svg, done, over, dirty = 0, resting = false, shade = 1; const store = {}, eye = { a: 0, p: 1, d: 100, at: V(0, 0, 0) };
+  // Things that are not metal reflect only this share of the lamps and the sun. With all of it, a black board turned gray from some sides, and nobody could read its letters
+  const SHINE = .35, LESS = { 'reflectedLight.directSpecular + reflectedLight.indirectSpecular;': `( reflectedLight.directSpecular + reflectedLight.indirectSpecular ) * mix( ${SHINE}, 1.0, metalnessFactor );`, '+ clearcoatSpecularIndirect ) * material.clearcoat;': `+ clearcoatSpecularIndirect ) * material.clearcoat * ${SHINE};` };
+  for (const [was, now] of Object.entries(LESS)) T.ShaderLib.physical.fragmentShader = T.ShaderLib.physical.fragmentShader.replace(was, now); // The browser test measures it, because a new version of three.js can have other words here
   function start() {
     if (gl !== undefined) return gl; const cv = document.createElement('canvas'); try { gl = new T.WebGLRenderer({ canvas: cv, antialias: true }); } catch { return gl = null; }
     gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.debug.checkShaderErrors = false; gl.autoClear = false;

@@ -5,7 +5,7 @@ import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, Y
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
-import { FIT, QUARTER, ROW_AT, cableOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
+import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
 
 const stripOf = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1);
@@ -165,7 +165,7 @@ export function make(data, plan, code = '') {
   const pr = {
     made: 1, id: data.id, name: data.name, goal: data.goal, saved: data.about || '', screen: data.screen, data, plan, need, cast: all, loose: Object.fromEntries(Object.values(boards).map(o => [o.f.mark, o.id])),
     program: code.replace(/\b(\w+)(\s*=\s*)(A?\d+)(\s*;)/g, (t, n, a, v, z) => plan.pin?.[n] ? n + a + numOf(n) + z : t), wires, steps, point, seats: Object.entries(LEG).map(([l, k]) => [l.split('.')[0], k]), LEG, wiresOf, moved, main: B, grid, pinAt, screens: loose.map(o => o.id),
-    usb: B.seat ? (([x, y], t) => { const [u, v] = QUARTER(B.usb, t), [a, b] = hole(ROW_AT[y] + x); return [a + u, b + v, B.usb[2] || 0]; })([placeOf(B).x, placeOf(B).y], placeOf(B).turn) : (([x, y]) => [x + B.usb[0], y + B.usb[1], B.high[0] + B.usb[2]])(moved(B)),
+    usb: B.seat ? (([x, y], t) => { const [u, v] = QUARTER(B.usb, t), [a, b] = hole(ROW_AT[y] + x); const [is, d] = P[B.id].m3 || []; return [a + u, b + v, faceOf(is == 'data' && d, B) + B.usb[2]]; })([placeOf(B).x, placeOf(B).y], placeOf(B).turn) : (([x, y]) => [x + B.usb[0], y + B.usb[1], B.high[0] + B.usb[2]])(moved(B)),
     show: k => k[1] == '.' ? show(k) : '', base: ['bread', ...B.seat ? [] : [B.id], ...loose.map(o => o.id)], part: { usb: cableOf(B), bread: breadId(data), ...Object.fromEntries(cast.map(o => [o.id, o.part])) },
     bodies: () => [...shapes.map(([o, s]) => ({ id: o.id, high: highOf(o), ...s.w ? { p: [s.x, s.y], w: s.w, h: s.h } : { a: s.a, b: s.b, r: s.r } })), ...pr.wires().filter(w => w.k == 'link').map(w => ({ id: w.id, wire: 1, a: hole(w.a), b: hole(w.b), r: .62 }))],
     checks() {

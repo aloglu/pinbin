@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { P } from '../../pinbin/static/js/engine/core.js';
-import { FIT, PLUGS, QUARTER, cableOf, fitOf, highOf, seatOf, seatRows, seatX, seatsOf, socketOf, takeFits, voltsOf, wideSeats } from '../../pinbin/static/js/engine/fit.js';
+import { FIT, PLUGS, QUARTER, cableOf, faceOf, fitOf, highOf, seatOf, seatRows, seatX, seatsOf, socketOf, takeFits, voltsOf, wideSeats } from '../../pinbin/static/js/engine/fit.js';
 import { castOf, electric, make, needOf, openOnly, powersOf, readyBread } from '../../pinbin/static/js/engine/project.js';
 import { BREADS, hole } from '../../pinbin/static/js/engine/drawing.js';
 import { AIR, clashes } from '../../pinbin/static/js/engine/clearance.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { checkOne } from '../../pinbin/node/agent.js';
 import { planner } from '../../pinbin/node/planner.js';
-import { standing } from '../../pinbin/node/stand.js';
+import { plugged, standing } from '../../pinbin/node/stand.js';
 import * as M from './more-boards.mjs';
 
 take({ version: 1, part: M.parts, buy: [], project: [], build: [], draft: [] }); takeFits();
@@ -189,5 +189,18 @@ test('a model that floats above its holes, or sinks into the breadboard', () => 
 test('each board gets the cable for its own USB socket', () => {
   const usb = (k, board) => { const pr = made(k, board); return [pr.part.usb, pr.needs.filter(n => /^usb/.test(n[0]))]; }; assert.deepEqual(usb('LIGHT', 'slim'), ['usbm', [['usbm', 1]]]); assert.deepEqual(usb('LIGHT', 'wide'), ['usbc', [['usbc', 1]]]);
   other('slim', { socket: undefined, cable: undefined }, () => assert.deepEqual(usb('LIGHT', 'slim'), ['usbb', [['usbb', 1]]], 'the square plug')); assert.deepEqual([socketOf({}), socketOf({ socket: 'C' }), cableOf({}), cableOf({ cable: 'x' })], ['B', 'C', 'usbb', 'x']);
-  const { mini, micro, C } = PLUGS; assert.deepEqual([mini, micro, C].map(p => p.metal), [[6.8, 3, 6.8], [6.85, 1.8, 5.4], [8.25, 2.4, 6.5]]); // The table of the USB standards
+  const { mini, micro, C } = PLUGS; assert.deepEqual([mini, micro, C].map(p => p.metal), [[6.8, 3, 6.8], [6.85, 1.8, 5.4], [8.25, 2.4, 6.5]]); assert.deepEqual(PLUGS.B.metal, [8, 7.25, 11.75]); // The table of the USB standards
+});
+test('the plug is as high as the socket, measured from the face of the board', () => {
+  const pr = made('LIGHT'), at = (f, d) => { const was = P.slim.m3; P.slim.m3 = d && ['data', d]; try { return +made('LIGHT').usb[2].toFixed(2); } finally { P.slim.m3 = was; } }; assert.equal(at(0), 5.6, 'without a model: 2.5 mm of plastic, a board of 1.6 mm, and the socket 1.5 mm above its face'); assert.equal(pr.usb.length, 3);
+  const pins = [{ name: '5V', at: [2, 2, 0] }, { name: 'EN', at: [24.86, 2, 0] }], d = { size: [27, 19], thick: 1, items: [{ is: 'box', at: [0, 0, 0], size: [27, 19, 1] }], pins }; assert.equal(at(0, d), 5, 'the pins say how it stands: 2.5 + 1 + 1.5'); assert.equal(at(0, { ...d, stand: { items: [{ is: 'self', at: [0, 0, 7] }] } }), 8.5, 'its stand says it');
+  assert.equal(faceOf({ ...d, stand: { items: [{ is: 'self' }] } }, FIT.slim), 0); assert.equal(faceOf({ ...d, stand: { items: [] } }, FIT.slim), 4.1);
+});
+test('an agent hears that the plug would hang in the air', () => {
+  // A board of 40 × 20 mm with its first pin at 2, 2, and a Micro-USB socket of 6 × 8 × 3 mm at its left edge: its middle is at 1, 10, and 1.5 mm above the face
+  const d = { size: [40, 20], thick: 1.6, pins: [{ name: 'a', at: [2, 2, 0] }, { name: 'b', at: [7.08, 2, 0] }], items: [{ is: 'box', at: [0, 0, -1.6], size: [40, 20, 1.6] }, { is: 'box', at: [-2, 6, 0], size: [6, 8, 3] }] };
+  const f = (usb, socket = 'micro') => ({ legs: [['a', 0, 0], ['b', 2, 0]], board: { usb, socket } }), bad = (...a) => plugged(d, f(...a)).length; assert.equal(bad([-1, 8, 1.5]), 0); assert.match(plugged(d, f([-1, 8, -2.6]))[0], /^board\.usb: the model has no USB socket around that place/);
+  for (const u of [[-1, 8, 3], [-1, 11, 1.5], [9, 8, 1.5], [-1, 8, .1]]) assert.equal(bad(u), 1, u); assert.equal(bad([-1, 8, 1.5], 'B'), 1, 'the square plug is too high for it'); assert.equal(bad([-1, 8, 1.5], 'C'), 0);
+  const loose = { board: { usb: [1, 10, 1.5], socket: 'micro' } }; assert.deepEqual(plugged(d, loose), [], 'a board that lies next to the breadboard: from its corner'); assert.equal(plugged(d, { board: { usb: [1, 10, 5], socket: 'micro' } }).length, 1);
+  assert.deepEqual([plugged(undefined, loose), plugged({ ready: 'led' }, loose), plugged(d, undefined), plugged(d, { board: {} }), plugged({ ...d, pins: [] }, f([-1, 8, 9]))], [[], [], [], [], []], 'nothing to compare');
 });

@@ -32,10 +32,10 @@ export function fitOf({ like, ohm, board, screen, solder: _solder, ...own }, id 
   if (screen) Object.assign(f, loose(screen, 'L'), { wire: 'mf', legs: Object.keys(screen.pins).map(n => [n]), path: loop(screen.at[1] + Math.min(...Object.values(screen.pins).map(p => p[1]))) });
   return f;
 }
-// ---- The USB socket of a main board, and the plug of its cable. Sizes in mm. metal: width, height and length of the metal of the plug, for mini, micro and C from the table of the USB standards (en.wikipedia.org/wiki/USB_hardware).
-// body: width, height and length of what the hand holds. For micro, the width and height are the most that the standard allows. The other bodies are usual sizes, not from a standard. front: how far the body stays from the middle of the socket
+// ---- The USB socket of a main board, and the plug of its cable. Sizes in mm. metal: width, height and length of the metal of the plug, from the table of the USB standards (en.wikipedia.org/wiki/USB_hardware).
+// body: width, height and length of what the hand holds. For B and micro, the width and height are the most that the standard allows. The other bodies are usual sizes, not from a standard. front: how far the body stays from the middle of the socket
 export const PLUGS = {
-  B: { metal: [11.7, 10.5, 11], body: [13.6, 12.4, 18], front: 11, wire: 2.3 }, mini: { metal: [6.8, 3, 6.8], body: [10.6, 8, 17], front: 4.8, wire: 1.9 },
+  B: { metal: [8, 7.25, 11.75], body: [11.5, 10.5, 18], front: 9.5, wire: 2.3 }, mini: { metal: [6.8, 3, 6.8], body: [10.6, 8, 17], front: 4.8, wire: 1.9 },
   micro: { metal: [6.85, 1.8, 5.4], body: [10.6, 8.5, 17], front: 3.2, wire: 1.8 }, C: { metal: [8.25, 2.4, 6.5], body: [12, 6, 18], front: 4, wire: 1.8 },
 };
 export const plugAt = (f, [x, y]) => { const { body: [w, , l], front } = PLUGS[socketOf(f)]; return [[x - front - l, y - w / 2], [x - front - l, y + w / 2]]; }; // The two back corners of the plug. x, y: the middle of the socket
@@ -61,6 +61,9 @@ export function seatOf(d, f) {
   for (let t = 0; t < 4; t++) { const m = l.map(([n, x, y]) => { const [u, v] = QUARTER(at[n], t); return [x - u, y - v]; }), [x, y] = m[0]; if (m.every(p => Math.hypot(p[0] - x, p[1] - y) < 1)) return [{ is: 'self', at: [x, y, 2.5 + (d.thick || 1.6)], turn: t * 90 }]; }
   return null;
 }
+
+// How high the face of a main board is above the holes. Its USB socket is measured from there. Without a model: 2.5 mm of plastic under the board, and the board
+export const faceOf = (d, f) => { const self = d && seatOf(d, f)?.find(i => i.is == 'self'); return self ? self.at?.[2] || 0 : 4.1; };
 
 // How high a part is above the holes. Its model shows it, also one that still waits for the person. The higher one counts, so that no wire is wrong after Keep or Delete. Without a model that stands, its record says it in tall. Otherwise Pinbin draws a block of 6 mm.
 export function highOf(o) {
