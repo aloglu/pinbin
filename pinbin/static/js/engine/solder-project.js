@@ -6,7 +6,7 @@ import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, ORANGE, P, PURPLE, RED, WHITE,
 import { APART, act, meterStep } from './steps.js';
 import { legsAt } from './fit.js';
 import { solderElectric } from './solder-electric.js';
-import { PLAIN, padsOf } from './solder-fit.js';
+import { PLAIN, padsOf, powerName } from './solder-fit.js';
 import { SRC } from './sources.js';
 import { softPath, solderCheck } from './solder.js';
 import { flatBoard } from './solder-drawing.js';
@@ -85,7 +85,7 @@ export function makeSolder(data, plan) {
   // ---- Wires. The layout says which points they join. The data can say what a wire is for: at its end, between two parts, or for the whole connection.
   const isBare = w => { const [d, e] = delta(w.a, w.b); return Math.abs(d) + Math.abs(e) == 1 && [w.a, w.b].every(k => split(k)[0].f.bends); }; // Two long legs side by side: bend one over
   const wordsOf = w => { const a = split(w.a)[0], b = split(w.b)[0], own = now().wiring || {}, l = data.wiring || {}, n = data.nets?.[w.net]; return own[w.b] || l[`${a.id} ${b.id}`] || l[`${b.id} ${a.id}`] || l[w.b] || [n?.name || cap0(b.me.replace(/^the /, '')) + (b.f.plain ? '' : `, ${show(w.b)}`), n?.why || `It joins ${legSay(w.a, 1)} and ${legSay(w.b, 1)}.`, n?.color || n?.colour]; };
-  const careful = w => { const [o, n] = split(w.a), g = o.f.supply?.includes(n) && Object.keys(AT).find(k => split(k)[0] == o && split(k)[1] == 'GND'), [d, e] = g ? delta(w.a, g) : []; return g && Math.abs(d) + Math.abs(e) == 1 ? ` Count carefully: GND is the hole next to ${n}.` : ''; };
+  const careful = w => { const [o, n] = split(w.a), g = o.f.supply?.[n] && Object.keys(AT).find(k => split(k)[0] == o && split(k)[1] == 'GND'), [d, e] = g ? delta(w.a, g) : []; return g && Math.abs(d) + Math.abs(e) == 1 ? ` Count carefully: GND is the hole next to ${n}.` : ''; };
   const drawn = () => { // As planned, before the person chose other colors
     const nets = [...new Set(plan.wires[now().id].map(w => w.net))].filter(n => jobOf(n) == 's'), W = plan.wires[now().id].map(w => { const job = jobOf(w.net), [t, why, c] = wordsOf(w), bare = isBare(w); return { ...w, id: `${job}-${w.b}`, job, t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' : fill(why)) + careful(w), under: true, c: bare ? '#c3c7ca' : COLORS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: endSay(w.a), B: endSay(w.b) }; });
     for (const w of W) { const l = W.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); } return W;
@@ -116,7 +116,7 @@ export function makeSolder(data, plan) {
       let path = null; const o = cast[s.on[0]], at = k => { const q = from(k, 0, have); path ||= q.from && q; return q.say; }, b = fill(s.b || o.f.put || PLAIN, o, at); have.push(...s.on);
       return act(s.t || o.p.name.split(',')[0], b, s.on, { pts: s.pts || s.on.flatMap(i => cast[i].f.legs.map(([n]) => `${i}.${n}`)), lift: s.on, path, under: false });
     };
-    const supply = brain ? brain.f.supply.map((n, i) => beep(`${n.replace(/^(\d)V(\d)$/, '$1.$2 V').replace(/^(\d)V$/, '$1 V')} and ground`, `${brain.id}.${n}`, `${brain.id}.GND`, '', APART(!i))) : [];
+    const supply = brain ? Object.keys(brain.f.supply).map(n => { const k = `${brain.id}.${n}`; return beep(`${powerName(brain.f, n)} and ground`, k, `${brain.id}.GND`, '', APART(netOf(k) && Object.keys(AT).some(q => q != k && netOf(q) == netOf(k)))); }) : []; // A pin that gives power to parts can beep one time, because they fill up
     return [
       ['Get ready', [
         battery ? act('Keep the battery and USB away', 'You solder everything without power. Put the battery somewhere safe. The steps say when it comes in.') : act('Keep USB away', 'You solder everything without power. The steps say when the cable comes in.'),

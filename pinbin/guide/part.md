@@ -27,7 +27,7 @@ If the part in the photos differs from the record, tell the person, and trust th
 ## fit: how it stands on the breadboard
 A project can use a part only if its record says where its legs are and how large it is. `read` the part first, because it can have a `fit` already. If not, use the first of these that is right:
 
-1. **Any resistor with wire legs**: `"fit": {"ohm": 4700}`. That is all.
+1. **Any resistor with wire legs**: `"fit": {"ohm": 4700, "watt": 0.25}`. `watt` is how much heat it can take, from the page of its maker or shop. If nobody says it, leave it out, and Pinbin says that it is missing.
 2. **The same thing in another kind**: `"fit": {"like": "red-led", "me": "the green LED", "ways": [{"from": "plus", "to": "minus", "one": 1, "v": 2.1, "max": 20}]}`. `like` is the id of another part in this workshop that has its own complete `fit`. Fields that you add replace the ones of that part. Only use it if size and legs are the same.
 3. **Its own numbers**, from the drawing in the maker's sheet:
 
@@ -89,6 +89,17 @@ A text screen that lies behind the breadboard and has pins for sockets. It has `
 
 ### On a board for solder
 The field `solder` in `fit` says how the part sits on a board that the person solders. Pinbin can show such a project, but it cannot plan a new one yet, so a new part does not need it. Do not remove it from a part that has it.
+
+These numbers are for the checks of the electricity. Pinbin knows none of them by itself, and says so when one is missing. Take each one from the maker's sheet, and add the sheet to `src`. Never copy the numbers of this table.
+
+| Field | Meaning |
+|---|---|
+| `gets`, `ma` | Of a part that needs power: `[["VCC", 2.5, 3.5]]`, the leg, the least and the most volts, and how many mA it needs. It also needs a leg `GND` |
+| `over` | How many volts more than its own power its signal legs can take. A sheet often says VDD + 0.3 V, so `0.3`. Without it, nothing more is allowed |
+| `power` | Of a battery: `[3, 4.2]`, its volts when it is empty and when it is full |
+| `supply` | Of a main board, each pin that gives power: `{"3V3": {"volts": 3.3, "spare": 200, "src": 0}, "5V": {"volts": 5, "usb": true}}`. `spare`: how many mA it has left for other parts, after the board took its own. `usb`: the pin gives nothing without the USB cable |
+| `charge` | Of a main board: at how many volts it stops to charge a battery. This must be the same as the full volts of the battery |
+| `pin` | The signal pins of a main board: `{"volts": 3.3, "ma": 20, "most": 3.6, "low": 0.8, "high": 2.4, "reads": 2.8, "measure": ["A0"], "src": 1}`. `volts`: what a pin gives when it is on. `most`: more can break it. Below `low` it is off, and above `high` it is on. `reads`: the most volts that it can measure. `measure`: the pins that can |
 
 ## Places in a text
 Pinbin fills these in, so a text is right for every layout. Never write a hole or a pin yourself.

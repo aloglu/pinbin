@@ -198,7 +198,7 @@ test('the fields of a record give the fit, and a copy takes the fit of the other
 test('new records replace all of the old ones, and a resistor gets its picture', () => {
   FIT.gone = PADS.gone = {}; P.empty = { id: 'empty', name: 'Only a word', fit: { job: 'x' } }; P.r300.m3 = undefined; P.r1000.m3 = ['own']; P.old = { id: 'old', name: 'Old resistor', m3: ['res', [2, 2, 0, 0, 1]] }; P.lampish = { id: 'lampish', name: 'Lamp', m3: ['led', '#f00'] };
   takeFits(); assert.deepEqual([FIT.gone, PADS.gone, FIT.empty, PADS.lampish], [undefined, undefined, undefined, undefined]); assert.equal(P.r300.m3[0], 'res'); assert.deepEqual(P.r300.m3[1].slice(0, 4), [3, 0, 0, 0]); assert.deepEqual(P.r1000.m3, ['own'], 'its own picture stays');
-  assert.deepEqual(PADS.old.ways, [{ from: '1', to: '2', ohm: 220 }]); assert.deepEqual([PADS.r300.ways[0].ohm, PADS.r300.tag, PADS.r300.me], [300, 'Resistor', 'the resistor']); for (const id of ['empty', 'old', 'lampish']) delete P[id];
+  assert.deepEqual(PADS.old.ways, [{ from: '1', to: '2', ohm: 220, watt: undefined }]); assert.deepEqual([PADS.r300.ways[0].ohm, PADS.r300.tag, PADS.r300.me], [300, 'Resistor', 'the resistor']); for (const id of ['empty', 'old', 'lampish']) delete P[id];
 });
 test('the ready-made light stands only on two legs next to each other', () => {
   const at = (legs, m3 = ['led']) => inLed({ p: { m3 }, f: { legs } }); assert.equal(at([['a', 0, 0], ['b', 1, 0]]), true); assert.equal(at([['a', 0, 2], ['b', 1, 2]]), true);

@@ -153,7 +153,11 @@ Left for later: price comparison, calculators, a full glossary, models for more 
    - Lights in a row without a resistor got the text “has a resistor, with 0 Ω”. Now it is a Stop.
    - The planner stopped with an error for a button with a round body, which the guide allows.
    - A text could not name the wire of a screen with `{at …}`.
-3. **Fixed numbers leave `solder-electric.js`** and go into the records. This changes safety checks and live records, so the owner sees the result first.
+3. **Fixed numbers left `solder-electric.js`** and are in the records now: the volts of a battery and of each pin that gives power, the limits of a signal pin, how much more than its power a signal leg can take, and how hot a resistor can get. Done, not live yet. The live records need their numbers in the same hour as the update, because an old record gives **Check first**. What is new for the person:
+   - A battery that does not fit the charger of the board is a Stop.
+   - The 5 V pin counts what the parts take from it, like the 3.3 V pin.
+   - A resistor behind a signal pin counts its heat too.
+   - `io` on a breadboard is the exact limit. Before, 0.3 V more was allowed, and no record said so.
 4. **A test starts an empty Pinbin.** It also searches the test files.
 5. **An agent sees its model before it sends it,** and hears about open ends, reversed faces and labels on nothing. A warning, never a refusal.
 6. **Labels around round things,** and the size limit in the guide “model”.
@@ -334,10 +338,10 @@ A test refuses a list of technical words, long texts and long sentences. It cann
 - **An agent can change the words of such a project.** A change that needs another layout is refused, for every variant. Pinbin cannot plan a new board for solder yet. The planner exists, but it does not know yet which parts may move or where nothing may go. **Ask the owner before this is built.**
 
 <a id="solder-electricity"></a>
-**The electricity of a project for solder (approved, built and live since 24 December 2026).** [solder-electric.js](../pinbin/static/js/engine/solder-electric.js) works out the voltage at each point, for every variant, every position of the switches, and with each button pressed alone and all together. It counts with a full battery (4.2 V) and an empty one (3.0 V). It looks at the connections. Whether the wires make these connections is an older check.
+**The electricity of a project for solder (approved, built and live since 24 December 2026).** [solder-electric.js](../pinbin/static/js/engine/solder-electric.js) works out the voltage at each point, for every variant, every position of the switches, and with each button pressed alone and all together. It counts with a full battery and an empty one. It looks at the connections. Whether the wires make these connections is an older check.
 
-- **Stop** for: plus on minus, two sources of power on one wire, a battery the wrong way around or without a way back, a part or a pin with too much or too little voltage, a part without ground or power, a capacitor the wrong way around, a resistor that gets too hot, too much from a pin or from the 3.3 V pin, and a leg without a wire. **Check first** for: a pin that cannot measure what it gets, a pin on plus or ground, two pins on one connection, a part that works only with USB, and a part without numbers.
-- **The numbers are in the record of the part** (`fit`), and their sheets in `src`. A new part for solder must bring its own. Some numbers are still fixed in the code: step 3 of [the plan](#one-plan).
+- **Stop** for: plus on minus, two sources of power on one wire, a battery the wrong way around or without a way back, a part or a pin with too much or too little voltage, a part without ground or power, a capacitor the wrong way around, a resistor that gets too hot, a battery that does not fit the charger, too much from a pin or from a pin that gives power, and a leg without a wire. **Check first** for: a pin that cannot measure what it gets, a pin on plus or ground, two pins on one connection, a part that works only with USB, and a number that no record gives.
+- **The numbers are in the record of the part** (`fit`), and their sheets in `src`. No number of a part is in the code. The guide “part” explains each field. If one is missing, Pinbin says so with **Check first** and does not guess. Without a voltage it says nothing good at all. A record from before 26 December 2026 has only the names of its pins, so it gets these messages until an agent adds the numbers.
 - **When two sources differ, the lower limit counts.** The page of a maker can promise more than the circuit drawing of the same board allows, and the chip on the board takes a part of it. If some copies of a board lower the voltage and some do not, the lowest limit of its chips counts.
 - **Not covered:** the program, the plug of a real battery, the soldering, and the short high current when power comes on.
 - **Before a part that works with 5 V comes in,** its signals to a 3.3 V board need a check.

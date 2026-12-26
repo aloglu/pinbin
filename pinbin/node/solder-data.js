@@ -26,7 +26,7 @@ export function wrongSolder(d) {
       if (ask(typeof n == 'string' && (NET.test(n) || POWER.test(n)), `${at}${l} must go to a connection: GND, 3V3, 5V, or a name with letters, numbers and _`)) (nets[n] ||= []).push(`${id}.${l}`);
     }
     // A supply pin of the main board gives power, and its ground is the ground of everything. The checks and the order of the steps need these names
-    if (f.supply && isO(o.legs)) { ask(o.legs.GND == 'GND', at + 'GND must go to GND'); for (const l of f.supply) ask(!o.legs[l] || o.legs[l] == l, `${at}${l} must go to a connection with the name ${l}`); }
+    if (f.supply && isO(o.legs)) { ask(o.legs.GND == 'GND', at + 'GND must go to GND'); for (const l of Object.keys(f.supply)) ask(!o.legs[l] || o.legs[l] == l, `${at}${l} must go to a connection with the name ${l}`); }
   }
   if (ask.bad.length) return ask.bad;
   ask(nets.GND, 'something must go to GND'); ask(Object.values(t).filter(o => padsOf(o.part).supply).length < 2, 'only one main board fits');
@@ -43,7 +43,8 @@ export function wrongSolder(d) {
 
   // ---- Connections and variants
   ask(d.nets === undefined || isO(d.nets) && Object.entries(d.nets).every(([k, v]) => nets[k] && isO(v) && Object.entries(v).every(([x, y]) => x == 'job' ? ['ground', 'power'].includes(y) : ['color', 'colour'].includes(x) ? y in COLORS : ['name', 'why'].includes(x) && isT(y))), `nets can give a name, a why, a color and a job (ground or power) to: ${Object.keys(nets).join(', ')}`);
-  for (const n of Object.keys(nets)) if (POWER.test(n)) ask(d.nets?.[n]?.job == 'power', `nets.${n}: its job must be power, so that these wires come after the ground wires`); // The safe order depends on it
+  const gives = Object.values(t).flatMap(o => Object.keys(padsOf(o.part).supply || {}));
+  for (const n of Object.keys(nets)) if (POWER.test(n) || gives.includes(n)) ask(d.nets?.[n]?.job == 'power', `nets.${n}: its job must be power, so that these wires come after the ground wires`); // The safe order depends on it
   words(d.wiring, 'wiring');
   if (d.variants !== undefined && ask(isL(d.variants, 6, 2) && d.variants.every(isO), 'variants must be a list of 2 to 6 variants')) {
     ask(new Set(d.variants.map(v => v.id)).size == d.variants.length, 'two variants have the same id');
