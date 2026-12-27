@@ -121,9 +121,9 @@ These numbers are for the checks of the electricity. Pinbin knows none of them b
 |---|---|
 | `gets`, `ma` | Of a part that needs power: `[["VCC", 2.5, 3.5]]`, the leg, the least and the most volts, and how many mA it needs. It also needs a leg `GND` |
 | `over` | How many volts more than its own power its signal legs can take. A sheet often says VDD + 0.3 V, so `0.3`. Without it, nothing more is allowed |
-| `power` | Of a battery: `[3, 4.2]`, its volts when it is empty and when it is full |
+| `power`, `recharge`, `chargeMax` | Of a battery: `power` is `[3, 4.2]`, its volts when it is empty and when it is full. `recharge` is `true` if it can be charged and `false` if not. `chargeMax` is the most mA that it can be charged with, from the maker's sheet |
 | `supply` | Of a main board, each pin that gives power: `{"3V3": {"volts": 3.3, "spare": 200, "src": 0}, "5V": {"volts": 5, "usb": true}}`. `spare`: how many mA it has left for other parts, after the board took its own. `usb`: the pin gives nothing without the USB cable |
-| `charge` | Of a main board: at how many volts it stops to charge a battery. This must be the same as the full volts of the battery |
+| `charge`, `chargeMa` | Of a main board or charger: `charge` is at how many volts it stops to charge a battery (must match the full volts of the battery), and `chargeMa` is how many mA it charges with |
 | `pin` | The signal pins of a main board: `{"volts": 3.3, "ma": 20, "most": 3.6, "low": 0.8, "high": 2.4, "reads": 2.8, "measure": ["A0"], "src": 1}`. `volts`: what a pin gives when it is on. `most`: more can break it. Below `low` it is off, and above `high` it is on. `reads`: the most volts that it can measure. `measure`: the pins that can |
 
 ## Places in a text

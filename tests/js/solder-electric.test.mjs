@@ -202,6 +202,15 @@ test('a battery that does not fit the charger', () => {
   only(using('battery-a', { power: [3, 4.4] }, () => meter()).filter(c => /battery input$/.test(c[1])), 'stop', /^The battery does not fit the battery input\. A full one has 4\.4 V, and the battery input of the main board can take 4\.2 V\. More can break it/);
   const c = using('board-a', { charge: undefined }, () => meter()); assert.deepEqual(only(c, 'check', /^Pinbin does not know how the main board charges\./)[3], ['main', 'bat']); assert.equal(of(c, 'none').length, 4, 'the other checks go on');
   const both = using('board-a', { charge: 3.6 }, () => using('battery-a', { power: [2.5, 3.6] }, () => meter())); quiet(both); assert.match(both.map(line).join(), /Pin P2 of the main board gets 1\.8 V at most/); // Half of 3.6 V
+  // Charge current and non-rechargeable battery (1b)
+  only(using('board-a', { chargeMa: 500 }, () => using('battery-a', { chargeMax: 250, recharge: true }, () => meter())), 'stop', /^The main board charges the battery too fast\. The main board charges with 500 mA, and the battery can take 250 mA at most\. Too much can start a fire\./);
+  quiet(using('board-a', { chargeMa: 250 }, () => using('battery-a', { chargeMax: 250, recharge: true }, () => meter()))); // Exactly at limit
+  only(using('battery-a', { recharge: false, chargeMax: undefined }, () => meter()), 'stop', /^The battery cannot be charged\. The main board charges any battery on its battery input\. A charger can make the battery leak, burst or start a fire\./);
+  only(using('board-a', { chargeMa: undefined }, () => meter()), 'check', /^Pinbin does not know how fast the main board charges\./);
+  only(using('battery-a', { chargeMax: undefined }, () => meter()), 'check', /^Pinbin does not know how fast the battery can charge\./);
+  only(using('battery-a', { recharge: undefined }, () => meter()), 'check', /^Pinbin does not know if the battery can be charged\./);
+  only(using('battery-a', { recharge: undefined, chargeMax: undefined }, () => meter()), 'check', /^Pinbin does not know how the battery charges\./);
+  only(using('board-a', { chargeMa: undefined }, () => using('battery-a', { chargeMax: undefined }, () => meter())), 'check', /^Pinbin does not know the charge current\./);
 });
 test('the least volts of a battery come from its record', () => {
   const on = power => using('battery-a', { power }, () => using('sensor-a', { gets: [['VIN', 3.1, 5.5]] }, () => meter(t => { t.sensor.legs.VIN = 'ON'; t.capsensor.legs[1] = 'ON'; }))); only(on([3, 4.2]), 'stop', /can get only 3 V/); assert.match(on([3.2, 4.2]).map(line).join(), /The sensor gets 3\.2 to 4\.2 V/);

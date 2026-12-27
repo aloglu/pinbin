@@ -104,7 +104,7 @@ function screen(ask, s) {
 }
 
 // ---- How it sits on a board that the person solders: the field solder
-const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'put', 'test', 'row', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'pin', 'seat', 'power', 'corner', 'top', 'plug'];
+const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'put', 'test', 'row', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'chargeMa', 'pin', 'seat', 'power', 'chargeMax', 'recharge', 'corner', 'top', 'plug'];
 function wrongPads(ask, id, own) {
   const s = own.solder; if (!ask(isO(s), 'solder must be a set of named fields')) return; ask.only(s, SOLDER, 'solder: ');
   const at = 'solder: ', b = s.board, names = Array.isArray(s.legs) ? s.legs.map(l => l?.[0]) : [], q = kit(ask, id, names);
@@ -119,7 +119,9 @@ function wrongPads(ask, id, own) {
   for (const k of ['src', 'like']) q.src(s[k], at + k);
   ask(s.over === undefined || s.gets && isN(s.over, 0, 30), at + 'over must be how many volts more than its power the signal legs can take, from the maker’s sheet, and it needs gets');
   ask(s.power === undefined || nums(s.power, 2, .5, 30) && s.power[0] < s.power[1], at + 'power must be the volts of the battery, [empty, full], from the maker’s sheet');
-  if (s.supply !== undefined) mainPads(ask, s, q, at); else for (const k of ['pin', 'charge']) ask(s[k] === undefined, `${at}${k} is only for a main board, and that needs supply`);
+  ask([undefined, true, false].includes(s.recharge), at + 'recharge must be true or false'); ask(s.recharge === undefined || s.power, at + 'recharge goes with power');
+  ask(s.chargeMax === undefined || isN(s.chargeMax, 1, 10000) && s.power && s.recharge !== false, at + 'chargeMax must be the most mA the battery can be charged with, from 1 to 10000, and it goes with power when rechargeable');
+  if (s.supply !== undefined) mainPads(ask, s, q, at); else for (const k of ['pin', 'charge', 'chargeMa']) ask(s[k] === undefined, `${at}${k} is only for a main board, and that needs supply`);
   ask(s.top === undefined || nums(s.top, 3), at + 'top must be where another thing sits on it: [x, y, height] in mm from the first leg'); const way = l => isL(l, 12) && l.every(p => nums(p, 3));
   ask(s.plug === undefined || isO(s.plug) && way(s.plug.from) && s.plug.from.length == 2 && isL(s.plug.via, 2, 2) && s.plug.via.every(way), at + 'plug must say where the red and the black wire of its battery cable start (from), and the points on their way (via), each as [x, height, y] in mm');
 }
@@ -129,7 +131,7 @@ function mainPads(ask, s, q, at) { // The numbers of a main board. The checks of
     const k = `${at}supply, ${n}: `, name = NAMED.exec(n); ask.only(v, ['volts', 'spare', 'usb', 'src'], k); ask(q.leg(n) && n != 'GND', k + 'it must be a leg of the board, and not GND'); ask(isN(v.volts, .5, 30), k + 'volts must be how many volts it gives');
     ask(!name || !isN(v.volts, .5, 30) || +`${name[1]}.${name[2]}` == v.volts, `${k}its name and volts do not say the same`); ask(v.spare === undefined || isN(v.spare, 1, 5000), k + 'spare must be how many mA it has left for other parts'); ask(one(v.usb), k + 'usb must be true, if the pin gives nothing without the USB cable'); q.src(v.src, k + 'src');
   }
-  ask(s.charge === undefined || isN(s.charge, 1, 30), at + 'charge must be at how many volts the board stops to charge a battery, from the maker’s sheet'); const p = s.pin;
+  ask(s.charge === undefined || isN(s.charge, 1, 30), at + 'charge must be at how many volts the board stops to charge a battery, from the maker’s sheet'); ask(s.chargeMa === undefined || isN(s.chargeMa, 1, 5000), at + 'chargeMa must be how many mA the board charges a battery with, from 1 to 5000'); const p = s.pin;
   if (ask(isO(p), at + 'a main board needs pin, the numbers of its signal pins: { "volts": 3.3, "ma": 20, "most": 3.6, "low": 0.8, "high": 2.5, "reads": 2.9, "measure": ["A0"], "src": 0 }')) {
     ask.only(p, ['volts', 'ma', 'most', 'low', 'high', 'reads', 'measure', 'src'], at + 'pin: '); q.src(p.src, at + 'pin: src'); ask(isN(p.ma, .1, 500), at + 'pin: ma must be how many mA one pin can give for a long time');
     ask(isN(p.volts, .5, 30) && isN(p.most, p.volts, 60), at + 'pin: volts must be what a pin gives when it is on, and most must be the most volts that it can take, from the sheet of the chip'); ask(isN(p.low, .01, p.high) && p.low < p.high && isN(p.high, .01, p.volts), at + 'pin: low and high must be volts: a pin counts as off below low, and as on above high. Take them from the sheet of the chip');

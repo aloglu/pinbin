@@ -88,8 +88,19 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     });
   }
   if (L.some(l => l[0] == 'stop')) return L; // Without these, the voltages mean nothing
-  if (cell && volts.length && brain.f.charge && brain.f.charge != volts[1]) stop(`${cap0(cell.me)} does not fit the battery input`, brain.f.charge > volts[1] ? `${cap0(brain.me)} charges a battery up to ${V(brain.f.charge)}, and this one is full at ${V(volts[1])}. Too much can start a fire.` : `A full one has ${V(volts[1])}, and the battery input of ${brain.me} can take ${V(brain.f.charge)}. More can break it.`, [cell.id, brain.id]);
-  if (cell && !brain.f.charge) check(`Pinbin does not know how ${brain.me} charges`, `Its record does not say at how many volts it stops. A battery that gets too much can start a fire. ${ask}`, [brain.id, cell.id]);
+  if (cell && cell.f.recharge === false) stop(`${cap0(cell.me)} cannot be charged`, `${cap0(brain.me)} charges any battery on its battery input. A charger can make ${cell.me} leak, burst or start a fire.`, [cell.id, brain.id]);
+  if (cell && cell.f.recharge !== false) {
+    if (volts.length && brain.f.charge && brain.f.charge != volts[1]) stop(`${cap0(cell.me)} does not fit the battery input`, brain.f.charge > volts[1] ? `${cap0(brain.me)} charges a battery up to ${V(brain.f.charge)}, and this one is full at ${V(volts[1])}. Too much can start a fire.` : `A full one has ${V(volts[1])}, and the battery input of ${brain.me} can take ${V(brain.f.charge)}. More can break it.`, [cell.id, brain.id]);
+    if (!brain.f.charge) check(`Pinbin does not know how ${brain.me} charges`, `Its record does not say at how many volts it stops${brain.f.chargeMa ? '' : ' or with how many mA'}. A battery that gets too much can start a fire. ${ask}`, [brain.id, cell.id]);
+    if (brain.f.chargeMa && cell.f.chargeMax && brain.f.chargeMa > cell.f.chargeMax) stop(`${cap0(brain.me)} charges ${cell.me} too fast`, `${cap0(brain.me)} charges with ${brain.f.chargeMa} mA, and ${cell.me} can take ${cell.f.chargeMax} mA at most. Too much can start a fire.`, [cell.id, brain.id]);
+    else if (cell.f.recharge === undefined && !cell.f.chargeMax) check(`Pinbin does not know how ${cell.me} charges`, `Its record does not say if it can be charged or with how many mA. A charger on the wrong battery, or too many mA, can start a fire. ${ask}`, [cell.id, brain.id]);
+    else if (cell.f.recharge === undefined) check(`Pinbin does not know if ${cell.me} can be charged`, `Its record does not say if it can be charged. A charger on the wrong battery can start a fire. ${ask}`, [cell.id, brain.id]);
+    if (brain.f.charge && !brain.f.chargeMa && !cell.f.chargeMax && cell.f.recharge !== undefined) check('Pinbin does not know the charge current', `Neither record says how many mA ${brain.me} charges with or how much ${cell.me} can take. Too much can start a fire. ${ask}`, [brain.id, cell.id]);
+    else {
+      if (brain.f.charge && !brain.f.chargeMa) check(`Pinbin does not know how fast ${brain.me} charges`, `Its record does not say how many mA it charges with. Too much for ${cell.me} can start a fire. ${ask}`, [brain.id, cell.id]);
+      if (cell.f.recharge !== undefined && !cell.f.chargeMax) check(`Pinbin does not know how fast ${cell.me} can charge`, `Its record does not say how many mA it can take while it charges. Too much can start a fire. ${ask}`, [cell.id, brain.id]);
+    }
+  }
   const mute = [...gives.some(n => !brain.f.supply[n].volts) ? [brain] : [], ...inPlus && !volts[1] ? [cell || brain] : []]; // No number, no check: say so, and do not guess
   if (mute.length) { check(`Pinbin does not know the voltage of ${and(uniq(mute.map(o => o.me)))}`, `${mute.length > 1 ? 'Their records do' : 'Its record does'} not say how many volts ${mute.length > 1 ? 'they give' : 'it gives'}. So no check covers the voltages of this project. ${ask}`, uniq(mute.map(o => o.id))); return L; }
 
