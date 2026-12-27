@@ -41,7 +41,12 @@ test('one thing on a pin needs more than the pin gives', () => {
   stops(el({ horn: { plus: 'A', minus: 'GND' }, ...lamp() }, out('A')), more('The horn', 100, ['horn']), all(110, ['horn', 'r300', 'lamp'])); // It says this once, and not again for the pin
 });
 test('a servo makes its pin give power, if the program has one', () => {
-  const servo = t => el({ horn: { plus: 'A', minus: 'GND' } }, 'const byte A = 2;\n' + t).length; assert.equal(servo('Servo s; s.attach(A);'), 2); assert.equal(servo('Servo s; s.attach(A, 500, 2400);'), 2); assert.equal(servo('tool.attach(A);'), 0); assert.equal(servo('Servo s; s.write(A);'), 0); assert.equal(servo('Servo s; s.attach(A); pinMode(A, INPUT);'), 0);
+  const servo = t => el({ horn: { plus: 'A', minus: 'GND' } }, 'const byte A = 2;\n' + t);
+  assert.equal(servo('Servo s; s.attach(A);').filter(c => c[0] == 'stop').length, 2);
+  assert.equal(servo('Servo s; s.attach(A, 500, 2400);').filter(c => c[0] == 'stop').length, 2);
+  for (const t of ['tool.attach(A);', 'Servo s; s.write(A);', 'Servo s; s.attach(A); pinMode(A, INPUT);']) {
+    const l = servo(t); assert.equal(l.filter(c => c[0] == 'stop').length, 0, t); assert.ok(l.some(c => c[0] == 'check' && /cannot read from the program/.test(c[1])), t);
+  }
 });
 test('several things on one pin add up, also behind a button or inside one part', () => {
   const more = (who, n, on, how = 'They are on', max = 10) => [`${who} need${/ and /.test(who) ? '' : 's'} more than a pin can give`, `${how} the same pin. Together they need about ${n} mA, and a pin of the tiny board can give ${max} mA. Each needs its own pin, or a transistor in between.`, on];
@@ -168,4 +173,51 @@ test('breadboard solver: parallel dividers, T-network, series-parallel resistors
     const s2 = ohm(66, () => el({ bigled: { plus: '5V', minus: 'x' }, smallled: { plus: 'x', minus: 'y' }, r300: { 1: 'y', 2: 'GND' } }));
     assert.ok(s2.some(c => c[0] == 'stop' && /^Too much goes through the small lamp/.test(c[1])), s2.map(c => c[1]).join());
   } finally { delete FIT.btn4; delete P.btn4; delete FIT.bigled; delete P.bigled; delete FIT.smallled; delete P.smallled; }
+});
+test('which pins give power, read for sure, or are not known (1d)', () => {
+  const bare = { lamp: { plus: 'A', minus: 'GND' } };
+  // Gives for sure: every output form stops on a bare LED
+  for (const p of [
+    'const byte A = 2; pinMode(A, 1);',
+    'const byte A = 2; digitalWrite(A, HIGH);',
+    'const byte A = 2, B = 3; shiftOut(A, B, MSBFIRST, 1);',
+    'const byte D = 2, A = 3; shiftOut(D, A, MSBFIRST, 1);',
+    'const byte A = 2; ledcAttach(A, 5000, 8);',
+    'const byte A = 2; ledcAttachPin(A, 0);',
+    'const byte A = 2; ledcAttachChannel(A, 5000, 8, 0);',
+    'const byte A = 2; gpio_set_direction(A, GPIO_MODE_OUTPUT);',
+    'const byte X = 1, A = 2; pinMode(A, OUTPUT);',
+  ]) assert.ok(el(bare, p).some(c => c[0] == 'stop' && /has no resistor/.test(c[1])), p);
+  // Not known: array, helper, library -> Check first if dangerous, silent if safe either way
+  for (const p of [
+    'const byte A = 2; const byte ALL[] = { A }; for (byte p : ALL) pinMode(p, OUTPUT);',
+    'const byte A = 2; void on(byte p) { pinMode(p, OUTPUT); } void setup() { on(A); }',
+    'const byte A = 2; Light x(A);',
+  ]) {
+    const bad = el(bare, p); assert.equal(bad.filter(c => c[0] == 'stop').length, 0, p);
+    assert.ok(bad.some(c => c[0] == 'check' && /cannot read from the program what pin 2 does/.test(c[1]) && /has no resistor/.test(c[2])), p);
+    const safe = el(lamp('', 'A'), p); assert.deepEqual(safe.filter(c => c[0] != 'none'), [], 'safe either way: ' + p);
+  }
+  // Right circuit: button with a library gets no Stop (no false "nothing to rest on")
+  const btnLib = el({ push: { x: 'A', y: 'GND' } }, 'const byte A = 2; Bounce b(A, 10);');
+  assert.equal(btnLib.filter(c => c[0] == 'stop').length, 0);
+  // B1b & B1c: NeoPixel / SoftwareSerial -> no false "nothing to rest on", Check first for hears / io
+  FIT.strip = { me: 'the strip', legs: [['VCC', 0, 0], ['GND', 1, 0], ['IN', 2, 0]], volts: [4.5, 5.5], hears: 3.5, ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 20 }] }; P.strip = { id: 'strip', name: 'strip', fit: FIT.strip };
+  FIT.mod33 = { me: 'the module', legs: [['VCC', 0, 0], ['GND', 1, 0], ['RX', 2, 0]], volts: [3, 3.6], io: 3.3, ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }] }; P.mod33 = { id: 'mod33', name: 'mod33', fit: FIT.mod33 };
+  try {
+    other('main', { volts: 3.3, most: 3.6, hubs: { GND: ['GND'], '3V3': ['3V3'], '5V': ['5V'] } }, () => {
+      const neo = el({ strip: { VCC: '5V', GND: 'GND', IN: 'A' } }, 'const byte A = 2; Adafruit_NeoPixel s(10, A, NEO_GRB);');
+      assert.equal(neo.filter(c => c[0] == 'stop').length, 0);
+      assert.ok(neo.some(c => c[0] == 'check' && /does not notice 3\.3 V/.test(c[2])));
+    });
+    const ser = el({ mod33: { VCC: '3V3', GND: 'GND', RX: 'A' } }, 'const byte A = 2; SoftwareSerial ss(3, A);');
+    assert.equal(ser.filter(c => c[0] == 'stop').length, 0);
+    assert.ok(ser.some(c => c[0] == 'check' && /sends too much/.test(c[2])));
+  } finally { delete FIT.strip; delete P.strip; delete FIT.mod33; delete P.mod33; }
+  // INPUT_PULLDOWN / INPUT_PULLUP rules and LED is not a pull resistor
+  assert.deepEqual(el({ push: { x: '5V', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT_PULLDOWN);').filter(c => c[0] == 'stop'), []);
+  assert.ok(el({ push: { x: '5V', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT_PULLUP);').some(c => c[0] == 'stop' && /never changes/.test(c[1])));
+  assert.ok(el({ push: { x: 'GND', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT_PULLDOWN);').some(c => c[0] == 'stop' && /never changes/.test(c[1])));
+  assert.deepEqual(el({ push: { x: 'GND', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT); digitalWrite(IN, HIGH);').filter(c => c[0] == 'stop'), [], 'legacy AVR pull-up');
+  assert.ok(el({ push: { x: 'GND', y: 'IN' }, lamp: { plus: 'IN', minus: 'GND' } }, reads).some(c => c[0] == 'stop' && /has nothing to rest on/.test(c[1])), 'an LED is not a pull resistor');
 });

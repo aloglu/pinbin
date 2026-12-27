@@ -164,10 +164,12 @@ test('breadboard: the long lines are in the order of a real board', () => { // T
 });
 test('every LED blinks when the program starts, and a step says to look at it', () => {
   for (const p of MADE) { const leds = Object.values(p.cast).filter(o => /^led/.test(o.part)), S = steps(p); assert.equal(glowsOf(p.data, p.program).length, leds.length); for (const o of leds) { const i = S.findIndex(s => s.t == 'Test ' + o.me); assert.ok(i > S.findIndex(s => s.t == 'Send the program'), p.id); assert.equal(S[i].res.length, 3); assert.ok(i < S.findIndex(s => /Cover the sensor|Read the screen/.test(s.t)), 'before the other tests'); } assert.equal(p.program.match(/Pinbin adds this light test/g).length, 1); }
-  const run = (legs, code, more = {}) => withHello({ with: { l: { part: 'ledr', legs }, r: { part: 'r220', legs: { 1: 'LIGHT', 2: 'x' } }, ...more } }, code), ino = 'const byte LIGHT = 5;\nvoid setup() {\n  begin();\n}\n';
-  assert.match(run({ plus: 'x', minus: 'GND' }, ino).program, /setup\(\) \{\n.*light test.*\n  pinMode\(LIGHT, OUTPUT\);.*LOW : HIGH.*\n  begin/); // The last of the four turns is LOW: dark
+  const run = (legs, code, more = {}) => withHello({ with: { l: { part: 'ledr', legs }, r: { part: 'r220', legs: { 1: 'LIGHT', 2: 'x' } }, ...more } }, code), ino = 'const byte LIGHT = 5;\nvoid setup() {\n  pinMode(LIGHT, OUTPUT);\n  begin();\n}\n';
+  assert.match(run({ plus: 'x', minus: 'GND' }, ino).program, /setup\(\) \{\n.*light test.*\n  pinMode\(LIGHT, OUTPUT\);.*LOW : HIGH.*\n  pinMode/); // The last of the four turns is LOW: dark
   assert.match(run({ plus: '5V', minus: 'x' }, ino).program, /HIGH : LOW/, 'an LED from plus to the pin is dark when the pin is HIGH');
-  assert.equal(run({ plus: 'x', minus: 'coil' }, ino).program, ino, 'behind a transistor, Pinbin does not guess'); assert.equal(run({ plus: 'x', minus: 'GND' }, 'const byte LIGHT = 5;').program, 'const byte LIGHT = 5;');
+  assert.equal(run({ plus: 'x', minus: 'coil' }, ino).program, ino, 'behind a transistor, Pinbin does not guess'); assert.equal(run({ plus: 'x', minus: 'GND' }, 'const byte LIGHT = 5; pinMode(LIGHT, OUTPUT);').program, 'const byte LIGHT = 5; pinMode(LIGHT, OUTPUT);');
+  const inp = 'const byte LIGHT = 5;\nvoid setup() {\n  pinMode(LIGHT, INPUT);\n}\n';
+  assert.equal(run({ plus: '5V', minus: 'x' }, inp).program, inp, 'never injects OUTPUT on an INPUT pin (B2)');
 });
 
 test('each project on a breadboard says that its long lines must not be cut, without a record for it', () => {
