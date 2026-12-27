@@ -5,14 +5,52 @@ export const ASK = 'Ask your agent for the maker’s sheet before you add power.
 // A coil, as in a motor or a relay, pushes back with many volts at the moment when it stops. A diode beside it leads this around: from the minus side of the coil to its plus side. A resistor on that way must be small: all that goes through the coil goes through it too, and with more than PUSH volts there the push is not led around.
 // ways: what can carry electricity, each with a and b. high, low: the two sides of the coil while it runs.
 const PUSH = 5; // V
-export function guarded(ways, coil, high, low) {
-  const seen = new Set(), todo = [[low, false]]; for (const [n, diode] of todo) {
-    if (n == high && diode) return true; if (seen.has(n + diode)) continue; seen.add(n + diode);
-    for (const w of ways) if (w.o != coil.o && (w.diode || w.ohm && w.ohm * coil.ma / 1000 <= PUSH)) for (const [a, b] of w.diode ? [[w.a, w.b]] : [[w.a, w.b], [w.b, w.a]]) if (a == n) todo.push([b, diode || !!w.diode]);
-  }
-  return false;
+export function guardOf(ways, coil, high, low, supplies = []) {
+  const maxOhm = PUSH / (coil.ma / 1000);
+  const reach = (start, targets, diodeOk) => {
+    const best = new Map(), q = [[start, false, 0, []]];
+    let win = null;
+    while (q.length) {
+      q.sort((a, b) => a[2] - b[2]);
+      const [n, hasD, ohm, ds] = q.shift(), k = `${n}|${hasD ? 1 : 0}`;
+      if (best.has(k) && best.get(k) <= ohm + 1e-9) continue;
+      best.set(k, ohm);
+      if (hasD && targets.includes(n)) { win = { ohm, diodes: ds }; break; }
+      for (const w of ways) {
+        if (w.o == coil.o) continue;
+        if (w.diode) {
+          if (w.a == n && diodeOk(w)) q.push([w.b, true, ohm, [...ds, w]]);
+        } else if (w.ohm !== undefined && !w.sense) {
+          const next = ohm + w.ohm;
+          if (next <= maxOhm + 1e-9) {
+            if (w.a == n) q.push([w.b, hasD, next, ds]);
+            else if (w.b == n) q.push([w.a, hasD, next, ds]);
+          }
+        }
+      }
+    }
+    return win;
+  };
+  const checkTier = diodeOk => {
+    const direct = reach(low, [high], diodeOk);
+    if (direct) return direct;
+    if (supplies.length && high != 'GND' && low != 'GND' && !supplies.includes(high) && !supplies.includes(low)) {
+      const p1 = reach(low, supplies, diodeOk), p2 = reach('GND', [high], diodeOk);
+      if (p1 && p2 && p1.ohm + p2.ohm <= maxOhm + 1e-9) return { ohm: p1.ohm + p2.ohm, diodes: [...p1.diodes, ...p2.diodes] };
+    }
+    return null;
+  };
+  if (checkTier(w => w.max >= coil.ma - .01)) return { status: 'ok' };
+  const miss = checkTier(w => w.max === undefined || w.max >= coil.ma - .01);
+  if (miss) return { status: 'missing', diodes: miss.diodes.filter(w => w.max === undefined) };
+  const small = checkTier(() => true);
+  if (small) return { status: 'small', diodes: small.diodes.filter(w => w.max < coil.ma - .01) };
+  return { status: 'none' };
 }
+export const guarded = (ways, coil, high, low, supplies = []) => guardOf(ways, coil, high, low, supplies).status == 'ok';
 export const noDiode = me => [`${cap0(me)} has no diode`, `When ${me} stops, it pushes back for a moment with many volts. This can break the part that switches it. It needs a diode beside it that takes this push.`];
+export const smallDiode = (me, coilMe, max, need) => [`${cap0(me)} is too small for ${coilMe}`, `When ${coilMe} stops, about ${need} mA goes through ${me}. It can take ${max} mA at most, and it can break. Use a stronger diode.`];
+export const diodeNoMax = (me, coilMe, need) => [`Pinbin does not know what ${me} can take`, `When ${coilMe} stops, about ${need} mA goes through ${me}. Its record does not say how many mA it can take. ${ASK}`];
 export const whichCoil = me => [`Does ${me} need a diode?`, `A motor or a relay pushes back with many volts when it stops, and then it needs a diode beside it. The record of ${me} does not say if it does this. ${ASK}`];
 export const swapped = me => [`${cap0(me)} is the wrong way around`, `Plus and minus are swapped at ${me}. This can break it.`];
 export const dark = me => [`${cap0(me)} is the wrong way around`, `Nothing can go through ${me} like this, so it stays dark.`];

@@ -1,7 +1,7 @@
 // The electricity of a project on a board for solder: which voltage each point gets, for every position of a switch and with each button pressed. No project is named here.
 // The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
 import { and, cap0 } from './core.js';
-import { ASK, dark, guarded, howHot, mosLow, mosNoVgs, noDiode, openDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
+import { ASK, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
 import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
@@ -161,7 +161,13 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     if (!w.ma) continue;
     // A coil pushes back on the side where the electricity comes out. Two pins can turn it both ways, and then each way needs its diodes
     const runs = [1, -1].filter(d => (d > 0 || !w.one) && every.some(s => s.across(w) * d > .01)); if (!runs.length) continue;
-    if (w.coil && runs.some(d => !guarded(ways, w, ...(d > 0 ? [w.a, w.b] : [w.b, w.a])))) once('coil' + id, () => stop(...noDiode(me), on)); else if (!w.one && w.coil === undefined) once('coil' + id, () => check(...whichCoil(me), on));
+    const sups = uniq([...gives.map(n => net(brain, n)), ...(inPlus ? [inPlus] : [])]);
+    if (w.coil) {
+      const gs = runs.map(d => guardOf(ways, w, ...(d > 0 ? [w.a, w.b] : [w.b, w.a]), sups));
+      if (gs.some(g => g.status == 'none')) once('coil' + id, () => stop(...noDiode(me), on));
+      else if (gs.some(g => g.status == 'small')) { const d = gs.find(g => g.status == 'small').diodes[0]; once('coils' + id + d.o.id, () => stop(...smallDiode(d.o.me, me, d.max, Math.round(w.ma)), uniq([...on, d.o.id]))); }
+      else if (gs.some(g => g.status == 'missing')) { const d = gs.find(g => g.status == 'missing').diodes[0]; once('coilm' + id + d.o.id, () => check(...diodeNoMax(d.o.me, me, Math.round(w.ma)), uniq([...on, d.o.id]))); }
+    } else if (w.coil === undefined) once('coil' + id, () => check(...whichCoil(me), on));
   }
   // ---- Transistors: collector-emitter current, swapped C/E, BJT base drive, MOSFET gate voltage
   for (const o of parts) {

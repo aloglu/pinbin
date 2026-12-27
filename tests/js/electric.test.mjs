@@ -71,8 +71,8 @@ test('ways that go around: back to the same pin, through plus, or twice through 
 });
 test('many things behind one button count together, and one thing behind two buttons counts once', () => {
   const l = [1, 2, 3, 4, 5].map(i => 'horn_' + i); stops(el({ push: { x: '5V', y: 'm' }, ...Object.fromEntries(l.map(id => [id, { plus: 'm', minus: 'GND' }])) }), ['Everything together needs too much', 'It is about 500 mA, and the USB cable gives 400 mA safely. It needs its own power, and Pinbin cannot plan that yet.', ['push', ...l]]);
-  stops(other('horn', { ways: [{ from: 'plus', to: 'minus', ma: 300, one: 1 }] }, () => el({ push_1: { x: '5V', y: 'm' }, push_2: { x: '5V', y: 'm' }, horn: { plus: 'm', minus: 'GND' } })));
-  assert.match(other('horn', { ways: [{ from: 'plus', to: 'minus', ma: 210, one: 1 }] }, () => el({ push_1: { x: '5V', y: 'm' }, push_2: { x: '5V', y: 'm' }, horn_1: { plus: 'm', minus: 'GND' }, horn_2: { plus: 'm', minus: 'GND' } }))[0][2], /^It is about 420 mA/);
+  stops(other('horn', { ways: [{ from: 'plus', to: 'minus', ma: 300, one: 1, coil: 0 }] }, () => el({ push_1: { x: '5V', y: 'm' }, push_2: { x: '5V', y: 'm' }, horn: { plus: 'm', minus: 'GND' } })));
+  assert.match(other('horn', { ways: [{ from: 'plus', to: 'minus', ma: 210, one: 1, coil: 0 }] }, () => el({ push_1: { x: '5V', y: 'm' }, push_2: { x: '5V', y: 'm' }, horn_1: { plus: 'm', minus: 'GND' }, horn_2: { plus: 'm', minus: 'GND' } }))[0][2], /^It is about 420 mA/);
 });
 test('a part that does not fit the volts of the board', () => {
   const screen = { pane: { GND: 'GND', VCC: '5V', SDA: 'SDA' } }, own = volts => other('push', { volts }, () => el({ push: { x: '5V', y: 'EYE' }, r10000: { 1: 'EYE', 2: 'GND' } })), at = t => ['The button does not fit 5 V', `It gets 5 V from the tiny board, and it is made for ${t} V.`, ['push']];
@@ -108,7 +108,7 @@ test('how much heat a resistor can take comes from its record', () => {
   try { stops(go(), ['The 62 Ω resistor gets too hot', 'It must take 0.4 W, and it can take 0.25 W. It needs more Ω.', ['warm']]); P.warm.fit.watt = 1; takeFits(); assert.deepEqual(go(), []); delete P.warm.fit.watt; takeFits(); assert.deepEqual(name(go()), ['Pinbin does not know how hot the 62 Ω resistor can get']); } finally { delete P.warm; takeFits(); } // 5² / 62 = 0.403 W
 });
 // ---- Swapped parts, motors, diodes and heat. The invented parts: a drum is a motor, an arrow is a diode, and a box is a sensor with 10 mA
-const more = { drum: { me: 'the drum', legs: [['a', 0, 0], ['b', 1, 0]], ways: [{ from: 'a', to: 'b', ma: 9, coil: 1 }] }, arrow: { me: 'the arrow', legs: [['in', 0, 0], ['out', 1, 0]], ways: [{ from: 'in', to: 'out', one: 1, v: .7, diode: 1 }] }, box: { me: 'the box', legs: [['VCC', 0, 0], ['GND', 2, 0]], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 10 }] } };
+const more = { drum: { me: 'the drum', legs: [['a', 0, 0], ['b', 1, 0]], ways: [{ from: 'a', to: 'b', ma: 9, coil: 1 }] }, arrow: { me: 'the arrow', legs: [['in', 0, 0], ['out', 1, 0]], ways: [{ from: 'in', to: 'out', one: 1, v: .7, diode: 1, max: 1000 }] }, box: { me: 'the box', legs: [['VCC', 0, 0], ['GND', 2, 0]], volts: [4.5, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 10 }] } };
 const plus = (f, change = {}) => { for (const [id, v] of Object.entries(more)) { FIT[id] = { ...v, ...change[id] }; P[id] = { id, name: id, fit: v }; } try { return f(); } finally { for (const id of Object.keys(more)) { delete FIT[id]; delete P[id]; } } }, name = l => l.filter(c => c[0] != 'none').map(c => c[1]);
 test('plus and minus swapped at a part', () => {
   const bad = ['The box is the wrong way around', 'Plus and minus are swapped at the box. This can break it.', ['box']], way = (change, legs, p) => plus(() => el({ box: legs }, p), change);
@@ -425,4 +425,45 @@ test('transistors: collector max, swapped C/E, BJT base current and gain, MOSFET
       assert.ok(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'A', D: 'd', S: 'GND' } }, out('A')).some(c => c[0] == 'check' && /what voltage turns the MOSFET on/.test(c[1])));
     });
   } finally { for (const k of ['mos', 'di']) { delete FIT[k]; delete P[k]; } }
+});
+test('diode beside a coil: summed Ω, diode max, polarized whichCoil, and 4-diode H-bridge (1i)', () => {
+  FIT.di = { me: 'the diode', legs: [['in', 0, 0], ['out', 1, 0]], ways: [{ from: 'in', to: 'out', one: 1, v: .7, diode: 1, max: 1000 }] }; P.di = { id: 'di', name: 'di', fit: FIT.di };
+  FIT.coil = { me: 'the motor', legs: [['a', 0, 0], ['b', 1, 0]], ways: [{ from: 'a', to: 'b', ma: 100, coil: 1 }] }; P.coil = { id: 'coil', name: 'coil', fit: FIT.coil };
+  FIT.r30 = { me: 'the 30 Ω resistor', legs: [['1', 0, 0], ['2', 1, 0]], ways: [{ from: '1', to: '2', ohm: 30, watt: 1 }] }; P.r30 = { id: 'r30', name: 'r30', fit: FIT.r30 };
+  FIT.sens5 = { me: 'the 5 V sensor', legs: [['VCC', 0, 0], ['GND', 1, 0]], volts: [4.5, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 15 }] }; P.sens5 = { id: 'sens5', name: 'sens5', fit: FIT.sens5 };
+  FIT.relay = { me: 'the relay module', job: 'Relay', legs: [['VCC', 0, 0], ['GND', 1, 0]], volts: [4.5, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 70 }] }; P.relay = { id: 'relay', name: 'Relay module', type: 'Relay', fit: FIT.relay };
+  try {
+    // Summed Ω along diode loop (B10a): 30 Ω -> ok (3 V <= 5 V); two 30 Ω in series (60 Ω -> 6 V > 5 V) -> Stop
+    other('main', { pinMax: 20 }, () => {
+      const base = { coil: { a: '5V', b: 'c' }, valve: { C: 'c', B: 'b', E: 'GND' }, r300: { 1: 'A', 2: 'b' } };
+      assert.deepEqual(el({ ...base, di: { in: 'c', out: 'm' }, r30: { 1: 'm', 2: '5V' } }, out('A')).filter(c => c[0] != 'none'), []);
+      assert.ok(el({ ...base, di: { in: 'c', out: 'm1' }, r30_1: { 1: 'm1', 2: 'm2' }, r30_2: { 1: 'm2', 2: '5V' } }, out('A')).some(c => c[0] == 'stop' && /^The motor has no diode/.test(c[1])));
+      // Diode max: < coil.ma -> Stop; missing max -> Check first
+      other('di', { ways: [{ from: 'in', to: 'out', one: 1, v: .7, diode: 1, max: 50 }] }, () => {
+        assert.ok(el({ ...base, di: { in: 'c', out: '5V' } }, out('A')).some(c => c[0] == 'stop' && /^The diode is too small for the motor/.test(c[1])));
+      });
+      other('di', { ways: [{ from: 'in', to: 'out', one: 1, v: .7, diode: 1 }] }, () => {
+        assert.ok(el({ ...base, di: { in: 'c', out: '5V' } }, out('A')).some(c => c[0] == 'check' && /^Pinbin does not know what the diode can take/.test(c[1])));
+      });
+    });
+    // Polarized load without coil field gets whichCoil, EXCEPT sensor modules with volts; motor/relay/pump modules DO get it
+    other('horn', { ways: [{ from: 'plus', to: 'minus', ma: 100, one: 1 }] }, () => {
+      assert.ok(el({ horn: { plus: '5V', minus: 'GND' } }).some(c => c[0] == 'check' && /^Does the horn need a diode\?/.test(c[1])));
+    });
+    assert.deepEqual(el({ sens5: { VCC: '5V', GND: 'GND' } }).filter(c => c[0] != 'none'), [], 'sensor module with volts gets no coil question');
+    assert.ok(el({ relay: { VCC: '5V', GND: 'GND' } }).some(c => c[0] == 'check' && /^Does the relay module need a diode\?/.test(c[1])));
+    // 4-diode H-bridge clamp around a coil between two pins (gap 2b): all 4 -> quiet; any 1 missing or reversed -> Stop
+    other('coil', { ways: [{ from: 'a', to: 'b', ma: 10, coil: 1 }] }, () => {
+      const h4 = { coil: { a: 'A', b: 'B' }, di_1: { in: 'A', out: '5V' }, di_2: { in: 'GND', out: 'A' }, di_3: { in: 'B', out: '5V' }, di_4: { in: 'GND', out: 'B' } };
+      assert.deepEqual(el(h4, out('A', 'B')).filter(c => c[0] != 'none'), [], 'all 4 clamp diodes pass');
+      for (const drop of ['di_1', 'di_2', 'di_3', 'di_4']) {
+        const less = { ...h4 }; delete less[drop];
+        assert.ok(el(less, out('A', 'B')).some(c => c[0] == 'stop' && /^The motor has no diode/.test(c[1])), `missing ${drop} must Stop`);
+      }
+      for (const flip of ['di_1', 'di_2', 'di_3', 'di_4']) {
+        const bad = { ...h4, [flip]: { in: h4[flip].out, out: h4[flip].in } };
+        assert.ok(el(bad, out('A', 'B')).some(c => c[0] == 'stop'), `reversed ${flip} must Stop`);
+      }
+    });
+  } finally { for (const k of ['di', 'coil', 'r30', 'sens5', 'relay']) { delete FIT[k]; delete P[k]; } }
 });

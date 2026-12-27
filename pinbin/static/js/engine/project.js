@@ -5,7 +5,7 @@ import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, Y
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
-import { ASK, dark, guarded, howHot, mosLow, mosNoVgs, noDiode, openDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
+import { ASK, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
 import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
@@ -352,7 +352,15 @@ export function electric(pr) {
     }
     for (const o of parts) { const name = Object.entries(o.legs).find(([l, n]) => l.startsWith('GND') && pow(n)); if (name) once('back' + o.id, () => stop(...swapped(o.me), [o.id])); }
     for (const e of runEdges) if (e.one && (e.ma || e.v) && !e.gate && !e.diode && !facts.some(f => f.q.some(x => x.o == e.o))) { const back = { ...e, a: e.b, b: e.a }; if (follow(runEdges.map(x => x == e ? back : x)).some(w => w[1].includes(back))) once('back' + e.o.id, () => stop(...(e.max ? dark : swapped)(e.o.me), [e.o.id])); }
-    for (const f of facts) for (const e of f.q) if (e.coil && !guarded(runEdges, e, e.a, e.b)) once('coil' + e.o.id, () => stop(...noDiode(e.o.me), [e.o.id])); else if (e.ma && !e.one && e.coil === undefined) once('coil' + e.o.id, () => L.push(['check', ...whichCoil(e.o.me), [e.o.id]]));
+    const askCoil = (o, e) => { if (!e.ma || e.v || e.coil !== undefined) return false; const mod = !!o.f.volts && (o.f.ways || []).every(w => /^GND/i.test(w.to) || /^GND/i.test(w.from)); return !mod || /\b(motor|relay|pump)\b/i.test(`${o.p?.type || ''} ${o.p?.name || ''} ${o.f.job || ''} ${o.me || ''}`); };
+    for (const f of facts) for (const e of f.q) {
+      if (e.coil) {
+        const g = guardOf(runEdges, e, e.a, e.b, powNets);
+        if (g.status == 'none') once('coil' + e.o.id, () => stop(...noDiode(e.o.me), [e.o.id]));
+        else if (g.status == 'small') { const d = g.diodes[0]; once('coils' + e.o.id + d.o.id, () => stop(...smallDiode(d.o.me, e.o.me, d.max, Math.round(e.ma)), [e.o.id, d.o.id])); }
+        else if (g.status == 'missing' && fullRun) { const d = g.diodes[0]; once('coilm' + e.o.id + d.o.id, () => L.push(['check', ...diodeNoMax(d.o.me, e.o.me, Math.round(e.ma)), [e.o.id, d.o.id]])); }
+      } else if (fullRun && askCoil(e.o, e)) once('coil' + e.o.id, () => L.push(['check', ...whichCoil(e.o.me), [e.o.id]]));
+    }
     {
       const hot = {}; for (const p of partsNet) for (const w of p.gOhms) if (w.ohm > 0) { const mw = Math.max(0, ...p.calm.map(s => s.of(w.a) === undefined || s.of(w.b) === undefined ? 0 : (s.of(w.a) - s.of(w.b)) ** 2 / w.ohm)); if (mw > (hot[w.o.id]?.w ?? 0)) hot[w.o.id] = { w: mw, e: w }; }
       const l = Object.values(hot); for (const { w, e } of l) if (e.watt && w > e.watt + 1e-9) stop(...tooHot(e.o.me, w, e.watt), [e.o.id]);

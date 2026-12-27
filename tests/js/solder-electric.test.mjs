@@ -258,7 +258,7 @@ test('each pin that gives power counts what it gives', () => {
 });
 // ---- Lights, motors and diodes. The invented parts: a lamp takes 2 V and survives 20 mA, a drum is a motor with 100 mA, a bell needs only 10 mA, an arrow is a diode that takes 0.7 V, and a valve is a transistor
 const MORE = {}, two = (id, me, a, b, way) => { MORE[id] = { me, legs: [[a, 0, 0], [b, 1, 0]], ways: [{ from: a, to: b, ...way }] }; };
-two('lamp', 'the lamp', 'plus', 'minus', { one: 1, v: 2, max: 20 }); two('drum', 'the drum', 'a', 'b', { ma: 100, coil: 1 }); two('bell', 'the bell', 'a', 'b', { ma: 10, coil: 0 }); two('arrow', 'the arrow', 'in', 'out', { one: 1, v: .7, diode: 1 }); two('horn', 'the horn', 'plus', 'minus', { one: 1, ma: 5 });
+two('lamp', 'the lamp', 'plus', 'minus', { one: 1, v: 2, max: 20 }); two('drum', 'the drum', 'a', 'b', { ma: 100, coil: 1 }); two('bell', 'the bell', 'a', 'b', { ma: 10, coil: 0 }); two('arrow', 'the arrow', 'in', 'out', { one: 1, v: .7, diode: 1, max: 1000 }); two('horn', 'the horn', 'plus', 'minus', { one: 1, ma: 5, coil: 0 });
 MORE.rgb = { me: 'the light', legs: [['A', 0, 0], ['R', 1, 0], ['G', 2, 0]], ways: ['R', 'G'].map(n => ({ from: 'A', to: n, one: 1, v: 2, max: 20 })) };
 MORE.valve = { me: 'the valve', legs: [['C', 0, 0], ['B', 1, 0], ['E', 2, 0]], ways: [{ from: 'B', to: 'E', one: 1, gate: 1, v: .7 }, { from: 'C', to: 'E', one: 1, press: 1, max: 500 }] };
 const on2 = (part, a, b) => ({ part, legs: { [MORE[part].legs[0][0]]: a, [MORE[part].legs[1][0]]: b } }), has = (id, change, f) => { const was = MORE[id]; PADS[id] = { ...was, ways: was.ways.map(w => ({ ...w, ...change })) }; try { return f(); } finally { PADS[id] = was; } };
@@ -311,7 +311,17 @@ test('a motor needs a diode beside it', () => {
   const back = via(on2('arrow', '3V3', 'c')); assert.deepEqual(says(back), ['The drum has no diode', 'The arrow is the wrong way around']); assert.match(line(back[1]), /It leads plus straight to minus\. Wires can get very hot\./);
   const turned = d => small({ pins: { P1: 'A' }, m: on2('drum', 'c', '3V3'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(180, 'A', 'b'), d: on2('arrow', ...d) }); quiet(turned(['c', '3V3'])); assert.ok(says(turned(['GND', 'c'])).includes('The drum has no diode')); // The legs of a motor can change places
   has('bell', { coil: 1 }, () => { for (const d of [{}, { d: on2('arrow', 'B', 'A') }]) assert.ok(says(small({ pins: { P1: 'A', P2: 'B' }, m: on2('bell', 'A', 'B'), ...d })).includes('The bell has no diode'), 'two pins turn it both ways'); });
-  only(has('drum', { coil: undefined }, () => via()), 'check', /^Does the drum need a diode\?\. A motor or a relay pushes back with many volts when it stops, and then it needs a diode beside it\. The record of the drum does not say if it does this\./); quiet(has('drum', { coil: 0 }, () => via())); quiet(has('drum', { coil: undefined, one: 1 }, () => via()));
+  only(has('drum', { coil: undefined }, () => via()), 'check', /^Does the drum need a diode\?\. A motor or a relay pushes back with many volts when it stops, and then it needs a diode beside it\. The record of the drum does not say if it does this\./); quiet(has('drum', { coil: 0 }, () => via())); only(has('drum', { coil: undefined, one: 1 }, () => via()), 'check', /^Does the drum need a diode\?/);
+  // Summed Ω on diode loop, diode max, and 4-diode H-bridge clamp (1i, gap 2b)
+  no(via(on2('arrow', 'c', 'm1'), res(47, 'm1', 'm2'), res(47, 'm2', '3V3'))); // 94 Ω * 0.1 A = 9.4 V > 5 V
+  only(has('arrow', { max: 50 }, () => via(on2('arrow', 'c', '3V3'))), 'stop', /^The arrow is too small for the drum\. When the drum stops, about 100 mA goes through the arrow\. It can take 50 mA at most/);
+  only(has('arrow', { max: undefined }, () => via(on2('arrow', 'c', '3V3'))), 'check', /^Pinbin does not know what the arrow can take\. When the drum stops, about 100 mA goes through the arrow\./);
+  has('bell', { coil: 1 }, () => {
+    const h4 = { pins: { P1: 'A', P2: 'B' }, m: on2('bell', 'A', 'B'), d1: on2('arrow', 'A', '3V3'), d2: on2('arrow', 'GND', 'A'), d3: on2('arrow', 'B', '3V3'), d4: on2('arrow', 'GND', 'B') };
+    quiet(small(h4));
+    for (const drop of ['d1', 'd2', 'd3', 'd4']) { const less = { ...h4 }; delete less[drop]; assert.ok(says(small(less)).includes('The bell has no diode'), `missing ${drop}`); }
+    for (const flip of ['d1', 'd2', 'd3', 'd4']) { const bad = { ...h4, [flip]: on2('arrow', h4[flip].legs.out, h4[flip].legs.in) }; assert.ok(of(small(bad), 'stop').length > 0, `reversed ${flip}`); }
+  });
 });
 test('a transistor needs a resistor before its middle leg', () => {
   const via = r => small({ pins: { P1: 'A' }, m: on2('bell', '3V3', 'c'), t: { part: 'valve', legs: { C: 'c', B: r ? 'b' : 'A', E: 'GND' } }, ...r ? { r } : {} }); only(via(), 'stop', /^The valve has no resistor\. Far too much can go from the pin into the valve\. Both can break\./); quiet(via(res(1000, 'A', 'b')));
