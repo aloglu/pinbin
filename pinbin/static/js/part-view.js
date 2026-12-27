@@ -130,11 +130,15 @@ export function named(i, name, on, from, to, box, anchor) {
   return `<g class="pin ${on ? 'on' : ''}"><path d="M${n2(from[0])} ${n2(from[1])}L${n2(to[0])} ${n2(to[1])}"/><circle cx="${n2(from[0])}" cy="${n2(from[1])}" r="4.5"/><rect class="bx" x="${n2(box[0])}" y="${n2(box[1])}" width="${n2(box[2])}" height="${n2(box[3])}"/><text x="${n2(anchor ?? box[0] + box[2] / 2)}" y="${n2(box[1] + box[3] / 2 + 5)}" text-anchor="middle">${esc(name)}</text></g>`;
 }
 
-function rowBelow(q, names, chosen, end = 0) { // One name under each pin, or under the whole model
-  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(62, (W - 6 - room()) / n), y = Math.min(H - 36, Math.max(end + 14, ...q.map(p => p[1] + 30)));
-  const wide = names.map(t => Math.max(Math.min(54, g - 6), chipW(t)) + 6), order = q.map((p, i) => i).sort((a, b) => q[a][0] - q[b][0]), all = wide.reduce((a, b) => a + b, 0);
-  let x = clamp(q.reduce((a, p) => a + p[0], 0) / n - all / 2, 4, Math.max(4, W - room() - all));
-  return order.map(i => { const w = wide[i] - 6, s = named(i, names[i], i == chosen, q[i], [x + w / 2, y], [x, y, w, 30]); x += wide[i]; return s; }).join('');
+function rowBelow(q, names, chosen, end = 0, top) { // One name under (or above) each pin, or under the whole model
+  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = Math.min(62, (W - 6 - room()) / n), above = top !== undefined, pins = PINS[ST.shown.look] || [];
+  const ro = roles() && pins.some(p => p.role) ? pins.map(p => p.role || '') : null;
+  const wide = names.map((t, i) => Math.max(Math.min(54, g - 6), chipW(t), ro?.[i] ? chipW(ro[i]) : 0) + 10);
+  const showRo = ro && wide.reduce((a, b) => a + b, 0) <= W - room() - 8;
+  const slot = showRo ? wide : names.map(t => Math.max(Math.min(54, g - 6), chipW(t)) + 6), order = q.map((p, i) => i).sort((a, b) => q[a][0] - q[b][0]);
+  const y = above ? Math.max(showRo ? 24 : 4, Math.min(top - 44, ...q.map(p => p[1] - 60))) : Math.min(H - (showRo ? 52 : 36), Math.max(end + 14, ...q.map(p => p[1] + 30)));
+  const cx = spread(order.map(i => q[i][0]), order.map(i => slot[i]), LEFT0, Math.max(LEFT0 + 1, W - room() - 4));
+  return order.map((i, j) => { const w = Math.max(Math.min(54, g - 6), chipW(names[i])), x = cx[j] - w / 2; return named(i, names[i], i == chosen, q[i], [cx[j], above ? y + 30 : y], [x, y, w, 30]) + (showRo && ro[i] ? `<text class="ro" x="${n2(cx[j])}" y="${n2(above ? y - 8 : y + 44)}" text-anchor="middle">${esc(ro[i])}</text>` : ''); }).join('');
 }
 
 export const around = px => { const { min: a, max: b } = M3.cur.box, l = [a.x, b.x].flatMap(x => [a.y, b.y].flatMap(y => [a.z, b.z].map(z => px(M3.V(x, y, z))))), xs = l.map(p => p[0]), ys = l.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }; // The place of the whole model on the screen
@@ -150,6 +154,11 @@ function outer(pts) {
 let LAST = {}; // The side where each name stood, so that a name does not jump to and fro while the model turns
 function besideEach(q, names, chosen, px) { // Each name stands outside the model, on the side that is nearer to its pin
   const look = ST.shown.look, at = M3.pins(), wide = names.map(t => Math.max(34, chipW(t))), group = together(at.map(p => p.toArray()));
+  if (q.length > 1 && new Set(group).size == 1) { // One row of close pins turned across the screen: put names below or above so lines never cross other pins
+    const xs = q.map(p => p[0]), ys = q.map(p => p[1]), dx = Math.max(...xs) - Math.min(...xs), dy = Math.max(...ys) - Math.min(...ys);
+    const flat = LAST.look == look && M3.cur.moved && LAST.below ? dy <= dx * 1.3 : dx > dy * 1.3 && dx > 6;
+    if (flat) { const [, top, , end] = around(px), midY = ys.reduce((a, y) => a + y, 0) / ys.length; LAST = { look, below: true }; return midY - top < end - midY && top > 50 ? rowBelow(q, names, chosen, 0, top) : rowBelow(q, names, chosen, end); }
+  }
   const was = LAST.look == look && M3.cur.moved ? LAST.left : PINS[look].map(p => ({ l: true, r: false })[p.side]), l = placeBeside(q, wide, group, hull(outer(M3.cur.pts).map(px)), [LEFT0, 4, view.clientWidth - 4 - room(), view.clientHeight - 4], was); LAST = { look, left: l.map(p => p.left) };
   return l.map((p, i) => [i == chosen, named(i, names[i], i == chosen, q[i], p.end, [...p.at, wide[i], 30]) + roleBy(PINS[look][i], p.left, [...p.at, wide[i], 30])]).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
 }
@@ -186,7 +195,8 @@ function labels(px) {
     else if (ST.shown == FINDER) s = underEach(q, names, chosen, around(px)[3]);
     else if (pins.some(p => p.side == 't')) s = twoRows(q, pins, chosen, px);
     else if (pins.length > 8) s = alongEdges(q, pins, chosen, px);
-    else s = pins[0].side == 'b' ? rowBelow(q, names, chosen, legsUnder(ST.shown.look) ? around(px)[3] : 0) : besideEach(q, names, chosen, px);
+    else if (pins[0].side == 'b') { const xs = q.map(p => p[0]), ys = q.map(p => p[1]), dx = Math.max(...xs) - Math.min(...xs), dy = Math.max(...ys) - Math.min(...ys); s = dy > dx * 1.3 && dy > 6 ? besideEach(q, names, chosen, px) : rowBelow(q, names, chosen, legsUnder(ST.shown.look) ? around(px)[3] : 0); }
+    else s = besideEach(q, names, chosen, px);
   }
   if (ST.shown == FINDER && q.length) { const [, top, , end] = around(px), x = q.map(p => p[0]); q.forEach((p, i) => { const g = 1 / 0, a = Math.min(...x.map(v => v < p[0] ? (p[0] - v) / 2 : g), 30), b = Math.min(...x.map(v => v > p[0] ? (v - p[0]) / 2 : g), 30); HOT.push({ i, x: p[0] - a, y: top, w: a + b, h: end - top }); }); } // Each stripe can be pressed
   $('#over').innerHTML = s;
