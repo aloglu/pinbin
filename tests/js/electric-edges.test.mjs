@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P } from '../../pinbin/static/js/engine/core.js';
 import { FIT, takeFits } from '../../pinbin/static/js/engine/fit.js';
+import { guardOf } from '../../pinbin/static/js/engine/limits.js';
 import { castOf, electric } from '../../pinbin/static/js/engine/project.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { parts } from './every-piece.mjs';
@@ -213,4 +214,13 @@ test('only a plain button or knob is said to be safe the wrong way around', () =
   assert.equal(calm({ ways: [press] }), true); assert.equal(calm({ ways: [{ from: 'x', to: 'y', ohm: 1000, at: 'one end' }] }), true);
   for (const more of [{ ma: 5 }, { v: 2, max: 20 }, { one: 1 }, { cap: 16 }]) assert.equal(calm({ ways: [press, { from: 'x', to: 'y', ...more }] }), false, JSON.stringify(more));
   assert.equal(calm({ ways: [press], hand: undefined }), false); assert.equal(calm({ ways: [press], volts: [3, 5.5] }), false); assert.equal(calm({ ways: [press] }, '5V', 'INPUT_PULLDOWN'), false, 'a wire brings it power');
+});
+
+test('a diode for a motor by way of the supplies: only with both sides free, and with few Ω in all', () => { // 5 V / 100 mA = 50 Ω may be on the whole way
+  const M = { me: 'motor' }, coil = { o: M, ma: 100 }, d = (a, b, max = 200) => ({ o: { me: a + b }, a, b, max, diode: 1 }), r = (ohm, a, b) => ({ o: { me: 'r' }, a, b, ohm }), g = (ways, high = 'A', low = 'B') => guardOf(ways, coil, high, low, ['5V', '3V3']).status;
+  assert.equal(g([d('B', '5V'), d('GND', 'A')]), 'ok'); assert.equal(g([d('B', '3V3'), d('GND', 'A')]), 'ok'); assert.equal(g([d('B', '5V')]), 'none'); assert.equal(g([d('GND', 'A')]), 'none');
+  assert.equal(g([d('B', '3V3'), d('GND', '5V')], '5V'), 'none', 'its plus side is a supply, so the diode must go to that one'); assert.equal(g([d('B', '5V')], '5V'), 'ok');
+  const way = (n, m) => g([r(n, 'B', 'x'), d('x', '5V'), r(m, 'GND', 'y'), d('y', 'A')]); assert.equal(way(25, 25), 'ok'); assert.equal(way(26, 25), 'none'); assert.equal(way(0, 50), 'ok'); assert.equal(way(0, 51), 'none');
+  for (const [max, want] of [[100, 'ok'], [99, 'small']]) assert.equal(g([d('B', 'A', max)]), want);
+  assert.equal(g([{ ...d('B', 'A'), max: undefined }]), 'missing'); assert.equal(g([r(40, 'B', 'x'), r(5, 'B', 'x'), d('x', 'A')]), 'ok'); assert.equal(g([{ ...r(5, 'B', 'x'), o: M }, d('x', 'A')]), 'none', 'a way through the motor itself does not count');
 });
