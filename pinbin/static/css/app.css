@@ -1610,7 +1610,7 @@ a.t {
 #toast {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 9;
   translate: -50% 0;
   display: flex;
@@ -3122,8 +3122,8 @@ a.t {
   }
 }
 @media (max-width: 899px) {
-  #toast { /* Above Done */
-    bottom: 84px;
+  #pg:has(#app.item:not(.q):not(.shut) .do) ~ #toast { /* Above Done */
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 }
 /* What stays at the top must not cover a row that the page scrolls to */

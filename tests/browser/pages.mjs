@@ -41,6 +41,7 @@ export const use = size => async t => {
     await p.evaluate(`for (let i = 0; i < 2; i++) document.querySelector('[data-add="1"][data-of=owned]').click(); return 1`); // In one moment, so a slow computer does not make two changes of it. Other tests really press this button
     assert.equal(await p.evaluate(`return document.querySelector('#f-owned').value`), '7'); // At once, before it is saved
     await p.toast(/Red LED, 5 mm: 7 owned/); await saved('ledr', 'owned', 7);
+    assert.ok(Math.abs(await p.evaluate(`return innerHeight - document.querySelector('#toast').getBoundingClientRect().bottom`) - 16) <= 2, 'toast sits near the bottom without a Done bar');
     await p.tap('#toast button', 'Undo'); await p.toast(/Undone/); await saved('ledr', 'owned', 5);
     await p.is(`document.querySelector('#f-owned').value == '5'`);
   });
@@ -415,6 +416,7 @@ export const projectSteps = size => async t => {
     const net = offline => p.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await step(4); await net(true);
     await p.tap('[data-done]', 'Done'); await step(5); await p.toast(/Your marks stay on this device/);
+    if (phone) assert.ok(await p.evaluate(`return document.querySelector('#toast').getBoundingClientRect().bottom <= document.querySelector('.do').getBoundingClientRect().top`), 'toast sits above the Done bar on a phone');
     assert.equal((await build()).done.length, 3);
     await net(false); await p.evaluate(`document.dispatchEvent(new Event('visibilitychange')); return 1`);
     await until(x => x.done.length == 4, 'saved later');
