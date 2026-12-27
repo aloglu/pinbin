@@ -459,3 +459,17 @@ test('more at the edges: a light on a pin close to its limit, one weak diode of 
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too
   const end = ' Do not solder. Your agent must correct the plan first.'; for (const s of SAID) assert.equal(s.startsWith('stop'), s.endsWith(end), s); assert.deepEqual([...SAID].map(s => s.replace(end, '')).sort(), JSON.parse(readFileSync(new URL('solder-checks.json', import.meta.url))));
 });
+
+// After the list of words, because its numbers are only edges
+test('exactly at a limit, and one step over it: all pins, a group, a transistor and the charger', () => {
+  const two = (n, to) => ({ pins: { P1: 'A1', P2: 'A2' }, ...Object.fromEntries([1, 2].flatMap(i => [['r' + i, res(n, to == 'GND' ? 'A' + i : '3V3', to == 'GND' ? 'GND' : 'A' + i)]])) }), T = l => says(l); // 3.3 V / 180 Ω = 18.33 mA for each pin, and 36.67 mA for both
+  for (const to of ['GND', '3V3']) { const w = to == 'GND' ? 'give' : 'take', k = to == 'GND' ? 'out' : 'in', all = n => T(pinIs({ all: n }, () => small(two(180, to)))), group = (n, pins = ['P1', 'P2']) => T(pinIs({ all: 100, groups: [{ pins, [k]: n }] }, () => small(two(180, to)))), no = l => l.filter(t => /pins/.test(t));
+    assert.deepEqual(no(all(36.67)), []); assert.deepEqual(no(all(36.6)), [`The pins together ${w} too much`]); assert.deepEqual(no(group(36.67)), []); assert.deepEqual(no(group(36.6)), [`One group of pins ${w}s too much`]);
+    assert.deepEqual(no(group(18.34, ['P1', 'P9'])), [], 'only its own pin counts'); assert.deepEqual(no(group(18.3, ['P1', 'P9'])), [`One group of pins ${w}s too much`]); assert.deepEqual(no(group(5, ['P8', 'P9'])), [], 'nothing uses this group'); }
+  // The drum takes 100 mA. (3.3 − .7) / 180 Ω = 14.4 mA into the base, and with 1 kΩ 2.6 mA
+  const drive = (ohm, way, base = {}) => T(using('valve', { ways: [{ ...MORE.valve.ways[0], gain: undefined, ...base }, { ...MORE.valve.ways[1], ...way }] }, () => small({ pins: { P1: 'A' }, m: on2('drum', '3V3', 'c'), d: on2('arrow', 'c', '3V3'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(ohm, 'A', 'b') })));
+  assert.deepEqual(drive(180, { max: 100 }), []); assert.deepEqual(drive(180, { max: 99 }), ['Too much goes through the valve']);
+  assert.deepEqual(drive(1000, { max: 500 }, { gain: 38 }), ['The valve does not turn all the way on'], '2.6 mA × 38 = 98.8 mA'); assert.deepEqual(drive(1000, { max: 500 }, { gain: 39 }), ['The valve can get hot'], '101.4 mA are enough, but the base gets less than a tenth'); assert.deepEqual(drive(180, { max: 500 }, { gain: 7 }), [], '14.4 mA × 7 = 101 mA');
+  // Only one of the two numbers of the charger: Pinbin asks, and does not stop
+  using('board-a', { chargeMa: undefined }, () => using('battery-a', { chargeMax: 50, recharge: true }, () => assert.deepEqual(of(meter(), 'stop'), []))); using('board-a', { chargeMa: 900 }, () => using('battery-a', { chargeMax: undefined, recharge: true }, () => assert.deepEqual(of(meter(), 'stop'), [])));
+});

@@ -193,3 +193,24 @@ test('Pinbin asks about a motor that its record does not mark, by each of its na
   assert.deepEqual(ask({}), [], 'a finished module with its own volts'); for (const more of [{ type: 'Relay' }, { name: 'Pump, small' }]) assert.deepEqual(ask(more), YES, JSON.stringify(more)); assert.deepEqual(ask({}, { job: 'Motor' }), YES); assert.deepEqual(ask({}, { me: 'the motor' }), ['Does the motor need a diode?']);
   assert.deepEqual(ask({ name: 'Motorway sign' }), [], 'only the whole word'); assert.deepEqual(ask({}, { volts: undefined }), YES, 'no module'); assert.deepEqual(ask({}, { ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 50 }, { from: 'VCC', to: 'OUT', one: 1, ma: 5 }], legs: [['VCC', 0, 0], ['GND', 1, 0]] }), YES, 'electricity also leaves it at another leg');
 });
+
+test('a diode in the way of the electricity has a limit too', () => made({ gate: { ways: [{ from: 'a', to: 'k', v: .7, max: 20, one: 1, diode: 1 }] }, r: res(300) }, () => {
+  const l = max => other('gate', { ways: [{ from: 'a', to: 'k', v: .7, max, one: 1, diode: 1 }] }, () => loud(el({ r: { 1: '5V', 2: 'x' }, gate: { a: 'x', k: 'GND' } }))); // 4.3 V / 300 Ω = 14.3 mA
+  assert.deepEqual(l(15), []); assert.deepEqual(l(14), [['stop', 'Too much goes through the gate', ['gate', 'r']]]);
+}));
+
+test('a leg that sends goes straight to ground or to plus', () => made({ chip: sensor() }, () => {
+  assert.deepEqual(titlesOf(loud(el({ chip: powered({ S: 'GND' }) }))), ['The chip pushes against ground']); assert.deepEqual(titlesOf(loud(el({ chip: powered({ S: '5V' }) }))), ['The chip pushes against 5 V']);
+}));
+
+test('what the pins give also comes out of the supply of the board', () => {
+  const l = (spare, ma) => other('main', { spare: { '5V': spare } }, () => other('horn', use(ma), () => loud(el(Object.fromEntries([0, 1, 2].map(i => [`horn_${i}`, { plus: 'ABC'[i], minus: 'GND' }])), out('A', 'B', 'C')))));
+  assert.deepEqual(l(24, 8), []); assert.deepEqual(l(23, 8), [['stop', 'The 5 V of the tiny board is not enough', ['horn_0', 'horn_1', 'horn_2']]], 'no part has a wire to 5 V, and the board still gives it');
+});
+
+test('only a plain button or knob is said to be safe the wrong way around', () => {
+  const calm = (own, y = 'GND', code = 'INPUT_PULLUP') => quiet(made({ tool: { hand: true, legs: [['x', 0, 0], ['y', 1, 0]], ...own } }, () => el({ tool: { x: 'IN', y } }, `const byte IN = 2; pinMode(IN, ${code});`))).some(t => /no power wire/.test(t)), press = { from: 'x', to: 'y', press: 1 };
+  assert.equal(calm({ ways: [press] }), true); assert.equal(calm({ ways: [{ from: 'x', to: 'y', ohm: 1000, at: 'one end' }] }), true);
+  for (const more of [{ ma: 5 }, { v: 2, max: 20 }, { one: 1 }, { cap: 16 }]) assert.equal(calm({ ways: [press, { from: 'x', to: 'y', ...more }] }), false, JSON.stringify(more));
+  assert.equal(calm({ ways: [press], hand: undefined }), false); assert.equal(calm({ ways: [press], volts: [3, 5.5] }), false); assert.equal(calm({ ways: [press] }, '5V', 'INPUT_PULLDOWN'), false, 'a wire brings it power');
+});
