@@ -5,7 +5,7 @@ import { FONTS, unknown } from '../static/js/engine/letters.js';
 import { READY } from '../static/js/engine/parts/families.js';
 import { asker, isL, isN, isO, isT } from './asker.js';
 
-export const MOST = { things: 5000, points: 800, marks: 1200, grid: 60, way: 6000, stuff: 40, mm: 400, high: 150 };
+export const MOST = { things: 5000, points: 800, marks: 1200, grid: 60, way: 6000, stuff: 40, mm: 1000, high: 600 };
 const HEX = /^#[0-9a-f]{6}$/i, CLEAR = /^#([0-9a-f]{6}|[0-9a-f]{8})$/i, SIDES = ['top', 'bottom', 'front', 'back', 'left', 'right'], KINDS = ['pow', 'gnd', 'sig', 'oth'], AT = ['l', 'r', 't', 'b'];
 const FAR = 1e4, n = (v, a = -FAR, b = FAR) => isN(v, a, b), nums = (l, count) => Array.isArray(l) && l.length == count && l.every(v => n(v)), over = v => n(v, .01, MOST.mm);
 const points = (l, least = 3) => isL(l, MOST.points, least) && l.every(p => nums(p, 2));

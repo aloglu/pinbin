@@ -50,8 +50,8 @@ test('the names of the pins must be the names of the record, on the part, each a
 test('size is the size of the real thing, because a drawer uses it', () => {
   fine(small([{ is: 'box', size: [2, 2, 2], at: [19, 5] }])); says(small([{ is: 'box', size: [2, 2, 2], at: [19.1, 5] }]), /from x 0 to 21\.1/);
   for (const at of [[-1.1, 5], [5, -1.1], [5, 9.1]]) says(small([{ is: 'box', size: [2, 2, 2], at }]), /Size is the whole part/);
-  says(small([], { size: [30, 10] }), /but the things are only from x 0 to 20/); says(small([], { size: [20, 14] }), /only from x/); says(small([{ is: 'box', size: [1, 1, 151] }]), /151 mm high/); fine(small([{ is: 'box', size: [1, 1, 150] }]));
-  for (const size of [[0, 10], [401, 10], [20], ['20', 10], 20, undefined]) says(small([], { size }), /size must be \[width, depth\]/);
+  says(small([], { size: [30, 10] }), /but the things are only from x 0 to 20/); says(small([], { size: [20, 14] }), /only from x/); says(small([{ is: 'box', size: [1, 1, 601] }]), /601 mm high/); fine(small([{ is: 'box', size: [1, 1, 600] }]));
+  for (const size of [[0, 10], [1001, 10], [20], ['20', 10], 20, undefined]) says(small([], { size }), /size must be \[width, depth\]/);
 });
 
 test('what cannot be drawn is refused, and the message says where', () => {
@@ -172,7 +172,7 @@ test('the limits of the whole model', () => {
   fine({ ...full, items: [...full.items, box([1, 1, 1], [5, 5])] }); says({ ...full, items: [...full.items, box([1, 1, 1], [5, 5]), box([1, 1, 1], [5, 5])] }, /it has 5001 things/);
   fine(only([20, 10], box([22, 12, 1], [-1, -1]))); fine(only([20, 10], box([18, 8, 1], [1, 1]))); // 1 mm on each side is right
   for (const [size, at] of [[[18, 9, 1], [1.2, 0]], [[20, 8.5, 1], [0, 1.2]], [[18.8, 10, 1], [0, 0]], [[20, 8.8, 1], [0, 0]]]) says(only([20, 10], box(size, at)), /but the things are only from/);
-  says(small([box([1, 1, 160], [5, 5, -100])]), /it is 160 mm high, and 150 fit/); fine(small([box([1, 1, 150], [5, 5, -100])]));
+  says(small([box([1, 1, 610], [5, 5, -100])]), /it is 610 mm high, and 600 fit/); fine(small([box([1, 1, 600], [5, 5, -100])]));
   const pin = (name, z) => ({ name, at: [5, 5, z], kind: 'sig', side: 'b' }); fine(small([], { pins: [pin('A', -1), pin('B', 3)] }), [{ name: 'A' }, { name: 'B' }]); says(small([], { pins: [pin('A', 1), 5] }), /pins must be a list/, [{ name: 'A' }, { name: 'B' }]);
   const balls = k => wrong({ ...small([]), items: Array(k).fill({ is: 'cone' }) }); assert.equal(balls(12).length, 12); assert.ok(!/more$/.test(balls(12).at(-1))); assert.equal(balls(13).length, 13); assert.equal(balls(13).at(-1), 'and 1 more');
 });
