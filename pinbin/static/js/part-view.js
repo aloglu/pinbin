@@ -110,8 +110,9 @@ export function figure(p) {
       const ws = down.map(p => Math.max(gap, p.name.length * 8.4 + 20)), cx = spread(down.map(p => x0 + p.x * s), ws, 4, W - 4)[down.indexOf(q)], ty = y0 + h * s + 20;
       line = `M${x} ${y}V${ty - 10}L${cx} ${ty}`; box = [cx - tw / 2, ty, tw, 30]; text = [cx, ty + 20, 'middle']; touch = [cx - gap / 2, y, gap, ty + 34 - y];
     } else {
-      const left = q.side == 'l', far = pins.length > 8 ? roles() ? 76 : 30 : 14, edge = left ? x0 : x0 + w * s;
-      const e = pins.length > 8 ? left ? Math.min(x, edge) - (q.side == 'l' ? Math.max(14, far - (x - edge)) : far) : Math.max(x, edge) + (q.side == 'r' ? Math.max(14, far - (edge - x)) : far) : left ? x0 - 14 : x0 + w * s + 14;
+      const left = q.side == 'l', far = pins.length > 8 ? roles() ? 76 : 30 : 14, edge = left ? x0 : x0 + w * s, inset = left ? q.x : w - q.x;
+      const outEdge = inset > 3.5 ? Math.max(14, far - 2 * s) : Math.max(14, far - inset * s);
+      const e = pins.length > 8 ? left ? edge - outEdge : edge + outEdge : left ? x0 - 14 : x0 + w * s + 14;
       const few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
       if (near) { // Close together: the names spread out, and their lines bend
         const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 2 - tw, e + 22);
@@ -183,7 +184,8 @@ function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name 
     const on = i == chosen;
     if (p.under ? !on || !under : !on && (!all || p.inner || under && !p.through && p.z > .5)) return ''; // A pin on the back has its name only there; a top-only part hides on the back unless chosen
     const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30;
-    const past = !'lr'.includes(p.side) && bw ? Math.max(0, ((px(M3.V(p.side == 'l' ? 0 : bw, yOf(p, i), p.y))[0] - q[i][0]) * dx + (px(M3.V(p.side == 'l' ? 0 : bw, yOf(p, i), p.y))[1] - q[i][1]) * dy) / l) : 0;
+    const inset = p.side == 'l' ? p.x : bw - p.x, edgePt = bw && inset > 3.5 ? px(M3.V(p.side == 'l' ? 0 : bw, yOf(p, i), p.y)) : null;
+    const past = edgePt ? Math.max(0, ((edgePt[0] - q[i][0]) * dx + (edgePt[1] - q[i][1]) * dy) / l) : 0;
     const e = [q[i][0] + dx / l * (past + far), q[i][1] + dy / l * (past + far)], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
     const box = [clamp(dx < 0 ? e[0] - w : e[0], LEFT0, W - w - 4 - room()), e[1] - h / 2, w, h];
     return [on, named(i, p.name, on, q[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];
