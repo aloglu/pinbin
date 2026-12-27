@@ -3,7 +3,7 @@ import { OWN3 } from './own-shape.js';
 import { BREADS, PITCH } from '../drawing.js';
 import { BLACK, P, PLAN } from '../core.js';
 import { DOTS } from '../dots.js';
-import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, socketOf } from '../fit.js';
+import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, sideDir, socketOf } from '../fit.js';
 import { FAM3 } from './families.js';
 import { SOLDER3 } from './solder-board.js';
 
@@ -21,13 +21,22 @@ export function MORE3(K) {
   const plug = (kind = 'B') => { // Its body ends at x = 0, the metal goes on to the right, and the cable starts at the left
     const g = group(), { metal: [w, h, l], body: [a, b, c], front, wire } = PLUGS[kind]; bx(g, -.5, -h / 2, -w / 2, l + .5, h, w, steel(), kind == 'C' ? h / 2 - .05 : .2, .1);
     bx(g, -c, -b / 2, -a / 2, c, b, a, std('#1c1d1f', .5), 2, .9); lathe(g, [[wire + .1, 0], [wire + 1.1, 0], [wire + .6, 6], [wire + .1, 9], [0, 9]], black(), 0, 0, 0, 24).rotation.z = pi / 2; g.children.at(-1).position.set(-c, 0, 0); g.userData = { front, back: -c - 7, wire }; return g; };
-  // ---- Wires. A jumper wire has a black sleeve at each end.
-  const sleeve = (g, x, y, z) => { bx(g, x - 1.24, y + .1, z - 1.24, 2.48, 14, 2.48, black(), .15, .1); mesh(g, pinGeo(7), gold(), x, y - 3, z); };
+  // ---- Wires. A jumper wire has a black sleeve at each end. A socket end has an opening and no metal pin. dir: [dx, dz] if the sleeve lies flat along an edge.
+  const sleeve = (g, x, y, z, hollow, dir) => {
+    const s = group(g, x, y, z);
+    if (dir) { if (dir[0]) s.rotation.z = -dir[0] * pi / 2; else s.rotation.x = dir[1] * pi / 2; }
+    const y0 = dir && hollow ? -5.2 : .1; // A flat socket slides back over the pin of the part
+    bx(s, -1.24, y0, -1.24, 2.48, 14, 2.48, black(), .15, .1);
+    if (hollow) bx(s, -.7, y0 - .06, -.7, 1.4, .2, 1.4, std('#0a0b0c', .9), .05, .02);
+    else mesh(s, pinGeo(7), gold(), 0, -3, 0);
+  };
   const coat = c => pvc(c == BLACK ? '#17181a' : c);
-  const jumper = (w, a, b, way) => { // a, b: the points where the ends meet the surface. way: the line it takes when the first end lies flat, seen from above
-    const g = group(), m = coat(w.c); g.userData.paint = coat; sleeve(g, ...b); const t = [b[0], b[1] + 14, b[2]], d = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  const jumper = (w, a, b, way, hollow, dir) => { // a, b: the points where the ends meet the surface. way: the line it takes when the first end lies flat, seen from above. hollow: 'a' or 'b' if that end is a socket. dir: [dx, dz] if end a lies flat
+    const g = group(), m = coat(w.c); g.userData.paint = coat; sleeve(g, ...b, hollow == 'b'); const t = [b[0], b[1] + 14, b[2]], d = Math.hypot(b[0] - a[0], b[2] - a[2]);
     if (way) { bx(g, a[0] - 7.1, a[1] - 1.24, a[2] - 1.24, 14, 2.48, 2.48, black(), .15, .1); const L = 10 + d * .12, l = way, n = l.length, up = l.map((q, i) => i < 2 ? a[1] + i * .5 : i == n - 1 ? t[1] + 4 : i == n - 2 ? t[1] + L * .75 : a[1] + 2 + (t[1] + L * .8 - a[1] - 2) * (i - 1) / (n - 3)); cable(g, [...l.map((q, i) => [q[0], up[i], q[1]]), [b[0], t[1] - .6, b[2]]], .72, m); return g; }
-    sleeve(g, ...a); const s = [a[0], a[1] + 14, a[2]], L = 8 + d * .16, u = (b[0] - a[0]) * .16, v = (b[2] - a[2]) * .16; cable(g, [[s[0], s[1] - .6, s[2]], [s[0], s[1] + 4, s[2]], [s[0] + u, s[1] + L * .75, s[2] + v], [(s[0] + t[0]) / 2, Math.max(s[1], t[1]) + L, (s[2] + t[2]) / 2], [t[0] - u, t[1] + L * .75, t[2] - v], [t[0], t[1] + 4, t[2]], [t[0], t[1] - .6, t[2]]], .72, m); return g;
+    sleeve(g, ...a, hollow == 'a', dir);
+    if (dir) { const back = hollow == 'a' ? 8.5 : 13.8, s = [a[0] + dir[0] * back, a[1], a[2] + dir[1] * back], s1 = [s[0] + dir[0] * 4, s[1] + .6, s[2] + dir[1] * 4], L = 8 + d * .14, top = Math.max(s1[1], t[1]) + L * .8, u = (b[0] - s1[0]) * .18, v = (b[2] - s1[2]) * .18; cable(g, [s, s1, [s1[0] + dir[0] * 4 + u, s1[1] + (top - s1[1]) * .45, s1[2] + dir[1] * 4 + v], [(s1[0] + t[0]) / 2, top, (s1[2] + t[2]) / 2], [t[0] - u, t[1] + L * .7, t[2] - v], [t[0], t[1] + 4, t[2]], [t[0], t[1] - .6, t[2]]], .72, m); return g; }
+    const s = [a[0], a[1] + 14, a[2]], L = 8 + d * .16, u = (b[0] - a[0]) * .16, v = (b[2] - a[2]) * .16; cable(g, [[s[0], s[1] - .6, s[2]], [s[0], s[1] + 4, s[2]], [s[0] + u, s[1] + L * .75, s[2] + v], [(s[0] + t[0]) / 2, Math.max(s[1], t[1]) + L, (s[2] + t[2]) / 2], [t[0] - u, t[1] + L * .75, t[2] - v], [t[0], t[1] + 4, t[2]], [t[0], t[1] - .6, t[2]]], .72, m); return g;
   };
   const link = (w, a, b) => { const g = group(); g.userData.paint = coat; const y = a[1] + 1.5; tube(g, [[a[0], a[1] - 3, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] - 3, b[2]]], .3, tin(), 1.1); tube(g, [[a[0], a[1] + .25, a[2]], [a[0], y, a[2]], [b[0], y, b[2]], [b[0], a[1] + .25, b[2]]], .62, coat(w.c), 1.1); return g; };
   // ---- Parts as they stand in a breadboard. The first leg is at 0, 0, and the holes are at y 0. A ready-made model knows how it stands. Every other model says it, in its field stand.
@@ -60,7 +69,8 @@ export function MORE3(K) {
     }
     for (const o of Object.values(pr.cast)) if (!o.f.mark) { const at = pr.plan.place[o.id], q = group(), [x, z] = holeMm(at.x, at.y); q.position.set(x, TOP, z); q.rotation.y = -at.turn * pi / 2; q.add(standOf(o, at)); put('obj', o.id, q); }
     { const [ux, uz, up] = pr.usb, y0 = up + (M.f.seat ? TOP : 0), q = group(), p = plug(socketOf(M.f)), { front, back, wire } = p.userData; p.position.set(ux - front, y0, uz); q.add(p); const x = p.position.x + back, z = p.position.z; cable(q, [[x + 4, y0, z], [x - 14, 6, z + 2], [x - 50, 2.6, z + 30], [x - 110, 2.6, z + 44], [x - 220, 2.6, z + 30]], wire, std('#1c1d1f', .55)); put('obj', 'usb', q); }
-    pr.wires().forEach(w => { const a = P3[pr.id](w.a), b = P3[pr.id](w.b); put('wire', w.id, w.k == 'link' ? link(w, a, b) : jumper(w, a, b, pr.path(w))); });
+    const hollowEnd = (w, end) => w.k == 'mf' && w[end][1] == '.' && F[w[end][0]]?.wire == 'mf';
+    pr.wires().forEach(w => { const a = P3[pr.id](w.a), b = P3[pr.id](w.b), dir = w.a[1] == '.' ? sideDir(F[w.a[0]], w.a.slice(2)) : null; put('wire', w.id, w.k == 'link' ? link(w, a, b) : jumper(w, a, b, pr.path(w), hollowEnd(w, 'a') ? 'a' : hollowEnd(w, 'b') ? 'b' : w.k == 'mf' ? 'a' : '', dir)); });
     const [x, y, w, h] = pr.box; return { g, it, fam: pr.id, max: 1.5, view: [-.13, .56], focus: [x + 1, 0, y + 4, x + w - 1, 24, y + h + 2] };
   }
   const slab = f => { const g = group(); bx(g, 0, -1.6, 0, f.size[0], 1.6, f.size[1], std('#3a3f44', .6)); return g; }; // A board without a model

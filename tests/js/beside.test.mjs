@@ -1,8 +1,9 @@
 // Parts that lie beside the breadboard on their own wires, such as a motor with a plug or a sensor that goes into water: the data, the plan, the steps and the checks. Every part here is invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { P } from '../../pinbin/static/js/engine/core.js';
-import { FIT, takeFits } from '../../pinbin/static/js/engine/fit.js';
+import { P, PLAN } from '../../pinbin/static/js/engine/core.js';
+import { MORE3 } from '../../pinbin/static/js/engine/models/boards.js';
+import { FIT, sideDir, takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { castOf, make, needOf } from '../../pinbin/static/js/engine/project.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { checkOne } from '../../pinbin/node/agent.js';
@@ -67,4 +68,21 @@ test('two lights of a different color have different names in the steps', () => 
 
 test('a text of a result that is too long is named, with its length', () => {
   const at = (a, b) => checkOne(change(TURN, d => { d.stages[0].try = [{ t: 'Press it', b: 'Press.', res: [[a, 'ok', b]] }]; })).wrong?.join(); assert.match(at('Works', 'x'.repeat(91)), /try, “Press it”: res must be a list.*This one has 91: “x+”$/); assert.match(at('y'.repeat(31), 'Good.'), /This one has 31: “y+”$/); assert.doesNotMatch(at('', 'Good.'), /This one has/); assert.equal(at('y'.repeat(30), 'x'.repeat(90)), undefined);
+});
+
+test('a pin-to-socket wire in 3D puts a metal pin only on its pin end, and lies flat along an edge', () => {
+  const d = { ...base, id: 'dip3d', with: { dip: { part: 'dip', name: 'Dip sensor', legs: { GND: 'GND', VCC: '5V', S: 'WET' } }, arm: { part: 'turner', name: 'Turner', legs: { M: 'GND', P: '5V', T: 'ARM' } }, push: { part: 'push', name: 'Button', legs: { x: 'BTN', y: 'GND' } } }, code: '#include <Servo.h>\nconst byte WET = A0;\nconst byte ARM = 3;\nconst byte BTN = 4;\nServo s;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); s.attach(ARM); }\nvoid loop() { analogRead(WET); s.write(digitalRead(BTN) ? 0 : 90); }\n' };
+  const pr = plan(d); PLAN.dip3d = pr;
+  assert.deepEqual(sideDir(FIT.dip, 'GND'), [0, 1]); assert.deepEqual(sideDir(FIT.turner, 'M'), [-1, 0]); assert.equal(sideDir(FIT.main, 'GND'), null);
+  const g3 = () => ({ children: [], userData: {}, position: { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); }, copy(p) { Object.assign(this, p); } }, rotation: { x: 0, y: 0, z: 0, set() {} }, add(c) { this.children.push(c); return c; } });
+  const stub = () => ({}), m3 = MORE3({ T: { Shape: class { absarc() {} closePath() {} } }, pi: Math.PI, std: stub, gold: stub, tin: stub, steel: stub, black: stub, epoxy: stub, pvc: stub, mesh: (g, geo, m, x, y, z) => { const o = { geo, x, y, z }; g.add(o); return o; }, group: (p, x = 0, y = 0, z = 0) => { const g = g3(); g.position.set(x, y, z); if (p) p.add(g); return g; }, round: stub, plate: stub, bx: (g, x, y, z, w, h, d) => { const o = { box: [w, h, d], x, y, z }; g.add(o); return o; }, cyl: stub, lathe: g => { const o = g3(); g.add(o); return o; }, tube: stub, cable: stub, print: stub, ink: stub, pinGeo: l => ({ pin: l }), TOP: 8.5, bread: () => ({ g: g3() }), lead: stub, resBody: stub, ledTop: stub, dropAll: stub });
+  const scene = m3.project('dip3d'), walk = o => [o, ...(o.children || []).flatMap(walk)];
+  for (const w of pr.wires().filter(w => w.k != 'link')) {
+    const o = scene.it.find(x => x.userData.id == w.id), pins = walk(o).filter(c => c.geo?.pin).length;
+    assert.equal(pins, w.k == 'mf' ? 1 : 2, `${w.id} (${w.k})`);
+    if (w.a.startsWith('L.')) assert.ok(Math.abs(o.children[1].rotation.x - Math.PI / 2) < .01, 'front edge sleeve lies along +z');
+    if (w.a.startsWith('M.')) assert.ok(Math.abs(o.children[1].rotation.z - Math.PI / 2) < .01, 'left edge sleeve lies along -x');
+  }
+  assert.ok(pr.wires().some(w => w.k == 'mf') && pr.wires().some(w => w.k == 'mm'));
+  delete PLAN.dip3d;
 });

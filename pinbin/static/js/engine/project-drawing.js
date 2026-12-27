@@ -3,7 +3,7 @@ import { BREADS, C, L, PITCH, R, breadboard, ledHead, n2 } from './drawing.js';
 import { BLACK, P } from './core.js';
 import { esc } from '../text.js';
 import { DOTS } from './dots.js';
-import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, socketOf } from './fit.js';
+import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, sideDir, socketOf } from './fit.js';
 import { flatShape } from './own-shape.js';
 import { LIGHTS, breadTop, res5 } from './parts/families.js';
 
@@ -28,9 +28,11 @@ function letters(s, l) {
 const slab = (part, f, text) => { const d = P[part].m3?.[1]; return (d?.items ? flatShape(d, d.stand?.items || [{ is: 'self' }]) : R(0, 0, ...f.size, '#3a3f44', .6, 'class="ol"')) + (f.shows && text ? letters(f.shows, text) : ''); }; // A loose board
 // One path for a wire. End pieces of jumper wires are black.
 function wireF(w, pr, cl, sel) {
-  const [x1, y1] = pr.point(w.a), [x2, y2] = pr.point(w.b), dx = x2 - x1, dy = y2 - y1, lk = w.k == 'link', k = Math.min(16, Math.hypot(dx, dy) * .16), l = pr.path(w);
-  const d = lk ? `M${n2(x1)} ${n2(y1)}L${n2(x2)} ${n2(y2)}` : l ? smooth([[x1, y1], ...l]) : `M${n2(x1)} ${n2(y1)}C${n2(x1 + dx * .3)} ${n2(y1 + dy * .3 - k)} ${n2(x1 + dx * .7)} ${n2(y1 + dy * .7 - k)} ${n2(x2)} ${n2(y2)}`;
-  const cap = (k, x, y) => l && k == w.a ? R(x - 6, y - 1.1, 12, 2.2, '#1d2022', .3) : lk ? C(x, y, .75, '#b7bcc1') : R(x - 1.15, y - 1.15, 2.3, 2.3, '#1d2022', .3) + C(x, y, .45, w.c == BLACK ? '#888' : w.c);
+  const [x1, y1] = pr.point(w.a), [x2, y2] = pr.point(w.b), lk = w.k == 'link', l = pr.path(w), dir = !l && w.a[1] == '.' ? sideDir((pr.cast[pr.loose[w.a[0]]] || pr.main)?.f, w.a.slice(2)) : null;
+  const back = dir ? (w.k == 'mf' ? 8.5 : 13.8) : 0, sx = x1 + (dir ? dir[0] * back : 0), sy = y1 + (dir ? dir[1] * back : 0), dx = x2 - sx, dy = y2 - sy, k = Math.min(16, Math.hypot(dx, dy) * .16);
+  const d = lk ? `M${n2(x1)} ${n2(y1)}L${n2(x2)} ${n2(y2)}` : l ? smooth([[x1, y1], ...l]) : dir ? `M${n2(sx)} ${n2(sy)}C${n2(sx + dir[0] * 10)} ${n2(sy + dir[1] * 10)} ${n2(sx + dx * .7)} ${n2(sy + dy * .7 - k)} ${n2(x2)} ${n2(y2)}` : `M${n2(x1)} ${n2(y1)}C${n2(x1 + dx * .3)} ${n2(y1 + dy * .3 - k)} ${n2(x1 + dx * .7)} ${n2(y1 + dy * .7 - k)} ${n2(x2)} ${n2(y2)}`;
+  const flatCap = (x, y) => { const y0 = w.k == 'mf' ? -5.2 : .1; return dir[0] ? R(x + (dir[0] > 0 ? y0 : -y0 - 14), y - 1.1, 14, 2.2, '#1d2022', .3) : R(x - 1.1, y + (dir[1] > 0 ? y0 : -y0 - 14), 2.2, 14, '#1d2022', .3); };
+  const cap = (k, x, y) => l && k == w.a ? R(x - 6, y - 1.1, 12, 2.2, '#1d2022', .3) : dir && k == w.a ? flatCap(x, y) : lk ? C(x, y, .75, '#b7bcc1') : R(x - 1.15, y - 1.15, 2.3, 2.3, '#1d2022', .3) + C(x, y, .45, w.c == BLACK ? '#888' : w.c);
   return `<g class="wire ${cl(w.id)} ${sel == w.id ? 'sel' : ''}" data-w="${w.id}" aria-label="${esc(w.t)}">${L(d, w.c == BLACK ? '#000' : '#0006', 1.75)}${L(d, w.c, 1.35)}${cap(w.a, x1, y1)}${cap(w.b, x2, y2)}<path d="${d}" class="hit"/></g>`;
 }
 export function flatOf(pr, on, gone, sel, screen) {

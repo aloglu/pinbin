@@ -7,6 +7,7 @@ import { esc } from './text.js';
 import { $, $$, small } from './dom.js';
 import { plugAt, voltSay } from './engine/fit.js';
 import { P3 } from './engine/models/boards.js';
+import { sideDir } from './engine/fit.js';
 import { M3, stopModels } from './engine/models/index.js';
 import { flatSteps, recordOf } from './projects.js';
 import { LEFT0, SIDES, VIEW, clamp, empty, is3, isFlat, room, settleFlat, soon, tools, view } from './part-view.js';
@@ -243,7 +244,8 @@ export function sceneNames(px) { // px: from a 3D point to pixels. Without it, t
   let out = '';
   if (w) {
     const a = at(w.a), b = at(w.b), d = a[0] < b[0] ? -1 : 1, two = wireNames(pr, w), on = Math.abs(a[1] - b[1]) < 34 ? pairOn([a, b], two, i => i ? -d : d) : 0, r = w.k && w.k != 'link' ? 1.9 : 1.25;
-    const rise = px && !isFlat() && riseNow(), dip = w.k == 'link' ? 3 : 6.5, hang = rise ? [w.a, w.b].map(k => [at(k, 0, 0, LIFT - dip), at(k)]) : [], names = tags([nameTag(a[0], a[1], two[0], { dir: d, on, low: rise }), nameTag(b[0], b[1], two[1], { dir: -d, on, low: rise })], px, hang, rise && M3.points(w.id).map(px));
+    const flatEnd = k => k == w.a && k[1] == '.' && (pr.path(w) || sideDir((pr.cast[pr.loose[k[0]]] || pr.main)?.f, k.slice(2)));
+    const rise = px && !isFlat() && riseNow(), dipOf = k => w.k == 'link' ? 3 : flatEnd(k) ? 1.24 : w.k == 'mf' && k[1] == '.' && pr.need?.wire(k) == 'mf' ? 0 : 6.5, hang = rise ? [w.a, w.b].map(k => [at(k, 0, 0, LIFT - dipOf(k)), at(k)]) : [], names = tags([nameTag(a[0], a[1], two[0], { dir: d, on, low: rise }), nameTag(b[0], b[1], two[1], { dir: -d, on, low: rise })], px, hang, rise && M3.points(w.id).map(px));
     out = `<g class="rg">${hang.map(l => line(way(l), 'th')).join('')}</g>` + names + `<g class="rg">${ring(w.a, r)}${ring(w.b, r)}</g>`;
   } else if (s?.pts) {
     const up = !!s.lift, q = s.pts.map(k => at(k)), n = s.pts.map(k => endName(pr, k)), c = s.path, under = px ? M3.under() : ST.side;

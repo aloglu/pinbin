@@ -32,7 +32,7 @@ export function fitOf({ like, ohm, board, screen, beside: by, solder: _solder, .
   if (board && !f.legs) Object.assign(f, loose(board, 'U'));
   if (board && Array.isArray(f.legs)) { Object.assign(f, { same: [], start: [], ...board, mark: 'U', seat: 1, spans: undefined }); if (Array.isArray(f.body) && Array.isArray(f.usb)) f.turns = [usbLeft(f)]; }
   if (screen) Object.assign(f, loose(screen, 'L'), { wire: 'mf', legs: Object.keys(screen.pins).map(n => [n]), path: loop(screen.at[1] + Math.min(...Object.values(screen.pins).map(p => p[1]))) });
-  if (by) Object.assign(f, loose(beside(by), 'L'), { wire: by.wire || 'mf', legs: Object.keys(by.pins).map(n => [n]), auto: !by.at });
+  if (by) Object.assign(f, loose(beside(by), 'L'), { wire: by.wire || 'mf', legs: Object.keys(by.pins).map(n => [n]), auto: !by.at, side: 1 });
   return f;
 }
 // ---- The USB socket of a main board, and the plug of its cable. Sizes in mm. metal: width, height and length of the metal of the plug, from the table of the USB standards (en.wikipedia.org/wiki/USB_hardware).
@@ -43,6 +43,12 @@ export const PLUGS = {
 };
 export const plugAt = (f, [x, y]) => { const { body: [w, , l], front } = PLUGS[socketOf(f)]; return [[x - front - l, y - w / 2], [x - front - l, y + w / 2]]; }; // The two back corners of the plug. x, y: the middle of the socket
 export const socketOf = f => f.socket || 'B', cableOf = f => f.cable || 'usbb'; // A record without these words is a board with the square socket
+// Outward horizontal direction of an edge pin or socket on a part beside the breadboard: [dx, dy], or null if vertical.
+export function sideDir(f, name) {
+  if (!f?.side || !f.pin?.[name]) return null;
+  const [px, py] = f.pin[name], [w, h] = f.size, d = [px, py, w - px, h - py], m = Math.min(...d);
+  return m <= 2.5 ? [[-1, 0], [0, -1], [1, 0], [0, 1]][d.indexOf(m)] : null;
+}
 
 // ---- A main board with pins. It stands in the breadboard with them, at the left end. Its USB socket always looks to the left.
 const boxOf = (f, t) => { const l = bodyOf(f).flatMap(o => o.w ? [[o.x - o.w / 2, o.y - o.h / 2], [o.x + o.w / 2, o.y + o.h / 2]] : [o.a, o.b].flatMap(([x, y]) => [[x - o.r, y - o.r], [x + o.r, y + o.r]])).map(p => QUARTER(p, t)), k = i => l.map(p => p[i]); return [Math.min(...k(0)), Math.min(...k(1)), Math.max(...k(0)), Math.max(...k(1))]; };
