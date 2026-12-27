@@ -245,3 +245,14 @@ test('a print around something round, along x and along y', () => {
   const flat = i => get(`flatShape(${JSON.stringify({ size: [30, 30], items: [{ is: 'print', marks: [['dot', 1, 1, 1]], ...i }] })})`); assert.match(flat(y), /scale\(0\.637 1\)/); assert.match(flat(x), /scale\(1 0\.637\)/); assert.doesNotMatch(flat(y), /clip-?path/i);
   assert.match(flat({ ...y, size: [2 * H, 10] }), /clip-rule="evenodd" d="M6\.283 0H18\.85V10H6\.283Z"/); assert.match(flat({ ...x, size: [10, 2 * H] }), /d="M0 6\.283H10V18\.85H0Z"/);
 });
+
+test('clip paths stay unique across copies, translucent strokes use opacity, and downward header pins stay visible', () => {
+  const d = { size: [20, 20], thick: 1.6, stuff: { tint: { color: '#336699', see: .4 } }, items: [{ is: 'print', size: [20, 20], holes: [[5, 5, 1]], marks: [['dot', 10, 10, 2]] }, { is: 'ring', r: 4, thick: 1, at: [10, 10, 1], as: 'tint' }], pins: [{ name: 'HDR', at: [1, 5, -10], kind: 'sig', side: 'l' }, { name: 'PAD', at: [10, 10, -1.6], kind: 'gnd', side: 'l' }] };
+  const [a, b, ps] = get(`(() => { const k = learn('u1', ${JSON.stringify(d)}, [{ name: 'HDR' }, { name: 'PAD' }]); return [ART[k][2](), ART[k][2](), PINS[k]]; })()`);
+  const idA = a.match(/id="(cut\d+_\w+)"/)?.[1], idB = b.match(/id="(cut\d+_\w+)"/)?.[1];
+  assert.ok(idA && idB && idA !== idB, 'each draw gets its own clipPath id');
+  assert.match(a, /<g opacity="0\.4"><g[^>]*><circle[^>]*stroke="#336699"/);
+  assert.doesNotMatch(a, /fill-opacity/);
+  assert.equal(ps[0].under, undefined); assert.equal(ps[0].through, 1);
+  assert.equal(ps[1].under, 1); assert.equal(ps[1].through, undefined);
+});

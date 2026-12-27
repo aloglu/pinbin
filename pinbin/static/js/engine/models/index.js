@@ -38,7 +38,7 @@ export const models = T => {
   const print = (g, w, h, y, fn, px = 26, o = {}, fonts = []) => {
     const c = document.createElement('canvas'); c.width = w * px; c.height = h * px; const k = c.getContext('2d'); k.scale(px, px); k.textAlign = 'center'; fn(k); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
     const late = fonts.filter(f => document.fonts && !document.fonts.check(f)); if (late.length) letters.push(Promise.all(late.map(f => document.fonts.load(f))).then(() => { k.clearRect(0, 0, w, h); fn(k); t.needsUpdate = true; draw3(); }, () => { })); // The picture waits for its letters
-    const a = mesh(g, new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .02, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, ...o }), w / 2, y, h / 2); a.rotation.x = -pi / 2; a.castShadow = false; return a;
+    const a = mesh(g, new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .02, roughness: .6, polygonOffset: true, polygonOffsetUnits: -2, ...o }), w / 2, y, h / 2); a.rotation.x = -pi / 2; a.castShadow = false; return a;
   };
   const ink = (k, x, y, s, t, c = '#f4f4f0', w = 600) => { k.save(); k.translate(x, y); k.scale(s / 40, s / 40); k.fillStyle = c; k.font = `${w} 40px Arial, 'Liberation Sans', Helvetica, sans-serif`; k.fillText(t, 0, 0); k.restore(); };
   const legs = (g, x, y, z, w, d, n, h, m = tin()) => many(g, once('gull', () => { const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(.75, 0); s.lineTo(.75, .16); s.lineTo(.45, .16); s.lineTo(.3, .9); s.lineTo(-.4, .9); s.lineTo(-.4, .74); s.lineTo(.17, .74); s.lineTo(.3, 0); const e = new T.ExtrudeGeometry(s, { depth: .4, bevelEnabled: false }); e.translate(0, 0, -.2); return e; }), m, Array.from({ length: n }, (_, i) => [x + w, y, z + (i + .5) * d / n]));
@@ -256,6 +256,6 @@ export const models = T => {
   const near = (x, y, d) => { let n = -1; (cur.pins || []).forEach((p, i) => { const q = px(V(...p)), e = Math.hypot(q[0] - x, q[1] - y); if (e < d) { d = e; n = i; } }); return n; };
   // The same thing seen from the other side, turned over like a page. The far edge stays at the top.
   const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
-  const sees = (ps, all) => { place(); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - 76 && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
+  const sees = (ps, all) => { place(); const right = Math.max(16, cur.pad?.[2] || 0); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - right && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
   return { T, recolor, sees, dim, before, clearest, points, look, eye, under, over2, plane, TOP, near, show, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
 };

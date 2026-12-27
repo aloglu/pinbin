@@ -74,7 +74,7 @@ export function showPart(p, fresh) {
     if (soon(p, p.look, () => showPart(p, fresh || !VIEW.moved))) return;
     const n = PINS[p.look]?.length || 0, thin = small(), pad = !$('#undrawn').hidden ? [14, 44, thin ? 74 : 90, 14] : n > 8 ? [thin ? 50 : 70, 14, thin ? 110 : 120, 18] : PINS[p.look]?.some(q => q.side == 't') ? [30, 60, 74, 60] : n && PINS[p.look][0].side == 'r' ? [16, 14, 136, 34] : n && PINS[p.look][0].side == 'l' ? [84, 14, PINS[p.look].some(q => q.side == 'r') ? 120 : 74, 34] : n ? [16, 14, 74, 72] : [40, 30, 90, 34];
     if (d2 && VIEW.face == 'bottom') [pad[0], pad[2]] = [Math.max(16, pad[2] - 58), Math.max(74, pad[0] + 58)]; // Seen from below, left and right change places. The buttons stay at the right
-    const more = air(W - room(), H, n); pad[2] = Math.max(8, pad[2] - 58) + room(); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); if (roles() && n > 8) { pad[0] += 60; pad[2] += 60; }
+    const more = air(W - room(), H, n); pad[2] = Math.max(8, pad[2] - 58) + room(); if (thin) { pad[1] = Math.min(pad[1], 8); pad[3] = Math.min(pad[3], n > 8 ? 8 : 60); } more.forEach((m, i) => pad[i] += m); if (roles() && n > 8 && (!d2 || VIEW.face == 'bottom')) { pad[0] += 60; pad[2] += 60; }
     d3 = M3.show(view, p.look, { side: d2 ? VIEW.face : null, over: labels, pad, data: p.data });
     if (!d3) stopModels();
   }
@@ -92,7 +92,7 @@ export function figure(p) {
   ST.drawnFlat = p;
   const all0 = view.clientWidth, cover = room(), W = all0 - cover, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow(), down = below || pins.length > 8 ? [] : pins.filter(q => q.side == 'b').sort((a, b) => a.x - b.x); // A few names below a part that has the others beside it
-  const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below || down.length ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
+  const thin = small(), [ax, ay] = air(W, H, pins.length), mx = (beside ? (thin ? 50 : 70) : pins[0]?.side == 'r' ? 84 : 60) + ax, mb = (below || down.length ? 62 : thin ? 8 : 18) + ay, mt = (above ? 62 : thin ? 8 : 14) + ay, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Infinity);
   const x0 = (W - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
   const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), own = p == FINDER && stripeNames(pins.map(q => x0 + q.x * s)), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
   const one = (q, i) => {
@@ -164,14 +164,21 @@ function besideEach(q, names, chosen, px) { // Each name stands outside the mode
 }
 
 function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name continues the line of its pin
-  const W = view.clientWidth, y3 = M3.pins()[0].y, gap = Math.abs(q[1][1] - q[0][1]), out = pins.map(p => px(M3.V(p.x + (p.side == 'l' ? -4 : 4), y3, p.y)));
-  const flat = Math.abs(out[0][0] - q[0][0]) / Math.hypot(out[0][0] - q[0][0], out[0][1] - q[0][1]) > .6, all = gap >= 16 && flat;
+  const W = view.clientWidth, bw = ART[ST.shown.look]?.[0] || 0, mp = M3.pins(), under = M3.under();
+  const pt = (p, i) => !under && p.through ? px(M3.V(p.x, 0, p.y)) : q[i];
+  const qp = pins.map(pt), yOf = (p, i) => !under && p.through ? 0 : mp[i].y;
+  const out = pins.map((p, i) => px(M3.V(p.x + (p.side == 'l' ? -4 : 4), yOf(p, i), p.y)));
+  const gaps = ['l', 'r'].flatMap(side => { const ys = pins.map((p, i) => !p.under && !p.inner && p.side == side ? qp[i][1] : null).filter(v => v !== null).sort((a, b) => a - b); return ys.slice(1).map((y, j) => y - ys[j]); });
+  const gap = gaps.length ? Math.min(...gaps) : Math.abs(qp[1][1] - qp[0][1]), ref = pins.findIndex(p => !p.under && 'lr'.includes(p.side));
+  const ri = ref >= 0 ? ref : 0, flat = Math.abs(out[ri][0] - qp[ri][0]) / (Math.hypot(out[ri][0] - qp[ri][0], out[ri][1] - qp[ri][1]) || 1) > .6, all = gap >= 16 && flat;
   return pins.map((p, i) => {
     const on = i == chosen;
-    if (p.under ? !on || !M3.under() : !on && (!all || p.inner)) return ''; // A pin on the back has its name only there, and only when it is chosen, because names are printed around it
-    const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30, e = [q[i][0] + dx / l * far, q[i][1] + dy / l * far], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
+    if (p.under ? !on || !under : !on && (!all || p.inner || under && !p.through && p.z > .5)) return ''; // A pin on the back has its name only there; a top-only part hides on the back unless chosen
+    const dx = out[i][0] - qp[i][0], dy = out[i][1] - qp[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30;
+    const edge = bw ? px(M3.V(p.side == 'l' ? 0 : bw, yOf(p, i), p.y)) : qp[i], past = Math.max(0, ((edge[0] - qp[i][0]) * dx + (edge[1] - qp[i][1]) * dy) / l);
+    const e = [qp[i][0] + dx / l * (past + far), qp[i][1] + dy / l * (past + far)], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
     const box = [clamp(dx < 0 ? e[0] - w : e[0], LEFT0, W - w - 4 - room()), e[1] - h / 2, w, h];
-    return [on, named(i, p.name, on, q[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];
+    return [on, named(i, p.name, on, qp[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];
   }).filter(Boolean).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
 }
 

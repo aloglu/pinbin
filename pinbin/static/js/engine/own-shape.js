@@ -107,7 +107,7 @@ const DRAW = {
   },
   print: i => {
     const [w, h] = xyz(i.size), [u, , seen] = i.bent ? around3(i) : [], k = i.bent ? u / seen : 1, cut = i.bent && seen < no(i.size[across(i)]) / 2 - .001, m = marksF(marksOf(i.marks)); // Around something round, the print looks narrower, and its far side is not there
-    const room = !cut ? `M0 0H${w}V${h}H0Z` : across(i) ? `M0 ${n2(h / 2 - seen)}H${w}V${n2(h / 2 + seen)}H0Z` : `M${n2(w / 2 - seen)} 0H${n2(w / 2 + seen)}V${h}H${n2(w / 2 - seen)}Z`, d = room + (i.holes || []).map(hole).join(''), name = 'cut' + hash(d), s = i.holes || cut ? `<clipPath id="${name}"><path clip-rule="evenodd" d="${d}"/></clipPath><g clip-path="url(#${name})">${m}</g>` : m; // The same name always stands for the same outline
+    const room = !cut ? `M0 0H${w}V${h}H0Z` : across(i) ? `M0 ${n2(h / 2 - seen)}H${w}V${n2(h / 2 + seen)}H0Z` : `M${n2(w / 2 - seen)} 0H${n2(w / 2 + seen)}V${h}H${n2(w / 2 - seen)}Z`, d = room + (i.holes || []).map(hole).join(''), name = 'cut_' + hash(d), s = i.holes || cut ? `<clipPath id="${name}"><path clip-rule="evenodd" d="${d}"/></clipPath><g clip-path="url(#${name})">${m}</g>` : m; // The same name always stands for the same outline
     return k == 1 ? s : across(i) ? `<g transform="translate(0 ${n2(h / 2 * (1 - k))}) scale(1 ${n2(k)})">${s}</g>` : `<g transform="translate(${n2(w / 2 * (1 - k))} 0) scale(${n2(k)} 1)">${s}</g>`;
   },
 };
@@ -144,9 +144,11 @@ const topOf = (o, r) => o.m ? Math.max(...corners(o, r).map(q => q[2])) : o.z + 
 // Seen from a side: that side looks up, and the top of the part is at the back
 const FROM = { front: [1, 0, 0, 0, 0, -1, 0, 1, 0], back: [-1, 0, 0, 0, 0, -1, 0, -1, 0], right: [0, -1, 0, 0, 0, -1, 1, 0, 0], left: [0, 1, 0, 0, 0, -1, -1, 0, 0] };
 const corners = (o, r) => [r[0], r[3]].flatMap(x => [r[1], r[4]].flatMap(y => [r[2], r[5]].map(z => moved(o, [x, y, z]))));
+let clipSeq = 0;
+const ownClips = s => s.includes('cut_') ? s.replaceAll('cut_', `cut${++clipSeq}_`) : s; // Each copy in the page gets its own clipPath id so a hidden thumbnail never breaks the big drawing
 function sideShape(d) { // The small picture in a list, from the side that shows the most: [its box, its drawing]
   const p = laid(d, d.items, FROM[d.face]).filter(o => !o.back).flatMap(({ i, at }) => { const r = bounds(i); return at.flatMap(o => corners(o, r)); }), [[a, c], [b, e]] = [0, 1].map(k => span(p.map(q => q[k])));
-  return [[a - .6, b - .6, c - a + 1.2, e - b + 1.2], flatShape(d, d.items, FROM[d.face])];
+  return [[a - .6, b - .6, c - a + 1.2, e - b + 1.2], ownClips(flatShape(d, d.items, FROM[d.face]))];
 }
 // Something round with a rim: a label can lie deeper than the rim. So the wide surface and what stands above it are two pieces: [height, inner radius, outer radius]. null: it has no such place
 function rimOf(i) {
@@ -156,9 +158,9 @@ function rimOf(i) {
   return [wide[0], bands.filter(b => b[0] > wide[0] + .05).reduce((o, b) => { const a = o.at(-1); if (a && a[2] == b[1]) { a[0] = Math.max(a[0], b[0]); a[2] = b[2]; } else o.push([...b]); return o; }, [])];
 }
 export function flatShape(d, items = d.items, m) {
-  const color = i => { const s = d.stuff?.[i.as], c = colorOf3(i) || hex(s?.color) || FLAT[i.as] || '#8a8d90'; return s?.see ? `${c}" fill-opacity="${no(s.see)}` : c; };
+  const color = i => { const s = d.stuff?.[i.as]; return colorOf3(i) || hex(s?.color) || FLAT[i.as] || '#8a8d90'; };
   const l = laid(d, items, m).filter(o => !o.back && (DRAW[o.i.is] || ['tube', 'faces', 'body'].includes(o.i.is))).flatMap(({ i, at }) => { const r = bounds(i); return at.flatMap(o => { const rim = o.m && o.m[8] < .999 ? null : rimOf(i); return rim ? [{ i, o, r, top: o.z + rim[0] }, ...rim[1].map(([z, a, b]) => ({ i: { is: 'rod', r: b, hole: a, high: z, as: i.as, color: i.color }, o, r: [-b, -b, 0, b, b, z], top: o.z + z }))] : [{ i, o, r, top: topOf(o, r) }]; }); });
-  return l.map((x, n) => [x, n]).sort((a, b) => a[0].top - b[0].top || a[1] - b[1]).map(([{ i, o, r }]) => flatOne(i, o, r, color(i))).join('');
+  return l.map((x, n) => [x, n]).sort((a, b) => a[0].top - b[0].top || a[1] - b[1]).map(([{ i, o, r }]) => { const out = flatOne(i, o, r, color(i)), see = d.stuff?.[i.as]?.see; return see && out ? `<g opacity="${no(see)}">${out}</g>` : out; }).join('');
 }
 
 // ---- A record brings its model, and the drawing gets a name for exactly these numbers. So a new model is never mixed up with the one before
@@ -171,13 +173,13 @@ export function learn(id, d, pins) { // The name of the drawing, or '' if these 
     if (!SHAPES[k]) {
       const m3 = madeOf(d), from = d.from ? [String(d.from.title), String(d.from.text)] : ready ? SHAPE3 : ['From your agent', 'Your agent made this model.'];
       if (ready) { ART[k] = FAMILY[m3[0]](...m3.slice(1)); SHAPES[k] = { m3, m3d: from, ...m3[0] == 'usb' ? { bends: 1 } : {} }; } else {
-        const [w, h] = d.size, s = flatShape(d); ART[k] = [no(w), no(h), () => s, ...FROM[d.face] ? sideShape(d) : []];
+        const [w, h] = d.size, s = flatShape(d); ART[k] = [no(w), no(h), () => ownClips(s), ...FROM[d.face] ? sideShape(d) : []];
         SHAPES[k] = { m3, m3d: from, undrawn: d.unseen || [], ...(d.two || laid(d).some(o => o.back)) && !d.unseen?.includes('bottom') ? { two: 1 } : {}, ...d.face ? { face: d.face } : {} };
       }
     }
     const at = ready ? (PLACES[SHAPES[k].m3[0]] || []).map(([x, y, kind, side]) => ({ at: [x, y, 0], kind, side })) : d.pins || [];
     if (at.length && at.length == pins?.length && at.every((q, i) => ready || q.name == pins[i].name)) { // Only then does each name stand at its own pin
-      const l = at.map((q, i) => { const [x, y, z] = xyz(q.at), p = pins[i]; return { n: i + 1, name: p.name, role: p.role || '', say: p.say || '', g: q.kind, side: q.side, x, y, z, ...z <= -no(d.thick) && !ready ? { under: 1 } : {} }; }); // A pin at the height of the back is under the board
+      const l = at.map((q, i) => { const [x, y, z] = xyz(q.at), p = pins[i], th = no(d.thick); return { n: i + 1, name: p.name, role: p.role || '', say: p.say || '', g: q.kind, side: q.side, x, y, z, ...!ready && z <= -th ? z >= -th - 1 ? { under: 1 } : { through: 1 } : {} }; }); // A pad on the back surface is under the board; long downward header pins go through to the top too
       const edge = q => q.side == 'l' ? q.x : no(d.size?.[0]) - q.x, close = (q, o) => !o.under && o.side == q.side && 'lr'.includes(q.side) && Math.abs(o.y - q.y) < 1.25 && edge(o) + .5 < edge(q);
       PINS[k] = l.map(q => !q.under && l.some(o => close(q, o)) ? { ...q, inner: 1 } : q); // Its name would cover the name of a pin that is nearer to the edge
     } else delete PINS[k];
