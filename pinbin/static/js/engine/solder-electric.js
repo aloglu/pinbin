@@ -27,7 +27,7 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   // ---- What gives power. The battery input also gives power, because the board charges the battery there. Its minus is the ground of the board
   const end = (o, n) => sock(o) && net(sock(o), n), [plus, minus, inPlus, inMinus] = [end(cell, 'plus'), end(cell, 'minus'), end(brain, 'plus'), end(brain, 'minus')], joined = inMinus ? [[inMinus, 'GND']] : [];
   const volts = cell ? Array.isArray(cell.f.power) ? cell.f.power : [] : [brain?.f.charge, brain?.f.charge]; // Of the battery: empty and full. Without a battery in the plan: what its input gives
-  const given = v => root => { const g = root('GND'), l = [{ net: 'GND', v: 0, kind: 'minus', me: 'minus' }]; for (const n of gives) l.push({ net: net(brain, n), v: brain.f.supply[n].volts, kind: n, me: supply(n), on: brain.id });
+  const given = v => root => { const g = root('GND'), l = [{ net: 'GND', v: 0, kind: 'minus', me: 'minus' }]; for (const n of gives) { const sup = brain.f.supply[n], sv = !cell || sup.usb || sup.boost || v === undefined ? sup.volts : Math.min(sup.volts, Math.max(0, v - (sup.drop || 0))); l.push({ net: net(brain, n), v: sv, kind: n, me: supply(n), on: brain.id }); }
     if (inPlus) l.push({ net: inPlus, v, kind: 'cell', me: `the battery input of ${brain.me}`, on: sock(brain).id }); if (plus && minus && root(minus) == g) l.push({ net: plus, v, kind: 'cell', me: cell.me, on: sock(cell).id }); return l; };
   const ohms = ways.filter(w => w.ohm !== undefined), soft = ways.filter(w => (w.v || w.ma) && w.ohm === undefined && !(w.ma && w.o.f.gets)).flatMap(w => w.v && !w.one ? [w, { ...w, a: w.b, b: w.a }] : [w]), picked = choices(ways.filter(w => w.press || w.at)), run = (v, extra = [], how = solve) => picked.map(c => how(c, joined, root => [...given(v)(root), ...extra], ohms, soft)), full = run(volts[1]);
   if (picked.partial) check('Pinbin did not check every button combination', 'This plan has many buttons or switches. Pinbin checked them alone, in pairs, and all together, not every combination.', uniq(ways.filter(w => w.press).map(w => w.o.id)));
@@ -88,12 +88,6 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     else if (empty < lo) stop(`${cap0(o.me)} gets too little`, `It can get only ${V(empty)}, and it needs ${V(lo)}.`, [o.id]);
     else { fed.push([o, best.held(p), top, empty]); const { kind } = best.held(p); if (cell && brain.f.supply[kind]?.usb) check(`${cap0(o.me)} works only with USB`, `It gets its power from ${supply(kind)}. When only the battery gives power, there is nothing on that pin.`, [o.id], brain.part); }
   }
-  for (const w of ways.filter(w => w.cap)) {
-    const across = s => s.of(w.a) === undefined || s.of(w.b) === undefined ? undefined : s.of(w.a) - s.of(w.b), top = most(full, across), back = most(full, s => across(s) === undefined ? undefined : -across(s)), me = cap0(w.o.me);
-    if (w.one && back > .01) stop(`${me} is the wrong way around`, 'Its plus leg goes to minus. It can get hot and burst.', [w.o.id]);
-    else if (w.one && Math.max(top, back) > w.cap) stop(`${me} gets too much`, `It can get ${V(top)}, and it can take ${V(w.cap)}. It can burst.`, [w.o.id]);
-    else if (w.one && top) good.push([`Plus goes to plus of ${w.o.me}`, `In this plan, its minus leg goes to ground. It gets ${V(top)}, and it can take ${V(w.cap)}. Solder it the same way around.`, [w.o.id]]);
-  }
 
   // ---- The pins of the main board
   const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => n != 'GND' && !brain.f.supply[n]) : [], sure = pin && ['ma', 'reads', 'volts', 'most', 'low', 'high'].every(k => pin[k]) && pin.measure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS), actNets = []; for (const n of pins) (by[net(brain, n)] ||= []).push(n);
@@ -146,7 +140,14 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   }
 
   // ---- Lights, diodes and loads: with each pin on and off
-  const every = [...seen, ...pairs], okFed = new Set(fed.map(f => f[0]));
+  const every = [...seen, ...pairs], okFed = new Set(fed.map(f => f[0])), capGood = [];
+  for (const w of ways.filter(w => w.cap)) {
+    const across = s => s.of(w.a) === undefined || s.of(w.b) === undefined ? undefined : s.of(w.a) - s.of(w.b), top = most(every, across), back = most(every, s => across(s) === undefined ? undefined : -across(s)), peak = Math.max(top ?? 0, back ?? 0), me = cap0(w.o.me);
+    if (w.one && back > .01) stop(`${me} is the wrong way around`, 'Its plus leg goes to minus. It can get hot and burst.', [w.o.id]);
+    else if (peak > w.cap + 1e-9) stop(`${me} gets too much`, `It can get ${V(peak)}, and it can take ${V(w.cap)}. It can burst.`, [w.o.id]);
+    else if (w.one && top > .01) capGood.push([`Plus goes to plus of ${w.o.me}`, `In this plan, its minus leg goes to ground. It gets ${V(top)}, and it can take ${V(w.cap)}. Solder it the same way around.`, [w.o.id]]);
+  }
+  good.unshift(...capGood);
   for (const o of parts) if (okFed.has(o)) for (const [n] of o.f.gets || []) {
     const p = net(o, n), baseV = most(full, s => s.of(p));
     for (const q of legs(o)) if (q != n && q != 'GND' && every.some(s => s.of(net(o, q)) > (s.of(p) ?? baseV ?? 0) + (o.f.over || 0) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(every, s => s.of(net(o, q))))}. ${o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);

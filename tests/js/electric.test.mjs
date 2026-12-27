@@ -483,3 +483,24 @@ test('resistor above half watt and LED close to limit at high USB volts / -5 % (
   const ok = ohm(180, () => el(lamp('', '5V')));
   assert.equal(ok.length, 1); assert.equal(ok[0][0], 'none'); assert.match(ok[0][2], /With 180 Ω, about 17 mA/);
 });
+test('capacitors on a breadboard: reversed, over voltage, non-polarized, and on pins (1k)', () => {
+  FIT.ecap = { me: 'the big capacitor', legs: [['plus', 0, 0], ['minus', 1, 0]], ways: [{ from: 'plus', to: 'minus', one: 1, cap: 4 }] }; P.ecap = { id: 'ecap', name: 'ecap', fit: FIT.ecap };
+  FIT.ccap = { me: 'the small capacitor', legs: [['1', 0, 0], ['2', 1, 0]], ways: [{ from: '1', to: '2', cap: 4 }] }; P.ccap = { id: 'ccap', name: 'ccap', fit: FIT.ccap };
+  try {
+    // Polarized reversed on 5V and on pin -> Stop
+    assert.ok(el({ ecap: { plus: 'GND', minus: '5V' } }).some(c => c[0] == 'stop' && /^The big capacitor is the wrong way around/.test(c[1])));
+    assert.ok(el({ ecap: { plus: 'GND', minus: 'A' } }, out('A')).some(c => c[0] == 'stop' && /^The big capacitor is the wrong way around/.test(c[1])));
+    // Polarized and non-polarized over cap -> Stop
+    assert.ok(el({ ecap: { plus: '5V', minus: 'GND' } }).some(c => c[0] == 'stop' && /^The big capacitor gets too much/.test(c[1]) && /5 V.*4 V/.test(c[2])));
+    assert.ok(el({ ccap: { 1: 'GND', 2: '5V' } }).some(c => c[0] == 'stop' && /^The small capacitor gets too much/.test(c[1])));
+    assert.ok(el({ ccap: { 1: 'A', 2: 'GND' } }, out('A')).some(c => c[0] == 'stop' && /^The small capacitor gets too much/.test(c[1])));
+    // Valid capacitors with cap >= 5 V -> quiet (and never flagged as a DC short!)
+    other('ecap', { ways: [{ from: 'plus', to: 'minus', one: 1, cap: 16 }] }, () => {
+      assert.deepEqual(el({ ecap: { plus: '5V', minus: 'GND' } }).filter(c => c[0] != 'none'), []);
+      assert.deepEqual(el({ ecap: { plus: 'A', minus: 'GND' } }, out('A')).filter(c => c[0] != 'none'), []);
+    });
+    other('ccap', { ways: [{ from: '1', to: '2', cap: 16 }] }, () => {
+      assert.deepEqual(el({ ccap: { 1: 'GND', 2: '5V' } }).filter(c => c[0] != 'none'), []);
+    });
+  } finally { for (const k of ['ecap', 'ccap']) { delete FIT[k]; delete P[k]; } }
+});

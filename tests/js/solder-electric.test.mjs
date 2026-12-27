@@ -32,7 +32,7 @@ const quiet = l => assert.deepEqual(l.filter(c => c[0] != 'none').map(line), [])
 
 test('The project has no Stop, and the numbers are right', () => {
   const l = meter(), t = l.map(line).join('\n'); quiet(l);
-  assert.match(t, /The screen and the sensor get 3\.3 V\. Each of them can take that/);
+  assert.match(t, /The screen and the sensor get 3 to 3\.3 V\. Each of them can take that/);
   assert.match(t, /Pin P2 of the main board gets 2\.1 V at most/); // 4.2 V through two equal resistors
   assert.match(t, /Plus goes to plus of the big capacitor\. .*It gets 3\.3 V, and it can take 16 V/); assert.match(t, /need about 32 mA\. The main board has about 200 mA left/); // 30 + 2
   assert.match(t, /comes from a similar one\. Nobody has measured yours/); assert.equal(l.length, 4);
@@ -116,7 +116,7 @@ test('a signal leg does not get more than the part itself', () => {
 test('a part on the 5 V pin has no power from the battery', () => { // The sensor cannot take 5 V, so its limit is higher in this test
   const was = PADS['sensor-a'].gets; PADS['sensor-a'].gets = [['VIN', 2.2, 5.5]]; try { const l = meter(t => { t.main.legs['5V'] = '5V'; t.sensor.legs.VIN = '5V'; t.capsensor.legs[1] = '5V'; }); assert.match(line(only(l, 'check', /^The sensor works only with USB/)), /It gets its power from the 5 V pin of the main board\. When only the battery gives power, there is nothing on that pin\.$/); quiet(small({ pins: { ...APINS, '5V': '5V' }, air: air({ VIN: '5V' }) })); } finally { PADS['sensor-a'].gets = was; }
   const old = PADS['sensor-a'].gets; PADS['sensor-a'].gets = [['VIN', 3.1, 5.5]]; try { only(meter(t => { t.sensor.legs.VIN = 'ON'; t.capsensor.legs[1] = 'ON'; }), 'stop', /^The sensor gets too little\. It can get only 3 V, and it needs 3\.1 V/); } finally { PADS['sensor-a'].gets = old; }
-  PADS['sensor-a'].gets = [['VIN', 2.2, 5.5]]; try { const t = of(meter(t => { t.sensor.legs.VIN = 'ON'; t.capsensor.legs[1] = 'ON'; }), 'none').map(line).join('\n'); assert.match(t, /The screen gets 3\.3 V\. The sensor gets 3 to 4\.2 V\./); assert.match(t, /The screen needs about 30 mA/, 'the sensor is not on the 3.3 V pin'); } finally { PADS['sensor-a'].gets = old; }
+  PADS['sensor-a'].gets = [['VIN', 2.2, 5.5]]; try { const t = of(meter(t => { t.sensor.legs.VIN = 'ON'; t.capsensor.legs[1] = 'ON'; }), 'none').map(line).join('\n'); assert.match(t, /The screen gets 3 to 3\.3 V\. The sensor gets 3 to 4\.2 V\./); assert.match(t, /The screen needs about 30 mA/, 'the sensor is not on the 3.3 V pin'); } finally { PADS['sensor-a'].gets = old; }
 });
 test('a capacitor with a plus leg', () => {
   const c = legs => ({ part: 'cap-big', legs }); only(small({ c: c({ plus: 'GND', minus: '3V3' }) }), 'stop', /^The big capacitor is the wrong way around\. .*burst/); quiet(small({ c: c({ plus: '3V3', minus: 'GND' }) })); quiet(small({ c: { part: 'c104', legs: { 1: 'GND', 2: '3V3' } } }));
@@ -416,6 +416,27 @@ test('transistors on a board for solder: max, swapped C/E, base drive, MOSFET vg
     quiet(using('mos', { ways: [{ from: 'G', to: 'S', gate: 1, vgs: 2.5 }, { from: 'D', to: 'S', one: 1, press: 1, max: 5000 }] }, mRun));
     only(using('mos', { ways: [{ from: 'G', to: 'S', gate: 1 }, { from: 'D', to: 'S', one: 1, press: 1, max: 5000 }] }, mRun), 'check', /^Pinbin does not know what voltage turns the MOSFET on\./);
   } finally { delete PADS.mos; }
+});
+test('low battery dropout, boost supply, and all capacitors on rails and pins (1k)', () => {
+  // With battery [3, 4.2] and drop 0.6 V, 3V3 drops to 2.4 V (< screen 2.5 V) -> Stop; with boost: true it stays 3.3 V -> quiet!
+  only(gives('3V3', { drop: .6 }, () => meter()), 'stop', /^The screen gets too little\. It can get only 2\.4 V, and it needs 2\.5 V\./);
+  quiet(gives('3V3', { drop: .6, boost: true }, () => meter()));
+  assert.match(of(gives('3V3', { boost: true }, () => meter()), 'none').map(line).join('\n'), /The screen and the sensor get 3\.3 V\./);
+  // Non-polarized capacitor over cap (S8a) -> Stop
+  const cw = PADS.c104.ways[0], wasCap = cw.cap;
+  cw.cap = 4;
+  try {
+    only(small({ pins: { '5V': '5V' }, c: { part: 'c104', legs: { 1: '5V', 2: 'GND' } } }), 'stop', /^The capacitor gets too much\. It can get 5 V, and it can take 4 V\. It can burst\./);
+    only(small({ pins: { '5V': '5V' }, c: { part: 'c104', legs: { 1: 'GND', 2: '5V' } } }), 'stop', /^The capacitor gets too much\. It can get 5 V, and it can take 4 V\. It can burst\./);
+    quiet(small({ c: { part: 'c104', legs: { 1: '3V3', 2: 'GND' } } }));
+  } finally { cw.cap = wasCap; }
+  // Polarized capacitor reversed or overvolted on a driven GPIO pin (S8b) -> Stop
+  only(small({ pins: { P1: 'A' }, c: { part: 'cap-big', legs: { plus: 'GND', minus: 'A' } } }), 'stop', /^The big capacitor is the wrong way around\. Its plus leg goes to minus\. It can get hot and burst\./);
+  const bw = PADS['cap-big'].ways[0]; bw.cap = 3;
+  try {
+    only(small({ pins: { P1: 'A' }, c: { part: 'cap-big', legs: { plus: 'A', minus: 'GND' } } }), 'stop', /^The big capacitor gets too much\. It can get 3\.3 V, and it can take 3 V\. It can burst\./);
+  } finally { bw.cap = 16; }
+  quiet(small({ pins: { P1: 'A' }, c: { part: 'cap-big', legs: { plus: 'A', minus: 'GND' } } }));
 });
 
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too

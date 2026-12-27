@@ -214,9 +214,9 @@ const MILD = .1; // W. Below this, Pinbin does not ask how much heat a resistor 
 export function electric(pr) {
   const { data, cast } = pr, program = bare(pr.program), B = pr.main?.f || FIT[data.board], V = B.volts, pow = n => kindOf(n) == 'pow', parts = Object.values(cast), ma = i => `${+i.toPrecision(2)} mA`, pinLabel = n => pr.plan.pin?.[n]?.slice(2) || n;
   const nets = [...new Set(parts.flatMap(o => Object.values(o.legs)))], pins = nets.filter(n => !kindOf(n) && isPin(program, n)), roles = Object.fromEntries(pins.map(n => [n, pinRole(program, n)])), sureOuts = pins.filter(n => roles[n] == 'out'), sureIns = pins.filter(n => roles[n] == 'in'), maybeOuts = pins.filter(n => roles[n] == 'unknown');
-  const dcWay = w => !(w.gate && !w.v);
+  const dcWay = w => !(w.gate && !w.v) && !w.cap, bWay = w => !(w.gate && !w.v);
   const edges = parts.flatMap(o => (o.f.ways || []).filter(w => dcWay(w) && o.legs[w.from] && o.legs[w.to]).flatMap(w => [{ ...w, o, a: o.legs[w.from], b: o.legs[w.to] }, ...(w.one ? [] : [{ ...w, o, a: o.legs[w.to], b: o.legs[w.from] }])])), isBus = n => !kindOf(n) && (B.same.some(s => s[0] == n) || !!B.bus?.[n]);
-  const bWays = parts.flatMap(o => (o.f.ways || []).filter(w => dcWay(w) && o.legs[w.from] && o.legs[w.to]).map(w => ({ ...w, o, a: o.legs[w.from], b: o.legs[w.to] })));
+  const bWays = parts.flatMap(o => (o.f.ways || []).filter(w => bWay(w) && o.legs[w.from] && o.legs[w.to]).map(w => ({ ...w, o, a: o.legs[w.from], b: o.legs[w.to] })));
   const powNets = nets.filter(pow), baseFixed = [{ net: 'GND', v: 0, kind: 'minus' }, ...powNets.map(p => ({ net: p, v: voltsOf(p), kind: p }))];
   const sum = l => l.reduce((a, v) => a + v, 0), shared = (l, k) => sum([...new Set(l.map(f => f.q[k]))].map(e => { const g = l.filter(f => f.q[k] == e); if (g.length == 1) return g[0].i; const on = g[0].q.slice(0, k + 1), ohm = sum(on.map(x => x.ohm || 0)); return Math.min(shared(g, k + 1), ...on.filter(x => x.ma).map(x => x.ma), ohm ? Math.max(...g.map(f => f.left)) / ohm * 1000 : Infinity); }));
 
@@ -373,6 +373,13 @@ export function electric(pr) {
       }
     }
     for (const o of parts) { const name = Object.entries(o.legs).find(([l, n]) => l.startsWith('GND') && pow(n)); if (name) once('back' + o.id, () => stop(...swapped(o.me), [o.id])); }
+    for (const w of runBWays.filter(w => w.cap)) {
+      const comp = partsNet.find(p => p.g.includes(w)), runs = comp?.calm?.length ? comp.calm : [solve([], [], () => [...baseFixed, ...outs.map(s => ({ net: s, v: V, kind: 'pin' }))], [])];
+      const across = s => s.of(w.a) === undefined || s.of(w.b) === undefined ? undefined : s.of(w.a) - s.of(w.b);
+      const top = Math.max(-Infinity, ...runs.map(s => across(s) ?? -Infinity)), back = Math.max(-Infinity, ...runs.map(s => across(s) === undefined ? -Infinity : -across(s))), peak = Math.max(top, back), me = cap0(w.o.me);
+      if (w.one && back > .01) once('cap' + w.o.id, () => stop(`${me} is the wrong way around`, 'Its plus leg goes to minus. It can get hot and burst.', [w.o.id]));
+      else if (peak > w.cap + 1e-9) once('cap' + w.o.id, () => stop(`${me} gets too much`, `It can get ${+peak.toFixed(1)} V, and it can take ${+w.cap.toFixed(1)} V. It can burst.`, [w.o.id]));
+    }
     for (const e of runEdges) if (e.one && (e.ma || e.v) && !e.gate && !e.diode && !facts.some(f => f.q.some(x => x.o == e.o))) { const back = { ...e, a: e.b, b: e.a }; if (follow(runEdges.map(x => x == e ? back : x)).some(w => w[1].includes(back))) once('back' + e.o.id, () => stop(...(e.max ? dark : swapped)(e.o.me), [e.o.id])); }
     const askCoil = (o, e) => { if (!e.ma || e.v || e.coil !== undefined) return false; const mod = !!o.f.volts && (o.f.ways || []).every(w => /^GND/i.test(w.to) || /^GND/i.test(w.from)); return !mod || /\b(motor|relay|pump)\b/i.test(`${o.p?.type || ''} ${o.p?.name || ''} ${o.f.job || ''} ${o.me || ''}`); };
     for (const f of facts) for (const e of f.q) {

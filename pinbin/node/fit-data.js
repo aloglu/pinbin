@@ -59,7 +59,7 @@ export function wrongFit(id, own) {
   for (const [k, a, b] of [['tall', .5, 60], ['finger', 0, 20], ['clear', 0, 20], ['io', 1, 24], ['hears', .1, 24], ['sends', .1, 24], ['needs', 1, 24]]) ask(f[k] === undefined || isN(f[k], a, b), `${k} must be a number from ${a} to ${b}`);
   if (!own.board) ask(f.volts === undefined || nums(f.volts, 2, 1, 60) && f.volts[0] <= f.volts[1], 'volts must be [lowest, highest], from the maker’s sheet');
   for (const k of ['put', 'open']) ask(f[k] === undefined || isT(f[k]), `${k} must be text with at most 330 characters`);
-  q.ways(f.ways, []); q.test(f.test, 1);
+  q.ways(f.ways, ['cap']); q.test(f.test, 1);
   if (ask(own.checks === undefined || Array.isArray(own.checks) && own.checks.every(c => Array.isArray(c) && ['check', 'none'].includes(c[0]) && isT(c[1], 60) && isT(c[2]) && c.length < 5), 'checks must be a list of ["check" or "none", title, text, row in src]')) for (const c of own.checks || []) q.src(c[3], `checks, “${c[1]}”: the last value`);
   ask(f.help === undefined || Array.isArray(f.help) && f.help.every(h => Array.isArray(h) && isT(h[0], 70) && isT(h[1], 420) && (h.length < 3 || ['usb', 'only'].includes(h[2]))), 'help must be a list of [problem, what to do]. A third value "usb" shows the USB cable too, and "only" leaves out the wires');
   if (own.solder !== undefined) wrongPads(ask, id, own);
@@ -129,8 +129,8 @@ function wrongPads(ask, id, own) {
 const NAMED = /^(\d+)V(\d*)$/; // 5V, 3V3
 function mainPads(ask, s, q, at) { // The numbers of a main board. The checks of the electricity use them
   if (ask(isO(s.supply) && Object.keys(s.supply).length && Object.values(s.supply).every(isO) && q.leg('GND'), at + 'supply must name each pin that gives power, and the board needs a leg GND: { "3V3": { "volts": 3.3, "spare": 200, "src": 0 }, "5V": { "volts": 5, "usb": true } }')) for (const [n, v] of Object.entries(s.supply)) {
-    const k = `${at}supply, ${n}: `, name = NAMED.exec(n); ask.only(v, ['volts', 'spare', 'usb', 'src'], k); ask(q.leg(n) && n != 'GND', k + 'it must be a leg of the board, and not GND'); ask(isN(v.volts, .5, 30), k + 'volts must be how many volts it gives');
-    ask(!name || !isN(v.volts, .5, 30) || +`${name[1]}.${name[2]}` == v.volts, `${k}its name and volts do not say the same`); ask(v.spare === undefined || isN(v.spare, 1, 5000), k + 'spare must be how many mA it has left for other parts'); ask(one(v.usb), k + 'usb must be true, if the pin gives nothing without the USB cable'); q.src(v.src, k + 'src');
+    const k = `${at}supply, ${n}: `, name = NAMED.exec(n); ask.only(v, ['volts', 'spare', 'usb', 'drop', 'boost', 'src'], k); ask(q.leg(n) && n != 'GND', k + 'it must be a leg of the board, and not GND'); ask(isN(v.volts, .5, 30), k + 'volts must be how many volts it gives');
+    ask(!name || !isN(v.volts, .5, 30) || +`${name[1]}.${name[2]}` == v.volts, `${k}its name and volts do not say the same`); ask(v.spare === undefined || isN(v.spare, 1, 5000), k + 'spare must be how many mA it has left for other parts'); ask(one(v.usb), k + 'usb must be true, if the pin gives nothing without the USB cable'); ask(v.drop === undefined || isN(v.drop, 0, 10), k + 'drop must be how many volts the regulator loses, from 0 to 10'); ask(one(v.boost), k + 'boost must be true, if this supply can raise the volts above the battery'); q.src(v.src, k + 'src');
   }
   ask(s.charge === undefined || isN(s.charge, 1, 30), at + 'charge must be at how many volts the board stops to charge a battery, from the maker’s sheet'); ask(s.chargeMa === undefined || isN(s.chargeMa, 1, 5000), at + 'chargeMa must be how many mA the board charges a battery with, from 1 to 5000'); const p = s.pin;
   if (ask(isO(p), at + 'a main board needs pin, the numbers of its signal pins: { "volts": 3.3, "ma": 20, "most": 3.6, "low": 0.8, "high": 2.5, "reads": 2.9, "measure": ["A0"], "src": 0 }')) {

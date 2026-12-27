@@ -120,7 +120,7 @@
     ["none","The names of the pins are right","The names come from the drawing of the main board.",["main"],"board-a/1"],
     ["none","No wire covers a point that you need","Pinbin measured the way of every wire. No solder point gets more than two wires.",null],
     ["none","Plus and minus do not touch","No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.",["g-caphalf.2","g-knob.GND2","g-knob.GND","g-capscreen.2","g-screen.GND","g-r2.2","g-big.minus","g-capsensor.2","g-sensor.GND","g-mainsock.minus","p-switch.2","p-mainsock.plus","p-r1.1","p-sensor.VIN","p-capsensor.1","p-screen.VCC","p-capscreen.1","p-big.plus"]],
-    ["none","No part gets too much voltage","The sensor and the screen get 3.3 V. Each of them can take that.",["sensor","screen"],"sensor-a/0 screen-a/0"],
+    ["none","No part gets too much voltage","The sensor and the screen get 3 to 3.3 V. Each of them can take that.",["sensor","screen"],"sensor-a/0 screen-a/0"],
     ["none","Plus goes to plus of the big capacitor","In this plan, its minus leg goes to ground. It gets 3.3 V, and it can take 16 V. Solder it the same way around.",["big"],null],
     ["none","Pin P2 of the main board gets 2.1 V at most","The resistors lower the voltage first. This pin can measure up to 2.8 V, and more than 3.6 V can break it.",["s-r2.1","r1","r2"],"board-a/2"],
     ["none","The 3.3 V pin is strong enough","The sensor and the screen need about 32 mA. The main board has about 200 mA left for them. The number for the screen comes from a similar one. Nobody has measured yours.",["main","sensor","screen"],"board-a/1 screen-a/1"]
