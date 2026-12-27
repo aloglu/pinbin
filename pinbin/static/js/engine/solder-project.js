@@ -117,6 +117,7 @@ export function makeSolder(data, plan) {
       return act(s.t || o.p.name.split(',')[0], b, s.on, { pts: s.pts || s.on.flatMap(i => cast[i].f.legs.map(([n]) => `${i}.${n}`)), lift: s.on, path, under: false });
     };
     const supply = brain ? Object.keys(brain.f.supply).map(n => { const k = `${brain.id}.${n}`; return beep(`${powerName(brain.f, n)} and ground`, k, `${brain.id}.GND`, '', APART(netOf(k) && Object.keys(AT).some(q => q != k && netOf(q) == netOf(k)))); }) : []; // A pin that gives power to parts can beep one time, because they fill up
+    const tests = (data.tests || []).filter(s => here(s.only)), batPair = battery?.plug && [`${battery.plug}.plus`, `${battery.plug}.minus`], batBeep = batPair && !tests.some(s => batPair.includes(s.a) && batPair.includes(s.b)) ? [beep('Battery plus and minus', batPair[0], batPair[1], '', APART())] : [];
     return [
       ['Get ready', [
         battery ? act('Keep the battery and USB away', 'You solder everything without power. Put the battery somewhere safe. The steps say when it comes in.') : act('Keep USB away', 'You solder everything without power. The steps say when the cable comes in.'),
@@ -128,7 +129,7 @@ export function makeSolder(data, plan) {
       ['Ground wires, on the back', of('g').map((s, i) => i ? s : { ...s, b: 'Turn the board over like a page. ' + s.b, why: 'First turn the board over like a page. Bend each wire as in the picture, so that it covers no point that you still need. ' + s.why })],
       ['Signal wires', of('s')], ['Power wires', of('p')],
       ['Check before you add power', [
-        ...supply, ...(data.tests || []).filter(s => here(s.only)).map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res)),
+        ...supply, ...batBeep, ...tests.map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res)),
         ...(rowsOf.length ? [act('Pins next to each other', 'Touch each socket pin and the pin next to it with the meter.', rowsOf.map(o => o.id), { under: true, res: [['No beep', 'ok', 'The two pins do not touch.'], ['Keeps beeping', '', 'Fine if a wire joins them. If not, remove the solder.'], ['On and off', 'stop', 'Something is loose. Find it.']] })] : []),
       ]],
       ...data.stages.map(s => [s.name, s.try.filter(x => here(x.only)).map(given)]),

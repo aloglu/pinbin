@@ -196,6 +196,11 @@ test('the beep tests of the pins that give power', () => { // Their names come f
   const pads = padsOf('board-a'), { supply } = pads, beeps = f => flat(made(f || (() => {}))).filter(s => / and ground$/.test(s.t)).map(s => [s.t, s.pts[0], s.res[1][1]]);
   assert.deepEqual(beeps(), [['3.3 V and ground', 'main.3V3', 'ok'], ['5 V and ground', 'main.5V', '']]); assert.deepEqual(beeps(d => { d.with.sensor.legs.VIN = '5V'; d.with.main.legs['5V'] = '5V'; }).map(b => b[2]), ['ok', 'ok']); assert.deepEqual(beeps(d => { d.with.main.legs['5V'] = 'ALONE'; }).map(b => b[2]), ['ok', '']);
   pads.supply = { '5V': { volts: 5.1 }, '3V3': {} }; try { assert.deepEqual(beeps().map(b => b[0]), ['5.1 V and ground', '3V3 and ground']); } finally { pads.supply = supply; }
+  // A project with a battery always gets a beep test across the battery socket before power, even if data.tests leaves it out
+  const noTests = made(d => { d.tests = []; }), checkSteps = noTests.steps().find(g => g[0] == 'Check before you add power')[1];
+  const batTest = checkSteps.find(s => s.pts?.includes('batsock.plus') && s.pts?.includes('batsock.minus'));
+  assert.ok(batTest, 'automatic battery socket beep test'); assert.equal(batTest.t, 'Battery plus and minus');
+  assert.equal(METER.steps().find(g => g[0] == 'Check before you add power')[1].filter(s => s.pts?.includes('batsock.plus') && s.pts?.includes('batsock.minus')).length, 1, 'no duplicate when data.tests already has it');
 });
 test('a project without a battery and without words for its connections', () => {
   const pr = made(d => { delete d.with.bat; d.stages.length = 1; delete d.nets; delete d.sources; d.wiring = {}; d.checks = [['none', 'A', 'B', [], 'board-a']]; d.tests = undefined; d.stages[0].try.push({ t: 'Lift', b: 'Both.', on: [], lift: ['cap', 'main'] }); }), S = flat(pr); assert.deepEqual([S[0].t, S[0].b], ['Keep USB away', 'You solder everything without power. The steps say when the cable comes in.']); assert.equal(S.find(s => s.t == 'Lift').dip, 7.4, 'one of the two goes into a socket');

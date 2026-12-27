@@ -43,8 +43,8 @@ export function wrongSolder(d) {
 
   // ---- Connections and variants
   ask(d.nets === undefined || isO(d.nets) && Object.entries(d.nets).every(([k, v]) => nets[k] && isO(v) && Object.entries(v).every(([x, y]) => x == 'job' ? ['ground', 'power'].includes(y) : ['color', 'colour'].includes(x) ? y in COLORS : ['name', 'why'].includes(x) && isT(y))), `nets can give a name, a why, a color and a job (ground or power) to: ${Object.keys(nets).join(', ')}`);
-  const gives = Object.values(t).flatMap(o => Object.keys(padsOf(o.part).supply || {}));
-  for (const n of Object.keys(nets)) if (POWER.test(n) || gives.includes(n)) ask(d.nets?.[n]?.job == 'power', `nets.${n}: its job must be power, so that these wires come after the ground wires`); // The safe order depends on it
+  const gives = Object.values(t).flatMap(o => Object.keys(padsOf(o.part).supply || {})), batPlus = Object.values(t).filter(o => o.plug).map(o => t[o.plug]?.legs?.plus).filter(Boolean);
+  for (const n of Object.keys(nets)) if (POWER.test(n) || gives.includes(n) || batPlus.includes(n)) ask(d.nets?.[n]?.job == 'power', `nets.${n}: its job must be power, so that these wires come after the ground wires`); // The safe order depends on it
   words(d.wiring, 'wiring');
   if (d.variants !== undefined && ask(isL(d.variants, 6, 2) && d.variants.every(isO), 'variants must be a list of 2 to 6 variants')) {
     ask(new Set(d.variants.map(v => v.id)).size == d.variants.length, 'two variants have the same id');

@@ -75,7 +75,22 @@ test('two different mistakes give two messages', () => {
   assert.deepEqual(of(meter(t => { t.switch.legs[1] = 'GND'; t.s2 = { part: 'switch-a', legs: { 2: 'BATP', 3: '3V3' } }; }), 'stop').map(c => c[1]).sort(), ['Plus can touch minus', 'Two sources of power touch']);
   const l = of(meter(t => { t.switch.legs[1] = 'GND'; t.s2 = { part: 'switch-a', me: 'the second switch', legs: { 2: 'BATP', 3: 'GND' } }; }), 'stop'); assert.deepEqual(l.map(c => /When you use ([^,]*)/.exec(c[2])[1]).sort(), ['the second switch', 'the switch']); // The same mistake at two places
 });
-test('a switch in the minus wire of the battery', () => quiet(meter(t => { t.batsock.legs.minus = 'BN'; t.s2 = { part: 'switch-a', legs: { 2: 'BN', 3: 'BATN' } }; })));
+test('a switch in the minus wire of the battery', () => {
+  quiet(meter(t => { t.batsock.legs.minus = 'BN'; t.s2 = { part: 'switch-a', legs: { 2: 'BN', 3: 'BATN' } }; }));
+  // SPDT on BAT-: connects to GND in pos 3, shorts to BAT+ in pos 1 (S1)
+  only(meter(t => { t.batsock.legs.minus = 'BN'; t.s2 = { part: 'switch-a', me: 'the second switch', legs: { 2: 'BN', 3: 'BATN', 1: 'BATP' } }; }), 'stop', /^Plus can touch minus\. When you use the second switch, plus goes straight to minus, from the battery/);
+  // DPDT switch: normal in one position, reversed in the other (S1c)
+  PADS.dpdt = { me: 'the flip switch', legs: [['a', 0, 0], ['b', 1, 0], ['c', 2, 0], ['d', 3, 0], ['e', 4, 0], ['f', 5, 0]], ways: [{ from: 'a', to: 'c', at: 'norm' }, { from: 'b', to: 'd', at: 'norm' }, { from: 'a', to: 'e', at: 'rev' }, { from: 'b', to: 'f', at: 'rev' }] };
+  try {
+    only(meter(t => { delete t.switch; t.batsock.legs = { plus: 'BP', minus: 'BM' }; t.dp = { part: 'dpdt', legs: { a: 'BP', b: 'BM', c: 'ON', d: 'BATN', e: 'BATN', f: 'ON' } }; }), 'stop', /^The battery is the wrong way around\. When you use the flip switch, plus and minus of the battery are swapped/);
+    // Only plus to GND in rev (minus disconnected from GND)
+    only(meter(t => { delete t.switch; t.batsock.legs = { plus: 'BP', minus: 'BM' }; t.dp = { part: 'dpdt', legs: { a: 'BP', b: 'BM', c: 'ON', d: 'BATN', e: 'BATN', f: 'IDLE' } }; }), 'stop', /^The battery is the wrong way around\. When you use the flip switch, plus of the battery goes to minus of the main board/);
+    // Only minus to inPlus in rev (plus disconnected)
+    only(meter(t => { delete t.switch; t.batsock.legs = { plus: 'BP', minus: 'BM' }; t.dp = { part: 'dpdt', legs: { a: 'BP', b: 'BM', c: 'ON', d: 'BATN', e: 'IDLE', f: 'ON' } }; }), 'stop', /^The battery is the wrong way around\. When you use the flip switch, minus of the battery goes to plus of the main board/);
+  } finally { delete PADS.dpdt; }
+  // Permanently wired minus to inPlus while plus floats
+  only(meter(t => { t.batsock.legs = { plus: 'OTHER', minus: 'ON' }; }), 'stop', /^The battery is the wrong way around\. Its minus goes to plus of the main board/);
+});
 
 // ---- What a part can take
 const SCREEN = { RST: 'RST', DATA: 'DATA', CLK: 'CLK' }, SPINS = { P1: 'RST', P2: 'DATA', P3: 'CLK' }, screen = legs => ({ part: 'screen-a', legs: { ...SCREEN, GND: 'GND', VCC: '3V3', ...legs } }), air = legs => ({ part: 'sensor-a', legs: { VIN: '3V3', GND: 'GND', OUT: 'A', ...legs } }), APINS = { P4: 'A' };

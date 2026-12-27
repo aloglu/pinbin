@@ -61,19 +61,32 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   const ohms = ways.filter(w => w.ohm), soft = ways.filter(w => (w.v || w.ma) && !w.ohm && !(w.ma && w.o.f.gets)).flatMap(w => w.v && !w.one ? [w, { ...w, a: w.b, b: w.a }] : [w]), run = (v, extra = [], how = solve) => choices(ways.filter(w => w.press || w.at)).map(c => how(c, joined, root => [...given(v)(root), ...extra], ohms, soft)), full = run(volts[1]);
 
   // ---- The battery, and shortcuts from plus to minus
+  const ground = !!cell && full.some(s => s.root(minus) == s.root('GND'));
   if (cell) {
-    const on = [cell.id, sock(cell)?.id, sock(brain)?.id].filter(Boolean), ground = full.some(s => s.root(minus) == s.root('GND'));
+    const on = [cell.id, sock(cell)?.id, sock(brain)?.id].filter(Boolean);
     if (!inPlus) stop('The battery needs a battery input', `Only a board that can charge a lithium battery can work with ${cell.me}. This plan has no wires from it to such an input.`, on);
     else if (!ground && full.some(s => s.root(plus) == s.root('GND'))) stop('The battery is the wrong way around', `Its plus goes to minus of ${brain.me}. This can break ${brain.me} and start a fire.`, on);
+    else if (!ground && full.some(s => s.root(minus) == s.root(inPlus))) stop('The battery is the wrong way around', `Its minus goes to plus of ${brain.me}. This can break ${brain.me} and start a fire.`, on);
     else if (!ground) stop('The battery has no way back', `Its minus does not go to minus of ${brain.me}, so nothing works.`, on);
     else if (!full.some(s => s.root(plus) == s.root(inPlus))) stop(`The battery does not reach ${brain.me}`, `Its plus does not go to plus of the battery input of ${brain.me}.`, on);
   }
   const known = []; // With more closed contacts, a mistake that is known already comes again. It needs no second message
-  for (const s of full) if (s.clash.length && !known.some(c => c.every(w => s.closed.includes(w))) && known.push(s.closed)) for (const [a, b] of s.clash) once([a.kind, b.kind, ...s.closed.map(w => w.o.id)].sort().join(), () => {
-    const use = uniq(s.closed.map(w => w.o.me)), when = use.length ? `When you use ${and(use)}, ` : '', on = uniq([a.on, b.on, ...s.closed.map(w => w.o.id)].filter(Boolean)), to = [a, b].find(x => x.kind != 'minus'), say = t => when ? when + t : cap0(t);
-    if (a.kind == 'minus' || b.kind == 'minus') stop('Plus can touch minus', say(`plus goes straight to minus, from ${to.me}. Wires can get very hot, and a fire can start.`), on);
-    else stop('Two sources of power touch', say(`${a.me} touches ${b.me}. One of them can break the other.`), on);
-  });
+  for (const s of full) {
+    const loose = cell && plus && minus && s.root(minus) != s.root('GND'), batShort = loose && s.root(plus) == s.root(minus), p2g = loose && ground && s.root(plus) == s.root('GND'), m2p = loose && ground && inPlus && s.root(minus) == s.root(inPlus), batRev = !batShort && (p2g || m2p);
+    if (!(s.clash.length || batShort || batRev) || known.some(c => c.every(w => s.closed.includes(w)))) continue;
+    known.push(s.closed);
+    const use = uniq(s.closed.map(w => w.o.me)), when = use.length ? `When you use ${and(use)}, ` : '', say = t => when ? when + t : cap0(t), ids = s.closed.map(w => w.o.id);
+    for (const [a, b] of s.clash) once([a.kind, b.kind, ...ids].sort().join(), () => {
+      const on = uniq([a.on, b.on, ...ids].filter(Boolean)), to = [a, b].find(x => x.kind != 'minus');
+      if (a.kind == 'minus' || b.kind == 'minus') stop('Plus can touch minus', say(`plus goes straight to minus, from ${to.me}. Wires can get very hot, and a fire can start.`), on);
+      else stop('Two sources of power touch', say(`${a.me} touches ${b.me}. One of them can break the other.`), on);
+    });
+    if (batShort) once(['bat-short', ...ids].sort().join(), () => stop('Plus can touch minus', say(`plus goes straight to minus, from ${cell.me}. Wires can get very hot, and a fire can start.`), uniq([cell.id, sock(cell)?.id, ...ids].filter(Boolean))));
+    if (batRev) once(['bat-rev', ...ids].sort().join(), () => {
+      const why = p2g && m2p ? `plus and minus of ${cell.me} are swapped.` : p2g ? `plus of ${cell.me} goes to minus of ${brain.me}.` : `minus of ${cell.me} goes to plus of ${brain.me}.`;
+      stop('The battery is the wrong way around', say(`${why} This can break ${brain.me} and start a fire.`), uniq([cell.id, sock(cell)?.id, sock(brain)?.id, ...ids].filter(Boolean)));
+    });
+  }
   if (L.some(l => l[0] == 'stop')) return L; // Without these, the voltages mean nothing
   if (cell && volts.length && brain.f.charge && brain.f.charge != volts[1]) stop(`${cap0(cell.me)} does not fit the battery input`, brain.f.charge > volts[1] ? `${cap0(brain.me)} charges a battery up to ${V(brain.f.charge)}, and this one is full at ${V(volts[1])}. Too much can start a fire.` : `A full one has ${V(volts[1])}, and the battery input of ${brain.me} can take ${V(brain.f.charge)}. More can break it.`, [cell.id, brain.id]);
   if (cell && !brain.f.charge) check(`Pinbin does not know how ${brain.me} charges`, `Its record does not say at how many volts it stops. A battery that gets too much can start a fire. ${ask}`, [brain.id, cell.id]);
