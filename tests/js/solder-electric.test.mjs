@@ -122,8 +122,8 @@ test('a capacitor with a plus leg', () => {
   const c = legs => ({ part: 'cap-big', legs }); only(small({ c: c({ plus: 'GND', minus: '3V3' }) }), 'stop', /^The big capacitor is the wrong way around\. .*burst/); quiet(small({ c: c({ plus: '3V3', minus: 'GND' }) })); quiet(small({ c: { part: 'c104', legs: { 1: 'GND', 2: '3V3' } } }));
   const w = PADS['cap-big'].ways[0]; w.cap = 4; try { only(small({ pins: { '5V': '5V' }, c: c({ plus: '5V', minus: 'GND' }) }), 'stop', /^The big capacitor gets too much\. It can get 5 V, and it can take 4 V/); quiet(small({ c: c({ plus: '3V3', minus: 'GND' }) })); } finally { w.cap = 16; }
 });
-test('a small resistor gets hot', () => { // 3.3 V: 0.25 W at 43.6 Ω. 5 V: 0.25 W at 100 Ω
-  only(small({ pins: { '5V': '5V' }, r: res(75, '5V', 'GND') }), 'stop', /^The resistor gets too hot\. It must take 0\.33 W/); quiet(small({ pins: { '5V': '5V' }, r: res(120, '5V', 'GND') })); quiet(small({ r: res(47, '3V3', 'GND') }));
+test('a small resistor gets hot', () => { // 3.3 V: 0.25 W at 43.6 Ω, 0.125 W at 87.1 Ω. 5 V: 0.25 W at 100 Ω, 0.125 W at 200 Ω
+  only(small({ pins: { '5V': '5V' }, r: res(75, '5V', 'GND') }), 'stop', /^The resistor gets too hot\. It must take 0\.33 W/); only(small({ pins: { '5V': '5V' }, r: res(120, '5V', 'GND') }), 'check', /^The resistor gets hot\. .*It gets hot, do not touch it\./); only(small({ r: res(47, '3V3', 'GND') }), 'check', /^The resistor gets hot\. .*It gets hot, do not touch it\./); quiet(small({ r: res(100, '3V3', 'GND') }));
   only(small({ pins: { '5V': '5V' }, r: res(75, 'P', 'M'), a: { part: 'switch-a', legs: { 2: '5V', 3: 'P' } }, b: { part: 'switch-a', legs: { 2: 'GND', 3: 'M' } } }), 'stop', /^The resistor gets too hot/); // Between two switches, it can have no voltage at all
 });
 
@@ -188,7 +188,7 @@ test('small things: a battery alone, a pin with other things around it, and a bu
 test('exactly at a limit is still allowed', () => {
   const at = (o, more, f) => { const was = { ...o }; Object.assign(o, more); try { return f(); } finally { Object.assign(o, was); } }, sensor = v => small({ pins: { ...APINS, '5V': '5V' }, air: air({ VIN: v }) }), five = (id, more, f) => at(PADS[id], more, f), cap = PADS['cap-big'].ways[0], { pin } = PADS['board-a'];
   quiet(five('sensor-a', { gets: [['VIN', 3.3, 3.3]] }, () => sensor('3V3'))); quiet(five('sensor-a', { gets: [['VIN', 2, 5]] }, () => sensor('5V'))); quiet(at(cap, { cap: 5 }, () => small({ pins: { '5V': '5V' }, c: { part: 'cap-big', legs: { plus: '5V', minus: 'GND' } } })));
-  quiet(small({ pins: { '5V': '5V' }, r: res(100, '5V', 'GND') })); quiet(at(pin, { most: 5 }, () => small({ pins: { '5V': '5V', P1: 'S' }, r: res(10000, '5V', 'S') }))); quiet(at(pin, { high: 2.5 }, () => small({ pins: { '5V': '5V', P6: 'S' }, a: res(100000, '5V', 'S'), b: res(100000, 'S', 'GND') }))); // 0.25 W, 5 V and 2.5 V
+  only(small({ pins: { '5V': '5V' }, r: res(100, '5V', 'GND') }), 'check', /^The resistor gets hot\./); quiet(at(pin, { most: 5 }, () => small({ pins: { '5V': '5V', P1: 'S' }, r: res(10000, '5V', 'S') }))); quiet(at(pin, { high: 2.5 }, () => small({ pins: { '5V': '5V', P6: 'S' }, a: res(100000, '5V', 'S'), b: res(100000, 'S', 'GND') }))); // 0.25 W, 5 V and 2.5 V
   quiet(at(pin, { ma: 3.3 / 1000 * 1000 }, () => small({ pins: { P1: 'S' }, r: res(1000, 'S', 'GND') }))); const l = gives('3V3', { spare: 32 }, () => meter()); quiet(l); only(gives('3V3', { spare: 31 }, () => meter()), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 32 mA/);
 });
 // ---- Each number comes from a record. These tests change one record, and the answer must change too
@@ -243,7 +243,7 @@ test('how much more a signal leg can take', () => { // The signal has 3.3 V, and
 });
 test('how much heat a resistor can take', () => {
   const go = (watt, things) => { const l = Object.keys(PADS).filter(k => /^t\d/.test(k)); for (const k of l) PADS[k].ways[0].watt = watt; try { return small(things); } finally { for (const k of l) PADS[k].ways[0].watt = .25; } };
-  const r = { r: res(100, '3V3', 'GND') }; quiet(go(.11, r)); only(go(.1, r), 'stop', /^The resistor gets too hot\. It must take 0\.11 W, and it can take 0\.1 W\. It needs more Ω\./); // 3.3² / 100 = 0.109
+  const r = { r: res(100, '3V3', 'GND') }; quiet(go(.22, r)); only(go(.11, r), 'check', /^The resistor gets hot\./); only(go(.1, r), 'stop', /^The resistor gets too hot\. It must take 0\.11 W, and it can take 0\.1 W\. It needs more Ω\./); // 3.3² / 100 = 0.109
   only(go(.05, { pins: { P1: 'S' }, r: res(180, 'S', 'GND') }), 'stop', /^The resistor gets too hot\. It must take 0\.06 W/); only(go(.05, { pins: { P1: 'S' }, r: res(180, '3V3', 'S') }), 'stop', /too hot\. It must take 0\.06 W/); // A pin gives the power: 3.3² / 180 = 0.0605
   const c = only(go(undefined, { ...r, q: { ...res(1000, '3V3', 'GND'), me: 'the other resistor' } }), 'check', /^Pinbin does not know how hot the resistor and the other resistor can get\. No record says how many W they can take\. Here it is up to 0\.11 W\./); assert.deepEqual(c[3], ['r', 'q']);
   only(go(undefined, r), 'check', /^Pinbin does not know how hot the resistor can get\. No record says how many W it can take\. Here it is up to 0\.11 W\./); quiet(go(undefined, { r: res(1000, 'A', 'GND') })); // Nothing goes through it
@@ -271,7 +271,10 @@ test('a light needs a resistor, with enough Ω', () => {
   }
   only(small({ led: on2('lamp', 'x', 'GND'), r: res(47, '3V3', 'x') }), 'stop', /^Too much goes through the lamp\. About 28 mA goes through the lamp\. It can take 20 mA\. It needs a resistor with more Ω\./); // 1.3 / 47 = 27.7 mA
   only(has('lamp', { v: 3.3 }, () => small({ led: on2('lamp', '3V3', 'GND') })), 'stop', /^The lamp has no resistor/); // It takes all volts away. The number of its maker is only the usual one
-  has('lamp', { max: 13 }, () => quiet(small({ led: on2('lamp', 'x', 'GND'), r: res(100, '3V3', 'x') }))); only(has('lamp', { max: 12.9 }, () => small({ led: on2('lamp', 'x', 'GND'), r: res(100, '3V3', 'x') })), 'stop', /^Too much goes through the lamp/);
+  has('lamp', { max: 13 }, () => only(small({ led: on2('lamp', 'x', 'GND'), r: res(100, '3V3', 'x') }), 'check', /^The lamp is close to its limit\./)); has('lamp', { max: 14 }, () => quiet(small({ led: on2('lamp', 'x', 'GND'), r: res(100, '3V3', 'x') }))); only(has('lamp', { max: 12.9 }, () => small({ led: on2('lamp', 'x', 'GND'), r: res(100, '3V3', 'x') })), 'stop', /^Too much goes through the lamp/);
+  // 5 V LED with 150 Ω: 20 mA nominal, 22.8 mA at high USB volts and -5 % -> Check first; 180 Ω -> quiet
+  only(small({ pins: { '5V': '5V' }, led: on2('lamp', 'x', 'GND'), r: res(150, '5V', 'x') }), 'check', /^The lamp is close to its limit\. .*about 23 mA/);
+  quiet(small({ pins: { '5V': '5V' }, led: on2('lamp', 'x', 'GND'), r: res(180, '5V', 'x') }));
 });
 test('lights in a row and side by side', () => {
   const usb = things => small({ pins: { '5V': '5V' }, ...things });

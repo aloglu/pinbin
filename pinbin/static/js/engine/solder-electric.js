@@ -1,7 +1,7 @@
 // The electricity of a project on a board for solder: which voltage each point gets, for every position of a switch and with each button pressed. No project is named here.
 // The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
 import { and, cap0 } from './core.js';
-import { ASK, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
+import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil } from './limits.js';
 import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
@@ -151,13 +151,35 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     const p = net(o, n), baseV = most(full, s => s.of(p));
     for (const q of legs(o)) if (q != n && q != 'GND' && every.some(s => s.of(net(o, q)) > (s.of(p) ?? baseV ?? 0) + (o.f.over || 0) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(every, s => s.of(net(o, q))))}. ${o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);
   }
+  const hiV = v => Math.abs(v - 5) < .01 ? v * 1.05 : v;
+  let everyHi = null;
+  const worstLight = w => {
+    if (!everyHi) {
+      const oh = ohms.map(x => ({ ...x, ohm: x.ohm * .95 })), gHi = root => given(volts[1])(root).map(f => ({ ...f, v: hiV(f.v) }));
+      const runH = (extra = []) => picked.map(c => lit(c, joined, root => [...gHi(root), ...extra], oh, soft));
+      const allH = [...runH()];
+      if (sure) {
+        const pv = hiV(pin.volts);
+        for (const n of actNets) {
+          allH.push(...[0, pv].flatMap(v => runH([{ net: n, v, kind: 'pin' }])).filter(s => s.held(n).kind == 'pin'));
+          allH.push(...[0, pv].flatMap(v => runH([{ net: n, v, kind: 'pin' }, ...Object.keys(by).filter(q => q != n).map(q => ({ net: q, v: pv - v, kind: 'other pin' }))])).filter(s => s.held(n).kind == 'pin'));
+        }
+      }
+      everyHi = allH.filter(s => !soft.some(x => x.v && s.through(x) > ENDLESS));
+    }
+    return Math.max(0, ...everyHi.map(s => s.through(w)));
+  };
   for (const w of soft) {
     const top = Math.max(...every.map(s => s.through(w))), back = Math.max(...every.map(s => -s.across(w))), { me, id } = w.o, on = [id], bare = every.find(s => s.held(w.a) && s.held(w.b) && s.across(w) > .01) || (w.v ? every.find(s => s.through(w) > ENDLESS) : null); // bare: nothing holds the electricity back
     if (w.gate) { if (bare) stop(`${cap0(me)} has no resistor`, `Far too much can go from the pin into ${me}. Both can break.`, on); continue; }
     if (w.one && !w.diode && !top && !bare && back > .01) once('back' + id, () => stop(...(w.max ? dark : swapped)(me), on));
     else if (w.v && bare) stop(...(!w.diode ? [`${cap0(me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${me}.`] : -bare.out('GND') * 1000 > ENDLESS ? openDiode(me) : ['Two sources of power touch', `Electricity goes through ${me} from one to the other, and nothing holds it back. One of them can break the other.`]), on);
     else if (w.max && top > w.max + .01) stop(`Too much goes through ${me}`, `About ${+top.toPrecision(2)} mA goes through ${me}. It can take ${w.max} mA. It needs a resistor with more Ω.`, on);
-    else if (w.max && !w.diode && top) once('ok' + id, () => good.push([`${cap0(me)} has a resistor`, `At most ${Math.ceil(top - .01)} mA goes through ${me}. It can take ${w.max} mA.`, on, src(w.o)]));
+    else if (w.max && !w.diode && top) {
+      const hi = worstLight(w);
+      if (hi > w.max + .01) once('ledc' + id, () => check(...closeLight(me, ma(hi), w.max), on));
+      else once('ok' + id, () => good.push([`${cap0(me)} has a resistor`, `At most ${Math.ceil(top - .01)} mA goes through ${me}. It can take ${w.max} mA.`, on, src(w.o)]));
+    }
     if (!w.ma) continue;
     // A coil pushes back on the side where the electricity comes out. Two pins can turn it both ways, and then each way needs its diodes
     const runs = [1, -1].filter(d => (d > 0 || !w.one) && every.some(s => s.across(w) * d > .01)); if (!runs.length) continue;
@@ -203,7 +225,8 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   for (const w of ohms) {
     if (!w.ohm) continue;
     const watt = most(seen, s => s.of(w.a) === undefined || s.of(w.b) === undefined ? undefined : (s.of(w.a) - s.of(w.b)) ** 2 / w.ohm);
-    if (watt > w.watt) stop(...tooHot(w.o.me, watt, w.watt), [w.o.id]);
+    if (watt > w.watt + 1e-9) stop(...tooHot(w.o.me, watt, w.watt), [w.o.id]);
+    else if (w.watt && watt > w.watt / 2 + 1e-9) check(...warmHot(w.o.me, watt, w.watt), [w.o.id]);
     else if (watt && !w.watt) cold.push([w.o, watt]);
   }
   if (cold.length) check(...howHot(and(uniq(cold.map(c => c[0].me))), Math.max(...cold.map(c => c[1])), cold.length > 1), uniq(cold.map(c => c[0].id)));

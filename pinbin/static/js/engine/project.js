@@ -5,7 +5,7 @@ import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, Y
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
-import { ASK, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
+import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
 import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
@@ -250,10 +250,28 @@ export function electric(pr) {
         ...gOuts.length > 1 ? gOuts.flatMap(s => [...runG(gOuts.map(q => ({ net: q, v: q == s ? V : 0, kind: 'pin' }))), ...runG(gOuts.map(q => ({ net: q, v: q == s ? 0 : V, kind: 'pin' })))]) : [],
       ] : runG([]);
       const wild = s => gSoft.some(w => w.v && s.through(w) > ENDLESS), calm = runs.filter(s => !wild(s));
-      return { g, gOhms, gSoft, gSw, gNets, gOuts, partial: picked.partial, calm };
+      return { g, gOhms, gSoft, gSw, gNets, gOuts, picked, partial: picked.partial, calm };
     });
     if (fullRun && partsNet.some(p => p.partial)) L.push(['check', 'Pinbin did not check every button combination', 'This plan has many buttons or switches. Pinbin checked them alone, in pairs, and all together, not every combination.', [...new Set(partsNet.filter(p => p.partial).flatMap(p => p.gSw.filter(w => w.press).map(w => w.o.id)))]]);
     const softFlow = e => Math.round(Math.max(0, ...partsNet.flatMap(p => p.gSoft.filter(w => w.o == e.o && (w.from == e.from && w.to == e.to || !w.one && w.from == e.to && w.to == e.from)).flatMap(w => p.calm.map(s => s.through(w))))) * 100) / 100;
+    const hiV = v => Math.abs(v - 5) < .01 ? v * 1.05 : v, hiFixed = baseFixed.map(f => ({ ...f, v: hiV(f.v) })), Vhi = hiV(V);
+    const softFlowHi = e => {
+      let mx = 0;
+      for (const p of partsNet) {
+        const ws = p.gSoft.filter(w => w.o == e.o && (w.from == e.from && w.to == e.to || !w.one && w.from == e.to && w.to == e.from));
+        if (!ws.length) continue;
+        if (!p.calmHi) {
+          const oh = p.gOhms.map(w => ({ ...w, ohm: w.ohm * .95 })), runH = extra => p.picked.map(c => lit(c, [], () => [...hiFixed, ...extra], oh, p.gSoft));
+          const rs = p.gOuts.length ? [
+            ...runH(p.gOuts.map(s => ({ net: s, v: Vhi, kind: 'pin' }))), ...runH(p.gOuts.map(s => ({ net: s, v: 0, kind: 'pin' }))),
+            ...p.gOuts.length > 1 ? p.gOuts.flatMap(s => [...runH(p.gOuts.map(q => ({ net: q, v: q == s ? Vhi : 0, kind: 'pin' }))), ...runH(p.gOuts.map(q => ({ net: q, v: q == s ? 0 : Vhi, kind: 'pin' })))]) : [],
+          ] : runH([]);
+          p.calmHi = rs.filter(s => !p.gSoft.some(w => w.v && s.through(w) > ENDLESS));
+        }
+        for (const w of ws) for (const s of p.calmHi) mx = Math.max(mx, s.through(w));
+      }
+      return Math.round(mx * 100) / 100;
+    };
     const pinOutAt = (s, v) => sum(partsNet.filter(p => p.gNets.has(s)).map(p => { const l = p.calm.filter(st => st.held(s)?.v === v).map(st => (v ? st.out(s) : -st.out(s)) * 1000); return l.length ? Math.max(...l) : 0; }));
     const railMinOut = n => sum(partsNet.filter(p => p.gNets.has(n)).map(p => { const l = p.calm.map(st => st.out(n) * 1000); return l.length ? Math.min(...l) : 0; }));
     const lowered = [];
@@ -318,7 +336,11 @@ export function electric(pr) {
       if (f.i == Infinity) once('short' + f.ids.join(), () => diode && !led && !gate && !pow(f.end) ? stop(...openDiode(diode.o.me), f.ids) : led ? stop(`${cap0(led.o.me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${led.o.me}.`, f.ids) : gate ? stop(`${cap0(gate.o.me)} has no resistor`, `Far too much can go from the pin into ${gate.o.me}. Both can break.`, f.ids) : pow(f.end) ? stop('Two supplies can touch', `${voltSay(f.src)} goes straight to ${voltSay(f.end)}. This can break ${B.me} and everything on it.`, f.ids) : stop('Plus can touch minus', `${f.q.some(e => e.press) ? `When you use ${f.q.find(e => e.press).o.me}, plus` : 'Plus'} goes straight to minus. Wires can get very hot.`, f.ids));
       else {
         let bad = false;
-        for (const e of f.q) if (e.max && !e.diode && !e.press) { const i = softFlow(e); if (i > e.max + .01) { bad = true; once('led' + e.o.id, () => stop(`Too much goes through ${e.o.me}`, `About ${ma(i)} goes through ${e.o.me}. It can take ${e.max} mA. It needs a resistor with more Ω.`, idsOf(through(e)))); } }
+        for (const e of f.q) if (e.max && !e.diode && !e.press) {
+          const i = softFlow(e);
+          if (i > e.max + .01) { bad = true; once('led' + e.o.id, () => stop(`Too much goes through ${e.o.me}`, `About ${ma(i)} goes through ${e.o.me}. It can take ${e.max} mA. It needs a resistor with more Ω.`, idsOf(through(e)))); }
+          else if (fullRun && i > 0) { const hi = softFlowHi(e); if (hi > e.max + .01) once('ledc' + e.o.id, () => L.push(['check', ...closeLight(e.o.me, ma(hi), e.max), idsOf(through(e))])); }
+        }
         for (const e of f.q) if (e.diode && e.max) { const i = softFlow(e); if (i > e.max + .01) { bad = true; once('led' + e.o.id, () => stop(`Too much goes through ${e.o.me}`, `About ${ma(i)} goes through ${e.o.me}. It can take ${e.max} mA.`, idsOf(through(e)))); } }
         if (!bad && f.pin && load && f.i > B.pinMax) once('pin' + f.ids.join(), () => (said.add('pin ' + f.src).add('pin ' + f.end), stop(`${cap0(load.o.me)} needs more than a pin can give`, `It needs about ${ma(f.i)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids)));
         else if (!bad && f.pin && !load && f.i > B.pinMax) {
@@ -363,7 +385,7 @@ export function electric(pr) {
     }
     {
       const hot = {}; for (const p of partsNet) for (const w of p.gOhms) if (w.ohm > 0) { const mw = Math.max(0, ...p.calm.map(s => s.of(w.a) === undefined || s.of(w.b) === undefined ? 0 : (s.of(w.a) - s.of(w.b)) ** 2 / w.ohm)); if (mw > (hot[w.o.id]?.w ?? 0)) hot[w.o.id] = { w: mw, e: w }; }
-      const l = Object.values(hot); for (const { w, e } of l) if (e.watt && w > e.watt + 1e-9) stop(...tooHot(e.o.me, w, e.watt), [e.o.id]);
+      const l = Object.values(hot); for (const { w, e } of l) if (e.watt && w > e.watt + 1e-9) stop(...tooHot(e.o.me, w, e.watt), [e.o.id]); else if (fullRun && e.watt && w > e.watt / 2 + 1e-9) L.push(['check', ...warmHot(e.o.me, w, e.watt), [e.o.id]]);
       const open = l.filter(({ w, e }) => !e.watt && w > MILD + 1e-9); if (open.length) L.push(['check', ...howHot(listOf(open.map(h => h.e.o.me)), Math.max(...open.map(h => h.w)), open.length > 1), open.map(h => h.e.o.id)]);
     }
     for (const s of outs) {

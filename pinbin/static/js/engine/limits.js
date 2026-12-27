@@ -56,6 +56,8 @@ export const swapped = me => [`${cap0(me)} is the wrong way around`, `Plus and m
 export const dark = me => [`${cap0(me)} is the wrong way around`, `Nothing can go through ${me} like this, so it stays dark.`];
 export const openDiode = me => [`${cap0(me)} is the wrong way around`, 'It leads plus straight to minus. Wires can get very hot.'];
 export const tooHot = (me, watt, max) => [`${cap0(me)} gets too hot`, `It must take ${+watt.toPrecision(2)} W, and it can take ${max} W. It needs more Ω.`];
+export const warmHot = (me, watt, max) => [`${cap0(me)} gets hot`, `It must take ${+watt.toPrecision(2)} W, which is more than half of ${max} W. It gets hot, do not touch it. Use a resistor with more Ω or more W.`];
+export const closeLight = (me, high, max) => [`${cap0(me)} is close to its limit`, `If the power is a little higher or the resistor has 5 % less Ω, about ${high} can go through ${me}. It can take ${max} mA. Use a resistor with more Ω.`];
 export const howHot = (who, watt, many) => [`Pinbin does not know how hot ${who} can get`, `No record says how many W ${many ? 'they' : 'it'} can take. Here it is up to ${+watt.toPrecision(2)} W. ${ASK}`];
 export const transOver = (me, flow, max) => [`Too much goes through ${me}`, `It must switch about ${flow}, and ${me} can take ${max} mA at most. It can get very hot and break. It needs a stronger transistor.`];
 export const transNoMax = (me, flow) => [`Pinbin does not know what ${me} can switch`, `It must switch about ${flow}, and its record does not say how many mA it can take. ${ASK}`];

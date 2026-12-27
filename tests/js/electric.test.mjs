@@ -21,13 +21,15 @@ test('a light needs a resistor, with enough Ω', () => {
   stops(el({ lamp: { plus: 'A', minus: 'GND' } }, out('A')), ['The lamp has no resistor', 'Nothing holds the electricity back, so far too much goes through the lamp.', ['lamp']]);
   for (const n of [2, 3]) { const l = Array.from({ length: n }, (_, i) => `lamp_${i + 1}`); stops(other('lamp', { ways: [{ from: 'plus', to: 'minus', v: 2.5, max: 20, one: 1 }] }, () => el(Object.fromEntries(l.map((id, i) => [id, { plus: i ? 'x' + i : '5V', minus: i == n - 1 ? 'GND' : 'x' + (i + 1) }])))), ['Lamp 1 has no resistor', 'Nothing holds the electricity back, so far too much goes through lamp 1.', l]); } // Two or three in a row are no resistor
   stops(ohm(100, () => el(lamp('', '5V'))), ['Too much goes through the lamp', 'About 30 mA goes through the lamp. It can take 20 mA. It needs a resistor with more Ω.', ['r300', 'lamp']]);
-  assert.deepEqual(ohm(150, () => el(lamp('', '5V'))), [['none', 'The lamp has a resistor', 'With 150 Ω, about 20 mA goes through the lamp. It can take 20 mA.', ['r300', 'lamp'], 'lamp/0 main']], 'exactly its limit');
+  assert.deepEqual(ohm(150, () => el(lamp('', '5V'))).map(c => [c[0], c[1]]), [['check', 'The lamp is close to its limit']], 'at 20 mA nominal, high USB volts and -5 % gives Check first');
+  assert.deepEqual(ohm(180, () => el(lamp('', '5V'))), [['none', 'The lamp has a resistor', 'With 180 Ω, about 17 mA goes through the lamp. It can take 20 mA.', ['r300', 'lamp'], 'lamp/0 main']], 'safe margin keeps normal text');
   const low = el({ lamp_1: { plus: '5V', minus: 'x' }, lamp_2: { plus: 'x', minus: 'y' }, lamp_3: { plus: 'y', minus: 'z' }, r300: { 1: 'z', 2: 'GND' } }); assert.deepEqual(low.map(c => [c[1], c[2]]), [1, 2, 3].map(n => [`Lamp ${n} has a resistor`, `With 300 Ω, about 0 mA goes through lamp ${n}. It can take 20 mA.`])); // 6 V is more than 5 V
 });
 test('two ways into one light add up', () => {
   const two = n => ohm(n, () => el({ r300_1: { 1: '5V', 2: 'x' }, r300_2: { 1: '5V', 2: 'x' }, lamp: { plus: 'x', minus: 'GND' } }));
   stops(two(160), ['Too much goes through the lamp', 'About 38 mA goes through the lamp. It can take 20 mA. It needs a resistor with more Ω.', ['r300_1', 'lamp', 'r300_2']]); // 18.75 mA each, so one alone looks right
-  assert.deepEqual(two(300), [['none', 'The lamp has a resistor', 'At most 20 mA goes through the lamp. It can take 20 mA.', ['r300_1', 'lamp', 'r300_2'], 'lamp/0 main']]);
+  assert.deepEqual(two(300).map(c => [c[0], c[1]]), [['check', 'The lamp is close to its limit']]);
+  assert.deepEqual(two(360), [['none', 'The lamp has a resistor', 'At most 17 mA goes through the lamp. It can take 20 mA.', ['r300_1', 'lamp', 'r300_2'], 'lamp/0 main']]);
 });
 test('plus goes straight to minus', () => {
   const short = (b, on) => ['Plus can touch minus', b + ' goes straight to minus. Wires can get very hot.', on]; stops(el({ push: { x: '5V', y: 'GND' } }), short('When you use the button, plus', ['push'])); stops(el({ eye: { 1: '5V', 2: 'GND' } }), short('Plus', ['eye']));
@@ -138,11 +140,12 @@ test('a diode from plus to minus, or between two supplies', () => {
 });
 test('how hot a resistor gets on a breadboard', () => {
   const go = (n, watt) => ohm(n, () => el({ r300: { 1: '5V', 2: 'GND' } }), watt), hot = (w, max) => ['The 300 Ω resistor gets too hot', `It must take ${w} W, and it can take ${max} W. It needs more Ω.`, ['r300']];
-  stops(go(80, .25), hot(.31, .25)); assert.deepEqual(go(100, .25), [], 'exactly its limit: 5² / 100 = 0.25 W'); assert.deepEqual(go(250, null), [], '0.1 W. Every usual resistor takes that');
+  stops(go(80, .25), hot(.31, .25)); assert.deepEqual(go(100, .25).map(c => [c[0], c[1]]), [['check', 'The 300 Ω resistor gets hot']], 'exactly its limit (0.25 W > 0.125 W) gets Check first, not Stop'); assert.deepEqual(go(200, .25), [], 'exactly half (0.125 W) stays quiet'); assert.deepEqual(go(250, null), [], '0.1 W. Every usual resistor takes that');
   assert.deepEqual(go(240, null), [['check', 'Pinbin does not know how hot the 300 Ω resistor can get', 'No record says how many W it can take. Here it is up to 0.1 W. Ask your agent for the maker’s sheet before you add power.', ['r300']]]); // 0.104 W
   const pair = ohm(100, () => el({ r300_1: { 1: '5V', 2: 'GND' }, r300_2: { 1: '5V', 2: 'GND' } }), null); assert.match(pair[0][2], /^No record says how many W they can take\. Here it is up to 0\.25 W\./); assert.equal(pair.length, 1); assert.deepEqual(pair[0][3], ['r300_1', 'r300_2']);
   assert.match(other('r1000', { ways: [{ from: '1', to: '2', ohm: 200 }] }, () => ohm(100, () => el({ r300: { 1: '5V', 2: 'GND' }, r1000: { 1: '5V', 2: 'GND' } }), 0))[0][2], /up to 0\.25 W/); stops(ohm(600, () => el({ r300: { 1: 'A', 2: 'GND' } }, out('A')), .04), hot(.042, .04)); // From a pin: 5² / 600
-  assert.deepEqual(ohm(100, () => el({ r300_1: { 1: '5V', 2: 'x' }, r300_2: { 1: 'x', 2: 'GND' } }), .07), [], 'two in a row share it: 25 mA and 0.0625 W each');
+  assert.deepEqual(ohm(100, () => el({ r300_1: { 1: '5V', 2: 'x' }, r300_2: { 1: 'x', 2: 'GND' } }), .07).map(c => [c[0], c[1]]), [['check', '300 Ω resistor 1 gets hot'], ['check', '300 Ω resistor 2 gets hot']], 'two in a row share it: 0.0625 W each (> 0.035 W half limit, no Stop)');
+  assert.deepEqual(ohm(100, () => el({ r300_1: { 1: '5V', 2: 'x' }, r300_2: { 1: 'x', 2: 'GND' } }), .125), [], 'two in a row at 0.0625 W each <= half of 0.125 W stay quiet');
 });
 test('breadboard solver: parallel dividers, T-network, series-parallel resistors, 4-pin button, series LEDs, back-feeding (1c)', () => {
   // B4a: two 1 kΩ in parallel from 5V to IN (500 Ω) + 2 kΩ to GND -> 4.0 V > 3.6 V
@@ -466,4 +469,17 @@ test('diode beside a coil: summed Ω, diode max, polarized whichCoil, and 4-diod
       }
     });
   } finally { for (const k of ['di', 'coil', 'r30', 'sens5', 'relay']) { delete FIT[k]; delete P[k]; } }
+});
+test('resistor above half watt and LED close to limit at high USB volts / -5 % (1j)', () => {
+  // 5 V across 180 Ω = 0.139 W (> 0.125 W half of 0.25 W) -> Check first "gets hot, do not touch it"
+  const warm = ohm(180, () => el({ r300: { 1: '5V', 2: 'GND' } }), .25);
+  assert.equal(warm.length, 1); assert.equal(warm[0][0], 'check'); assert.match(warm[0][2], /It gets hot, do not touch it/);
+  // 5 V across 200 Ω = 0.125 W (<= half of 0.25 W) -> quiet
+  assert.deepEqual(ohm(200, () => el({ r300: { 1: '5V', 2: 'GND' } }), .25), []);
+  // LED with 160 Ω at 5 V: nominal (5 - 2) / 160 = 18.75 mA <= 20 mA, but (5.25 - 2) / (160 * 0.95) = 21.4 mA > 20 mA -> Check first
+  const close = ohm(160, () => el(lamp('', '5V')));
+  assert.equal(close.length, 1); assert.equal(close[0][0], 'check'); assert.match(close[0][1], /is close to its limit$/); assert.match(close[0][2], /about 21 mA/);
+  // LED with 180 Ω at 5 V: nominal 16.7 mA, worst-case 19.0 mA <= 20 mA -> quiet with normal number (17 mA)
+  const ok = ohm(180, () => el(lamp('', '5V')));
+  assert.equal(ok.length, 1); assert.equal(ok[0][0], 'none'); assert.match(ok[0][2], /With 180 Ω, about 17 mA/);
 });
