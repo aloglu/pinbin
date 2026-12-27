@@ -267,3 +267,32 @@ def test_a_file_with_two_sets_of_records(web):
         z.writestr("pinbin.db", b"other")
     r = web.post("/api/restore", content=out.getvalue())
     assert r.status_code == 422 and "not a backup" in r.json()["detail"]
+
+
+def test_real_unpacked_bytes_cannot_pass_the_size_limit(web, monkeypatch):
+    # Upload itself respects MOST even when the disk has plenty of free space
+    good = web.get("/api/backup").content
+    monkeypatch.setattr(backup, "MOST", 1000)
+    r = web.post("/api/restore", content=good)
+    assert r.status_code == 422 and "not enough space" in r.json()["detail"]
+    # Streaming unpack aborts if decompressed bytes exceed the limit despite a small header size
+    tiny = packed(**{"pinbin.db": b"x"})
+    monkeypatch.setattr(zipfile.ZipFile, "open", lambda self, info, *a, **kw: io.BytesIO(b"0" * 5000))
+    r2 = web.post("/api/restore", content=tiny)
+    assert r2.status_code == 422 and "not enough space" in r2.json()["detail"]
+
+
+def test_failed_restore_removes_newly_added_photos(web, monkeypatch):
+    photos = web.folder / "photos"
+    extra = photos / "brand-new.png"
+    extra.write_bytes(b"new-img")
+    file = web.get("/api/backup").content
+    extra.unlink()
+
+    def full(_):
+        raise sqlite3.OperationalError("database or disk is full")
+    monkeypatch.setattr(web.app.state.store, "replace", full)
+    id_ = web.post("/api/restore", content=file).json()["id"]
+    with pytest.raises(sqlite3.OperationalError):
+        web.post(f"/api/restore/{id_}")
+    assert not extra.exists()

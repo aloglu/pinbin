@@ -35,8 +35,8 @@ def save(store, photos, to):
 def _records(db):
     """The records in the file, or Invalid. Somebody could have chosen any file, so look at everything before Pinbin uses it."""
     c = sqlite3.connect(db, isolation_level=None)
+    own = sqlite3.connect(":memory:")
     try:
-        own = sqlite3.connect(":memory:")
         own.executescript(SCHEMA)
         parts = "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
         version = c.execute("PRAGMA user_version").fetchone()[0]
@@ -44,8 +44,8 @@ def _records(db):
             raise Invalid("This backup is from a newer Pinbin. Update this one first.")
         if not set(c.execute(parts)) <= set(own.execute(parts)) or c.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or c.execute("PRAGMA foreign_key_check").fetchone():
             raise Invalid("This is not a backup of Pinbin, or it is damaged.")
-        own.close()
     finally:
+        own.close()
         c.close()
     store = Store(db)
     try:
@@ -66,11 +66,18 @@ def unpack(file, to):
             names = [i.filename for i in every]
             if "pinbin.db" not in names or len(set(names)) != len(names) or not all(n == "pinbin.db" or PHOTO.fullmatch(n) for n in names):
                 raise Invalid("This is not a backup of Pinbin.")
-            if sum(i.file_size for i in every) > min(MOST, shutil.disk_usage(to).free // 2):
+            limit = min(MOST, shutil.disk_usage(to).free // 2)
+            if sum(i.file_size for i in every) > limit:
                 raise Invalid("There is not enough space for this backup.")
+            (to / "photos").mkdir(exist_ok=True)
+            total = 0
             for i in every:
-                z.extract(i, to)  # This also compares each file with its check number
-        (to / "photos").mkdir(exist_ok=True)
+                with z.open(i) as src, open(to / i.filename, "wb") as dst:
+                    while chunk := src.read(65536):
+                        total += len(chunk)
+                        if total > limit:
+                            raise Invalid("There is not enough space for this backup.")
+                        dst.write(chunk)
         return {**_records(to / "pinbin.db"), "photos": len(names) - 1}
     except (zipfile.BadZipFile, zlib.error, UnicodeDecodeError, sqlite3.DatabaseError, json.JSONDecodeError, KeyError, TypeError, RuntimeError, NotImplementedError, EOFError):
         raise Invalid("This is not a backup of Pinbin, or it is damaged.") from None
@@ -87,13 +94,18 @@ def restore(store, photos, new, old):
         save(store, photos, old / f"before-restore-{n}.zip")
         here = {f.name for f in (new / "photos").iterdir()}
         before = Path(mkdtemp(dir=new))
+        added = []
         try:
             for name in here:  # First the photos, so that no record ever names one that is not there
                 if (photos / name).exists():
                     (photos / name).replace(before / name)
+                else:
+                    added.append(name)
                 (new / "photos" / name).replace(photos / name)
             change = store.replace(new / "pinbin.db")
         except BaseException:  # The old records are still there, so they get their own photos back
+            for name in added:
+                (photos / name).unlink(missing_ok=True)
             for f in before.iterdir():
                 f.replace(photos / f.name)
             raise

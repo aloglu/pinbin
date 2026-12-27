@@ -419,7 +419,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
             with open(to / "sent.zip", "wb") as f:
                 async for some in request.stream():
                     size += len(some)
-                    if size > shutil.disk_usage(to).free // 2:
+                    if size > min(backup.MOST, shutil.disk_usage(to).free // 2):
                         raise Invalid("There is not enough space for this backup.")
                     await run_in_threadpool(f.write, some)
             found = await run_in_threadpool(backup.unpack, to / "sent.zip", to)
