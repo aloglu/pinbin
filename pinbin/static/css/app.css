@@ -2039,7 +2039,9 @@ a.t {
 }
 .door:not(:has(#in)) .jumper,
 .door:has(#known[hidden]) .jumper { /* Loose: it ends before the page */
-  width: calc(6 * var(--u));
+  box-sizing: border-box;
+  width: calc(6.9 * var(--u));
+  border-left: calc(0.9 * var(--u)) solid #1d1f20;
 }
 .door:not(:has(#in)) main,
 .door:has(#known[hidden]) main {
@@ -2089,7 +2091,9 @@ a.t {
   }
   .door:not(:has(#in)) .jumper {
     width: calc(0.5 * var(--u));
-    height: calc(5 * var(--u));
+    height: calc(5.9 * var(--u));
+    border-bottom: calc(0.9 * var(--u)) solid #1d1f20;
+    border-left: 0;
   }
 }
 .door .b {
