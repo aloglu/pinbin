@@ -12,7 +12,7 @@ import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from '
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
 import { copyMcp, newPasskey, removeAgent, removePasskey, renamePasskey, signOut, takeKeys } from './keys.js';
-import { sendList, share, takeLinks } from './share.js';
+import { sendList, share, shareAll, takeLinks } from './share.js';
 import { NEW, nameIt, tapWord } from './details.js';
 import { KEEP, closeSearch, list, openSearch, rowsIn, seek, showArchive, step } from './list.js';
 import { DOES, allArrived, count, goInside, inProject, news, pick, saveCount, saveField, typing, write, written } from './actions.js';
@@ -84,6 +84,7 @@ document.addEventListener('click', e => {
   else if (d.agent) removeAgent(d.agent);
   else if (d.newPasskey !== undefined) newPasskey();
   else if (d.copyMcp !== undefined) copyMcp(b);
+  else if (d.shareAll) shareAll(d.shareAll, b);
   else if (d.signOut !== undefined) signOut();
   else if (d.home !== undefined) { ST.home = true; if (ST.entry.step !== undefined) goBack(); else { ST.sel = ST.term = null; ST.home = false; paint(); } }
   else if (d.does) DOES[d.does]();
@@ -142,7 +143,7 @@ addEventListener('keydown', e => {
     if (/owned|want/.test(t.dataset.f) && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); count(t.dataset.f, n => n + (e.key == 'ArrowUp' ? 1 : -1)); paint(); }
     return;
   }
-  if (e.key == '/' && !ST.guest) { e.preventDefault(); openSearch(); }
+  if (e.key == '/' && (!ST.guest || ST.base)) { e.preventDefault(); openSearch(); }
   if (e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (ST.entry.step === undefined && ST.cur[0] != 'find' && ST.sel) { ST.sel = null; paint(); } else away(goBack); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
   if (stepNow() && !view.contains(t) && /^Arrow(Left|Right)$/.test(e.key)) $(`#rows [data-nav="${e.key == 'ArrowLeft' ? -1 : 1}"]`)?.click();
   if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) {
@@ -171,10 +172,10 @@ setInterval(() => { if (!document.hidden && (++ticks % 3 == 0 || planNow() && ro
 hooks.paint = paint; hooks.toast = toast;
 { // Everything that came with the page
   const first = JSON.parse($('#workshop').textContent);
-  ST.types = first.types; ST.guest = first.guest || ''; takeLinks(first.links); take(first); takeKeys(first.keys);
-  if (ST.guest) { forgetWants(); $('#app').classList.add('guest'); }
+  ST.types = first.types; ST.guest = first.guest || ''; ST.base = first.base || ''; takeLinks(first.links); take(first); takeKeys(first.keys);
+  if (ST.guest) { forgetWants(); $('#app').classList.add(ST.base ? 'visitor' : 'guest'); if (ST.base) $$('#lists a').forEach(a => { a.href = ST.base + a.getAttribute('href'); }); }
 }
-if (ST.guest) ST.here = ST.guest;
+if (ST.guest && !ST.base) ST.here = ST.guest;
 else { // Which page is this? Links from before 24 December 2026 look like /#part-led
   const old = /^#(parts|projects|shopping|settings|(?:part|project|buy|find)-.+)$/.exec(location.hash)?.[1], h = old ? old.replace('shopping', 'to-buy') : keyOf(location.pathname);
   ST.here = isList(h) || itemOf(pageOf(h)) ? h : 'parts';

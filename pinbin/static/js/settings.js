@@ -8,6 +8,7 @@ import { placesBody, placesSay } from './places.js';
 import { logBody } from './log.js';
 import { organizerPage } from './organizers.js';
 import { headRow, rowTo } from './rows.js';
+import { allBody, allSay } from './share.js';
 import { paint } from './page.js';
 
 // The colors belong to this device. theme.js reads them before the page is drawn
@@ -35,6 +36,7 @@ const PAGES = {
   colors: { group: 'This device', name: 'Colors', say: 'This setting is for this device only. Your phone and your computer can have different ones.', now: () => themeSay(), body: () => themeBody(), on: always },
   'sign-in': { group: 'Access', name: 'Sign-in', say: 'You open Pinbin with a passkey: your face, your finger or the code of your device.', now: () => signInSay(), body: () => signInBody(), on: () => keysOn() },
   agents: { group: 'Access', name: 'Agents', say: 'Give your agent this address. It opens a page of Pinbin, and there you allow it. It can change your records, but it cannot reach these settings.', now: () => agentsSay(), body: () => agentsBody(), on: () => keysOn() },
+  sharing: { group: 'Access', name: 'Sharing', say: 'One link that shows your parts, with their counts and photos, and your projects. Anyone with the link can look, and cannot change anything. They do not see To Buy, places, notes, the history or Settings.', now: () => allSay(), body: () => allBody(), on: always },
   history: { group: 'Records', name: 'History', say: 'Everything that changed in Pinbin, and who did it.', now: () => '', body: () => logBody(), on: always },
   backup: { group: 'Records', name: 'Backup', say: 'One file with all your records, their history and your photos.', now: () => '', body: () => backupBody, on: always },
 };

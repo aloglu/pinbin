@@ -1,4 +1,4 @@
-"""Links that show one part or one project to somebody without access. They can only look.
+"""Links that show one part, one project or all of Pinbin to somebody without access. They can only look.
 
 What a visitor gets is a list of what they may see, and never a list of what to hide. So a new field stays private until somebody adds it here.
 The links are not in the workshop's own file. A backup in the wrong hands then opens nothing, and a restore never brings back a link that was stopped.
@@ -12,14 +12,20 @@ from datetime import datetime, timezone
 from .kinds import KINDS
 from .store import Missing
 
+ALL = "*"  # In place of a record: the link that shows all parts and projects. No id looks like this
 PART = ("id", "name", "type", "model", "what", "care", "check", "unsure", "facts", "pins", "src", "shape", "fit")
 IN_PROJECT = ("id", "name", "type", "model", "what", "check", "unsure", "shape", "fit")  # A part of a shared project: only what its picture, steps and checks need
 PROJECT = ("id", "name", "goal", "about", "board", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
            "solder", "wiring", "tests", "variants", "wire", "sources", "plan")
 
 
+IN_ALL = (*PART, "path", "owned", "photo")  # A part in the list of a visitor who may see all of Pinbin
+
+
 def shown(now, id):
     """What the page needs to show this one record: ("part" or "project", the workshop as a visitor sees it), or None. now: what Store.all() gives."""
+    if id == ALL:
+        return "all", _everything(now)
     parts = {p["id"]: p for p in now["part"]}
     out = {"version": 0, **{k: [] for k in KINDS if k != "organizer"}}  # Where the parts are is private
     if id in parts:
@@ -29,6 +35,22 @@ def shown(now, id):
     if not project or not set(need) <= set(parts):  # Without all of its parts, a project has no picture and no steps
         return None
     return "project", {**out, "project": [_only(PROJECT, project)], "part": [_in_project(parts[i]) for i in need]}
+
+
+def _everything(now):
+    """All parts that the person has, and all projects. A part that they only want to buy is not in the list. A project that needs it brings it along, as a shared project does."""
+    parts, wanted = {p["id"]: p for p in now["part"]}, {b["part"] for b in now["buy"] if b["state"] != "arrived"}
+    listed = {i for i, p in parts.items() if p.get("owned") or p.get("count") or i not in wanted}
+    projects = [p for p in now["project"] if set(needs(p, parts)) <= set(parts)]
+    more = {i for p in projects for i in needs(p, parts)} - listed
+    return {"version": 0, **{k: [] for k in KINDS if k != "organizer"},
+            "part": [{**_only(IN_ALL, p), **({"count": "Not counted"} if p.get("count") else {})} if i in listed else {**_in_project(p), **_only(("path",), p)} for i, p in parts.items() if i in listed or i in more],
+            "project": [_only((*PROJECT, "path", "archived"), p) for p in projects]}
+
+
+def photos(now):
+    """The files of the photos that a visitor of all of Pinbin may see"""
+    return {p["photo"] for p in _everything(now)["part"] if p.get("photo")}
 
 
 def _only(fields, record):

@@ -3,7 +3,7 @@
 - Passkeys: see keys.py. A person has a session in a cookie, and an agent has a key.
 - Cloudflare Access: it checks the person first, and Pinbin checks the proof that it sends along.
 
-Three things are open to everybody: /healthz, which says only a number, /share/, where a visitor with a link can look at one part or project,
+Three things are open to everybody: /healthz, which says only a number, /share/, where a visitor with a link can look at one part, one project or the whole list,
 and, with passkeys, the addresses where an agent asks for its key. See oauth.py. They give nothing without the yes of the person."""
 
 import asyncio

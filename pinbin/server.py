@@ -10,6 +10,7 @@ import threading
 from datetime import date
 from pathlib import Path
 from tempfile import mkdtemp
+from urllib.parse import unquote
 from uuid import uuid4
 
 from fastapi import FastAPI, Query, Request
@@ -26,7 +27,8 @@ from .kinds import PLACES, TYPES, Invalid
 from .log import Log, everything
 from .mcp import Agent
 from .oauth import OAuth, Wrong
-from .share import Links, shown
+from .share import ALL, Links, shown
+from .share import photos as shared_photos
 from .store import Conflict, Missing, Store, boxes, simple
 from .work import Work
 
@@ -329,7 +331,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
     @app.post("/api/links/{id}")
     def start_link(id: str):
         if links.start(store.all(), id):
-            log.note("link started", record=id, **store.called(id))
+            log.note("link started", record=id, **(store.called(id) or {}))
         return links.all()
 
     @app.delete("/api/links/{id}")
@@ -339,8 +341,22 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
         return links.all()
 
     # Everything under /share is open to everybody. See access.py. So nothing but this may stand there
+    app.mount("/share/static", Files(directory=STATIC), "shared-static")
+
+    @app.get("/share/{key}/photos/{name}")
+    def shared_photo(key: str, name: str):
+        if links.record(key) != ALL or name not in shared_photos(store.all()) or not (photos / name).is_file():
+            raise Missing("There is no such photo")
+        return FileResponse(photos / name, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})  # Not kept, so a stopped link shows nothing any more
+
+    def page_in(only, rest):
+        """The addresses that a visitor of all of Pinbin can open"""
+        kind, _, path = rest.partition("/")
+        return rest in ("", "parts", "projects") or any(path in (r["path"], unquote(r["path"]), r["id"]) for r in only.get({"parts": "part", "projects": "project"}.get(kind), []))
+
     @app.get("/share/{key}")
-    def visit(key: str):
+    @app.get("/share/{key}/{rest:path}")
+    def visit(key: str, rest: str = ""):
         head = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"}
         now = store.all()
         found = shown(now, links.record(key))
@@ -348,8 +364,11 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
             text = (STATIC / "no-link.html").read_text().replace('"/static/', f'"/share/static/{edition()}/')
             return Response(text, 404, media_type="text/html", headers=head)
         kind, only = found
-        one = only[kind][0]
-        text = started({**only, "guest": f"{kind}-{one['id']}"}, "/share/static/")
+        here = kind == "all" and page_in(only, rest)
+        if rest and not here:
+            return RedirectResponse(f"/share/{key}", 302, head)  # An address of all of Pinbin that no longer exists, or never did
+        one = {"name": "Parts and projects"} if kind == "all" else only[kind][0]
+        text = started({**only, **({"guest": ALL, "base": f"/share/{key}"} if kind == "all" else {"guest": f"{kind}-{one['id']}"})}, "/share/static/")
         name, about = (html.escape(re.sub(r"\[\[(?:[^\]|]+\|)?([^\]]+)\]\]", r"\1", t)) for t in (one["name"], one.get("goal") or one.get("what", "")))
         # A chat shows these words next to the link
         text = text.replace("<title>Pinbin</title>", f'<title>{name} · Pinbin</title><meta property="og:title" content="{name}" /><meta property="og:description" content="{about}" />', 1)
@@ -440,5 +459,4 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
 
     app.mount("/photos", StaticFiles(directory=photos), "photos")
     app.mount("/static", Files(directory=STATIC), "static")
-    app.mount("/share/static", Files(directory=STATIC), "shared-static")
     return app

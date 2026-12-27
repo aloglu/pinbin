@@ -1,4 +1,5 @@
 import { ST } from './state.js';
+import { photoOf } from './rows.js';
 import { ART, draw, n2 } from './engine/drawing.js';
 import { PINS, cap0 } from './engine/core.js';
 import { esc } from './text.js';
@@ -58,7 +59,7 @@ export function showPart(p, fresh) {
   $('#blank').hidden = !!mode;
   const img = $('#photo');
   img.hidden = mode != 'photo';
-  if (mode == 'photo' && img.getAttribute('src') != '/photos/' + p.photo) { img.removeAttribute('src'); img.src = '/photos/' + p.photo; } // First nothing, or the browser shows the last photo until the new one is here
+  if (mode == 'photo' && img.getAttribute('src') != photoOf(p)) { img.removeAttribute('src'); img.src = photoOf(p); } // First nothing, or the browser shows the last photo until the new one is here
   $('#flat').hidden = mode == 'photo' || !mode;
   $('#sides').hidden = !d2 || ST.models == 'none';
   if (d2) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" data-bold="${cap0(s)}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');

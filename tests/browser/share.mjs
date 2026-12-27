@@ -100,6 +100,31 @@ export const sharing = size => async t => {
     assert.deepEqual(await p.evaluate(`const b = document.querySelector('p').getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth, getComputedStyle(document.querySelector('h1')).fontFamily.includes('Atkinson')]`), [true, true, true]);
   });
 
+  for (const theme of ['light', 'dark']) await t.test(`all of Pinbin with one link, ${theme}`, async () => {
+    const found = [], look = async name => { await wait(200); found.push(...(await auditPage(p)).map(f => `${name}: ${f.check}, ${f.where}, ${f.detail}`)); }, at = () => p.evaluate('return location.pathname'), h1 = () => seen('h1');
+    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
+    await p.go('/settings/sharing'); assert.equal((await seen('[data-share-all]')).join(), 'Make a link'); await look('without a link'); await p.tap('[data-share-all=start]'); await p.is(`document.querySelector('[data-share-all=stop]')`);
+    const base = '/share/' + (await links())['*']; assert.match(await p.text('#rows .url'), new RegExp(`${base}$`)); await look('with a link');
+    await p.evaluate(`window.SENT_TO = []; ${phone ? `navigator.share = async x => { SENT_TO.push(x.url); };` : `Object.defineProperty(navigator, 'clipboard', { value: { writeText: async x => { SENT_TO.push(x); } }, configurable: true });`} paint(); return 1`);
+    await p.tap('[data-share-all=send]', phone ? 'Send' : 'Copy'); await p.is(`SENT_TO.length == 1`); assert.deepEqual(await p.evaluate('return SENT_TO'), [url + base]); if (!phone) await p.is(`document.querySelector('[data-share-all=send]').innerText == 'Copied'`);
+    // The visitor: two lists, the counts, the search, and nothing to change
+    const asked = [], own = r => asked.push(r.request.url); p.on('Network.requestWillBeSent', own); await p.go(base); asked.length = 0;
+    assert.deepEqual((await seen('#lists a')), ['Parts', 'Projects']); assert.deepEqual(await seen('.gear, .cart, [data-share], [data-f], [data-does], [data-add]'), []); assert.match((await p.all('#ls a')).find(x => /Red LED/.test(x)), /5 owned/); await look('the parts');
+    await p.tap('#ls a[data-page="part-uno"]'); await p.is(`location.pathname == '${base}/parts/arduino-uno' && is3()`); assert.deepEqual(await seen('#rows h3'), ['In this workshop', 'About this part']); assert.deepEqual(await seen('.gear, .cart, [data-share], [data-f], [data-does], [data-add], .tabs [data-tab=History]'), []); await look('a part');
+    assert.equal(await p.evaluate(`return document.querySelector('#rows li.r').innerText.replace(/\\s+/g, ' ')`), 'Owned 1');
+    await p.tap('#rows a.go'); await p.is(`location.pathname.startsWith('${base}/projects/')`); await p.evaluate('history.back(); return 1'); await p.is(`location.pathname == '${base}/parts/arduino-uno'`);
+    if (phone) { await p.tap('[data-back]'); await p.is(`document.querySelector('#lists').checkVisibility()`); }
+    await p.tap('#lists a', 'Projects'); assert.deepEqual(await seen('#ls h3'), ['Projects']); assert.deepEqual(await seen('#ls .st, #ls .s'), []); await look('the projects');
+    await p.tap('#ls a[data-page="project-night"]'); await p.is(`location.pathname == '${base}/projects/night-light'`); await p.tap('[data-start]'); await step(1); await look('a step of a project');
+    await p.send('Page.reload'); await wait(300); await p.is(`window.READY && ST.painted`); await step(1); assert.equal(await at(), base + '/projects/night-light'); await p.key('Escape'); await step(0);
+    if (phone) { await p.tap('[data-back]'); await p.is(`document.querySelector('#lists').checkVisibility()`); }
+    await p.tap('#seek'); await p.write('#find', 'red led'); await p.is(`document.querySelector('#ls a[data-page="part-ledr"]')`); await p.write('#find', '220'); await p.is(`!document.querySelector('#ls a[data-page^="find-"]')`);
+    await p.evaluate(`news(); saveWaiting(); return 1`); await wait(300); assert.deepEqual(asked.filter(u => u.startsWith(url) && !u.startsWith(url + '/share/')), []); assert.equal(await p.evaluate(`return document.querySelectorAll('[href^="/parts"], [href^="/projects"], [src^="/photos"]').length`), 0);
+    assert.deepEqual(found, []);
+    await p.go('/settings/sharing'); await p.tap('[data-share-all=stop]'); await p.is(`/you get a new link/.test(document.querySelector('#ask').innerText)`); await p.tap('#ask .b', 'Stop sharing'); await p.toast(/Pinbin is not shared now/); await p.is(`document.querySelector('[data-share-all=start]')`);
+    assert.equal((await fetch(url + base)).status, 404); assert.equal((await fetch(url + base + '/parts/red-led-5-mm')).status, 404);
+  });
+
   await t.test('another device stopped the link: the window says so', async () => {
     await p.go('/parts/red-led-5-mm'); await fetch(`${url}/api/links/ledr`, { method: 'POST' });
     await p.tap('[data-share]'); await p.is(`document.querySelector('#share-link')`); await p.tap('#ask .b', 'Close'); await p.is(`!${window1}`);

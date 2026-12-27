@@ -115,11 +115,12 @@ export function projectBody(pr, tab) {
 const PROJECT_GROUPS = [['draft', 'Drafts'], ['building', 'In progress'], ['built', 'Built'], ['plan', 'Plans']];
 export const stateRow = pr => { const [k, t] = stateOf(pr); return k == 'built' ? `<span class="s built">${I.tick}${t}</span>` : `<span class="st wait">${t}</span>`; };
 export const oldMark = `<span class="s old">${I.box}Archived</span>`;
-const projectRow = pr => rowTo('project-' + pr.id, () => `<b>${esc(pr.name)}</b>`, () => isArchived(pr) && ST.q.trim() ? oldMark : stateRow(pr), () => isArchived(pr) && !ST.q.trim() ? '<span class="l deep"></span>' : '');
+const projectRow = pr => rowTo('project-' + pr.id, () => `<b>${esc(pr.name)}</b>`, () => ST.guest ? '' : isArchived(pr) && ST.q.trim() ? oldMark : stateRow(pr), () => isArchived(pr) && !ST.q.trim() ? '<span class="l deep"></span>' : '');
 const archiveRow = (n, open) => Object.assign(() => `<button class="r" data-archive aria-expanded="${open}">${I.box}<span class="n">Archive</span><span class="v">${n}</span></button>`, { archive: 1 });
 export function projectRows() { // The archive stands at the end, and it is closed
   const all = [...drafts(), ...projects()].sort(byName), old = all.filter(isArchived), here = onPage() && ST.cur[0] == 'project' && PLAN[ST.cur[1]], open = ST.archive ?? (!!here && isArchived(here));
-  return [...PROJECT_GROUPS.flatMap(([k, t]) => { const l = all.filter(pr => stateOf(pr)[0] == k && !isArchived(pr)); return l.length ? [headRow(t), ...l.map(projectRow)] : []; }),
+  const groups = ST.guest ? [['', 'Projects']] : PROJECT_GROUPS; // How far a build is belongs to the person
+  return [...groups.flatMap(([k, t]) => { const l = all.filter(pr => (!k || stateOf(pr)[0] == k) && !isArchived(pr)); return l.length ? [headRow(t), ...l.map(projectRow)] : []; }),
     ...old.length ? [archiveRow(old.length, open), ...open ? old.map(projectRow) : []] : []];
 }
 export const findProjects = q => search(q, [...drafts(), ...projects()].map(pr => ({ id: pr.id, name: cut(pr.name), more: ['project'], type: [], place: [], say: cut(pr.goal) }))).map(id => projectRow(PLAN[id]));

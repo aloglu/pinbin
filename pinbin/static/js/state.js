@@ -8,6 +8,7 @@ export const ST = {
   archive: null, // The archive below the projects is open or closed. Nothing: it is open only while one of its projects is open
   list: 'parts', q: '', // The open list, and the words in the search
   guest: '', // The page that somebody opened with a shared link, such as project-night. They can only look, and nothing else exists for them
+  base: '', // With a link that shows all of Pinbin: the start of each address, such as /share/x. Then guest is *
   types: [], // The groups of parts, in their order
   // What is chosen on it
   sel: null, // The chosen row: [kind, number]

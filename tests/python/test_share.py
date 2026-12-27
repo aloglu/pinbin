@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from pinbin.server import create_app
-from pinbin.share import needs, shown
+from pinbin.share import needs, photos, shown
 from tests.sample import fill
 
 TEAM = "https://team.example"
@@ -177,3 +177,67 @@ def test_only_shared_links_are_open(data, monkeypatch):
             assert c.get("/api/workshop", headers={"host": host}).status_code in (400, 401), host
         for ask in (c.post, c.put, c.delete, c.patch):
             assert ask(at).status_code == 401 and ask("/api/links/ledr").status_code == 401
+
+
+def test_all_of_pinbin(web, data):
+    """One link shows every part with its count and photo, and every project. A list says what may leave, so everything else is private."""
+    (data / "photos").mkdir(exist_ok=True)
+    for f in ("open.png", "secret.png"):
+        (data / "photos" / f).write_bytes(b"picture")
+    now = change(web, {"do": "count", "id": "ledr", "was": 5, "now": 43})
+    change(web, {"do": "edit", "id": "ledr", "rev": now["ledr"]["rev"], "set": {"place": SECRET, "note": SECRET, "photo": "open.png"}},
+           {"do": "edit", "id": "uno", "rev": now["uno"]["rev"], "set": {"place": SECRET, "note": SECRET, "count": SECRET}},
+           {"do": "create", "kind": "part", "id": "wish", "data": {"name": "A wish", "type": "Tools", "photo": "secret.png"}},
+           {"do": "create", "kind": "buy", "id": "buy-98", "data": {"part": "wish", "want": 1, "state": "ordered", "note": SECRET, "price": SECRET}},
+           {"do": "create", "kind": "buy", "id": "buy-99", "data": {"part": "ledr", "want": 1, "state": "buy"}}, BUILD)
+    at, r = share(web, "*"), web.get(share(web, "*"))
+    d, parts = inside(r), {p["id"]: p for p in inside(r)["part"]}
+    assert r.status_code == 200 and SECRET not in r.text and at.rsplit("/", 1)[1] not in json.dumps({**d, "base": ""}) and d["guest"] == "*" and d["base"] == at
+    assert {k: d[k] for k in ("version", "buy", "draft", "build")} == {"version": 0, "buy": [], "draft": [], "build": []} and "organizer" not in d and "links" not in d and "keys" not in d
+    may = {"id", "name", "type", "model", "what", "care", "check", "unsure", "facts", "pins", "src", "shape", "fit", "path", "owned", "photo", "count"}
+    assert all(set(p) <= may for p in d["part"]) and parts["ledr"]["owned"] == 43 and parts["ledr"]["photo"] == "open.png" and parts["uno"]["count"] == "Not counted"
+    assert "wish" not in parts and [p["id"] for p in d["project"]] == [p["id"] for p in web.get("/api/workshop").json()["project"]] and "trial" not in json.dumps(d["project"])
+    assert "noindex" in r.headers["x-robots-tag"] and "<title>Parts and projects · Pinbin</title>" in r.text
+    # Its addresses
+    for path in ("/parts", "/projects", "/parts/red-led-5-mm", "/parts/ledr", "/projects/night-light"):
+        assert web.get(at + path).status_code == 200, path
+    for path in ("/to-buy", "/settings", "/settings/storage", "/parts/a-wish", "/parts/nothing", "/projects/nothing", "/drafts/draft-1", "/api/workshop", "/parts/x/y"):
+        a = web.get(at + path, follow_redirects=False)
+        assert a.status_code == 302 and a.headers["location"] == at, path
+    # A photo leaves only if its part is in the list
+    a = web.get(at + "/photos/open.png")
+    assert a.content == b"picture" and a.headers["cache-control"] == "no-store"
+    for path in (at + "/photos/secret.png", at + "/photos/nothing.png", at + "/photos/..%2fpinbin.db", share(web, "ledr") + "/photos/open.png", "/share/x/photos/open.png"):
+        a = web.get(path)
+        assert b"picture" not in a.content and b"SQLite" not in a.content and a.status_code in (302, 404) or a.url.path == at, path
+    assert web.get(at + "/photos/secret.png").status_code == 404 and web.get("/share/x/photos/open.png").status_code == 404 and web.get(share(web, "ledr") + "/photos/open.png").status_code == 404
+    # Stop means at once, for each address
+    web.delete("/api/links/*")
+    for path in ("", "/parts", "/parts/ledr", "/photos/open.png"):
+        a = web.get(at + path)
+        assert a.status_code == 404 and "Red LED" not in a.text and a.content != b"picture", path
+    assert share(web, "*") != at
+
+
+def test_all_of_pinbin_brings_what_a_project_needs():
+    """A part that the person only wants to buy is in no list. A project that needs it brings the few fields that its steps need."""
+    now = {"part": [{"id": "a", "name": "A", "type": "Tools", "owned": 0, "photo": "a.png", "note": "x", "new": 1}, {"id": "b", "name": "B", "type": "Tools", "owned": 0}, {"id": "c", "name": "C", "type": "Tools", "owned": 0, "photo": "c.png"}],
+           "project": [{"id": "p", "name": "P", "board": "a", "solder": [], "with": {}, "path": "p", "new": 1}, {"id": "q", "name": "Q", "board": "gone", "solder": [], "with": {}}],
+           "buy": [{"part": "a", "state": "buy"}, {"part": "b", "state": "arrived"}, {"part": "c", "state": "ordered"}]}
+    kind, all_ = shown(now, "*")
+    assert kind == "all" and all_["part"] == [{"id": "a", "name": "A", "type": "Tools"}, {"id": "b", "name": "B", "type": "Tools", "owned": 0}]
+    assert all_["project"] == [{"id": "p", "name": "P", "board": "a", "solder": [], "with": {}, "path": "p"}] and photos(now) == set()
+
+
+def test_all_of_pinbin_changes_nothing(data, monkeypatch):
+    monkeypatch.setenv("PINBIN_OPEN", "1")
+    with TestClient(create_app(data, "", "")) as c:
+        at = share(c, "*")
+    monkeypatch.delenv("PINBIN_OPEN")
+    with TestClient(create_app(data, TEAM, "pinbin")) as c:
+        assert c.get(at + "/parts").status_code == 200
+        for ask in (c.post, c.put, c.delete, c.patch):
+            for path in (at, at + "/parts", "/api/links/*", "/api/changes"):
+                assert ask(path).status_code == 401, path
+        for path in ("/", "/parts", "/api/workshop", "/api/links", "/api/history", "/photos/open.png"):
+            assert c.get(path).status_code == 401, path

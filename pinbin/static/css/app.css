@@ -1976,6 +1976,9 @@ a.t {
     grid-column: 1;
   }
 }
+.visitor :is(#lists [data-page='to-buy'], .gear) {
+  display: none;
+}
 /* The page for the sign-in */
 .door main {
   width: min(420px, 100%);

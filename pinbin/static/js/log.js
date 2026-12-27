@@ -43,6 +43,7 @@ const many = (n, one, more = one + 's') => `${n} ${n == 1 ? one : more}`;
 const day = at => new Date(at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 const dayName = at => { const t = new Date(), y = new Date(t); y.setDate(t.getDate() - 1); const d = day(at); return d == day(t) ? 'Today' : d == day(y) ? 'Yesterday' : d.replace(`, ${t.getFullYear()}`, ''); };
 const GONE = 'A record that is gone';
+const sharedAs = e => e.record == '*' ? 'All of Pinbin' : e.name || GONE;
 const EVENT = { // The name of the row, the words below it, and what the open row adds. A row without that does not open
   'signed in': e => ['Signed in', e.name],
   'signed out': e => ['Signed out', e.name],
@@ -56,8 +57,8 @@ const EVENT = { // The name of the row, the words below it, and what the open ro
   'agent removed': e => ['Agent removed', e.name],
   'agent expired': e => ['Agent expired', e.name, 'It did not use Pinbin for a long time, so its key ended.'],
   'agent stopped': e => ['Agent stopped', e.name, 'Somebody used an old key of this agent again. Perhaps another person has a copy, so Pinbin stopped the agent. You can allow it again.'],
-  'link started': e => [e.name || GONE, 'Shared with a link'],
-  'link stopped': e => [e.name || GONE, 'Sharing stopped'],
+  'link started': e => [sharedAs(e), 'Shared with a link'],
+  'link stopped': e => [sharedAs(e), 'Sharing stopped'],
   'backup saved': () => ['Backup downloaded', ''],
   restored: e => ['Restored from a file', `The records of ${day(e.until)}`, 'The records from the file took the place of the others. So the changes that you made after this file are not in this list.'],
 };

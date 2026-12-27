@@ -29,8 +29,8 @@ export const nameOf = h => { const [k, id] = pageOf(h) || []; return k == 'set' 
 const ORGANIZER = /^set-storage:([^:]+)(?::(.+))?$/; // An organizer, its editor or one of its drawers: see organizers.js
 const above = h => { const [, , what] = ORGANIZER.exec(h) || []; return ORGANIZER.test(h) ? what ? h.slice(0, -what.length - 1) : 'set-storage' : ''; }; // The page that the arrow leads to when nobody came from anywhere
 export const cameFrom = () => ST.entry.from || (ST.cur ? above(key(ST.cur)) : '');
-export function urlOf(h) {
-  if (ST.guest) return location.pathname;
+export const urlOf = h => ST.guest && !ST.base ? location.pathname : ST.base + pathOf(h);
+function pathOf(h) {
   const [k, id] = pageOf(h) || [];
   if (!k) return '/' + (h || 'parts');
   const [, org, what] = ORGANIZER.exec(h) || []; if (org) return org == '+' ? '/settings/add-an-organizer' : org == '=' ? '/settings/add-a-place' : `/settings/storage/${org[0] == '=' ? spotPath(spotOf(org)) : ORG[org]?.path || org}${what ? '/' + what : ''}`;
@@ -40,7 +40,8 @@ export function urlOf(h) {
   return `/${place}/${PLACES[place]()[id]?.path || id}`;
 }
 export function keyOf(path) { // The other way around. Nothing: there is no such page
-  if (ST.guest) return ST.guest;
+  if (ST.guest && !ST.base) return ST.guest;
+  path = path.slice(ST.base.length); if (ST.base && !/^(\/(parts|projects)(\/.*)?)?$/.test(path)) return ''; // A visitor has only these two lists
   const [, place, name] = /^\/([^/]*)\/?(.*)$/.exec(path) || [], all = PLACES[place]?.();
   if (!place) return 'parts';
   if (place == 'find-a-resistor') return 'find-resistor' + (name && '-' + name);
@@ -103,7 +104,7 @@ export function settle() { // After each painting. A step is a place of its own,
   ST.leaving = null; PLACE = whereNow();
 }
 export function swap(h) { ST.here = h; history.replaceState(entry(), '', urlOf(h)); ST.returned = { sel: null, top: 0 }; openFind(h); paint(); } // Another page in the same place, for a page that is gone
-const backTo = () => ST.entry.step !== undefined ? key(ST.cur) : cameFrom() || (small() && !ST.guest ? ST.list : ''); // Where the arrow and Escape lead
+const backTo = () => ST.entry.step !== undefined ? key(ST.cur) : cameFrom() || (small() && (!ST.guest || ST.base) ? ST.list : ''); // Where the arrow and Escape lead
 export function goBack(to) { // to: a page above this one. Without it, the page that opened this one
   const t = to || backTo(), list = isList(t), i = ST.entry.way.findLastIndex(x => list ? isList(x) : x == t);
   if (!t || Date.now() - ST.going < 600) return; // The browser needs a moment. A second press must not go farther

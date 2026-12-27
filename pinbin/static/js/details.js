@@ -2,7 +2,7 @@
 // On a large screen the list stays, and the details stand in a window over the picture. On a phone, a page takes the place of the list.
 import { DRAFT, HIST, SENT, ST } from './state.js';
 import { DESK, P, PLAN, WORDS, cap0 } from './engine/core.js';
-import { BUY, VERSION, countSay, didSay, onList, organizers, placeSay, places, similarTo, toCome, waiting } from './records.js';
+import { BUY, VERSION, countSay, didSay, isListed, onList, organizers, placeSay, places, similarTo, waiting } from './records.js';
 import { I, esc, txt, units, when, who } from './text.js';
 import { $, $$, bolden, grow, small, stacked } from './dom.js';
 import { pinUse } from './engine/project.js';
@@ -169,7 +169,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
 }
 
 // ---- The details
-export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' ? [''] : [...pinsOf(p).length ? [p.m3?.[0] == 'led' ? 'Legs' : 'Pins'] : [], ...!ST.guest && boardOf(p) ? ['Holes'] : [], ...p.src?.length || modelOf(p) ? ['Sources'] : [], ...ST.guest ? [] : ['History', ...similarTo(p, Object.values(P)).length ? ['Similar'] : []]];
+export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' ? [''] : [...pinsOf(p).length ? [p.m3?.[0] == 'led' ? 'Legs' : 'Pins'] : [], ...!ST.guest && boardOf(p) ? ['Holes'] : [], ...p.src?.length || modelOf(p) ? ['Sources'] : [], ...ST.guest ? [] : ['History'], ...(!ST.guest || ST.base) && similarTo(p, Object.values(P).filter(isListed)).length ? ['Similar'] : []];
 const modelOf = p => !ST.guest && p.look && p.m3d;
 export const pinNow = () => ST.sel?.[0] == 'pin' ? ST.sel[1] : -1;
 export const tabNow = () => { const l = tabsOf(partNow()), t = ST.tab[key(ST.cur)]; return l.includes(t) ? t : l[0]; };
@@ -213,7 +213,7 @@ export function body(tab) {
   }
   if (tab == 'Sources') return `${p.src?.length ? srcList(p) : ''}${modelOf(p) ? `<ul>${row('m3d', 0, '3D model', p.m3d[0])}</ul>` : ''}`;
   if (tab == 'History') return `<ul>${pastRows(p)}</ul>`;
-  if (tab == 'Similar') return `<ul>${similarTo(p, Object.values(P).filter(x => !toCome(x))).map(x => `<li>${partRow(x)()}</li>`).join('')}</ul>`;
+  if (tab == 'Similar') return `<ul>${similarTo(p, Object.values(P).filter(isListed)).map(x => `<li>${partRow(x)()}</li>`).join('')}</ul>`;
   if (tab == 'Holes') return `<ul>${holesBody(p, ST.sel?.[0] == 'strip' ? ST.sel[1] : -1)}</ul>`;
   return `<ul>${pinsOf(p).map((q, i) => row('pin', i, esc(q.name), esc(q.role || ''), tab == 'Legs' ? num(i + 1) : '')).join('')}</ul>`;
 }
@@ -230,7 +230,7 @@ function usedRow(p) { // One project stands in the list. More of them stand toge
 function groupsOf(p) { // Above the tabs: what the person has and where it is, then what the part is
   const own = !ST.guest;
   const facts = (p.facts || []).map((f, i) => row('fact', i, esc(f.name), esc(units(f.value)))).join('') + (own && isResistor(p) ? ohmOf(p) ? goRow('find-resistor-' + ohmOf(p), 'Stripes', stripesOf(p)) : goRow('find-resistor', 'Find a resistor by its stripes', '') : '');
-  return `${own ? group('In your workshop', `${countRow('owned')}${usedRow(p)}${buysOf(p).map(x => goRow('buy-' + x.id, esc(stateSay(x)), x.want)).join('')}${editRow('place')}${editRow('note')}`) : ''}${group('About this part', facts)}`;
+  return `${own ? group('In your workshop', `${countRow('owned')}${usedRow(p)}${buysOf(p).map(x => goRow('buy-' + x.id, esc(stateSay(x)), x.want)).join('')}${editRow('place')}${editRow('note')}`) : ST.base ? group('In this workshop', `${p.owned === undefined ? '' : `<li class="r"><span class="n">Owned</span><span class="v">${p.count && !p.owned ? 'Not counted' : p.owned}</span></li>`}${projectsOf(p).map(([h, name, , n]) => goRow(h, `Part of ${name}`, n)).join('')}`) : ''}${group('About this part', facts)}`;
 }
 
 export async function past(id) { // History comes from the server when somebody looks at it

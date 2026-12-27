@@ -11,6 +11,15 @@ export let LINKS = {}; // The key of each shared record
 export const takeLinks = l => { LINKS = l || {}; };
 const linkOf = id => LINKS[id] && `${location.origin}/share/${LINKS[id]}`;
 
+// The link that shows all of Pinbin stands in Settings. Its key is *, because it belongs to no record
+export const allSay = () => LINKS['*'] ? 'On' : 'Off';
+export const allBody = () => LINKS['*'] ? `<ul><li class="r key"><span class="n url">${esc(linkOf('*'))}</span><button class="b" data-share-all="send">${phone() ? 'Send' : 'Copy'}</button></li></ul><button class="r act" data-share-all="stop"><span class="n">Stop sharing</span></button>` : '<button class="r act" data-share-all="start"><span class="n">Make a link</span></button>';
+export async function shareAll(what, b) {
+  if (what == 'start') return ask('/api/links/*', 'POST');
+  if (what == 'send') return send('Pinbin', linkOf('*'), b);
+  sure('Stop sharing Pinbin', 'The link stops working for everybody who has it. If you share Pinbin again later, you get a new link.', 'Stop sharing', async () => { if (await ask('/api/links/*', 'DELETE')) toast('Pinbin is not shared now.'); });
+}
+
 export function shareButton() { // For the open page. A draft is not a project yet
   const [k, id] = ST.cur || [];
   if (ST.guest || !(k == 'part' || k == 'project' && !PLAN[id]?.draft)) return '';
