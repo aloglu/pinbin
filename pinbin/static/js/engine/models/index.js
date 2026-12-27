@@ -247,7 +247,8 @@ export const models = T => {
   }
   const mid = id => { const o = cur.it?.find(x => x.userData.id == id); return o?.userData.mid ? o.userData.mid : o ? new T.Box3().setFromObject(o).getCenter(V(0, 0, 0)) : null; };
   const zoom = (f, x, y) => { anim = null; cur.moved = 1; const d = eye.d; eye.d = Math.max(cur.d * .12, Math.min(cur.d * 2, eye.d * f)); if (x !== undefined) { const k = 1 - eye.d / d; slide((x - host.clientWidth / 2) * k, (y - host.clientHeight / 2) * k); } draw3(); };
-  const turn = (dx, dy) => { anim = null; cur.moved = 1; eye.a -= dx * .0085; eye.p -= dy * .0085; draw3(); }, pan = (dx, dy) => { anim = null; cur.moved = 1; slide(-dx, -dy); draw3(); }, reset = smooth => { cur.moved = 0; settle(smooth); draw3(); };
+  // A turn goes around the middle of the free space, because the details can cover a part of the picture
+  const turn = (dx, dy) => { const [l, t, r, b] = cur.pad || [0, 0, 0, 0], x = (l - r) / 2, y = (t - b) / 2; anim = null; cur.moved = 1; place(); slide(x, y); eye.a -= dx * .0085; eye.p -= dy * .0085; place(); slide(-x, -y); draw3(); }, pan = (dx, dy) => { anim = null; cur.moved = 1; slide(-dx, -dy); draw3(); }, reset = smooth => { cur.moved = 0; settle(smooth); draw3(); };
   function at(x, y) { // What is under this point
     const r = new T.Raycaster(), W = host.clientWidth, H = host.clientHeight; let best = null; for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [6, 6], [-6, -6], [6, -6], [-6, 6]]) { r.setFromCamera(new T.Vector2((x + dx) / W * 2 - 1, 1 - (y + dy) / H * 2), cam); const h = r.intersectObjects(cur.it.filter(o => o.visible), true)[0]; if (!h) continue; let o = h.object; while (o && !o.userData.k) o = o.parent; if (o?.userData.k == 'wire') return o.userData; best ||= o?.userData; } return best;
   }

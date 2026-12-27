@@ -2,7 +2,7 @@
 import { ST } from './state.js';
 import { svgOf } from './engine/drawing.js';
 import { P, val } from './engine/core.js';
-import { byName, onList, orderOf, search } from './records.js';
+import { byName, onList, orderOf, search, toCome } from './records.js';
 import { esc } from './text.js';
 import { $, $$, bolden } from './dom.js';
 import { FINDER, findFor, ohmOf } from './resistor.js';
@@ -20,7 +20,7 @@ export let LS = []; // LSTOP: where the list must stand after the next painting
 
 function rowsFor() {
   if (ST.q.trim()) {
-    const l = search(ST.q), size = findFor(ST.q), tool = size && (() => link(size > 0 ? 'find-resistor-' + size : 'find-resistor', FINDER.name, size > 0 ? val(size, 'Ω') : '', `<span class="l">${svgOf('bands', .2)}</span>`)), rows = [...findProjects(ST.q), ...l.map(id => partRow(P[id]))];
+    const l = search(ST.q), size = findFor(ST.q), tool = size && (() => link(size > 0 ? 'find-resistor-' + size : 'find-resistor', FINDER.name, size > 0 ? val(size, 'Ω') : '', `<span class="l">${svgOf('bands', .2)}</span>`)), rows = [...findProjects(ST.q), ...l.map(id => { const b = toCome(P[id]); return b ? buyRow(b) : partRow(P[id]); })];
     if (tool) rows.splice(size > 0 && P[l[0]] && ohmOf(P[l[0]]) == size ? 1 : 0, 0, tool); // The part itself comes first
     return rows;
   }
@@ -34,7 +34,7 @@ function rowsFor() {
       return [headRow(esc(o), of.length > 1 ? `<button data-all="${esc(o)}">All arrived</button>` : ''), ...of.map(buyRow)];
     })];
   }
-  return ST.types.flatMap(t => { const l = Object.values(P).filter(p => p.type == t).sort(byName); return l.length ? [headRow(t), ...l.map(partRow)] : []; });
+  return ST.types.flatMap(t => { const l = Object.values(P).filter(p => p.type == t && !toCome(p)).sort(byName); return l.length ? [headRow(t), ...l.map(partRow)] : []; });
 }
 
 export function list(reset) {

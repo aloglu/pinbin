@@ -23,7 +23,7 @@ export const use = size => async t => {
     await p.go('');
     assert.deepEqual((await p.all('#ls h3')).slice(0, 3), ['Boards', 'Screens', 'Lights and sound']);
     assert.match((await p.all('#ls a')).find(x => /Yellow LED/.test(x)), /Not counted/);
-    assert.match((await p.all('#ls a')).find(x => /Air sensor/.test(x)), /1 ordered/);
+    assert.equal((await p.all('#ls a')).find(x => /Air sensor/.test(x)), undefined, 'it is ordered, so it stands in To Buy only');
     await p.tap('#ls a[data-page="part-lcd"]');
     await p.is(`document.querySelector('h1')?.innerText.replaceAll('\\u00a0', ' ') == 'Text screen, 16 × 2'`);
     assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place\s+Blue box/);
@@ -716,7 +716,8 @@ const READY_ONES = [{ ready: 'resistor', ohm: 220 }, { ready: 'resistor', ohm: 0
   ...[8, 16, 28].map(n => ({ ready: 'dip', n, text: 'NE555' })), { ready: 'button' }, { ready: 'screw', wide: 2, long: 6 }, { ready: 'post', high: 8 }, { ready: 'cap', color: '#d8322b' }, { ready: 'magnet', wide: 5, high: 3 }, { ready: 'magnet', wide: 12, high: 1 }, { ready: 'battery', text: 'CELL', size: [51, 22, 5], below: '3.7 V' }, ...['pin to pin', 'pin to socket', 'socket to socket', 'bent'].map(ends => ({ ready: 'wires', ends })), { ready: 'usb cable' }];
 const plateWith = (size, pins, more = []) => ({ from: { title: 'A test', text: 'For a test.' }, size, thick: 1.6, pins, items: [{ is: 'plate', size, at: [0, 0, -1.6], high: 1.6, holes: pins.filter(q => q.at[2] > 0).map(q => [q.at[0], q.at[1], .5]) }, ...more] });
 const pinRow = (n, side, at) => Array.from({ length: n }, (_, i) => ({ name: `${side.toUpperCase()}${i + 1}`, at: [...at(i), .1], kind: ['pow', 'gnd', 'sig', 'oth'][i % 4], side }));
-const NAMED = [plateWith([50.3, 19], [...pinRow(6, 'b', i => [19 + i * 2.54, 17.2]), ...pinRow(6, 't', i => [19 + i * 2.54, 1.9])]), plateWith([8, 14], pinRow(3, 'b', i => [1.46 + i * 2.54, 12])), plateWith([18, 30], [...pinRow(10, 'l', i => [1.4, 3 + i * 2.54]), ...pinRow(10, 'r', i => [16.6, 3 + i * 2.54])])];
+const AROUND = plateWith([34, 30], [...pinRow(4, 'l', i => [2, 5 + i * 2.54]), { name: 'Minus', at: [8, 26, .1], side: 'l' }, { name: 'Plus', at: [10.54, 26, .1], side: 'b' }, { name: 'Motor', at: [26, 12, .1], side: 'r' }]); // Few pins, but all around the board
+const NAMED = [AROUND, plateWith([50.3, 19], [...pinRow(6, 'b', i => [19 + i * 2.54, 17.2]), ...pinRow(6, 't', i => [19 + i * 2.54, 1.9])]), plateWith([8, 14], pinRow(3, 'b', i => [1.46 + i * 2.54, 12])), plateWith([18, 30], [...pinRow(10, 'l', i => [1.4, 3 + i * 2.54]), ...pinRow(10, 'r', i => [16.6, 3 + i * 2.54])])];
 export const models = size => async t => {
   const p = await open(await server(t, 'projects'), PROFILE[size], size == 'desktop' ? 'painted' : true);
   t.after(async () => { await saveCoverage(p); await p.close(); });
@@ -757,6 +758,20 @@ export const models = size => async t => {
     function check(k, what, n, got) {
       if (k == two && what == '3D') assert.deepEqual(got, [], 'the part hides two rows of legs below it'); else if (k == edges && size == 'phone') assert.ok(got.every(q => n.includes(q)), 'on a phone, long rows have room for the chosen name only'); else assert.deepEqual(got, n, `${k}, ${what}`);
     }
+  });
+
+  await t.test('the names of a board with few pins stand around it, also while it turns', async () => {
+    const k = ready.at(-4), l = await (async () => { await show(k); await p.is(`M3.has('${k}') && M3.cur?.ready && !view.classList.contains('soon')`, k); return p.evaluate(`
+      const NAMES = () => [...document.querySelectorAll('#over .pin')].map(g => { const d = g.querySelector('path').getAttribute('d').match(/-?[\\d.]+/g).map(Number), b = g.querySelector('.bx').getBBox(); return { t: g.querySelector('text').textContent, at: d.slice(0, 2), e: d.slice(2), b: [b.x, b.y, b.width] }; });
+      const px = v => { const a = v.clone().project(M3.camera); return [(a.x + 1) / 2 * view.clientWidth, (1 - a.y) / 2 * view.clientHeight]; }, mid = () => px(M3.cur.box.getCenter(M3.V(0, 0, 0))), shape = () => hull(M3.cur.pts.map(px));
+      M3.reset(); M3.render(); const start = mid(), first = NAMES().map(n => [n.t, n.b[0] < start[0]]), bad = [], sides = new Set(); let far = 0, n = 0;
+      for (let i = 0; i < 40; i++) { if (i) M3.turn(18, 0); M3.render(); const l = NAMES(), s = shape(), m = mid(); n += l.length; far = Math.max(far, Math.hypot(m[0] - start[0], m[1] - start[1])); sides.add(l.map(a => +(a.b[0] < m[0])).join(''));
+        l.forEach((a, j) => { const r = reachAt(s, a.b[1], a.b[1] + 30); if (r && a.b[0] + a.b[2] > r[0] + 1 && a.b[0] < r[1] - 1 && !l.some(o => o.e[0] == a.e[0] && (o.b[0] <= LEFT0 + 1 || o.b[0] + o.b[2] >= view.clientWidth - room() - 5))) bad.push(i + ': ' + a.t + ' stands on the board'); if (a.b[0] < 0 || a.b[0] + a.b[2] > view.clientWidth - room() || a.b[1] < 0 || a.b[1] + 30 > view.clientHeight) bad.push(i + ': ' + a.t + ' is outside');
+          l.slice(j + 1).forEach(b => { if (cross(a.at, a.e, b.at, b.e)) bad.push(i + ': the lines of ' + a.t + ' and ' + b.t); if (Math.min(a.b[0] + a.b[2], b.b[0] + b.b[2]) > Math.max(a.b[0], b.b[0]) && Math.abs(a.b[1] - b.b[1]) < 30) bad.push(i + ': ' + a.t + ' covers ' + b.t); }); }); }
+      return { first, bad, far, n, sides: sides.size };`); })();
+    assert.deepEqual(l.first, [['L1', true], ['L2', true], ['L3', true], ['L4', true], ['Minus', true], ['Plus', true], ['Motor', false]]); assert.equal(l.n, 40 * 7); assert.ok(l.sides > 3);
+    assert.deepEqual(l.bad, []); assert.ok(l.far < 60, `the middle of the board moves ${l.far} pixels away while it turns`); // It turned around a point behind the details, and went away under them
+    await show(k, `setMode('flat'); setSide('top')`); await wait(200); const [top, low] = await p.evaluate(`const b = [...document.querySelectorAll('#flat .pin')], y = t => b.find(g => g.querySelector('text').textContent == t).querySelector('.bx').getBoundingClientRect(); return [y('Plus').top, y('Minus').bottom]`); assert.ok(top > low, 'a pin at the bottom has its name below the board');
   });
 
   await t.test('a pin explains itself, and a name from the back shows only there', async () => {
@@ -941,6 +956,12 @@ export const benchPages = size => async t => {
   });
 
   await t.test('To Buy, a resistor and the holes', async () => {
+    const has = k => p.evaluate(`return !!document.querySelector('#ls a[data-page="${k}"]')`), long = () => p.evaluate(`return +document.querySelector('#ls li').ariaSetSize`); await p.go('parts'); await wait(300); const before = await long(); // The list makes only the rows in the view, so its length tells what is in it
+    await p.other({ do: 'create', kind: 'part', id: 'soon', data: { name: 'Coming soon', type: 'Sensors', what: 'For a test.' } }, { do: 'create', kind: 'buy', id: 'buy-soon', data: { part: 'soon', want: 1, state: 'ordered' } });
+    await p.go('to-buy'); await p.is(`document.querySelector('#ls a[data-page="buy-buy-soon"]')`, 'the part in To Buy'); await p.go('parts'); await wait(300); assert.equal(await long(), before); // A part that nobody has yet stands in To Buy only
+    await p.find('coming soon'); await p.is(`document.querySelector('#ls a[data-page="buy-buy-soon"]')`); assert.equal(await has('part-soon'), false); await p.find('');
+    await p.go('part-soon'); if (phone) await p.tap('[data-back]'); await p.is(`document.querySelector('#ls a[data-page="buy-buy-soon"]')`, 'the list To Buy');
+    await p.other({ do: 'count', id: 'soon', was: 0, now: 1 }); await p.go('parts'); await p.is(`+document.querySelector('#ls li').ariaSetSize > ${before}`, 'the part, after it came'); await p.find('coming soon'); await p.is(`document.querySelector('#ls a[data-page="part-soon"]')`); await p.find('');
     await p.go('buy-buy-4'); await p.tap('#rows [data-does=remove]'); await p.tap('#ask button', 'Cancel'); await p.tap('#rows a.go'); await p.is(`ST.here == 'part-screw-3'`); await p.tap('[data-back]'); await p.is(`ST.here == 'buy-buy-4'`);
     await p.go('find-resistor-220'); assert.match(await p.text('#rows h2'), /^220/); await p.tap('[data-hue="3"]'); await p.is(`/^320/.test(document.querySelector('#rows h2').innerText)`);
     await p.go('part-bread'); await p.tap('#rows [data-k=strip]'); await p.is(`/a10 to e10/.test(document.querySelector('#rows .un')?.innerText)`);

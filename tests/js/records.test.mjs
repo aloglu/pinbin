@@ -32,6 +32,11 @@ test('the count says what is there, then what is on its way', () => {
   assert.equal(says('fan'), 'None'); // It arrived, and then somebody counted none
 });
 
+test('a part that the person does not have yet stands in To Buy only', () => {
+  const row = id => js(`toCome(P['${id}'])?.id`); assert.deepEqual(['air', 'cap'].map(row).map(x => js(`BUY['${x}'].part`)), ['air', 'cap'], 'ordered, and still to buy'); for (const id of ['kit', 'fan', 'res']) assert.equal(row(id), undefined, id);
+  const c = js(`(p => { const n = p.owned, before = !!toCome(p); p.owned = 1; const after = !!toCome(p); p.owned = n; return [before, after].join(); })(P.cap)`); assert.equal(c, 'true,false', 'with one of them it is a part, also when more are on the list');
+});
+
 test('similar parts are the same kind of thing', () => {
   const kin = (name, names) => [...js(`similarTo({ id: 'me', name: ${JSON.stringify(name)}, type: 'A' }, ${JSON.stringify(names.map((n, i) => ({ id: 'x' + i, name: n, type: 'A' })).concat({ id: 'me', name, type: 'A' }, { id: 'far', name, type: 'B' }))}).map(x => x.name)`)];
   assert.deepEqual(kin('Red LED, 5 mm', ['Buzzer', 'Yellow LED, 5 mm', 'Box of LEDs, 90 pieces']), ['Box of LEDs, 90 pieces', 'Yellow LED, 5 mm', 'Buzzer']); // The same kind first

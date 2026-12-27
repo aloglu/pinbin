@@ -61,16 +61,6 @@ export function findBody() {
     ${back ? `<li><button class="r act" data-around><span class="n">From the other end</span><span class="v">${val(back, 'Ω')}</span></button></li>` : ''}</ul>`;
 }
 
-// The names stand under their stripes. If two of them are too close, they move apart as little as possible. xs: the stripes. ws: how wide the names are.
-export function spread(xs, ws, from, to) {
-  const x = [...xs];
-  for (let k = 0; k < 60; k++) {
-    for (let i = 1; i < x.length; i++) { const over1 = (ws[i - 1] + ws[i]) / 2 - (x[i] - x[i - 1]); if (over1 > 0) { x[i - 1] -= over1 / 2; x[i] += over1 / 2; } }
-    x.forEach((v, i) => x[i] = Math.max(from + ws[i] / 2, Math.min(to - ws[i] / 2, v)));
-  }
-  return x;
-}
-
 // ---- The way to this page: from the search, and from each resistor
 const FINDS = ['find', 'resistor', 'resistors', 'stripe', 'stripes', 'band', 'bands', 'color', 'colors', 'colour', 'colours', 'ohm', 'ohms'];
 export function findFor(q) { // Which size, or 'any'. A number alone counts only if resistors have this size.

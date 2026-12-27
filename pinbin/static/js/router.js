@@ -1,7 +1,7 @@
 // Addresses, and the way forward and back between pages.
 import { ST } from './state.js';
 import { P, PLAN } from './engine/core.js';
-import { BUY, DRAFTS, ORG, PROJECT } from './records.js';
+import { BUY, DRAFTS, ORG, PROJECT, toCome } from './records.js';
 import { I, esc } from './text.js';
 import { $, small, stacked } from './dom.js';
 import { FINDER, openFind } from './resistor.js';
@@ -57,7 +57,8 @@ export function keyOf(path) { // The other way around. Nothing: there is no such
 // HERE: the key of what the address shows. A place is what the browser’s Back leads to: a list, a page, or a page with “/step” when one step is open. Each entry of the browser’s history remembers
 // n: its number. way: the places before it. from, root: the page that opened it, and the first page of that row. page: what the details showed beside a list. step: the open step.
 let PLACE = '';
-export const LIST_OF = { set: 'settings', part: 'parts', find: 'parts', buy: 'to-buy', project: 'projects' };
+const LIST_OF = { set: 'settings', part: 'parts', find: 'parts', buy: 'to-buy', project: 'projects' };
+export const listOf = ([k, id]) => k == 'part' && P[id] && toCome(P[id]) ? 'to-buy' : LIST_OF[k]; // The list that a page belongs to
 const LEFT = {}; // What each entry looked like when the person left it
 export const onPage = () => !!ST.cur && (!!route() || !small()), isList = x => Object.hasOwn(LISTS, x) || x == 'settings';
 const whereNow = () => onPage() ? key(ST.cur) + (ST.sel?.[0] == 'step' ? '/step' : '') : ST.list;
@@ -89,7 +90,7 @@ export function moved() { // The address changed, or Back went to another entry 
     keepAt();
   }
   if (r) ST.shut = false;
-  if (r && !old && !ST.opened && !ST.q && inList(key(r)) < 0) { ST.list = LIST_OF[r[0]]; delete KEEP[ST.list]; ST.listTop = undefined; } // Not from the list
+  if (r && !old && !ST.opened && !ST.q && inList(key(r)) < 0) { ST.list = listOf(r); delete KEEP[ST.list]; ST.listTop = undefined; } // Not from the list
   ST.reveal = !!r && !old && !ST.opened; ST.opened = ST.home = false; openFind(ST.here);
 }
 export function settle() { // After each painting. A step is a place of its own, so Back leaves the step and not the project.

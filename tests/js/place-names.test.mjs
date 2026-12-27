@@ -1,7 +1,7 @@
 // The names in the picture of a project: no line crosses another line, no name covers another one, and a name moves only when it must
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cross, endOf, faults, HIGH, placeNames, through } from '../../pinbin/static/js/place-names.js';
+import { cross, endOf, faults, HIGH, hull, placeBeside, placeNames, reachAt, through, together } from '../../pinbin/static/js/place-names.js';
 
 const ROOM = [4, 4, 600, 400], name = (x, y, bx, by, w = 50) => ({ at: [x, y], w, box: [bx, by] }), boxes = l => l.map(p => p.b.slice(0, 2));
 const apart = (p, q) => Math.max(p.b[0], q.b[0]) - Math.min(p.b[0] + p.w, q.b[0] + q.w) >= 3 || Math.abs(p.b[1] - q.b[1]) - HIGH >= 3;
@@ -67,4 +67,46 @@ test('names stay good and calm while their points turn around each other', () =>
     const r = placeNames(at(i * Math.PI / 200).map(([x, y]) => name(x, y, x + 20, y + 20, 45)), ROOM, { was }); good(r);
     const off = r.map(p => [p.b[0] - p.at[0], p.b[1] - p.at[1]]); if (was) moves += off.filter((o, j) => Math.hypot(o[0] - was[j][0], o[1] - was[j][1]) > 30).length; was = off; // A smaller move is a slide that nobody sees as a jump
   } assert.ok(moves > 0 && moves < 28, `${moves} jumps of 4 names in one full turn`);
+});
+
+test('the outline around points, and how far it reaches at a height', () => {
+  const box = hull([[0, 0], [100, 0], [100, 50], [0, 50], [40, 20], [50, 0]]);
+  assert.deepEqual(new Set(box.map(String)), new Set(['0,0', '100,0', '100,50', '0,50'])); // A point inside or on an edge is no corner
+  assert.deepEqual(reachAt(box, 10, 20), [0, 100]); assert.deepEqual(reachAt(box, 50, 60), [0, 100]); assert.equal(reachAt(box, 51, 60), null);
+  assert.deepEqual(reachAt(hull([[0, 50], [50, 0], [100, 50]]), 0, 25), [25, 75]); // A roof is narrow at the top
+  assert.deepEqual(hull([[3, 4], [1, 2]]), [[1, 2], [3, 4]]); assert.equal(reachAt([], 0, 9), null);
+});
+
+test('pins that stand together form a group, also through each other', () => {
+  assert.deepEqual(together([[0, 0, 0], [5, 0, 0], [10, 0, 0], [16, 0, 0], [16, 0, 5]]), [0, 0, 0, 3, 3]); // 6 mm apart is not together any more
+  assert.deepEqual(together([[0, 0, 0], [10, 0, 0], [5, 0, 0]]), [0, 0, 0]); assert.deepEqual(together([]), []);
+});
+
+const VIEW = [4, 4, 396, 296], BOARD = [[100, 100], [300, 100], [300, 200], [100, 200]];
+const beside = (q, group, { shape = BOARD, was, room = VIEW, w = 40 } = {}) => {
+  const l = placeBeside(q, q.map(() => w), group, shape, room, was);
+  l.forEach((p, i) => {
+    assert.ok(p.at[0] >= room[0] && p.at[0] + w <= room[2] && p.at[1] >= room[1] && p.at[1] + 30 <= room[3], 'inside the picture'); assert.deepEqual(p.end, [p.left ? p.at[0] + w : p.at[0], p.at[1] + 15]);
+    l.slice(i + 1).forEach((o, k) => { const j = i + 1 + k; assert.ok(!cross(q[i], p.end, q[j], o.end), 'no lines cross'); assert.ok(p.left != o.left || Math.abs(p.at[1] - o.at[1]) >= 33.9, 'names do not touch'); });
+  });
+  return l;
+};
+test('each name of a small part goes to the side of its pin, outside the part', () => {
+  const l = beside([[110, 120], [110, 180], [290, 110], [290, 125], [290, 140]], [0, 1, 2, 2, 2]);
+  assert.deepEqual(l.map(p => p.left), [true, true, false, false, false]);
+  assert.deepEqual(l.map(p => p.end[0]), [84, 84, 316, 316, 316]); assert.deepEqual(l.slice(0, 2).map(p => p.end[1]), [120, 180]); // A name with space stands at the height of its pin
+  assert.ok(Math.abs(l[3].end[1] - 125) < 1); // Names of close pins spread out around the middle of their pins
+  assert.deepEqual(beside([[150, 120]], [0]).map(p => p.end[0]), [86]); // A pin inside the part: the name stands beside the part, not on it
+  assert.deepEqual(beside([[120, 100], [270, 100]], [0, 0]).map(p => p.left), [true, true]); // A group stays together
+});
+test('a name changes its side only if the other side is clearly nearer, or if there is no room', () => {
+  const at = x => [[x, 150]], side = (x, was, more) => beside(at(x), [0], { was, ...more })[0].left;
+  assert.equal(side(200), true); assert.equal(side(210), false);
+  assert.equal(side(210, [true]), true); assert.equal(side(221, [true]), false); assert.equal(side(190, [false]), false); assert.equal(side(179, [false]), true); // 40 pixels
+  assert.deepEqual(beside([[205, 120], [205, 140]], [0, 0], { was: [undefined, true] }).map(p => p.left), [true, true]); // One known side is enough for its group
+  assert.equal(side(190), true); assert.equal(side(190, [], { room: [60, 4, 396, 296] }), false); // There is no room for the name at the left
+});
+test('names of a row that lies across do not cross their lines', () => {
+  for (const down of [-8, 0, 8]) beside([0, 1, 2, 3, 4].map(i => [120 + i * 15, 205 + i * down / 4]), [0, 0, 0, 0, 0]);
+  const l = beside([[110, 10], [110, 14]], [0, 0]); assert.deepEqual(l.map(p => p.at[1]), [6, 40]); // At the top edge, names move down
 });

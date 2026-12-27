@@ -62,3 +62,53 @@ export function placeNames(l, room, { legs = [], avoid = null, was = null } = {}
   }
   return now;
 }
+
+// ---- The names of a part with few pins: outside its shape, on the side that is nearer to the pin
+const turnOf = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+export function hull(points) { // The outline around all points
+  const l = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = l => l.reduce((h, p) => { while (h.length > 1 && turnOf(h.at(-2), h.at(-1), p) <= 0) h.pop(); return [...h, p]; }, []).slice(0, -1);
+  return l.length < 3 ? l : [...half(l), ...half(l.reverse())];
+}
+export function reachAt(outline, from, to) { // The left and the right end of the outline between two heights. Nothing if it does not reach there
+  const xs = outline.flatMap(([x, y], i) => {
+    const [u, v] = outline[(i + 1) % outline.length], a = Math.max(from, Math.min(y, v)), b = Math.min(to, Math.max(y, v)); if (a > b) return [];
+    return y == v ? [x, u] : [a, b].map(h => x + (u - x) * (h - y) / (v - y));
+  });
+  return xs.length ? [Math.min(...xs), Math.max(...xs)] : null;
+}
+export function together(at, near = 6) { // Pins that stand close to each other, in mm, get the same number
+  const group = at.map((p, i) => i);
+  at.forEach((a, i) => at.forEach((b, j) => { if (j < i && group[i] != group[j] && Math.hypot(...a.map((v, k) => v - b[k])) < near) { const [is, was] = [group[i], group[j]].sort((a, b) => a - b); group.forEach((g, k) => { if (g == was) group[k] = is; }); } }));
+  return group;
+}
+// The names stand under their stripes. If two of them are too close, they move apart as little as possible. xs: the stripes. ws: how wide the names are.
+export function spread(xs, ws, from, to) {
+  const x = [...xs];
+  for (let k = 0; k < 60; k++) {
+    for (let i = 1; i < x.length; i++) { const over1 = (ws[i - 1] + ws[i]) / 2 - (x[i] - x[i - 1]); if (over1 > 0) { x[i - 1] -= over1 / 2; x[i] += over1 / 2; } }
+    x.forEach((v, i) => x[i] = Math.max(from + ws[i] / 2, Math.min(to - ws[i] / 2, v)));
+  }
+  return x;
+}
+
+const PITCH = 34, HALF = 15, STAY = 40; // Pixels: from one name to the next, half a name, and how much nearer the other side must be before names change sides
+// q: the pins on the screen. wide: the widths of the names. group: from together(). room: [left, top, right, bottom]. was: true for each name that stood at the left, false at the right.
+// Gives each name { left, at: its left top corner, end: where its line ends }.
+export function placeBeside(q, wide, group, outline, room, was = []) {
+  const way = q.map((p, i) => { const [a, b] = reachAt(outline, p[1] - HALF, p[1] + HALF) || [p[0], p[0]]; return [p[0] - a + 3 * Math.max(0, room[0] + wide[i] + 14 - a), b - p[0] + 3 * Math.max(0, b + 14 + wide[i] - room[2])]; }); // To the left and to the right. A side without room is far away
+  const mean = (g, s) => { const l = way.filter((w, i) => group[i] == g); return l.reduce((a, w) => a + w[s], 0) / l.length; };
+  const left = group.map(g => { const d = mean(g, 1) - mean(g, 0), old = was.find((w, i) => group[i] == g && w != null); return old != null && Math.abs(d) < STAY ? old : d >= 0; }), out = [];
+  for (const s of [true, false]) {
+    const l = q.map((p, i) => i).filter(i => left[i] == s).sort((a, b) => q[a][1] - q[b][1]), y = spread(l.map(i => q[i][1]), l.map(() => PITCH), room[1], room[3]), x = [];
+    for (let a = 0, b; a < l.length; a = b) { // Names that touch each other stand in one column
+      for (b = a + 1; b < l.length && y[b] - y[b - 1] < PITCH + 2;) b++;
+      const r = reachAt(outline, y[a] - HALF, y[b - 1] + HALF), pins = l.slice(a, b).map(i => q[i][0]), e = s ? Math.min(...pins.map(v => v - 26), r ? r[0] - 14 : 1 / 0) : Math.max(...pins.map(v => v + 26), r ? r[1] + 14 : -1 / 0);
+      const most = Math.max(...l.slice(a, b).map(i => wide[i])), end = s ? Math.max(room[0] + most, e) : Math.min(room[2] - most, e); for (let i = a; i < b; i++) x[i] = end;
+    }
+    for (let again = true; again;) { // Two names whose lines cross change places. This makes the lines shorter each time, so it ends
+      again = false; for (let j = 1; j < l.length; j++) for (let i = 0; i < j; i++) if (cross(q[l[i]], [x[i], y[i]], q[l[j]], [x[j], y[j]])) { [l[i], l[j]] = [l[j], l[i]]; again = true; }
+    }
+    l.forEach((i, j) => { const e = s ? Math.max(room[0] + wide[i], x[j]) : Math.min(room[2] - wide[i], x[j]); out[i] = { left: s, at: [s ? e - wide[i] : e, y[j] - HALF], end: [e, y[j]] }; });
+  }
+  return out;
+}

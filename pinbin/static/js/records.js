@@ -44,6 +44,7 @@ export function placeSay(place) {
 export const onList = () => Object.values(BUY).filter(b => b.state != 'arrived' && P[b.part]);
 export const waiting = (id, state) => onList().filter(b => b.part == id && b.state == state);
 const sum = l => l.reduce((a, b) => a + b.want, 0);
+export const toCome = p => !p.owned && !p.count && onList().find(b => b.part == p.id); // The row of a part that the person does not have yet. It stands in To Buy only, and comes to Parts when it arrives
 export const orderOf = b => b.order || 'Ordered';
 
 export function countSay(p) {

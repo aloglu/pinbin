@@ -22,7 +22,7 @@ PARTS = [
     ("ledr", 5, {"name": "Red LED, 5 mm", "type": "Lights and sound", "what": LED, "care": "It needs a [[resistor]], or it burns.", "place": "Drawer 2"}),
     ("ledy", 0, {"name": "Yellow LED, 5 mm", "type": "Lights and sound", "what": LED, "count": "Some", "place": "Drawer 2"}),
     ("sensor-a", 0, {"name": "Air sensor", "type": "Sensors", "what": "It measures the temperature.", "care": "Compare the names of its pins with the plan.", "unsure": True}),
-    ("c104", 3, {"name": "Small capacitor, 100 nF", "type": "Small parts", "what": "It stores a little electricity and gives it back very quickly."}),
+    ("c104", 3, {"name": "Flat capacitor, 90 nF", "type": "Small parts", "what": "It stores a little electricity and gives it back very quickly."}),
     ("charger", 1, {"name": "Battery charger", "type": "Power", "what": "This board charges one battery.", "photo": "sample.png",
                     "pins": [{"name": "B+", "role": "Battery plus"}, {"name": "B-", "role": "Battery minus", "say": "Connect this one first."}]}),
     ("finder", 1, {"name": "Distance finder", "type": "Sensors", "what": "It sees how near your hand is."}),

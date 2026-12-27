@@ -1,6 +1,6 @@
 // Add parts to a drawer or to a box: a page to find them, by words, by kind, or all of one kind at once. A tick means that the part is there.
 import { P } from './engine/core.js';
-import { byName, countSay, placeSay, search } from './records.js';
+import { byName, countSay, placeSay, search, toCome } from './records.js';
 import { esc } from './text.js';
 import { $, $$, bolden, small } from './dom.js';
 import { change } from './changes.js';
@@ -28,7 +28,7 @@ const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 
 const tab = (at, name, n) => `<button data-o="only" data-at="${at}" data-bold="${name} ${n}" aria-pressed="${PUT.tab == at}"><span>${name} <small>${n}</small></span></button>`;
 function results(to) { // Everything below the search. The search itself stays, so a keyboard on a phone never loses a letter
   const s = now(to.page), q = to.drawer, kinds = new Set(here(to).map(p => p.type)), hit = s.q.trim() && new Set(search(s.q));
-  const hits = Object.values(P).filter(p => !p.ghost && (!hit || hit.has(p.id)) && (!s.kind || p.type == s.kind)), l0 = { no: hits.filter(p => !p.place), all: hits, here: hits.filter(isHere) }, show = (s.tab == 'no' ? hits.filter(p => !p.place || s.set.has(p.id)) : l0[s.tab]).sort(byName);
+  const hits = Object.values(P).filter(p => !p.ghost && (!toCome(p) || isHere(p)) && (!hit || hit.has(p.id)) && (!s.kind || p.type == s.kind)), l0 = { no: hits.filter(p => !p.place), all: hits, here: hits.filter(isHere) }, show = (s.tab == 'no' ? hits.filter(p => !p.place || s.set.has(p.id)) : l0[s.tab]).sort(byName);
   const types = ST.types.filter(t => show.some(p => p.type == t)).sort((a, b) => kinds.has(b) - kinds.has(a)); // The kinds that are there already come first
   const row = p => { const on = isIn(p), size = q && large(p, q); return `<li><label class="r tick${on ? ' on' : ''}"><input type="checkbox" data-tick="${esc(p.id)}"${on ? ' checked' : ''}>${pic(p)}<span class="n">${called(p)}<small>${size ? `<span class="uns">Too large: ${size.join(' × ')} mm</span>` : esc(countSay(p)) + (p.place ? `. ${esc(placeSay(p.place))}` : '')}</small></span></label></li>`; };
   return `<div class="tabs">${tab('no', 'No place', l0.no.length)}${tab('all', 'All parts', l0.all.length)}${here(to).length ? tab('here', 'Here', l0.here.length) : ''}</div>${to.box ? '' : `<p class="say">${inside(q) ? `${inside(q)} Pinbin compares the length and the width, but it does not know how thick a part is.` : 'This drawer has no full size, so Pinbin cannot tell you if a part is too large.'}</p>`}${

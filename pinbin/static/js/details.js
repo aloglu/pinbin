@@ -2,7 +2,7 @@
 // On a large screen the list stays, and the details stand in a window over the picture. On a phone, a page takes the place of the list.
 import { DRAFT, HIST, SENT, ST } from './state.js';
 import { DESK, P, PLAN, WORDS, cap0 } from './engine/core.js';
-import { BUY, VERSION, countSay, didSay, onList, organizers, placeSay, places, similarTo, waiting } from './records.js';
+import { BUY, VERSION, countSay, didSay, onList, organizers, placeSay, places, similarTo, toCome, waiting } from './records.js';
 import { I, esc, txt, units, when, who } from './text.js';
 import { $, $$, bolden, grow, small, stacked } from './dom.js';
 import { pinUse } from './engine/project.js';
@@ -212,7 +212,7 @@ export function body(tab) {
   }
   if (tab == 'Sources') return `${p.src?.length ? srcList(p) : ''}${modelOf(p) ? `<ul>${row('m3d', 0, '3D model', p.m3d[0])}</ul>` : ''}`;
   if (tab == 'History') return `<ul>${pastRows(p)}</ul>`;
-  if (tab == 'Similar') return `<ul>${similarTo(p, Object.values(P)).map(x => `<li>${partRow(x)()}</li>`).join('')}</ul>`;
+  if (tab == 'Similar') return `<ul>${similarTo(p, Object.values(P).filter(x => !toCome(x))).map(x => `<li>${partRow(x)()}</li>`).join('')}</ul>`;
   if (tab == 'Holes') return `<ul>${holesBody(p, ST.sel?.[0] == 'strip' ? ST.sel[1] : -1)}</ul>`;
   return `<ul>${pinsOf(p).map((q, i) => row('pin', i, esc(q.name), esc(q.role || ''), tab == 'Legs' ? num(i + 1) : '')).join('')}</ul>`;
 }

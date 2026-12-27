@@ -19,7 +19,7 @@ function kit(ask, id, names) { // The questions that a breadboard and a board fo
 }
 const legsOk = (ask, l, k, n) => { // n: a leg can stand at "n", a place that the layout chooses
   const names = Array.isArray(l) ? l.map(q => q?.[0]) : [];
-  return ask(Array.isArray(l) && l.length && l.length <= 60 && l.every(q => Array.isArray(q) && q.length == 3 && LEG.test(q[0]) && (Number.isInteger(q[1]) || n && q[1] == 'n') && Number.isInteger(q[2]) && !(Math.abs(q[1]) >= 30) && Math.abs(q[2]) < 16) && new Set(names).size == names.length, `${k} must be a list of [name, x, y]. x and y are whole holes from the first leg. A name has letters, numbers or _`)
+  return ask(Array.isArray(l) && l.length && l.length <= 60 && l.every(q => Array.isArray(q) && q.length == 3 && LEG.test(q[0]) && (Number.isInteger(q[1]) || n && q[1] == 'n') && Number.isInteger(q[2]) && !(Math.abs(q[1]) >= 30) && Math.abs(q[2]) < 16) && new Set(names).size == names.length, `${k} must be a list of [name, x, y]. x (up to 29) and y (up to 15) are whole holes from the first leg, so a long row goes along x. A name has letters, numbers or _`)
     && ask(l.some(q => q[1] == 0 && q[2] == 0), `${k}: one leg must be at 0, 0`) & ask(new Set(l.map(q => q[1] + ',' + q[2])).size == names.length, `${k}: two legs are in the same hole`);
 };
 function looseBoard(ask, b, k, more) { // A board that lies next to the breadboard. All places are in mm from its corner at the back on the left

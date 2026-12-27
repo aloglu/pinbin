@@ -4,9 +4,10 @@ import { PINS, cap0 } from './engine/core.js';
 import { esc } from './text.js';
 import { $, $$, small } from './dom.js';
 import { M3, stopModels } from './engine/models/index.js';
-import { FIND, FINDER, bandSay, spread } from './resistor.js';
+import { FIND, FINDER, bandSay } from './resistor.js';
 import { boardOf, stripsFlat, stripsOver } from './breadboard.js';
 import { planNow, resetScene, sceneAtHome, sceneMode, sceneNames, sceneSide, turnScene } from './project-view.js';
+import { hull, placeBeside, spread, together } from './place-names.js';
 import { ROOM, air, pinNow } from './details.js';
 
 const stripeNames = xs => { const big = !small(); return spread(xs, FIND.v.map((c, i) => bandSay(FIND.v, i).length * (big ? 11.5 : 9.5) + (big ? 14 : 9)), 2, view.clientWidth - 2 - room()); };// The picture of a part: a 3D model, a flat drawing of each side, or a photo. All of them keep the chosen pin.
@@ -89,8 +90,8 @@ const legsUnder = look => { const l = PINS[look] || []; return l[0]?.side == 'b'
 export function figure(p) {
   ST.drawnFlat = p;
   const all0 = view.clientWidth, cover = room(), W = all0 - cover, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
-  const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow();
-  const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
+  const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow(), down = below || pins.length > 8 ? [] : pins.filter(q => q.side == 'b').sort((a, b) => a.x - b.x); // A few names below a part that has the others beside it
+  const mx = beside ? 104 : pins[0]?.side == 'r' ? 84 : 60, mb = below || down.length ? 62 : 24, mt = above ? 62 : below ? 18 : 24, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Math.max(15, 180 / Math.max(w, h))); // A very small part still fills 180 pixels
   const x0 = (W - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
   const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), own = p == FINDER && stripeNames(pins.map(q => x0 + q.x * s)), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
   const one = (q, i) => {
@@ -100,6 +101,9 @@ export function figure(p) {
     if (below) {
       const row = rowOf(q), slot = row.map(p => Math.max(gap, p.name.length * 8.4 + 20)), sum = l => l.reduce((a, b) => a + b, 0), j = row.indexOf(q), cx = own ? own[i] : clamp(x0 + mid * s - sum(slot) / 2, 4, Math.max(4, W - 4 - sum(slot))) + sum(slot.slice(0, j)) + slot[j] / 2, bw = Math.max(gap - 8, tw), up = q.side == 't', ty = up ? y0 - 56 : by;
       line = up ? `M${x} ${y}V${ty + 44}L${cx} ${ty + 32}V${ty + 30}` : `M${x} ${y}V${by - 14}L${cx} ${by - 2}V${by}`; box = [cx - bw / 2, ty, bw, 30]; text = [cx, ty + 20, 'middle']; touch = up ? [cx - gap / 2, ty - 6, gap, y + 8 - ty] : [cx - gap / 2, y - 8, gap, by + 40 - y];
+    } else if (down.includes(q)) {
+      const ws = down.map(p => Math.max(gap, p.name.length * 8.4 + 20)), cx = spread(down.map(p => x0 + p.x * s), ws, 4, W - 4)[down.indexOf(q)], ty = y0 + h * s + 20;
+      line = `M${x} ${y}V${ty - 10}L${cx} ${ty}`; box = [cx - tw / 2, ty, tw, 30]; text = [cx, ty + 20, 'middle']; touch = [cx - gap / 2, y, gap, ty + 34 - y];
     } else {
       const left = q.side == 'l', e = left ? x0 - 14 : x0 + w * s + 14, few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
       if (near) { // Close together: the names spread out, and their lines bend
@@ -137,18 +141,16 @@ function underEach(q, names, chosen, end) { // The names of the stripes, on one 
   const y = Math.min(view.clientHeight - 34, end + 10), at = q.map((p, i) => i).sort((a, b) => q[a][0] - q[b][0]), x = stripeNames(at.map(i => q[i][0]));
   return at.map((i, j) => named(i, names[i], i == chosen, q[i], [x[j], y + 2], [x[j] - 14, y, 28, 30])).join('');
 }
-function eachSide(q, names, chosen, px) { // One pin at each end: the name stands outside the model, on the side of its pin
-  const W = view.clientWidth, H = view.clientHeight, [a, , b] = around(px), first = q[0][0] <= q[1][0] ? 0 : 1;
-  if (Math.abs(q[0][0] - q[1][0]) < 50) return rowBelow(q, names, chosen);
-  return q.map((p, i) => { const w = Math.max(34, chipW(names[i])), left = i == first, y = clamp(p[1] - 15, 4, H - 34), x = left ? Math.max(LEFT0, a - 18 - w) : Math.min(W - 4 - room() - w, b + 18); return named(i, names[i], i == chosen, p, [left ? x + w : x, y + 15], [x, y, w, 30]); }).join('');
+const HULLS = new WeakMap(); // The outermost points of a model, so that each picture needs few of them
+function outer(pts) {
+  if (!HULLS.has(pts)) { const n = 240, best = new Set(); for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), t = i * 2.39996, d = M3.V(r * Math.cos(t), y, r * Math.sin(t)); best.add(pts.reduce((a, p) => p.dot(d) > a.dot(d) ? p : a)); } HULLS.set(pts, [...best]); }
+  return HULLS.get(pts);
 }
-function columnBeside(q, names, chosen) { // One name next to each pin
-  const W = view.clientWidth, H = view.clientHeight, n = q.length, g = 34, left = q.reduce((a, p) => a + p[0], 0) / n < (W - room()) / 2, mid = q.reduce((a, p) => a + p[1], 0) / n;
-  const y0 = Math.max(4, Math.min(H - g * n - 4, mid - g * (n - 1) / 2 - 15)), order = q.map((p, i) => i).sort((a, b) => q[a][1] - q[b][1]);
-  return order.map((i, j) => {
-    const w = Math.max(46, chipW(names[i])), y = y0 + j * g, x = left ? Math.max(LEFT0, Math.min(...q.map(p => p[0])) - 26 - w) : Math.min(W - 4 - room() - w, Math.max(...q.map(p => p[0])) + 26);
-    return named(i, names[i], i == chosen, q[i], [left ? x + w : x, y + 15], [x, y, w, 30]) + roleBy(PINS[ST.shown.look][i], left, [x, y, w, 30]);
-  }).join('');
+let LAST = {}; // The side where each name stood, so that a name does not jump to and fro while the model turns
+function besideEach(q, names, chosen, px) { // Each name stands outside the model, on the side that is nearer to its pin
+  const look = ST.shown.look, at = M3.pins(), wide = names.map(t => Math.max(34, chipW(t))), group = together(at.map(p => p.toArray()));
+  const was = LAST.look == look && M3.cur.moved ? LAST.left : PINS[look].map(p => ({ l: true, r: false })[p.side]), l = placeBeside(q, wide, group, hull(outer(M3.cur.pts).map(px)), [LEFT0, 4, view.clientWidth - 4 - room(), view.clientHeight - 4], was); LAST = { look, left: l.map(p => p.left) };
+  return l.map((p, i) => [i == chosen, named(i, names[i], i == chosen, q[i], p.end, [...p.at, wide[i], 30]) + roleBy(PINS[look][i], p.left, [...p.at, wide[i], 30])]).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
 }
 
 function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name continues the line of its pin
@@ -183,8 +185,7 @@ function labels(px) {
     else if (ST.shown == FINDER) s = underEach(q, names, chosen, around(px)[3]);
     else if (pins.some(p => p.side == 't')) s = twoRows(q, pins, chosen, px);
     else if (pins.length > 8) s = alongEdges(q, pins, chosen, px);
-    else if (pins.length == 2 && pins[0].side != pins[1].side) s = eachSide(q, names, chosen, px);
-    else s = pins[0].side == 'b' ? rowBelow(q, names, chosen, legsUnder(ST.shown.look) ? around(px)[3] : 0) : columnBeside(q, names, chosen);
+    else s = pins[0].side == 'b' ? rowBelow(q, names, chosen, legsUnder(ST.shown.look) ? around(px)[3] : 0) : besideEach(q, names, chosen, px);
   }
   if (ST.shown == FINDER && q.length) { const [, top, , end] = around(px), x = q.map(p => p[0]); q.forEach((p, i) => { const g = 1 / 0, a = Math.min(...x.map(v => v < p[0] ? (p[0] - v) / 2 : g), 30), b = Math.min(...x.map(v => v > p[0] ? (v - p[0]) / 2 : g), 30); HOT.push({ i, x: p[0] - a, y: top, w: a + b, h: end - top }); }); } // Each stripe can be pressed
   $('#over').innerHTML = s;

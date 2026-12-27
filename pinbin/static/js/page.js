@@ -6,7 +6,7 @@ import { esc } from './text.js';
 import { $, small, stacked } from './dom.js';
 import { FIND } from './resistor.js';
 import { DRAFT_OF, syncBuilds } from './projects.js';
-import { LIST_OF, entry, isList, itemOf, key, partNow, route, setQ, settle, swap, urlOf } from './router.js';
+import { entry, isList, itemOf, key, listOf, partNow, route, setQ, settle, swap, urlOf } from './router.js';
 import { called } from './rows.js';
 import { showProject } from './project-view.js';
 import { VIEW, showHoles, showPart } from './part-view.js';
@@ -27,7 +27,7 @@ function draw1(resized) {
   const r = route(), h = ST.here, was = ST.list;
   if (r) ST.cur = r;
   if (ST.cur && !itemOf(ST.cur)) ST.cur = null;
-  if (isList(h)) ST.list = h; else if (r && (!ST.painted || small() && !ST.q)) ST.list = LIST_OF[r[0]];
+  if (isList(h)) ST.list = h; else if (r && (!ST.painted || small() && !ST.q)) ST.list = listOf(r);
   if (was != ST.list && ST.listTop === null) setQ('');
   const gone1 = !$('#ls').clientHeight, y = ST.listTop === undefined ? ST.listTop : ST.listTop ?? (was != ST.list || gone1 ? KEEP[ST.list] : $('#ls').scrollTop); ST.listTop = null;
   if (location.pathname != urlOf(r || isList(h) ? h : ST.list)) history.replaceState(entry(), '', urlOf(r || isList(h) ? h : ST.list)); // The record got another name, or this is “/”
