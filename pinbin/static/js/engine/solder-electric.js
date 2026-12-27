@@ -235,7 +235,9 @@ export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: th
   // ---- All parts on one pin that gives power together
   const pinSupply = pin?.volts && (Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts && !brain.f.supply[n].usb) || Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts));
   const supplies = uniq([...gives, ...(pinSupply && ownOut > .01 ? [pinSupply] : [])]);
-  let flow = cell && brain ? brain.f.chargeMa || 0 : 0; // The wire to ground can carry all of it, and the wires of a battery also what charges it
+  // What the battery gives straight to the parts, without the main board. One of its two sides can be off, so each one counts by itself
+  const fromCell = [...new Set([inPlus, plus].filter(Boolean))], cellGives = brain && cell ? most(shine.filter(s => !soft.length || !wild(s)), s => [...new Map(fromCell.filter(n => s.held(n)?.kind == 'cell').map(n => [s.root(n), Math.max(0, s.out(n) * 1000)])).values()].reduce((a, v) => a + v, 0)) ?? 0 : 0;
+  let flow = (cell && brain ? brain.f.chargeMa || 0 : 0) + cellGives + fed.filter(f => f[1].kind == 'cell').reduce((s, f) => s + f[0].f.ma, 0) + (pinSupply ? 0 : ownOut); // The wire to ground can carry all of it, and the wires of a battery also what charges it
   const strong = []; for (const n of supplies) {
     const { spare, src: from } = brain.f.supply[n], wired = gives.includes(n), eat = fed.filter(f => f[1].kind == n).map(f => f[0]), calm = shine.filter(s => !soft.length || !wild(s)), back = wired && seen.some(s => (!soft.length || !wild(s)) && s.out(net(brain, n)) * 1000 < -.01);
     const base = wired ? most(calm, s => Math.max(0, s.out(net(brain, n)) * 1000)) ?? 0 : 0;

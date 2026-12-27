@@ -224,3 +224,22 @@ test('a diode for a motor by way of the supplies: only with both sides free, and
   for (const [max, want] of [[100, 'ok'], [99, 'small']]) assert.equal(g([d('B', 'A', max)]), want);
   assert.equal(g([{ ...d('B', 'A'), max: undefined }]), 'missing'); assert.equal(g([r(40, 'B', 'x'), r(5, 'B', 'x'), d('x', 'A')]), 'ok'); assert.equal(g([{ ...r(5, 'B', 'x'), o: M }, d('x', 'A')]), 'none', 'a way through the motor itself does not count');
 });
+
+test('a signal leg that takes a little electricity still has its own limit', () => { // Neon found this gap on 27 December 2026
+  const box = more => ({ volts: [3.3, 5], io: 3.3, gives: [], legs: [['VCC', 0, 0], ['GND', 1, 0], ['IN', 2, 0]], ways: [{ from: 'VCC', to: 'GND', ma: 5, coil: 0 }, { from: 'IN', to: 'GND', ma: 2, coil: 0 }], ...more }), hubs = { GND: ['GND', 'GND2'], '5V': ['5V'], '3V3': ['4'] };
+  const l = (more, VCC = '3V3') => other('main', { hubs }, () => made({ box: box(more) }, () => titlesOf(loud(el({ box: { VCC, GND: 'GND', IN: 'A' } }, out('A'))))));
+  assert.deepEqual(l(), ['The tiny board sends too much to the box']); assert.deepEqual(l({ io: 5 }), []); assert.deepEqual(l({ io: undefined, volts: [3, 3.6] }), ['Pinbin does not know what the box takes at IN']);
+  assert.deepEqual(l({ io: 5.5, volts: [3, 3.6] }), [], 'the 5 V at its signal leg are not its power');
+});
+
+test('two loads on a switch with two positions never add up', () => made({ pick: { ways: [{ from: 'm', to: 'a', at: 1 }, { from: 'm', to: 'b', at: 2 }] } }, () => {
+  const l = ma => other('horn', use(ma), () => titlesOf(loud(el({ pick: { m: '5V', a: 'x', b: 'y' }, horn_1: { plus: 'x', minus: 'GND' }, horn_2: { plus: 'y', minus: 'GND' } })))); assert.deepEqual(l(400), [], '400 mA at a time'); assert.deepEqual(l(401), ['Everything together needs too much']);
+}));
+
+test('each wire counts only what goes through it', () => { // One horn with thick wires, and a lamp with thin ones. 3 V / 300 Ω = 10 mA
+  const wires = [['w1', 'U.GND', 'tn1', 'GND', 'mm'], ['w2', 'U.5V', 'tp1', '5V', 'mm'], ['w3', 'a5', 'tp5', '5V', 'mm'], ['w4', 'a6', 'tn6', 'GND', 'mm'], ['w5', 'a10', 'tp10', '5V', 'link'], ['w6', 'a15', 'tn15', 'GND', 'link']].map(([id, a, b, net, k]) => ({ id, a, b, net, k, slot: id })), LEG = { 'horn.plus': 'b5', 'horn.minus': 'b6', 'r300.1': 'b10', 'r300.2': 'b12', 'lamp.plus': 'c12', 'lamp.minus': 'b15' };
+  const l = (amps, ma = 200, list = wires) => { const was = P.link.fit, w2 = P.mm.fit; P.link.fit = { amps }; P.mm.fit = { amps: 5 }; try { return other('horn', use(ma), () => el({ horn: { plus: '5V', minus: 'GND' }, r300: { 1: '5V', 2: 'x' }, lamp: { plus: 'x', minus: 'GND' } }, '', { wires: () => list, LEG })).filter(c => /wire/.test(c[1])).map(c => [c[1], c[3]]); } finally { P.link.fit = was; P.mm.fit = w2; } };
+  assert.deepEqual(l(.1), [], 'the thin wires carry only 10 mA'); assert.deepEqual(l(.009), [['A wire is too thin', ['w5', 'w6']]]);
+  const thin = id => wires.map(w => w.id == id ? { ...w, k: 'link' } : w); for (const id of ['w1', 'w2']) assert.deepEqual(l(.205, 200, thin(id)), [['A wire is too thin', [id]]], 'the wire to the board carries 210 mA'); for (const id of ['w3', 'w4']) { assert.deepEqual(l(.2, 200, thin(id)), []); assert.deepEqual(l(.19, 200, thin(id)), [['A wire is too thin', [id]]]); }
+  const twice = [...wires, { ...wires[5], id: 'w7', a: 'c15', b: 'tn16' }]; assert.deepEqual(l(.1, 200, twice).map(c => c[0]), ['A wire is too thin'], 'two wires side by side: Pinbin cannot say what each one carries, so it counts all of it');
+});

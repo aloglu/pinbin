@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fromFile, modelFile } from '../../pinbin/static/js/engine/model-file.js';
+import { ART, T } from '../../pinbin/static/js/engine/drawing.js';
+import { FAMILY } from '../../pinbin/static/js/engine/parts/families.js';
+import { learn } from '../../pinbin/static/js/engine/own-shape.js';
 
 const pin = (name, x) => ({ name, at: [x, 2, 0], kind: 'sig', side: 'l' }), pins = [pin('GND', 1), pin('OUT', 3), pin('GND', 5)], items = [{ is: 'box', size: [6, 4, 2] }];
 const part = { id: 'eye', name: 'Eye for light', place: '@desk/3', note: 'From my sister', photo: 'mine.webp', owned: 4, src: [{ name: 'My photos' }], shape: { from: { title: 'My photos', text: 'The table in my room.' }, size: [6, 4], pins, items } };
@@ -26,4 +29,9 @@ test('the model of another part is refused, with the pins of both', () => {
 test('any other file is refused', () => {
   for (const t of ['', 'hello', '[]', 'null', '5', '{}', file({ pinbin: 'backup' }), file({ shape: 'x' }), file({ shape: [1] }), file({ shape: null })]) assert.deepEqual(fromFile(t, []), { wrong: 'This file has no 3D model from Pinbin.' }, t.slice(0, 40));
   assert.match(fromFile(file({ format: 2 }), []).wrong, /newer Pinbin/); assert.match(fromFile(file({ shape: { size: [6, 4], items, pins: ['x', null] } }), names(['A'])).wrong, /no pins/);
+});
+test('a text in the file of another person never becomes a part of the page', () => {
+  const bad = '</text><a href=//x>X', shape = { ready: 'battery', text: '3.7V', size: [20, 10, 4], below: bad }, r = fromFile(file({ shape }), []); assert.equal(r.wrong, undefined);
+  const drawn = ART[learn('bad', r.shape)][2](); assert.ok(!drawn.includes('<a'), drawn); assert.match(drawn, /&#60;\/text&#62;&#60;a href=\/\/x&#62;X/);
+  for (const [k, f] of Object.entries(FAMILY)) assert.equal(typeof f, 'function', k); assert.match(T(0, 0, 1, 5), />5<\/text>$/, 'a number stays a number');
 });

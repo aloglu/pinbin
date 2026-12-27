@@ -442,7 +442,7 @@ test('low battery dropout, boost supply, and all capacitors on rails and pins (1
 test('a wire that is too thin for what goes through it', () => { // The screen and the sensor need 30 + 2 mA, and the board charges the battery with chargeMa
   const all = wire => look(COPY(DATA.with), wire), thin = amps => all({ name: 'Thin wire', fit: { amps } }), charge = PADS['board-a'].chargeMa; assert.ok(charge > 0);
   quiet(thin((charge + 40) / 1000)); const l = only(thin((charge + 20) / 1000), 'stop', new RegExp(`^A wire is too thin\\. Up to about ${charge + 32} mA can go through one wire\\. “Thin wire” can take ${charge + 20} mA at most\\. It can get very hot\\. Use a thicker wire\\.`)); assert.deepEqual(l[3], ['main']);
-  using('battery-a', { chargeMax: 2000 }, () => using('board-a', { chargeMa: 468 }, () => { quiet(all()); quiet(all({ name: 'Thin wire' })); })); // 500 mA together
+  using('battery-a', { chargeMax: 2000 }, () => using('board-a', { chargeMa: 467 }, () => { quiet(all()); quiet(all({ name: 'Thin wire' })); })); // 499 mA together
   using('battery-a', { chargeMax: 2000 }, () => using('board-a', { chargeMa: 470 }, () => { only(all({ name: 'Thin wire' }), 'check', /^Pinbin does not know what the wires can take\. .*The plan does not say how much “Thin wire” can take/); only(all(), 'check', /how much its wire can take/); quiet(thin(.6)); }));
 });
 
@@ -472,4 +472,11 @@ test('exactly at a limit, and one step over it: all pins, a group, a transistor 
   assert.deepEqual(drive(1000, { max: 500 }, { gain: 38 }), ['The valve does not turn all the way on'], '2.6 mA × 38 = 98.8 mA'); assert.deepEqual(drive(1000, { max: 500 }, { gain: 39 }), ['The valve can get hot'], '101.4 mA are enough, but the base gets less than a tenth'); assert.deepEqual(drive(180, { max: 500 }, { gain: 7 }), [], '14.4 mA × 7 = 101 mA');
   // Only one of the two numbers of the charger: Pinbin asks, and does not stop
   using('board-a', { chargeMa: undefined }, () => using('battery-a', { chargeMax: 50, recharge: true }, () => assert.deepEqual(of(meter(), 'stop'), []))); using('board-a', { chargeMa: 900 }, () => using('battery-a', { chargeMax: undefined, recharge: true }, () => assert.deepEqual(of(meter(), 'stop'), [])));
+});
+test('what the battery gives straight to the parts goes through the wires too', () => { // Neon found this gap on 27 December 2026
+  const watch = (f, wire) => { const t = COPY(DATA.with); f(t); return look(t, wire); }, heat = { me: 'the heater', legs: [['VIN', 0, 0], ['GND', 1, 0]], gets: [['VIN', 2.8, 4.5]], ma: 1200 }, T = l => says(l).filter(t => /wire/.test(t));
+  PADS.heat = heat; try {
+    for (const side of ['batsock', 'mainsock']) { const l = wire => watch(t => { t.heat = { part: 'heat', legs: { VIN: t[side].legs.plus, GND: 'GND' } }; }, wire); // Before and behind the switch
+    assert.deepEqual(T(l({ name: 'Thin wire', fit: { amps: .25 } })), ['A wire is too thin']); assert.deepEqual(T(l({ name: 'Some wire' })), ['Pinbin does not know what the wires can take']); assert.deepEqual(T(l({ name: 'Thick wire', fit: { amps: 5 } })), []); }
+  } finally { delete PADS.heat; }
 });

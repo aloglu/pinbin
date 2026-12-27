@@ -71,7 +71,7 @@ function detailsBody(p, pr, name) {
 // The model that an agent sent stands in the picture, and waits here for a yes
 const newModel = p => `<div class="tx"><p><b>New 3D model.</b> ${esc(p.m3d[1])}</p><p>It is only a draft. Nothing is saved yet.</p></div><p class="acts">${button('dropModel', 'Delete', 0, 1)}${button('keepModel', 'Keep', 1)}</p>`;
 // Where the facts come from: each source with what it is and its website
-const srcList = p => `<ul class="srcs">${p.src.map(s => { const words = `<b>${esc(s.name)}</b>${s.say ? `<span>${esc(s.say)}</span>` : ''}${s.url ? `<small>${esc(siteOf(s.url))}</small>` : ''}`; return `<li>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${words}${I.out}</a>` : `<div>${words}</div>`}</li>`; }).join('')}</ul>`;
+const srcList = p => `<ul class="srcs">${p.src.filter(s => s.name).map(s => { const words = `<b>${esc(s.name)}</b>${s.say ? `<span>${esc(s.say)}</span>` : ''}${s.url ? `<small>${esc(siteOf(s.url))}</small>` : ''}`; return `<li>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${words}${I.out}</a>` : `<div>${words}</div>`}</li>`; }).join('')}</ul>`;
 // On a phone, the name of the open page stands in place of the lists, with the arrow back before it
 export function titleBar(name) {
   const o = $('#open'), html = name && small() ? `${backLink()}<h1>${title(name)}</h1>${pageButtons()}` : '';
@@ -136,8 +136,9 @@ export function drawDetails(p, pr, name, fresh, back) { // back: how far the per
 // ---- What the page says about the chosen thing
 const srcSay = (p, i) => {
   const l = i === undefined ? p.src || [] : [p.src?.[i]].filter(Boolean), one = s => s.url ? `<a class="t" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name);
+  if (l.length && !l.some(s => s.name)) return '<p><small>The source is a private note of the person who shared this.</small></p>'; // share.py leaves out its words
   if (!l.length) return '<p><small>Pinbin has no source for this. Treat it as general advice.</small></p>';
-  return `<p><small>${l.length == 1 ? `${one(l[0])}.${l[0].say ? ` ${esc(l[0].say)}.` : ''}` : l.map(one).join(', ') + '.'}</small></p>`;
+  return `<p><small>${l.length == 1 ? `${one(l[0])}.${l[0].say ? ` ${esc(l[0].say)}.` : ''}` : l.filter(s => s.name).map(one).join(', ') + '.'}</small></p>`;
 };
 const buysOf = p => onList().filter(x => x.part == p.id);
 const stateSay = b => b.state == 'buy' ? 'To buy' : b.order ? 'Ordered, ' + b.order : 'Ordered';
@@ -153,7 +154,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
   if (k == 'pin') { const l = pinsOf(p), q = l[i], use = q.key || l.filter(o => o.name == q.name).length == 1 ? pinUse(p.id, q.key || q.name) : ''; return { title: `${esc(q.name)}${q.role ? ': ' + esc(q.role[0].toLowerCase() + q.role.slice(1)) : ''}`, text: q.say || use ? `<p>${txt([q.say, use].filter(Boolean).join(' '))}</p>` : '<p>Pinbin has no explanation for this pin yet.</p>' }; }
   if (k == 'fact') { const f = p.facts[i]; return { title: `${esc(f.name)}: ${esc(units(f.value))}`, text: `${f.say ? `<p>${txt(f.say)}</p>` : ''}${srcSay(p, f.src)}` }; }
   if (k == 'used') return { text: `<ul class="wide">${projectsOf(p).map(([h, name, say, n]) => h ? goRow(h, name, `${say} ${n}`) : `<li class="r"><span class="n">${name}</span><span class="v">${say} ${n}</span></li>`).join('')}</ul>` };
-  if (k == 'm3d') { const m = modelOf(p); return { title: `3D model: ${m ? p.m3d[0].toLowerCase() : 'none'}`, text: `<p>${m ? esc(p.m3d[1]) : 'Your agent can make one. Or use a file that somebody saved in their Pinbin.'}</p>`, does: p.waits ? '' : (m && p.shape ? button('saveModel', 'Save as a file') : '') + button('useModel', 'Use a file') }; }
+  if (k == 'm3d') { const m = modelOf(p); return { title: `3D model: ${m ? esc(p.m3d[0].toLowerCase()) : 'none'}`, text: `<p>${m ? esc(p.m3d[1]) : 'Your agent can make one. Or use a file that somebody saved in their Pinbin.'}</p>`, does: p.waits ? '' : (m && p.shape ? button('saveModel', 'Save as a file') : '') + button('useModel', 'Use a file') }; }
   if (k == 'past') {
     const c = HIST.rows?.[i];
     if (c) {
@@ -169,7 +170,7 @@ export function read(sel = ST.sel) { // Without a choice: what the page itself s
 }
 
 // ---- The details
-export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' ? [''] : [...pinsOf(p).length ? [p.m3?.[0] == 'led' ? 'Legs' : 'Pins'] : [], ...!ST.guest && boardOf(p) ? ['Holes'] : [], ...p.src?.length || !ST.guest ? ['Sources'] : [], ...ST.guest ? [] : ['History'], ...(!ST.guest || ST.base) && similarTo(p, Object.values(P).filter(isListed)).length ? ['Similar'] : []];
+export const tabsOf = p => ST.cur[0] == 'project' ? PROJECT_TABS(PLAN[ST.cur[1]]) : ST.cur[0] != 'part' ? [''] : [...pinsOf(p).length ? [p.m3?.[0] == 'led' ? 'Legs' : 'Pins'] : [], ...!ST.guest && boardOf(p) ? ['Holes'] : [], ...p.src?.some(s => s.name) || !ST.guest ? ['Sources'] : [], ...ST.guest ? [] : ['History'], ...(!ST.guest || ST.base) && similarTo(p, Object.values(P).filter(isListed)).length ? ['Similar'] : []];
 const modelOf = p => !ST.guest && p.look && p.m3d;
 export const pinNow = () => ST.sel?.[0] == 'pin' ? ST.sel[1] : -1;
 export const tabNow = () => { const l = tabsOf(partNow()), t = ST.tab[key(ST.cur)]; return l.includes(t) ? t : l[0]; };
@@ -211,7 +212,7 @@ export function body(tab) {
   if (ST.cur[0] == 'buy') {
     return `<ul>${countRow('want')}${['order', 'price', 'note'].map(editRow).join('')}${b.link ? `<li><a class="r" href="${esc(b.link)}" target="_blank" rel="noopener"><span class="n">Shop page</span><span class="v">${esc(siteOf(b.link))}</span></a></li>` : ''}${goRow('part-' + p.id, 'Part', esc(countSay(p)))}</ul><p class="acts end"><button class="b bad" data-does="remove">Remove from the list</button></p>`;
   }
-  if (tab == 'Sources') return `${p.src?.length ? srcList(p) : ''}${ST.guest ? '' : `<ul>${row('m3d', 0, '3D model', modelOf(p) ? p.m3d[0] : 'None')}</ul>`}`;
+  if (tab == 'Sources') return `${p.src?.length ? srcList(p) : ''}${ST.guest ? '' : `<ul>${row('m3d', 0, '3D model', modelOf(p) ? esc(p.m3d[0]) : 'None')}</ul>`}`;
   if (tab == 'History') return `<ul>${pastRows(p)}</ul>`;
   if (tab == 'Similar') return `<ul>${similarTo(p, Object.values(P).filter(isListed)).map(x => `<li>${partRow(x)()}</li>`).join('')}</ul>`;
   if (tab == 'Holes') return `<ul>${holesBody(p, ST.sel?.[0] == 'strip' ? ST.sel[1] : -1)}</ul>`;

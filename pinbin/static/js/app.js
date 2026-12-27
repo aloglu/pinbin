@@ -177,7 +177,7 @@ hooks.paint = paint; hooks.toast = toast;
 }
 if (ST.guest && !ST.base) ST.here = ST.guest;
 else { // Which page is this? Links from before 24 December 2026 look like /#part-led
-  const old = /^#(parts|projects|shopping|settings|(?:part|project|buy|find)-.+)$/.exec(location.hash)?.[1], h = old ? old.replace('shopping', 'to-buy') : keyOf(location.pathname);
+  const old = !ST.guest && /^#(parts|projects|shopping|settings|(?:part|project|buy|find)-.+)$/.exec(location.hash)?.[1], h = old ? old.replace('shopping', 'to-buy') : keyOf(location.pathname);
   ST.here = isList(h) || itemOf(pageOf(h)) ? h : 'parts';
   const draft = /^project-(draft-\d+)$/.exec(old)?.[1];
   if (draft && ST.here == 'parts') location.replace('/drafts/' + draft); // The server knows what became of it

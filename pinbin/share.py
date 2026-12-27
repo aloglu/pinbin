@@ -14,8 +14,8 @@ from .store import Missing
 
 ALL = "*"  # In place of a record: the link that shows all parts and projects. No id looks like this
 PART = ("id", "name", "type", "model", "what", "care", "check", "unsure", "facts", "pins", "src", "shape", "fit")
-IN_PROJECT = ("id", "name", "type", "model", "what", "check", "unsure", "shape", "fit")  # A part of a shared project: only what its picture, steps and checks need
-PROJECT = ("id", "name", "goal", "about", "board", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
+IN_PROJECT = ("id", "name", "type", "model", "what", "check", "unsure", "src", "shape", "fit")  # A part of a shared project: only what its picture, steps and checks need. Its sources too, because the checks name them
+PROJECT = ("id", "name", "goal", "about", "board", "bread", "breads", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
            "solder", "wiring", "tests", "variants", "wire", "sources", "plan")
 
 
@@ -34,7 +34,7 @@ def shown(now, id):
     need = needs(project, parts) if project else ()
     if not project or not set(need) <= set(parts):  # Without all of its parts, a project has no picture and no steps
         return None
-    return "project", {**out, "project": [_only(PROJECT, project)], "part": [_in_project(parts[i]) for i in need]}
+    return "project", {**out, "project": [_only(PROJECT, project)], "part": [_only(IN_PROJECT, parts[i]) for i in need]}
 
 
 def _everything(now):
@@ -44,7 +44,7 @@ def _everything(now):
     projects = [p for p in now["project"] if set(needs(p, parts)) <= set(parts)]
     more = {i for p in projects for i in needs(p, parts)} - listed
     return {"version": 0, **{k: [] for k in KINDS if k != "organizer"},
-            "part": [{**_only(IN_ALL, p), **({"count": "Not counted"} if p.get("count") else {})} if i in listed else {**_in_project(p), **_only(("path",), p)} for i, p in parts.items() if i in listed or i in more],
+            "part": [{**_only(IN_ALL, p), **({"count": "Not counted"} if p.get("count") else {})} if i in listed else _only((*IN_PROJECT, "path"), p) for i, p in parts.items() if i in listed or i in more],
             "project": [_only((*PROJECT, "path", "archived"), p) for p in projects]}
 
 
@@ -54,12 +54,15 @@ def photos(now):
 
 
 def _only(fields, record):
-    return {k: record[k] for k in fields if k in record}
-
-
-def _in_project(part):
-    """Its sources too, because the checks name them by their row. A row without an address can be a private note, so only its place stays."""
-    return _only(IN_PROJECT, part) | ({"src": [s if s.get("url") else {"name": ""} for s in part["src"]]} if "src" in part else {})
+    """These fields, without the words that can be a private note: a source without an address, and what a 3D model was made from, such as photos. A source keeps its row, because the checks name it by its row."""
+    out = {k: record[k] for k in fields if k in record}
+    if "src" in out:
+        out["src"] = [s if s.get("url") else {"name": ""} for s in out["src"]]
+    if "from" in (out.get("shape") or {}):
+        out["shape"] = {k: v for k, v in out["shape"].items() if k != "from"}
+    if "sources" in out:
+        out["sources"] = {k: s if s[1] else ["", "", ""] for k, s in out["sources"].items()}
+    return out
 
 
 def needs(project, parts):

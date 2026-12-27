@@ -177,7 +177,7 @@ export function make(data, plan, code = '') {
     }
     if (B.seat && ![...rails].some(r => r[1] == 'p')) { const pow = need.powers.map(n => B.hubs[n][0]).find(Boolean); if (!pow || !B.hubs.GND.length) return []; /* No wire can reach the power pins of this board, so nothing can touch them */ const v = testHole(B, pow), g = testHole(B, B.hubs.GND.find(n => shapes.length && !taken.has(testHole(B, n))) || B.hubs.GND[0]); return v && g ? act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }) : []; }
     if (![...rails].some(r => r[1] == 'p')) { const g = B.f.hubs.GND.map(p => `${B.mark}.${p}`).find(k => !taken.has(k)) || (B.f.hubs.GND[0] && `${B.mark}.${B.f.hubs.GND[0]}`), p0 = need.powers[0] && B.f.hubs[need.powers[0]]?.[0], v = p0 && `${B.mark}.${p0}`; if (!g || !v) return []; return act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }); } // No + line in this plan
-    const h = testRails(); if (!h[0] || !h[1] || /undefined/.test(h.join())) return []; return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}. Touch both wires with the meter. Then pull them out.`, ['bread'], { pts: h, res: APART(1) }); };
+    const h = testRails(); if (!h[0] || !h[1] || /undefined/.test(h.join())) return []; return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}${grid.two ? ' of the left breadboard' : ''}. Touch both wires with the meter. Then pull them out.`, ['bread'], { pts: h, res: APART(1) }); };
   const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], s.res ? { res: s.res } : {})), glow = loose.filter(o => o.f.shows && !o.stage);
   const steps = () => {
     const W = wires(), of = (st, j) => W.filter(w => w.st == st && w.job == j).map(wireStep), S0 = data.stages[0], group = (t, l) => l.length ? [[t, l]] : [];
@@ -232,6 +232,10 @@ export function electric(pr) {
   const bWays = parts.flatMap(o => (o.f.ways || []).filter(w => bWay(w) && o.legs[w.from] && o.legs[w.to]).map(w => ({ ...w, o, a: o.legs[w.from], b: o.legs[w.to] })));
   const powNets = nets.filter(pow), baseFixed = [{ net: 'GND', v: 0, kind: 'minus' }, ...powNets.map(p => ({ net: p, v: voltsOf(p), kind: p }))];
   const sum = l => l.reduce((a, v) => a + v, 0), shared = (l, k) => sum([...new Set(l.map(f => f.q[k]))].map(e => { const g = l.filter(f => f.q[k] == e); if (g.length == 1) return g[0].i; const on = g[0].q.slice(0, k + 1), ohm = sum(on.map(x => x.ohm || 0)); return Math.min(shared(g, k + 1), ...on.filter(x => x.ma).map(x => x.ma), ohm ? Math.max(...g.map(f => f.left)) / ohm * 1000 : Infinity); }));
+
+  // A switch is in one position at a time, so its ways never add up. Each list: what can go through together
+  const oneAt = l => { const at = new Map(); for (const f of l) for (const e of f.q) if (e.at) at.set(e.o, (at.get(e.o) || new Set()).add(e.at)); let ls = [l]; for (const [o, s] of at) if (s.size > 1 && ls.length * s.size <= 64) ls = ls.flatMap(x => [...s].map(p => x.filter(f => !f.q.some(e => e.o == o && e.at && e.at != p)))); return ls; };
+  const carries = carrier(pr);
 
   function analyze(outs, fullRun) {
     const L = [], stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
@@ -293,7 +297,8 @@ export function electric(pr) {
     const powerComps = splitWays(plainH, ['GND', ...powNets, ...outs]).map(g => ({ nets: new Set(g.flatMap(w => [w.a, w.b])), sw: choices(g.filter(w => w.press || w.at)), res: g.filter(w => !w.press && !w.at).map(w => ({ ...w, ohm: w.ohm ?? 0 })) }));
     const railAt = (n, extra) => { const d = extra.find(e => e.net == n); if (d) return d.v; const c = powerComps.find(g => g.nets.has(n)); return c ? Math.max(-1, ...c.sw.map(s => solve(s, [], () => extra, c.res).of(n) ?? -1)) : -1; };
     // The legs that bring power into a part. Its record says it: what it needs goes from that leg to another one. The names of the legs differ from maker to maker, so they only help
-    const feedLegs = o => [...new Set([...(o.f.ways?.filter(w => w.ma && (w.one || /^GND/i.test(w.to) || o.legs[w.to] == 'GND')).map(w => w.from) || []), ...Object.keys(o.legs).filter(l => POW_LEG.test(l) && !o.f.gives?.includes(l))])];
+    // A leg that only a signal pin feeds is no power leg if another leg of the part gets real power: then it is an input with its own limit
+    const feedLegs = o => { const all = [...new Set([...(o.f.ways?.filter(w => w.ma && (w.one || /^GND/i.test(w.to) || o.legs[w.to] == 'GND')).map(w => w.from) || []), ...Object.keys(o.legs).filter(l => POW_LEG.test(l) && !o.f.gives?.includes(l))])], real = all.filter(l => o.legs[l] && railAt(o.legs[l], baseFixed) > .01); return real.length ? real : all; };
     const powLegsOf = o => {
       const m = feedLegs(o);
       return m.length ? m : Object.keys(o.legs).filter(l => !/^GND/i.test(l) && !o.f.gives?.includes(l));
@@ -345,7 +350,7 @@ export function electric(pr) {
         }
       }
     }
-    const idsOf = l => [...new Set(l.flatMap(f => f.ids))], through = e => facts.filter(f => f.q.includes(e)), together = l => { const m = l.filter(f => isFinite(f.i)); return Math.min(shared(m, 0), shared(m.map(f => ({ ...f, q: [...f.q].reverse() })), 0)); };
+    const idsOf = l => [...new Set(l.flatMap(f => f.ids))], through = e => facts.filter(f => f.q.includes(e)), together = l => Math.max(0, ...oneAt(l.filter(f => isFinite(f.i))).map(m => Math.min(shared(m, 0), shared(m.map(f => ({ ...f, q: [...f.q].reverse() })), 0))));
     for (const f of facts) {
       const led = f.q.find(e => e.max && !e.diode && !e.press), load = f.q.find(e => e.ma), gate = f.q.find(e => e.gate), diode = f.q.find(e => e.diode);
       if (f.i == Infinity) once('short' + f.ids.join(), () => diode && !led && !gate && !pow(f.end) ? stop(...openDiode(diode.o.me), f.ids) : led ? stop(`${cap0(led.o.me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${led.o.me}.`, f.ids) : gate ? stop(`${cap0(gate.o.me)} has no resistor`, `Far too much can go from the pin into ${gate.o.me}. Both can break.`, f.ids) : pow(f.end) ? stop('Two supplies can touch', `${voltSay(f.src)} goes straight to ${voltSay(f.end)}. This can break ${B.me} and everything on it.`, f.ids) : stop('Plus can touch minus', `${f.q.some(e => e.press) ? `When you use ${f.q.find(e => e.press).o.me}, plus` : 'Plus'} goes straight to minus. Wires can get very hot.`, f.ids));
@@ -426,8 +431,8 @@ export function electric(pr) {
       const from = l => sum(l.map(s => together(facts.filter(f => f.src == s)))), ownOut = sum(outs.map(outOf)), ownIn = sum(outs.map(inOf)), all = ownOut + from(powNets), on = idsOf(facts), most = 500 - (B.self ?? 100);
       if (all > most + .01) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives ${most} mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
       if (fullRun && B.self === undefined && all > 100) L.push(['check', `Pinbin does not know what ${B.me} needs for itself`, `The parts use about ${Math.round(all)} mA, and the record of ${B.me} does not say how much the board itself needs. ${ASK}`, on]);
-      { // Each kind of wire: the most that goes through a connection where one of them is. A wire to ground can carry all of it
-        const kinds = {}; for (const w of pr.wires()) if (w.k) { const i = together(facts.filter(f => f.src == w.net || f.end == w.net || f.q.some(e => e.a == w.net))), k = kinds[w.k] ||= { i: 0, on: [] }; if (i > k.i + .01) Object.assign(k, { i, on: [w.id] }); else if (i > k.i - .01) k.on.push(w.id); }
+      { // Each kind of wire: the most that goes through one of them
+        const kinds = {}; for (const w of pr.wires()) if (w.k) { const i = together(facts.filter(f => carries(w, f))), k = kinds[w.k] ||= { i: 0, on: [] }; if (i > k.i + .01) Object.assign(k, { i, on: [w.id] }); else if (i > k.i - .01) k.on.push(w.id); }
         for (const [k, { i, on }] of Object.entries(kinds)) { const l = wireFlow(P[k], i); if (l?.[0] == 'stop') stop(l[1], l[2], on); else if (l && fullRun) L.push([...l, on]); }
       }
       const allPows = [...new Set([...Object.keys(B.hubs || {}).filter(pow), ...powNets, ...Object.keys(B.spare || {})])];
@@ -533,6 +538,16 @@ export function electric(pr) {
   return L;
 }
 const src2 = l => [...new Set(l.flatMap(srcKeys))].slice(0, 1).join(' ');
+// Which wire carries what? Take one wire away: it carries what goes from one of the two sides to the other. carrier(pr)(wire, way): does this way go through this wire? If the layout does not say it, the answer is yes
+function carrier(pr) {
+  const B = pr.main?.f || FIT[pr.data.board], pin = p => stripOf(pr.pinAt?.(`${B.mark}.${p}`) || `${B.mark}.${p}`), all = pr.wires(), cuts = {}, marks = Object.fromEntries(Object.entries(pr.loose || {}).map(([m, id]) => [id, m]));
+  const cut = w => cuts[w.id] ||= (() => { const u = unionOf(); for (const x of all) if (x.id != w.id) u.join(stripOf(x.a), stripOf(x.b)); for (const s of B.same || []) s.slice(1).forEach(p => u.join(pin(s[0]), pin(p))); for (const h in B.hubs) B.hubs[h].forEach(p => u.join(pin(B.hubs[h][0]), pin(p))); return u.root(stripOf(w.a)) == u.root(stripOf(w.b)) ? 'around' : u; })();
+  const boardAt = n => B.hubs?.[n] ? pin(B.hubs[n][0]) : pr.plan.pin?.[n] && pin(pr.plan.pin[n].slice(2)), legAt = (e, n) => { const l = e.o.legs[e.from] == n ? e.from : e.to, k = marks[e.o.id] ? `${marks[e.o.id]}.${l}` : pr.LEG?.[`${e.o.id}.${l}`]; return k && stripOf(k); };
+  return (w, f) => {
+    const at = [[f.src, boardAt(f.src), legAt(f.q[0], f.src)], ...f.q.slice(1).map((e, i) => [e.a, legAt(f.q[i], e.a), legAt(e, e.a)]), [f.end, legAt(f.q.at(-1), f.end), boardAt(f.end)]].filter(([n]) => n == w.net);
+    return at.some(([, a, b]) => { if (!a || !b) return true; const u = cut(w); return u == 'around' || u.root(a) != u.root(b); });
+  };
+}
 // Do the wires of the layout really make the connections of the project, and no others? Follow the strips, the wires and the sockets.
 function astray(pr) {
   const u = unionOf(), B = pr.main?.f || FIT[pr.data.board], L = [], pin = p => stripOf(pr.pinAt?.(`${B.mark}.${p}`) || `${B.mark}.${p}`); for (const w of pr.wires()) u.join(stripOf(w.a), stripOf(w.b)); for (const s of B.same) s.slice(1).forEach(p => u.join(pin(s[0]), pin(p))); for (const h in B.hubs) B.hubs[h].forEach(p => u.join(pin(B.hubs[h][0]), pin(p)));

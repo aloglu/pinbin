@@ -40,7 +40,7 @@ function endSay(w, k, pr) {
   const c = /^the (.* leg of the capacitor) (.*)$/.exec(s);
   return c ? [bare(c[1]), `This capacitor is ${c[2]}.`] : [bare(s), ''];
 }
-const refLine = keys => keys ? `<p><small>${keys.split(' ').map(k => SRC[k]).filter(Boolean).map(s => s[1] ? `<a class="t" href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>` : esc(s[0])).join(', ')}</small></p>` : '';
+const refLine = keys => keys ? `<p><small>${keys.split(' ').map(k => SRC[k]).filter(s => s?.[0]).map(s => s[1] ? `<a class="t" href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>` : esc(s[0])).join(', ')}</small></p>` : '';
 const resultRows = s => (s.res || []).map(([n, k, t]) => `<p class="rs"><b>${esc(units(n))}</b><span>${{ ok: '<i class="s good">Good</i>', stop: '<i class="s stop">Stop</i>' }[k] || ''}${txt(t)}</span></p>`).join(''); // Every result of a test and what it means
 
 // ---- A wire: which one to take, where it goes, and why. Where it goes is the biggest. The colors open only when the person asks for them.

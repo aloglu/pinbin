@@ -70,7 +70,8 @@ def test_a_visitor_of_a_project_gets_only_its_parts(web):
     for p in all_["project"]:
         r = web.get(share(web, p["id"]))
         d = inside(r)
-        assert d["project"] == [{k: v for k, v in p.items() if k not in ("rev", "path", "trial")}]
+        same = {k: v for k, v in p.items() if k not in ("rev", "path", "trial", "sources")}
+        assert [{k: v for k, v in x.items() if k != "sources"} for x in d["project"]] == [same]
         assert not d["build"] and not d["draft"] and not d["buy"] and d["guest"] == "project-" + p["id"]
         assert {o["part"] for o in p["with"].values()} | {p["board"]} <= {x["id"] for x in d["part"]} and "screw-1" not in r.text
         for x in d["part"]:
@@ -104,6 +105,25 @@ def test_a_source_without_an_address_stays_private():
     """The checks of a project name a source by its row. So its row stays, and its words do not."""
     now = {"part": [{"id": "a", "name": "A", "type": "Tools", "src": [{"name": "My notes", "say": "Private", "url": ""}, {"name": "Sheet", "url": "https://x.example"}]}], "project": [{"id": "p", "name": "P", "board": "a", "solder": [], "with": {}}]}
     assert shown(now, "p")[1]["part"][0]["src"] == [{"name": ""}, {"name": "Sheet", "url": "https://x.example"}]
+
+
+def test_no_link_shows_a_private_note():
+    """A source without an address, and what a 3D model was made from, can name photos and tests of the owner. No kind of link shows them."""
+    part = {"id": "a", "name": "A", "type": "Tools", "owned": 1, "src": [{"name": SECRET, "say": SECRET, "url": ""}, {"name": "Sheet", "url": "https://x.example"}], "shape": {"ready": "pins", "from": {"title": SECRET, "text": SECRET}}}
+    project = {"id": "p", "name": "P", "board": "a", "solder": [], "with": {}, "sources": {"own": [SECRET, "", SECRET], "web": ["Sheet", "https://x.example", ""]}}
+    now = {"part": [part], "project": [project], "buy": []}
+    for id in ("a", "p", "*"):
+        out = shown(now, id)[1]
+        assert SECRET not in json.dumps(out) and out["part"][0]["shape"] == {"ready": "pins"}
+        assert out["part"][0]["src"] == [{"name": ""}, {"name": "Sheet", "url": "https://x.example"}]  # Each row keeps its place
+    assert shown(now, "p")[1]["project"][0]["sources"] == {"own": ["", "", ""], "web": ["Sheet", "https://x.example", ""]}
+    assert part["shape"]["from"] and project["sources"]["own"][0] == SECRET  # The records of the owner stay as they are
+
+
+def test_a_shared_project_keeps_its_breadboards():
+    now = {"part": [{"id": i, "name": i, "type": "Tools"} for i in ("a", "usbb", "long")], "project": [{"id": "p", "name": "P", "board": "a", "with": {}, "bread": "long", "breads": 2}], "buy": []}
+    for id in ("p", "*"):
+        assert {k: shown(now, id)[1]["project"][0][k] for k in ("bread", "breads")} == {"bread": "long", "breads": 2}
 
 
 def test_the_page_of_a_visitor(web):

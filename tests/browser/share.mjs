@@ -120,6 +120,7 @@ export const sharing = size => async t => {
     if (phone) { await p.tap('[data-back]'); await p.is(`document.querySelector('#lists').checkVisibility()`); }
     await p.tap('#seek'); await p.write('#find', 'red led'); await p.is(`document.querySelector('#ls a[data-page="part-ledr"]')`); await p.write('#find', '220'); await p.is(`!document.querySelector('#ls a[data-page^="find-"]')`);
     await p.evaluate(`news(); saveWaiting(); return 1`); await wait(300); assert.deepEqual(asked.filter(u => u.startsWith(url) && !u.startsWith(url + '/share/')), []); assert.equal(await p.evaluate(`return document.querySelectorAll('[href^="/parts"], [href^="/projects"], [src^="/photos"]').length`), 0);
+    for (const old of ['settings', 'shopping', 'find-resistor']) { await p.go('/parts'); await p.go(`${base}#${old}`); assert.equal(await p.evaluate('return ST.here'), 'parts', `${old}: an address from before opens no other page`); }
     assert.deepEqual(found, []);
     await p.go('/settings/sharing'); await p.tap('[data-share-all=stop]'); await p.is(`/you get a new link/.test(document.querySelector('#ask').innerText)`); await p.tap('#ask .b', 'Stop sharing'); await p.toast(/Pinbin is not shared now/); await p.is(`document.querySelector('[data-share-all=start]')`);
     assert.equal((await fetch(url + base)).status, 404); assert.equal((await fetch(url + base + '/parts/red-led-5-mm')).status, 404);
