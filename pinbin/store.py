@@ -134,6 +134,8 @@ class Store:
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)
+        self._parsed = {}  # id -> (rev, parsed data) for committed records
+        self._paths = None  # (version, {id: path}) for committed records
         self._addresses()  # For records from the time before addresses had names
 
     def close(self):
@@ -149,10 +151,16 @@ class Store:
     def all(self):
         """Everything that is in the workshop now, with the version that it belongs to."""
         with self._lock:
+            version = self.version()
             owned = dict(self._db.execute("SELECT part, sum(delta) FROM stock GROUP BY part"))
             rows = self._live()
-            paths = self._addresses(rows)
-            out = {"version": self.version(), "part": [], "buy": [], "project": [], "draft": [], "build": [], "organizer": []}
+            if not self._db.in_transaction and self._paths and self._paths[0] == version:
+                paths = self._paths[1]
+            else:
+                paths = self._addresses(rows)
+                if not self._db.in_transaction:
+                    self._paths = (version, paths)
+            out = {"version": version, "part": [], "buy": [], "project": [], "draft": [], "build": [], "organizer": []}
             for id, kind, rev, data in rows:
                 item = {**data, "id": id, "rev": rev}
                 if kind == "part":
@@ -164,17 +172,49 @@ class Store:
 
     def _live(self):
         """Each record that is there now: id, kind, rev, data."""
-        return [(r["id"], r["kind"], r["rev"], json.loads(r["data"])) for r in self._db.execute(
-            "SELECT r.id, r.kind, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE NOT v.gone ORDER BY r.rowid")]
+        heads = self._db.execute(
+            "SELECT r.id, r.kind, r.rev FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE NOT v.gone ORDER BY r.rowid"
+        ).fetchall()
+        miss = [r["id"] for r in heads if self._parsed.get(r["id"], (None,))[0] != r["rev"]]
+        fresh = {}
+        if miss:
+            # Chunk placeholders in case a workshop ever has more than 900 changed records at once
+            for i in range(0, len(miss), 500):
+                chunk = miss[i:i + 500]
+                marks = ",".join("?" * len(chunk))
+                for row in self._db.execute(
+                    f"SELECT r.id, r.rev, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE r.id IN ({marks})",
+                    chunk,
+                ):
+                    fresh[row["id"]] = (row["rev"], json.loads(row["data"]))
+            if not self._db.in_transaction:
+                self._parsed.update(fresh)
+        if not self._db.in_transaction and len(self._parsed) > len(heads):
+            live_ids = {r["id"] for r in heads}
+            for dead in [k for k in self._parsed if k not in live_ids]:
+                del self._parsed[dead]
+        return [(r["id"], r["kind"], r["rev"], (fresh.get(r["id"]) or self._parsed[r["id"]])[1]) for r in heads]
 
     def _addresses(self, rows=None):
         """The address of each record that has a page. A new record or a new name gets one here.
         An address stays with its record, also after the record got another name. Only the address of something that is gone is free again."""
-        live = {id: (kind, data) for id, kind, _, data in rows or self._live() if kind != "build" and data.get("state") != "arrived"}  # Such a row on the list is history
+        if rows is not None:
+            live = {id: (kind, data.get("name"), (data.get("show") or {}).get("name"), data.get("part"))
+                    for id, kind, _, data in rows if kind != "build" and data.get("state") != "arrived"}
+        else:
+            live = {
+                r["id"]: (r["kind"], r["name"], r["show_name"], r["part"])
+                for r in self._db.execute(
+                    "SELECT r.id, r.kind, json_extract(v.data, '$.name') AS name, json_extract(v.data, '$.show.name') AS show_name,"
+                    " json_extract(v.data, '$.part') AS part, json_extract(v.data, '$.state') AS state"
+                    " FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE NOT v.gone ORDER BY r.rowid"
+                )
+                if r["kind"] != "build" and r["state"] != "arrived"
+            }  # Such a row on the list is history
         has = {(a["kind"], a["path"]): a["record"] for a in self._db.execute("SELECT * FROM addresses")}
         out = {}
-        for id, (kind, data) in live.items():
-            name = data["show"]["name"] if kind == "draft" else live[data["part"]][1]["name"] if kind == "buy" else data["name"]
+        for id, (kind, name0, show_name, part_id) in live.items():
+            name = show_name if kind == "draft" else live[part_id][1] if kind == "buy" else name0
             base, free = readable(name) or id, None
             for n in itertools.count(1):
                 path = base if n == 1 else f"{base}-{n}"
@@ -194,13 +234,20 @@ class Store:
     def at(self, kind, path):
         """What an address leads to now: (kind, path), or None. An old name, an id and a draft that the person kept lead to the right page too."""
         with self._lock:
-            now, a = self._addresses(), self._db.execute("SELECT record FROM addresses WHERE kind = ? AND path = ?", (kind, path)).fetchone()
-            r = self._db.execute("SELECT r.id, r.kind, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE r.id = ?",
+            version = self.version()
+            if not self._db.in_transaction and self._paths and self._paths[0] == version:
+                now = self._paths[1]
+            else:
+                now = self._addresses()
+                if not self._db.in_transaction:
+                    self._paths = (version, now)
+            a = self._db.execute("SELECT record FROM addresses WHERE kind = ? AND path = ?", (kind, path)).fetchone()
+            r = self._db.execute("SELECT r.id, r.kind, json_extract(v.data, '$.project') AS project FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE r.id = ?",
                                  (a["record"] if a else path,)).fetchone()
             if r is None or r["kind"] != kind:
                 return None
             if r["id"] not in now:
-                r = {"id": json.loads(r["data"]).get("project"), "kind": "project"}
+                r = {"id": r["project"], "kind": "project"}
             return (r["kind"], now[r["id"]]) if r["id"] in now else None
 
     def history(self, record=None, limit=50, before=None):
@@ -337,6 +384,8 @@ class Store:
                     self._db.execute("INSERT INTO changes (id, ref, actor, message, at, body) VALUES (?, ?, 'owner', 'Restored from a file', ?, '[]')",
                                      (max(n, self.version()) + 1, f"restore-{uuid4().hex}", _now()))
                     self._db.execute("COMMIT")
+                    self._parsed.clear()
+                    self._paths = None
                     return self.version()
                 except BaseException:
                     self._db.execute("ROLLBACK")
@@ -437,16 +486,33 @@ class Store:
 
     def _twin(self, kind, id, data):
         """Two parts can have the same name, such as two copies of one board with another chip. Then their models must tell them apart."""
-        def called(d):
-            return d["name"].casefold(), d.get("model", "").casefold()
         if kind == "part":
-            for p in self.all()["part"]:
-                if p["id"] != id and called(p) == called(data):
-                    raise Invalid(f"{p['id']} has the same name and model. If the new one is the same in everything that matters, add it to the count of {p['id']}. "
+            mine = (data["name"].casefold(), data.get("model", "").casefold())
+            for r in self._db.execute(
+                "SELECT r.id, json_extract(v.data, '$.name') AS name, coalesce(json_extract(v.data, '$.model'), '') AS model"
+                " FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE NOT v.gone AND r.kind = 'part'"
+            ):
+                if r["id"] != id and (r["name"].casefold(), r["model"].casefold()) == mine:
+                    raise Invalid(f"{r['id']} has the same name and model. If the new one is the same in everything that matters, add it to the count of {r['id']}. "
                                   "If not, say in model what is different, for example the chip")
 
     def _organizers(self):
-        return {id: data for id, kind, _, data in self._live() if kind == "organizer"}
+        return {
+            r["id"]: json.loads(r["data"])
+            for r in self._db.execute(
+                "SELECT r.id, v.data FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev WHERE NOT v.gone AND r.kind = 'organizer'"
+            )
+        }
+
+    def _part_places(self):
+        return {
+            r["id"]: r["place"]
+            for r in self._db.execute(
+                "SELECT r.id, json_extract(v.data, '$.place') AS place FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
+                " WHERE NOT v.gone AND r.kind = 'part' AND json_extract(v.data, '$.place') IS NOT NULL"
+            )
+            if r["place"]
+        }
 
     def _sorted(self, kind, id, data, now=None):
         """What Pinbin adds by itself: the drawer that the words of a place mean, and a number for each new drawer."""
@@ -481,7 +547,7 @@ class Store:
         self._moving.discard(id)
         if place.startswith("@"):
             return place
-        every = {part: data["place"] for part, kind, _, data in self._live() if kind == "part" and data.get("place")}
+        every = self._part_places()
         same = [p for part, p in every.items() if part != id and part not in self._moving and p.casefold() == place.casefold()]
         if same:
             return place if place in same else same[0]
@@ -510,7 +576,7 @@ class Store:
 
     def _inside(self, id, left=()):
         """Is there a part in a drawer of this organizer, except in the drawers that are left?"""
-        there = [DRAWER.fullmatch(data.get("place", "")) for _, _, _, data in self._live()]
+        there = [DRAWER.fullmatch(place) for place in self._part_places().values()]
         return any(m and m[1] == id and int(m[2]) not in left for m in there)
 
     def _empty(self, n, id, left=()):
@@ -538,7 +604,7 @@ class Store:
             name = data["name"].casefold()
             if any(o["name"].casefold() == name for i, o in self._organizers().items() if i != id):
                 raise Invalid(f"There is already an organizer with the name {data['name']}")
-            if any(d.get("place", "").casefold() == name for _, k, _, d in self._live() if k == "part"):
+            if any(p.casefold() == name for p in self._part_places().values()):
                 raise Invalid(f"There is already a place with the name {data['name']}. Use another name")
         if kind == "buy" and self._head(data["part"])["kind"] != "part":
             raise Invalid(f"{data['part']} is not a part")
@@ -593,7 +659,11 @@ class Store:
             for x in now["buy"]:
                 if x["part"] == id:
                     self._save(n, x["id"], x["rev"] + 1, {k: v for k, v in x.items() if k not in ("id", "rev", "path")}, 1)
-        if r["kind"] == "project" and any(b["project"] == id and b["state"] != "apart" for b in self.all()["build"]):
+        if r["kind"] == "project" and self._db.execute(
+            "SELECT 1 FROM records r JOIN versions v ON v.record = r.id AND v.rev = r.rev"
+            " WHERE NOT v.gone AND r.kind = 'build' AND json_extract(v.data, '$.project') = ? AND coalesce(json_extract(v.data, '$.state'), '') != 'apart' LIMIT 1",
+            (id,),
+        ).fetchone():
             raise Conflict("The person is building it or has built it. It can go after they took it apart.")
         if r["kind"] == "organizer":
             self._empty(n, id)

@@ -525,3 +525,22 @@ def test_part_removal_checks_all_references_and_cleans_arrived_buys(s):
     assert not any(p["id"] == "solo" for p in s.all()["part"]) and not any(b["id"] == "buy-old" for b in s.all()["buy"])
     do(s, undo(n))
     assert any(p["id"] == "solo" for p in s.all()["part"]) and any(b["id"] == "buy-old" for b in s.all()["buy"])
+
+
+def test_store_cache_tracks_edits_dry_runs_removals_and_replace(s, tmp_path):
+    do(s, LAMP)
+    assert s.all()["part"][0]["name"] == "Red LED" and s.at("part", "red-led") == ("part", "red-led")
+    after, _ = s.dry("owner", "Try rename", [{"do": "edit", "id": "lamp", "rev": 1, "set": {"name": "Green LED"}}])
+    assert after["part"][0]["name"] == "Green LED"
+    assert s.all()["part"][0]["name"] == "Red LED" and s.at("part", "red-led") == ("part", "red-led")
+    do(s, {"do": "edit", "id": "lamp", "rev": 1, "set": {"name": "Blue LED"}})
+    assert s.all()["part"][0]["name"] == "Blue LED" and s.at("part", "red-led") == ("part", "blue-led")
+    other = Store(tmp_path / "other.db")
+    do(other, {**LAMP, "data": {**LAMP["data"], "name": "Restored LED"}})
+    snap = tmp_path / "snap.db"
+    other.copy(snap)
+    other.close()
+    s.replace(snap)
+    assert s.all()["part"][0]["name"] == "Restored LED" and s.at("part", "restored-led") == ("part", "restored-led")
+    do(s, {"do": "remove", "id": "lamp", "rev": 1})
+    assert s.all()["part"] == [] and s.at("part", "restored-led") is None

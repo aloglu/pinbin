@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
+from starlette.middleware.gzip import GZipMiddleware
 
 from . import backup
 from .access import Access, cookie_name
@@ -240,6 +241,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
         text = (STATIC / "sign-in.html").read_text().replace('"/static/', f'"/static/{edition()}/')
         return Response(text if keys.ready() else text.replace("<body", "<body data-new", 1), 401, media_type="text/html", headers={"Cache-Control": "no-store"})
 
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
     app.add_middleware(Access, team=team, aud=aud, keys=keys, door=door)
 
     def said(status):

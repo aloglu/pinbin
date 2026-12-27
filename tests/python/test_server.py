@@ -221,3 +221,8 @@ def test_the_addresses_of_an_organizer(web):
     web.post("/api/changes", json={"ref": "organizer-2", "message": "Test", "actions": [{"do": "edit", "id": "desk", "rev": 1, "set": {"name": "Shelf"}}]})
     r = web.get("/settings/storage/desk-organizer", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/settings/storage/shelf"
+
+
+def test_large_responses_are_compressed(web):
+    r = web.get("/", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip" and "<title>Pinbin</title>" in r.text
