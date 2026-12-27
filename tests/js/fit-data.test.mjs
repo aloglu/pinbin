@@ -142,6 +142,12 @@ test('the records become legs, limits and models, and nothing stays from before'
   assert.equal(led([['+', 0, 0], ['-', 1, 0]]), true); for (const l of [[['+', 0, 0], ['-', 2, 0]], [['+', 1, 0], ['-', 1, 0]], [['+', 0, 0], ['-', 1, 1]], [['+', 0, 0], ['-', 1, 0], ['x', 2, 0]]]) assert.equal(led(l), false, J(l)); assert.equal(led([['+', 0, 0], ['-', 1, 0]], ['dip', 8]), false); assert.equal(get(`inLed({ p: {}, f: { legs: [] } })`), false);
 });
 
+test('a wire says how many A it can take, and nothing else', async () => {
+  const go = await load({ part: [{ id: 'cord', rev: 1, name: 'Cord', type: 'Wires and sockets', owned: 1 }, { id: 'lamp', rev: 1, name: 'Lamp', type: 'Lights', owned: 1 }] }), bad = (own, id = 'cord') => JSON.parse(go(`JSON.stringify(wrongFit(${J(id)}, ${J(own)}))`)).join('\n');
+  assert.equal(bad({ amps: .8 }), ''); assert.equal(bad({ amps: .01 }), ''); assert.equal(bad({ amps: 100 }), ''); for (const v of [0, .009, 101, '1', null]) assert.match(bad({ amps: v }), /amps must be how many A/);
+  assert.match(bad({ amps: 1, me: 'the cord' }), /with amps, use no other field/); assert.match(bad({ amps: 1 }, 'lamp'), /only for a part of the kind Wires and sockets/);
+});
+
 test('four wires of a screen lie next to each other, and none crosses another', async () => {
   const go = await load({ part: [{ id: 'screen', rev: 1, name: 'screen', type: 'Tools', owned: 1, fit: SCREEN }] }), pins = Object.values(SCREEN.screen.pins), [X, Y] = SCREEN.screen.at, get = x => JSON.parse(go(`JSON.stringify(${x})`));
   const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), meet = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;

@@ -943,6 +943,19 @@ def test_a_part_that_lends_its_legs(web):
     assert bad and "Lamp light: with.led: it has no leg plus" in text and now(web, "part", "ledr") == led
 
 
+def test_a_wire_that_can_take_less_checks_its_projects(web):
+    """The wires of a breadboard stand only in the layout. A new limit for one of them goes through the checks of each project that uses it."""
+    def limit(amps):
+        return change(web, {"do": "edit", "id": "mm", "rev": now(web, "part", "mm")["rev"], "set": {"fit": {"amps": amps}}})
+
+    text, bad = limit("a lot")
+    assert bad and "amps must be how many A the wire can take" in text
+    text, bad = limit(0.01)
+    assert bad and "Stop. A wire is too thin." in text and "“Jumper wire, pin to pin” can take 10 mA at most" in text and "fit" not in now(web, "part", "mm")
+    text, bad = limit(2)
+    assert not bad, text
+
+
 def test_a_board_from_the_guide_gets_a_project(web):
     """An agent sends a 3.3 V board with pins, as the guide shows it, and a project for it. Nothing about this board is in Pinbin itself."""
     fit = json.loads(good(web, "guide", topic="part").split("### A main board")[1].split("```")[1])

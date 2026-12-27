@@ -3,7 +3,7 @@ import { P } from '../static/js/engine/core.js';
 import { FIT, PLUGS, fitOf, kindOf, voltsOf, seatsOf } from '../static/js/engine/fit.js';
 import { LEG, NET, asker, isL, isN, isO, isT } from './asker.js';
 
-const FIELDS = ['like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'both', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'solder'];
+const FIELDS = ['amps', 'like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'both', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'solder'];
 const PIN = /^[\w.~+-]{1,10}$/, nums = (l, n, a = -300, b = 300) => Array.isArray(l) && l.length == n && l.every(v => isN(v, a, b)), one = v => [undefined, 1, true].includes(v);
 const LOOSE = ['at', 'size', 'pins', 'high', 'room', 'slide'];
 
@@ -33,6 +33,7 @@ function looseBoard(ask, b, k, more) { // A board that lies next to the breadboa
 export function wrongFit(id, own) {
   const ask = asker(`fit of ${id}`);
   if (!ask(isO(own), 'it must be a set of named fields')) return ask.bad;
+  if (own.amps !== undefined) { ask(isN(own.amps, .01, 100), 'amps must be how many A the wire can take, such as 0.8, from the page of its maker'); ask(Object.keys(own).length == 1, 'with amps, use no other field. A wire has no legs in a plan'); ask(P[id]?.type == 'Wires and sockets', 'amps is only for a part of the kind Wires and sockets'); return ask.bad; }
   ask.only(own, FIELDS);
   if (own.like !== undefined && !ask(own.like != id && P[own.like]?.fit && !P[own.like].fit.like, 'like must be the id of another part whose fit is complete. It copies that fit, and the other fields here replace its fields')) return ask.bad;
   ask(own.watt === undefined || own.ohm, 'watt goes with ohm');

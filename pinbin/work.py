@@ -196,7 +196,8 @@ class Work:
         parts |= {p["id"] for p in after["part"] if (p.get("fit") or {}).get("like") in parts}  # It stands like a part that changed
         plans = {i for i, e in did.items() if set(e.get("set", {"plan": 1})) != {"archived"}}  # The archive changes nothing on the desk
         long = _models(effects)  # Another model can make a breadboard shorter
-        return [p["id"] for p in after["project"] if p["id"] in plans or p.get("bread", "bread") in long and "solder" not in p or p["id"] in Work._users(after, parts)]
+        wires = {i for i, e in did.items() if e["kind"] == "part" and "fit" in e.get("set", {"fit": 1})}  # What a wire can take. The layout names the wires of a breadboard
+        return [p["id"] for p in after["project"] if p["id"] in plans or "solder" not in p and (p.get("bread", "bread") in long or wires & {w["k"] for w in p.get("plan", {}).get("wires", [])}) or p["id"] in Work._users(after, parts)]
 
     @staticmethod
     def _users(after, parts):

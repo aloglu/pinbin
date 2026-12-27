@@ -146,7 +146,7 @@ export function makeSolder(data, plan) {
     ...(data.variants && { variants: data.variants.map(v => ({ ...v, get on() { return things(v.on); } })) }), wires, steps, show, wrong, legSay, from, mm, judge,
     point: k => { const [x, y] = mm(k); return [ST.side ? 2 * box[0] + box[2] - x : x, y]; }, path: w => softPath(w.path), // The way of a wire on the back, as points in millimeters. 3D and flat use the same one
     checks() {
-      const W = pr.wires(), J = judge(W), E = solderElectric({ all, cast, netOf: k => netOf(k), legSay }), kind = k => E.filter(c => c[0] == k).map(c => c.with(3, c[3].flatMap(q => q.includes('.') ? W.filter(w => [w.a, w.b].includes(q)).map(w => w.id) : [q]))), wrong = J.bad.length || kind('stop').length;
+      const W = pr.wires(), J = judge(W), E = solderElectric({ all, cast, netOf: k => netOf(k), legSay, wire: P[data.wire] }), kind = k => E.filter(c => c[0] == k).map(c => c.with(3, c[3].flatMap(q => q.includes('.') ? W.filter(w => [w.a, w.b].includes(q)).map(w => w.id) : [q]))), wrong = J.bad.length || kind('stop').length;
       const open = [], addOpen = (k, t, b, id, s) => { const was = open.find(c => c[1] == t); if (was) { if (!was[3].includes(id)) was[3].push(id); } else open.push(s !== undefined ? [k, t, b, [id], s] : [k, t, b, [id]]); };
       for (const o of [...all, ...(P[data.board] ? [{ id: data.board, part: data.board, p: P[data.board] }] : [])]) if (o.p) {
         for (const [k, t, b, s] of o.p.fit?.checks || []) addOpen(k, t, b, o.id, typeof s == 'string' ? s : srcRows(o.part, s));

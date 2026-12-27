@@ -5,7 +5,7 @@ import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, Y
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
-import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil } from './limits.js';
+import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
 import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
@@ -414,6 +414,10 @@ export function electric(pr) {
       const from = l => sum(l.map(s => together(facts.filter(f => f.src == s)))), ownOut = sum(outs.map(outOf)), ownIn = sum(outs.map(inOf)), all = ownOut + from(powNets), on = idsOf(facts), most = 500 - (B.self ?? 100);
       if (all > most + .01) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives ${most} mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
       if (fullRun && B.self === undefined && all > 100) L.push(['check', `Pinbin does not know what ${B.me} needs for itself`, `The parts use about ${Math.round(all)} mA, and the record of ${B.me} does not say how much the board itself needs. ${ASK}`, on]);
+      { // Each kind of wire: the most that goes through a connection where one of them is. A wire to ground can carry all of it
+        const kinds = {}; for (const w of pr.wires()) if (w.k) { const i = together(facts.filter(f => f.src == w.net || f.end == w.net || f.q.some(e => e.a == w.net))), k = kinds[w.k] ||= { i: 0, on: [] }; if (i > k.i + .01) Object.assign(k, { i, on: [w.id] }); else if (i > k.i - .01) k.on.push(w.id); }
+        for (const [k, { i, on }] of Object.entries(kinds)) { const l = wireFlow(P[k], i); if (l?.[0] == 'stop') stop(l[1], l[2], on); else if (l && fullRun) L.push([...l, on]); }
+      }
       const allPows = [...new Set([...Object.keys(B.hubs || {}).filter(pow), ...powNets, ...Object.keys(B.spare || {})])];
       for (const n of allPows) { const i = from([n]) + (voltsOf(n) == V ? ownOut : 0), spare = B.spare?.[n]; if (spare && i > spare + .01) stop(`The ${voltSay(n)} of ${B.me} is not enough`, `Everything on it together needs about ${Math.round(i)} mA, and ${B.me} can give ${spare} mA there.`, idsOf(facts.filter(f => f.src == n || voltsOf(n) == V && outs.includes(f.src)))); }
       const outIds = idsOf(facts.filter(f => outs.includes(f.src))), inIds = idsOf(facts.filter(f => outs.includes(f.end)));

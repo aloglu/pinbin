@@ -504,3 +504,12 @@ test('capacitors on a breadboard: reversed, over voltage, non-polarized, and on 
     });
   } finally { for (const k of ['ecap', 'ccap']) { delete FIT[k]; delete P[k]; } }
 });
+test('a wire that is too thin for what goes through it', () => {
+  const was = P.mm, W = [{ id: 'w1', slot: 'x', k: 'mm', net: 'GND', a: 'a1', b: 'a9' }, { id: 'w2', slot: 'x', k: 'mm', net: '5V', a: 'a3', b: 'a12' }, { id: 'w3', slot: 'x', k: 'mf', net: 'A', a: 'a5', b: 'a15' }], horn = (ma, plus = '5V') => other('horn', { ways: [{ from: 'plus', to: 'minus', ma, coil: 0 }] }, () => el({ horn: { plus, minus: 'GND' } }, out('A'), { wires: () => W })).filter(c => /wire/.test(c[1]));
+  try {
+    assert.deepEqual(horn(300), []); P.mm = { ...was, fit: { amps: .3 } }; // The record of the wire says .3 A
+    assert.deepEqual(horn(300), []); stops(horn(301), ['A wire is too thin', 'Up to about 301 mA can go through one wire. “Wires, pin to pin” can take 300 mA at most. It can get very hot. Use a thicker wire.', ['w1', 'w2']]);
+    P.mm = was; P.mf = { ...P.mf, fit: { amps: .02 } }; assert.deepEqual(horn(301), [], 'the thin wire goes to pin A, and nothing uses pin A');
+    stops(horn(30, 'A'), ['A wire is too thin', 'Up to about 30 mA can go through one wire. “Wires, pin to socket” can take 20 mA at most. It can get very hot. Use a thicker wire.', ['w3']]);
+  } finally { P.mm = was; delete P.mf.fit; }
+});

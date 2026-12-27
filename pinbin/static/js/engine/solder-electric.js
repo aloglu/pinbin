@@ -1,7 +1,7 @@
 // The electricity of a project on a board for solder: which voltage each point gets, for every position of a switch and with each button pressed. No project is named here.
 // The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
 import { and, cap0 } from './core.js';
-import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil } from './limits.js';
+import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
@@ -10,7 +10,7 @@ const V = v => `${+v.toFixed(1)} V`, ma = i => `${+i.toPrecision(2)} mA`, uniq =
 
 export const waysOf = o => o.f.ways || [];
 
-export function solderElectric({ all, cast, netOf, legSay }) {
+export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: the record of the wire that the plan uses
   const L = [], stop = (t, b, on) => L.push(['stop', t, b + NO, on]), check = (t, b, on, src) => L.push(['check', t, b, on, src]), net = (o, n) => netOf(`${o.id}.${n}`), legs = o => o.f.legs.map(l => l[0]).filter(n => net(o, n)), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
   const parts = all.filter(o => o.f.legs && !o.f.row), brain = all.find(o => o.f.supply), cell = all.find(o => o.f.power), sock = o => o && cast[o.plug], pinName = n => `Pin ${n} of ${brain.me}`, supply = n => `the ${powerName(brain.f, n)} pin of ${brain.me}`, gives = Object.keys(brain?.f.supply || {}).filter(n => net(brain, n)), ask = ASK;
 
@@ -235,17 +235,20 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   // ---- All parts on one pin that gives power together
   const pinSupply = pin?.volts && (Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts && !brain.f.supply[n].usb) || Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts));
   const supplies = uniq([...gives, ...(pinSupply && ownOut > .01 ? [pinSupply] : [])]);
+  let flow = cell && brain ? brain.f.chargeMa || 0 : 0; // The wire to ground can carry all of it, and the wires of a battery also what charges it
   const strong = []; for (const n of supplies) {
     const { spare, src: from } = brain.f.supply[n], wired = gives.includes(n), eat = fed.filter(f => f[1].kind == n).map(f => f[0]), calm = shine.filter(s => !soft.length || !wild(s)), back = wired && seen.some(s => (!soft.length || !wild(s)) && s.out(net(brain, n)) * 1000 < -.01);
     const base = wired ? most(calm, s => Math.max(0, s.out(net(brain, n)) * 1000)) ?? 0 : 0;
     const sinkExtra = wired ? Math.max(0, (most(allLo, s => Math.max(0, s.out(net(brain, n)) * 1000)) ?? 0) - base) : 0;
     const pinDraw = n == pinSupply ? ownOut : 0;
     const sum = eat.reduce((s, o) => s + o.f.ma, base + sinkExtra + pinDraw), pinOf = `${powerName(brain.f, n)} pin`, on = uniq([brain.id, ...eat.map(o => o.id), ...(pinDraw > .01 ? outPins : []), ...(sinkExtra > .01 ? inPins : [])]), need = `about ${Math.ceil(sum - 1e-9)} mA`;
+    flow += sum;
     if (back) stop(`Electricity goes backward into the ${pinOf}`, `Another source pushes electricity back into the ${pinOf} of ${brain.me}. This can break ${brain.me}.`, [brain.id]);
     if (sum > spare + .01) stop(`The ${pinOf} must give too much`, `The parts need about ${Math.round(sum)} mA. ${cap0(brain.me)} has about ${spare} mA left for them.`, on);
     else if (sum > 1e-9 && !spare) check(`Pinbin does not know what the ${pinOf} can give`, `The parts need ${need} from it. The record of ${brain.me} does not say how much it has left. ${ask}`, on);
     else if (eat.length) { const like = eat.filter(o => o.f.like); strong.push([`The ${pinOf} is strong enough`, `${cap0(and(eat.map(o => o.me)))} ${eat.length > 1 ? 'need' : 'needs'} ${need}. ${cap0(brain.me)} has about ${spare} mA left for them.${like.length ? ` The number for ${and(like.map(o => o.me))} comes from a similar one. Nobody has measured yours.` : ''}`, on, uniq([from, ...like.map(o => o.f.like)]).filter(Boolean).join(' ')]); }
   }
+  { const l = brain && wireFlow(wire, flow); if (l) (l[0] == 'stop' ? stop : check)(l[1], l[2], [brain.id]); }
   if (L.some(l => l[0] == 'stop')) return L;
   if (fed.length) {
     const g = {}; for (const [o, s, top, empty] of fed) (g[top == empty ? V(top) : `${+empty.toFixed(1)} to ${V(top)}`] ||= []).push([o.me, s]);

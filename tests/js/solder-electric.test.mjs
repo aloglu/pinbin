@@ -19,9 +19,9 @@ takeFits();
 const res = (ohm, a, b) => ({ part: ohm == 100000 ? 'r100000' : 't' + ohm, legs: { 1: a, 2: b } });
 const SAID = new Set(); // Every Stop and every Check first of this file, for the last test
 // Only the connections count here, so no layout is necessary
-function look(things) {
+function look(things, wire) {
   const cast = Object.fromEntries(Object.entries(things).map(([id, o]) => [id, { legs: {}, ...o, id, f: padsOf(o.part), me: o.me || padsOf(o.part).me }]));
-  const l = solderElectric({ all: Object.values(cast), cast, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => `${k.split('.')[1]} of ${cast[k.split('.')[0]].me}` });
+  const l = solderElectric({ all: Object.values(cast), cast, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => `${k.split('.')[1]} of ${cast[k.split('.')[0]].me}`, wire });
   for (const c of l) { assert.ok(c[3].length, `${c[1]}: it marks nothing`); for (const i of c[3]) { const [id, leg] = i.split('.'); assert.ok(cast[id] && (!leg || cast[id].legs[leg]), `${c[1]}: ${i}`); } for (const s of (c[4] || '').split(' ').filter(Boolean)) assert.ok(SRC[s], s); } // Each check marks real things, and names real sources
   for (const c of l) if (c[0] != 'none') SAID.add(`${c[0]}: ${c[1]}. ${c[2]}`.replaceAll('\u00a0', ' ')); return l;
 }
@@ -437,6 +437,13 @@ test('low battery dropout, boost supply, and all capacitors on rails and pins (1
     only(small({ pins: { P1: 'A' }, c: { part: 'cap-big', legs: { plus: 'A', minus: 'GND' } } }), 'stop', /^The big capacitor gets too much\. It can get 3\.3 V, and it can take 3 V\. It can burst\./);
   } finally { bw.cap = 16; }
   quiet(small({ pins: { P1: 'A' }, c: { part: 'cap-big', legs: { plus: 'A', minus: 'GND' } } }));
+});
+
+test('a wire that is too thin for what goes through it', () => { // The screen and the sensor need 30 + 2 mA, and the board charges the battery with chargeMa
+  const all = wire => look(COPY(DATA.with), wire), thin = amps => all({ name: 'Thin wire', fit: { amps } }), charge = PADS['board-a'].chargeMa; assert.ok(charge > 0);
+  quiet(thin((charge + 40) / 1000)); const l = only(thin((charge + 20) / 1000), 'stop', new RegExp(`^A wire is too thin\\. Up to about ${charge + 32} mA can go through one wire\\. “Thin wire” can take ${charge + 20} mA at most\\. It can get very hot\\. Use a thicker wire\\.`)); assert.deepEqual(l[3], ['main']);
+  using('battery-a', { chargeMax: 2000 }, () => using('board-a', { chargeMa: 468 }, () => { quiet(all()); quiet(all({ name: 'Thin wire' })); })); // 500 mA together
+  using('battery-a', { chargeMax: 2000 }, () => using('board-a', { chargeMa: 470 }, () => { only(all({ name: 'Thin wire' }), 'check', /^Pinbin does not know what the wires can take\. .*The plan does not say how much “Thin wire” can take/); only(all(), 'check', /how much its wire can take/); quiet(thin(.6)); }));
 });
 
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too

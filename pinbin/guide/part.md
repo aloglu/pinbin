@@ -29,7 +29,8 @@ A project can use a part only if its record says where its legs are and how larg
 
 1. **Any resistor with wire legs**: `"fit": {"ohm": 4700, "watt": 0.25}`. `watt` is how much heat it can take, from the page of its maker or shop. If nobody says it, leave it out, and Pinbin says that it is missing.
 2. **The same thing in another kind**: `"fit": {"like": "red-led", "me": "the green LED", "ways": [{"from": "plus", "to": "minus", "one": 1, "v": 2.1, "max": 20}]}`. `like` is the id of another part in this workshop that has its own complete `fit`. Fields that you add replace the ones of that part. Only use it if size and legs are the same.
-3. **Its own numbers**, from the drawing in the maker's sheet:
+3. **A wire**: `"fit": {"amps": 0.8}`. This is the most A that one wire can take all the time, from the page of its maker. The thickness alone (AWG) is not enough, because the makers of two wires with the same AWG can name different limits. If the page of the maker does not say it, leave it out. Pinbin compares it with the current in each plan that uses this wire.
+4. **Its own numbers**, from the drawing in the maker's sheet:
 
 | Field | Meaning |
 |---|---|
