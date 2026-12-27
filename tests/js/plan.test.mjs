@@ -94,3 +94,7 @@ test('a third project, with two of the same part and a part that is only sizes',
   assert.match(S.find(s => /^Beep test from/.test(s.t)).b, /into 5V on the Arduino, next to 3\.3V\. Push another one into GND/); assert.ok(!S.some(s => /\+ line/.test(s.b)), 'no + line in this plan');
   for (const s of S) if (s.pts) assert.ok(s.pts.every(Boolean), s.t); assert.match(p.flat(null, [], '', null), /data-i="t"/);
 });
+test('a part that cannot fit anywhere stops cleanly instead of hanging', () => {
+  const N = { ...need, parts: { ...need.parts, led: { ...need.parts.led, legs: [['plus', 0, 0], ['minus', 40, 0]] } } };
+  assert.equal(planner(N).search({ seed: 1, runs: 1, steps: 10 }), null);
+});

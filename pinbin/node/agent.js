@@ -84,9 +84,11 @@ function layoutAs(d, start, stay, seat, ms = 30000) { // ms: after this time it 
   const hard = most || seat !== undefined, size = 5000 + ids.length * 700, t = Date.now(); let best = null; // hard: little room, or many columns. Then each search takes more tries, and three searches are enough
   for (let seed = 1; seed <= (hard ? 3 : 5) && !(seed > 2 && !hard && best && !best.judge.bad.length) && Date.now() - t < ms; seed++) {
     const b = need.grid.two ? seed > 1 ? S.search({ seed, runs: 1, steps: size * 3, ms: 12000 }) : near.search({ seed, runs: 1, steps: size, ms: 5000 }) : (seed > 2 ? S : near).search({ seed, runs: hard ? 3 : 1, steps: hard ? size * 2 : size });
+    if (!b) continue;
     if (!best || b.judge.score < best.judge.score) best = b;
     if (need.grid.two && seed == 1 && !b.judge.bad.length) break; // Everything fits on one breadboard, so nobody needs the second one
   }
+  if (!best) return { bad: 'A part does not fit on this breadboard' };
   const { judge: J, place, desk, wires, pin } = best;
   return J.bad.length ? { bad: badSay(J.bad) } : { plan: { place, desk, wires, pin, order: J.order, score: +J.score.toFixed(1), crossings: J.crossings } };
 }

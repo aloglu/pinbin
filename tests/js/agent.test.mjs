@@ -191,6 +191,8 @@ test('a Stop, two equal titles and a missing layout are refused', async () => {
   const full = structuredClone(night); delete full.plan;
   const none = await page([], { 'node/planner.js': `export const planner = () => ({ search: () => ({ judge: { score: 9, bad: [['joins', 'x', 'A', 'B']] } }) });` });
   assert.match(say(none(`checkOne(${J(full)}, false)`).wrong), /found no layout\. A and B touch\./);
+  const nope = await page([], { 'node/planner.js': `export const planner = () => ({ search: () => null });` });
+  assert.match(say(nope(`checkOne(${J(full)}, false)`).wrong), /found no layout\. A part does not fit on this breadboard\./);
 });
 
 test('a module that drives a wire itself keeps the pin steady', async () => {

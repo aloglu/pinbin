@@ -31,7 +31,7 @@ export function solderer(need) {
   const copy = s => ({ place: { ...s.place }, pin: { ...s.pin }, order: Object.fromEntries(kinds.map(v => [v, Object.fromEntries(Object.entries(s.order[v]).map(([n, l]) => [n, [...l]]))])) });
   function search({ seed = 1, steps = 200000, hot = 60 } = {}) {
     let q = seed * 7919 + 17; const R = () => (q = Math.imul(q ^ q >>> 15, 1 | q), q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q, ((q ^ q >>> 14) >>> 0) / 4294967296), I = n => Math.floor(R() * n), any = l => l[I(l.length)];
-    let s; do s = { place: Object.fromEntries(ids.map(id => [id, any(SPOT[id])])), pin: {}, order: {} }; while (!fits(s));
+    let s, tries = 0; do { if (++tries > 50000) throw Error('Parts do not fit together on this board'); s = { place: Object.fromEntries(ids.map(id => [id, any(SPOT[id])])), pin: {}, order: {} }; } while (!fits(s));
     const taken = new Set(Object.values(need.nets).filter(n => n.pins?.length == 1).map(n => n.pins[0])); const give = l => { if (!l.length) return true; const n = l[0]; for (const p of need.nets[n].pins) if (!taken.has(p)) { taken.add(p); s.pin[n] = p; if (give(l.slice(1))) return true; taken.delete(p); } return false; }; if (!give([...free].sort((a, b) => need.nets[a].pins.length - need.nets[b].pins.length))) throw Error('Not enough pins');
     for (const n in need.nets) if (need.nets[n].pins?.length == 1) s.pin[n] = need.nets[n].pins[0];
     for (const v of kinds) s.order[v] = Object.fromEntries(Object.entries(need.nets).map(([n, o]) => [n, [...(o.pins ? ['*'] : []), ...o.pads]]));
