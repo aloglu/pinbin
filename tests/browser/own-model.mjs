@@ -69,6 +69,11 @@ export const newModel = size => async t => {
     await choose(10); await shows('#over', [...row, 'INNER']); await choose(9); await shows('#over', row);
     const flat = size == 'phone' ? [] : row; // On a phone, this drawing has room for the chosen name only
     await p.tap('#mode button', 'Flat'); await p.is(`document.querySelector('#flat svg')`); await shows('#flat', flat); await choose(10); await shows('#flat', [...flat, 'INNER']);
+    // A part with a top-row pin and fewer than 2 pins in one row must not crash when flipped over
+    const uneven = [{ name: 'TOP', at: [10, 2, .1], kind: 'pow', side: 't' }, { name: 'L', at: [6, 14, .1], kind: 'gnd', side: 'b' }, { name: 'R', at: [14, 14, .1], kind: 'sig', side: 'b' }];
+    await p.other({ do: 'create', kind: 'part', id: 'tri', data: { name: 'Uneven rows', type: 'Boards', what: 'For a test.', pins: uneven.map(q => ({ name: q.name })), newshape: { from: { title: 'A test', text: 'One top pin and two bottom pins.' }, size: [20, 16], thick: 1.6, view: [0, 40], pins: uneven, items: [{ is: 'plate', size: [20, 16], high: 1.6, at: [0, 0, -1.6] }] } } });
+    await p.go('/parts/uneven-rows'); await p.is('is3() && M3.cur?.ready', 'uneven 3D model');
+    await p.evaluate(`M3.over2(); M3.render(); return 1`); await shows('#over', ['TOP', 'L', 'R']);
   });
 
   await t.test('the part goes away while its page is open on another device', async () => { await p.go('/parts/every-shape'); const { rev } = (await p.now())('thing'); await p.other({ do: 'remove', id: 'thing', rev }); await p.evaluate('news(); return 1'); await p.is(`!document.querySelector('h1') || document.querySelector('h1').innerText != 'Every shape'`); });

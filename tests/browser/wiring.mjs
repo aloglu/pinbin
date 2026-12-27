@@ -53,7 +53,7 @@ export const wiring = size => async t => {
       const names = ${NAMES}, dim = [...document.querySelectorAll('#flat [data-w]')].filter(e => e.closest('.dim')).map(e => e.dataset.w), all = [...document.querySelectorAll('#flat [data-w]')].map(e => e.dataset.w);
       return { near: names.every(n => n.at[0] > o.left - v.left - 4 && n.at[0] < o.right - v.left + 4 && n.at[1] > o.top - v.top - 4 && n.at[1] < o.bottom - v.top + 4), names: names.length, clear: all.filter(i => !dim.includes(i) && i != w.id), dim: dim.length, bread: !document.querySelector('#flat [data-i="' + pr.main.id + '"]').closest('.dim') }`);
     assert.deepEqual([r.near, r.names, r.clear, r.bread], [true, 2, [], true], JSON.stringify(r)); assert.ok(r.dim > 0, 'the wires of the steps before it are light');
-    for (const face of ['front', 'left']) { await p.tap(`[data-side=${face}]`); await p.is(`M3.cur?.flat && document.querySelectorAll('#over .tag').length == 2`, face); assert.equal(await p.evaluate(`M3.render(); return document.querySelectorAll('#over .th').length`), 0, 'here the wire stands in its holes'); }
+    for (const face of ['front', 'left']) { await p.tap(`[data-side=${face}]`); await p.is(`M3.cur?.flat && document.querySelectorAll('#over .tag').length == 2`, face); assert.equal(await p.evaluate(`M3.render(); return document.querySelectorAll('#over .th').length`), 0, 'here the wire stands in its holes'); assert.equal(await p.evaluate(`return /NaN|Infinity/.test(document.querySelector('#over .rg').innerHTML)`), false, `${face} rings stay finite`); }
     await p.evaluate(`setMode('3d'); return 1`); await p.is(`document.querySelectorAll('#over .th.hl').length == 2`);
   });
 

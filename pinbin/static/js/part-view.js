@@ -179,7 +179,7 @@ function twoRows(q, pins, chosen, px) { // Legs in two rows below the part. From
   const W = view.clientWidth, H = view.clientHeight, one = i => named(i, pins[i].name, true, q[i], [q[i][0], q[i][1] + 22], [clamp(q[i][0] - chipW(pins[i].name) / 2, 2, W - room() - chipW(pins[i].name)), Math.min(H - 32, q[i][1] + 22), chipW(pins[i].name), 28]);
   if (!M3.under()) return chosen >= 0 ? one(chosen) : '';
   const rows = ['t', 'b'].map(s => pins.map((p, i) => i).filter(i => pins[i].side == s).sort((a, b) => q[a][0] - q[b][0])), mean = l => l.reduce((a, i) => a + q[i][1], 0) / l.length; if (mean(rows[0]) > mean(rows[1])) rows.reverse();
-  const [, top, , end] = around(px), g = Math.max(38, Math.min(62, Math.abs(q[rows[0][1]][0] - q[rows[0][0]][0])));
+  const [, top, , end] = around(px), step = rows.flatMap(l => l.slice(1).map((i, j) => Math.abs(q[i][0] - q[l[j]][0]))), g = Math.max(38, Math.min(62, step.length ? Math.min(...step) : 48));
   return rows.map((l, low) => { const y = low ? Math.min(H - 34, end + 16) : Math.max(4, top - 46), mid = l.reduce((a, i) => a + q[i][0], 0) / l.length; return l.map((i, j) => { const cx = mid + (j - (l.length - 1) / 2) * g; return named(i, pins[i].name, i == chosen, q[i], [cx, low ? y : y + 30], [cx - g / 2 + 3, y, g - 6, 30]); }).join(''); }).join('');
 }
 
@@ -193,7 +193,7 @@ function labels(px) {
     const xs = q.map(p => p[0]).sort((a, b) => a - b), apart = pins.length <= 8 && xs.every((x, i) => !i || x - xs[i - 1] > 14);
     if (side && ST.shown != FINDER) s = apart ? rowBelow(q, names, chosen) : chosen >= 0 ? named(chosen, names[chosen], true, q[chosen], [q[chosen][0], q[chosen][1] - 16], [q[chosen][0] - chipW(names[chosen]) / 2, q[chosen][1] - 46, chipW(names[chosen]), 30]) : '';
     else if (ST.shown == FINDER) s = underEach(q, names, chosen, around(px)[3]);
-    else if (pins.some(p => p.side == 't')) s = twoRows(q, pins, chosen, px);
+    else if (pins.every(p => p.side == 't' || p.side == 'b') && pins.some(p => p.side == 't') && pins.some(p => p.side == 'b')) s = twoRows(q, pins, chosen, px);
     else if (pins.length > 8) s = alongEdges(q, pins, chosen, px);
     else if (pins[0].side == 'b') { const xs = q.map(p => p[0]), ys = q.map(p => p[1]), dx = Math.max(...xs) - Math.min(...xs), dy = Math.max(...ys) - Math.min(...ys); s = dy > dx * 1.3 && dy > 6 ? besideEach(q, names, chosen, px) : rowBelow(q, names, chosen, legsUnder(ST.shown.look) ? around(px)[3] : 0); }
     else s = besideEach(q, names, chosen, px);
