@@ -206,3 +206,42 @@ test('an agent hears that the plug would hang in the air', () => {
   const loose = { board: { usb: [1, 10, 1.5], socket: 'micro' } }; assert.deepEqual(plugged(d, loose), [], 'a board that lies next to the breadboard: from its corner'); assert.equal(plugged(d, { board: { usb: [1, 10, 5], socket: 'micro' } }).length, 1);
   assert.deepEqual([plugged(undefined, loose), plugged({ ready: 'led' }, loose), plugged(d, undefined), plugged(d, { board: {} }), plugged({ ...d, pins: [] }, f([-1, 8, 9])), plugged(d, { board: { usb: [1, 10, 1.5], socket: 'unknown' } })], [[], [], [], [], [], []], 'nothing to compare');
 });
+test('a main board with one pin for ground or power can bridge the front and back long lines', () => {
+  const oneGnd = { ...FIT.slim, hubs: { GND: ['GND'], '3V3': ['3V3'], '5V': ['5V'] } };
+  other('slim', oneGnd, () => {
+    const d = data('HEAT', 'slim long'), need = needOf(d, d.code), P = planner(need), base = copy(PLANS['HEAT slim']);
+    const c = { 'warm.GND': { r: 0, d: 0, j: 0, x: 3 }, 'lamp.minus': { r: 0, d: 0, j: 1, x: 3 }, 'warm.VCC': { r: 0, d: 0, j: 0, x: 3 }, 'L.VCC': { r: 0, d: 0, j: 0, x: 15 }, 'L.GND': { r: 0, d: 0, j: 0, x: 17 }, 'in tn': { r: 0, d: 0, j: 0, x: 3 }, 'in tp': { r: 0, d: 2, j: 0, x: 3 }, 'across bn': { r: 0, d: 0, j: 0, x: 20 } };
+    const laid = P.lay({ place: base.place, desk: {}, pin: base.pin, c, side: 0, end: 0 });
+    const ac = laid.wires.filter(w => w.slot.startsWith('across '));
+    assert.deepEqual(ac.map(w => [w.slot, w.net, w.k, w.a.slice(0, 2), w.b.slice(0, 2)]), [['across bn', 'GND', 'mm', 'tn', 'bn']]);
+    const pr = make(d, { ...laid, order: P.judge(laid).order }, d.code);
+    const w = pr.wires().find(x => x.slot == 'across bn');
+    assert.equal(w.t, 'Ground for the front line');
+    assert.equal(w.why, 'The two − lines of the breadboard do not touch. This wire joins them.');
+    assert.equal(w.A, 'the − line at the back'); assert.equal(w.B, 'the − line at the front');
+    assert.deepEqual(stops(pr), []);
+    // Without the bridge wire, both judge and checks stop
+    const cut = { ...laid, wires: laid.wires.filter(x => x.slot != 'across bn'), order: P.judge(laid).order };
+    assert.ok(P.judge(cut).bad.some(b => b[0] == 'not joined'));
+    assert.ok(stops(make(d, cut, d.code)).some(t => /missing wire/.test(t)));
+    // Bridging power names the voltage and side, and reversing side feeds bn directly and bridges to tn
+    const cPow = { ...c, 'L.VCC': { r: 0, d: 0, j: 1, x: 15 }, 'across tp': { r: 0, d: 2, j: 0, x: 21 } };
+    const rev = P.lay({ place: base.place, desk: {}, pin: base.pin, c: cPow, side: 1, end: 0 });
+    const acRev = rev.wires.filter(x => x.slot.startsWith('across '));
+    assert.deepEqual(acRev.map(x => [x.slot, x.a.slice(0, 2), x.b.slice(0, 2)]), [['across tn', 'bn', 'tn'], ['across tp', 'bp', 'tp']]);
+    assert.equal(+acRev[1].b.slice(2), +acRev[1].a.slice(2) + 2, 'across wire shifts its far end by d');
+    const prRev = make(d, { ...rev, order: P.judge(rev).order }, d.code);
+    assert.equal(prRev.wires().find(x => x.slot == 'across tn').t, 'Ground for the back line');
+    const pw = prRev.wires().find(x => x.slot == 'across tp');
+    assert.equal(pw.t, 'Power for the back line');
+    assert.equal(pw.why, 'The two + lines of the breadboard do not touch. This wire brings 3.3 V to both.');
+    // When all parts share one side, no bridge wire is added
+    const single = P.lay({ place: base.place, desk: {}, pin: base.pin, c: {}, side: 0, end: 0 });
+    assert.deepEqual(single.wires.filter(x => x.slot.startsWith('across ')), []);
+    // On two breadboards, an across wire stays on the left breadboard even if c.x > 100
+    const twoNeed = needOf({ ...M.HEAT, board: 'slim', breads: 2 }, M.HEAT.code), P2 = planner(twoNeed);
+    const l2 = P2.lay({ place: base.place, desk: {}, pin: base.pin, c: { ...c, 'across bn': { r: 0, d: 2, j: 0, x: 115 } }, side: 0, end: 0 });
+    const ac2 = l2.wires.find(x => x.slot == 'across bn');
+    assert.deepEqual([ac2.a, ac2.b], ['tn15', 'bn17'], `stays on left breadboard: ${ac2.a} -> ${ac2.b}`);
+  });
+});

@@ -249,11 +249,15 @@ export function planner(need) {
     const toPin = (slot, p, a) => { // The wire from a hole to a pin of the main board.
       if (!main) return { a: a(PLAN_R.sleeve), b: p, k: mm }; const f = c('U ' + slot).f, r = f ? PLAN_R.sleeve : PLAN_R.lead, x = a(r), y = inStrip(Z[p], 'U ' + slot, r); return { a: x, b: y, k: f || far(x, y) ? 'mm' : 'link', pin: p }; };
     for (let ni = 0; ni < netNames.length; ni++) { const n = netNames[ni], N = need.nets[n], comps = Object.entries(byNet[n] || {}).map(([z, l]) => [z, l[0][0], Math.max(...l.map(q => stage(q[1])))]);
-      if (N.hub) { const rail = slot => N.hub[N.pins.length > 1 ? c(slot).j % N.hub.length : s.side % N.hub.length];
+      if (N.hub) { const rail = slot => N.hub[(c(slot).j + (N.pins.length < N.hub.length ? s.side : 0)) % N.hub.length];
         for (const [z, slot, st] of comps) { const r = rail(slot), a = inStrip(z, slot, PLAN_R.lead), b = inRail(r, col(z) + c(slot).d); feeds[strip(b)] = 1; wires.push({ slot, net: n, a, b, k: far(a, b) ? 'mm' : 'link', st }); }
         for (const p of N.on || []) { const b = inRail(rail(p), c(p).x); feeds[strip(b)] = 1; wires.push({ slot: p, net: n, a: p, b, k: need.wire(p) }); }
         for (const r of N.hub) if (feeds[r + '*']) { feeds[r] = 1; wires.push({ slot: 'over ' + r, net: n, a: inRail(r, grid.n - 1 + c('over ' + r).d), b: inRail(r, RIGHT + 1 + c('over ' + r).j), k: 'mm' }); } // It brings ground or power to the right breadboard
-        let i = 0; for (const r of N.hub) if (feeds[r]) { const p = s.pin[n + i] || N.pins[i], q = main && toPin('in ' + r, p, () => inRail(r, col(Z[p]) + c('in ' + r).d)); wires.push(main ? { ...q, slot: 'in ' + r, net: n, a: q.b, b: q.a } : { slot: 'in ' + r, net: n, a: p, b: inRail(r, c('in ' + r).x), k: mm }); i++; }
+        const order = N.pins.length < N.hub.length && s.side ? [...N.hub].reverse() : N.hub;
+        let i = 0, first = ''; for (const r of order) if (feeds[r]) {
+          if (i < N.pins.length) { const p = s.pin[n + i] || N.pins[i], q = main && toPin('in ' + r, p, () => inRail(r, col(Z[p]) + c('in ' + r).d)); wires.push(main ? { ...q, slot: 'in ' + r, net: n, a: q.b, b: q.a } : { slot: 'in ' + r, net: n, a: p, b: inRail(r, c('in ' + r).x), k: mm }); first ||= r; i++; }
+          else { const ac = c('across ' + r), x = Math.min(grid.n, ac.x > RIGHT ? ac.x - RIGHT : ac.x); wires.push({ slot: 'across ' + r, net: n, a: inRail(first, x), b: inRail(r, Math.max(1, Math.min(grid.n, x + ac.d))), k: 'mm' }); }
+        }
       } else { const z = comps.map(q => [q[0], q[1]]); // One wire from piece to piece, then one to the board
         for (let i = 1; i < z.length; i++) { const a = inStrip(z[i - 1][0], z[i - 1][1] + '>', PLAN_R.lead), b = inStrip(z[i][0], z[i][1] + '<', PLAN_R.lead); wires.push({ slot: z[i][1] + '<', net: n, a, b, k: far(a, b) ? 'mm' : 'link' }); }
         if (z.length && !(main && N.pins)) for (const p of N.on || []) wires.push({ slot: p, net: n, a: p, b: inStrip(z[0][0], p, PLAN_R.sleeve), k: need.wire(p) }); // A thing beside the breadboard goes to the parts of its connection. A socket of the main board holds one wire only
