@@ -4,7 +4,7 @@ import { PINS, PLAN } from './engine/core.js';
 import { M3 } from './engine/models/index.js';
 import { boardOf, stripNear } from './breadboard.js';
 import { planNow, tapScene } from './project-view.js';
-import { HOT, clamp, is3, isFlat, panBy, resetView, stripNow, view, zoomBy } from './part-view.js';
+import { HOT, clamp, is3, isFlat, nearPin, panBy, resetView, stripNow, view, zoomBy } from './part-view.js';
 import { pick } from './actions.js';
 import { $, $$ } from './dom.js';
 import { esc, units } from './text.js';
@@ -45,7 +45,7 @@ import { flatSteps, isDone } from './projects.js';
   const tap = (x, y) => {
     if (planNow()) { const o = M3.at(x, y); if (o) tapScene(o.k, o.id); return; }
     if (stripNow() >= 0) { const b = boardOf(ST.shown), q = !isFlat() && !M3.under() && M3.plane(x, y, b.top), n = q ? stripNear(b, ...q) : -1; if (n >= 0) pick('strip', n); return; }
-    const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4), i = h ? h.i : PINS[ST.shown.look] ? M3.near(x, y, 24) : -1;
+    const h = HOT.find(h => x >= h.x - 4 && x <= h.x + h.w + 4 && y >= h.y - 4 && y <= h.y + h.h + 4), i = h ? h.i : PINS[ST.shown.look] ? nearPin(x, y, 24) : -1;
     if (i >= 0) pick('pin', i);
   };
 }

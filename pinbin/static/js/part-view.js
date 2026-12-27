@@ -18,6 +18,8 @@ export const FLAT = { mt: '#c9ccce', mh: '#c9ccce', can: '#cfd2d4', mesh: '#3c40
 export const view = $('#view'), SIDES = ['top', 'bottom', 'front', 'back', 'left', 'right'];
 export const VIEW = { mode: '3d', face: 'top', turned: false, x: 0, y: 0, k: 1, moved: false }; // x, y and k: where the flat picture is, and how big
 export let HOT = []; // The part in the picture, and the labels on it that a tap can hit
+let DOTS = []; // Screen positions of the drawn pins, so clicks hit the exact dot shown
+export function nearPin(x, y, d) { let n = -1; DOTS.forEach((p, i) => { const e = Math.hypot(p[0] - x, p[1] - y); if (e < d) { d = e; n = i; } }); return n; }
 
 export const isFlat = () => VIEW.mode == 'flat', is3 = () => view.classList.contains('d3');
 export const pinsOf = p => PINS[p.look] || p.pins || [];
@@ -92,13 +94,15 @@ export function figure(p) {
   ST.drawnFlat = p;
   const all0 = view.clientWidth, cover = room(), W = all0 - cover, H = view.clientHeight, [w, h] = ART[p.look], pins = PINS[p.look] || [], below = pins[0]?.side == 'b', above = pins.some(q => q.side == 't');
   const beside = pins.length > 0 && !below && (pins[0].side == 'l' || pins.length > 8), chosen = pinNow(), down = below || pins.length > 8 ? [] : pins.filter(q => q.side == 'b').sort((a, b) => a.x - b.x); // A few names below a part that has the others beside it
-  const thin = small(), [ax, ay] = air(W, H, pins.length), mx = (beside ? (thin ? 50 : 70) : pins[0]?.side == 'r' ? 84 : 60) + ax, mb = (below || down.length ? 62 : thin ? 8 : 18) + ay, mt = (above ? 62 : thin ? 8 : 14) + ay, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Infinity);
+  const thin = small(), showRo = roles() && pins.length > 8, [ax, ay] = air(W, H, pins.length);
+  const roPad = showRo ? Math.max(60, Math.min(200, Math.max(0, ...pins.map(q => q.role ? chipW(q.name) + chipW(q.role) : 0)))) : 0;
+  const mx = beside ? Math.max((thin ? 50 : 70) + ax, thin ? 50 : 70 + roPad) : (pins[0]?.side == 'r' ? 84 : 60) + ax, mb = (below || down.length ? 62 : thin ? 8 : 18) + ay, mt = (above ? 62 : thin ? 8 : 14) + ay, s = Math.min((W - 2 * mx) / w, (H - mt - mb) / h, p == FINDER ? 64 : Infinity);
   const x0 = (W - w * s) / 2, y0 = mt + Math.max(0, (H - mt - mb - h * s) / 2), pitch = 2.54 * s, all = !beside || pins.length <= 8 || pitch >= 16;
   const gap = above ? clamp(pitch * 2, 46, 64) : clamp(pitch * 2, 58, 96), mid = pins.reduce((a, q) => a + q.x, 0) / (pins.length || 1), own = p == FINDER && stripeNames(pins.map(q => x0 + q.x * s)), rowOf = q => pins.filter(p => p.side == q.side).sort((a, b) => a.x - b.x), by = y0 + (above || legsUnder(p.look) ? h : Math.max(0, ...pins.map(q => q.y))) * s + 26;
   const one = (q, i) => {
     if (q.under || q.inner && i != chosen) return [false, '']; // On the other side, or its name would cover another name
     const x = x0 + q.x * s, y = y0 + q.y * s, on = i == chosen, tw = q.name.length * 8.4 + 14;
-    let line, box, text, touch;
+    let line, box, text, touch, ro = '';
     if (below) {
       const row = rowOf(q), slot = row.map(p => Math.max(gap, p.name.length * 8.4 + 20)), sum = l => l.reduce((a, b) => a + b, 0), j = row.indexOf(q), cx = own ? own[i] : clamp(x0 + mid * s - sum(slot) / 2, 4, Math.max(4, W - 4 - sum(slot))) + sum(slot.slice(0, j)) + slot[j] / 2, bw = Math.max(gap - 8, tw), up = q.side == 't', ty = up ? y0 - 56 : by;
       line = up ? `M${x} ${y}V${ty + 44}L${cx} ${ty + 32}V${ty + 30}` : `M${x} ${y}V${by - 14}L${cx} ${by - 2}V${by}`; box = [cx - bw / 2, ty, bw, 30]; text = [cx, ty + 20, 'middle']; touch = up ? [cx - gap / 2, ty - 6, gap, y + 8 - ty] : [cx - gap / 2, y - 8, gap, by + 40 - y];
@@ -106,16 +110,21 @@ export function figure(p) {
       const ws = down.map(p => Math.max(gap, p.name.length * 8.4 + 20)), cx = spread(down.map(p => x0 + p.x * s), ws, 4, W - 4)[down.indexOf(q)], ty = y0 + h * s + 20;
       line = `M${x} ${y}V${ty - 10}L${cx} ${ty}`; box = [cx - tw / 2, ty, tw, 30]; text = [cx, ty + 20, 'middle']; touch = [cx - gap / 2, y, gap, ty + 34 - y];
     } else {
-      const left = q.side == 'l', e = left ? x0 - 14 : x0 + w * s + 14, few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
+      const left = q.side == 'l', far = pins.length > 8 ? roles() ? 76 : 30 : 14, edge = left ? x0 : x0 + w * s;
+      const e = pins.length > 8 ? left ? Math.min(x, edge) - (q.side == 'l' ? Math.max(14, far - (x - edge)) : far) : Math.max(x, edge) + (q.side == 'r' ? Math.max(14, far - (edge - x)) : far) : left ? x0 - 14 : x0 + w * s + 14;
+      const few = pins.length <= 8 && pins.filter(p => p.side == q.side).sort((a, b) => a.y - b.y), near = few && few.length > 1 && Math.min(...few.slice(1).map((p, j) => p.y - few[j].y)) * s < 30;
       if (near) { // Close together: the names spread out, and their lines bend
         const t = y0 + few.reduce((a, p) => a + p.y, 0) / few.length * s + (few.indexOf(q) - (few.length - 1) / 2) * 34, k = left ? Math.max(tw + 2, e - 22) : Math.min(W - 2 - tw, e + 22);
         const k1 = left ? Math.max(k, LEFT0 + tw) : k; line = `M${x} ${y}H${e}L${k1} ${t}`; box = [left ? k1 - tw : k1, t - 14, tw, 28]; text = [k1 + (left ? -7 : 7), t + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, t - 17, W / 2, 34];
       } else {
-      line = `M${x} ${y}H${e}`; box = all ? [left ? e - tw : e, y - Math.min(13, pitch / 2 - 1), tw, Math.min(26, pitch - 2)] : [left ? e - tw : e, y - 13, tw, 26];
-      text = [left ? e - 7 : e + 7, y + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, y - pitch / 2, W / 2, pitch]; }
+        const bx = clamp(left ? e - tw : e, LEFT0, W - tw - 4), bh = all ? Math.min(26, pitch - 2) : 26, end = left ? bx + tw : bx;
+        line = `M${x} ${y}H${end}`; box = [bx, y - bh / 2, tw, bh];
+        text = [left ? end - 7 : end + 7, y + 5, left ? 'end' : 'start']; touch = [left ? 0 : W / 2, y - pitch / 2, W / 2, pitch];
+        if (all) ro = roleBy(q, left, box);
+      }
     }
     const rect = (c, r) => `<rect class="${c}" x="${n2(r[0])}" y="${n2(r[1])}" width="${n2(r[2])}" height="${n2(r[3])}"/>`;
-    return [on, `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}">${all || on ? `<path d="${line}"/>${rect('bx', box)}<text x="${n2(text[0])}" y="${n2(text[1])}" text-anchor="${text[2]}">${esc(q.name)}</text>` : ''}${on || below ? `<circle cx="${n2(x)}" cy="${n2(y)}" r="${clamp(s * .7, 4, 7)}"/>` : ''}${rect('hz', touch)}</g>`];
+    return [on, `<g class="pin ${on ? 'on' : ''}" data-k="pin" data-i="${i}">${all || on ? `<path d="${line}"/>${rect('bx', box)}<text x="${n2(text[0])}" y="${n2(text[1])}" text-anchor="${text[2]}">${esc(q.name)}</text>${ro}` : ''}${on || below ? `<circle cx="${n2(x)}" cy="${n2(y)}" r="${clamp(s * .7, 4, 7)}"/>` : ''}${rect('hz', touch)}</g>`];
   };
   $('#flat').innerHTML = `<svg class="art" viewBox="0 0 ${all0} ${H}" role="img" aria-label="${esc(p.name)}, seen from above"><g transform="translate(${x0} ${y0}) scale(${s})">${draw(p.look)}${stripNow() < 0 ? '' : stripsFlat(boardOf(p), stripNow())}</g>${pins.map(one).sort((a, b) => a[0] - b[0]).map(q => q[1]).join('')}</svg>`;
 }
@@ -165,20 +174,19 @@ function besideEach(q, names, chosen, px) { // Each name stands outside the mode
 
 function alongEdges(q, pins, chosen, px) { // Many pins on two edges: each name continues the line of its pin
   const W = view.clientWidth, bw = ART[ST.shown.look]?.[0] || 0, mp = M3.pins(), under = M3.under();
-  const pt = (p, i) => !under && p.through ? px(M3.V(p.x, 0, p.y)) : q[i];
-  const qp = pins.map(pt), yOf = (p, i) => !under && p.through ? 0 : mp[i].y;
+  const yOf = (p, i) => !under && p.through ? 0 : mp[i].y;
   const out = pins.map((p, i) => px(M3.V(p.x + (p.side == 'l' ? -4 : 4), yOf(p, i), p.y)));
-  const gaps = ['l', 'r'].flatMap(side => { const ys = pins.map((p, i) => !p.under && !p.inner && p.side == side ? qp[i][1] : null).filter(v => v !== null).sort((a, b) => a - b); return ys.slice(1).map((y, j) => y - ys[j]); });
-  const gap = gaps.length ? Math.min(...gaps) : Math.abs(qp[1][1] - qp[0][1]), ref = pins.findIndex(p => !p.under && 'lr'.includes(p.side));
-  const ri = ref >= 0 ? ref : 0, flat = Math.abs(out[ri][0] - qp[ri][0]) / (Math.hypot(out[ri][0] - qp[ri][0], out[ri][1] - qp[ri][1]) || 1) > .6, all = gap >= 16 && flat;
+  const gaps = ['l', 'r'].flatMap(side => { const ys = pins.map((p, i) => !p.under && !p.inner && p.side == side ? q[i][1] : null).filter(v => v !== null).sort((a, b) => a - b); return ys.slice(1).map((y, j) => y - ys[j]); });
+  const gap = gaps.length ? Math.min(...gaps) : Math.abs(q[1][1] - q[0][1]), ref = pins.findIndex(p => !p.under && 'lr'.includes(p.side));
+  const ri = ref >= 0 ? ref : 0, flat = Math.abs(out[ri][0] - q[ri][0]) / (Math.hypot(out[ri][0] - q[ri][0], out[ri][1] - q[ri][1]) || 1) > .6, all = gap >= 16 && flat;
   return pins.map((p, i) => {
     const on = i == chosen;
     if (p.under ? !on || !under : !on && (!all || p.inner || under && !p.through && p.z > .5)) return ''; // A pin on the back has its name only there; a top-only part hides on the back unless chosen
-    const dx = out[i][0] - qp[i][0], dy = out[i][1] - qp[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30;
-    const edge = bw ? px(M3.V(p.side == 'l' ? 0 : bw, yOf(p, i), p.y)) : qp[i], past = Math.max(0, ((edge[0] - qp[i][0]) * dx + (edge[1] - qp[i][1]) * dy) / l);
-    const e = [qp[i][0] + dx / l * (past + far), qp[i][1] + dy / l * (past + far)], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
+    const dx = out[i][0] - q[i][0], dy = out[i][1] - q[i][1], l = Math.hypot(dx, dy) || 1, far = roles() ? 76 : 30;
+    const past = !'lr'.includes(p.side) && bw ? Math.max(0, ((px(M3.V(p.side == 'l' ? 0 : bw, yOf(p, i), p.y))[0] - q[i][0]) * dx + (px(M3.V(p.side == 'l' ? 0 : bw, yOf(p, i), p.y))[1] - q[i][1]) * dy) / l) : 0;
+    const e = [q[i][0] + dx / l * (past + far), q[i][1] + dy / l * (past + far)], w = chipW(p.name), h = on ? 28 : Math.min(24, gap - 2);
     const box = [clamp(dx < 0 ? e[0] - w : e[0], LEFT0, W - w - 4 - room()), e[1] - h / 2, w, h];
-    return [on, named(i, p.name, on, qp[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];
+    return [on, named(i, p.name, on, q[i], e, box) + (all ? roleBy(p, dx < 0, box) : '')];
   }).filter(Boolean).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
 }
 
@@ -192,8 +200,8 @@ function twoRows(q, pins, chosen, px) { // Legs in two rows below the part. From
 
 function labels(px) {
   if (modeOf(ST.shown) == 'photo' || isFlat() && VIEW.face == 'top') return; // The model finished after a tap on Flat or Photo
-  const pins = PINS[ST.shown.look] || [], q = (M3.pins() || []).map(px), chosen = pinNow(), names = pins.map(p => p.name), side = isFlat() && !['top', 'bottom'].includes(VIEW.face);
-  HOT = [];
+  const pins = PINS[ST.shown.look] || [], under = M3.under(), q = (M3.pins() || []).map((v, i) => px(!under && pins[i]?.through ? M3.V(v.x, 0, v.z) : v)), chosen = pinNow(), names = pins.map(p => p.name), side = isFlat() && !['top', 'bottom'].includes(VIEW.face);
+  HOT = []; DOTS = q;
   let s = '';
   if (stripNow() >= 0 && !isFlat() && !M3.under()) { const b = boardOf(ST.shown), y = b.top + .02; s = stripsOver(b, stripNow(), (x, z) => px(M3.V(x, y, z))); }
   if (q.length && pins.length) {

@@ -1844,11 +1844,11 @@ a.t {
   fill: var(--bg);
   font-weight: 700;
 }
-#over:has(.ro) .pin text {
+:is(#over, #flat):has(.ro) .pin text {
   font-size: 15px;
   font-weight: 700;
 }
-#over .ro {
+:is(#over, #flat) .ro {
   fill: var(--sub);
   font-size: 15px;
   font-weight: 400;

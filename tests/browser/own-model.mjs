@@ -75,11 +75,15 @@ export const newModel = size => async t => {
     await p.evaluate(`M3.over2(); M3.render(); return 1`); await shows('#over', ['TOP', 'L', 'R']);
     // Long downward header pins in alternating left/right order still show on 3D, Flat Top, and Flat Bottom (matching Flat Top size), and prints never pull forward by slope
     const alt = Array.from({ length: 10 }, (_, i) => ({ name: `H${i}`, at: [i % 2 ? 26 : 2, 4 + Math.floor(i / 2) * 4, -10], kind: 'sig', side: i % 2 ? 'r' : 'l' })).concat([{ name: 'BTN', at: [20, 22, 2.2], kind: 'oth', side: 'b' }]);
-    await p.other({ do: 'create', kind: 'part', id: 'hdrs', data: { name: 'Down headers', type: 'Boards', what: 'For a test.', pins: alt.map(q => ({ name: q.name })), newshape: { from: { title: 'A test', text: 'Downward header pins.' }, size: [28, 26], thick: 1.6, view: [0, 1], pins: alt, items: [{ is: 'plate', size: [28, 26], high: 1.6, at: [0, 0, -1.6] }, { is: 'pin', to: 'down', long: 10, every: alt.slice(0, 10).map(q => [q.at[0], q.at[1], 0]) }, { is: 'box', size: [3, 3, 2.2], at: [18.5, 20.5, 0] }, { is: 'print', size: [28, 26], at: [0, 0, 0], marks: [['dot', 14, 13, 1]] }] } } });
+    await p.other({ do: 'create', kind: 'part', id: 'hdrs', data: { name: 'Down headers', type: 'Boards', what: 'For a test.', pins: alt.map(q => ({ name: q.name, role: 'Signal' })), newshape: { from: { title: 'A test', text: 'Downward header pins.' }, size: [28, 26], thick: 1.6, view: [20, 35], pins: alt, items: [{ is: 'plate', size: [28, 26], high: 1.6, at: [0, 0, -1.6] }, { is: 'pin', to: 'down', long: 10, every: alt.slice(0, 10).map(q => [q.at[0], q.at[1], 0]) }, { is: 'box', size: [3, 3, 2.2], at: [18.5, 20.5, 0] }, { is: 'print', size: [28, 26], at: [0, 0, 0], marks: [['dot', 14, 13, 1]] }] } } });
     await p.go('/parts/down-headers'); await p.is('is3() && M3.cur?.ready', 'down-headers 3D');
     assert.deepEqual(await p.evaluate(`let m; M3.cur.g.traverse(o => { if (o.material?.map) m = o.material; }); return [m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits]`), [true, 0, -2]);
     if (size != 'phone') {
       await shows('#over', alt.map(q => q.name));
+      // Clicking directly on a tilted downward header pin dot selects that exact pin, not one above it
+      const dot = await p.evaluate(`const c = document.querySelectorAll('#over .pin circle')[4].getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2, document.querySelectorAll('#over .pin text:not(.ro)')[4].textContent]`);
+      for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x: dot[0], y: dot[1], button: 'left', clickCount: 1 });
+      await p.is(`document.querySelector('#over .pin.on text:not(.ro)')?.textContent == ${JSON.stringify(dot[2])}`, 'exact 3D pin hit');
       await p.tap('#mode button', 'Flat'); await p.is(`document.querySelector('#flat svg')`); await shows('#flat', alt.map(q => q.name));
       const topH = await p.evaluate(`return document.querySelector('#flat svg > g').getBoundingClientRect().height`);
       await p.tap('#sides button', 'Bottom'); await p.is('is3() && M3.cur?.flat'); await shows('#over', alt.slice(0, 10).map(q => q.name));
