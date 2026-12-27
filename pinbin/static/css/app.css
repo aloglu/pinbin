@@ -3088,6 +3088,9 @@ a.t {
     flex: 1;
     padding-top: 10px;
   }
+  #rows:not(:has(.step)) {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); /* Space below the last row so a toast or home bar never traps it */
+  }
   #rows .sc {
     display: flex;
     flex-direction: column;
