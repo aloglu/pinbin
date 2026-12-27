@@ -1,7 +1,7 @@
 // The route planner for a breadboard. The agent says which parts there are and what connects to what. The planner chooses the
 // places of the parts, the holes, the pins of the board and the order of the wires. Only the server runs it. It works in millimeters, seen from above.
 // A layout is { place: { part: { x, y, turn, span } }, wires: [{ slot, net, a, b, k }] }. judge() measures any layout, also one made by hand.
-import { BREADS, PITCH, hole } from '../static/js/engine/drawing.js';
+import { BREADS, PITCH, RIGHT, colsOf, hole, onRight } from '../static/js/engine/drawing.js';
 import { AIR, SLEEVE, TOUCH } from '../static/js/engine/clearance.js';
 import { ROW_AT, legsAt, seatX, shapesAt } from '../static/js/engine/fit.js';
 
@@ -14,22 +14,22 @@ export const edges = o => o.w ? [o.x - o.w, o.x + o.w, o.y - o.h, o.y + o.h] : [
 export const lineGap = (o, a, b) => { { const [x0, x1, y0, y1] = edges(o), d = Math.max(Math.min(a[0], b[0]) - x1, x0 - Math.max(a[0], b[0]), Math.min(a[1], b[1]) - y1, y0 - Math.max(a[1], b[1])); if (d > 12) return d; } if (!o.w) return segs(a, b, o.a, o.b) - o.r; if (Math.abs(a[0] - o.x) < o.w && Math.abs(a[1] - o.y) < o.h) return 0; const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [o.x + i * o.w, o.y + j * o.h]); return Math.min(...c.map((q, i) => segs(a, b, q, c[(i + 1) % 4]))); }; // Millimeters from a line to a body. If it is further than 12, a smaller number that is still more than 12 is enough
 
 export function planner(need) {
-  const grid = need.grid || BREADS.half, railHas = grid.has;
+  const grid = need.grid || BREADS.half, railHas = c => grid.has(c > RIGHT ? c - RIGHT : c);
   const keep = f => { const m = new Map(); return k => { let v = m.get(k); if (v === undefined) m.set(k, v = f(k)); return v; }; }, hole = keep(k => HOLE(k, grid)), once = (f, m = new Map()) => (id, p) => { const k = id + p.x + ',' + p.y + ',' + p.turn + ',' + p.span; let v = m.get(k); if (!v) m.set(k, v = f(id, p)); return v; };
   const parts = need.parts, ids = Object.keys(parts), stage = id => parts[id].stage || 0;
   const legsOf = once((id, p) => legsAt(parts[id], p));
   // A main board that stands in the breadboard. Its pins have names such as U.D4, and each one is the strip of holes where it stands. A wire to a pin goes into a free hole of that strip.
   const main = need.main, MX = main && seatX(parts[main]), rowsOf = main ? need.rows : [];
-  const N = Math.min(grid.n, need.most || grid.n), RAIL1 = Array.from({ length: N }, (_, i) => i + 1).find(railHas); // most: use only so many columns from the left
+  const COLS = colsOf(grid).filter(c => c <= (need.most || Infinity)), sameSide = (x, d) => { const s = x > RIGHT ? RIGHT : 0; return s + Math.max(1, Math.min(grid.n, need.most || grid.n, x - s + d)); }, isCol = new Set(COLS), RAIL1 = COLS.find(railHas); // most: use only so many columns from the left
   const stripsOf = p => Object.fromEntries(legsOf(main, p).map(([n, x, y]) => [`U.${n}`, strip(ROW_AT[y] + x)]));
-  const inHoles = (id, p) => (id != main || p.x == MX && rowsOf.includes(p.y)) && legsOf(id, p).every(([, x, y]) => x >= 1 && x <= N && ROW_AT[y] && !ROW_AT[y][1]);
+  const inHoles = (id, p) => (id != main || p.x == MX && rowsOf.includes(p.y)) && legsOf(id, p).every(([, x, y]) => isCol.has(x) && ROW_AT[y] && !ROW_AT[y][1]);
   const shapes = once((id, p) => id == main ? shapesAt(parts[id], p).map(o => ({ ...o, own: 1 })) : shapesAt(parts[id], p));
   const gap = (o, p) => o.w ? Math.hypot(Math.max(0, Math.abs(p[0] - o.x) - o.w), Math.max(0, Math.abs(p[1] - o.y) - o.h)) : within(p, o.a, o.b, o.r + 3) ? seg2(p, o.a, o.b) - o.r : 3; // Nobody asks for more than 3 mm
   const apart = (o, q) => o.w && q.w ? Math.hypot(Math.max(0, Math.abs(o.x - q.x) - o.w - q.w), Math.max(0, Math.abs(o.y - q.y) - o.h - q.h)) : o.w ? lineGap(o, q.a, q.b) - q.r : q.w ? lineGap(q, o.a, o.b) - o.r : segs(o.a, o.b, q.a, q.b) - o.r - q.r;
   // A wide main board has only one place. Then the search never even tries a place that the board covers
   const fixed = main && rowsOf.length == 1 && { x: MX, y: rowsOf[0], turn: parts[main].turns[0], span: 0 }, fits = (id, p) => inHoles(id, p) && (!fixed || id == main || clearOf(id, p)[0]);
   const its = keep(() => new Set(Object.values(stripsOf(fixed)))), clearOf = once((id, p) => [legsOf(id, p).every(([, x, y]) => !its().has(strip(ROW_AT[y] + x))) && shapes(id, p).every(o => shapes(main, fixed).every(q => apart(o, q) >= .4))]);
-  const strip = keep(k => k[1] == '.' ? k : /\d/.test(k[1]) ? (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1) : k.slice(0, 2));
+  const strip = keep(k => k[1] == '.' ? k : /\d/.test(k[1]) ? (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1) : k.slice(0, 2) + (onRight(k) ? '*' : '')); // The long lines of two breadboards do not touch. A * is on the right one
   const off = k => k[1] == '.', spotOf = keep(k => need.point(k)); // Where a pin of a loose board is, before the board moves
 
   function judge(L) { // Everything that is wrong with a layout, and a score. Lower is better.
@@ -50,7 +50,7 @@ export function planner(need) {
       for (const [q, k, p] of legs) if (q != id && gap(o, p) < PLAN_R.leg) bad.push(['covers', id, k, q]);
       for (const w of W) { for (const k of [w.a, w.b]) if (!off(k) && gap(o, at(k)) < (w.k == 'link' ? PLAN_R.lead : PLAN_R.sleeve - (id == main ? TOUCH : 0))) bad.push(['covers', id, k, w.slot]); if (w.k == 'link' && lineGap(o, w.pts[0], w.pts[1]) < PLAN_R.link) bad.push(['covers', id, 'path', w.slot]); } }
     for (const [id, o] of bodies) if (parts[id].high > AIR) for (const w of W) if (w.k != 'link' && w.pts.some((p, i) => i && lineGap(o, w.pts[i - 1], p) < 1)) bad.push(['over', w.slot, id, '']); // A wire in the air would go through a part that is this high
-    for (const w of W) if (w.k == 'link') { const [a, b] = w.pts; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 10.2 * PITCH) bad.push(['too long', w.slot, '', '']);
+    for (const w of W) if (w.k == 'link') { const [a, b] = w.pts; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 10.2 * PITCH || onRight(w.a) != onRight(w.b)) bad.push(['too long', w.slot, '', '']);
       for (const [id, k, p] of legs) if (within(p, a, b, PLAN_R.link + PLAN_R.leg)) bad.push(['covers', w.slot, k, id]);
       for (const v of W) if (v != w) { for (const k of [v.a, v.b]) if (!off(k) && within(at(k), a, b, PLAN_R.link + (v.k == 'link' ? PLAN_R.lead : PLAN_R.sleeve))) bad.push(['covers', w.slot, k, v.slot]); if (v.k == 'link' && v.slot > w.slot && segs(a, b, ...v.pts) < 2 * PLAN_R.link) bad.push(['cross', w.slot, v.slot, '']); } }
     const cross = []; for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++) { const p = W[i].pts, q = W[j].pts; let n = 0; for (let a = 1; a < p.length; a++) for (let b = 1; b < q.length; b++) if (meet(p[a - 1], p[a], q[b - 1], q[b])) n++; if (n) cross.push([W[i].slot, W[j].slot, n]); }
@@ -76,17 +76,18 @@ export function planner(need) {
     const used = new Set(), byNet = {}, B = [], wires = []; for (const id of ids) { for (const [n, x, y] of legsOf(id, s.place[id])) { const k = ROW_AT[y] + x, net = parts[id].net[n]; used.add(k); if (net) ((byNet[net] ||= {})[strip(k)] ||= []).push([`${id}.${n}`, id]); } B.push(...shapes(id, s.place[id])); }
     const Z = main ? stripsOf(s.place[main]) : {}, c = slot => s.c[slot] ||= { r: 0, d: 0, j: 0, x: 3 }, free = (z, r) => !used.has(z) && B.every(o => gap(o, hole(z)) >= r - (r == PLAN_R.sleeve && o.own ? TOUCH : 0));
     const inStrip = (z, slot, r) => { const rows = z.slice(0, 2) == 'hi' ? 'jihgf' : 'abcde', n = z.slice(2), l = [...rows].map(q => q + n).filter(k => free(k, r)); const k = l[Math.min(c(slot).r, l.length - 1)] || rows[c(slot).r % 5] + n; used.add(k); return k; };
-    const inRail = (rail, x) => { for (let d = 0; d < N; d++) for (const q of [x + d, x - d]) if (q >= 1 && q <= N && railHas(q) && !used.has(rail + q)) { used.add(rail + q); return rail + q; } return rail + RAIL1; };
-    const col = z => +z.slice(2), feeds = {}, mm = need.wire('U.'), far = (a, b) => Math.hypot(...hole(a).map((v, i) => v - hole(b)[i])) > 10.2 * PITCH;
+    const inRail = (rail, x) => { for (let d = 0; d < grid.n + 4; d++) for (const q of [x + d, x - d]) if (isCol.has(q) && railHas(q) && !used.has(rail + q)) { used.add(rail + q); return rail + q; } return rail + RAIL1; };
+    const col = z => +z.slice(2), feeds = {}, mm = need.wire('U.'), far = (a, b) => onRight(a) != onRight(b) || Math.hypot(...hole(a).map((v, i) => v - hole(b)[i])) > 10.2 * PITCH; // A short bent wire never goes from one breadboard to the other
     const toPin = (slot, p, a, from) => { // The wire from a hole to a pin of the main board. from: the hole that it leaves, or the function that finds one
       if (!main) return { a: a(PLAN_R.sleeve), b: p, k: mm }; const f = c('U ' + slot).f, r = f ? PLAN_R.sleeve : PLAN_R.lead, x = a(r), y = inStrip(Z[p], 'U ' + slot, r); return { a: x, b: y, k: f || far(x, y) ? 'mm' : 'link', pin: p }; };
     for (const n in need.nets) { const N = need.nets[n], comps = Object.entries(byNet[n] || {}).map(([z, l]) => [z, l[0][0], Math.max(...l.map(q => stage(q[1])))]);
       if (N.hub) { const rail = slot => N.hub[N.pins.length > 1 ? c(slot).j % N.hub.length : s.side % N.hub.length];
-        for (const [z, slot, st] of comps) { const r = rail(slot), a = inStrip(z, slot, PLAN_R.lead), b = inRail(r, col(z) + c(slot).d); feeds[r] = 1; wires.push({ slot, net: n, a, b, k: Math.hypot(...hole(a).map((v, i) => v - hole(b)[i])) > 10.2 * PITCH ? 'mm' : 'link', st }); }
-        for (const p of N.on || []) { const r = rail(p); feeds[r] = 1; wires.push({ slot: p, net: n, a: p, b: inRail(r, c(p).x), k: need.wire(p) }); }
+        for (const [z, slot, st] of comps) { const r = rail(slot), a = inStrip(z, slot, PLAN_R.lead), b = inRail(r, col(z) + c(slot).d); feeds[strip(b)] = 1; wires.push({ slot, net: n, a, b, k: far(a, b) ? 'mm' : 'link', st }); }
+        for (const p of N.on || []) { const b = inRail(rail(p), c(p).x); feeds[strip(b)] = 1; wires.push({ slot: p, net: n, a: p, b, k: need.wire(p) }); }
+        for (const r of N.hub) if (feeds[r + '*']) { feeds[r] = 1; wires.push({ slot: 'over ' + r, net: n, a: inRail(r, grid.n - 1 + c('over ' + r).d), b: inRail(r, RIGHT + 1 + c('over ' + r).j), k: 'mm' }); } // It brings ground or power to the right breadboard
         let i = 0; for (const r of N.hub) if (feeds[r]) { const p = s.pin[n + i] || N.pins[i], q = main && toPin('in ' + r, p, () => inRail(r, col(Z[p]) + c('in ' + r).d)); wires.push(main ? { ...q, slot: 'in ' + r, net: n, a: q.b, b: q.a } : { slot: 'in ' + r, net: n, a: p, b: inRail(r, c('in ' + r).x), k: mm }); i++; }
       } else { const z = comps.map(q => [q[0], q[1]]); // One wire from piece to piece, then one to the board
-        for (let i = 1; i < z.length; i++) { const a = inStrip(z[i - 1][0], z[i - 1][1] + '>', PLAN_R.lead), b = inStrip(z[i][0], z[i][1] + '<', PLAN_R.lead); wires.push({ slot: z[i][1] + '<', net: n, a, b, k: Math.hypot(...hole(a).map((v, j) => v - hole(b)[j])) > 10.2 * PITCH ? 'mm' : 'link' }); }
+        for (let i = 1; i < z.length; i++) { const a = inStrip(z[i - 1][0], z[i - 1][1] + '>', PLAN_R.lead), b = inStrip(z[i][0], z[i][1] + '<', PLAN_R.lead); wires.push({ slot: z[i][1] + '<', net: n, a, b, k: far(a, b) ? 'mm' : 'link' }); }
         if (z.length && !(main && N.pins)) for (const p of N.on || []) wires.push({ slot: p, net: n, a: p, b: inStrip(z[0][0], p, PLAN_R.sleeve), k: need.wire(p) }); // A thing beside the breadboard goes to the parts of its connection. A socket of the main board holds one wire only
         else if (N.pins) for (const p of N.on || []) wires.push({ slot: p, net: n, a: p, ...main ? { b: inStrip(Z[s.pin[n]], p, PLAN_R.sleeve), pin: s.pin[n] } : { b: s.pin[n] }, k: need.both(p) });
         if (N.pins && z.length) wires.push({ slot: n, net: n, ...toPin(n, s.pin[n], r => inStrip(z[s.end % z.length][0], n, r)) }); } }
@@ -95,19 +96,19 @@ export function planner(need) {
 
   function search({ seed = 1, runs = 6, steps = 40000, moves = true, log } = {}) {
     let q = seed * 7919 + 17; const R = () => (q = Math.imul(q ^ q >>> 15, 1 | q), q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q, ((q ^ q >>> 14) >>> 0) / 4294967296), I = n => Math.floor(R() * n), any = l => l[I(l.length)];
-    const copy = s => ({ ...s, desk: { ...s.desk }, place: { ...s.place }, pin: { ...s.pin }, c: Object.fromEntries(Object.entries(s.c).map(([k, v]) => [k, { ...v }])) }), spot = id => { if (id == main) return { x: MX, y: any(rowsOf), turn: parts[id].turns[0], span: 0 }; for (;;) { const p = { x: 1 + I(N), y: 3 + I(12), turn: any(parts[id].turns), span: any(parts[id].spans || [0]) }; if (fits(id, p)) return p; } };
+    const copy = s => ({ ...s, desk: { ...s.desk }, place: { ...s.place }, pin: { ...s.pin }, c: Object.fromEntries(Object.entries(s.c).map(([k, v]) => [k, { ...v }])) }), spot = id => { if (id == main) return { x: MX, y: any(rowsOf), turn: parts[id].turns[0], span: 0 }; for (;;) { const p = { x: any(COLS), y: 3 + I(12), turn: any(parts[id].turns), span: any(parts[id].spans || [0]) }; if (fits(id, p)) return p; } };
     const pinNets = Object.keys(need.nets).filter(n => need.nets[n].pins && !need.nets[n].hub), hubs = Object.keys(need.nets).filter(n => need.nets[n].hub && need.nets[n].pins.length > 1);
     let best = null; for (let run = 0; run <= runs; run++) { const last = run == runs, hot = last ? 25 : 160; // The last run starts from the best layout and only makes small changes
       const taken = new Set(); let s = { place: {}, pin: {}, c: {}, side: 0, end: 0, desk: {} }; for (const id of ids) s.place[id] = moves ? spot(id) : { ...need.start[id] };
       for (const n of pinNets) { const l = need.nets[n].pins.filter(p => !taken.has(p)); taken.add(s.pin[n] = moves ? any(l.length ? l : need.nets[n].pins) : l[0]); } /* If the others took all of its pins, two share one now, and the search parts them */ for (const n of hubs) need.nets[n].pins.forEach((p, i) => { s.pin[n + i] = p; });
       if (last) s = copy(best.state); let L = lay(s), J = judge(L); for (let t = 0; t < steps; t++) {
         const T = hot * (1.2 / hot) ** (t / steps), z = copy(s), m = R(); if (m < .05 && need.desk && Object.keys(need.desk).length && moves) { const k = any(Object.keys(need.desk)), [x0, x1, y0, y1] = need.desk[k], o = z.desk[k] || [0, 0], g = (v, a, b) => Math.max(a, Math.min(b, v + 5 * (I(7) - 3))); z.desk[k] = [g(o[0], x0, x1), g(o[1], y0, y1)]; }
-        else if (m < .42) { const id = any(ids), p = { ...z.place[id] }; if (id == main) z.place[id] = spot(id); else if (R() < .12) z.place[id] = spot(id); else { if (R() < .6) p.x += any([-3, -2, -1, 1, 2, 3]); if (R() < .3) p.y += any([-1, 1, -3, 3]); if (R() < .15) p.turn = any(parts[id].turns); if (parts[id].spans && R() < .15) p.span = any(parts[id].spans); if (!fits(id, p)) continue; z.place[id] = p; } }
+        else if (m < .42) { const id = any(ids), p = { ...z.place[id] }; if (id == main) z.place[id] = spot(id); else if (R() < .12) z.place[id] = spot(id); else { if (R() < .6) p.x += any([-3, -2, -1, 1, 2, 3]); if (isCol.has(RIGHT + 1) && R() < .1) p.x += p.x > RIGHT ? -RIGHT : RIGHT; if (R() < .3) p.y += any([-1, 1, -3, 3]); if (R() < .15) p.turn = any(parts[id].turns); if (parts[id].spans && R() < .15) p.span = any(parts[id].spans); if (!fits(id, p)) continue; z.place[id] = p; } }
         else if (m < .47) { const a = any(ids), b = any(ids), p = { ...z.place[a], x: z.place[b].x }, r = { ...z.place[b], x: z.place[a].x }; if (a == b || !fits(a, p) || !fits(b, r)) continue; z.place[a] = p; z.place[b] = r; }
         else if (m < .62) { if (!pinNets.length) continue; const n = any(pinNets), p = any(need.nets[n].pins), o = pinNets.find(k => z.pin[k] == p && k != n); if (o) { if (!need.nets[o].pins.includes(z.pin[n])) continue; z.pin[o] = z.pin[n]; } z.pin[n] = p; }
         else if (m < .66 && hubs.length) { const n = any(hubs), l = need.nets[n].pins, i = I(l.length), j = I(l.length); [z.pin[n + i], z.pin[n + j]] = [z.pin[n + j], z.pin[n + i]]; }
         else if (m < .68) z.side ^= 1; else if (m < .69) z.end++;
-        else { const k = any(Object.keys(z.c)); if (!k) continue; const c = z.c[k], w = R(); if (main && k.startsWith('U ') && w < .15) c.f ^= 1; else if (w < .35) c.r = I(5); else if (w < .55) c.d = I(5) - 2; else if (w < .65) c.j ^= 1; else c.x = R() < .5 ? 1 + I(N) : Math.max(1, Math.min(N, c.x + I(7) - 3)); }
+        else { const k = any(Object.keys(z.c)); if (!k) continue; const c = z.c[k], w = R(); if (main && k.startsWith('U ') && w < .15) c.f ^= 1; else if (w < .35) c.r = I(5); else if (w < .55) c.d = I(5) - 2; else if (w < .65) c.j ^= 1; else c.x = R() < .5 ? any(COLS) : sameSide(c.x, I(7) - 3); }
         const M = lay(z), K = judge(M); if (K.score <= J.score || R() < Math.exp((J.score - K.score) / T)) { s = z; L = M; J = K; if (!best || J.score < best.judge.score) best = { ...L, judge: J, run, state: copy(s) }; } }
       log?.(run, J.score, J.bad.length, J.crossings); }
     return best;

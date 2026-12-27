@@ -20,6 +20,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 | `about` | How they use it, and what it needs: power, solder, other tools. |
 | `board` | The id of the main board: a part whose `fit` has `board`. A project on a board for solder has other fields. See the end of this guide. |
 | `bread` | Only for a full-size breadboard: the id of a part whose `shape` is the ready-made breadboard with the size `full`. Without this field, Pinbin plans with a half-size one. |
+| `breads` | `2`: two half-size breadboards that lie side by side. Use it only if a project does not fit on one, and the person has two and no full-size one. Pinbin plans the wires that bring ground and power to the right one. The page calls their holes a5 (left) and a5 (right). In your texts, `{button.1}` writes the correct name. If everything fits on one, the plan uses only one. |
 | `with` | The things, each with its own short name: `{"led": {"part": "ledy", "name": "Yellow LED", "legs": {"plus": "lamp", "minus": "GND"}}}`. `legs` says to which **connection** each leg goes. Two legs with the same connection are joined. |
 | `with.….stage` | 0, or a later stage. Then the person adds this thing after the first part works. |
 | `with.….job`, `me`, `why` | Only if two things would get the same name, or if a leg has a special reason here. |

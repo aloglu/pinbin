@@ -1,7 +1,7 @@
 // The picture of a project: its 3D model or its flat drawing, with rings and names at the chosen place.
 // Pinbin shows the chosen holes, wire or part from close by. If the person moves the view, it stays there until they press Reset.
 import { ST } from './state.js';
-import { n2 } from './engine/drawing.js';
+import { n2, onRight } from './engine/drawing.js';
 import { P, PLAN, cap0, needsOf } from './engine/core.js';
 import { esc } from './text.js';
 import { $, $$, small } from './dom.js';
@@ -28,7 +28,7 @@ export function wireNow() {
   return id ? pr.wires().find(w => w.id == id) : null;
 }
 const wireNames = (pr, w) => [w.a, w.b].map((k, i) => endName(pr, k) + (w.pins?.[i] ? ' · ' + w.pins[i] : '')); // The hole, and the name that stands at the pin next to it
-export const endName = (pr, k) => pr.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' + (k[1] == 'p' && pr.need?.pows?.length > 1 ? `, ${voltSay(pr.need.pows[+(k[0] == 'b')])}` : '') : k.replace(/^[UL]\./, ''));
+export const endName = (pr, k) => pr.show?.(k) || (/^[tb][np]/.test(k) ? (k[1] == 'n' ? '−' : '+') + ' line' + (pr.grid?.two ? onRight(k) ? ' (right)' : ' (left)' : '') + (k[1] == 'p' && pr.need?.pows?.length > 1 ? `, ${voltSay(pr.need.pows[+(k[0] == 'b')])}` : '') : k.replace(/^[UL]\./, ''));
 
 const riseNow = () => !planNow()?.solder && !!stepNow()?.wire; // A step shows the wire above its empty holes. On a board for solder, a wire lies on its way and a dark board hides a dark wire, so there it stays in its place and the board gets lighter
 function goneAt(pr, i) { // What is not there yet at this step. Unplugging takes the cable away again.

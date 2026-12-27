@@ -2,7 +2,7 @@
 // Legs count in holes from the first leg: x to the right, y toward you, with two empty rows for the middle gap. 'n' is the space between the legs of a resistor.
 // Bodies are in millimeters, seen from above: a box { x, y, w, h } around its middle, or a rod { a, b, r }. Turn 0 is as described here, and each turn is a quarter to the right.
 // In a text, {C} is the hole of leg C, {at C} the hole of its wire, {pin C} its socket on the board, {side A B} where these legs are, {me} the part.
-import { PITCH, ROWY } from './drawing.js';
+import { PITCH, ROWY, colMm } from './drawing.js';
 import { SLEEVE, TOUCH, awayFrom } from './clearance.js';
 import { P, val } from './core.js';
 import { heights } from './own-shape.js';
@@ -95,5 +95,5 @@ export const flatWay = o => o.f.flat?.[1] < 0 ? -1 : 1;
 export const QUARTER = ([x, y], t) => t == 0 ? [x, y] : t == 1 ? [-y, x] : t == 2 ? [-x, -y] : [y, -x], ROW_AT = Object.fromEntries(Object.entries(ROWY).map(([r, y]) => [y, r]));
 export const legsAt = (f, p) => f.legs.map(([n, x, y]) => { const [u, v] = QUARTER([x == 'n' ? p.span : x, y], p.turn); return [n, p.x + u, p.y + v]; });
 export const bodyOf = (f, span) => f.body != 'rod' ? f.body : [{ a: [span * PITCH / 2 - 2.1, 0], b: [span * PITCH / 2 + 2.1, 0], r: 1.15 }, { a: [0, 0], b: [span * PITCH, 0], r: .3 }];
-export const holeMm = (x, y) => [2.63 + x * PITCH, 5.41 + y * PITCH];
+export const holeMm = (x, y) => [colMm(x), 5.41 + y * PITCH];
 export const shapesAt = (f, p) => { const [cx, cy] = holeMm(p.x, p.y); return bodyOf(f, p.span).map(o => { if (o.w) { const [x, y] = QUARTER([o.x, o.y], p.turn), t = p.turn % 2; return { x: cx + x, y: cy + y, w: (t ? o.h : o.w) / 2, h: (t ? o.w : o.h) / 2 }; } const a = QUARTER(o.a, p.turn), b = QUARTER(o.b, p.turn); return { a: [cx + a[0], cy + a[1]], b: [cx + b[0], cy + b[1]], r: o.r }; }); };
