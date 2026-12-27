@@ -132,3 +132,64 @@ test('what is in order: the full words for a pin, a transistor and buttons', () 
   const reads = n => `const byte ${n} = 2; pinMode(${n}, INPUT_PULLUP);`, hands = el({ push_1: { x: 'P', y: 'GND' }, push_2: { x: 'Q', y: 'GND' } }, reads('P') + reads('Q')).find(c => /no power wire/.test(c[1])); assert.deepEqual(hands.slice(1, 4), ['Button 1 and button 2 get no power wire', 'They only connect a signal wire to ground when you use them. No wire brings them power, so a wrong turn cannot break them.', ['push_1', 'w-push_1', 'push_2', 'w-push_2']]);
   assert.deepEqual(quiet(made({ r: res(10000) }, () => el({ push: { x: 'P', y: '5V' }, r: { 1: 'P', 2: 'GND' } }, 'const byte P = 2; pinMode(P, INPUT);'))), ['Plus and minus do not touch'], 'this button gets a power wire');
 });
+
+const titlesOf = l => l.map(c => c[1]), READ = 'const byte IN = 2; pinMode(IN, INPUT);', sensor = more => ({ volts: [3, 5.5], gives: ['S'], legs: [['VCC', 0, 0], ['GND', 1, 0], ['S', 2, 0]], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }], ...more });
+const powered = legs => ({ VCC: '5V', GND: 'GND', ...legs });
+
+test('a light with more legs: each color has its own current and its own limit', () => strong(() => made({ r: res(300), low: res(100), duo: { ways: [{ from: 'r', to: 'k', v: 2, max: 20, one: 1 }, { from: 'g', to: 'k', v: 2, max: 40, one: 1 }] }, turn: { ways: [{ from: 'r', to: 'k', v: 2, max: 40, one: 1 }, { from: 'r', to: 'g', v: 2, max: 20, one: 1 }] }, both: { ways: [{ from: 'p', to: 'q', v: 2, max: 20 }] } }, () => {
+  const duo = (a, b) => loud(el({ [a + '_1']: { 1: '5V', 2: 'x' }, [b + '_2']: { 1: '5V', 2: 'y' }, duo: { r: 'x', g: 'y', k: 'GND' } })); // 3 V / 300 Ω = 10 mA, 3 V / 100 Ω = 30 mA
+  assert.deepEqual(duo('r', 'low'), [], '30 mA go through the leg that takes 40 mA'); assert.deepEqual(titlesOf(duo('low', 'r')), ['Too much goes through the duo']);
+  const turn = (a, b) => loud(el({ [a + '_1']: { 1: 'x', 2: 'GND' }, [b + '_2']: { 1: 'y', 2: 'GND' }, turn: { r: '5V', k: 'x', g: 'y' } })); assert.deepEqual(turn('low', 'r'), []); assert.deepEqual(titlesOf(turn('r', 'low')), ['Too much goes through the turn'], 'the same with one plus leg');
+  // A light that works both ways around: each way counts
+  for (const [p, q] of [['x', 'GND'], ['GND', 'x']]) { assert.deepEqual(loud(el({ r: { 1: '5V', 2: 'x' }, both: { p, q } })), []); assert.deepEqual(titlesOf(loud(el({ low: { 1: '5V', 2: 'x' }, both: { p, q } }))), ['Too much goes through the both']); }
+})));
+
+test('two pins that feed one light, and one pin that feeds a light into two', () => {
+  const feed = ohm => strong(() => made({ r: res(ohm) }, () => titlesOf(loud(el({ r_1: { 1: 'A', 2: 'x' }, r_2: { 1: 'B', 2: 'x' }, lamp: { plus: 'x', minus: 'C' } }, out('A', 'B', 'C')))))), sink = ohm => strong(() => made({ r: res(ohm) }, () => titlesOf(loud(el({ r_1: { 1: 'x', 2: 'A' }, r_2: { 1: 'x', 2: 'B' }, lamp: { plus: 'C', minus: 'x' } }, out('A', 'B', 'C'))))));
+  for (const l of [feed, sink]) { assert.deepEqual(l(350), [], '3 V / 175 Ω = 17 mA, and 19.6 mA at worst'); assert.deepEqual(l(280), ['Too much goes through the lamp'], '3 V / 140 Ω = 21 mA, and one of the two alone gives only 11 mA'); }
+});
+
+test('power that comes through a switch or a resistor is still power', () => made({ chip: sensor(), r: res(100), gate: { ways: [{ from: 'a', to: 'b', press: 1 }] }, dial: { ways: [{ from: 'e1', to: 'w', ohm: 1000, at: 'one end' }, { from: 'e2', to: 'w', ohm: 1000, at: 'other end' }] } }, () => {
+  const l = (volts, things, VCC = 'p') => other('chip', { volts }, () => titlesOf(loud(el({ chip: powered({ VCC, S: 'IN' }), ...things }, READ)))), GATE = { gate: { a: '5V', b: 'p' } }, R = { r: { 1: '5V', 2: 'p' } };
+  for (const way of [GATE, R, { ...GATE, gate: { a: '5V', b: 'q' }, r: { 1: 'q', 2: 'p' } }]) { assert.deepEqual(l([3, 5.5], way), [], JSON.stringify(way)); assert.deepEqual(l([3, 3.6], way), ['The chip does not fit 5 V'], JSON.stringify(way)); }
+  // Two resistors leave half of it: 2.5 V
+  const half = { r_1: { 1: '5V', 2: 'p' }, r_2: { 1: 'p', 2: 'GND' } }; assert.deepEqual(l([2, 3], half).filter(t => /does not fit/.test(t)), []); assert.deepEqual(l([3, 5.5], half).filter(t => /does not fit/.test(t)), ['The chip does not fit 2.5 V']);
+}));
+
+test('electricity that goes backward into a supply, also only while a switch is closed', () => other('main', { volts: 3.3, most: 5.5, hubs: { GND: ['GND', 'GND2'], '5V': ['5V'], '3V3': ['4'] } }, () => made({ r: res(1000), gate: { ways: [{ from: 'a', to: 'b', press: 1 }] } }, () => {
+  const back = [['stop', 'Electricity goes backward into 3.3 V', ['r']]]; assert.deepEqual(loud(el({ r: { 1: '5V', 2: '3V3' } })), back);
+  assert.deepEqual(loud(el({ gate: { a: '5V', b: 'x' }, r: { 1: 'x', 2: '3V3' } })), [['stop', 'Electricity goes backward into 3.3 V', ['r']]]);
+  assert.deepEqual(loud(el({ r_1: { 1: '5V', 2: 'GND' }, r_2: { 1: '3V3', 2: 'GND' } })), []);
+})));
+
+test('a transistor that is swapped still shows what goes wrong behind it', () => strong(() => made({ base: res(300), low: res(100) }, () => {
+  const l = (C, E) => titlesOf(loud(el({ low: { 1: '5V', 2: 'x' }, lamp: { plus: 'x', minus: C == 'GND' ? E : C }, valve: { C, B: 'b', E }, base: { 1: 'A', 2: 'b' } }, out('A')))); // 3 V / 100 Ω = 30 mA
+  assert.deepEqual(l('c', 'GND'), ['Too much goes through the lamp']); assert.deepEqual(l('GND', 'e'), ['The valve is the wrong way around', 'Too much goes through the lamp']);
+})));
+
+test('two transistors: the weak one gets the message, not the other', () => strong(() => made({ base: res(300), weak: res(10000) }, () => {
+  const one = (n, r) => ({ [`horn_${n}`]: { plus: '5V', minus: 'c' + n }, [`valve_${n}`]: { C: 'c' + n, B: 'b' + n, E: 'GND' }, [`${r}_${n}`]: { 1: 'A', 2: 'b' + n } });
+  assert.deepEqual(loud(el({ ...one(1, 'base'), ...one(2, 'weak') }, out('A'))), [['check', 'Valve 2 can get hot', ['valve_2', 'weak_2']]], '.43 mA is less than a tenth of 100 mA'); assert.deepEqual(loud(el({ ...one(1, 'weak'), ...one(2, 'base') }, out('A'))), [['check', 'Valve 1 can get hot', ['valve_1', 'weak_1']]]);
+  const over = loud(other('horn', use(501), () => other('main', { self: 1, pinMax: 40, all: 200 }, () => el({ ...one(1, 'base') }, out('A'))))).find(c => c[1] == 'Too much goes through the valve'); assert.deepEqual(over[2], ['horn_1', 'valve_1']);
+})));
+
+test('a MOSFET counts the volts between its gate and its source, not to ground', () => strong(() => made({ mos: { ways: [{ from: 'G', to: 'S', gate: 1, vgs: 2.5 }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, up: res(100), down: res(100) }, () => {
+  const l = (S, more = {}) => titlesOf(loud(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'A', D: 'd', S }, ...more }, out('A')))); assert.deepEqual(l('GND'), []);
+  const lift = vgs => other('mos', { ways: [{ from: 'G', to: 'S', gate: 1, vgs }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, () => l('s', { up: { 1: '5V', 2: 's' }, down: { 1: 's', 2: 'GND' } })); // Two resistors hold its source at 2.5 V, so 2.5 V are left at the gate
+  assert.ok(!lift(2.5).includes('The mos does not turn all the way on')); assert.ok(lift(3).includes('The mos does not turn all the way on'));
+})));
+
+test('a sensor on the wire of another one, and too many volts at a leg', () => made({ one: sensor({ io: 3.6, volts: [3, 3.6] }), two: sensor({ sends: 5 }), r: res(1000) }, () => other('main', { hubs: { GND: ['GND', 'GND2'], '5V': ['5V'], '3V3': ['4'] } }, () => {
+  assert.deepEqual(loud(el({ one: powered({ VCC: '3V3', S: 'IN' }) }, READ)), [], 'what it sends itself is no danger for it'); assert.deepEqual(loud(other('one', { sends: 5 }, () => el({ one: powered({ VCC: '3V3', S: 'IN' }) }, READ))), []);
+  const l = loud(el({ one: powered({ VCC: '3V3', S: 'IN' }), two: powered({ S: 'IN' }) }, READ)); assert.deepEqual(l, [['check', 'Two parts send on the same wire', ['one', 'two']], ['stop', 'The one gets too much at S', ['one']]].sort((a, b) => l.findIndex(c => c[1] == a[1]) - l.findIndex(c => c[1] == b[1])));
+  // Without a limit in its record, Pinbin asks when a leg gets more than the part itself
+  const ask = own => titlesOf(loud(other('one', { io: undefined, ...own }, () => el({ one: powered({ VCC: '3V3', S: 'IN' }), two: powered({ S: 'IN' }) }, READ)))); assert.ok(ask({}).includes('Pinbin does not know what the one takes at S')); assert.ok(!titlesOf(loud(other('one', { io: undefined, volts: [3, 5.5] }, () => el({ one: powered({ S: 'IN' }), two: powered({ S: 'IN' }) }, READ)))).includes('Pinbin does not know what the one takes at S'), 'both have 5 V');
+  const share = (...both) => other('one', { io: undefined, volts: [3, 5.5], both: both[0] }, () => other('two', { both: both[1] }, () => titlesOf(loud(el({ one: powered({ S: 'IN' }), two: powered({ S: 'IN' }) }, READ)))));
+  assert.deepEqual(share(['S'], ['S']), [], 'both know how to share a wire'); for (const l of [[['S'], undefined], [undefined, ['S']], []]) assert.deepEqual(share(...l), ['Two parts send on the same wire'], 'one of them does not');
+})));
+
+test('Pinbin asks about a motor that its record does not mark, by each of its names', () => {
+  const ask = (more, own = {}) => made({ thing: { ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 50 }], volts: [3, 5.5], ...own } }, () => { Object.assign(P.thing, { name: 'Thing' }, more); return titlesOf(loud(el({ thing: { VCC: '5V', GND: 'GND' } }))); }), YES = ['Does the thing need a diode?'];
+  assert.deepEqual(ask({}), [], 'a finished module with its own volts'); for (const more of [{ type: 'Relay' }, { name: 'Pump, small' }]) assert.deepEqual(ask(more), YES, JSON.stringify(more)); assert.deepEqual(ask({}, { job: 'Motor' }), YES); assert.deepEqual(ask({}, { me: 'the motor' }), ['Does the motor need a diode?']);
+  assert.deepEqual(ask({ name: 'Motorway sign' }), [], 'only the whole word'); assert.deepEqual(ask({}, { volts: undefined }), YES, 'no module'); assert.deepEqual(ask({}, { ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 50 }, { from: 'VCC', to: 'OUT', one: 1, ma: 5 }], legs: [['VCC', 0, 0], ['GND', 1, 0]] }), YES, 'electricity also leaves it at another leg');
+});
