@@ -92,12 +92,12 @@ const STEPS = [ // Each group: its name, and its steps with title, text, what li
   ]],
 ];
 const CHECKS = [
+  ['check', 'The valve can get hot', 'Its base gets only about 4.3 mA, and the load needs about 10 mA to turn it all the way on. It can get hot. Ask your agent if the base resistor needs less Ω.', ['valve', 'r1k']],
   ['check', 'Read the names on the pane', 'The order can differ.', ['pane', 'g-L.GND', 's-L.SDA', 'p-L.VCC', 'eye'], ''],
   ['check', 'The long lines must not be cut', 'On some breadboards, the long lines stop in the middle. Some parts would then have no ground. The beep test in Get ready finds this.', ['bread'], ''],
   ['check', 'The project asks this', 'Look at 4.', ['hold'], 'main/1'],
   ['none', 'Almost nothing goes through the eye', 'Even in bright light, it is 0.5 mA at most. The 10 kΩ resistor holds the rest back.', ['eye', 'pull'], 'eye/0'],
   ['none', 'The lamp has a resistor', 'With 300 Ω, about 10 mA goes through the lamp. It can take 20 mA, and a pin of the tiny board can give 10 mA.', ['hold', 'lamp', 's-LIGHT'], 'lamp/0 main'],
-  ['none', 'The horn does not load the pin', 'The pin sends only about 4 mA into the valve. The horn gets its power from the + line. Nobody has measured it.', ['horn', 'r1k', 'valve', 's-HORN'], 'horn/0 horn/1 main'],
   ['none', 'The button gets no power wire', 'It only connects a signal wire to ground when you use it. No wire brings it power, so a wrong turn cannot break it.', ['push', 'g-pull.2', 's-BUTTON'], 'push/0'],
   ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', ['g-in_tn', 'p-in_tp']],
   ['none', 'The tiny board is known', 'It is in the test.', ['main'], 'main/0'],
@@ -121,7 +121,7 @@ test('the steps stand in the safe order, with their texts, their results and wha
 });
 test('checks: Stop first, then what needs a look, then what is right. Each one shows its things and its source', () => {
   assert.deepEqual(clean(made().checks()), CHECKS);
-  const l = made((d, p) => { p.wires.find(w => w.slot == 'eye.1').b = 'tp19'; p.wires.find(w => w.slot == 'lamp.minus').b = 'tn17'; }).checks(), kinds = l.map(c => c[0]).join(' '); assert.match(kinds, /^stop( stop)*( check){3}( none){7}$/); // Two short wires that cross
+  const l = made((d, p) => { p.wires.find(w => w.slot == 'eye.1').b = 'tp19'; p.wires.find(w => w.slot == 'lamp.minus').b = 'tn17'; }).checks(), kinds = l.map(c => c[0]).join(' '); assert.match(kinds, /^stop( stop)*( check){4}( none){6}$/); // Two short wires that cross
   assert.ok(l.some(c => c[0] == 'stop' && / is in the way of /.test(c[1])));
 });
 test('two things at one place: the Stop names both, and says where', () => {
@@ -184,7 +184,8 @@ test('everything together: 400 mA from the USB cable is the most, and all pins t
   assert.deepEqual(flow({ a: [15, 'ONE'], b: [16, 'TWO'] }, ['ONE', 'TWO'], { all: undefined }), []);
 });
 test('a transistor: what it turns on gets its power from the + line, or the page says nothing about it', () => {
-  const t = 'The horn does not load the pin'; assert.equal(check(made(), t)[2], 'The pin sends only about 4 mA into the valve. The horn gets its power from the + line. Nobody has measured it.'); assert.equal(other('horn', { open: undefined }, () => check(made(), t)[2]), 'The pin sends only about 4 mA into the valve. The horn gets its power from the + line.');
+  const t = 'The horn does not load the pin', mild = { ways: [{ from: 'plus', to: 'minus', ma: 40, one: 1 }] };
+  other('horn', mild, () => { assert.equal(check(made(), t)[2], 'The pin sends only about 4 mA into the valve. The horn gets its power from the + line. Nobody has measured it.'); assert.equal(other('horn', { ...mild, open: undefined }, () => check(made(), t)[2]), 'The pin sends only about 4 mA into the valve. The horn gets its power from the + line.'); });
   const none = made((d, p) => { delete d.with.horn; p.wires = p.wires.filter(w => w.slot != 'horn.plus'); }).checks(); assert.ok(!none.some(c => /does not load the pin/.test(c[1]))); // Nothing hangs on it
 });
 

@@ -120,7 +120,7 @@ test('plus and minus swapped at a part', () => {
 test('a light the wrong way around', () => {
   const bad = on => ['The lamp is the wrong way around', 'Nothing can go through the lamp like this, so it stays dark.', on]; stops(el({ r300: { 1: '5V', 2: 'x' }, lamp: { plus: 'GND', minus: 'x' } }), bad(['lamp'])); stops(el({ r300: { 1: 'A', 2: 'x' }, lamp: { plus: 'GND', minus: 'x' } }, out('A')), bad(['lamp']));
   assert.deepEqual(name(el({ r300: { 1: 'A', 2: 'x' }, lamp: { plus: 'x', minus: 'B' } }, out('A', 'B'))), [], 'between two pins'); stops(el({ ...lamp('_1'), r300_2: { 1: '5V', 2: 'y' }, lamp_2: { plus: 'GND', minus: 'y' } }, out('A')), ['Lamp 2 is the wrong way around', 'Nothing can go through lamp 2 like this, so it stays dark.', ['lamp_2']]);
-  assert.ok(!name(el({ valve: { C: 'GND', B: 'b', E: 'z' }, r1000: { 1: 'A', 2: 'b' }, r300: { 1: '5V', 2: 'z' } }, out('A'))).some(t => /way around/.test(t)), 'a transistor has its own check'); assert.ok(!name(el({ lamp: { plus: 'x', minus: 'y' } })).some(t => /way around/.test(t)), 'it is not on any way');
+  assert.ok(name(el({ valve: { C: 'GND', B: 'b', E: 'z' }, r1000: { 1: 'A', 2: 'b' }, r300: { 1: '5V', 2: 'z' } }, out('A'))).some(t => /way around/.test(t)), 'swapped C and E is caught'); assert.ok(!name(el({ lamp: { plus: 'x', minus: 'y' } })).some(t => /way around/.test(t)), 'it is not on any way');
 });
 test('a motor needs a diode beside it on a breadboard', () => {
   const bad = ['The drum has no diode', 'When the drum stops, it pushes back for a moment with many volts. This can break the part that switches it. It needs a diode beside it that takes this push.', ['drum']], no = l => stops(l.filter(c => c[0] != 'none'), bad), ok = l => assert.deepEqual(name(l), []);
@@ -378,4 +378,51 @@ test('all pins together, pin groups, supply spare without direct wire, and missi
     assert.ok(el({ horn_1: { plus: '5V', minus: 'GND' }, ...lamp('_1', 'A') }, out('A')).some(c => c[0] == 'check' && /needs for itself/.test(c[1])), '110 mA total asks about self');
     assert.deepEqual(el({ horn: { plus: '5V', minus: 'GND' } }).filter(c => c[0] != 'none'), [], '100 mA total gets no question');
   });
+});
+test('transistors: collector max, swapped C/E, BJT base current and gain, MOSFET vgs (1h)', () => {
+  FIT.mos = { me: 'the MOSFET', legs: [['G', 0, 0], ['D', 1, 0], ['S', 2, 0]], ways: [{ from: 'G', to: 'S', gate: 1, vgs: 10 }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }; P.mos = { id: 'mos', name: 'mos', fit: FIT.mos };
+  FIT.di = { me: 'the diode', legs: [['in', 0, 0], ['out', 1, 0]], ways: [{ from: 'in', to: 'out', one: 1, v: .7, diode: 1, max: 1000 }] }; P.di = { id: 'di', name: 'di', fit: FIT.di };
+  try {
+    // Collector-emitter max: > max -> Stop (never "needs a resistor"), missing -> Check first once
+    other('valve', { ways: [{ from: 'B', to: 'E', v: .7, gate: 1, one: 1 }, { from: 'C', to: 'E', press: 1, one: 1, max: 50 }] }, () => {
+      const l = ohm(300, () => other('main', { pinMax: 20 }, () => el({ horn: { plus: '5V', minus: 'c' }, valve: { C: 'c', B: 'b', E: 'GND' }, r300: { 1: 'A', 2: 'b' } }, out('A'))));
+      const s = l.find(c => c[0] == 'stop' && /^Too much goes through the valve/.test(c[1]));
+      assert.ok(s, JSON.stringify(l));
+      assert.match(s[2], /stronger transistor/);
+      assert.ok(!/resistor/.test(s[2]), 'never says needs a resistor');
+    });
+    other('valve', { ways: [{ from: 'B', to: 'E', v: .7, gate: 1, one: 1 }, { from: 'C', to: 'E', press: 1, one: 1 }] }, () => {
+      const l = ohm(300, () => other('main', { pinMax: 20 }, () => el({ horn: { plus: '5V', minus: 'c' }, valve: { C: 'c', B: 'b', E: 'GND' }, r300: { 1: 'A', 2: 'b' } }, out('A'))));
+      assert.equal(l.filter(c => c[0] == 'check' && /what the valve can switch/.test(c[1])).length, 1);
+    });
+    // Swapped C and E -> Stop, and must NOT hide motor missing diode, USB overload, or collector max (B9)
+    other('horn', { ways: [{ from: 'plus', to: 'minus', ma: 600, one: 1, coil: 1 }] }, () => {
+      const l = el({ horn: { plus: '5V', minus: 'e' }, valve: { C: 'GND', B: 'b', E: 'e' }, r1000: { 1: 'A', 2: 'b' } }, out('A'));
+      const titles = l.filter(c => c[0] == 'stop').map(c => c[1]);
+      assert.ok(titles.includes('The valve is the wrong way around'), titles.join('; '));
+      assert.ok(titles.includes('The horn has no diode'), titles.join('; '));
+      assert.ok(titles.includes('Everything together needs too much'), titles.join('; '));
+      assert.ok(titles.includes('Too much goes through the valve'), titles.join('; '));
+    });
+    // BJT base current: < 1/10 load -> Check first ("can get hot"); with least gain and I_B * gain < I_C -> Stop
+    const weak = el({ horn: { plus: '5V', minus: 'c' }, valve: { C: 'c', B: 'b', E: 'GND' }, r1000: { 1: 'A', 2: 'b' } }, out('A')); // I_B = 4.3 mA < 10 mA
+    assert.ok(weak.some(c => c[0] == 'check' && /^The valve can get hot/.test(c[1]) && /It can get hot/.test(c[2])));
+    other('valve', { ways: [{ from: 'B', to: 'E', v: .7, gate: 1, one: 1, gain: 20 }, { from: 'C', to: 'E', press: 1, one: 1, max: 500 }] }, () => {
+      // I_B = 4.3 mA, 4.3 * 20 = 86 mA < 100 mA -> Stop
+      assert.ok(el({ horn: { plus: '5V', minus: 'c' }, valve: { C: 'c', B: 'b', E: 'GND' }, r1000: { 1: 'A', 2: 'b' } }, out('A')).some(c => c[0] == 'stop' && /does not turn all the way on/.test(c[1])));
+    });
+    // Right circuit: BJT with >= 1/10 base drive (4.3 V / 300 Ω = 14.3 mA >= 10 mA) and flyback diode -> quiet!
+    other('main', { pinMax: 20 }, () => other('horn', { ways: [{ from: 'plus', to: 'minus', ma: 100, one: 1, coil: 1 }] }, () => {
+      const ok = el({ horn: { plus: '5V', minus: 'c' }, di: { in: 'c', out: '5V' }, valve: { C: 'c', B: 'b', E: 'GND' }, r300: { 1: 'A', 2: 'b' } }, out('A'));
+      assert.deepEqual(ok.filter(c => c[0] != 'none'), [], JSON.stringify(ok));
+    }));
+    // MOSFET: vgs 10 V on 5 V pin -> Stop; vgs 4.5 V on 5 V pin (even with no gate resistor) -> quiet (no base current check!); missing vgs -> Check first
+    assert.ok(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'A', D: 'd', S: 'GND' } }, out('A')).some(c => c[0] == 'stop' && /^The MOSFET does not turn all the way on/.test(c[1]) && /needs 10 V/.test(c[2])));
+    other('mos', { ways: [{ from: 'G', to: 'S', gate: 1, vgs: 4.5 }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, () => {
+      assert.deepEqual(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'A', D: 'd', S: 'GND' } }, out('A')).filter(c => c[0] != 'none'), [], 'logic-level MOSFET on 5 V pin stays quiet with no base current check');
+    });
+    other('mos', { ways: [{ from: 'G', to: 'S', gate: 1 }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, () => {
+      assert.ok(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'A', D: 'd', S: 'GND' } }, out('A')).some(c => c[0] == 'check' && /what voltage turns the MOSFET on/.test(c[1])));
+    });
+  } finally { for (const k of ['mos', 'di']) { delete FIT[k]; delete P[k]; } }
 });

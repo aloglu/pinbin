@@ -260,7 +260,7 @@ test('each pin that gives power counts what it gives', () => {
 const MORE = {}, two = (id, me, a, b, way) => { MORE[id] = { me, legs: [[a, 0, 0], [b, 1, 0]], ways: [{ from: a, to: b, ...way }] }; };
 two('lamp', 'the lamp', 'plus', 'minus', { one: 1, v: 2, max: 20 }); two('drum', 'the drum', 'a', 'b', { ma: 100, coil: 1 }); two('bell', 'the bell', 'a', 'b', { ma: 10, coil: 0 }); two('arrow', 'the arrow', 'in', 'out', { one: 1, v: .7, diode: 1 }); two('horn', 'the horn', 'plus', 'minus', { one: 1, ma: 5 });
 MORE.rgb = { me: 'the light', legs: [['A', 0, 0], ['R', 1, 0], ['G', 2, 0]], ways: ['R', 'G'].map(n => ({ from: 'A', to: n, one: 1, v: 2, max: 20 })) };
-MORE.valve = { me: 'the valve', legs: [['C', 0, 0], ['B', 1, 0], ['E', 2, 0]], ways: [{ from: 'B', to: 'E', one: 1, gate: 1, v: .7 }, { from: 'C', to: 'E', one: 1, press: 1 }] };
+MORE.valve = { me: 'the valve', legs: [['C', 0, 0], ['B', 1, 0], ['E', 2, 0]], ways: [{ from: 'B', to: 'E', one: 1, gate: 1, v: .7 }, { from: 'C', to: 'E', one: 1, press: 1, max: 500 }] };
 const on2 = (part, a, b) => ({ part, legs: { [MORE[part].legs[0][0]]: a, [MORE[part].legs[1][0]]: b } }), has = (id, change, f) => { const was = MORE[id]; PADS[id] = { ...was, ways: was.ways.map(w => ({ ...w, ...change })) }; try { return f(); } finally { PADS[id] = was; } };
 beforeEach(() => Object.assign(PADS, MORE)); // Another test reads the records again
 const says = l => l.filter(c => c[0] != 'none').map(c => c[1]);
@@ -304,12 +304,12 @@ test('a pin gives too little for a motor, and two pins count too', () => {
   only(small({ pins: { P1: 'A' }, r: res(100, 'A', 'GND'), led: on2('lamp', 'y', 'GND'), q: res(1000, 'A', 'y') }), 'stop', /^Pin P1 of the main board must give too much\. It can be about 34 mA/); // 33 + 1.3 mA
 });
 test('a motor needs a diode beside it', () => {
-  const via = (...more) => small({ pins: { P1: 'A' }, m: on2('drum', '3V3', 'c'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(1000, 'A', 'b'), ...Object.fromEntries(more.map((o, i) => ['d' + i, o])) }), no = l => only(l, 'stop', /^The drum has no diode\. When the drum stops, it pushes back for a moment with many volts\. This can break the part that switches it\. It needs a diode beside it that takes this push\./);
+  const via = (...more) => small({ pins: { P1: 'A' }, m: on2('drum', '3V3', 'c'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(180, 'A', 'b'), ...Object.fromEntries(more.map((o, i) => ['d' + i, o])) }), no = l => only(l, 'stop', /^The drum has no diode\. When the drum stops, it pushes back for a moment with many volts\. This can break the part that switches it\. It needs a diode beside it that takes this push\./);
   assert.deepEqual(no(via())[3], ['m']); quiet(via(on2('arrow', 'c', '3V3'))); no(via(on2('arrow', 'c', 'other'), on2('arrow', 'other', 'GND')));
   quiet(via(on2('arrow', 'c', 'y'), res(47, 'y', '3V3'))); quiet(via(on2('arrow', 'c', 'y'), res(47, '3V3', 'y'))); no(via(on2('arrow', 'c', 'y'), res(75, 'y', '3V3'))); // 100 mA through 47 Ω is 4.7 V, and through 75 Ω it is 7.5 V
   no(via(res(1000, 'c', 'GND'), on2('arrow', 'GND', '3V3'))); // A large resistor does not lead it around
   const back = via(on2('arrow', '3V3', 'c')); assert.deepEqual(says(back), ['The drum has no diode', 'The arrow is the wrong way around']); assert.match(line(back[1]), /It leads plus straight to minus\. Wires can get very hot\./);
-  const turned = d => small({ pins: { P1: 'A' }, m: on2('drum', 'c', '3V3'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(1000, 'A', 'b'), d: on2('arrow', ...d) }); quiet(turned(['c', '3V3'])); assert.ok(says(turned(['GND', 'c'])).includes('The drum has no diode')); // The legs of a motor can change places
+  const turned = d => small({ pins: { P1: 'A' }, m: on2('drum', 'c', '3V3'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(180, 'A', 'b'), d: on2('arrow', ...d) }); quiet(turned(['c', '3V3'])); assert.ok(says(turned(['GND', 'c'])).includes('The drum has no diode')); // The legs of a motor can change places
   has('bell', { coil: 1 }, () => { for (const d of [{}, { d: on2('arrow', 'B', 'A') }]) assert.ok(says(small({ pins: { P1: 'A', P2: 'B' }, m: on2('bell', 'A', 'B'), ...d })).includes('The bell has no diode'), 'two pins turn it both ways'); });
   only(has('drum', { coil: undefined }, () => via()), 'check', /^Does the drum need a diode\?\. A motor or a relay pushes back with many volts when it stops, and then it needs a diode beside it\. The record of the drum does not say if it does this\./); quiet(has('drum', { coil: 0 }, () => via())); quiet(has('drum', { coil: undefined, one: 1 }, () => via()));
 });
@@ -382,6 +382,27 @@ test('all pins together, pin groups, and pin power on supply on a board for sold
   only(using('board-a', { free: free3v3, supply: { ...BOARD.supply, '3V3': { ...BOARD.supply['3V3'], spare: 40 } } }, fourNo3v3), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 52 mA\. The main board has about 40 mA left for them\./);
   // Sinking pins from 3V3 also count against 3V3 spare
   only(pinIs({ all: 100 }, () => gives('3V3', { spare: 40 }, () => small(four('3V3')))), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 52 mA\. The main board has about 40 mA left for them\./);
+});
+test('transistors on a board for solder: max, swapped C/E, base drive, MOSFET vgs (1h)', () => {
+  const drive = (rOhm, more = {}) => small({ pins: { P1: 'A' }, m: on2('drum', '3V3', 'c'), d: on2('arrow', 'c', '3V3'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(rOhm, 'A', 'b'), ...more });
+  // Collector max Stop and missing max Check first
+  only(using('valve', { ways: [{ from: 'B', to: 'E', one: 1, gate: 1, v: .7 }, { from: 'C', to: 'E', one: 1, press: 1, max: 50 }] }, () => drive(180)), 'stop', /^Too much goes through the valve\. It must switch about 100 mA, and the valve can take 50 mA at most\./);
+  only(using('valve', { ways: [{ from: 'B', to: 'E', one: 1, gate: 1, v: .7 }, { from: 'C', to: 'E', one: 1, press: 1 }] }, () => drive(180)), 'check', /^Pinbin does not know what the valve can switch\. It must switch about 100 mA/);
+  // Swapped C and E -> Stop, and missing diode still caught!
+  const sw = small({ pins: { P1: 'A' }, m: on2('drum', '3V3', 'e'), t: { part: 'valve', legs: { C: 'GND', B: 'b', E: 'e' } }, r: res(180, 'A', 'b') });
+  assert.ok(says(sw).includes('The valve is the wrong way around'));
+  assert.ok(says(sw).includes('The drum has no diode'));
+  // Base drive < 1/10 -> Check first; with gain not enough -> Stop
+  only(drive(1000), 'check', /^The valve can get hot\. Its base gets only about 2\.6 mA, and the load needs about 10 mA/);
+  only(using('valve', { ways: [{ from: 'B', to: 'E', one: 1, gate: 1, v: .7, gain: 20 }, { from: 'C', to: 'E', one: 1, press: 1, max: 500 }] }, () => drive(1000)), 'stop', /^The valve does not turn all the way on\. Its base gets about 2\.6 mA, and with a gain of 20 it cannot switch 100 mA\./);
+  // MOSFET: vgs 10 V on 3.3 V pin -> Stop; vgs 2.5 V -> quiet; missing vgs -> Check first
+  PADS.mos = { me: 'the MOSFET', legs: [['G', 0, 0], ['D', 1, 0], ['S', 2, 0]], ways: [{ from: 'G', to: 'S', gate: 1, vgs: 10 }, { from: 'D', to: 'S', one: 1, press: 1, max: 5000 }] };
+  try {
+    const mRun = () => small({ pins: { P1: 'A' }, m: on2('drum', '3V3', 'd'), d: on2('arrow', 'd', '3V3'), t: { part: 'mos', legs: { G: 'A', D: 'd', S: 'GND' } } });
+    only(mRun(), 'stop', /^The MOSFET does not turn all the way on\. Its gate gets 3\.3 V, and the MOSFET needs 10 V there to turn all the way on\./);
+    quiet(using('mos', { ways: [{ from: 'G', to: 'S', gate: 1, vgs: 2.5 }, { from: 'D', to: 'S', one: 1, press: 1, max: 5000 }] }, mRun));
+    only(using('mos', { ways: [{ from: 'G', to: 'S', gate: 1 }, { from: 'D', to: 'S', one: 1, press: 1, max: 5000 }] }, mRun), 'check', /^Pinbin does not know what voltage turns the MOSFET on\./);
+  } finally { delete PADS.mos; }
 });
 
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too

@@ -1,12 +1,12 @@
 // The electricity of a project on a board for solder: which voltage each point gets, for every position of a switch and with each button pressed. No project is named here.
 // The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
 import { and, cap0 } from './core.js';
-import { ASK, dark, guarded, howHot, noDiode, openDiode, swapped, tooHot, whichCoil } from './limits.js';
-import { ENDLESS, choices, lit, solve } from './solve.js';
+import { ASK, dark, guarded, howHot, mosLow, mosNoVgs, noDiode, openDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
+import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
 const ON = .97; // A pin that gets almost all of the voltage that it gives itself is on. Less than that comes from resistors that share the voltage
-const V = v => `${+v.toFixed(1)} V`, uniq = l => [...new Set(l)], NO = ' Do not solder. Your agent must correct the plan first.';
+const V = v => `${+v.toFixed(1)} V`, ma = i => `${+i.toPrecision(2)} mA`, uniq = l => [...new Set(l)], NO = ' Do not solder. Your agent must correct the plan first.';
 
 export const waysOf = o => o.f.ways || [];
 
@@ -162,6 +162,34 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     // A coil pushes back on the side where the electricity comes out. Two pins can turn it both ways, and then each way needs its diodes
     const runs = [1, -1].filter(d => (d > 0 || !w.one) && every.some(s => s.across(w) * d > .01)); if (!runs.length) continue;
     if (w.coil && runs.some(d => !guarded(ways, w, ...(d > 0 ? [w.a, w.b] : [w.b, w.a])))) once('coil' + id, () => stop(...noDiode(me), on)); else if (!w.one && w.coil === undefined) once('coil' + id, () => check(...whichCoil(me), on));
+  }
+  // ---- Transistors: collector-emitter current, swapped C/E, BJT base drive, MOSFET gate voltage
+  for (const o of parts) {
+    const gWay = ways.find(w => w.o == o && w.gate), cWay = ways.find(w => w.o == o && w.press && !w.gate);
+    if (!gWay || !cWay) continue;
+    const cStates = picked.filter(c => c.includes(cWay)), cOhms = [...ohms, { ...cWay, ohm: CLEAR }];
+    const cRuns = cStates.flatMap(c => [lit(c.filter(x => x != cWay), joined, given(volts[1]), cOhms, soft), ...sure && actNets.length ? [lit(c.filter(x => x != cWay), joined, root => [...given(volts[1])(root), ...actNets.map(n => ({ net: n, v: pin.volts, kind: 'pin' }))], cOhms, soft)] : []]).filter(okAll);
+    const cur = s => s.of(cWay.a) === undefined || s.of(cWay.b) === undefined ? 0 : (s.of(cWay.a) - s.of(cWay.b)) / CLEAR * 1000;
+    const fwdI = Math.max(0, ...cRuns.map(cur)), revI = Math.max(0, ...cRuns.map(s => -cur(s))), iC = Math.max(fwdI, revI);
+    if (cWay.one && revI > .01 && fwdI <= .01) once('back' + o.id, () => stop(...transSwap(o.me, cWay.from, cWay.to), [o.id]));
+    if (iC > .01) {
+      if (cWay.max && iC > cWay.max + .01) once('tmax' + o.id, () => stop(...transOver(o.me, ma(iC), cWay.max), [o.id]));
+      else if (!cWay.max) once('tnomax' + o.id, () => check(...transNoMax(o.me, ma(iC)), [o.id]));
+    }
+    if (gWay.v !== undefined) {
+      const bare = every.some(s => s.held(gWay.a) && s.held(gWay.b) && s.across(gWay) > .01 || s.through(gWay) > ENDLESS);
+      const iB = bare ? 0 : Math.max(0, ...every.filter(okAll).map(s => s.through(gWay)));
+      if (iC > .01 && iB > .01) {
+        if (gWay.gain && iB * gWay.gain < iC - .01) once('tbase' + o.id, () => stop(...transWeak(o.me, ma(iB), ma(iC), gWay.gain), [o.id]));
+        else if (iB < iC / 10 - .01) once('tbase' + o.id, () => check(...transHot(o.me, ma(iB), ma(iC / 10)), [o.id]));
+      }
+    } else if (iC > .01) {
+      const maxVgs = Math.max(0, ...every.filter(okAll).map(s => s.of(gWay.a) === undefined || s.of(gWay.b) === undefined ? 0 : s.of(gWay.a) - s.of(gWay.b)));
+      if (maxVgs > .01) {
+        if (gWay.vgs === undefined) once('mvgs' + o.id, () => check(...mosNoVgs(o.me), [o.id]));
+        else if (maxVgs < gWay.vgs - .01) once('mvgs' + o.id, () => stop(...mosLow(o.me, V(maxVgs), gWay.vgs), [o.id]));
+      }
+    }
   }
 
   // ---- Resistors get hot, also from a pin that gives power

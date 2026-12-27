@@ -5,7 +5,7 @@ import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, Y
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
-import { ASK, dark, guarded, howHot, noDiode, openDiode, swapped, tooHot, whichCoil } from './limits.js';
+import { ASK, dark, guarded, howHot, mosLow, mosNoVgs, noDiode, openDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, whichCoil } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
 import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
@@ -214,17 +214,34 @@ const MILD = .1; // W. Below this, Pinbin does not ask how much heat a resistor 
 export function electric(pr) {
   const { data, cast } = pr, program = bare(pr.program), B = pr.main?.f || FIT[data.board], V = B.volts, pow = n => kindOf(n) == 'pow', parts = Object.values(cast), ma = i => `${+i.toPrecision(2)} mA`, pinLabel = n => pr.plan.pin?.[n]?.slice(2) || n;
   const nets = [...new Set(parts.flatMap(o => Object.values(o.legs)))], pins = nets.filter(n => !kindOf(n) && isPin(program, n)), roles = Object.fromEntries(pins.map(n => [n, pinRole(program, n)])), sureOuts = pins.filter(n => roles[n] == 'out'), sureIns = pins.filter(n => roles[n] == 'in'), maybeOuts = pins.filter(n => roles[n] == 'unknown');
-  const edges = parts.flatMap(o => (o.f.ways || []).filter(w => o.legs[w.from] && o.legs[w.to]).flatMap(w => [{ ...w, o, a: o.legs[w.from], b: o.legs[w.to] }, ...(w.one ? [] : [{ ...w, o, a: o.legs[w.to], b: o.legs[w.from] }])])), isBus = n => !kindOf(n) && (B.same.some(s => s[0] == n) || !!B.bus?.[n]);
-  const bWays = parts.flatMap(o => (o.f.ways || []).filter(w => o.legs[w.from] && o.legs[w.to]).map(w => ({ ...w, o, a: o.legs[w.from], b: o.legs[w.to] })));
+  const dcWay = w => !(w.gate && !w.v);
+  const edges = parts.flatMap(o => (o.f.ways || []).filter(w => dcWay(w) && o.legs[w.from] && o.legs[w.to]).flatMap(w => [{ ...w, o, a: o.legs[w.from], b: o.legs[w.to] }, ...(w.one ? [] : [{ ...w, o, a: o.legs[w.to], b: o.legs[w.from] }])])), isBus = n => !kindOf(n) && (B.same.some(s => s[0] == n) || !!B.bus?.[n]);
+  const bWays = parts.flatMap(o => (o.f.ways || []).filter(w => dcWay(w) && o.legs[w.from] && o.legs[w.to]).map(w => ({ ...w, o, a: o.legs[w.from], b: o.legs[w.to] })));
   const powNets = nets.filter(pow), baseFixed = [{ net: 'GND', v: 0, kind: 'minus' }, ...powNets.map(p => ({ net: p, v: voltsOf(p), kind: p }))];
   const sum = l => l.reduce((a, v) => a + v, 0), shared = (l, k) => sum([...new Set(l.map(f => f.q[k]))].map(e => { const g = l.filter(f => f.q[k] == e); if (g.length == 1) return g[0].i; const on = g[0].q.slice(0, k + 1), ohm = sum(on.map(x => x.ohm || 0)); return Math.min(shared(g, k + 1), ...on.filter(x => x.ma).map(x => x.ma), ohm ? Math.max(...g.map(f => f.left)) / ohm * 1000 : Infinity); }));
 
   function analyze(outs, fullRun) {
-    const L = [], stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]);
-    const follow = edges => { const ways = [], walk = (src, at, path, seen) => { for (const e of edges) { if (e.a != at || seen.includes(e.b) || path.some(p => p.o == e.o && (p.from == e.from && p.to == e.to || p.at && e.at && p.at != e.at || p.press && e.press))) continue; const q = [...path, e]; if (e.b == 'GND' || outs.includes(e.b) || pow(src) && pow(e.b) && voltsOf(e.b) < voltsOf(src)) ways.push([src, q, e.b]); else if (!pow(e.b)) walk(src, e.b, q, [...seen, e.b]); } }; for (const s of [...powNets, ...outs]) walk(s, s, [], [s]); return ways; }, ways = follow(edges);
-    const facts = ways.map(([src, q, end]) => { const ohm = q.reduce((s, e) => s + (e.ohm || 0), 0), left = (voltsOf(src) || V) - voltsOf(end) - q.reduce((s, e) => s + (e.v || 0), 0), own = q.filter(e => e.ma).map(e => e.ma); return { src, q, end, ohm, left, pin: !pow(src) || end != 'GND' && !pow(end), i: own.length ? Math.max(...own) : ohm ? Math.max(left, 0) / ohm * 1000 : Infinity, ids: [...new Set(q.map(e => e.o.id))] }; }), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
+    const L = [], stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
+    const follow = edges => { const ways = [], walk = (src, at, path, seen) => { for (const e of edges) { if (e.a != at || seen.includes(e.b) || path.some(p => p.o == e.o && (p.from == e.from && p.to == e.to || p.at && e.at && p.at != e.at || p.press && e.press))) continue; const q = [...path, e]; if (e.b == 'GND' || outs.includes(e.b) || pow(src) && pow(e.b) && voltsOf(e.b) < voltsOf(src)) ways.push([src, q, e.b]); else if (!pow(e.b)) walk(src, e.b, q, [...seen, e.b]); } }; for (const s of [...powNets, ...outs]) walk(s, s, [], [s]); return ways; };
+    // Detect swapped C/E (or D/S) on transistors first, and keep analyzing the flipped channel so motor/diode/USB checks are never hidden
+    let runEdges = edges, runBWays = bWays, ways = follow(runEdges);
+    const trans = parts.filter(o => o.f.ways?.some(w => w.gate) && o.f.ways?.some(w => w.press && !w.gate));
+    for (const o of trans) {
+      const cw = o.f.ways.find(w => w.press && !w.gate);
+      if (!cw?.one) continue;
+      const e = runEdges.find(x => x.o == o && x.press && x.from == cw.from && x.to == cw.to);
+      if (!e || ways.some(w => w[1].includes(e))) continue;
+      const back = { ...e, a: e.b, b: e.a };
+      if (follow(runEdges.map(x => x == e ? back : x)).some(w => w[1].includes(back))) {
+        once('back' + o.id, () => stop(...transSwap(o.me, cw.from, cw.to), [o.id]));
+        runEdges = runEdges.map(x => x == e ? back : x);
+        runBWays = runBWays.map(x => x.o == o && x.press && x.from == cw.from && x.to == cw.to ? { ...x, a: x.b, b: x.a } : x);
+        ways = follow(runEdges);
+      }
+    }
+    const facts = ways.map(([src, q, end]) => { const ohm = q.reduce((s, e) => s + (e.ohm || 0), 0), left = (voltsOf(src) || V) - voltsOf(end) - q.reduce((s, e) => s + (e.v || 0), 0), own = q.filter(e => e.ma).map(e => e.ma); return { src, q, end, ohm, left, pin: !pow(src) || end != 'GND' && !pow(end), i: own.length ? Math.max(...own) : ohm ? Math.max(left, 0) / ohm * 1000 : Infinity, ids: [...new Set(q.map(e => e.o.id))] }; });
     // Solve each independent connected component separately (fixed nodes: GND, power rails, output pins)
-    const partsNet = splitWays(bWays, ['GND', ...powNets, ...outs]).map(g => {
+    const partsNet = splitWays(runBWays, ['GND', ...powNets, ...outs]).map(g => {
       const gOhms = g.filter(w => w.ohm !== undefined), gSoft = g.filter(w => (w.v || w.ma) && w.ohm === undefined).flatMap(w => w.v && !w.one ? [w, { ...w, a: w.b, b: w.a }] : [w]), gSw = g.filter(w => w.press || w.at), picked = choices(gSw);
       const gNets = new Set(g.flatMap(w => [w.a, w.b])), gOuts = outs.filter(s => gNets.has(s));
       const runG = extra => picked.map(c => lit(c, [], () => [...baseFixed, ...extra], gOhms, gSoft));
@@ -241,7 +258,7 @@ export function electric(pr) {
     const railMinOut = n => sum(partsNet.filter(p => p.gNets.has(n)).map(p => { const l = p.calm.map(st => st.out(n) * 1000); return l.length ? Math.min(...l) : 0; }));
     const lowered = [];
     const POW_LEG = /^(VCC|VDD|VIN|V\+|5V|3V3|3\.3V|VBUS|PWR)$/i;
-    const plainH = bWays.filter(w => !w.gate && !w.cap && (w.press || w.at || w.ohm !== undefined || !w.v && !w.ma));
+    const plainH = runBWays.filter(w => !w.gate && !w.cap && (w.press || w.at || w.ohm !== undefined || !w.v && !w.ma));
     const powerComps = splitWays(plainH, ['GND', ...powNets, ...outs]).map(g => ({ nets: new Set(g.flatMap(w => [w.a, w.b])), sw: choices(g.filter(w => w.press || w.at)), res: g.filter(w => !w.press && !w.at).map(w => ({ ...w, ohm: w.ohm ?? 0 })) }));
     const railAt = (n, extra) => { const d = extra.find(e => e.net == n); if (d) return d.v; const c = powerComps.find(g => g.nets.has(n)); return c ? Math.max(-1, ...c.sw.map(s => solve(s, [], () => extra, c.res).of(n) ?? -1)) : -1; };
     const powLegsOf = o => {
@@ -297,11 +314,11 @@ export function electric(pr) {
     }
     const idsOf = l => [...new Set(l.flatMap(f => f.ids))], through = e => facts.filter(f => f.q.includes(e)), together = l => { const m = l.filter(f => isFinite(f.i)); return Math.min(shared(m, 0), shared(m.map(f => ({ ...f, q: [...f.q].reverse() })), 0)); };
     for (const f of facts) {
-      const led = f.q.find(e => e.max && !e.diode), load = f.q.find(e => e.ma), gate = f.q.find(e => e.gate), diode = f.q.find(e => e.diode);
+      const led = f.q.find(e => e.max && !e.diode && !e.press), load = f.q.find(e => e.ma), gate = f.q.find(e => e.gate), diode = f.q.find(e => e.diode);
       if (f.i == Infinity) once('short' + f.ids.join(), () => diode && !led && !gate && !pow(f.end) ? stop(...openDiode(diode.o.me), f.ids) : led ? stop(`${cap0(led.o.me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${led.o.me}.`, f.ids) : gate ? stop(`${cap0(gate.o.me)} has no resistor`, `Far too much can go from the pin into ${gate.o.me}. Both can break.`, f.ids) : pow(f.end) ? stop('Two supplies can touch', `${voltSay(f.src)} goes straight to ${voltSay(f.end)}. This can break ${B.me} and everything on it.`, f.ids) : stop('Plus can touch minus', `${f.q.some(e => e.press) ? `When you use ${f.q.find(e => e.press).o.me}, plus` : 'Plus'} goes straight to minus. Wires can get very hot.`, f.ids));
       else {
         let bad = false;
-        for (const e of f.q) if (e.max && !e.diode) { const i = softFlow(e); if (i > e.max + .01) { bad = true; once('led' + e.o.id, () => stop(`Too much goes through ${e.o.me}`, `About ${ma(i)} goes through ${e.o.me}. It can take ${e.max} mA. It needs a resistor with more Ω.`, idsOf(through(e)))); } }
+        for (const e of f.q) if (e.max && !e.diode && !e.press) { const i = softFlow(e); if (i > e.max + .01) { bad = true; once('led' + e.o.id, () => stop(`Too much goes through ${e.o.me}`, `About ${ma(i)} goes through ${e.o.me}. It can take ${e.max} mA. It needs a resistor with more Ω.`, idsOf(through(e)))); } }
         for (const e of f.q) if (e.diode && e.max) { const i = softFlow(e); if (i > e.max + .01) { bad = true; once('led' + e.o.id, () => stop(`Too much goes through ${e.o.me}`, `About ${ma(i)} goes through ${e.o.me}. It can take ${e.max} mA.`, idsOf(through(e)))); } }
         if (!bad && f.pin && load && f.i > B.pinMax) once('pin' + f.ids.join(), () => (said.add('pin ' + f.src).add('pin ' + f.end), stop(`${cap0(load.o.me)} needs more than a pin can give`, `It needs about ${ma(f.i)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids)));
         else if (!bad && f.pin && !load && f.i > B.pinMax) {
@@ -310,9 +327,32 @@ export function electric(pr) {
         }
       }
     }
+    for (const o of trans) {
+      const gWay = o.f.ways.find(w => w.gate), cWay = o.f.ways.find(w => w.press && !w.gate);
+      const cFacts = facts.filter(f => f.q.some(e => e.o == o && e.press)), iC = together(cFacts);
+      if (iC > .01) {
+        if (cWay.max && iC > cWay.max + .01) once('tmax' + o.id, () => stop(...transOver(o.me, ma(iC), cWay.max), [o.id, ...idsOf(cFacts).filter(id => id != o.id)]));
+        else if (!cWay.max && fullRun) once('tnomax' + o.id, () => L.push(['check', ...transNoMax(o.me, ma(iC)), [o.id]]));
+      }
+      if (gWay.v !== undefined) {
+        const gFacts = facts.filter(f => f.q.some(e => e.o == o && e.gate));
+        if (iC > .01 && gFacts.length && gFacts.every(f => isFinite(f.i))) {
+          const iB = Math.max(0, ...partsNet.flatMap(p => p.gSoft.filter(w => w.o == o && w.gate).flatMap(w => p.calm.map(s => s.through(w))))) || together(gFacts);
+          if (gWay.gain && iB * gWay.gain < iC - .01) once('tbase' + o.id, () => stop(...transWeak(o.me, ma(iB), ma(iC), gWay.gain), [...new Set([o.id, ...idsOf(gFacts)])]));
+          else if (fullRun && iB < iC / 10 - .01) once('tbase' + o.id, () => L.push(['check', ...transHot(o.me, ma(iB), ma(iC / 10)), [...new Set([o.id, ...idsOf(gFacts)])]]));
+        }
+      } else if (iC > .01 && o.legs[gWay.from] && o.legs[gWay.to]) {
+        const extraG = [...baseFixed, ...outs.map(s => ({ net: s, v: V, kind: 'pin' }))];
+        const vG = railAt(o.legs[gWay.from], extraG), vS = railAt(o.legs[gWay.to], extraG), vGS = vG >= 0 && vS >= 0 ? vG - vS : 0;
+        if (vGS > .01) {
+          if (gWay.vgs === undefined && fullRun) once('mvgs' + o.id, () => L.push(['check', ...mosNoVgs(o.me), [o.id]]));
+          else if (gWay.vgs !== undefined && vGS < gWay.vgs - .01) once('mvgs' + o.id, () => stop(...mosLow(o.me, `${+vGS.toFixed(1)} V`, gWay.vgs), [o.id]));
+        }
+      }
+    }
     for (const o of parts) { const name = Object.entries(o.legs).find(([l, n]) => l.startsWith('GND') && pow(n)); if (name) once('back' + o.id, () => stop(...swapped(o.me), [o.id])); }
-    for (const e of edges) if (e.one && (e.ma || e.v) && !e.gate && !e.diode && !facts.some(f => f.q.some(x => x.o == e.o))) { const back = { ...e, a: e.b, b: e.a }; if (follow(edges.map(x => x == e ? back : x)).some(w => w[1].includes(back))) once('back' + e.o.id, () => stop(...(e.max ? dark : swapped)(e.o.me), [e.o.id])); }
-    for (const f of facts) for (const e of f.q) if (e.coil && !guarded(edges, e, e.a, e.b)) once('coil' + e.o.id, () => stop(...noDiode(e.o.me), [e.o.id])); else if (e.ma && !e.one && e.coil === undefined) once('coil' + e.o.id, () => L.push(['check', ...whichCoil(e.o.me), [e.o.id]]));
+    for (const e of runEdges) if (e.one && (e.ma || e.v) && !e.gate && !e.diode && !facts.some(f => f.q.some(x => x.o == e.o))) { const back = { ...e, a: e.b, b: e.a }; if (follow(runEdges.map(x => x == e ? back : x)).some(w => w[1].includes(back))) once('back' + e.o.id, () => stop(...(e.max ? dark : swapped)(e.o.me), [e.o.id])); }
+    for (const f of facts) for (const e of f.q) if (e.coil && !guarded(runEdges, e, e.a, e.b)) once('coil' + e.o.id, () => stop(...noDiode(e.o.me), [e.o.id])); else if (e.ma && !e.one && e.coil === undefined) once('coil' + e.o.id, () => L.push(['check', ...whichCoil(e.o.me), [e.o.id]]));
     {
       const hot = {}; for (const p of partsNet) for (const w of p.gOhms) if (w.ohm > 0) { const mw = Math.max(0, ...p.calm.map(s => s.of(w.a) === undefined || s.of(w.b) === undefined ? 0 : (s.of(w.a) - s.of(w.b)) ** 2 / w.ohm)); if (mw > (hot[w.o.id]?.w ?? 0)) hot[w.o.id] = { w: mw, e: w }; }
       const l = Object.values(hot); for (const { w, e } of l) if (e.watt && w > e.watt + 1e-9) stop(...tooHot(e.o.me, w, e.watt), [e.o.id]);
@@ -322,7 +362,7 @@ export function electric(pr) {
       if (said.has('pin ' + s)) continue;
       for (const [mine, flow] of [[facts.filter(f => f.src == s), pinOutAt(s, V)], [facts.filter(f => f.end == s), pinOutAt(s, 0)]]) {
         if (!mine.length) continue;
-        const i = mine.some(f => f.q.some(e => e.ma)) ? Math.max(flow, together(mine)) : flow, on = idsOf(mine), load = on.map(id => cast[id]).filter(o => o.f.ways.some(w => w.max || w.ma)).map(o => o.me);
+        const i = mine.some(f => f.q.some(e => e.ma)) ? Math.max(flow, together(mine)) : flow, on = idsOf(mine), load = on.map(id => cast[id]).filter(o => o.f.ways.some(w => w.max && !w.press || w.ma)).map(o => o.me);
         if (i <= B.pinMax + .01) continue;
         const who = load.length > 1 ? load : on.map(id => cast[id].me), one = who.length == 1; stop(`${cap0(listOf(who))} need${one ? 's' : ''} more than a pin can give`, `${one ? 'Two or more of its legs use' : 'They are on'} the same pin. Together they need about ${ma(i)}, and a pin of ${B.me} can give ${B.pinMax} mA. Each needs its own pin, or a transistor in between.`, on); break;
       }
@@ -394,8 +434,8 @@ export function electric(pr) {
       L.push(...lowered);
       for (const f of facts) for (const e of f.q) {
         const wire = pr.wires().filter(w => w.net == f.src && !kindOf(w.net)).map(w => w.id), src = l => [...new Set(l.flatMap(srcKeys))].slice(0, 2).join(' ');
-        if (e.max && !e.diode) once('ok' + e.o.id, () => L.push(['none', `${cap0(e.o.me)} has a resistor`, `${through(e).length > 1 ? 'At most' : `With ${val(f.ohm, 'Ω')}, about`} ${Math.round(together(through(e)))} mA goes through ${e.o.me}. It can take ${e.max} mA${f.pin ? `, and a pin of ${B.me} can give ${B.pinMax} mA` : ''}.`, [...idsOf(through(e)), ...wire], src([e.o]) + ' ' + data.board]));
-        if (e.gate) { const load = facts.find(g => g != f && g.q.some(x => x.o == e.o && !x.gate))?.q.find(x => x.ma || x.max)?.o; if (load) once('ok' + e.o.id, () => L.push(['none', `${cap0(load.me)} does not load the pin`, `The pin sends only about ${Math.round(f.i)} mA into ${e.o.me}. ${cap0(load.me)} gets its power from the + line.${load.f.open ? ' ' + load.f.open : ''}`, [load.id, ...f.ids, ...wire], src([load]) + ' ' + data.board])); }
+        if (e.max && !e.diode && !e.press) once('ok' + e.o.id, () => L.push(['none', `${cap0(e.o.me)} has a resistor`, `${through(e).length > 1 ? 'At most' : `With ${val(f.ohm, 'Ω')}, about`} ${Math.round(together(through(e)))} mA goes through ${e.o.me}. It can take ${e.max} mA${f.pin ? `, and a pin of ${B.me} can give ${B.pinMax} mA` : ''}.`, [...idsOf(through(e)), ...wire], src([e.o]) + ' ' + data.board]));
+        if (e.gate) { const load = facts.find(g => g != f && g.q.some(x => x.o == e.o && !x.gate))?.q.find(x => x.ma || x.max && !x.press)?.o; if (load) once('ok' + e.o.id, () => L.push(['none', `${cap0(load.me)} does not load the pin`, `The pin sends only about ${Math.round(f.i)} mA into ${e.o.me}. ${cap0(load.me)} gets its power from the + line.${load.f.open ? ' ' + load.f.open : ''}`, [load.id, ...f.ids, ...wire], src([load]) + ' ' + data.board])); }
         if (e.sense) once('ok' + e.o.id, () => L.push(['none', `Almost nothing goes through ${e.o.me}`, `Even in bright light, it is ${ma(f.i)} at most. The ${val(f.ohm, 'Ω')} resistor holds the rest back.`, f.ids, src([e.o])]));
       }
       const isPassiveHand = o => o.f.hand && !o.f.volts && !o.f.gives?.length && o.f.ways?.length && o.f.ways.every(w => (w.press || w.at || w.ohm !== undefined) && !w.ma && !w.v && !w.coil && !w.gate && !w.cap && !w.one) && Object.values(o.legs).every(n => n == 'GND' || roles[n] == 'in');
@@ -430,7 +470,7 @@ export function electric(pr) {
     return L.filter(c => c[0] != 'none'
       || !(c[1] == 'Plus and minus do not touch' && checks.some(k => /Plus can touch minus|Two supplies can touch/.test(`${k[1]} ${k[2]}`)))
       && !(/has a resistor$/.test(c[1]) && clash(c, /cannot read from the program|Too much goes through|has no resistor|close to its limit/))
-      && !(/does not load the pin$/.test(c[1]) && clash(c, /cannot read from the program|can switch|turn all the way on|no diode|more than a pin/))
+      && !(/does not load the pin$/.test(c[1]) && clash(c, /cannot read from the program|can switch|can get hot|turn all the way on|no diode|more than a pin/))
       && !(/^Almost nothing goes through /.test(c[1]) && clash(c, /cannot read from the program|how hot|too hot/))
       && !(/does not get too many volts$/.test(c[1]) && clash(c, /cannot read from the program|too much|Too many volts/)));
   }
