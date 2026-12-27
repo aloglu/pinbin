@@ -384,8 +384,9 @@ export function electric(pr) {
           else if (fullRun && iB < iC / 10 - .01) once('tbase' + o.id, () => L.push(['check', ...transHot(o.me, ma(iB), ma(iC / 10)), [...new Set([o.id, ...idsOf(gFacts)])]]));
         }
       } else if (iC > .01 && o.legs[gWay.from] && o.legs[gWay.to]) {
-        const extraG = [...baseFixed, ...outs.map(s => ({ net: s, v: V, kind: 'pin' }))];
-        const vG = railAt(o.legs[gWay.from], extraG), vS = railAt(o.legs[gWay.to], extraG), vGS = vG >= 0 && vS >= 0 ? vG - vS : 0;
+        const gNet = o.legs[gWay.from], sNet = o.legs[gWay.to], extraG = [...baseFixed, ...outs.map(s => ({ net: s, v: V, kind: 'pin' }))];
+        const cG = powerComps.find(g => g.nets.has(gNet)), cS = powerComps.find(g => g.nets.has(sNet)), c = cG && cS && cG != cS ? null : cG || cS;
+        const vGS = c ? Math.max(0, ...c.sw.map(st => { const r = solve(st, [], () => extraG, c.res), a = r.of(gNet), b = r.of(sNet); return a !== undefined && b !== undefined ? a - b : 0; })) : (() => { const vG = railAt(gNet, extraG), sVs = cS ? cS.sw.map(st => solve(st, [], () => extraG, cS.res).of(sNet)).filter(v => v !== undefined) : [railAt(sNet, extraG)], vS = sVs.length ? Math.min(...sVs) : -1; return vG >= 0 && vS >= 0 ? vG - vS : 0; })();
         if (vGS > .01) {
           if (gWay.vgs === undefined && fullRun) once('mvgs' + o.id, () => L.push(['check', ...mosNoVgs(o.me), [o.id]]));
           else if (gWay.vgs !== undefined && vGS < gWay.vgs - .01) once('mvgs' + o.id, () => stop(...mosLow(o.me, `${+vGS.toFixed(1)} V`, gWay.vgs), [o.id]));

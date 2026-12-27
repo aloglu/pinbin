@@ -204,5 +204,5 @@ test('an agent hears that the plug would hang in the air', () => {
   const f = (usb, socket = 'micro') => ({ legs: [['a', 0, 0], ['b', 2, 0]], board: { usb, socket } }), bad = (...a) => plugged(d, f(...a)).length; assert.equal(bad([-1, 8, 1.5]), 0); assert.match(plugged(d, f([-1, 8, -2.6]))[0], /^board\.usb: the model has no USB socket around that place/);
   for (const u of [[-1, 8, 3], [-1, 11, 1.5], [9, 8, 1.5], [-1, 8, .1]]) assert.equal(bad(u), 1, u); assert.equal(bad([-1, 8, 1.5], 'B'), 1, 'the square plug is too high for it'); assert.equal(bad([-1, 8, 1.5], 'C'), 0);
   const loose = { board: { usb: [1, 10, 1.5], socket: 'micro' } }; assert.deepEqual(plugged(d, loose), [], 'a board that lies next to the breadboard: from its corner'); assert.equal(plugged(d, { board: { usb: [1, 10, 5], socket: 'micro' } }).length, 1);
-  assert.deepEqual([plugged(undefined, loose), plugged({ ready: 'led' }, loose), plugged(d, undefined), plugged(d, { board: {} }), plugged({ ...d, pins: [] }, f([-1, 8, 9]))], [[], [], [], [], []], 'nothing to compare');
+  assert.deepEqual([plugged(undefined, loose), plugged({ ready: 'led' }, loose), plugged(d, undefined), plugged(d, { board: {} }), plugged({ ...d, pins: [] }, f([-1, 8, 9])), plugged(d, { board: { usb: [1, 10, 1.5], socket: 'unknown' } })], [[], [], [], [], [], []], 'nothing to compare');
 });

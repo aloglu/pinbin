@@ -178,6 +178,9 @@ test('a MOSFET counts the volts between its gate and its source, not to ground',
   const l = (S, more = {}) => titlesOf(loud(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'A', D: 'd', S }, ...more }, out('A')))); assert.deepEqual(l('GND'), []);
   const lift = vgs => other('mos', { ways: [{ from: 'G', to: 'S', gate: 1, vgs }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, () => l('s', { up: { 1: '5V', 2: 's' }, down: { 1: 's', 2: 'GND' } })); // Two resistors hold its source at 2.5 V, so 2.5 V are left at the gate
   assert.ok(!lift(2.5).includes('The mos does not turn all the way on')); assert.ok(lift(3).includes('The mos does not turn all the way on'));
+  // A switch that can lift source to 5 V must not hide a low-vGS stop in the open state (5 V - 0 V = 5 V < 10 V)
+  const sw = other('mos', { ways: [{ from: 'G', to: 'S', gate: 1, vgs: 10 }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, () => l('s', { push: { x: '5V', y: 's' }, down: { 1: 's', 2: 'GND' } }));
+  assert.ok(sw.includes('The mos does not turn all the way on'));
 })));
 
 test('a sensor on the wire of another one, and too many volts at a leg', () => made({ one: sensor({ io: 3.6, volts: [3, 3.6] }), two: sensor({ sends: 5 }), r: res(1000) }, () => other('main', { hubs: { GND: ['GND', 'GND2'], '5V': ['5V'], '3V3': ['4'] } }, () => {
