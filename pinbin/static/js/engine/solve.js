@@ -18,6 +18,19 @@ export function choices(ways) {
   return out;
 }
 
+// Group ways that can affect each other: ways sharing a non-fixed node or belonging to the same multi-position switch stay together.
+export function splitWays(ways, fixedNets) {
+  const fix = new Set(fixedNets), up = {}, root = x => up[x] === undefined ? x : (up[x] = root(up[x])), join = (a, b) => { a = root(a); b = root(b); if (a != b) up[a] = b; };
+  const byNet = {}, byAt = {};
+  ways.forEach((w, i) => {
+    if (w.at) { if (byAt[w.o.id] !== undefined) join(i, byAt[w.o.id]); else byAt[w.o.id] = i; }
+    for (const n of [w.a, w.b]) if (!fix.has(n)) { if (byNet[n] !== undefined) join(i, byNet[n]); else byNet[n] = i; }
+  });
+  const groups = {};
+  ways.forEach((w, i) => (groups[root(i)] ||= []).push(w));
+  return Object.values(groups);
+}
+
 // The voltage of every connection when these contacts are closed. ohm: 0 acts as a direct wire.
 export function solve(closed, joined, fixed, ohms) {
   const up = {}, root = n => up[n] === undefined ? n : root(up[n]), join = (a, b) => { a = root(a); b = root(b); if (a != b) up[a] = b; };

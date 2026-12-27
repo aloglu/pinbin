@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { P } from '../../pinbin/static/js/engine/core.js';
 import { FIT, takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { castOf, electric } from '../../pinbin/static/js/engine/project.js';
+import { choices, lit, solve, splitWays } from '../../pinbin/static/js/engine/solve.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { parts } from './every-piece.mjs';
 
@@ -220,4 +221,50 @@ test('which pins give power, read for sure, or are not known (1d)', () => {
   assert.ok(el({ push: { x: 'GND', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT_PULLDOWN);').some(c => c[0] == 'stop' && /never changes/.test(c[1])));
   assert.deepEqual(el({ push: { x: 'GND', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT); digitalWrite(IN, HIGH);').filter(c => c[0] == 'stop'), [], 'legacy AVR pull-up');
   assert.ok(el({ push: { x: 'GND', y: 'IN' }, lamp: { plus: 'IN', minus: 'GND' } }, reads).some(c => c[0] == 'stop' && /has nothing to rest on/.test(c[1])), 'an LED is not a pull resistor');
+});
+test('splitting independent circuit parts matches full solve and stays fast (1c speed)', () => {
+  // Compare quick (splitWays) vs full (all choices together) on three circuits:
+  const compare = (ways, fixed, probes) => {
+    const fixedList = Object.entries(fixed).map(([net, v]) => ({ net, v, kind: net }));
+    const ohms = ways.filter(w => w.ohm !== undefined), soft = ways.filter(w => (w.v || w.ma) && w.ohm === undefined), sw = ways.filter(w => w.press || w.at);
+    const full = choices(sw).map(c => lit(c, [], () => fixedList, ohms, soft));
+    const groups = splitWays(ways, Object.keys(fixed)).map(g => ({
+      g, nets: new Set(g.flatMap(w => [w.a, w.b])),
+      runs: choices(g.filter(w => w.press || w.at)).map(c => lit(c, [], () => fixedList, g.filter(w => w.ohm !== undefined), g.filter(w => (w.v || w.ma) && w.ohm === undefined))),
+    }));
+    for (const n of probes) {
+      const fMax = Math.max(-1, ...full.map(s => s.of(n) ?? -1));
+      const g = groups.find(x => x.nets.has(n)), qMax = g ? Math.max(-1, ...g.runs.map(s => s.of(n) ?? -1)) : -1;
+      assert.ok(Math.abs(fMax - qMax) < 1e-6, `node ${n}: full=${fMax} quick=${qMax}`);
+    }
+    for (const f of Object.keys(fixed)) {
+      const fOut = Math.max(...full.map(s => s.out(f))), qOut = groups.filter(x => x.nets.has(f)).reduce((a, x) => a + Math.max(...x.runs.map(s => s.out(f))), 0);
+      assert.ok(Math.abs(fOut - qOut) < 1e-6, `out ${f}: full=${fOut} quick=${qOut}`);
+    }
+  };
+  const o = id => ({ id });
+  // (1) 2 of 3 buttons in one chain
+  compare([
+    { o: o('b1'), a: '5V', b: 'M', press: 1 }, { o: o('b2'), a: 'M', b: 'P', press: 1 }, { o: o('b3'), a: 'P', b: 'Q', press: 1 },
+    { o: o('r1'), a: '5V', b: 'M', ohm: 1000 }, { o: o('r2'), a: 'Q', b: 'GND', ohm: 1000 },
+  ], { GND: 0, '5V': 5 }, ['M', 'P', 'Q']);
+  // (2) Two separate chains sharing only 5V and GND
+  compare([
+    { o: o('b1'), a: '5V', b: 'M1', press: 1 }, { o: o('r1'), a: 'M1', b: 'GND', ohm: 500 },
+    { o: o('b2'), a: '5V', b: 'M2', press: 1 }, { o: o('r2'), a: 'M2', b: 'GND', ohm: 1000 },
+  ], { GND: 0, '5V': 5 }, ['M1', 'M2']);
+  // (3) A switch and a button in one chain
+  compare([
+    { o: o('sw'), a: '5V', b: 'M', at: 'a' }, { o: o('sw'), a: '3V3', b: 'M', at: 'b' },
+    { o: o('b1'), a: 'M', b: 'P', press: 1 }, { o: o('r1'), a: 'P', b: 'GND', ohm: 1000 },
+  ], { GND: 0, '5V': 5, '3V3': 3.3 }, ['M', 'P']);
+  // Benchmark: 8 buttons to input pins + 10 lights with resistors on output pins (< 60 ms)
+  const big = {}, code = [];
+  for (let i = 0; i < 8; i++) { big['push_' + i] = { x: 'B' + i, y: 'GND' }; code.push(`const byte B${i} = ${i}; pinMode(B${i}, INPUT_PULLUP);`); }
+  for (let i = 0; i < 10; i++) { big['r300_' + i] = { 1: 'L' + i, 2: 'x' + i }; big['lamp_' + i] = { plus: 'x' + i, minus: 'GND' }; code.push(`const byte L${i} = ${10 + i}; pinMode(L${i}, OUTPUT);`); }
+  const t0 = performance.now();
+  const res = other('main', { all: 200 }, () => el(big, code.join('\n')));
+  const dt = performance.now() - t0;
+  assert.deepEqual(res.filter(c => c[0] == 'stop'), []);
+  assert.ok(dt < 60, `8 buttons + 10 lights took ${dt.toFixed(1)} ms (target < 60 ms)`);
 });
