@@ -39,7 +39,7 @@ const STEPS = [ // Each group: its name, and its steps with title, text, what li
     ['Unplug everything', 'Pull out the USB cable. Leave its round socket empty. Without power, a wrong wire cannot break anything while you build.', [], {}],
     ['Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers. If the + and − lines on your board are in another order, follow the signs on your board, not the picture.', ['bread'], {}],
     ['Test the meter', 'Turn the dial of your meter to the sound symbol. Touch its two metal tips together.', [], { res: [['No beep', '', 'Black goes into COM, red into VΩ.'], ['Keeps beeping', 'ok', 'The meter works.'], ['On and off', '', 'Press harder, or change its battery.']] }],
-    ['Test the two long lines', 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then do the same with the + line.', ['bread'], { pts: ['tn1', 'tn29'], res: [['No beep', 'stop', 'It is cut. Tell your agent.'], ['Keeps beeping', 'ok', 'The line is not cut.'], ['On and off', '', 'A wire is loose. Push it in again.']] }],
+    ['Test the two long lines', 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then do the same with the + line. Then pull them out.', ['bread'], { pts: ['tn1', 'tn29'], res: [['No beep', 'stop', 'It is cut. Tell your agent.'], ['Keeps beeping', 'ok', 'The line is not cut.'], ['On and off', '', 'A wire is loose. Push it in again.']] }],
   ]],
   ['Push in the parts', [
     ['Eye', 'Its legs go into h13 and h12.', ['eye'], { pts: ['h13', 'h12'], lift: ['eye'] }],
@@ -69,7 +69,7 @@ const STEPS = [ // Each group: its name, and its steps with title, text, what li
   ]],
   ['Check before you add power', [
     ['Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', ['g-pull.2', 'g-lamp.minus', 'g-L.GND', 'g-in_tn', 's-pull.1<', 's-L.SDA', 's-EYE', 's-BUTTON', 's-LIGHT', 'p-eye.1', 'p-L.VCC', 'p-in_tp'], {}],
-    ['Beep test from + to −', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: [['No beep', 'ok', 'They do not touch.'], ['One short beep', 'ok', 'The parts only fill up.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']] }],
+    ['Beep test from + to −', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter. Then pull them out.', ['bread'], { pts: ['tp28', 'tn28'], res: [['No beep', 'ok', 'They do not touch.'], ['One short beep', 'ok', 'The parts only fill up.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']] }],
   ]],
   ['First try', [
     ['Plug in the USB cable', 'Connect the tiny board to your computer. Look at its PWR light and at the pane. Do not press yet.', ['usb', 'main', 'pane'], { res: [['Heat or a smell', 'stop', 'Unplug immediately.'], ['Both light up', 'ok', 'Go on.'], ['Only PWR', 'stop', 'Unplug. See Checks for help.'], ['PWR stays dark', 'stop', 'Unplug. Repeat the beep test.']] }],
@@ -79,7 +79,7 @@ const STEPS = [ // Each group: its name, and its steps with title, text, what li
     ['Look at it', 'Take your time.', [], {}],
   ]],
   ['Add the horn', [
-    ['Unplug the USB cable again', 'Never add parts while the power is on.', [], {}],
+    ['Unplug the USB cable again', 'Leave its round socket empty. Never add parts while the power is on.', [], {}],
     ['Horn', 'Its legs go into b29 and b28.', ['horn'], { pts: ['b29', 'b28'], lift: ['horn'] }],
     ['Valve', 'Its legs go into e28, e27 and e26. The flat side looks toward you.', ['valve'], { pts: ['e28', 'e27', 'e26'], lift: ['valve'] }],
     ['1 kΩ resistor', 'Bend its legs down. Put one into h16 and the other into e16, either way around. Its stripes are brown, black, black, brown, brown. With four stripes: brown, black, red, gold.', ['r1k'], { pts: ['h16', 'e16'], lift: ['r1k'], go: ['look-size-1000', 'See its colors'] }],
@@ -87,8 +87,8 @@ const STEPS = [ // Each group: its name, and its steps with title, text, what li
     's-HORN',
     's-r1k.2<',
     'p-horn.plus',
-    ['Beep test again', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter.', ['bread'], { pts: ['tp28', 'tn28'], res: [['No beep', 'ok', 'They do not touch.'], ['One short beep', 'ok', 'The parts only fill up.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']] }],
-    ['Plug in the USB cable last', 'Press the button. The horn sounds.', ['usb', 'horn', 'valve', 'push'], {}],
+    ['Beep test again', 'Push a wire into the + line and one into the − line at the back. Touch both wires with the meter. Then pull them out.', ['bread'], { pts: ['tp28', 'tn28'], res: [['No beep', 'ok', 'They do not touch.'], ['One short beep', 'ok', 'The parts only fill up.'], ['Keeps beeping', 'stop', 'They touch. Do not add power.'], ['On and off', 'stop', 'Something is loose. Find it.']] }],
+    ['Plug in the USB cable last', 'Press the button. The horn sounds.', ['usb', 'horn', 'valve', 'push'], { res: [['Heat or a smell', 'stop', 'Unplug immediately.'], ['It works', 'ok', 'Go on.'], ['Nothing happens', '', 'Unplug. See Checks for help.']] }],
   ]],
 ];
 const CHECKS = [
@@ -145,7 +145,7 @@ test('what the page and the pictures read', () => {
 });
 test('names of the wires from the main board: back and front, only when there are two', () => {
   const pr = made((d, p) => p.wires.push({ slot: 'in bn', net: 'GND', a: 'U.GND2', b: 'bn1', k: 'mm' })); assert.deepEqual(pr.wires().filter(w => /^Tiny/.test(w.t)).map(w => [w.id, w.t, w.why]), [['g-in_bn', 'Tiny ground, front', 'Ground for all.'], ['g-in_tn', 'Tiny ground, back', 'Ground for all.'], ['p-in_tp', 'Tiny power', 'Plus for all.']]);
-  assert.deepEqual(step(pr, 'Test the long lines').b, 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then do the same with the − line at the front and the + line at the back.');
+  assert.deepEqual(step(pr, 'Test the long lines').b, 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then do the same with the − line at the front and the + line at the back. Then pull them out.');
   other('main', { why: undefined }, () => assert.equal(wire(made(), 'g-in_tn').why, 'It turns the whole − line into [[ground]].'));
 });
 test('the reason of a signal wire: from the project, from the leg, or from what the program does', () => {
@@ -318,12 +318,29 @@ test('the beep test uses holes that are free, in the long lines that this plan h
   assert.deepEqual(other('horn', { body: [{ a: [1.27, 8 * 2.54], b: [1.27, 8 * 2.54], r: 6 }] }, () => beep((d, p) => { p.place.horn.y = 10; }))[1], ['tp25', 'tn25'], 'a wide part hangs over the lines');
   const low = (d, p) => { for (const w of p.wires) if (/^t[np]/.test(w.b)) w.b = 'b' + w.b.slice(1); p.wires.find(w => w.slot == 'horn.plus').k = 'mm'; }; assert.deepEqual(beep(low), ['Push a wire into the + line and one into the − line at the front', ['bp28', 'bn28']], 'both holes stand next to each other');
   const half = r => (d, p) => { for (const w of p.wires) if (w.b.startsWith(r)) w.b = 'b' + w.b.slice(1); }; assert.deepEqual(beep(half('tn')), ['Push a wire into the + line at the back and one into the − line at the front', ['tp28', 'bn29']]); assert.deepEqual(beep(half('tp')), ['Push a wire into the + line at the front and one into the − line at the back', ['bp28', 'tn29']]);
-  assert.match(step(made(half('tp')), 'Test the two long lines').b, /− line at the back\. .* Then do the same with the \+ line at the front\.$/); assert.match(step(made(low), 'Test the two long lines').b, /− line at the front\. .* Then do the same with the \+ line\.$/);
+  assert.match(step(made(half('tp')), 'Test the two long lines').b, /− line at the back\. .* Then do the same with the \+ line at the front\. Then pull them out\.$/); assert.match(step(made(low), 'Test the two long lines').b, /− line at the front\. .* Then do the same with the \+ line\. Then pull them out\.$/);
 });
 test('a project without plus: one long line, and a beep test in the sockets of the board', () => {
   const only = f => (d, p) => { for (const k of ['pane', 'eye', 'pull', 'horn', 'valve', 'r1k']) delete d.with[k]; d.stages.length = 1; d.stages[0].try = undefined; d.checks = d.help = undefined; d.nets = {}; p.wires.find(w => w.slot == 'pull.2').slot = 'push.x'; p.wires = p.wires.filter(w => ['push.x', 'lamp.minus', 'in tn', 'BUTTON', 'LIGHT'].includes(w.slot)); f?.(p); }, pr = made(only());
-  const l = step(pr, 'Test the long line'); assert.equal(l.b, 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter.'); assert.deepEqual(l.pts, ['tn1', 'tn29']);
+  const l = step(pr, 'Test the long line'); assert.equal(l.b, 'Push a wire into the first and the last hole of the − line at the back. Touch both wires with the meter. Then pull them out.'); assert.deepEqual(l.pts, ['tn1', 'tn29']);
   const s = step(pr, 'Beep test from + to −'); assert.equal(s.b, 'Push a wire into 5V on the tiny board. Push another one into GND on the tiny board. Touch both wires with the meter. Then pull them out.'); assert.deepEqual([s.on, s.pts, s.res[0]], [['main'], ['U.5V', 'U.GND2'], ['No beep', 'ok', 'They do not touch.']]); assert.deepEqual(step(made(only(p => { p.wires.find(w => w.slot == 'in tn').a = 'U.GND2'; })), 'Beep test from + to −').pts, ['U.5V', 'U.GND'], 'the socket that is free');
+  // No crash without any rail or free GND pin (1l)
+  const noRails = made(only(p => { p.wires = p.wires.filter(w => w.slot != 'in tn'); p.wires.forEach(w => { if (/^[tb][np]/.test(w.b)) w.b = 'U.GND'; }); }));
+  assert.doesNotThrow(() => noRails.steps());
+  assert.equal(step(noRails, 'Test the long line'), undefined);
+  other('main', { hubs: { GND: ['GND'], '5V': ['5V'] } }, () => assert.doesNotThrow(() => made(only()).steps()));
+});
+test('unsure and check of main board, screen, and repeated parts each show once (1l)', () => {
+  const old = { m: P.main.unsure, mc: P.main.check, p: P.pane.unsure, pc: P.pane.check };
+  P.main.unsure = true; P.main.check = [{ title: 'Check main board', say: 'Look at its chip.' }];
+  P.pane.unsure = true; P.pane.check = [{ title: 'Check screen', say: 'Look at its pins.' }];
+  try {
+    const ch = made().checks().filter(c => c[0] == 'check').map(c => c[1]);
+    assert.ok(ch.includes('Nobody has checked your Tiny board'), ch.join('; '));
+    assert.ok(ch.includes('Check main board'), ch.join('; '));
+    assert.ok(ch.includes('Nobody has checked your Pane'), ch.join('; '));
+    assert.ok(ch.includes('Check screen'), ch.join('; '));
+  } finally { P.main.unsure = old.m; P.main.check = old.mc; P.pane.unsure = old.p; P.pane.check = old.pc; }
 });
 test('a light in a later stage has its test there, and a number stays in the name of a test', () => {
   const pr = made(d => { d.with.lamp.stage = d.with.hold.stage = 1; }); assert.deepEqual(pr.steps().map(g => g[1].filter(s => /^Test the lamp/.test(s.t)).length), pr.steps().map(g => +(g[0] == 'Add the horn'))); assert.deepEqual(pr.steps().at(-1)[1].at(-1).on.slice(0, 2), ['lamp', 'main']);

@@ -74,7 +74,7 @@ def test_a_visitor_of_a_project_gets_only_its_parts(web):
         assert not d["build"] and not d["draft"] and not d["buy"] and d["guest"] == "project-" + p["id"]
         assert {o["part"] for o in p["with"].values()} | {p["board"]} <= {x["id"] for x in d["part"]} and "screw-1" not in r.text
         for x in d["part"]:
-            assert not set(x) & {"owned", "count", "place", "note", "photo", "rev", "path", "check", "care"}
+            assert not set(x) & {"owned", "count", "place", "note", "photo", "rev", "path", "care"}
 
 
 def test_a_new_field_stays_private():

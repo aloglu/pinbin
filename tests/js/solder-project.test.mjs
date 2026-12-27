@@ -188,7 +188,7 @@ test('a part outside the board, on each side', () => {
   const out = (x, y) => made((d, p) => { Object.assign(p.place.capsensor, { x, y, turn: 0, span: 1 }); }).wrong().filter(t => /outside the board/.test(t)).length; assert.deepEqual([[1, 1], [13, 20], [0, 5], [-1, 5], [14, 5], [15, 5], [5, 0], [5, 21]].map(([x, y]) => out(x, y)), [0, 0, 1, 2, 1, 2, 2, 2]);
 });
 test('checks from the project stand in the order Stop, Check first, No problem found, and a wrong wire marks itself', () => {
-  const C = made(d => { d.checks.reverse(); }).checks().map(c => c[0]); assert.equal(C.join(' '), 'check check check none none none none none none none'); const pr = made((d, p) => { const w = p.wires.a.find(w => w.b == 'screen.DATA'); w.path = [METER.mm(w.a), METER.mm('main.P9'), METER.mm(w.b)]; d.checks.unshift(['none', 'x', 'y', []]); }), l = pr.checks(); assert.equal(l[0][0], 'stop'); assert.deepEqual(l.filter(c => c[0] == 'stop')[0][3], ['s-screen.DATA']); assert.ok(l.findIndex(c => c[1] == 'x') > l.findLastIndex(c => c[0] == 'check'));
+  const C = made(d => { d.checks.reverse(); }).checks().map(c => c[0]); assert.equal(C.join(' '), 'check check check check none none none none none none none'); const pr = made((d, p) => { const w = p.wires.a.find(w => w.b == 'screen.DATA'); w.path = [METER.mm(w.a), METER.mm('main.P9'), METER.mm(w.b)]; d.checks.unshift(['none', 'x', 'y', []]); }), l = pr.checks(); assert.equal(l[0][0], 'stop'); assert.deepEqual(l.filter(c => c[0] == 'stop')[0][3], ['s-screen.DATA']); assert.ok(l.findIndex(c => c[1] == 'x') > l.findLastIndex(c => c[0] == 'check'));
   const gone = made((d, p) => { p.wires.a = p.wires.a.filter(w => w.b != 'screen.DATA'); }).checks().filter(c => c[0] == 'stop'); assert.ok(gone.some(c => /^A wire does not join what this project needs\. Do not solder\./.test(c[2]) && c[3] === null));
   const usb = made(d => { d.with.main.legs['5V'] = '3V3X'; d.with.main.legs.P6 = 'GND'; }).checks().filter(c => c[0] == 'check').map(c => c[1]); assert.ok(usb.includes('Pin P6 of the main board is on ground'));
 });
@@ -205,4 +205,17 @@ test('the beep tests of the pins that give power', () => { // Their names come f
 test('a project without a battery and without words for its connections', () => {
   const pr = made(d => { delete d.with.bat; d.stages.length = 1; delete d.nets; delete d.sources; d.wiring = {}; d.checks = [['none', 'A', 'B', [], 'board-a']]; d.tests = undefined; d.stages[0].try.push({ t: 'Lift', b: 'Both.', on: [], lift: ['cap', 'main'] }); }), S = flat(pr); assert.deepEqual([S[0].t, S[0].b], ['Keep USB away', 'You solder everything without power. The steps say when the cable comes in.']); assert.equal(S.find(s => s.t == 'Lift').dip, 7.4, 'one of the two goes into a socket');
   assert.equal(pr.checks().find(c => c[1] == 'A')[4], 'board-a'); const F = METER.flat([], []); assert.ok(typeof F == 'string' && F.includes('<path')); assert.notEqual(METER.flat([], ['knob']), F, 'without the knob');
+});
+test('unsure, check, and checks of every part show once on a board for solder (1l)', () => {
+  const s = P['sensor-a'], c = P.c104, old = [s.unsure, s.check, s.fit.checks, c.unsure];
+  s.unsure = true; s.check = [{ title: 'Check sensor pins', say: 'Read the label.' }]; s.fit.checks = [['check', 'Sensor note', 'Check the board.']]; c.unsure = true;
+  try {
+    const ch = METER.checks().filter(x => x[0] == 'check');
+    assert.ok(ch.some(x => x[1] == 'Nobody has checked your Air sensor'));
+    assert.ok(ch.some(x => x[1] == 'Check sensor pins'));
+    assert.ok(ch.some(x => x[1] == 'Sensor note'));
+    const cRows = ch.filter(x => /Nobody has checked your.*100 nF|Capacitor/i.test(x[1]) || x[3].includes('capscreen'));
+    assert.equal(cRows.length, 1, 'repeated c104 parts show unsure only once');
+    assert.equal(cRows[0][3].length, 3, 'all 3 c104 instances are marked on the single row');
+  } finally { [s.unsure, s.check, s.fit.checks, c.unsure] = old; }
 });

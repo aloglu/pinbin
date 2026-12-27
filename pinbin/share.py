@@ -13,7 +13,7 @@ from .kinds import KINDS
 from .store import Missing
 
 PART = ("id", "name", "type", "model", "what", "care", "check", "unsure", "facts", "pins", "src", "shape", "fit")
-IN_PROJECT = ("id", "name", "type", "model", "what", "shape", "fit")  # A part of a shared project: only what its picture, steps and checks need
+IN_PROJECT = ("id", "name", "type", "model", "what", "check", "unsure", "shape", "fit")  # A part of a shared project: only what its picture, steps and checks need
 PROJECT = ("id", "name", "goal", "about", "board", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
            "solder", "wiring", "tests", "variants", "wire", "sources", "plan")
 

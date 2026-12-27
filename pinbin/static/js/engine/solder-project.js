@@ -7,7 +7,7 @@ import { APART, act, meterStep } from './steps.js';
 import { legsAt } from './fit.js';
 import { solderElectric } from './solder-electric.js';
 import { PLAIN, padsOf, powerName } from './solder-fit.js';
-import { SRC } from './sources.js';
+import { SRC, rowsOf as srcRows, srcKeys } from './sources.js';
 import { softPath, solderCheck } from './solder.js';
 import { flatBoard } from './solder-drawing.js';
 
@@ -147,9 +147,15 @@ export function makeSolder(data, plan) {
     point: k => { const [x, y] = mm(k); return [ST.side ? 2 * box[0] + box[2] - x : x, y]; }, path: w => softPath(w.path), // The way of a wire on the back, as points in millimeters. 3D and flat use the same one
     checks() {
       const W = pr.wires(), J = judge(W), E = solderElectric({ all, cast, netOf: k => netOf(k), legSay }), kind = k => E.filter(c => c[0] == k).map(c => c.with(3, c[3].flatMap(q => q.includes('.') ? W.filter(w => [w.a, w.b].includes(q)).map(w => w.id) : [q]))), wrong = J.bad.length || kind('stop').length;
-      const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong ? [] : [
+      const open = [], addOpen = (k, t, b, id, s) => { const was = open.find(c => c[1] == t); if (was) { if (!was[3].includes(id)) was[3].push(id); } else open.push(s !== undefined ? [k, t, b, [id], s] : [k, t, b, [id]]); };
+      for (const o of [...all, ...(P[data.board] ? [{ id: data.board, part: data.board, p: P[data.board] }] : [])]) if (o.p) {
+        for (const [k, t, b, s] of o.p.fit?.checks || []) addOpen(k, t, b, o.id, typeof s == 'string' ? s : srcRows(o.part, s));
+        if (o.p.unsure) addOpen('check', `Nobody has checked your ${o.p.name.split(',')[0]}`, 'Your agent has not compared your own part with the maker’s page. Read what is printed on it, and look at its legs. If anything differs from this plan, stop and tell your agent.', o.id);
+        for (const c of o.p.check || []) addOpen('check', c.title, c.say, o.id, c.src !== undefined ? srcRows(o.part, c.src) : [...new Set(srcKeys(o))].slice(0, 1).join(' '));
+      }
+      const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...open.filter(c => c[0] == 'check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong ? [] : [
         ['none', 'No wire covers a point that you need', 'Pinbin measured the way of every wire. No solder point gets more than two wires.', null],
-        ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', W.filter(w => w.job != 's').map(w => w.id)], ...kind('none'),
+        ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', W.filter(w => w.job != 's').map(w => w.id)], ...kind('none'), ...open.filter(c => c[0] == 'none'),
       ])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]);
       return colorChecks(pr, l.sort((a, b) => rank(a) - rank(b))); // The sort keeps the order inside each kind
     },

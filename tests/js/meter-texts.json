@@ -114,6 +114,7 @@
     ]]
   ],
   "checks": [
+    ["check","Nobody has checked your Air sensor","Your agent has not compared your own part with the maker’s page. Read what is printed on it, and look at its legs. If anything differs from this plan, stop and tell your agent.",["sensor"]],
     ["check","The plug of a battery can have plus on either side","There is no common rule for its colors. Swapped wires can cause a fire. So use the meter first, and connect it only then.",["batsock","bat"],"meter/sheet"],
     ["check","Your sensor can have its pins in another order","Here it is VIN, GND, OUT. Compare this with the print on your sensor before you use solder.",["sensor","p-sensor.VIN","g-sensor.GND","s-sensor.OUT"],"meter/note"],
     ["check","Two pins read the knob","The program reads the knob on P8 and P9, and its button on P7.",["main","knob","s-knob.A","s-knob.B"],"meter/sheet board-a"],
