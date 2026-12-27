@@ -256,3 +256,11 @@ test('clip paths stay unique across copies, translucent strokes use opacity, and
   assert.equal(ps[0].under, undefined); assert.equal(ps[0].through, 1);
   assert.equal(ps[1].under, 1); assert.equal(ps[1].through, undefined);
 });
+
+test('custom flat drawings build lazily and still detect back-side items in groups', () => {
+  const g = { size: [10, 10], thick: 1.6, face: 'front', items: [{ is: 'group', side: 'back', items: [{ is: 'box', size: [2, 2, 1], at: [1, 1, 0] }] }] };
+  const empty = { size: [10, 10], thick: 1.6, items: [{ is: 'group', side: 'back', items: [] }] };
+  assert.equal(get(`SHAPES[learn('g1', ${JSON.stringify(g)})].two`), 1);
+  assert.equal(get(`SHAPES[learn('g2', ${JSON.stringify(empty)})].two ?? null`), null);
+  assert.equal(get(`Array.isArray(ART[learn('g1', ${JSON.stringify(g)})][3]) && typeof ART[learn('g1', ${JSON.stringify(g)})][4] == 'string'`), true);
+});

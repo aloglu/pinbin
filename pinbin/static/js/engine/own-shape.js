@@ -166,6 +166,11 @@ export function flatShape(d, items = d.items, m) {
 // ---- A record brings its model, and the drawing gets a name for exactly these numbers. So a new model is never mixed up with the one before
 const named = (id, text) => `own-${id}-${hash(text)}`;
 const KEYS = new WeakMap();
+const hasBack = (items, back = false) => (items || []).some(i => {
+  if (!i || typeof i != 'object') return false;
+  const b = back || i.side == 'back';
+  return i.is == 'group' ? hasBack(i.items, b) : i.is == 'self' ? false : b && spots(i).length > 0;
+});
 export const saysReady = d => typeof d?.ready == 'string';
 const madeOf = d => saysReady(d) ? READY[d.ready].m3(d) : ['data', d];
 export function learn(id, d, pins) { // The name of the drawing, or '' if these numbers give none
@@ -175,8 +180,16 @@ export function learn(id, d, pins) { // The name of the drawing, or '' if these 
     if (!SHAPES[k]) {
       const m3 = madeOf(d), from = d.from ? [String(d.from.title), String(d.from.text)] : ready ? SHAPE3 : ['From your agent', 'Your agent made this model.'];
       if (ready) { ART[k] = FAMILY[m3[0]](...m3.slice(1)); SHAPES[k] = { m3, m3d: from, ...m3[0] == 'usb' ? { bends: 1 } : {} }; } else {
-        const [w, h] = d.size, s = flatShape(d); ART[k] = [no(w), no(h), () => ownClips(s), ...FROM[d.face] ? sideShape(d) : []];
-        SHAPES[k] = { m3, m3d: from, undrawn: d.unseen || [], ...(d.two || laid(d).some(o => o.back)) && !d.unseen?.includes('bottom') ? { two: 1 } : {}, ...d.face ? { face: d.face } : {} };
+        if (!Array.isArray(d.size) || !Array.isArray(d.items)) return '';
+        const [w, h] = d.size; let top;
+        const art = [no(w), no(h), () => ownClips(top ??= flatShape(d))];
+        if (FROM[d.face]) {
+          let side;
+          const got = () => side ??= sideShape(d);
+          Object.defineProperties(art, { 3: { enumerable: true, get: () => got()[0] }, 4: { enumerable: true, get: () => got()[1] } });
+        }
+        ART[k] = art;
+        SHAPES[k] = { m3, m3d: from, undrawn: d.unseen || [], ...(d.two || hasBack(d.items)) && !d.unseen?.includes('bottom') ? { two: 1 } : {}, ...d.face ? { face: d.face } : {} };
       }
     }
     const at = ready ? (PLACES[SHAPES[k].m3[0]] || []).map(([x, y, kind, side]) => ({ at: [x, y, 0], kind, side })) : d.pins || [];
