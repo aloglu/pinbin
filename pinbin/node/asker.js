@@ -7,6 +7,9 @@ export function asker(where) { // Collects messages. ask(true or false, message)
   const bad = [], ask = (ok, say) => { if (!ok) bad.push(`${where}: ${say}`); return !!ok; };
   ask.bad = bad;
   ask.only = (o, l, at = '') => { for (const k in o) ask(l.includes(k), `${at}${k} is not a field. Use: ${l.join(', ')}`); };
-  ask.results = (l, at) => ask(l === undefined || isL(l, 5) && l.every(r => Array.isArray(r) && r.length == 3 && isT(r[0], 30) && ['', 'ok', 'stop'].includes(r[1]) && isT(r[2], 90)), `${at}res must be a list such as [["Keeps beeping", "ok", "It works."]]. The second word is "ok", "stop" or "". The first text has at most 30 characters, and the last one 90`);
+  ask.results = (l, at) => { // It names a text that is too long, so that nobody must count all of them
+    const good = r => Array.isArray(r) && r.length == 3 && isT(r[0], 30) && ['', 'ok', 'stop'].includes(r[1]) && isT(r[2], 90), no = Array.isArray(l) && l.find(r => !good(r)), long = Array.isArray(no) && [[no[0], 30], [no[2], 90]].find(([t, n]) => typeof t == 'string' && t.length > n);
+    ask(l === undefined || isL(l, 5) && !no, `${at}res must be a list such as [["Keeps beeping", "ok", "It works."]], with at most 5 rows. The second word is "ok", "stop" or "". The first text has at most 30 characters, and the last one 90${long ? `. This one has ${long[0].length}: “${long[0]}”` : ''}`);
+  };
   return ask;
 }

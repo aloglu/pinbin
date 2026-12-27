@@ -62,6 +62,7 @@ export function planner(need) {
     const hand = []; for (const id of ids) if (parts[id].hand) { const l = shapes(id, L.place[id]).map(edges), x0 = Math.min(...l.map(o => o[0])) - 2, x1 = Math.max(...l.map(o => o[1])) + 2, y0 = Math.min(...l.map(o => o[2])) - 2, z = { x: (x0 + x1) / 2, w: (x1 - x0) / 2, y: (y0 + 80) / 2, h: (80 - y0) / 2 }; for (const w of W) if (w.k != 'link' && w.pts.some((p, i) => i && lineGap(z, w.pts[i - 1], p) <= 0)) hand.push([w.slot, id]); }
     for (const w of W) if (w.k != 'link') for (const [id, o] of bodies) if (parts[id].clear && w.pts.some((p, i) => i && lineGap(o, w.pts[i - 1], p) < parts[id].clear)) hand.push([w.slot, id]);
     const view = need.sight ? W.filter(w => w.k != 'link' && w.pts.some((p, i) => i && lineGap(need.sight(D), w.pts[i - 1], p) <= 0)).map(w => w.slot) : [], tall = W.filter(w => w.k != 'link' && !off(w.a) && !off(w.b)).length; // Wires in front of the screen, and high wires from hole to hole
+    if (need.things) for (const o of need.things(D)) for (const w of W) if (w.k != 'link' && w.pts.some((p, i) => i && lineGap(o, w.pts[i - 1], p) <= 0)) hand.push([w.slot, o.id]);
     const len = W.reduce((s, w) => s + w.pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - w.pts[i][0], p[1] - w.pts[i][1]), 0), 0), slant = W.filter(w => w.k == 'link' && Math.abs(w.pts[0][0] - w.pts[1][0]) > .1 && Math.abs(w.pts[0][1] - w.pts[1][1]) > .1).length;
     for (const [a, b, d] of need.apart || []) { const g = Math.min(...shapes(a, L.place[a]).flatMap(o => shapes(b, L.place[b]).map(q => apart(o, q)))); if (g < d) bad.push(['too near', a, b, '']); } // For example a light and a light sensor
     if (need.desk) { const l = need.rooms(D); l.forEach(([n, a], i) => l.slice(i + 1).forEach(([q, b]) => { if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push(['too close', n, q, '']); })); }
@@ -86,7 +87,8 @@ export function planner(need) {
         let i = 0; for (const r of N.hub) if (feeds[r]) { const p = s.pin[n + i] || N.pins[i], q = main && toPin('in ' + r, p, () => inRail(r, col(Z[p]) + c('in ' + r).d)); wires.push(main ? { ...q, slot: 'in ' + r, net: n, a: q.b, b: q.a } : { slot: 'in ' + r, net: n, a: p, b: inRail(r, c('in ' + r).x), k: mm }); i++; }
       } else { const z = comps.map(q => [q[0], q[1]]); // One wire from piece to piece, then one to the board
         for (let i = 1; i < z.length; i++) { const a = inStrip(z[i - 1][0], z[i - 1][1] + '>', PLAN_R.lead), b = inStrip(z[i][0], z[i][1] + '<', PLAN_R.lead); wires.push({ slot: z[i][1] + '<', net: n, a, b, k: Math.hypot(...hole(a).map((v, j) => v - hole(b)[j])) > 10.2 * PITCH ? 'mm' : 'link' }); }
-        if (N.pins) for (const p of N.on || []) wires.push({ slot: p, net: n, a: p, ...main ? { b: inStrip(Z[s.pin[n]], p, PLAN_R.sleeve), pin: s.pin[n] } : { b: s.pin[n] }, k: need.both(p) });
+        if (z.length && !(main && N.pins)) for (const p of N.on || []) wires.push({ slot: p, net: n, a: p, b: inStrip(z[0][0], p, PLAN_R.sleeve), k: need.wire(p) }); // A thing beside the breadboard goes to the parts of its connection. A socket of the main board holds one wire only
+        else if (N.pins) for (const p of N.on || []) wires.push({ slot: p, net: n, a: p, ...main ? { b: inStrip(Z[s.pin[n]], p, PLAN_R.sleeve), pin: s.pin[n] } : { b: s.pin[n] }, k: need.both(p) });
         if (N.pins && z.length) wires.push({ slot: n, net: n, ...toPin(n, s.pin[n], r => inStrip(z[s.end % z.length][0], n, r)) }); } }
     return { place: s.place, desk: s.desk, wires, pin: s.pin };
   }

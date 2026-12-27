@@ -16,20 +16,23 @@ function resistorFit(ohm, watt) { // Any resistor with wire legs
   return { job: 'Resistor', me: `the ${val(ohm, 'Ω')} resistor`, legs: [['1', 0, 0], ['2', 'n', 0]], row: ['1', '2'], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5], ways: [{ from: '1', to: '2', ohm, watt }], put: `Bend its legs down. Put one into {1} and the other into {2}, either way around. Its stripes are ${c(five)}. With four stripes: ${c(four)}.`, more: GO_RES(ohm) };
 }
 export const hasBands = ohm => ohm >= 1 && ohm <= 1e7;
-// ---- A loose board lies next to the breadboard. Each contact has a name and a place. The letter in front of the name says which board it is: U is the main board, and L is a screen.
+// ---- A loose board lies next to the breadboard. Each contact has a name and a place. The letter in front of the name says which board it is: U is the main board, and L, M and N are the others.
 // Four wires leave a screen to the left, side by side. The upper ones make the wider loop, so they lie inside each other. Seen from above. y0: the first pin.
 const loop = y0 => (a, b) => { const s = a[0] - 7.1, R = 14 - (a[1] - y0), bend = q => [s - 4 + R * Math.cos(q * Math.PI), y0 + 14 - R * Math.sin(q * Math.PI)]; return b[0] > s ? [[s + .5, a[1]], bend(.5), bend(.75), bend(1), bend(1.25), [b[0], b[1] - 4], b] : [[s + .5, a[1]], [s - 4, a[1]], [b[0] + 8, a[1] + 6 + (R - 6.4) * .8], [b[0], b[1] - 6], b]; };
 // ---- Power. A connection with the name 5V or 3V3 is a supply, and its name says how many volts it has.
 export const voltsOf = n => { const m = /^(\d+)V(\d*)$/.exec(n); return m ? +`${m[1]}.${m[2] || 0}` : 0; }, kindOf = n => n == 'GND' ? 'gnd' : voltsOf(n) ? 'pow' : '', voltSay = n => `${voltsOf(n)} V`;
+// A part on its own wires, such as a motor with a plug or a sensor that goes into water. It lies behind the breadboard. castOf() in project.js puts two of them next to each other
+const BESIDE = { at: [4, 0], room: [4, 4, 4, 10], slide: [-30, 40, -40, 0] }, beside = o => ({ ...BESIDE, at: [4, -24 - o.size[1]], ...o });
 const loose = ({ pins, ...o }, mark) => ({ same: [], start: [], ...o, mark, pin: pins });
 // What the record says, as the engine uses it. ohm: any resistor. like: the fit of another part in the workshop, and the other fields replace its fields.
-export function fitOf({ like, ohm, board, screen, solder: _solder, ...own }, id = '') {
+export function fitOf({ like, ohm, board, screen, beside: by, solder: _solder, ...own }, id = '') {
   const f = { ...(hasBands(ohm) ? resistorFit(ohm, own.watt) : like && P[like]?.fit && !P[like].fit.like ? fitOf(P[like].fit, like) : {}), ...own };
   if (f.checks) f.checks = f.checks.map(([k, t, b, src]) => [k, t, b, typeof src == 'string' ? src : rowsOf(id, src)]);
   if (Array.isArray(f.legs)) f.turns ||= [0, 2];
   if (board && !f.legs) Object.assign(f, loose(board, 'U'));
   if (board && Array.isArray(f.legs)) { Object.assign(f, { same: [], start: [], ...board, mark: 'U', seat: 1, spans: undefined }); if (Array.isArray(f.body) && Array.isArray(f.usb)) f.turns = [usbLeft(f)]; }
   if (screen) Object.assign(f, loose(screen, 'L'), { wire: 'mf', legs: Object.keys(screen.pins).map(n => [n]), path: loop(screen.at[1] + Math.min(...Object.values(screen.pins).map(p => p[1]))) });
+  if (by) Object.assign(f, loose(beside(by), 'L'), { wire: by.wire || 'mf', legs: Object.keys(by.pins).map(n => [n]), auto: !by.at });
   return f;
 }
 // ---- The USB socket of a main board, and the plug of its cable. Sizes in mm. metal: width, height and length of the metal of the plug, from the table of the USB standards (en.wikipedia.org/wiki/USB_hardware).

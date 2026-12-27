@@ -3,7 +3,7 @@ import { P } from '../static/js/engine/core.js';
 import { FIT, PLUGS, fitOf, kindOf, voltsOf, seatsOf } from '../static/js/engine/fit.js';
 import { LEG, NET, asker, isL, isN, isO, isT } from './asker.js';
 
-const FIELDS = ['amps', 'like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'both', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'solder'];
+const FIELDS = ['amps', 'like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'both', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'beside', 'solder'];
 const PIN = /^[\w.~+-]{1,10}$/, nums = (l, n, a = -300, b = 300) => Array.isArray(l) && l.length == n && l.every(v => isN(v, a, b)), one = v => [undefined, 1, true].includes(v);
 const LOOSE = ['at', 'size', 'pins', 'high', 'room', 'slide'];
 
@@ -38,9 +38,10 @@ export function wrongFit(id, own) {
   if (own.like !== undefined && !ask(own.like != id && P[own.like]?.fit && !P[own.like].fit.like, 'like must be the id of another part whose fit is complete. It copies that fit, and the other fields here replace its fields')) return ask.bad;
   ask(own.watt === undefined || own.ohm, 'watt goes with ohm');
   if (own.ohm !== undefined) { ask(isN(own.ohm, 1, 1e7), 'ohm must be a number from 1 to 10000000'); ask(own.watt === undefined || isN(own.watt, .01, 50), 'watt must be how many W the resistor can take, such as 0.25, from the page of its maker or shop'); ask(Object.keys(own).every(k => ['ohm', 'watt', 'checks', 'help'].includes(k)), 'with ohm, use only watt, checks and help. Pinbin knows the rest of a resistor'); }
-  ask(!(own.board && own.screen), 'a part can be a main board or a screen, not both');
+  ask([own.board, own.screen, own.beside].filter(Boolean).length < 2, 'a part can be a main board, a screen or a part beside the breadboard. Use only one of board, screen and beside');
+  if (own.beside !== undefined) besideOk(ask, own.beside, own);
   if (ask.bad.length) return ask.bad;
-  const f = fitOf(own, id), loose = own.board || own.screen, plain = !own.ohm && (!loose || own.board && own.legs !== undefined) && (own.legs !== undefined || own.like !== undefined || !own.solder), names = Array.isArray(f.legs) ? f.legs.map(l => l?.[0]) : own.board ? Object.keys(own.board.pins || {}) : [], q = kit(ask, id, names);
+  const f = fitOf(own, id), loose = own.board || own.screen || own.beside, plain = !own.ohm && (!loose || own.board && own.legs !== undefined) && (own.legs !== undefined || own.like !== undefined || !own.solder), names = Array.isArray(f.legs) ? f.legs.map(l => l?.[0]) : own.board ? Object.keys(own.board.pins || {}) : [], q = kit(ask, id, names);
   const stands = own.board && own.legs !== undefined; // A main board with pins that go into a breadboard
   if (own.board && !stands && !mainBoard(ask, own.board, q, Object.keys(own.board.pins || {}))) return ask.bad;
   if (own.screen && !screen(ask, own.screen)) return ask.bad;
@@ -93,6 +94,12 @@ function mainBoard(ask, b, q, pins, own) { // own: the fit of a board that stand
   ask(nums(b.usb, 3), at + (own ? 'usb must be the middle of its USB socket in mm from the first leg: [x, y, height above the board]' : 'usb must be the place of its USB socket in mm: [x, y, height above the board]')); ask(b.socket === undefined && !own || Object.hasOwn(PLUGS, b.socket), at + `socket must be the kind of its USB socket: ${Object.keys(PLUGS).join(', ')}. Look at a photo of the board or at the page of the maker`); ask(b.cable === undefined ? !b.socket || b.socket == 'B' : isT(b.cable, 20), at + 'cable must be the id of the part record of its USB cable. Only a board with the square socket B can leave it out'); ask(b.light === undefined || isT(b.light, 20), at + 'light must be the name of the light that is on when it has power, such as ON. Leave it out if the board has none'); ask(isT(b.again, 200), at + 'again must say how the person starts the program again'); ask(b.off === undefined || isT(b.off, 200), at + 'off must be one more thing to do when everything is unplugged');
   ask(isL(b.start, 6) && b.start.every(s => isO(s) && Object.keys(s).every(k => ['t', 'b', 'url', 'copy'].includes(k)) && isT(s.t, 40) && isT(s.b) && one(s.copy) && (s.url === undefined || isL(s.url, 2, 2) && /^https:\/\/\S+$/.test(s.url[0]) && isT(s.url[1], 30))), at + 'start must be the steps that send the program: [{ "t": title, "b": text, "url": [address, words on the button], "copy": true for the button that copies the program }]');
   return !ask.bad.length;
+}
+function besideOk(ask, s, own) { // A part on its own wires. Without at, room and slide, Pinbin finds the place
+  const at = 'beside: '; if (!looseBoard(ask, isO(s) ? { at: [0, 0], room: [0, 0, 0, 0], slide: [0, 0, 0, 0], ...s } : s, 'beside', ['wire'])) return;
+  ask(Object.keys(s.pins).every(n => LEG.test(n)), at + 'the name of a pin has letters, numbers or _, at most 10');
+  ask([undefined, 'mf', 'mm'].includes(s.wire), at + 'wire must be "mf" if the part has pins, or "mm" if it has a plug with holes');
+  ask(own.legs === undefined && own.body === undefined && own.like === undefined, 'with beside, leave out legs, body and like. The part does not stand in the breadboard');
 }
 function screen(ask, s) {
   if (!looseBoard(ask, s, 'screen', ['sight', 'shows'])) return false;

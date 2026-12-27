@@ -18,6 +18,11 @@ const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GRAY], low0 = t 
 export function castOf(data) {
   const l = Object.entries(data.with).map(([id, o]) => ({ stage: 0, ...o, id, f: FIT[o.part] || {} })), same = o => l.filter(q => q.part == o.part), no = o => same(o).length > 1 ? ' ' + (same(o).indexOf(o) + 1) : '';
   for (const o of l) { const p = P[o.part]; if (!p) throw Error('No record of ' + o.part); if (!o.f.legs) throw Error(`The record of ${o.part} does not say where its legs are`); o.p = p; o.job ||= (o.f.job || p.name) + no(o); o.name ||= p.name.split(',')[0] + no(o); if (!o.me) { const m = o.f.me || 'the ' + low0(p.name.split(',')[0]); o.me = no(o) ? m.replace(/^the /, '') + no(o) : m; } }
+  for (const o of l) if (!data.with[o.id].me && l.some(q => q.me == o.me && q.part != o.part)) o.mine = `the ${/^[A-Z][a-z]/.test(o.name) ? low0(o.name) : o.name}`; // Two parts of one kind, such as a red and a green LED: the name says which one
+  for (const o of l) if (o.mine && l.every(q => q == o || (q.mine || q.me) != o.mine)) o.me = o.mine;
+  let x = 0; l.filter(o => o.f.mark && o.f.mark != 'U').forEach((o, i) => { // Each thing beside the breadboard has its own letter, and those without a place of their own stand in one line
+    o.f = { ...o.f, mark: 'LMN'[i] || '?', ...o.f.auto && { at: [Math.max(x, o.f.at[0]), o.f.at[1]] } }; x = o.f.at[0] + o.f.size[0] + o.f.room[2] + 6;
+  });
   return Object.fromEntries(l.map(o => [o.id, o]));
 }
 // What a pin must be able to do follows from the program.
@@ -59,7 +64,7 @@ export function needOf(data, program, start = {}, seat) {
   for (const n of names) {
     const on = loose.flatMap(o => Object.entries(o.legs).filter(l => l[1] == n).map(l => o.f.mark + '.' + l[0])), used = Object.values(all).filter(o => !o.f.mark && Object.values(o.legs).includes(n)), st = Math.min(...used.map(o => o.stage)); if (kindOf(n) && !on.length && !used.length) continue; // Nothing here needs it
     const job = jobs.find(j => j[0] == n)?.[1], N = nets[n] = {};
-    if (kindOf(n)) Object.assign(N, { kind: kindOf(n), hub: n == 'GND' ? ['tn', 'bn'] : pows.length < 2 ? ['tp', 'bp'] : [['tp', 'bp'][pows.indexOf(n)]], pins: B.hubs[n].map(p => m + '.' + p), on }); else if (bus[n]) Object.assign(N, { pins: bus[n].map(p => m + '.' + p), on }); else if (job) N.pins = B.can[job].filter(p => !held.has(p) && (job != 'any' || !quick || !B.can.notice.includes(p) || B.can.notice.length > 6)).map(p => m + '.' + p);
+    if (kindOf(n)) Object.assign(N, { kind: kindOf(n), hub: n == 'GND' ? ['tn', 'bn'] : pows.length < 2 ? ['tp', 'bp'] : [['tp', 'bp'][pows.indexOf(n)]], pins: B.hubs[n].map(p => m + '.' + p), on }); else if (bus[n]) Object.assign(N, { pins: bus[n].map(p => m + '.' + p), on }); else if (on.length) N.on = on; if (!kindOf(n) && !bus[n] && job) N.pins = B.can[job].filter(p => !held.has(p) && (job != 'any' || !quick || !B.can.notice.includes(p) || B.can.notice.length > 6)).map(p => m + '.' + p);
     if (!kindOf(n) && !on.length && st > 0 && isFinite(st)) N.stage = st;
   }
   const spot = (o, d) => { const [x, y] = at(o), [i, j] = d[o.f.mark] || [0, 0]; return [x + i, y + j]; }, eye = loose.find(o => o.f.sight);
@@ -67,6 +72,7 @@ export function needOf(data, program, start = {}, seat) {
     point: k => k[1] != '.' ? hole(k) : byMark[k[0]].f.pin[k.slice(2)].map((v, i) => v + at(byMark[k[0]])[i]), wire: k => (k[0] == m ? B : byMark[k[0]].f).wire || 'mm', both: k => byMark[k[0]].f.wire || 'mm', desk: Object.fromEntries(boards.map(o => [o.f.mark, o.f.slide])),
     ...(eye ? { sight: d => { const [x, y] = spot(eye, d), [a, b, w, h] = eye.f.sight; return { x: x + a, y: y + b, w, h }; } } : {}), // The strip in front of a screen. A high wire there hides the text.
     rooms: d => [...boards.map(o => { const [x, y] = spot(o, d), [l, t, r, b] = o.f.room; return [o.id, [x - l, y - t, x + o.f.size[0] + r, y + o.f.size[1] + b]]; }), ['bread', [grid.left, 0, grid.left + grid.W, grid.D]]], grid,
+    things: loose.some(o => !o.f.path) ? d => loose.filter(o => !o.f.path).map(o => { const [x, y] = spot(o, d), [w, h] = o.f.size, cut = [0, 0, 0, 0]; for (const [p, q] of Object.values(o.f.pin)) { const m = [p, q, w - p, h - q]; cut[m.indexOf(Math.min(...m))] = 4; } const [l, t, r, b] = cut; return { id: o.id, x: x + (w + l - r) / 2, y: y + (h + t - b) / 2, w: Math.max(0, w - l - r) / 2, h: Math.max(0, h - t - b) / 2 }; }) : null, // What lies beside the breadboard, without the edge where its own wires start. A wire over it hides it, and can stop a motor
     path: (w, a, b) => byMark[w.a[0]]?.f.path && w.a[1] == '.' ? byMark[w.a[0]].f.path(a, b) : null, nets, apart: data.apart || [], start,
     ...B.seat ? { main: data.board, rows: seatRows(B).filter(y => seat === undefined || y == seat) } : {}, pows, powers: powersOf(B),
     parts: Object.fromEntries([...B.seat ? [{ id: data.board, f: B, p: P[data.board], stage: 0, legs: {} }] : [], ...Object.values(all).filter(o => !o.f.mark)].map(o => [o.id, { ...o.f, high: highOf(o), stage: o.stage, net: o.legs }])),
@@ -109,7 +115,7 @@ export function make(data, plan, code = '') {
   const legBy = (k, slot) => { const l = Object.entries(LEG).filter(([, h]) => stripOf(h) == stripOf(k)).map(([id, h]) => [...id.split('.'), h]), [id, n, h] = l.find(x => slot.startsWith(x[0] + '.')) || l[0] || []; return id ? [id == B.id ? B : all[id], n, h] : []; }; // The leg that this hole reaches: [its part, its name, its hole]
   const pinBy = (k, slot) => { const [o, n] = k[1] == '.' ? [] : legBy(k, slot); return !o || !printed(o) ? '' : o == B ? show('U.' + n) : n; }; // The same, but only a name that stands on the part
   const say = (k, slot = '') => {
-    if (k[1] == '.') { const o = boards[k[0]], n = k.slice(2), t = o.f.near?.[n]; return `${show(k)} on ${o.me}${t ? ', ' + t : ''}`; }
+    if (k[1] == '.') { const o = boards[k[0]], n = k.slice(2), t = o.f.near?.[n]; return `${o.f.say?.[n] ? `the ${o.f.say[n]} of` : `${show(k)} on`} ${o.me}${t ? ', ' + t : ''}`; }
     if (/^[tb][np]/.test(k)) return `the ${k[1] == 'n' ? '−' : '+'} line at the ${k[0] == 't' ? 'back' : 'front'}${two && k[1] == 'p' ? ` (${voltSay(need.pows[+(k[0] == 'b')])})` : ''}`;
     const [o, n, h] = legBy(k, slot); if (!o) return 'hole ' + k; const w = legWord(o, n); return `hole ${k}, ${ROWY[k[0]] < ROWY[h[0]] ? 'behind' : 'in front of'} ${w ? `the ${w} of ` : ''}${o.me}`;
   };
@@ -121,7 +127,7 @@ export function make(data, plan, code = '') {
   const base = plan.wires.map(w => {
     const job = kindOf(w.net) || 'sig', st = w.st ?? need.nets[w.net].stage ?? 0, off = w.slot[1] == '.' ? boards[w.slot[0]] : null, [i, n] = w.slot.split('.'), rail = w.slot.startsWith('in ') ? w.slot.slice(3) : ''; let t, why;
     if (rail) { t = `${B.job} ${job == 'gnd' ? 'ground' : 'power'}${two && job == 'pow' ? `, ${voltSay(w.net)}` : ''}` + (plan.wires.filter(v => v.net == w.net && v.slot.startsWith('in ')).length > 1 ? rail[0] == 't' ? ', back' : ', front' : ''); why = B.f.why?.[w.net] || (job == 'gnd' ? 'It turns the whole − line into [[ground]].' : `It brings ${voltSay(w.net)} to this + line.`); }
-    else if (off) { t = job == 'sig' ? `${off.job}, ${n}` : `${off.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = off.f.why?.[n] || ''; }
+    else if (off) { t = job == 'sig' ? `${off.job}, ${off.f.say?.[n] || n}` : `${off.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = off.f.why?.[n] || ''; }
     else if (job != 'sig') { const o = all[i]; t = `${o.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = o.why?.[n] || own(i, n) || (job == 'gnd' ? `It is the way back for the electricity that goes through ${o.me}.` : `${cap0(o.me)} gets its power from here.`); }
     else if (/<$/.test(w.slot)) { const e = [w.a, w.b].map(k => all[Object.entries(LEG).find(l => stripOf(l[1]) == stripOf(k))[0].split('.')[0]].job); t = `${e[0]} to ${low0(e[1])}`; why = 'It connects two parts that do not sit next to each other.'; }
     else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = new RegExp(`\\bpinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`); why = named(w.net, 'why') || own(...leg) || (out ? `${cap0(B.me)} turns ${o.me} on through this wire.` : `${cap0(B.me)} notices ${o.me} through this wire.`); }
@@ -178,7 +184,7 @@ export function make(data, plan, code = '') {
         act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers. If the + and − lines on your board are in another order, follow the signs on your board, not the picture.', ['bread']),
         meterStep(), ...[lineTest()].flat(),
       ]],
-      ['Push in the parts', [...B.seat ? [seatStep()] : [], ...parts.filter(o => !o.stage).flatMap(putStep)]],
+      ['Push in the parts', [...B.seat ? [seatStep()] : [], ...parts.filter(o => !o.stage).flatMap(putStep), ...loose.filter(o => o.f.put).map(o => place(o.name, fill(o.f.put, o), o.id, [], o.f.more))]],
       ...group('Ground wires', of(0, 'gnd')), ...group('Signal wires', of(0, 'sig')), ...group('Power wires', of(0, 'pow')),
       ['Check before you add power', [act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', W.filter(w => !w.st).map(w => w.id)), beep(two ? 'Beep test' : 'Beep test from + to −')].flat()],
       [S0.name || 'First try', [plug, ...B.f.start.map(({ t, b, ...o }) => act(t, b, ['usb', B.id], o)), ...helloStep(0), ...extra(S0.try)]],
@@ -438,7 +444,7 @@ export function electric(pr) {
       if (o.f.needs && o.f.needs != V) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs} V.`, [o.id]);
       const gets = powLegsOf(o).map(l => o.legs[l]).filter(Boolean).map(n => { const v = railAt(n, baseFixed); return v > .01 ? v : outs.includes(n) ? V : 0; }).filter(v => v > 0);
       if (o.f.volts) for (const v of new Set(gets)) if (v < o.f.volts[0] || v > o.f.volts[1]) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${v} V`, `It gets ${v} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
-      if (fullRun && !o.f.mark && !o.f.ways?.length) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
+      if (fullRun && !o.f.ways?.length) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
     }
     for (const n of nets) if (!kindOf(n) && !pins.includes(n) && !isBus(n) && parts.filter(o => Object.values(o.legs).includes(n)).length < 2) { const o = parts.find(o => Object.values(o.legs).includes(n)); stop(`${cap0(o.me)} has a wire that goes nowhere`, `Nothing else uses the connection ${n}, and the program does not name it.`, [o.id]); }
     // Two things that push against each other: gives leg on GND/power/output pin, or two gives legs together

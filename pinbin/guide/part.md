@@ -60,7 +60,7 @@ A project can use a part only if its record says where its legs are and how larg
 | `checks` | `[["check", "Title", "Text"]]`. Use `check` for something to look at, and `none` for something that you confirmed. A fourth value is the row in `src` that proves it: `0` is the first row. |
 | `help` | `[["What the person sees", "What to do"]]`. The first thing to do is always: unplug the USB cable. A third value `"usb"` shows the USB cable in the picture too. |
 
-A module with a row of pins stands in the breadboard with that row. All its legs must fit into holes that are 2.54 mm apart. A module with sockets, loose wires or thick pins cannot be used yet, except as a main board or a screen.
+A module with a row of pins stands in the breadboard with that row. All its legs must fit into holes that are 2.54 mm apart. A part that hangs on its own wires, such as a servo motor or a sensor that goes into water, lies beside the breadboard. Read “A part on its own wires”. A module with sockets or thick pins cannot be used yet, except as a main board or a screen.
 
 ### A main board
 It runs the program and gives the power. It has `job`, `me`, `why` and `help` as above, and `board`. Its pins can give 5 V or fewer volts, such as 3.3 V. There are two kinds:
@@ -114,6 +114,15 @@ If two pins have the same name on the board, give the second one a number: `GND2
 
 ### A screen with four wires
 A text screen that lies behind the breadboard and has pins for sockets. It has `needs`, `why`, `checks` and `help` as above, and `screen` with `at`, `size`, `pins`, `high`, `room` and `slide` as for a main board. `sight` is the strip in front of it that stays free: `[x, y, width, depth]`. `shows` is where its letters are, so that a picture can show them: `{"at": [x, y, height], "size": [width, depth], "cols": 16, "rows": 2, "first": [x, y], "step": [x, y], "glow": ["#2f55e0"]}`.
+
+### A part on its own wires
+A motor with a plug, or a sensor that must lie somewhere else. It has `job`, `me`, `why`, `say`, `volts`, `ways`, `gives`, `checks` and `help` as above, but no `legs` and no `body`. Pinbin puts it behind the breadboard and plans a jumper wire for each pin:
+```
+{"job": "Water", "me": "the water sensor", "volts": [3, 5], "gives": ["OUT"], "ways": [{"from": "VCC", "to": "GND", "one": 1, "ma": 5}],
+ "put": "It lies behind the breadboard while you build.",
+ "beside": {"size": [20, 60], "pins": {"GND": [8, 60], "VCC": [10.5, 60], "OUT": [13, 60]}, "high": [1.6, 0], "wire": "mf"}}
+```
+`size` is its width and depth in mm. `pins` is the place of each pin in mm from its corner at the back left, the same place as in its 3D model. A name has only letters, numbers and _, so name a pin with the sign + `plus`, and write `"say": {"plus": "+ pin"}`. `high` is the top of the part above the table, and the end of a wire above that. `wire` is `mf` if the part has pins, or `mm` if it has a plug with holes. Leave out `at`, `room` and `slide`, and Pinbin finds the place. Up to three such things fit, and they must be there from the first stage. Put into `ways` how many mA the part needs, for a motor when something blocks it. If no maker says it, leave `ways` empty, and Pinbin asks about it.
 
 ### On a board for solder
 The field `solder` in `fit` says how the part sits on a board that the person solders. Pinbin can show such a project, but it cannot plan a new one yet, so a new part does not need it. Do not remove it from a part that has it.

@@ -10,7 +10,7 @@ export const parts = [
       can: { any: ['2', '3', '4', '5', 'A0'], dim: ['3', '5'], measure: ['A0'], notice: ['2'] }, start: [{ t: 'Send the program', b: 'Press the arrow in the app.', copy: true }] },
   }, { src: sheet('main-pins', 'main-power') }),
   part('pane', 'Pane, small', {
-    me: 'the pane', job: 'Pane', needs: 5, why: { GND: 'The way back of the pane.', VCC: 'Power of the pane.' }, checks: [['check', 'Read the names on the pane', 'The order can differ.']], help: [['The pane is dark', 'Check {at VCC} and {at SDA}.'], ['The pane is pale', 'Turn its screw.', 'only']],
+    me: 'the pane', job: 'Pane', needs: 5, ways: [{ from: 'VCC', to: 'GND', ma: 10, one: 1, coil: 0 }], why: { GND: 'The way back of the pane.', VCC: 'Power of the pane.' }, checks: [['check', 'Read the names on the pane', 'The order can differ.']], help: [['The pane is dark', 'Check {at VCC} and {at SDA}.'], ['The pane is pale', 'Turn its screw.', 'only']],
     screen: { at: [2, -54], size: [80, 36], high: [11, -7], room: [26, 0, 0, 0], sight: [40, 43, 34, 9], slide: [-20, 20, -25, 0], pins: { GND: [-1.4, 6], VCC: [-1.4, 9], SDA: [-1.4, 12] }, shows: { at: [6, 10, 5], cols: 16, rows: 2, first: [4.9, 1.35], step: [3.55, 5.95], size: [66, 14], glow: ['#3f6bff', '#1f46e6', '#1a3bd0'] } },
   }),
   part('lamp', 'Lamp, red', { me: 'the lamp', job: 'Lamp', legs: pair('plus', 'minus'), body: round, hello: true, say: { plus: 'long leg', minus: 'short leg' }, put: 'The long leg goes into {plus}. The short leg goes into {minus}.', ways: [{ from: 'plus', to: 'minus', v: 2, max: 20, one: 1 }], help: [['{Me} never comes on', 'Turn it around.']] }, { src: sheet('lamp') }),

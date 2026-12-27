@@ -25,7 +25,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 | `with.….job`, `me`, `why` | Only if two things would get the same name, or if a leg has a special reason here. |
 | `nets` | A name or a reason for a connection: `{"LIGHT": {"name": "Light", "why": "The main board turns the light on through this wire."}}` |
 | `stages` | At least one: `[{"name": "First try", "wait"?: "…", "try": [steps]}]`. A later stage also needs `last`: what to do after the USB cable is in again. |
-| `try` | What the person does after the program runs: `{"t": "Cover the sensor", "b": "…", "on": ["ldr"], "res": [["Stays off", "", "What to do"], ["Goes on", "ok", "It works."]]}`. In `res`, the second word is `ok`, `stop` or empty. |
+| `try` | What the person does after the program runs: `{"t": "Cover the sensor", "b": "…", "on": ["ldr"], "res": [["Stays off", "", "What to do"], ["Goes on", "ok", "It works."]]}`. In `res`, the second word is `ok`, `stop` or empty. The first text has at most 30 characters, and the last one 90. |
 | `apart` | Things that must keep a distance, in millimeters: `[["led", "ldr", 25]]` |
 | `screen` | The two lines on the text screen, for the picture. The screen has only English letters, numbers, the usual signs and a few others, such as `°`. In the program, write those by their number in the letter table of the screen: `"22 \xDF" "C"` shows 22 °C on a screen with the usual table (A00). Say in the plan that the sign can look different on another screen. |
 | `help` | `[["What the person sees", "What to do", ["led"]]]` |
