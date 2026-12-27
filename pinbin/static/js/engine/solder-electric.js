@@ -2,42 +2,13 @@
 // The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
 import { and, cap0 } from './core.js';
 import { ASK, dark, guarded, howHot, noDiode, openDiode, swapped, tooHot, whichCoil } from './limits.js';
+import { ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
 const ON = .97; // A pin that gets almost all of the voltage that it gives itself is on. Less than that comes from resistors that share the voltage
 const V = v => `${+v.toFixed(1)} V`, uniq = l => [...new Set(l)], NO = ' Do not solder. Your agent must correct the plan first.';
 
-// ---- What is connected, and what the person can move. Each part has ways: a resistor (ohm), a contact that closes (press, or at: a position of a switch), or a capacitor (cap), which lets nothing through.
 export const waysOf = o => o.f.ways || [];
-function choices(ways) { // The things that can be closed at the same time. First nothing, so the first mistake that is found has the fewest causes
-  const parts = uniq(ways.filter(w => w.at).map(w => w.o)), press = ways.filter(w => w.press); let l = [[]];
-  for (const o of parts) l = l.flatMap(c => [c, ...uniq(ways.filter(w => w.o == o && w.at).map(w => w.at)).map(at => [...c, ...ways.filter(w => w.o == o && w.at == at)])]);
-  return l.flatMap(c => [c, ...press.map(w => [...c, w]), ...press.length > 1 ? [[...c, ...press]] : []]).sort((a, b) => a.length - b.length);
-}
-// The voltage of every connection when these contacts are closed. A connection without a voltage has nothing that holds it. fixed: the voltages that something gives.
-function solve(closed, joined, fixed, ohms) {
-  const up = {}, root = n => up[n] === undefined ? n : root(up[n]), join = (a, b) => { a = root(a); b = root(b); if (a != b) up[a] = b; };
-  for (const [a, b] of [...joined, ...closed.map(w => [w.a, w.b])]) join(a, b);
-  const at = {}, clash = []; for (const s of fixed(root)) { const r = root(s.net), was = at[r]; if (was && was.kind != s.kind) clash.push([was, s]); at[r] ||= s; }
-  const l = ohms.map(w => ({ ...w, x: root(w.a), y: root(w.b) })).filter(w => w.x != w.y), v = Object.fromEntries(Object.entries(at).map(([r, s]) => [r, s.v])), free = [], reach = Object.keys(at);
-  for (const r of reach) for (const w of l) for (const [p, q] of [[w.x, w.y], [w.y, w.x]]) if (p == r && !reach.includes(q)) { reach.push(q); free.push(q); }
-  const m = free.map((n, i) => { const row = Array(free.length + 1).fill(0); for (const w of l) for (const [p, q] of [[w.x, w.y], [w.y, w.x]]) if (p == n) { row[i] += 1 / w.ohm; if (w.drop) row[free.length] += (p == w.x ? 1 : -1) * w.drop / w.ohm; if (at[q]) row[free.length] += at[q].v / w.ohm; else row[free.indexOf(q)] -= 1 / w.ohm; } return row; }); // What comes in goes out again
-  for (let i = 0; i < free.length; i++) for (let j = 0; j < free.length; j++) if (j != i) { const f = m[j][i] / m[i][i]; for (let k = i; k <= free.length; k++) m[j][k] -= f * m[i][k]; }
-  free.forEach((n, i) => { v[n] = m[i][free.length] / m[i][i]; });
-  return { closed, clash, root, of: n => v[root(n)], held: n => at[root(n)], out: n => l.reduce((s, w) => s + (w.x == root(n) ? v[w.x] - v[w.y] - (w.drop || 0) : w.y == root(n) ? v[w.y] - v[w.x] + (w.drop || 0) : 0) / w.ohm, 0) || 0 };
-}
-
-// The same with lights, diodes and loads. A light that is off lets almost nothing through. A light that is on takes its volts away and holds nothing back, so only a resistor limits the current.
-// A load, such as a motor, takes its mA at the volts that it gets.
-const SHUT = 1e8, CLEAR = .01, ENDLESS = 5000; // Ω, Ω and mA. More than ENDLESS means that no resistor is on the way
-function lit(closed, joined, fixed, ohms, soft) {
-  const on = new Set(), load = new Map(), at = () => solve(closed, joined, fixed, [...ohms, ...soft.map(w => ({ ...w, ohm: load.get(w) ?? (on.has(w) ? CLEAR : SHUT), drop: on.has(w) ? w.v : 0 }))]); let s = at();
-  const across = w => (s.of(w.a) ?? 0) - (s.of(w.b) ?? 0);
-  // One light after the other goes on or off, always the first one that is wrong. This order finds the end in every network of resistors and lights. The number of rounds is only a guard
-  const settle = () => { for (let i = 0; i < 999; i++) { const next = soft.find(w => w.v && (on.has(w) ? across(w) < w.v - 1e-9 : across(w) > w.v + 1e-9)); if (!next) return; if (!on.delete(next)) on.add(next); s = at(); } };
-  settle(); for (const w of soft) if (!w.v) { const u = across(w); if (w.one ? u > .01 : Math.abs(u) > .01) load.set(w, Math.abs(u) / w.ma * 1000); } s = at(); settle();
-  return { ...s, through: w => on.has(w) ? (across(w) - w.v) / CLEAR * 1000 : load.has(w) ? Math.abs(across(w)) / load.get(w) * 1000 : 0, across };
-}
 
 export function solderElectric({ all, cast, netOf, legSay }) {
   const L = [], stop = (t, b, on) => L.push(['stop', t, b + NO, on]), check = (t, b, on, src) => L.push(['check', t, b, on, src]), net = (o, n) => netOf(`${o.id}.${n}`), legs = o => o.f.legs.map(l => l[0]).filter(n => net(o, n)), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
@@ -58,7 +29,8 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   const volts = cell ? Array.isArray(cell.f.power) ? cell.f.power : [] : [brain?.f.charge, brain?.f.charge]; // Of the battery: empty and full. Without a battery in the plan: what its input gives
   const given = v => root => { const g = root('GND'), l = [{ net: 'GND', v: 0, kind: 'minus', me: 'minus' }]; for (const n of gives) l.push({ net: net(brain, n), v: brain.f.supply[n].volts, kind: n, me: supply(n), on: brain.id });
     if (inPlus) l.push({ net: inPlus, v, kind: 'cell', me: `the battery input of ${brain.me}`, on: sock(brain).id }); if (plus && minus && root(minus) == g) l.push({ net: plus, v, kind: 'cell', me: cell.me, on: sock(cell).id }); return l; };
-  const ohms = ways.filter(w => w.ohm), soft = ways.filter(w => (w.v || w.ma) && !w.ohm && !(w.ma && w.o.f.gets)).flatMap(w => w.v && !w.one ? [w, { ...w, a: w.b, b: w.a }] : [w]), run = (v, extra = [], how = solve) => choices(ways.filter(w => w.press || w.at)).map(c => how(c, joined, root => [...given(v)(root), ...extra], ohms, soft)), full = run(volts[1]);
+  const ohms = ways.filter(w => w.ohm !== undefined), soft = ways.filter(w => (w.v || w.ma) && w.ohm === undefined && !(w.ma && w.o.f.gets)).flatMap(w => w.v && !w.one ? [w, { ...w, a: w.b, b: w.a }] : [w]), picked = choices(ways.filter(w => w.press || w.at)), run = (v, extra = [], how = solve) => picked.map(c => how(c, joined, root => [...given(v)(root), ...extra], ohms, soft)), full = run(volts[1]);
+  if (picked.partial) check('Pinbin did not check every button combination', 'This plan has many buttons or switches. Pinbin checked them alone, in pairs, and all together, not every combination.', uniq(ways.filter(w => w.press).map(w => w.o.id)));
 
   // ---- The battery, and shortcuts from plus to minus
   const ground = !!cell && full.some(s => s.root(minus) == s.root('GND'));
@@ -107,10 +79,10 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   // ---- What each part gets
   const low = run(volts[0]), most = (l, f) => l.reduce((m, s) => { const v = f(s); return v === undefined ? m : Math.max(m ?? -Infinity, v); }, undefined), good = [], fed = [], src = o => o.f.src;
   for (const o of parts) for (const [n, lo, hi] of o.f.gets || []) {
-    const [p, g] = [net(o, n), net(o, 'GND')], across = s => s.of(p) === undefined || s.of(g) === undefined ? undefined : s.of(p) - s.of(g), top = most(full, across), empty = most(low, across), best = full.find(s => across(s) == top);
-    if (full.every(s => s.root(g) != s.root('GND')) && !(top < 0)) stop(`${cap0(o.me)} has no ground`, `${cap0(legSay(`${o.id}.GND`, 0))} does not go to ground, so the electricity has no way back.`, [o.id]);
+    const [p, g] = [net(o, n), net(o, 'GND')], across = s => s.of(p) === undefined || s.of(g) === undefined ? undefined : s.of(p) - s.of(g), top = most(full, across), least = full.reduce((m, s) => { const v = across(s); return v === undefined ? m : Math.min(m ?? Infinity, v); }, undefined), empty = most(low, across), best = full.find(s => across(s) == top);
+    if (full.every(s => s.root(g) != s.root('GND')) && !(least < -.01)) stop(`${cap0(o.me)} has no ground`, `${cap0(legSay(`${o.id}.GND`, 0))} does not go to ground, so the electricity has no way back.`, [o.id]);
+    else if (least < -.01) stop(`${cap0(o.me)} is the wrong way around`, `Plus and minus are swapped at ${o.me}. This can break it.`, [o.id]);
     else if (top === undefined || !top) stop(`${cap0(o.me)} gets no power`, `Nothing brings power to ${legSay(`${o.id}.${n}`, 0)}.`, [o.id]);
-    else if (top < 0) stop(`${cap0(o.me)} is the wrong way around`, `Plus and minus are swapped at ${o.me}. This can break it.`, [o.id]);
     else if (top > hi) stop(`${cap0(o.me)} gets too much`, `It can get ${V(top)}, and it can take ${V(hi)}. More can break it.`, [o.id]);
     else if (!best.held(p)) stop(`${cap0(o.me)} gets its power through a resistor`, 'The resistor holds too much back, so the part does not work well.', [o.id]);
     else if (empty < lo) stop(`${cap0(o.me)} gets too little`, `It can get only ${V(empty)}, and it needs ${V(lo)}.`, [o.id]);
@@ -125,7 +97,7 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   }
 
   // ---- The pins of the main board
-  const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => n != 'GND' && !brain.f.supply[n]) : [], sure = pin && ['ma', 'reads', 'volts', 'most', 'low', 'high'].every(k => pin[k]) && pin.measure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => s.through(w) > ENDLESS); for (const n of pins) (by[net(brain, n)] ||= []).push(n);
+  const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => n != 'GND' && !brain.f.supply[n]) : [], sure = pin && ['ma', 'reads', 'volts', 'most', 'low', 'high'].every(k => pin[k]) && pin.measure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS); for (const n of pins) (by[net(brain, n)] ||= []).push(n);
   for (const [n, l] of Object.entries(by)) {
     const on = l.map(q => `${brain.id}.${q}`), top = most(full, s => s.of(n)), near = uniq(ohms.filter(w => w.a == n || w.b == n).map(w => w.o.id)), still = full[0];
     if (l.length > 1) check(`${and(l)} touch each other`, `These pins of ${brain.me} are on the same connection. If the program sends different signals on them, ${brain.me} can break.`, on);
@@ -150,7 +122,7 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   // ---- Lights, diodes and loads: with each pin on and off
   const every = [...seen, ...pairs];
   for (const w of soft) {
-    const top = Math.max(...every.map(s => s.through(w))), back = Math.max(...every.map(s => -s.across(w))), { me, id } = w.o, on = [id], bare = every.find(s => s.held(w.a) && s.held(w.b) && s.across(w) > .01) || every.find(s => s.through(w) > ENDLESS); // bare: nothing holds the electricity back
+    const top = Math.max(...every.map(s => s.through(w))), back = Math.max(...every.map(s => -s.across(w))), { me, id } = w.o, on = [id], bare = every.find(s => s.held(w.a) && s.held(w.b) && s.across(w) > .01) || (w.v ? every.find(s => s.through(w) > ENDLESS) : null); // bare: nothing holds the electricity back
     if (w.gate) { if (bare) stop(`${cap0(me)} has no resistor`, `Far too much can go from the pin into ${me}. Both can break.`, on); continue; }
     if (w.one && !w.diode && !top && !bare && back > .01) once('back' + id, () => stop(...(w.max ? dark : swapped)(me), on));
     else if (w.v && bare) stop(...(!w.diode ? [`${cap0(me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${me}.`] : -bare.out('GND') * 1000 > ENDLESS ? openDiode(me) : ['Two sources of power touch', `Electricity goes through ${me} from one to the other, and nothing holds it back. One of them can break the other.`]), on);
@@ -165,6 +137,7 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   // ---- Resistors get hot, also from a pin that gives power
   const cold = [];
   for (const w of ohms) {
+    if (!w.ohm) continue;
     const watt = most(seen, s => s.of(w.a) === undefined || s.of(w.b) === undefined ? undefined : (s.of(w.a) - s.of(w.b)) ** 2 / w.ohm);
     if (watt > w.watt) stop(...tooHot(w.o.me, watt, w.watt), [w.o.id]);
     else if (watt && !w.watt) cold.push([w.o, watt]);
@@ -173,7 +146,8 @@ export function solderElectric({ all, cast, netOf, legSay }) {
 
   // ---- All parts on one pin that gives power together
   const strong = []; for (const n of gives) {
-    const { spare, src: from } = brain.f.supply[n], eat = fed.filter(f => f[1].kind == n).map(f => f[0]), sum = eat.reduce((s, o) => s + o.f.ma, most(shine.filter(s => !soft.length || !wild(s)), s => s.out(net(brain, n)) * 1000) ?? 0), pinOf = `${powerName(brain.f, n)} pin`, on = [brain.id, ...eat.map(o => o.id)], need = `about ${Math.ceil(sum - 1e-9)} mA`;
+    const { spare, src: from } = brain.f.supply[n], eat = fed.filter(f => f[1].kind == n).map(f => f[0]), calm = shine.filter(s => !soft.length || !wild(s)), back = seen.some(s => (!soft.length || !wild(s)) && s.out(net(brain, n)) * 1000 < -.01), sum = eat.reduce((s, o) => s + o.f.ma, most(calm, s => Math.max(0, s.out(net(brain, n)) * 1000)) ?? 0), pinOf = `${powerName(brain.f, n)} pin`, on = [brain.id, ...eat.map(o => o.id)], need = `about ${Math.ceil(sum - 1e-9)} mA`;
+    if (back) stop(`Electricity goes backward into the ${pinOf}`, `Another source pushes electricity back into the ${pinOf} of ${brain.me}. This can break ${brain.me}.`, [brain.id]);
     if (sum > spare) stop(`The ${pinOf} must give too much`, `The parts need about ${Math.round(sum)} mA. ${cap0(brain.me)} has about ${spare} mA left for them.`, on);
     else if (sum > 1e-9 && !spare) check(`Pinbin does not know what the ${pinOf} can give`, `The parts need ${need} from it. The record of ${brain.me} does not say how much it has left. ${ask}`, on);
     else if (eat.length) { const like = eat.filter(o => o.f.like); strong.push([`The ${pinOf} is strong enough`, `${cap0(and(eat.map(o => o.me)))} ${eat.length > 1 ? 'need' : 'needs'} ${need}. ${cap0(brain.me)} has about ${spare} mA left for them.${like.length ? ` The number for ${and(like.map(o => o.me))} comes from a similar one. Nobody has measured yours.` : ''}`, on, uniq([from, ...like.map(o => o.f.like)]).filter(Boolean).join(' ')]); }

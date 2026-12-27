@@ -56,7 +56,8 @@ test('several things on one pin add up, also behind a button or inside one part'
 test('one resistor before or behind two lights holds both back', () => {
   for (const legs of [{ plus: 'x', minus: 'GND' }, { plus: '5V', minus: 'x' }]) assert.deepEqual(el({ r300: { 1: 'A', 2: 'x' }, lamp_1: legs, lamp_2: legs }, out('A')).map(c => c[0]), ['none', 'none']); // Together 10 mA, not 20
   stops(ohm(200, () => other('main', { pinMax: 14 }, () => el({ r300: { 1: 'A', 2: 'm' }, ...Object.fromEntries([1, 2].flatMap(i => [[`r1000_${i}`, { 1: 'm', 2: 'y' + i }], [`push_${i}`, { x: 'y' + i, y: 'GND' }]])) }, out('A'))))); // 4.2 mA each, and 200 Ω alone would let 25 mA through
-  assert.match(other('main', { pinMax: 12 }, () => el({ r300: { 1: 'A', 2: 'x' }, lamp: { plus: 'x', minus: 'GND' }, r1000: { 1: 'x', 2: 'GND' } }, out('A')))[0][2], /Together they need about 14 mA/); // 10 and 3.85. The resistor alone holds back only at 5 V / 300 Ω = 16.7
+  assert.deepEqual(other('main', { pinMax: 12 }, () => el({ r300: { 1: 'A', 2: 'x' }, lamp: { plus: 'x', minus: 'GND' }, r1000: { 1: 'x', 2: 'GND' } }, out('A'))).map(c => c[0]), ['none'], 'real current out of pin A is (5 − 2) / 300 = 10 mA <= 12 mA');
+  assert.match(ohm(200, () => other('main', { pinMax: 12 }, () => el({ r300: { 1: 'A', 2: 'x' }, lamp: { plus: 'x', minus: 'GND' }, r1000: { 1: 'x', 2: 'GND' } }, out('A'))))[0][2], /about 15 mA/); // (5 − 2) / 200 = 15 mA > 12 mA
 });
 test('ways that go around: back to the same pin, through plus, or twice through one switch', () => {
   stops(ohm(100, () => el({ r300_1: { 1: 'A', 2: 'x' }, r300_2: { 1: 'A', 2: 'x' }, r10000: { 1: 'x', 2: 'GND' } }, out('A')))); stops(el({ r1000: { 1: 'A', 2: '5V' }, horn: { plus: '5V', minus: 'GND' } }, out('A')));
@@ -136,4 +137,35 @@ test('how hot a resistor gets on a breadboard', () => {
   const pair = ohm(100, () => el({ r300_1: { 1: '5V', 2: 'GND' }, r300_2: { 1: '5V', 2: 'GND' } }), null); assert.match(pair[0][2], /^No record says how many W they can take\. Here it is up to 0\.25 W\./); assert.equal(pair.length, 1); assert.deepEqual(pair[0][3], ['r300_1', 'r300_2']);
   assert.match(other('r1000', { ways: [{ from: '1', to: '2', ohm: 200 }] }, () => ohm(100, () => el({ r300: { 1: '5V', 2: 'GND' }, r1000: { 1: '5V', 2: 'GND' } }), 0))[0][2], /up to 0\.25 W/); stops(ohm(600, () => el({ r300: { 1: 'A', 2: 'GND' } }, out('A')), .04), hot(.042, .04)); // From a pin: 5² / 600
   assert.deepEqual(ohm(100, () => el({ r300_1: { 1: '5V', 2: 'x' }, r300_2: { 1: 'x', 2: 'GND' } }), .07), [], 'two in a row share it: 25 mA and 0.0625 W each');
+});
+test('breadboard solver: parallel dividers, T-network, series-parallel resistors, 4-pin button, series LEDs, back-feeding (1c)', () => {
+  // B4a: two 1 kΩ in parallel from 5V to IN (500 Ω) + 2 kΩ to GND -> 4.0 V > 3.6 V
+  other('main', { volts: 3.3, most: 3.6, hubs: { GND: ['GND'], '3V3': ['3V3'], '5V': ['5V'] } }, () => {
+    const d1 = ohm(2000, () => el({ r1000_1: { 1: '5V', 2: 'IN' }, r1000_2: { 1: '5V', 2: 'IN' }, r300: { 1: 'IN', 2: 'GND' } }, reads));
+    assert.ok(d1.some(c => c[0] == 'stop' && /^Too many volts for pin/.test(c[1])), d1.map(c => c[1]).join());
+    // B4b: T-network 5V->1k->IN->1k->X->1k->GND and 5V->100Ω->X -> 4.77 V > 3.6 V
+    const d2 = ohm(100, () => el({ r1000_1: { 1: '5V', 2: 'IN' }, r1000_2: { 1: 'IN', 2: 'X' }, r1000_3: { 1: 'X', 2: 'GND' }, r300: { 1: '5V', 2: 'X' } }, reads));
+    assert.ok(d2.some(c => c[0] == 'stop' && /^Too many volts for pin/.test(c[1])), d2.map(c => c[1]).join());
+    // Right divider: 1.8 kΩ + 3.3 kΩ from 5V -> 3.24 V <= 3.6 V
+    const okDiv = other('r1000', { ways: [{ from: '1', to: '2', ohm: 1800, watt: 5 }] }, () => other('r300', { ways: [{ from: '1', to: '2', ohm: 3300, watt: 5 }] }, () => el({ r1000: { 1: '5V', 2: 'IN' }, r300: { 1: 'IN', 2: 'GND' } }, reads)));
+    assert.deepEqual(okDiv.filter(c => c[0] == 'stop'), []);
+    // Back-feeding 3V3 from 5V through 100 Ω
+    const bf = ohm(100, () => el({ r300: { 1: '5V', 2: '3V3' } }));
+    assert.ok(bf.some(c => c[0] == 'stop' && /backward/.test(c[1])), bf.map(c => c[1]).join());
+  });
+  // B13: 220 Ω in series with 220 Ω || 220 Ω = 330 Ω -> 15.15 mA < 20 mA pinMax (no false Stop)
+  other('main', { pinMax: 20 }, () => {
+    const sp = ohm(220, () => el({ r300_1: { 1: 'A', 2: 'm' }, r300_2: { 1: 'm', 2: 'GND' }, r300_3: { 1: 'm', 2: 'GND' } }, out('A')));
+    assert.deepEqual(sp.filter(c => c[0] == 'stop'), []);
+  });
+  // B6b: 4-pin tactile button with internal bridges (ohm: 0) + press: 1
+  FIT.btn4 = { me: 'the 4-pin button', legs: [['a1', 0, 0], ['a2', 1, 0], ['b1', 0, 1], ['b2', 1, 1]], ways: [{ from: 'a1', to: 'a2', ohm: 0 }, { from: 'b1', to: 'b2', ohm: 0 }, { from: 'a1', to: 'b1', press: 1 }] }; P.btn4 = { id: 'btn4', name: 'btn4', fit: FIT.btn4 };
+  FIT.bigled = { me: 'the big lamp', legs: [['plus', 0, 0], ['minus', 1, 0]], ways: [{ from: 'plus', to: 'minus', one: 1, v: 1.5, max: 50 }] }; P.bigled = { id: 'bigled', name: 'bigled', fit: FIT.bigled };
+  FIT.smallled = { me: 'the small lamp', legs: [['plus', 0, 0], ['minus', 1, 0]], ways: [{ from: 'plus', to: 'minus', one: 1, v: 1.5, max: 20 }] }; P.smallled = { id: 'smallled', name: 'smallled', fit: FIT.smallled };
+  try {
+    stops(el({ btn4: { a2: '5V', b2: 'GND', a1: 'u1', b1: 'u2' } }).filter(c => c[1] == 'Plus can touch minus'), ['Plus can touch minus', 'When you use the 4-pin button, plus goes straight to minus. Wires can get very hot.', ['btn4']]);
+    // B7: 50 mA LED in series with 20 mA LED + 66 Ω -> (5 - 3) / 66 = 30.3 mA > 20 mA on second LED
+    const s2 = ohm(66, () => el({ bigled: { plus: '5V', minus: 'x' }, smallled: { plus: 'x', minus: 'y' }, r300: { 1: 'y', 2: 'GND' } }));
+    assert.ok(s2.some(c => c[0] == 'stop' && /^Too much goes through the small lamp/.test(c[1])), s2.map(c => c[1]).join());
+  } finally { delete FIT.btn4; delete P.btn4; delete FIT.bigled; delete P.bigled; delete FIT.smallled; delete P.smallled; }
 });

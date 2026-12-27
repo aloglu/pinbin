@@ -319,6 +319,30 @@ test('a diode between two supplies', () => {
 test('lights and motors count for the pin that gives power', () => {
   const l = has('drum', { ma: 250, coil: 0 }, () => small({ m: on2('drum', '3V3', 'GND') })); only(l, 'stop', /^The 3\.3 V pin must give too much\. The parts need about 250 mA\. The main board has about 200 mA left for them/);
   only(small({ led: on2('lamp', '3V3', 'GND'), r: res(1000, '3V3', 'GND') }), 'stop', /^The lamp has no resistor/); // It says this once, and not again for the pin that gives the power
+  // Loads above 5000 mA are never dropped (S6a, S6b)
+  has('drum', { ma: 6000, coil: 0 }, () => {
+    only(small({ pins: { P1: 'A' }, m: on2('drum', 'A', 'GND') }), 'stop', /^The drum needs more than a pin can give\. It needs about 6000 mA/);
+    only(small({ m: on2('drum', '3V3', 'GND') }), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 6000 mA/);
+  });
+});
+test('solver edge cases: ohm 0, 2-of-3 buttons, >8 buttons, one-position reversal, back-feeding (1c)', () => {
+  // ohm: 0 acts as a direct wire (S5a, S5b)
+  PADS.zero = { me: 'the eye', legs: [['1', 0, 0], ['2', 1, 0]], ways: [{ from: '1', to: '2', ohm: 0 }] };
+  PADS.btn1 = { me: 'the button', legs: [['a', 0, 0], ['b', 1, 0]], ways: [{ from: 'a', to: 'b', press: 1 }] };
+  PADS.dpdt = { me: 'the flip switch', legs: [['a', 0, 0], ['b', 1, 0], ['c', 2, 0], ['d', 3, 0], ['e', 4, 0], ['f', 5, 0]], ways: [{ from: 'a', to: 'c', at: 'norm' }, { from: 'b', to: 'd', at: 'norm' }, { from: 'a', to: 'e', at: 'rev' }, { from: 'b', to: 'f', at: 'rev' }] };
+  try {
+    only(small({ z: { part: 'zero', legs: { 1: '3V3', 2: 'GND' } } }), 'stop', /^Plus can touch minus\./);
+    only(small({ pins: { '5V': '5V', P1: 'S' }, z: { part: 'zero', legs: { 1: '5V', 2: 'S' } } }), 'stop', /^Pin P1 of the main board gets too much\. It can get 5 V/);
+    // 2 of 3 buttons closed puts 5 V on P1, while all 3 closed divides to 2.5 V (S4)
+    only(small({ pins: { '5V': '5V', P1: 'P' }, b1: { part: 'btn1', legs: { a: '5V', b: 'M' } }, b2: { part: 'btn1', legs: { a: 'M', b: 'P' } }, b3: { part: 'btn1', legs: { a: 'P', b: 'Q' } }, r1: res(1000, '5V', 'M'), r2: res(1000, 'Q', 'GND') }), 'stop', /^Pin P1 of the main board gets too much\. It can get 5 V/);
+    // More than 8 press contacts gives a Check first, and pairs still work
+    const nine = Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['k' + i, { part: 'btn1', legs: { a: 'A', b: 'GND' } }]));
+    only(small({ pins: { P1: 'A' }, ...nine, r: res(10000, '3V3', 'A') }), 'check', /^Pinbin did not check every button combination\./);
+    // Reversed in only one switch position, normal in the other (S3)
+    only(small({ pins: APINS, dp: { part: 'dpdt', legs: { a: 'V', b: 'G', c: '3V3', d: 'GND', e: 'GND', f: '3V3' } }, air: air({ VIN: 'V', GND: 'G' }) }), 'stop', /^The sensor is the wrong way around\./);
+    // Back-feeding 3V3 from 5V through a resistor (S11)
+    only(small({ pins: { '5V': '5V', ...SPINS }, s: screen(), r: res(100, '5V', '3V3') }), 'stop', /^Electricity goes backward into the 3\.3 V pin\./);
+  } finally { delete PADS.zero; delete PADS.btn1; delete PADS.dpdt; }
 });
 
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too

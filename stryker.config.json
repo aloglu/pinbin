@@ -15,7 +15,8 @@
     "pinbin/static/js/engine/project.js",
     "pinbin/static/js/engine/solder-electric.js",
     "pinbin/static/js/engine/solder-project.js",
-    "pinbin/static/js/engine/solder.js"
+    "pinbin/static/js/engine/solder.js",
+    "pinbin/static/js/engine/solve.js"
   ],
   "coverageAnalysis": "off",
   "reporters": ["clear-text", "progress-append-only", "json"],
