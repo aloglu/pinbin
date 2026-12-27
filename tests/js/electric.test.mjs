@@ -9,7 +9,7 @@ import { take } from '../../pinbin/static/js/records.js';
 import { parts } from './every-piece.mjs';
 
 take({ version: 1, part: parts, buy: [], project: [], build: [], draft: [] }); takeFits();
-const other = (id, change, f) => { const was = FIT[id]; FIT[id] = { ...was, ...change }; try { return f(); } finally { FIT[id] = was; } }, ohm = (n, f) => other('r300', { ways: [{ from: '1', to: '2', ohm: n }] }, f);
+const other = (id, change, f) => { const was = FIT[id]; FIT[id] = { ...was, ...change }; try { return f(); } finally { FIT[id] = was; } }, ohm = (n, f, watt = 5) => other('r300', { ways: [{ from: '1', to: '2', ohm: n, watt }] }, f);
 const LEFT = 'Plus and minus do not touch', END = ' Do not build this. Tell your agent.', out = (...n) => n.map(n => `const byte ${n} = 2; pinMode(${n}, OUTPUT);`).join('\n'), reads = 'const byte IN = 2; pinMode(IN, INPUT);'; // Pins that give, and one that reads
 // The parts, by id and legs. lamp_1 and lamp_2 are two lamps. The result is without the last line, which is always the same
 const el = (things, program = '', more = {}) => { const data = { board: 'main', with: Object.fromEntries(Object.entries(things).map(([id, legs]) => [id, { part: id.split('_')[0], legs }])) }, pins = [...program.matchAll(/(\w+) = /g)].map(m => m[1]);
@@ -37,7 +37,7 @@ test('one thing on a pin needs more than the pin gives', () => {
   const more = (who, n, on) => [`${who} needs more than a pin can give`, `It needs about ${n} mA, and a pin of the tiny board can give 10 mA. It needs a transistor in between.`, on], all = (n, on) => ['The pins together give too much', `It is about ${n} mA, and all pins of the tiny board together can give 30 mA.`, on];
   stops(el({ horn: { plus: 'A', minus: 'GND' } }, out('A')), more('The horn', 100, ['horn']), all(100, ['horn'])); stops(el({ r1000: { 1: 'A', 2: 'x' }, horn: { plus: 'x', minus: 'GND' } }, out('A')), more('The horn', 100, ['r1000', 'horn']), all(100, ['r1000', 'horn']));
   stops(ohm(200, () => el({ r300: { 1: 'A', 2: 'GND' } }, out('A'))), more('The 300 Ω resistor', 25, ['r300'])); stops(ohm(250, () => el({ lamp: { plus: '5V', minus: 'x' }, r300: { 1: 'x', 2: 'A' } }, out('A'))), more('The lamp', 12, ['lamp', 'r300'])); // This pin takes the electricity
-  stops(other('push', { ways: [{ from: 'x', to: 'y', ma: 5 }] }, () => el({ horn: { plus: 'A', minus: 'm' }, push: { x: 'm', y: 'GND' } }, out('A'))), more('The horn', 100, ['horn', 'push']), all(100, ['horn', 'push'])); // The larger of the two
+  stops(other('push', { ways: [{ from: 'x', to: 'y', ma: 5, coil: 0 }] }, () => el({ horn: { plus: 'A', minus: 'm' }, push: { x: 'm', y: 'GND' } }, out('A'))), more('The horn', 100, ['horn', 'push']), all(100, ['horn', 'push'])); // The larger of the two
   stops(el({ horn: { plus: 'A', minus: 'GND' }, ...lamp() }, out('A')), more('The horn', 100, ['horn']), all(110, ['horn', 'r300', 'lamp'])); // It says this once, and not again for the pin
 });
 test('a servo makes its pin give power, if the program has one', () => {
@@ -94,4 +94,46 @@ test('the wires of a layout must make the connections of the project, and no oth
   const pane = { pane: { GND: 'GND', VCC: '5V', SDA: 'SDA' } }, P5 = [['U.5V', 'L.VCC'], ['U.GND', 'L.GND']], at = (...l) => ({ ...W(...l), LEG: {}, loose: { U: 'main', L: 'pane' } }); assert.deepEqual(el(pane, '', at(...P5, ['L.SDA', 'U.A1'])), []); // A screen, with its wires from one socket to another. A1 and SDA are the same
   assert.deepEqual(el(pane, '', at(P5[0], ['U.GND', 'U.GND2'], ['L.SDA', 'U.A1'])), [missing('The pane', ['pane', 'main'])]); assert.deepEqual(el(pane, '', at(...P5, ['L.SDA', 'L.VCC'])), [touch(['pane', 'main'])]);
   assert.deepEqual(el({ push: { x: 'GND', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT_PULLUP);', { ...W(['a1', 'U.GND'], ['a2', 'U.3']), LEG: { 'push.x': 'b1', 'push.y': 'b2' } }), [missing('The button', ['push', 'main'])], 'the wire goes to pin 3, and the program says 2');
+});
+
+test('how much heat a resistor can take comes from its record', () => {
+  P.warm = { id: 'warm', name: 'Warm one', fit: { ohm: 62, watt: .25 } }; takeFits(); const go = () => el({ warm: { 1: '5V', 2: 'GND' } });
+  try { stops(go(), ['The 62 Ω resistor gets too hot', 'It must take 0.4 W, and it can take 0.25 W. It needs more Ω.', ['warm']]); P.warm.fit.watt = 1; takeFits(); assert.deepEqual(go(), []); delete P.warm.fit.watt; takeFits(); assert.deepEqual(name(go()), ['Pinbin does not know how hot the 62 Ω resistor can get']); } finally { delete P.warm; takeFits(); } // 5² / 62 = 0.403 W
+});
+// ---- Swapped parts, motors, diodes and heat. The invented parts: a drum is a motor, an arrow is a diode, and a box is a sensor with 10 mA
+const more = { drum: { me: 'the drum', legs: [['a', 0, 0], ['b', 1, 0]], ways: [{ from: 'a', to: 'b', ma: 9, coil: 1 }] }, arrow: { me: 'the arrow', legs: [['in', 0, 0], ['out', 1, 0]], ways: [{ from: 'in', to: 'out', one: 1, v: .7, diode: 1 }] }, box: { me: 'the box', legs: [['VCC', 0, 0], ['GND', 2, 0]], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 10 }] } };
+const plus = (f, change = {}) => { for (const [id, v] of Object.entries(more)) { FIT[id] = { ...v, ...change[id] }; P[id] = { id, name: id, fit: v }; } try { return f(); } finally { for (const id of Object.keys(more)) { delete FIT[id]; delete P[id]; } } }, name = l => l.filter(c => c[0] != 'none').map(c => c[1]);
+test('plus and minus swapped at a part', () => {
+  const bad = ['The box is the wrong way around', 'Plus and minus are swapped at the box. This can break it.', ['box']], way = (change, legs, p) => plus(() => el({ box: legs }, p), change);
+  stops(way({}, { VCC: 'GND', GND: '5V' }), bad); stops(way({ box: { ways: undefined } }, { VCC: 'GND', GND: '5V' }).slice(0, 1), bad); assert.deepEqual(way({}, { VCC: '5V', GND: 'GND' }), []); // Also when the record has no ways
+  assert.deepEqual(name(way({ box: { legs: [['VCC', 0, 0], ['GND2', 2, 0]], ways: [] } }, { VCC: 'GND', GND2: '5V' })).slice(0, 1), [bad[0]], 'a second GND');
+  stops(plus(() => el({ r300: { 1: '5V', 2: 'x' }, box: { VCC: 'GND', GND: 'x' } })), bad); stops(way({}, { VCC: 'GND', GND: 'A' }, out('A')), bad); // Behind a resistor, and from a pin
+  assert.ok(!name(way({}, { VCC: 'GND', GND: 'A' })).some(t => /way around/.test(t)), 'a pin that gives no power'); stops(el({ horn: { plus: 'GND', minus: '5V' } }), ['The horn is the wrong way around', 'Plus and minus are swapped at the horn. This can break it.', ['horn']]);
+});
+test('a light the wrong way around', () => {
+  const bad = on => ['The lamp is the wrong way around', 'Nothing can go through the lamp like this, so it stays dark.', on]; stops(el({ r300: { 1: '5V', 2: 'x' }, lamp: { plus: 'GND', minus: 'x' } }), bad(['lamp'])); stops(el({ r300: { 1: 'A', 2: 'x' }, lamp: { plus: 'GND', minus: 'x' } }, out('A')), bad(['lamp']));
+  assert.deepEqual(name(el({ r300: { 1: 'A', 2: 'x' }, lamp: { plus: 'x', minus: 'B' } }, out('A', 'B'))), [], 'between two pins'); stops(el({ ...lamp('_1'), r300_2: { 1: '5V', 2: 'y' }, lamp_2: { plus: 'GND', minus: 'y' } }, out('A')), ['Lamp 2 is the wrong way around', 'Nothing can go through lamp 2 like this, so it stays dark.', ['lamp_2']]);
+  assert.ok(!name(el({ valve: { C: 'GND', B: 'b', E: 'z' }, r1000: { 1: 'A', 2: 'b' }, r300: { 1: '5V', 2: 'z' } }, out('A'))).some(t => /way around/.test(t)), 'a transistor has its own check'); assert.ok(!name(el({ lamp: { plus: 'x', minus: 'y' } })).some(t => /way around/.test(t)), 'it is not on any way');
+});
+test('a motor needs a diode beside it on a breadboard', () => {
+  const bad = ['The drum has no diode', 'When the drum stops, it pushes back for a moment with many volts. This can break the part that switches it. It needs a diode beside it that takes this push.', ['drum']], no = l => stops(l.filter(c => c[0] != 'none'), bad), ok = l => assert.deepEqual(name(l), []);
+  const via = (d, change) => plus(() => el({ drum: { a: '5V', b: 'c' }, push: { x: 'c', y: 'GND' }, ...d }), change); no(via()); ok(via({ arrow: { in: 'c', out: '5V' } })); ok(via({}, { drum: { ways: [{ ...more.drum.ways[0], coil: 0 }] } })); no(via({ arrow: { in: 'c', out: 'z' }, push_2: { x: 'z', y: 'GND' } }));
+  no(via({ r300: { 1: 'c', 2: '5V' } })); // A resistor alone is no diode
+  const row = n => ohm(n, () => via({ arrow: { in: 'c', out: 'y' }, r300: { 1: 'y', 2: '5V' } })); ok(row(555)); no(row(556)); ok(ohm(100, () => via({ arrow: { in: 'c', out: 'y' }, r300: { 2: 'y', 1: '5V' } }))); // 9 mA through 555 Ω is 4.995 V, and through 556 Ω it is 5.004 V
+  ok(plus(() => el({ drum: { a: 'c', b: 'GND' }, push: { x: '5V', y: 'c' }, arrow: { in: 'GND', out: 'c' } }))); ok(plus(() => el({ drum: { a: 'c', b: 'GND' }, push: { x: '5V', y: 'c' }, arrow_1: { in: 'GND', out: 'm' }, arrow_2: { in: 'm', out: 'c' } })));
+  assert.deepEqual(via({}, { drum: { ways: [{ from: 'a', to: 'b', ma: 9 }] } }), [['check', 'Does the drum need a diode?', 'A motor or a relay pushes back with many volts when it stops, and then it needs a diode beside it. The record of the drum does not say if it does this. Ask your agent for the maker’s sheet before you add power.', ['drum']]]);
+  assert.deepEqual(name(plus(() => el({ drum: { a: 'A', b: 'B' } }, out('A', 'B')))), ['The drum has no diode'], 'between two pins');
+});
+test('a diode from plus to minus, or between two supplies', () => {
+  stops(plus(() => el({ arrow: { in: '5V', out: 'GND' } })), ['The arrow is the wrong way around', 'It leads plus straight to minus. Wires can get very hot.', ['arrow']]); assert.deepEqual(plus(() => el({ arrow: { in: 'GND', out: '5V' } })), []);
+  const max = n => name(plus(() => el({ r300: { 1: '5V', 2: 'x' }, arrow: { in: 'x', out: 'GND' } }), { arrow: { ways: [{ ...more.arrow.ways[0], max: n }] } })); assert.deepEqual([max(14), max(15)], [['Too much goes through the arrow'], []]); // (5 − 0.7) / 300 = 14.3 mA
+  assert.deepEqual(plus(() => el({ r300: { 1: '5V', 2: 'x' }, arrow: { in: 'x', out: 'GND' } })), [], 'a diode is no light, so no text says that it has a resistor');
+});
+test('how hot a resistor gets on a breadboard', () => {
+  const go = (n, watt) => ohm(n, () => el({ r300: { 1: '5V', 2: 'GND' } }), watt), hot = (w, max) => ['The 300 Ω resistor gets too hot', `It must take ${w} W, and it can take ${max} W. It needs more Ω.`, ['r300']];
+  stops(go(80, .25), hot(.31, .25)); assert.deepEqual(go(100, .25), [], 'exactly its limit: 5² / 100 = 0.25 W'); assert.deepEqual(go(250, null), [], '0.1 W. Every usual resistor takes that');
+  assert.deepEqual(go(240, null), [['check', 'Pinbin does not know how hot the 300 Ω resistor can get', 'No record says how many W it can take. Here it is up to 0.1 W. Ask your agent for the maker’s sheet before you add power.', ['r300']]]); // 0.104 W
+  const pair = ohm(100, () => el({ r300_1: { 1: '5V', 2: 'GND' }, r300_2: { 1: '5V', 2: 'GND' } }), null); assert.match(pair[0][2], /^No record says how many W they can take\. Here it is up to 0\.25 W\./); assert.equal(pair.length, 1); assert.deepEqual(pair[0][3], ['r300_1', 'r300_2']);
+  assert.match(other('r1000', { ways: [{ from: '1', to: '2', ohm: 200 }] }, () => ohm(100, () => el({ r300: { 1: '5V', 2: 'GND' }, r1000: { 1: '5V', 2: 'GND' } }), 0))[0][2], /up to 0\.25 W/); stops(ohm(600, () => el({ r300: { 1: 'A', 2: 'GND' } }, out('A')), .04), hot(.042, .04)); // From a pin: 5² / 600
+  assert.deepEqual(ohm(100, () => el({ r300_1: { 1: '5V', 2: 'x' }, r300_2: { 1: 'x', 2: 'GND' } }), .07), [], 'two in a row share it: 25 mA and 0.0625 W each');
 });

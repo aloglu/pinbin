@@ -11,9 +11,9 @@ import { rowsOf, takeSources } from './sources.js';
 
 export const FIT = {}, PADS = {}; // PADS: how a part sits on a board that you solder. See solder-fit.js
 const GO_RES = ohm => ({ go: ['look-size-' + ohm, 'See its colors'] });
-function resistorFit(ohm) { // Any resistor with wire legs
+function resistorFit(ohm, watt) { // Any resistor with wire legs
   const five = bandsFor(ohm, 5), four = bandsFor(ohm, 4), c = v => v.map(i => HUE[i].toLowerCase()).join(', ');
-  return { job: 'Resistor', me: `the ${val(ohm, 'Ω')} resistor`, legs: [['1', 0, 0], ['2', 'n', 0]], row: ['1', '2'], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5], ways: [{ from: '1', to: '2', ohm }], put: `Bend its legs down. Put one into {1} and the other into {2}, either way around. Its stripes are ${c(five)}. With four stripes: ${c(four)}.`, more: GO_RES(ohm) };
+  return { job: 'Resistor', me: `the ${val(ohm, 'Ω')} resistor`, legs: [['1', 0, 0], ['2', 'n', 0]], row: ['1', '2'], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5], ways: [{ from: '1', to: '2', ohm, watt }], put: `Bend its legs down. Put one into {1} and the other into {2}, either way around. Its stripes are ${c(five)}. With four stripes: ${c(four)}.`, more: GO_RES(ohm) };
 }
 export const hasBands = ohm => ohm >= 1 && ohm <= 1e7;
 // ---- A loose board lies next to the breadboard. Each contact has a name and a place. The letter in front of the name says which board it is: U is the main board, and L is a screen.
@@ -24,7 +24,7 @@ export const voltsOf = n => { const m = /^(\d+)V(\d*)$/.exec(n); return m ? +`${
 const loose = ({ pins, ...o }, mark) => ({ same: [], start: [], ...o, mark, pin: pins });
 // What the record says, as the engine uses it. ohm: any resistor. like: the fit of another part in the workshop, and the other fields replace its fields.
 export function fitOf({ like, ohm, board, screen, solder: _solder, ...own }, id = '') {
-  const f = { ...(hasBands(ohm) ? resistorFit(ohm) : like && P[like]?.fit && !P[like].fit.like ? fitOf(P[like].fit, like) : {}), ...own };
+  const f = { ...(hasBands(ohm) ? resistorFit(ohm, own.watt) : like && P[like]?.fit && !P[like].fit.like ? fitOf(P[like].fit, like) : {}), ...own };
   if (f.checks) f.checks = f.checks.map(([k, t, b, src]) => [k, t, b, typeof src == 'string' ? src : rowsOf(id, src)]);
   if (Array.isArray(f.legs)) f.turns ||= [0, 2];
   if (board && !f.legs) Object.assign(f, loose(board, 'U'));

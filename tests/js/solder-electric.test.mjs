@@ -1,5 +1,5 @@
 // The electricity of a project on a board for solder. The expected numbers are worked out by hand, from the invented limits in tests/parts.json: a pin gives 20 mA and measures up to 2.8 V, the 3.3 V pin has 200 mA left, the screen needs 30 mA and takes 2.5 to 3.5 V, and the sensor needs 2 mA and takes 2 to 3.6 V.
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { P } from '../../pinbin/static/js/engine/core.js';
@@ -227,6 +227,76 @@ test('each pin that gives power counts what it gives', () => {
   assert.deepEqual(of(five({}, { s: screen(), main: main({ ...APINS, ...SPINS, P4: 'A', P5: 'DATA', P6: 'CLK', P1: 'RST', P2: undefined, P3: undefined, '5V': '5V' }) }), 'none').map(c => c[1]).slice(-2), ['The 3.3 V pin is strong enough', 'The 5 V pin is strong enough']);
   assert.equal(gives('3V3', { src: undefined }, () => meter()).at(-1)[4], 'screen-a/1', 'only the sources that there are'); const usb = (n, on) => using('sensor-a', { gets: [['VIN', 2, 5.5]] }, () => gives(n, { usb: on }, () => meter(t => { if (n == '5V') { t.main.legs['5V'] = '5V'; t.sensor.legs.VIN = '5V'; t.capsensor.legs[1] = '5V'; } }))); quiet(usb('5V', undefined)); assert.deepEqual(of(usb('3V3', 1), 'check').map(c => c[1]), ['The screen works only with USB', 'The sensor works only with USB']);
 });
+// ---- Lights, motors and diodes. The invented parts: a lamp takes 2 V and survives 20 mA, a drum is a motor with 100 mA, a bell needs only 10 mA, an arrow is a diode that takes 0.7 V, and a valve is a transistor
+const MORE = {}, two = (id, me, a, b, way) => { MORE[id] = { me, legs: [[a, 0, 0], [b, 1, 0]], ways: [{ from: a, to: b, ...way }] }; };
+two('lamp', 'the lamp', 'plus', 'minus', { one: 1, v: 2, max: 20 }); two('drum', 'the drum', 'a', 'b', { ma: 100, coil: 1 }); two('bell', 'the bell', 'a', 'b', { ma: 10, coil: 0 }); two('arrow', 'the arrow', 'in', 'out', { one: 1, v: .7, diode: 1 }); two('horn', 'the horn', 'plus', 'minus', { one: 1, ma: 5 });
+MORE.rgb = { me: 'the light', legs: [['A', 0, 0], ['R', 1, 0], ['G', 2, 0]], ways: ['R', 'G'].map(n => ({ from: 'A', to: n, one: 1, v: 2, max: 20 })) };
+MORE.valve = { me: 'the valve', legs: [['C', 0, 0], ['B', 1, 0], ['E', 2, 0]], ways: [{ from: 'B', to: 'E', one: 1, gate: 1, v: .7 }, { from: 'C', to: 'E', one: 1, press: 1 }] };
+const on2 = (part, a, b) => ({ part, legs: { [MORE[part].legs[0][0]]: a, [MORE[part].legs[1][0]]: b } }), has = (id, change, f) => { const was = MORE[id]; PADS[id] = { ...was, ways: was.ways.map(w => ({ ...w, ...change })) }; try { return f(); } finally { PADS[id] = was; } };
+beforeEach(() => Object.assign(PADS, MORE)); // Another test reads the records again
+const says = l => l.filter(c => c[0] != 'none').map(c => c[1]);
+test('a light needs a resistor, with enough Ω', () => {
+  for (const pins of [{}, { P1: 'A' }]) { const from = pins.P1 || '3V3';
+    assert.deepEqual(only(small({ pins, led: on2('lamp', from, 'GND') }), 'stop', /^The lamp has no resistor\. Nothing holds the electricity back, so far too much goes through the lamp\./)[3], ['led']);
+    const l = small({ pins, led: on2('lamp', 'x', 'GND'), r: res(100, from, 'x') }); quiet(l); assert.match(l.map(line).join(), /The lamp has a resistor\. At most 13 mA goes through the lamp\. It can take 20 mA\./); // (3.3 − 2) / 100 = 13 mA
+  }
+  only(small({ led: on2('lamp', 'x', 'GND'), r: res(47, '3V3', 'x') }), 'stop', /^Too much goes through the lamp\. About 28 mA goes through the lamp\. It can take 20 mA\. It needs a resistor with more Ω\./); // 1.3 / 47 = 27.7 mA
+  only(has('lamp', { v: 3.3 }, () => small({ led: on2('lamp', '3V3', 'GND') })), 'stop', /^The lamp has no resistor/); // It takes all volts away. The number of its maker is only the usual one
+  has('lamp', { max: 13 }, () => quiet(small({ led: on2('lamp', 'x', 'GND'), r: res(100, '3V3', 'x') }))); only(has('lamp', { max: 12.9 }, () => small({ led: on2('lamp', 'x', 'GND'), r: res(100, '3V3', 'x') })), 'stop', /^Too much goes through the lamp/);
+});
+test('lights in a row and side by side', () => {
+  const usb = things => small({ pins: { '5V': '5V' }, ...things });
+  only(usb({ a: on2('lamp', '5V', 'x'), b: on2('lamp', 'x', 'y'), r: res(47, 'y', 'GND') }), 'stop', /^Too much goes through the lamp\. About 21 mA/, 1 + 1); // (5 − 4) / 47 = 21 mA goes through both
+  quiet(usb({ a: on2('lamp', '5V', 'x'), b: on2('lamp', 'x', 'y'), c: on2('lamp', 'y', 'z'), r: res(47, 'z', 'GND') })); // Three take 6 V, so nothing goes through them. That breaks nothing
+  const l = usb({ r: res(100, '3V3', 'x'), a: on2('lamp', 'x', 'GND'), b: { ...on2('lamp', 'x', 'GND'), me: 'the second lamp' } }); quiet(l); // Together 13 mA. How they share it is not certain, but none gets more than all of it
+});
+test('lights that need different volts, and a light behind a bell', () => {
+  has('drum', { v: 2.5, max: 20, one: 1, ma: undefined, coil: undefined }, () => { for (const k of [['a', 'b'], ['b', 'a']]) { const o = { a: on2('lamp', 'x', 'GND'), b: on2('drum', 'x', 'GND') }, l = small({ r: res(100, '3V3', 'x'), ...Object.fromEntries(k.map(i => [i, o[i]])) }); quiet(l); assert.deepEqual(l.map(line).filter(t => /has a resistor/.test(t)), ['The lamp has a resistor. At most 13 mA goes through the lamp. It can take 20 mA.'], 'the lamp with 2 V leaves too little for the other one'); } });
+  const t = small({ a: on2('lamp', '3V3', 'x'), b: on2('bell', 'x', 'GND') }); quiet(t); assert.match(t.map(line).join(), /At most 8 mA goes through the lamp/); // The bell is like 1.65 V / 10 mA = 165 Ω, so (3.3 − 2) / 165 = 7.9 mA
+  assert.match(small({ pins: { '5V': '5V' }, a: on2('lamp', '5V', 'x'), b: on2('bell', 'x', 'GND') }).map(line).join(), /At most 10 mA goes through the lamp/); // The bell gets 3 V here, and it needs 10 mA
+  assert.ok(!small({ pins: { '5V': '5V' }, a: on2('lamp', '5V', 'x'), b: on2('lamp', 'x', 'y'), c: on2('lamp', 'y', 'z'), r: res(47, 'z', 'GND') }).some(c => /has a resistor/.test(c[1])), 'nothing goes through them');
+  assert.deepEqual(says(small({ pins: { '5V': '5V' }, a: on2('lamp', '5V', 'x'), b: on2('lamp', 'x', 'GND') })), ['The lamp has no resistor', 'The lamp has no resistor'], 'two in a row are no resistor'); has('lamp', { one: undefined }, () => { for (const w of [['x', 'GND'], ['GND', 'x']]) { const l = small({ led: on2('lamp', ...w), r: res(100, '3V3', 'x') }); quiet(l); assert.equal(l.filter(c => /has a resistor/.test(c[1])).length, 1, 'a light for both directions'); } only(small({ led: on2('lamp', 'GND', 'x'), r: res(47, '3V3', 'x') }), 'stop', /^Too much goes through the lamp/); });
+  const c = small({ rgb: { part: 'rgb', legs: { A: 'x', R: '3V3', G: '3V3' } }, r: res(100, 'x', 'GND') }); only(c, 'stop', /^The light is the wrong way around/); // It has two colors, and Pinbin says it once
+});
+test('a light between two pins', () => {
+  const at = ohm => small({ pins: { P1: 'A', P2: 'B' }, led: on2('lamp', 'x', 'B'), r: res(ohm, 'A', 'x') }); assert.match(at(100).map(line).join(), /At most 13 mA goes through the lamp/); assert.deepEqual(says(at(47)), ['Pin P1 of the main board must give too much', 'Pin P2 of the main board must give too much', 'Too much goes through the lamp']);
+});
+test('a light, a sensor or a motor the wrong way around', () => {
+  assert.deepEqual(only(small({ led: on2('lamp', 'GND', 'x'), r: res(100, '3V3', 'x') }), 'stop', /^The lamp is the wrong way around\. Nothing can go through the lamp like this, so it stays dark\./)[3], ['led']); only(small({ pins: { P1: 'A' }, led: on2('lamp', 'GND', 'x'), r: res(100, 'A', 'x') }), 'stop', /^The lamp is the wrong way around/);
+  only(small({ h: on2('horn', 'GND', '3V3') }), 'stop', /^The horn is the wrong way around\. Plus and minus are swapped at the horn\. This can break it\./); quiet(small({ h: on2('horn', '3V3', 'GND') }));
+  quiet(small({ pins: { P1: 'A', P2: 'B' }, led: on2('lamp', 'x', 'B'), r: res(100, 'A', 'x') })); quiet(small({ pins: { P1: 'A', P2: 'B' }, led: on2('lamp', 'x', 'B'), other: on2('lamp', 'B', 'x'), r: res(100, 'A', 'x') })); // Between two pins, both directions work
+});
+test('a pin gives too little for a motor, and two pins count too', () => {
+  const words = /^The drum needs more than a pin can give\. It needs about 100 mA, and a pin of the main board can give about 20 mA\. It needs a transistor in between\./, guard = { d1: on2('arrow', 'GND', 'A') };
+  assert.deepEqual(only(small({ pins: { P1: 'A' }, m: on2('drum', 'A', 'GND'), ...guard }), 'stop', words)[3], ['m', 'main.P1']); quiet(small({ pins: { P1: 'A' }, m: on2('bell', 'A', 'GND') })); assert.ok(says(small({ pins: { P1: 'A', P2: 'B' }, m: on2('drum', 'A', 'B') })).includes('The drum needs more than a pin can give'));
+  only(has('horn', { ma: 30 }, () => small({ pins: { P1: 'A' }, h: on2('horn', 'A', 'GND') })), 'stop', /^The horn needs more than a pin can give\. It needs about 30 mA/);
+  quiet(small({ pins: { P1: 'A', P2: 'B' }, r: res(100, 'A', 'B') })); const l = small({ pins: { P1: 'A', P2: 'B' }, r: res(100, 'A', 'B'), m: on2('bell', '3V3', 'GND') }); quiet(l); // Pinbin does not know if one of these pins only listens
+  only(small({ pins: { P1: 'A' }, r: res(100, 'A', 'GND'), m: on2('bell', 'A', 'GND') }), 'stop', /^Pin P1 of the main board must give too much\. It can be about 43 mA/); // The resistor takes 33 mA of it, so the bell is not the cause
+  only(small({ pins: { P1: 'A' }, r: res(100, 'A', 'GND'), led: on2('lamp', 'y', 'GND'), q: res(1000, 'A', 'y') }), 'stop', /^Pin P1 of the main board must give too much\. It can be about 34 mA/); // 33 + 1.3 mA
+});
+test('a motor needs a diode beside it', () => {
+  const via = (...more) => small({ pins: { P1: 'A' }, m: on2('drum', '3V3', 'c'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(1000, 'A', 'b'), ...Object.fromEntries(more.map((o, i) => ['d' + i, o])) }), no = l => only(l, 'stop', /^The drum has no diode\. When the drum stops, it pushes back for a moment with many volts\. This can break the part that switches it\. It needs a diode beside it that takes this push\./);
+  assert.deepEqual(no(via())[3], ['m']); quiet(via(on2('arrow', 'c', '3V3'))); no(via(on2('arrow', 'c', 'other'), on2('arrow', 'other', 'GND')));
+  quiet(via(on2('arrow', 'c', 'y'), res(47, 'y', '3V3'))); quiet(via(on2('arrow', 'c', 'y'), res(47, '3V3', 'y'))); no(via(on2('arrow', 'c', 'y'), res(75, 'y', '3V3'))); // 100 mA through 47 Ω is 4.7 V, and through 75 Ω it is 7.5 V
+  no(via(res(1000, 'c', 'GND'), on2('arrow', 'GND', '3V3'))); // A large resistor does not lead it around
+  const back = via(on2('arrow', '3V3', 'c')); assert.deepEqual(says(back), ['The drum has no diode', 'The arrow is the wrong way around']); assert.match(line(back[1]), /It leads plus straight to minus\. Wires can get very hot\./);
+  const turned = d => small({ pins: { P1: 'A' }, m: on2('drum', 'c', '3V3'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(1000, 'A', 'b'), d: on2('arrow', ...d) }); quiet(turned(['c', '3V3'])); assert.ok(says(turned(['GND', 'c'])).includes('The drum has no diode')); // The legs of a motor can change places
+  has('bell', { coil: 1 }, () => { for (const d of [{}, { d: on2('arrow', 'B', 'A') }]) assert.ok(says(small({ pins: { P1: 'A', P2: 'B' }, m: on2('bell', 'A', 'B'), ...d })).includes('The bell has no diode'), 'two pins turn it both ways'); });
+  only(has('drum', { coil: undefined }, () => via()), 'check', /^Does the drum need a diode\?\. A motor or a relay pushes back with many volts when it stops, and then it needs a diode beside it\. The record of the drum does not say if it does this\./); quiet(has('drum', { coil: 0 }, () => via())); quiet(has('drum', { coil: undefined, one: 1 }, () => via()));
+});
+test('a transistor needs a resistor before its middle leg', () => {
+  const via = r => small({ pins: { P1: 'A' }, m: on2('bell', '3V3', 'c'), t: { part: 'valve', legs: { C: 'c', B: r ? 'b' : 'A', E: 'GND' } }, ...r ? { r } : {} }); only(via(), 'stop', /^The valve has no resistor\. Far too much can go from the pin into the valve\. Both can break\./); quiet(via(res(1000, 'A', 'b')));
+});
+test('a diode between two supplies', () => {
+  assert.deepEqual(says(small({ a: on2('arrow', '3V3', 'x'), b: on2('arrow', 'x', 'GND') })), ['The arrow is the wrong way around', 'The arrow is the wrong way around'], 'two in a row');
+  has('arrow', { max: 10 }, () => { only(small({ d: on2('arrow', 'x', 'GND'), r: res(180, '3V3', 'x') }), 'stop', /^Too much goes through the arrow\. About 14 mA/); assert.ok(!small({ d: on2('arrow', 'x', 'GND'), r: res(1000, '3V3', 'x') }).some(c => /resistor/.test(c[1])), 'a diode is no light'); });
+  only(small({ pins: { '5V': '5V' }, d: on2('arrow', '5V', '3V3') }), 'stop', /^Two sources of power touch\. Electricity goes through the arrow from one to the other, and nothing holds it back\. One of them can break the other\./); quiet(small({ pins: { '5V': '5V' }, d: on2('arrow', '3V3', '5V') }));
+});
+test('lights and motors count for the pin that gives power', () => {
+  const l = has('drum', { ma: 250, coil: 0 }, () => small({ m: on2('drum', '3V3', 'GND') })); only(l, 'stop', /^The 3\.3 V pin must give too much\. The parts need about 250 mA\. The main board has about 200 mA left for them/);
+  only(small({ led: on2('lamp', '3V3', 'GND'), r: res(1000, '3V3', 'GND') }), 'stop', /^The lamp has no resistor/); // It says this once, and not again for the pin that gives the power
+});
+
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too
   const end = ' Do not solder. Your agent must correct the plan first.'; for (const s of SAID) assert.equal(s.startsWith('stop'), s.endsWith(end), s); assert.deepEqual([...SAID].map(s => s.replace(end, '')).sort(), JSON.parse(readFileSync(new URL('solder-checks.json', import.meta.url))));
 });

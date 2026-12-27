@@ -42,8 +42,8 @@ test('what the first step with power can show, on a board without a light', () =
   const l = plug(made('LIGHT')); assert.deepEqual(l.res.map(r => r.slice(0, 2)), [['Heat or a smell', 'stop'], ['Nothing happens', 'ok']]); assert.match(l.res[0][2], /unplug/i); assert.doesNotMatch(l.b, /so look at/);
   other('pane', { shows: true }, () => { const s = plug(made('HEAT')); assert.deepEqual(s.res.map(r => r.slice(0, 2)), [['Heat or a smell', 'stop'], ['It lights up', 'ok'], ['It stays dark', 'stop']]); assert.match(s.b, /so look at the pane/); });
 });
-test('a lamp from 3.3 V to 5 V lets nothing through, and the other way around it does', () => {
-  const lamp = (plus, minus) => said('FAR', d => { d.with.join = { part: 'lamp', name: 'Second lamp', legs: { plus, minus } }; }).filter(c => c[0] == 'stop').map(c => c[1]); assert.deepEqual(lamp('3V3', '5V'), []); assert.deepEqual(lamp('5V', '3V3'), ['Lamp 2 has no resistor']);
+test('a lamp from 3.3 V to 5 V stays dark, and the other way around it lets too much through', () => {
+  const lamp = (plus, minus) => said('FAR', d => { d.with.join = { part: 'lamp', name: 'Second lamp', legs: { plus, minus } }; }).filter(c => c[0] == 'stop').map(c => c[1]); assert.deepEqual(lamp('3V3', '5V'), ['Lamp 2 is the wrong way around']); assert.deepEqual(lamp('5V', '3V3'), ['Lamp 2 has no resistor']);
 });
 test('the gate of a transistor lets no volts through to a pin', () => {
   const via = way => other('push', { ways: [{ from: 'x', to: 'y', ...way }] }, () => titles(said('LIGHT', d => { d.with.push.legs = { x: '5V', y: 'BUTTON' }; }), /Too many volts/)); assert.deepEqual(via({ gate: 1 }), []); assert.deepEqual(via({}), ['Too many volts for pin D3']);
