@@ -221,6 +221,21 @@ test('which pins give power, read for sure, or are not known (1d)', () => {
   assert.ok(el({ push: { x: 'GND', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT_PULLDOWN);').some(c => c[0] == 'stop' && /never changes/.test(c[1])));
   assert.deepEqual(el({ push: { x: 'GND', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT); digitalWrite(IN, HIGH);').filter(c => c[0] == 'stop'), [], 'legacy AVR pull-up');
   assert.ok(el({ push: { x: 'GND', y: 'IN' }, lamp: { plus: 'IN', minus: 'GND' } }, reads).some(c => c[0] == 'stop' && /has nothing to rest on/.test(c[1])), 'an LED is not a pull resistor');
+  // Unknown pin: one Check first row per pin (worst 2 reasons), and no calming "gets no power wire" or "Plus and minus do not touch" beside a Check first
+  const libBtn = electric({ data: { board: 'main', with: { push: { part: 'push', legs: { x: 'BTN', y: 'GND' } } } }, cast: castOf({ board: 'main', with: { push: { part: 'push', legs: { x: 'BTN', y: 'GND' } } } }), program: 'const byte BTN = 2; Bounce b; b.attach(BTN);', plan: { pin: { BTN: 'U.2' } }, wires: () => [], wiresOf: () => [], LEG: {}, loose: {} });
+  assert.equal(libBtn.filter(c => c[0] == 'stop').length, 0);
+  assert.equal(libBtn.filter(c => c[0] == 'check').length, 1);
+  assert.equal(libBtn.filter(c => c[0] == 'none').length, 0, 'no calming row beside a Check first about the same subject');
+  other('horn', { hand: true, ways: [{ from: 'plus', to: 'minus', ma: 100, coil: 1 }] }, () => {
+    const arr = el({ horn: { plus: 'M', minus: 'GND' } }, 'const byte M = 2; const byte P[] = { M };');
+    const ch = arr.filter(c => c[0] == 'check');
+    assert.equal(ch.length, 1, 'one Check first row per unknown pin, not three');
+    assert.match(ch[0][1], /^Pinbin cannot read from the program what pin 2 does$/);
+    assert.match(ch[0][2], /needs more than a pin can give/);
+    assert.match(ch[0][2], /has no diode/);
+    assert.ok(!/The pins together give too much/.test(ch[0][2]), 'at most two worst reasons');
+    assert.equal(arr.filter(c => c[0] == 'none').length, 0, 'a motor never gets a calming "no power wire" row');
+  });
 });
 test('splitting independent circuit parts matches full solve and stays fast (1c speed)', () => {
   // Compare quick (splitWays) vs full (all choices together) on three circuits:

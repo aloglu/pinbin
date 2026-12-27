@@ -398,7 +398,8 @@ export function electric(pr) {
         if (e.gate) { const load = facts.find(g => g != f && g.q.some(x => x.o == e.o && !x.gate))?.q.find(x => x.ma || x.max)?.o; if (load) once('ok' + e.o.id, () => L.push(['none', `${cap0(load.me)} does not load the pin`, `The pin sends only about ${Math.round(f.i)} mA into ${e.o.me}. ${cap0(load.me)} gets its power from the + line.${load.f.open ? ' ' + load.f.open : ''}`, [load.id, ...f.ids, ...wire], src([load]) + ' ' + data.board])); }
         if (e.sense) once('ok' + e.o.id, () => L.push(['none', `Almost nothing goes through ${e.o.me}`, `Even in bright light, it is ${ma(f.i)} at most. The ${val(f.ohm, 'Ω')} resistor holds the rest back.`, f.ids, src([e.o])]));
       }
-      const hands = parts.filter(o => o.f.hand && !ways.some(w => w[1].some(e => e.o == o))), one = hands.length == 1; if (hands.length) L.push(['none', `${cap0(listOf(hands.map(o => o.me)))} get${one ? 's' : ''} no power wire`, `${one ? 'It only connects' : 'They only connect'} a signal wire to ground when you use ${one ? 'it' : 'them'}. No wire brings ${one ? 'it' : 'them'} power, so a wrong turn cannot break ${one ? 'it' : 'them'}.`, hands.flatMap(o => [o.id, ...pr.wiresOf(o.id)]), src2(hands)]);
+      const isPassiveHand = o => o.f.hand && !o.f.volts && !o.f.gives?.length && o.f.ways?.length && o.f.ways.every(w => (w.press || w.at || w.ohm !== undefined) && !w.ma && !w.v && !w.coil && !w.gate && !w.cap && !w.one) && Object.values(o.legs).every(n => n == 'GND' || roles[n] == 'in');
+      const hands = parts.filter(o => isPassiveHand(o) && !ways.some(w => w[1].some(e => e.o == o))), one = hands.length == 1; if (hands.length) L.push(['none', `${cap0(listOf(hands.map(o => o.me)))} get${one ? 's' : ''} no power wire`, `${one ? 'It only connects' : 'They only connect'} a signal wire to ground when you use ${one ? 'it' : 'them'}. No wire brings ${one ? 'it' : 'them'} power, so a wrong turn cannot break ${one ? 'it' : 'them'}.`, hands.flatMap(o => [o.id, ...pr.wiresOf(o.id)]), src2(hands)]);
       L.push(['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. A loose wire on your real board still can, so do the beep test before you add power.', pr.wires().filter(w => w.slot.startsWith('in ')).map(w => w.id)]);
     }
     return L;
@@ -407,13 +408,31 @@ export function electric(pr) {
   const L = analyze(sureOuts, true);
   if (maybeOuts.length) {
     const key = c => c[1] + '|' + c[2], baseStops = new Set(L.filter(c => c[0] == 'stop').map(key)), seenSingle = new Set(), clean = b => b.replace(/ Do not build this\. Tell your agent\.$/, '');
-    for (const m of maybeOuts) for (const c of analyze([...sureOuts, m], false)) if (c[0] == 'stop' && !baseStops.has(key(c))) {
-      seenSingle.add(key(c));
-      L.push(['check', `Pinbin cannot read from the program what pin ${pinLabel(m)} does`, `If this pin gives power: ${c[1]}. ${clean(c[2])}`, c[3]]);
+    const rank = c => /touch|no resistor|wrong way|push against|gets too much|sends too much|Too many volts/.test(c[1]) ? 0 : /no diode|more than a pin|must give too much|too hot/.test(c[1]) ? 1 : 2;
+    const addCheck = (title, found, prefix) => {
+      const top = [...found].sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+      L.push(['check', title, `${prefix}: ${top.map(c => `${c[1]}. ${clean(c[2])}`).join(' ')}`, [...new Set(found.flatMap(c => c[3] || []))]]);
+    };
+    for (const m of maybeOuts) {
+      const found = analyze([...sureOuts, m], false).filter(c => c[0] == 'stop' && !baseStops.has(key(c)));
+      if (!found.length) continue;
+      for (const c of found) seenSingle.add(key(c));
+      addCheck(`Pinbin cannot read from the program what pin ${pinLabel(m)} does`, found, 'If this pin gives power');
     }
-    if (maybeOuts.length > 1) for (const c of analyze([...sureOuts, ...maybeOuts], false)) if (c[0] == 'stop' && !baseStops.has(key(c)) && !seenSingle.has(key(c))) {
-      L.push(['check', 'Pinbin cannot read from the program what these pins do', `If these pins give power: ${c[1]}. ${clean(c[2])}`, c[3]]);
+    if (maybeOuts.length > 1) {
+      const found = analyze([...sureOuts, ...maybeOuts], false).filter(c => c[0] == 'stop' && !baseStops.has(key(c)) && !seenSingle.has(key(c)));
+      if (found.length) addCheck('Pinbin cannot read from the program what these pins do', found, 'If these pins give power');
     }
+  }
+  const checks = L.filter(c => c[0] == 'check');
+  if (checks.length) {
+    const clash = (c, re) => checks.some(k => re.test(`${k[1]} ${k[2]}`) && (!c[3]?.length || !k[3]?.length || c[3].some(id => k[3].includes(id))));
+    return L.filter(c => c[0] != 'none'
+      || !(c[1] == 'Plus and minus do not touch' && checks.some(k => /Plus can touch minus|Two supplies can touch/.test(`${k[1]} ${k[2]}`)))
+      && !(/has a resistor$/.test(c[1]) && clash(c, /cannot read from the program|Too much goes through|has no resistor|close to its limit/))
+      && !(/does not load the pin$/.test(c[1]) && clash(c, /cannot read from the program|can switch|turn all the way on|no diode|more than a pin/))
+      && !(/^Almost nothing goes through /.test(c[1]) && clash(c, /cannot read from the program|how hot|too hot/))
+      && !(/does not get too many volts$/.test(c[1]) && clash(c, /cannot read from the program|too much|Too many volts/)));
   }
   return L;
 }
