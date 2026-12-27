@@ -327,3 +327,40 @@ test('two things that push against each other (1f)', () => {
     assert.deepEqual(el({ i2c_1: { VCC: '5V', GND: 'GND', SDA: 'SDA' }, i2c_2: { VCC: '5V', GND: 'GND', SDA: 'SDA' } }).filter(c => c[0] != 'none'), [], 'I2C bus lines are always shared');
   } finally { for (const k of ['sens5', 'onewire', 'i2c']) { delete FIT[k]; delete P[k]; } }
 });
+test('all pins together, pin groups, supply spare without direct wire, and missing all/self (1g)', () => {
+  // 4 lamps of 10 mA each sinking into 4 pins (5V -> r300 -> lamp -> pin): total in = 40 mA > all (30 mA)
+  const sink4 = Object.fromEntries(['A', 'B', 'C', 'D'].flatMap((p, i) => [[`r300_${i}`, { 1: '5V', 2: 'm' + i }], [`lamp_${i}`, { plus: 'm' + i, minus: p }]]));
+  assert.ok(el(sink4, out('A', 'B', 'C', 'D')).some(c => c[0] == 'stop' && /^The pins together take too much/.test(c[1]) && /about 40 mA/.test(c[2])));
+  // Right circuit: 3 lamps sourcing (30 mA out) + 3 lamps sinking (30 mA in) -> each <= all (30 mA), quiet!
+  const mix = {
+    ...Object.fromEntries(['A', 'B', 'C'].flatMap((p, i) => [[`r300_o${i}`, { 1: p, 2: 'mo' + i }], [`lamp_o${i}`, { plus: 'mo' + i, minus: 'GND' }]])),
+    ...Object.fromEntries(['D', 'E', 'F'].flatMap((p, i) => [[`r300_i${i}`, { 1: '5V', 2: 'mi' + i }], [`lamp_i${i}`, { plus: 'mi' + i, minus: p }]])),
+  };
+  assert.deepEqual(el(mix, out('A', 'B', 'C', 'D', 'E', 'F')).filter(c => c[0] != 'none'), [], 'out (30 mA) and in (30 mA) are counted separately');
+  // Pin groups: group [2, 3] has out: 15, in: 15; two 10 mA lamps on 2 and 3 -> Stop; split across 2 and 4 -> quiet
+  other('main', { groups: [{ pins: ['2', '3'], out: 15, in: 15 }] }, () => {
+    const src2 = { ...lamp('_1', 'A'), ...lamp('_2', 'B') };
+    assert.ok(el(src2, out('A', 'B'), { plan: { pin: { A: 'U.2', B: 'U.3' } } }).some(c => c[0] == 'stop' && /^One group of pins gives too much/.test(c[1]) && /about 20 mA/.test(c[2])));
+    assert.deepEqual(el(src2, out('A', 'B'), { plan: { pin: { A: 'U.2', B: 'U.4' } } }).filter(c => c[0] != 'none'), []);
+    const snk2 = { r300_1: { 1: '5V', 2: 'x1' }, lamp_1: { plus: 'x1', minus: 'A' }, r300_2: { 1: '5V', 2: 'x2' }, lamp_2: { plus: 'x2', minus: 'B' } };
+    assert.ok(el(snk2, out('A', 'B'), { plan: { pin: { A: 'U.2', B: 'U.3' } } }).some(c => c[0] == 'stop' && /^One group of pins takes too much/.test(c[1]) && /about 20 mA/.test(c[2])));
+  });
+  // Supply spare counted even when no part is wired directly to that rail (B3)
+  other('main', { volts: 3.3, most: 3.6, pinMax: 20, all: 200, hubs: { GND: ['GND'], '3V3': ['3V3'], '5V': ['5V'] }, spare: { '3V3': 25 } }, () => {
+    const three = ohm(100, () => el({ ...lamp('_1', 'A'), ...lamp('_2', 'B'), ...lamp('_3', 'C') }, out('A', 'B', 'C'))); // 3 * (3.3-2)/100 = 39 mA > 25 mA
+    assert.ok(three.some(c => c[0] == 'stop' && /^The 3\.3 V of the tiny board is not enough/.test(c[1]) && /about 39 mA/.test(c[2])));
+    const one = ohm(100, () => el(lamp('_1', 'A'), out('A'))); // 13 mA <= 25 mA
+    assert.deepEqual(one.filter(c => c[0] != 'none'), []);
+  });
+  // Missing all (>50 mA from pins -> Check first; <=50 mA -> quiet) and missing self (>100 mA total -> Check first; <=100 mA -> quiet)
+  other('main', { all: undefined, pinMax: 20 }, () => {
+    const six = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F'].flatMap((p, i) => [[`r300_${i}`, { 1: p, 2: 'm' + i }], [`lamp_${i}`, { plus: 'm' + i, minus: 'GND' }]]));
+    assert.ok(el(six, out('A', 'B', 'C', 'D', 'E', 'F')).some(c => c[0] == 'check' && /what all pins of the tiny board can give/.test(c[1])));
+    const five = Object.fromEntries(['A', 'B', 'C', 'D', 'E'].flatMap((p, i) => [[`r300_${i}`, { 1: p, 2: 'm' + i }], [`lamp_${i}`, { plus: 'm' + i, minus: 'GND' }]]));
+    assert.deepEqual(el(five, out('A', 'B', 'C', 'D', 'E')).filter(c => c[0] != 'none'), [], '50 mA from pins gets no question');
+  });
+  other('main', { self: undefined }, () => {
+    assert.ok(el({ horn_1: { plus: '5V', minus: 'GND' }, ...lamp('_1', 'A') }, out('A')).some(c => c[0] == 'check' && /needs for itself/.test(c[1])), '110 mA total asks about self');
+    assert.deepEqual(el({ horn: { plus: '5V', minus: 'GND' } }).filter(c => c[0] != 'none'), [], '100 mA total gets no question');
+  });
+});

@@ -5,7 +5,7 @@ const pair = (a, b) => [[a, 0, 0], [b, 1, 0]], round = [{ a: [1.27, 0], b: [1.27
 export const parts = [
   part('main', 'Tiny board, blue', {
     me: 'the tiny board', job: 'Tiny', why: { GND: 'Ground for all.', '5V': 'Plus for all.' }, checks: [['none', 'The tiny board is known', 'It is in the test.', 0]], help: [['No port', 'Try another cable.', 'usb'], ['No answer', 'Start it again.']],
-    board: { at: [-60, 0], size: [40, 50], room: [5, 0, 5, 0], slide: [-20, 0, -30, 20], usb: [0, 15, 5], volts: 5, high: [5, 8], light: 'PWR', off: 'Leave its round socket empty.', again: 'Press its reset button.', pinMax: 10, all: 30,
+    board: { at: [-60, 0], size: [40, 50], room: [5, 0, 5, 0], slide: [-20, 0, -30, 20], usb: [0, 15, 5], volts: 5, high: [5, 8], light: 'PWR', off: 'Leave its round socket empty.', again: 'Press its reset button.', pinMax: 10, all: 30, self: 100,
       pins: { GND: [38, 2], GND2: [38, 5], '5V': [38, 8], 2: [38, 14], 3: [38, 17], 4: [38, 20], 5: [38, 23], A0: [38, 30], A1: [38, 33], SDA: [38, 40] }, hubs: { GND: ['GND', 'GND2'], '5V': ['5V'] }, same: [['GND', 'GND2'], ['SDA', 'A1']], near: { GND: 'next to the edge' },
       can: { any: ['2', '3', '4', '5', 'A0'], dim: ['3', '5'], measure: ['A0'], notice: ['2'] }, start: [{ t: 'Send the program', b: 'Press the arrow in the app.', copy: true }] },
   }, { src: sheet('main-pins', 'main-power') }),

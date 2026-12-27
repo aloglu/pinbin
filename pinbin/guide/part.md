@@ -92,12 +92,13 @@ Never copy a number from these examples. Take each one from the maker's page or 
 | `volts` | How many volts a signal pin sends. One power in `hubs` must have the same volts |
 | `most` | The most volts that a signal pin can take. A pin of a 3.3 V board often breaks at 5 V. Needed if the board gives a power with more volts than `volts` |
 | `spare` | How many mA a power pin has left for other parts: `{"3V3": 300}`. Needed for each power that is not 5 V |
-| `self` | The most mA that the board needs for itself. A board with Wi-Fi can need several hundred. Without it, Pinbin counts 100 |
+| `self` | The most mA that the board needs for itself. A board with Wi-Fi can need several hundred. Without it, Pinbin counts 100 and asks to check first when parts use more than 100 mA |
 | `bus` | Which pin a connection with a fixed name uses: `{"SDA": "D1", "SCL": "D2"}` |
 | `num` | The number of a pin in the program, if the name on the board is not that number: `{"D1": 11}`. A name such as `7` or `A0` does not need it |
 | `can` | What each pin can do: on and off (`any`), `attachInterrupt` (`notice`), `analogWrite` (`dim`), `analogRead` (`measure`). Leave out each pin that the USB cable, the memory or a light on the board uses, or that must be free when the board starts. A pin that cannot send belongs only in `measure` |
 | `same` | Pins that are one contact: `[["SDA", "A4"]]` |
-| `pinMax`, `all` | How many mA one pin can give for a long time, and all pins together. Not the highest value that it survives |
+| `pinMax`, `all` | How many mA one pin can give for a long time, and all pins together (out and in are counted separately). Not the highest value that it survives. Without `all`, Pinbin asks to check first when pins use more than 50 mA |
+| `groups` | Optional pin groups with their own limit: `[{"pins": ["2", "3", "4"], "out": 100, "in": 100}]`. Each group needs valid pin names and at least `out` or `in` |
 | `near` | What stands next to a pin that is hard to find: `{"GND": "next to 13"}` |
 | `usb` | The place of its USB socket in mm: x, y, and its height above the face of the board. With `legs`, measure from the first leg |
 | `socket`, `cable` | The kind of its USB socket: `B` (square), `mini`, `micro` or `C`. Look at the photo or at the maker's page, because boards with the same name can differ. `cable` is the id of the part record of the matching cable. If there is none, create it, with the count that the person tells you. The cable must also carry data, because some cables only charge. A board with the square socket needs neither: its cable has the id `usbb` |
@@ -125,7 +126,7 @@ These numbers are for the checks of the electricity. Pinbin knows none of them b
 | `power`, `recharge`, `chargeMax` | Of a battery: `power` is `[3, 4.2]`, its volts when it is empty and when it is full. `recharge` is `true` if it can be charged and `false` if not. `chargeMax` is the most mA that it can be charged with, from the maker's sheet |
 | `supply` | Of a main board, each pin that gives power: `{"3V3": {"volts": 3.3, "spare": 200, "src": 0}, "5V": {"volts": 5, "usb": true}}`. `spare`: how many mA it has left for other parts, after the board took its own. `usb`: the pin gives nothing without the USB cable |
 | `charge`, `chargeMa` | Of a main board or charger: `charge` is at how many volts it stops to charge a battery (must match the full volts of the battery), and `chargeMa` is how many mA it charges with |
-| `pin` | The signal pins of a main board: `{"volts": 3.3, "ma": 20, "most": 3.6, "low": 0.8, "high": 2.4, "reads": 2.8, "measure": ["A0"], "src": 1}`. `volts`: what a pin gives when it is on. `most`: more can break it. Below `low` it is off, and above `high` it is on. `reads`: the most volts that it can measure. `measure`: the pins that can |
+| `pin` | The signal pins of a main board: `{"volts": 3.3, "ma": 20, "all": 100, "most": 3.6, "low": 0.8, "high": 2.4, "reads": 2.8, "measure": ["A0"], "src": 1}`. `volts`: what a pin gives when it is on. `all`: optional limit for all pins together (out and in separately). `groups`: optional list of `{"pins": […], "out": mA, "in": mA}`. `most`: more can break it. Below `low` it is off, and above `high` it is on. `reads`: the most volts that it can measure. `measure`: the pins that can |
 
 ## Places in a text
 Pinbin fills these in, so a text is right for every layout. Never write a hole or a pin yourself.

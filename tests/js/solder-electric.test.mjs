@@ -326,7 +326,9 @@ test('lights and motors count for the pin that gives power', () => {
   only(small({ led: on2('lamp', '3V3', 'GND'), r: res(1000, '3V3', 'GND') }), 'stop', /^The lamp has no resistor/); // It says this once, and not again for the pin that gives the power
   // Loads above 5000 mA are never dropped (S6a, S6b)
   has('drum', { ma: 6000, coil: 0 }, () => {
-    only(small({ pins: { P1: 'A' }, m: on2('drum', 'A', 'GND') }), 'stop', /^The drum needs more than a pin can give\. It needs about 6000 mA/);
+    const p = of(small({ pins: { P1: 'A' }, m: on2('drum', 'A', 'GND') }), 'stop').map(line);
+    assert.ok(p.some(t => /^The drum needs more than a pin can give\. It needs about 6000 mA/.test(t)), p.join('\n'));
+    assert.ok(p.some(t => /^The 3\.3 V pin must give too much\. The parts need about 6000 mA/.test(t)), p.join('\n'));
     only(small({ m: on2('drum', '3V3', 'GND') }), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 6000 mA/);
   });
 });
@@ -348,6 +350,38 @@ test('solver edge cases: ohm 0, 2-of-3 buttons, >8 buttons, one-position reversa
     // Back-feeding 3V3 from 5V through a resistor (S11)
     only(small({ pins: { '5V': '5V', ...SPINS }, s: screen(), r: res(100, '5V', '3V3') }), 'stop', /^Electricity goes backward into the 3\.3 V pin\./);
   } finally { delete PADS.zero; delete PADS.btn1; delete PADS.dpdt; }
+});
+test('all pins together, pin groups, and pin power on supply on a board for solder (1g)', () => {
+  // 4 pins each driving a 13 mA lamp (52 mA total) -> with all: 40 Stop; without all (>50 mA) Check first; with all: 60 quiet
+  const four = (to = 'GND') => ({
+    pins: { P1: 'A1', P2: 'A2', P3: 'A3', P4: 'A4' },
+    ...Object.fromEntries([1, 2, 3, 4].flatMap(i => to == 'GND'
+      ? [['r' + i, res(100, 'A' + i, 'x' + i)], ['l' + i, on2('lamp', 'x' + i, 'GND')]]
+      : [['r' + i, res(100, '3V3', 'x' + i)], ['l' + i, on2('lamp', 'x' + i, 'A' + i)]])),
+  });
+  only(pinIs({ all: 40 }, () => small(four('GND'))), 'stop', /^The pins together give too much\. It is about 52 mA, and all pins of the main board together can give 40 mA\./);
+  only(pinIs({ all: 40 }, () => small(four('3V3'))), 'stop', /^The pins together take too much\. It is about 52 mA, and all pins of the main board together can take 40 mA\./);
+  only(pinIs({ all: undefined }, () => small(four('GND'))), 'check', /^Pinbin does not know what all pins of the main board can give\. The pins use about 52 mA together/);
+  quiet(pinIs({ all: 60 }, () => small(four('GND'))));
+  // Out and in counted separately: 3 sourcing (39 mA) + 3 sinking (39 mA) with all: 40 -> quiet!
+  const mix = {
+    pins: { P1: 'A1', P2: 'A2', P3: 'A3', P4: 'B1', P5: 'B2', P6: 'B3' },
+    ...Object.fromEntries([1, 2, 3].flatMap(i => [['ro' + i, res(100, 'A' + i, 'xo' + i)], ['lo' + i, on2('lamp', 'xo' + i, 'GND')], ['ri' + i, res(100, '3V3', 'xi' + i)], ['li' + i, on2('lamp', 'xi' + i, 'B' + i)]])),
+  };
+  quiet(pinIs({ all: 40 }, () => small(mix)));
+  // Pin groups
+  only(pinIs({ all: 100, groups: [{ pins: ['P1', 'P2'], out: 20, in: 20 }] }, () => small(four('GND'))), 'stop', /^One group of pins gives too much\. These pins together give about 26 mA, and that group on the main board can give 20 mA\./);
+  only(pinIs({ all: 100, groups: [{ pins: ['P1', 'P2'], out: 20, in: 20 }] }, () => small(four('3V3'))), 'stop', /^One group of pins takes too much\. These pins together take about 26 mA, and that group on the main board can take 20 mA\./);
+  // Pin power counts on 3V3 supply EVEN when no wire touches the 3V3 pin (gap 2a)
+  const free3v3 = [...PADS['board-a'].free, '3V3'];
+  const fourNo3v3 = () => look({
+    main: { part: 'board-a', legs: { GND: 'GND', P1: 'A1', P2: 'A2', P3: 'A3', P4: 'A4' } },
+    ...Object.fromEntries([1, 2, 3, 4].flatMap(i => [['r' + i, res(100, 'A' + i, 'x' + i)], ['l' + i, on2('lamp', 'x' + i, 'GND')]])),
+  });
+  only(using('board-a', { free: free3v3, pin: { ...BOARD.pin, all: undefined } }, fourNo3v3), 'check', /^Pinbin does not know what all pins of the main board can give\. The pins use about 52 mA together/);
+  only(using('board-a', { free: free3v3, supply: { ...BOARD.supply, '3V3': { ...BOARD.supply['3V3'], spare: 40 } } }, fourNo3v3), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 52 mA\. The main board has about 40 mA left for them\./);
+  // Sinking pins from 3V3 also count against 3V3 spare
+  only(pinIs({ all: 100 }, () => gives('3V3', { spare: 40 }, () => small(four('3V3')))), 'stop', /^The 3\.3 V pin must give too much\. The parts need about 52 mA\. The main board has about 40 mA left for them\./);
 });
 
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too

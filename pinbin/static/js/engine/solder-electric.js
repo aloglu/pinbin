@@ -96,7 +96,7 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   }
 
   // ---- The pins of the main board
-  const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => n != 'GND' && !brain.f.supply[n]) : [], sure = pin && ['ma', 'reads', 'volts', 'most', 'low', 'high'].every(k => pin[k]) && pin.measure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS); for (const n of pins) (by[net(brain, n)] ||= []).push(n);
+  const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => n != 'GND' && !brain.f.supply[n]) : [], sure = pin && ['ma', 'reads', 'volts', 'most', 'low', 'high'].every(k => pin[k]) && pin.measure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS), actNets = []; for (const n of pins) (by[net(brain, n)] ||= []).push(n);
   for (const [n, l] of Object.entries(by)) {
     const on = l.map(q => `${brain.id}.${q}`), top = most(full, s => s.of(n)), near = uniq(ohms.filter(w => w.a == n || w.b == n).map(w => w.o.id)), still = full[0];
     if (l.length > 1) check(`${and(l)} touch each other`, `These pins of ${brain.me} are on the same connection. If the program sends different signals on them, ${brain.me} can break.`, on);
@@ -106,7 +106,10 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     const how = soft.length ? lit : solve, mine = l => l.filter(s => s.held(n).kind == 'pin'), sent = mine([0, pin.volts].flatMap(v => run(volts[1], [{ net: n, v, kind: 'pin' }], how))); seen.push(...sent);
     // A light or a motor can stand between two pins. So here all other pins give the opposite. Pinbin does not know which pins only listen, so this counts only for such a part
     const two = soft.length ? mine([0, pin.volts].flatMap(v => run(volts[1], [{ net: n, v, kind: 'pin' }, ...Object.keys(by).filter(q => q != n).map(q => ({ net: q, v: pin.volts - v, kind: 'other pin' }))], lit))) : []; pairs.push(...two);
-    const flows = [...sent.map(s => [Math.abs(s.out(n)) * 1000, s]), ...two.map(s => [Math.min(Math.abs(s.out(n)) * 1000, soft.reduce((a, w) => a + s.through(w), 0)), s])].filter(f => !soft.length || !wild(f[1])), [flow, worst] = flows.sort((a, b) => b[0] - a[0])[0] || [], load = flow > pin.ma && soft.find(w => w.ma && worst.through(w) * 2 > flow);
+    const okRun = s => !soft.length || !wild(s), capSoft = s => Math.min(Math.abs(s.out(n)) * 1000, soft.reduce((a, w) => a + s.through(w), 0));
+    const meas = top > pin.low && top < ON * pin.volts && !soft.some(w => sent.filter(okRun).some(s => s.through(w) > .01));
+    if (!meas) actNets.push(n);
+    const flows = [...sent.map(s => [Math.abs(s.out(n)) * 1000, s]), ...two.map(s => [capSoft(s), s])].filter(f => okRun(f[1])), [flow, worst] = flows.sort((a, b) => b[0] - a[0])[0] || [], load = flow > pin.ma && soft.find(w => w.ma && worst.through(w) * 2 > flow);
     if (load) stop(`${cap0(load.o.me)} needs more than a pin can give`, `It needs about ${Math.round(flow)} mA, and a pin of ${brain.me} can give about ${pin.ma} mA. It needs a transistor in between.`, [load.o.id, ...on]);
     else if (flow > pin.ma) stop(`${pinName(l[0])} must give too much`, `It can be about ${Math.round(flow)} mA, and a pin of ${brain.me} can give about ${pin.ma} mA. The resistor needs more Ω.`, [...on, ...near]);
     else if (top > pin.low && top < ON * pin.volts) { // Resistors make a voltage in between, so the program must measure it
@@ -117,6 +120,30 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   }
 
   if (pins.length && !sure) check(`Pinbin has no numbers for the pins of ${brain.me}`, `Its record does not say all that they can give and take, so no check covers them. ${ask}`, [brain.id]);
+  const howAll = soft.length ? lit : solve, okAll = s => !soft.length || !wild(s);
+  const allHi = sure && actNets.length ? run(volts[1], actNets.map(n => ({ net: n, v: pin.volts, kind: 'pin' })), howAll).filter(okAll) : [];
+  const allLo = sure && actNets.length ? run(volts[1], actNets.map(n => ({ net: n, v: 0, kind: 'pin' })), howAll).filter(okAll) : [];
+  const totalFor = (sub, v) => {
+    const val = (s, cap) => {
+      const m = sub.map(n => { const h = s.held(n); return h && ['pin', 'other pin'].includes(h.kind) && h.v === v ? Math.max(0, (v ? s.out(n) : -s.out(n)) * 1000) : 0; });
+      const tot = m.reduce((a, x) => a + x, 0);
+      return [cap ? Math.min(tot, soft.reduce((a, w) => a + s.through(w), 0)) : tot, sub.filter((_, i) => m[i] > .01).flatMap(n => by[n].map(q => `${brain.id}.${q}`))];
+    };
+    const runs = [...(v ? allHi : allLo).map(s => val(s, false)), ...pairs.filter(okAll).map(s => val(s, true))];
+    return runs.sort((a, b) => b[0] - a[0])[0] || [0, []];
+  };
+  const [ownOut, outPins] = totalFor(actNets, pin?.volts), [ownIn, inPins] = totalFor(actNets, 0);
+  if (sure) {
+    if (pin.all && ownOut > pin.all + .01) stop('The pins together give too much', `It is about ${Math.round(ownOut)} mA, and all pins of ${brain.me} together can give ${pin.all} mA.`, outPins);
+    if (pin.all && ownIn > pin.all + .01) stop('The pins together take too much', `It is about ${Math.round(ownIn)} mA, and all pins of ${brain.me} together can take ${pin.all} mA.`, inPins);
+    if (!pin.all && Math.max(ownOut, ownIn) > 50) check(`Pinbin does not know what all pins of ${brain.me} can give`, `The pins use about ${Math.round(Math.max(ownOut, ownIn))} mA together, and the record of ${brain.me} does not say their total limit. ${ask}`, uniq([...outPins, ...inPins]));
+    for (const g of pin.groups || []) {
+      const inG = actNets.filter(n => by[n].some(p => g.pins.includes(p))); if (!inG.length) continue;
+      const [gOut, gOnOut] = totalFor(inG, pin.volts), [gIn, gOnIn] = totalFor(inG, 0);
+      if (g.out && gOut > g.out + .01) stop('One group of pins gives too much', `These pins together give about ${Math.round(gOut)} mA, and that group on ${brain.me} can give ${g.out} mA.`, gOnOut);
+      if (g.in && gIn > g.in + .01) stop('One group of pins takes too much', `These pins together take about ${Math.round(gIn)} mA, and that group on ${brain.me} can take ${g.in} mA.`, gOnIn);
+    }
+  }
 
   // ---- Lights, diodes and loads: with each pin on and off
   const every = [...seen, ...pairs], okFed = new Set(fed.map(f => f[0]));
@@ -148,10 +175,16 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   if (cold.length) check(...howHot(and(uniq(cold.map(c => c[0].me))), Math.max(...cold.map(c => c[1])), cold.length > 1), uniq(cold.map(c => c[0].id)));
 
   // ---- All parts on one pin that gives power together
-  const strong = []; for (const n of gives) {
-    const { spare, src: from } = brain.f.supply[n], eat = fed.filter(f => f[1].kind == n).map(f => f[0]), calm = shine.filter(s => !soft.length || !wild(s)), back = seen.some(s => (!soft.length || !wild(s)) && s.out(net(brain, n)) * 1000 < -.01), sum = eat.reduce((s, o) => s + o.f.ma, most(calm, s => Math.max(0, s.out(net(brain, n)) * 1000)) ?? 0), pinOf = `${powerName(brain.f, n)} pin`, on = [brain.id, ...eat.map(o => o.id)], need = `about ${Math.ceil(sum - 1e-9)} mA`;
+  const pinSupply = pin?.volts && (Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts && !brain.f.supply[n].usb) || Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts));
+  const supplies = uniq([...gives, ...(pinSupply && ownOut > .01 ? [pinSupply] : [])]);
+  const strong = []; for (const n of supplies) {
+    const { spare, src: from } = brain.f.supply[n], wired = gives.includes(n), eat = fed.filter(f => f[1].kind == n).map(f => f[0]), calm = shine.filter(s => !soft.length || !wild(s)), back = wired && seen.some(s => (!soft.length || !wild(s)) && s.out(net(brain, n)) * 1000 < -.01);
+    const base = wired ? most(calm, s => Math.max(0, s.out(net(brain, n)) * 1000)) ?? 0 : 0;
+    const sinkExtra = wired ? Math.max(0, (most(allLo, s => Math.max(0, s.out(net(brain, n)) * 1000)) ?? 0) - base) : 0;
+    const pinDraw = n == pinSupply ? ownOut : 0;
+    const sum = eat.reduce((s, o) => s + o.f.ma, base + sinkExtra + pinDraw), pinOf = `${powerName(brain.f, n)} pin`, on = uniq([brain.id, ...eat.map(o => o.id), ...(pinDraw > .01 ? outPins : []), ...(sinkExtra > .01 ? inPins : [])]), need = `about ${Math.ceil(sum - 1e-9)} mA`;
     if (back) stop(`Electricity goes backward into the ${pinOf}`, `Another source pushes electricity back into the ${pinOf} of ${brain.me}. This can break ${brain.me}.`, [brain.id]);
-    if (sum > spare) stop(`The ${pinOf} must give too much`, `The parts need about ${Math.round(sum)} mA. ${cap0(brain.me)} has about ${spare} mA left for them.`, on);
+    if (sum > spare + .01) stop(`The ${pinOf} must give too much`, `The parts need about ${Math.round(sum)} mA. ${cap0(brain.me)} has about ${spare} mA left for them.`, on);
     else if (sum > 1e-9 && !spare) check(`Pinbin does not know what the ${pinOf} can give`, `The parts need ${need} from it. The record of ${brain.me} does not say how much it has left. ${ask}`, on);
     else if (eat.length) { const like = eat.filter(o => o.f.like); strong.push([`The ${pinOf} is strong enough`, `${cap0(and(eat.map(o => o.me)))} ${eat.length > 1 ? 'need' : 'needs'} ${need}. ${cap0(brain.me)} has about ${spare} mA left for them.${like.length ? ` The number for ${and(like.map(o => o.me))} comes from a similar one. Nobody has measured yours.` : ''}`, on, uniq([from, ...like.map(o => o.f.like)]).filter(Boolean).join(' ')]); }
   }

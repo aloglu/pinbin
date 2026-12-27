@@ -329,10 +329,24 @@ export function electric(pr) {
     }
     for (const p of powNets) if (railMinOut(p) < -.01) stop(`Electricity goes backward into ${voltSay(p)}`, `Another source pushes electricity back into ${voltSay(p)} of ${B.me}. This can break ${B.me}.`, parts.filter(o => Object.values(o.legs).includes(p)).map(o => o.id));
     {
-      const from = l => sum(l.map(s => together(facts.filter(f => f.src == s)))), own = from(outs), all = own + from(nets.filter(pow)), on = idsOf(facts), most = 500 - (B.self ?? 100);
-      if (all > most) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives ${most} mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
-      for (const n of nets.filter(pow)) { const i = from([n]) + (voltsOf(n) == V ? own : 0), spare = B.spare?.[n]; if (spare && i > spare) stop(`The ${voltSay(n)} of ${B.me} is not enough`, `Everything on it together needs about ${Math.round(i)} mA, and ${B.me} can give ${spare} mA there.`, idsOf(facts.filter(f => f.src == n || voltsOf(n) == V && outs.includes(f.src)))); }
-      if (B.all && own > B.all) stop('The pins together give too much', `It is about ${Math.round(own)} mA, and all pins of ${B.me} together can give ${B.all} mA.`, on);
+      const outOf = s => { const m = facts.filter(f => f.src == s && isFinite(f.i)); if (!m.length) return 0; const p = pinOutAt(s, V); return m.some(f => f.q.some(e => e.ma)) ? Math.max(p, together(m)) : p; };
+      const inOf = s => { const m = facts.filter(f => f.end == s && isFinite(f.i)); if (!m.length) return 0; const p = pinOutAt(s, 0); return m.some(f => f.q.some(e => e.ma)) ? Math.max(p, together(m)) : p; };
+      const from = l => sum(l.map(s => together(facts.filter(f => f.src == s)))), ownOut = sum(outs.map(outOf)), ownIn = sum(outs.map(inOf)), all = ownOut + from(powNets), on = idsOf(facts), most = 500 - (B.self ?? 100);
+      if (all > most + .01) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives ${most} mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
+      if (fullRun && B.self === undefined && all > 100) L.push(['check', `Pinbin does not know what ${B.me} needs for itself`, `The parts use about ${Math.round(all)} mA, and the record of ${B.me} does not say how much the board itself needs. ${ASK}`, on]);
+      const allPows = [...new Set([...Object.keys(B.hubs || {}).filter(pow), ...powNets, ...Object.keys(B.spare || {})])];
+      for (const n of allPows) { const i = from([n]) + (voltsOf(n) == V ? ownOut : 0), spare = B.spare?.[n]; if (spare && i > spare + .01) stop(`The ${voltSay(n)} of ${B.me} is not enough`, `Everything on it together needs about ${Math.round(i)} mA, and ${B.me} can give ${spare} mA there.`, idsOf(facts.filter(f => f.src == n || voltsOf(n) == V && outs.includes(f.src)))); }
+      const outIds = idsOf(facts.filter(f => outs.includes(f.src))), inIds = idsOf(facts.filter(f => outs.includes(f.end)));
+      if (B.all && ownOut > B.all + .01) stop('The pins together give too much', `It is about ${Math.round(ownOut)} mA, and all pins of ${B.me} together can give ${B.all} mA.`, outIds.length ? outIds : on);
+      if (B.all && ownIn > B.all + .01) stop('The pins together take too much', `It is about ${Math.round(ownIn)} mA, and all pins of ${B.me} together can take ${B.all} mA.`, inIds.length ? inIds : on);
+      if (fullRun && !B.all && Math.max(ownOut, ownIn) > 50) L.push(['check', `Pinbin does not know what all pins of ${B.me} can give`, `The pins use about ${Math.round(Math.max(ownOut, ownIn))} mA together, and the record of ${B.me} does not say their total limit. ${ASK}`, [...new Set([...outIds, ...inIds])]]);
+      const boardPin = n => pr.plan.pin?.[n]?.slice(2) || B.bus?.[n] || B.same.find(s => s[0] == n)?.[0] || n;
+      for (const g of B.groups || []) {
+        const inG = outs.filter(s => g.pins.includes(boardPin(s))); if (!inG.length) continue;
+        const gOut = sum(inG.map(outOf)), gIn = sum(inG.map(inOf));
+        if (g.out && gOut > g.out + .01) stop('One group of pins gives too much', `These pins together give about ${Math.round(gOut)} mA, and that group on ${B.me} can give ${g.out} mA.`, idsOf(facts.filter(f => inG.includes(f.src))));
+        if (g.in && gIn > g.in + .01) stop('One group of pins takes too much', `These pins together take about ${Math.round(gIn)} mA, and that group on ${B.me} can take ${g.in} mA.`, idsOf(facts.filter(f => inG.includes(f.end))));
+      }
     }
     const misfit = new Set();
     for (const o of parts) {
