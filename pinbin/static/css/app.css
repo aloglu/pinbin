@@ -1979,17 +1979,118 @@ a.t {
 .visitor :is(#lists [data-page='to-buy'], .gear) {
   display: none;
 }
-/* The page for the sign-in */
+/* The page for the sign-in. Its button has a wire to a breadboard. The other pages at the door show the same board, and there the wire is loose.
+   --u: the space between two holes. --top: where the button starts. The wire goes into the hole 4, 14 */
+.door {
+  --u: clamp(15px, min(1.72vw, 3.9vh), 40px);
+  --top: calc(50dvh + 3.5 * var(--u) - 28px);
+  overflow-x: hidden;
+  background: var(--view);
+}
 .door main {
-  width: min(420px, 100%);
-  margin: 14vh auto 0;
-  padding: 24px;
+  position: relative;
+  box-sizing: border-box;
+  width: min(420px, 48%);
+  min-height: 100dvh;
+  padding: max(24px, calc(var(--top) - 58px)) 40px 40px;
+  background: var(--bg);
   font-size: 18px;
 }
 .door h1 {
   margin-bottom: 20px;
   font-size: 32px;
   line-height: 1.2;
+}
+.deck {
+  position: absolute;
+  top: calc(var(--top) + 28px - 14 * var(--u));
+  left: calc(100% + 3.4 * var(--u));
+  width: calc(33 * var(--u));
+  pointer-events: none;
+}
+.deck img {
+  display: block;
+  width: 100%;
+}
+.lamp { /* The light of the breadboard, when it is on */
+  position: absolute;
+  top: calc(12.5 * var(--u));
+  left: calc(8 * var(--u));
+  box-sizing: border-box;
+  width: calc(3 * var(--u));
+  height: calc(3 * var(--u));
+  border: calc(0.4 * var(--u)) solid #ffd84a66;
+  border-radius: 50%;
+  background: #fff6c2;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.door:has(#in:is(:hover, :focus-visible, :disabled)) .lamp {
+  opacity: 1;
+}
+.jumper {
+  position: absolute;
+  top: calc(13.75 * var(--u));
+  right: calc(28.75 * var(--u));
+  width: calc(7.65 * var(--u) + 40px);
+  height: calc(0.5 * var(--u));
+  border-right: calc(0.9 * var(--u)) solid #1d1f20;
+  background: var(--fill);
+}
+.door:not(:has(#in)) .jumper,
+.door:has(#known[hidden]) .jumper { /* Loose: it ends before the page */
+  width: calc(6 * var(--u));
+}
+.door:not(:has(#in)) main,
+.door:has(#known[hidden]) main {
+  padding-top: 12vh;
+}
+@media (max-width: 899px) and (orientation: portrait) { /* The board lies above, as a picture does on each page */
+  .door {
+    --u: 20px;
+    --top: max(330px, 60dvh);
+  }
+  .door main {
+    width: 100%;
+    overflow: hidden;
+    padding: calc(var(--top) - 58px) 24px 24px;
+  }
+  .door main::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--top) - 82px);
+    background: var(--view);
+    content: '';
+  }
+  .deck {
+    top: calc(var(--top) - 106px - 21 * var(--u));
+    left: 120px;
+  }
+  .jumper {
+    top: calc(13.75 * var(--u));
+    right: calc(28.75 * var(--u));
+    width: calc(0.5 * var(--u));
+    height: calc(7.25 * var(--u) + 107px);
+    border-top: calc(0.9 * var(--u)) solid #1d1f20;
+    border-right: 0;
+  }
+  .door:has(#known[hidden]) .deck,
+  .door:has(#known[hidden]) main::before {
+    display: none;
+  }
+  .door:has(#known[hidden]) main {
+    padding-top: 40px;
+  }
+  .door:not(:has(#in)) {
+    --top: 330px;
+  }
+  .door:not(:has(#in)) main {
+    padding-top: calc(var(--top) - 58px);
+  }
+  .door:not(:has(#in)) .jumper {
+    width: calc(0.5 * var(--u));
+    height: calc(5 * var(--u));
+  }
 }
 .door .b {
   display: block;
@@ -2049,7 +2150,7 @@ a.t {
   border-left: 4px solid #ffcc1f;
 }
 #said:not(:empty) {
-  margin-bottom: 16px;
+  margin-top: 16px;
   padding-left: 14px;
   border-left: 4px solid #ffcc1f;
 }
@@ -2082,16 +2183,8 @@ a.t {
   flex: 0 0 100%;
   margin-bottom: 8px;
 }
-.no-link main {
-  width: min(560px, 100%);
-  margin: 12vh auto 0;
-  padding: 24px;
-  font-size: 18px;
-}
 .no-link h1 {
-  margin-bottom: 8px;
   font-size: 26px;
-  line-height: 1.2;
 }
 
 /* A small window on a computer */

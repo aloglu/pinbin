@@ -13,8 +13,9 @@
   </head>
   <body class="door">
     <main>
+      <!-- The button has a wire to the breadboard. Its light is on while Pinbin asks for the passkey -->
+      <div class="deck" aria-hidden="true"><img src="/static/door.svg" alt="" /><i class="lamp"></i><i class="jumper"></i></div>
       <h1>Pinbin</h1>
-      <p id="said" role="status"></p>
       <div id="known">
         <button class="b k" id="in">Sign in</button>
         <button class="word" id="lost">Sign in with a code</button>
@@ -29,6 +30,7 @@
         <button class="b k">Make a passkey</button>
         <p class="sub">This device then opens Pinbin with your face, your finger or its own code. Pinbin has no password.</p>
       </form>
+      <p id="said" role="status"></p>
     </main>
   </body>
 </html>

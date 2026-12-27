@@ -48,6 +48,11 @@ export const signingIn = size => async t => {
     await p.tap('[data-sign-out]'); await p.is(window1); await p.tap('#ask .b', 'Cancel'); await p.is(`!${window1}`); assert.equal((await items()).length, 1);
     await p.tap('[data-sign-out]'); await p.is(window1); await p.tap('#ask .b', 'Sign out'); await door();
     assert.deepEqual(await seen('#code'), []); assert.equal((await fetch(url + '/api/workshop')).status, 401);
+    // The button has a wire: one end touches the button, and the other end is in the hole of the resistor. Nothing moves when a message comes, and the light goes on
+    const box = q => p.evaluate(`const r = document.querySelector('${q}').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(n => Math.round(n * 10) / 10)`), door1 = async () => [await box('#in'), await box('.deck img'), await box('.jumper'), await box('#lost')], lamp = () => p.evaluate(`return getComputedStyle(document.querySelector('.lamp')).opacity`);
+    const before = await door1(), [b, img, w] = before, u = (img[2] - img[0]) / 33, hole = [img[0] + 4 * u, img[1] + 14 * u]; assert.ok(hole[0] > w[0] && hole[0] < w[2] && hole[1] > w[1] && hole[1] < w[3], 'the wire is in its hole');
+    assert.ok(size == 'phone' ? Math.abs(w[3] - b[1]) < 2.1 && w[0] > b[0] && w[2] < b[2] : Math.abs(w[0] - b[2]) < 2.1 && Math.abs((w[1] + w[3]) / 2 - (b[1] + b[3]) / 2) < 1.6, `the wire touches the button: ${w} ${b}`); assert.equal(await lamp(), '0');
+    await p.evaluate(`document.querySelector('#in').disabled = true; return 1`); await wait(350); assert.equal(await lamp(), '1'); await p.evaluate(`document.querySelector('#in').disabled = false; document.querySelector('#said').textContent = 'A message'; return 1`); assert.deepEqual(await door1(), before); await p.evaluate(`document.querySelector('#said').textContent = ''; return 1`);
     await p.send('WebAuthn.setUserVerified', { authenticatorId: mine, isUserVerified: false }); // The device does not know this face
     await p.tap('#in'); await p.is(`!document.querySelector('#in').disabled`); assert.equal((await seen('#in')).length, 1); assert.equal(await p.evaluate(`return !!document.querySelector('#app')`), false);
     await p.send('WebAuthn.setUserVerified', { authenticatorId: mine, isUserVerified: true });
