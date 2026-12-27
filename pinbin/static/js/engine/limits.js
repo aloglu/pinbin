@@ -47,7 +47,6 @@ export function guardOf(ways, coil, high, low, supplies = []) {
   if (small) return { status: 'small', diodes: small.diodes.filter(w => w.max < coil.ma - .01) };
   return { status: 'none' };
 }
-export const guarded = (ways, coil, high, low, supplies = []) => guardOf(ways, coil, high, low, supplies).status == 'ok';
 export const noDiode = me => [`${cap0(me)} has no diode`, `When ${me} stops, it pushes back for a moment with many volts. This can break the part that switches it. It needs a diode beside it that takes this push.`];
 export const smallDiode = (me, coilMe, max, need) => [`${cap0(me)} is too small for ${coilMe}`, `When ${coilMe} stops, about ${need} mA goes through ${me}. It can take ${max} mA at most, and it can break. Use a stronger diode.`];
 export const diodeNoMax = (me, coilMe, need) => [`Pinbin does not know what ${me} can take`, `When ${coilMe} stops, about ${need} mA goes through ${me}. Its record does not say how many mA it can take. ${ASK}`];

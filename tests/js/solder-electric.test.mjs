@@ -14,7 +14,7 @@ import { sample } from './load.mjs';
 
 const records = sample(); take({ draft: [], ...records });
 const DATA = records.project.find(p => p.id == 'meter'), COPY = structuredClone;
-for (const ohm of [47, 75, 100, 120, 150, 180, 1000, 10000, 47000, 75000]) P['t' + ohm] = { id: 't' + ohm, name: `Resistor ${ohm}`, fit: { ohm, watt: .25 } };
+for (const ohm of [47, 68, 75, 100, 120, 150, 180, 1000, 10000, 47000, 75000]) P['t' + ohm] = { id: 't' + ohm, name: `Resistor ${ohm}`, fit: { ohm, watt: .25 } };
 takeFits();
 const res = (ohm, a, b) => ({ part: ohm == 100000 ? 'r100000' : 't' + ohm, legs: { 1: a, 2: b } });
 const SAID = new Set(); // Every Stop and every Check first of this file, for the last test
@@ -444,6 +444,16 @@ test('a wire that is too thin for what goes through it', () => { // The screen a
   quiet(thin((charge + 40) / 1000)); const l = only(thin((charge + 20) / 1000), 'stop', new RegExp(`^A wire is too thin\\. Up to about ${charge + 32} mA can go through one wire\\. “Thin wire” can take ${charge + 20} mA at most\\. It can get very hot\\. Use a thicker wire\\.`)); assert.deepEqual(l[3], ['main']);
   using('battery-a', { chargeMax: 2000 }, () => using('board-a', { chargeMa: 468 }, () => { quiet(all()); quiet(all({ name: 'Thin wire' })); })); // 500 mA together
   using('battery-a', { chargeMax: 2000 }, () => using('board-a', { chargeMa: 470 }, () => { only(all({ name: 'Thin wire' }), 'check', /^Pinbin does not know what the wires can take\. .*The plan does not say how much “Thin wire” can take/); only(all(), 'check', /how much its wire can take/); quiet(thin(.6)); }));
+});
+
+test('more at the edges: a light on a pin close to its limit, one weak diode of four, and what a transistor switches from a pin', () => {
+  // 3.3 V from a pin. (3.3 − 2) / 68 Ω = 19.1 mA, and with 5 % less Ω 20.1 mA
+  only(small({ pins: { P1: 'A' }, led: on2('lamp', 'x', 'GND'), r: res(68, 'A', 'x') }), 'check', /^The lamp is close to its limit\. .*about 20 mA/); only(small({ pins: { P1: 'A' }, led: on2('lamp', 'x', 'A'), r: res(68, '3V3', 'x') }), 'check', /^The lamp is close to its limit/); only(small({ pins: { P1: 'A', P2: 'B' }, led: on2('lamp', 'x', 'B'), r: res(68, 'A', 'x') }), 'check', /^The lamp is close to its limit/);
+  has('bell', { coil: 1 }, () => { PADS.weak = { ...MORE.arrow, me: 'the weak arrow', ways: [{ ...MORE.arrow.ways[0], max: 5 }] }; PADS.open = { ...MORE.arrow, me: 'the open arrow', ways: [{ ...MORE.arrow.ways[0], max: undefined }] };
+    const h4 = (one, part) => { const l = { d1: ['A', '3V3'], d2: ['GND', 'A'], d3: ['B', '3V3'], d4: ['GND', 'B'] }; return small({ pins: { P1: 'A', P2: 'B' }, m: on2('bell', 'A', 'B'), ...Object.fromEntries(Object.entries(l).map(([id, [a, b]]) => [id, { ...on2('arrow', a, b), ...id == one ? { part } : {} }])) }); };
+    try { for (const id of ['d1', 'd2', 'd3', 'd4']) { assert.deepEqual(only(h4(id, 'weak'), 'stop', /^The weak arrow is too small for the bell\./)[3], ['m', id]); assert.deepEqual(only(h4(id, 'open'), 'check', /^Pinbin does not know what the open arrow can take\./)[3], ['m', id]); } } finally { delete PADS.weak; delete PADS.open; } });
+  // The pin gives the power of the light, and the transistor switches it to ground: (3.3 − 2) / 47 Ω = 28 mA
+  const from = max => using('valve', { ways: [MORE.valve.ways[0], { ...MORE.valve.ways[1], max }] }, () => small({ pins: { P1: 'A', P2: 'L' }, r2: res(100, 'L', 'x'), led: on2('lamp', 'x', 'c'), t: { part: 'valve', legs: { C: 'c', B: 'b', E: 'GND' } }, r: res(1000, 'A', 'b') })); quiet(from(14)); only(from(12), 'stop', /^Too much goes through the valve\. It must switch about 13 mA, and the valve can take 12 mA at most/);
 });
 
 test('every Stop and every Check first of this file, word by word', () => { // A person read each line of solder-checks.json. If a text changes on purpose, change it there too
