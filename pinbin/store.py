@@ -574,12 +574,24 @@ class Store:
         if rev != r["rev"]:
             raise Conflict("Somebody changed this in the meantime")
         if r["kind"] == "part":
-            uses = [x["id"] for x in self.all()["buy"] if x["part"] == id]
+            now = self.all()
+            uses = [x["id"] for x in now["buy"] if x["part"] == id and x["state"] != "arrived"]
             if uses:
                 raise Conflict(f"It is on the To Buy list. Remove {', '.join(uses)} first.")
-            uses = [x["name"] for x in self.all()["project"] if id in (x["board"], x.get("wire")) or any(o["part"] == id for o in x["with"].values())]
+            def _uses_part(x):
+                wires = (x.get("plan") or {}).get("wires")
+                return (id in (x["board"], x.get("wire"), x.get("bread"))
+                        or any(o["part"] == id for o in x["with"].values())
+                        or isinstance(wires, list) and any(isinstance(w, dict) and w.get("k") == id for w in wires)
+                        or id in (x.get("trial") or {}).get("has", {}))
+            uses = [x["name"] for x in now["project"] if _uses_part(x)]
+            uses += [x["name"] for x in now["part"] if x["id"] != id and (x.get("fit") or {}).get("like") == id]
+            uses += [f"draft {x['id']}" for x in now["draft"] if _uses_part(x["show"])]
             if uses:
                 raise Conflict(f"{', '.join(uses)} uses it")
+            for x in now["buy"]:
+                if x["part"] == id:
+                    self._save(n, x["id"], x["rev"] + 1, {k: v for k, v in x.items() if k not in ("id", "rev", "path")}, 1)
         if r["kind"] == "project" and any(b["project"] == id and b["state"] != "apart" for b in self.all()["build"]):
             raise Conflict("The person is building it or has built it. It can go after they took it apart.")
         if r["kind"] == "organizer":

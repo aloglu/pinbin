@@ -500,3 +500,26 @@ def test_the_largest_counts(s):
 def test_the_history_of_one_record_leaves_the_others_out(s):
     do(s, LAMP, {**LAMP, "id": "lamp2", "data": {**LAMP["data"], "name": "Blue LED"}})
     assert [d["id"] for d in s.history("lamp2")[0]["did"]] == ["lamp2"] and len(s.history()[0]["did"]) == 2
+
+
+def test_part_removal_checks_all_references_and_cleans_arrived_buys(s):
+    do(s, LAMP,
+       {"do": "create", "kind": "part", "id": "brd", "data": {"name": "Big breadboard", "type": "Boards"}},
+       {"do": "create", "kind": "part", "id": "w1", "data": {"name": "Wire", "type": "Wires and sockets"}},
+       {"do": "create", "kind": "part", "id": "base", "data": {"name": "Base part", "type": "Boards"}},
+       {"do": "create", "kind": "part", "id": "clone", "data": {"name": "Clone part", "type": "Boards", "fit": {"like": "base"}}},
+       {"do": "create", "kind": "part", "id": "solo", "data": {"name": "Solo part", "type": "Tools"}})
+    proj = {"name": "Demo", "goal": "Goal", "board": "base", "bread": "brd", "stages": [{"name": "First"}], "with": {"a": {"part": "lamp", "legs": {"1": "GND"}}}, "plan": {"wires": [{"k": "w1"}]}}
+    do(s, {"do": "create", "kind": "project", "id": "p1", "data": proj})
+    for pid in ("brd", "w1", "base"):
+        with pytest.raises(Conflict, match="uses it"):
+            do(s, {"do": "remove", "id": pid, "rev": 1})
+    do(s, {"do": "create", "kind": "draft", "id": "draft-1", "data": {"project": "p2", "say": "Try", "actions": [{"do": "create"}], "show": {**proj, "with": {"a": {"part": "solo", "legs": {"1": "GND"}}}}, "parts": []}})
+    with pytest.raises(Conflict, match="draft draft-1 uses it"):
+        do(s, {"do": "remove", "id": "solo", "rev": 1})
+    do(s, {"do": "remove", "id": "draft-1", "rev": 1},
+       {"do": "create", "kind": "buy", "id": "buy-old", "data": {"part": "solo", "want": 1, "state": "arrived"}})
+    n = do(s, {"do": "remove", "id": "solo", "rev": 1})
+    assert not any(p["id"] == "solo" for p in s.all()["part"]) and not any(b["id"] == "buy-old" for b in s.all()["buy"])
+    do(s, undo(n))
+    assert any(p["id"] == "solo" for p in s.all()["part"]) and any(b["id"] == "buy-old" for b in s.all()["buy"])

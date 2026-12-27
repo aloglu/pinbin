@@ -1091,3 +1091,12 @@ def test_the_person_keeps_a_model_and_its_projects_stay_right(web):
     plan = now(web, "project", "night")["plan"]
     assert not change(web, {"do": "keep", "id": "ldr", "rev": ldr["rev"] + 1})[1]
     assert now(web, "part", "ldr")["shape"] == eye(30) and now(web, "project", "night")["plan"] == plan
+
+
+def test_draft_rejects_existing_organizer_edit_and_build_actions(web):
+    assert not change(web, {"do": "create", "kind": "organizer", "id": "org1", "data": {"name": "Box", "rows": [[{"name": "A1"}]]}})[1]
+    night = now(web, "project", "night")
+    text, bad = change(web, {"do": "edit", "id": "night", "rev": night["rev"], "set": {"about": "Changed."}}, {"do": "edit", "id": "org1", "rev": 1, "set": {"name": "Box 2"}}, draft=True)
+    assert bad and "organizer cannot wait in a draft" in text
+    text, bad = change(web, {"do": "edit", "id": "night", "rev": night["rev"], "set": {"about": "Changed."}}, {"do": "create", "kind": "build", "id": "build-x", "data": {"project": "night", "state": "building"}}, draft=True)
+    assert bad and "build cannot wait in a draft" in text

@@ -66,7 +66,7 @@ class Work:
 
         def look():
             now = self.store.all()
-            target = _target(actions, {p["id"] for p in now["project"]})
+            target = _target(actions, {p["id"] for p in now["project"]}, {o["id"] for o in now["organizer"]}, {b["id"] for b in now["build"]})
             old = next((d for d in now["draft"] if d["project"] == target), None)
             after, _, told = self._look(actor, message, actions, {target: old["show"].get("plan")} if old else {})
             show = next(p for p in after["project"] if p["id"] == target)
@@ -227,11 +227,13 @@ def _not_a_draft(actions):
             raise Invalid("Pinbin writes drafts itself. Send the change of the project with draft: true. To keep a draft, send keep as the only action.")
 
 
-def _target(actions, projects):
+def _target(actions, projects, organizers=(), builds=()):
     """The one project of a draft."""
     ok = [a for a in actions if isinstance(a, dict) and a.get("do") in ("create", "edit")] if isinstance(actions, list) else []
-    if any(a.get("kind") == "organizer" for a in ok):
+    if any(a.get("kind") == "organizer" or a["do"] == "edit" and a.get("id") in organizers for a in ok):
         raise Invalid("An organizer cannot wait in a draft. Send it on its own, without draft.")
+    if any(a.get("kind") == "build" or a["do"] == "edit" and a.get("id") in builds for a in ok):
+        raise Invalid("A build cannot wait in a draft. Send it on its own, without draft.")
     if not ok or len(ok) != len(actions):
         raise Invalid("A draft can only create or edit records. Counts and removals wait until the person keeps it.")
     l = {a["id"] for a in ok if isinstance(a.get("id"), str) and (a.get("kind") == "project" or a["do"] == "edit" and a["id"] in projects)}

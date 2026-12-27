@@ -60,8 +60,8 @@ def _only(fields, record):
         out["src"] = [s if s.get("url") else {"name": ""} for s in out["src"]]
     if "from" in (out.get("shape") or {}):
         out["shape"] = {k: v for k, v in out["shape"].items() if k != "from"}
-    if "sources" in out:
-        out["sources"] = {k: s if s[1] else ["", "", ""] for k, s in out["sources"].items()}
+    if isinstance(out.get("sources"), dict):
+        out["sources"] = {k: s if isinstance(s, list) and len(s) > 1 and s[1] else ["", "", ""] for k, s in out["sources"].items()}
     return out
 
 

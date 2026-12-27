@@ -222,7 +222,7 @@ const group = (name, rows) => rows ? `<h3>${name}</h3><ul>${rows}</ul>` : '';
 const stripesOf = p => `<span class="strs">${(p.m3?.[0] == 'res' ? p.m3[1] : bandsFor(ohmOf(p), 5)).map(c => `<i style="background:${HUEC[c]}"></i>`).join('')}</span>`;
 export const pastRows = p => HIST.id != p.id || !HIST.rows ? `<li class="none0 ${HIST.failed ? '' : 'soon'}">${HIST.failed ? 'Pinbin does not answer. Open this again in a moment.' : 'One moment.'}</li>`
   : HIST.rows.map((c, i) => row('past', i, c.did.map(didSay).map(esc).join('. '), c.undone ? 'Undone' : when(c.at))).join('');
-const projectsOf = p => [...usesOf(p.id).map(([pr, n]) => ['project-' + pr.id, esc(pr.name), pr.done ? 'has' : 'needs', n]), ...DESK.flatMap(d => d.has.filter(h => h[0] == p.id).map(h => ['', esc(cap0(d.name.replace('the ', ''))), 'has', h[1]]))];
+const projectsOf = p => [...usesOf(p.id).map(([pr, n]) => ['project-' + pr.id, esc(pr.name), pr.done ? 'has' : 'needs', n]), ...DESK.flatMap(d => d.has.filter(h => h[0] == p.id).map(h => ['', esc(cap0(d.name.replace('the ', ''))), 'has', esc(h[1])]))];
 function usedRow(p) { // One project stands in the list. More of them stand together in a row that opens
   const l = projectsOf(p), [h, name, say, n] = l[0] || []; if (!l.length) return '';
   if (l.length > 1) return row('used', 0, 'Projects', l.length);

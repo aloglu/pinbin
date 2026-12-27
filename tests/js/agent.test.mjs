@@ -219,3 +219,9 @@ test('no layout: the answer says why', () => {
   const plan = text('node/planner.js'), kinds = [...plan.matchAll(/bad\.push\(\['([^']+)'/g)].map(m => m[1]);
   assert.ok(kinds.length > 5); for (const k of kinds) assert.ok(js(`'${k}' in BAD`), `${k} has no words`);
 });
+
+test('breadboard project rejects malformed sources and trial', () => {
+  assert.match(js(`wrongData(${J({ ...night, sources: { s1: 'bad' } })}).join()`), /sources must be/);
+  assert.match(js(`wrongData(${J({ ...night, trial: { name: 'Desk', has: { nope: 1 } } })}).join()`), /trial must be/);
+  assert.equal(say(js(`wrongData(${J({ ...night, sources: { s1: ['Sheet', 'https://example.com', 'Official'] }, trial: { name: 'Desk test', has: { ledr: 1 } } })})`)), '');
+});

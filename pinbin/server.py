@@ -38,12 +38,12 @@ BIGGEST = 1_000_000  # Bytes in one change
 
 
 async def raw(request):
-    got = b""
+    got = bytearray()
     async for some in request.stream():
-        got += some
+        got.extend(some)
         if len(got) > BIGGEST:
             raise Invalid("This is too big")
-    return got
+    return bytes(got)
 
 
 async def sent(request):
