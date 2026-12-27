@@ -256,6 +256,19 @@ def test_the_page_uses_the_same_rules(web):
     assert r.status_code == 200 and set(r.json()) == {"change", "again", "workshop"}
 
 
+def test_a_second_edit_in_one_change_cannot_skip_project_checks(web):
+    # Editing a project's board followed by archiving it in the same change must still run project checks
+    text, bad = change(web,
+                       {"do": "edit", "id": "night", "rev": 1, "set": {"board": "nano"}},
+                       {"do": "edit", "id": "night", "rev": 2, "set": {"archived": True}})
+    assert bad and "board must be a main board" in text and now(web, "project", "night")["rev"] == 1
+    # Editing a part's fit followed by its note in the same change must still recheck projects that use it
+    text, bad = change(web,
+                       {"do": "edit", "id": "r220", "rev": 1, "set": {"fit": {"ohm": 10}}},
+                       {"do": "edit", "id": "r220", "rev": 2, "set": {"note": "Checked."}})
+    assert bad and "Night light: Stop" in text and now(web, "part", "r220")["rev"] == 1
+
+
 def test_when_the_engine_does_not_answer(web, tmp_path, capsys):
     work, act = web.app.state.work, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Light."}}
     slow, broken = tmp_path / "slow", tmp_path / "broken"
