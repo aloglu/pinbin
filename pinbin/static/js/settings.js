@@ -17,7 +17,7 @@ const CHOICES = { theme: [['device', 'Same as this device'], ['light', 'Light'],
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(); // In a private window there may be none
 export const PREF = Object.fromEntries(Object.entries(CHOICES).map(([k, l]) => [k, l.some(([v]) => v == saved[k]) ? saved[k] : l[0][0]]));
 const themeSay = () => CHOICES.theme.find(([v]) => v == PREF.theme)[1];
-const themeBody = () => `<div role="radiogroup" aria-label="Colors">${CHOICES.theme.map(([v, n]) => `<button class="opt" role="radio" aria-checked="${PREF.theme == v}" data-set="theme" data-to="${v}">${n}</button>`).join('')}</div>`;
+const themeBody = () => `<div role="radiogroup" aria-label="Colors">${CHOICES.theme.map(([v, n]) => `<button class="opt" role="radio" aria-checked="${PREF.theme == v}" tabindex="${PREF.theme == v ? 0 : -1}" data-set="theme" data-to="${v}">${n}</button>`).join('')}</div>`;
 
 export function setTo(k, v) {
   if (!CHOICES[k]?.some(([x]) => x == v)) return;

@@ -88,7 +88,7 @@ export function editorOf(id) {
 }
 function follow() { // The picture follows each letter, and the field stays, so a keyboard on a phone never loses a letter
   const bad = wrong(), shape = drawnAs(ED.rows); $('#toast').hidden = true;
-  for (const b of $$('#rows [data-o=cell]')) { const [r, c] = b.dataset.at.split(' '), row = ED.rows[r], q = row[c]; b.style.cssText = shape(q, row); b.firstChild.textContent = b.title = b.ariaLabel = q.name; b.classList.toggle('er', bad?.[0] === same(q.name)); b.classList.toggle('long', q.name.length > 3); }
+  for (const b of $$('#rows [data-o=cell]')) { const [r, c] = b.dataset.at.split(' '), row = ED.rows[r], q = row[c], l = ED.id && q.id ? inDrawer(ED.id, q.id) : []; b.style.cssText = shape(q, row); b.firstChild.textContent = b.title = q.name; b.ariaLabel = `${q.name}, ${l.length ? l.map(p => p.name).join(', ') : 'empty'}`; b.classList.toggle('er', bad?.[0] === same(q.name)); b.classList.toggle('long', q.name.length > 3); }
   $('#rows .sketch').outerHTML = sketch();
   $('#rows .foot span').textContent = bad?.[1] || '';
   for (const b of $$('[data-o=save]')) b.disabled = !!bad;

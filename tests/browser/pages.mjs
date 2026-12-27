@@ -293,6 +293,11 @@ export const use = size => async t => {
     await p.key('ArrowDown'); await p.key('ArrowDown'); await p.key('ArrowDown'); await p.key('Enter');
     await p.is(`document.querySelector('h1')?.innerText.replaceAll('\\u00a0', ' ') == 'Red LED, 5 mm'`); // It passes the headings between the groups
     await p.evaluate(`document.querySelector('#rows [data-k=edit][data-i=owned]').focus(); return 1`); await p.key('Enter'); await p.evaluate(`document.querySelector('#f-owned').focus(); return 1`); await p.key('ArrowUp'); await p.key('Enter'); await saved('ledr', 'owned', 6);
+    // Settings theme radio group navigates with arrow keys, and bad place encoding does not crash
+    await p.go('/settings/colors'); await p.evaluate(`document.querySelector('[role=radio][aria-checked=true]').focus(); return 1`);
+    await p.key('ArrowDown'); assert.equal(await p.evaluate(`return document.activeElement?.dataset.to`), 'light');
+    await p.key('ArrowUp'); assert.equal(await p.evaluate(`return document.activeElement?.dataset.to`), 'device');
+    await p.go('/settings/storage/=%E0'); assert.match(await p.text('#toast'), /no such page/i); assert.match(p.errors.pop(), /^404 /);
   });
 
   await t.test('after an update of Pinbin, an open page loads again with the next step, and keeps a fresh count', async () => {

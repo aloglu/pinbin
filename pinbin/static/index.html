@@ -93,12 +93,12 @@
             <a class="sq gear" href="/settings" data-page="settings" aria-label="Settings" title="Settings"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg
             ></a>
-            <label class="find" hidden
+            <div class="find" hidden
               ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg
               ><input id="find" type="search" placeholder="Name, place or word" aria-label="Find a part or a project by its name, its place or a word" autocomplete="off" /><span id="hits" role="status"></span
               ><button class="sq" id="clr" aria-label="Close the search">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button
-            ></label>
+            ></div>
           </div>
           <div class="sc" id="ls"><ul></ul></div>
         </nav>
@@ -129,7 +129,7 @@
       </div>
     </div>
     <div id="tip" aria-hidden="true" hidden></div>
-    <div id="toast" role="status" hidden></div>
+    <div id="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <dialog id="ask" aria-labelledby="ask-t"></dialog>
     <script type="application/json" id="workshop">{}</script>
   </body>

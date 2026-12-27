@@ -21,7 +21,7 @@ export const placeFor = (p, name) => placeLike(name, p.place && inPlace(p.place)
 const MOVED = {}; // The new name of each place that got one. An older step of Back still has the old name
 const nameNow = t => places().includes(t) || !MOVED[t] ? t : nameNow(MOVED[t]);
 export const spotKey = name => 'set-storage:=' + encodeURIComponent(name);
-export const spotOf = id => nameNow(decodeURIComponent(id.slice(1)));
+export const spotOf = id => { try { return nameNow(decodeURIComponent(id.slice(1))); } catch { return ''; } };
 const simple = t => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); // As in server.py
 export const spotPath = name => { const s = simple(name); return s && !Object.values(ORG).some(o => o.path == s) && places().filter(t => simple(t) == s).length < 2 ? s : encodeURIComponent(name); }; // Two places with one address: each keeps its whole name
 export const spotAt = path => places().find(t => spotPath(t) == path || encodeURIComponent(t) == path);

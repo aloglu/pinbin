@@ -52,9 +52,9 @@ export function findParts(e) { if (e.dataset.oKind !== undefined) PUT.kind = e.v
 export function tick(id, on) { put1(P[id], on); redraw(); $(`#rows [data-tick="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); }
 
 export const putPress = {
-  only(at) { PUT.tab = at; redraw(); },
-  kind(t) { const l = $$('#rows [data-tick]').map(e => P[e.dataset.tick]).filter(p => p.type == t && fits(p)), on = !l.every(isIn); for (const p of l) put1(p, on); redraw(); },
-  out(id) { put1(P[id], false); redraw(); },
+  only(at) { PUT.tab = at; redraw(); $(`#rows [data-o=only][data-at="${CSS.escape(at)}"]`)?.focus({ preventScroll: true }); },
+  kind(t) { const l = $$('#rows [data-tick]').map(e => P[e.dataset.tick]).filter(p => p.type == t && fits(p)), on = !l.every(isIn); for (const p of l) put1(p, on); redraw(); $(`#rows [data-o=kind][data-at="${CSS.escape(t)}"]`)?.focus({ preventScroll: true }); },
+  out(id) { const btns = $$('#rows [data-o=out]'), i = btns.findIndex(b => b.dataset.at == id); put1(P[id], false); redraw(); const after = $$('#rows [data-o=out]'); (after[Math.min(i, after.length - 1)] || $('#rows [data-o-find]'))?.focus({ preventScroll: true }); },
   put() {
     const { page, set, out } = PUT, { at, name } = shown, ids = [...set].filter(id => P[id]), gone = [...out].filter(id => P[id]?.place == at), forget = () => { if (PUT.page == page) forgetParts(); };
     if (!at) return saveNew(ids, forget);

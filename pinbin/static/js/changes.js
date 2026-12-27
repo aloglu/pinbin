@@ -12,14 +12,15 @@ export const signIn = msg => hooks.toast(msg, () => location.reload(), 'Sign in'
 let told = false; // One message is enough until somebody signs in
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
+const utf8 = s => { let n = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : c >= 0xd800 && c <= 0xdbff ? (i++, 4) : 3; } return n; };
 export let line = Promise.resolve();
 
 export async function post(body, tries = 3) {
   for (let n = 1; ; n++) { // The reference stays the same, so a change that already arrived does not count twice
     try {
-      const r = await fetch('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, redirect: 'manual', keepalive: body.length < 60000, signal: AbortSignal.timeout(120000) }); // A phone that changes its network can leave a request without an end, and all others wait for it
+      const r = await fetch('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, redirect: 'manual', keepalive: utf8(body) < 60000, signal: AbortSignal.timeout(120000) }); // A phone that changes its network can leave a request without an end, and all others wait for it
       if (signedOut(r)) return [0, { out: true }]; // Nothing arrived, so nothing is lost
-      if (r.status < 500) return [r.status, await r.json()];
+      if (r.status < 500) return [r.status, await r.json().catch(() => ({}))];
     } catch { /* No connection */ }
     if (n == tries) return [0, {}];
     await pause(400 * n);

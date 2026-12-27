@@ -63,6 +63,7 @@ const edits = code => js(code).map(a => [a.id, a.set.place]);
 test('a place keeps its spelling', () => {
   assert.equal(call('placeLike', 'drawer 2'), 'Drawer 2'); assert.equal(call('placeLike', 'Drawer 3'), 'Drawer 3');
   assert.equal(call('placeLike', 'drawer 2', 'Drawer 2'), 'drawer 2'); // This place gets the other spelling
+  assert.equal(call('spotOf', '=%E0'), '', 'bad percent encoding never throws');
 });
 
 test('a part takes the spelling of a place that exists, except when it is alone there', () => {

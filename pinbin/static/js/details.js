@@ -107,7 +107,7 @@ function glide(s, to) { // A short move, so the eye can follow the row. It alway
 }
 let was0 = '', sel0 = ''; // What the column showed, and what was chosen. HOLD: the control that the person pressed, and its place on the screen. GLIDE: where the page is moving to
 export function drawDetails(p, pr, name, fresh, back) { // back: how far the person had scrolled, when they come back to this page
-  const a = document.activeElement, focus = a?.closest?.('#rows') && Object.keys(a.dataset).length ? [nameIt(a), a.dataset.done !== undefined || a.dataset.start !== undefined ? '[data-done]' : ''] : null, range = focus && /INPUT|TEXTAREA/.test(a.tagName) ? [a.selectionStart, a.selectionEnd] : null;
+  const a = document.activeElement, focus = a?.closest?.('#rows') && (Object.keys(a.dataset).length || a.id) ? [Object.keys(a.dataset).length ? nameIt(a) : `#${CSS.escape(a.id)}`, a.dataset.done !== undefined || a.dataset.start !== undefined ? '[data-done]' : ''] : null, range = focus && /INPUT|TEXTAREA/.test(a.tagName) ? [a.selectionStart, a.selectionEnd] : null;
   const old = scroller(), top = gliding() ? ST.glide.to : old?.scrollTop || 0, high = old?.clientHeight || 0, across = $('#code')?.scrollLeft || 0, step1 = ST.sel?.[0] == 'step', now = key(ST.cur) + (step1 ? ' step ' + ST.sel[1] : ''), left = back === undefined && was0.startsWith(key(ST.cur) + ' step') && !step1, sel1 = now + JSON.stringify(ST.sel), held = ST.hold;
   ST.hold = ST.glide = null;
   ST.redraw = true; $('#rows').innerHTML = small() ? `<div class="sc" data-t="${tabNow()}">${detailsBody(p, pr, name)}</div>` : detailsBody(p, pr, name).replace(/^(<header.*?<\/header>)([^]*)$/, (all, h, t) => `${h}<div class="sc" data-t="${tabNow()}">${t}</div>`); ST.redraw = false;

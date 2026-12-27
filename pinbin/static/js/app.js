@@ -146,6 +146,12 @@ addEventListener('keydown', e => {
   if (e.key == '/' && (!ST.guest || ST.base)) { e.preventDefault(); openSearch(); }
   if (e.key == 'Escape' && onPage() && !$('#ask').open) { if (ST.term || ST.pal) { ST.term = null; ST.pal = false; paint(); } else if (ST.entry.step === undefined && ST.cur[0] != 'find' && ST.sel) { ST.sel = null; paint(); } else away(goBack); return; } // One thing at a time: a word, the open row, the step, and then the page that opened this one
   if (stepNow() && !view.contains(t) && /^Arrow(Left|Right)$/.test(e.key)) $(`#rows [data-nav="${e.key == 'ArrowLeft' ? -1 : 1}"]`)?.click();
+  if (/^Arrow(Up|Down|Left|Right)$/.test(e.key) && t.getAttribute?.('role') == 'radio') {
+    e.preventDefault();
+    const l = $$('[role=radio]', t.closest('[role=radiogroup]') || document), next = l[(l.indexOf(t) + (/Up|Left/.test(e.key) ? -1 : 1) + l.length) % l.length];
+    next?.focus(); next?.click();
+    return;
+  }
   if (/^Arrow(Up|Down)$/.test(e.key) && t.matches?.('.r')) {
     e.preventDefault();
     const d = e.key == 'ArrowDown' ? 1 : -1, l = t.closest('#ls li');

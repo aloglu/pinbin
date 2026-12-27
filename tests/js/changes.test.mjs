@@ -6,10 +6,10 @@ import { load } from './load.mjs';
 async function page(answers) { // answers: for each request, a status with a body, or an Error for no connection
   const sent = [], said = [], painted = [], loads = [];
   const fetch = async (url, o) => {
-    sent.push({ url, redirect: o?.redirect, body: o?.body && JSON.parse(o.body) });
+    sent.push({ url, redirect: o?.redirect, keepalive: o?.keepalive, body: o?.body && JSON.parse(o.body) });
     const a = answers.shift();
     if (!a) throw new Error('No connection');
-    return { type: a[0] ? 'basic' : 'opaqueredirect', ok: a[0] == 200, status: a[0], json: async () => a[1] };
+    return { type: a[0] ? 'basic' : 'opaqueredirect', ok: a[0] == 200, status: a[0], json: async () => { if (a[1] instanceof Error) throw a[1]; return a[1]; } };
   };
   const js = await load({ part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned: 2 }] },
     { fetch, setTimeout: f => setTimeout(f, 0), location: { reload: () => loads.push(1) } });
@@ -109,4 +109,12 @@ test('history: the rows, or null when Pinbin does not answer', async () => {
   assert.equal(p.sent[0].url, '/api/history?record=a%20b');
   assert.equal(await p.js(`historyOf('led')`), null);
   assert.equal(await p.js(`historyOf('led')`), null);
+});
+
+test('non-JSON 4xx response falls back cleanly and keepalive counts UTF-8 bytes', async () => {
+  const p = await page([[413, new SyntaxError('html')], [204]]);
+  const msg = 'é'.repeat(35000);
+  assert.equal(await p.js(`change(${JSON.stringify(msg)}, () => [{ do: 'add', id: 'led', more: 1 }], 'ok')`), 413);
+  assert.equal(p.sent[0].keepalive, false, '70000 UTF-8 bytes disables keepalive even though length is under 60000');
+  assert.match(p.said[0].msg, /Not saved\. Pinbin did not accept this/);
 });
