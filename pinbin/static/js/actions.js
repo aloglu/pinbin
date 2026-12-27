@@ -12,6 +12,7 @@ import { copyProgram, recolor } from './project-details.js';
 import { draftKey, rowOpen, tabsOf } from './details.js';
 import { placeFor } from './places.js';
 import { logNow } from './log.js';
+import { chooseModel, saveModel } from './model-file.js';
 import { paint } from './page.js';
 
 // ---- What a person can change
@@ -79,6 +80,8 @@ export const DOES = {
   bin() { const { id, rev } = planNow().draft, { name } = planNow(); sure('Delete this draft', 'Only this plan goes away. Your parts and projects stay as they are.', 'Delete', () => change(`Deleted the draft ${name}`, () => [{ do: 'remove', id, rev }], 'The draft is deleted.').then(s => { if (s == 200 && ST.here == 'project-' + id) closed('projects'); })); },
   keepModel() { const { id, rev, name } = P[ST.cur[1]]; change(`Kept the new 3D model of ${name}`, () => [{ do: 'keep', id, rev }], `${name} has its new 3D model.`); },
   dropModel() { const { id, name } = P[ST.cur[1]]; sure('Delete this 3D model', 'Only the new model goes away. The part stays as it is.', 'Delete', () => change(`Deleted the new 3D model of ${name}`, () => P[id]?.soon && [{ do: 'edit', id, rev: P[id].rev, set: { newshape: {} } }], 'The new model is deleted.')); },
+  saveModel() { saveModel(ST.cur[1]); },
+  useModel() { chooseModel(ST.cur[1]); },
   archive() { const id = ST.cur[1], { name } = PLAN[id], archived = !isArchived(PLAN[id]); change(archived ? `Put ${name} in the archive` : `Brought ${name} back from the archive`, () => PROJECT[id] && [{ do: 'edit', id, rev: PROJECT[id].rev, set: { archived } }], archived ? `${name} is in the archive.` : `${name} is back in your projects.`); },
   apart() { const pr = PLAN[ST.cur[1]]; sure('I took it apart', `Pinbin clears the steps that you marked in ${pr.name}. Its parts are free for other projects.`, 'Clear the steps', () => takeApart(pr)); },
   takeBack() { undo(logNow().id); },

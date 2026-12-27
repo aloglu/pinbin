@@ -46,6 +46,20 @@ export const newModel = size => async t => {
     assert.equal(await p.evaluate(`return !![...document.querySelectorAll('#ls a')].find(a => /Every shape/.test(a.innerText)).querySelector('svg.art')`), true);
   });
 
+  await t.test('the model goes into a file, and another part takes it from there', async () => {
+    const choose = text => p.evaluate(`const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { HTMLInputElement.prototype.click = click; const d = new DataTransfer(); d.items.add(new File([${JSON.stringify(text)}], 'model.json', { type: 'application/json' })); this.files = d.files; this.dispatchEvent(new Event('change')); }; return 1`).then(() => p.tap('#rows .un button', 'Use a file'));
+    await p.go('/parts/every-shape'); await p.tap('#rows .tabs button', 'Sources'); await p.tap('#rows [data-k=m3d]');
+    await p.evaluate(`window.saved = null; const make = URL.createObjectURL; URL.createObjectURL = b => { b.text().then(t => window.saved = [b.name, t]); return make(b); }; HTMLAnchorElement.prototype.click = function () {}; return 1`);
+    await p.tap('#rows .un button', 'Save as a file'); await p.is('window.saved', 'the file'); const [name, text] = await p.evaluate('return window.saved'), { from: _, ...shape } = EVERY.newshape;
+    assert.equal(name, 'Every-shape.json'); assert.deepEqual(JSON.parse(text), { pinbin: '3D model', format: 1, name: EVERY.name, shape });
+    await p.other({ do: 'create', kind: 'part', id: 'bare', data: { name: 'Bare thing', type: EVERY.type, what: 'For a test.' } }, { do: 'add', id: 'bare', more: 1 });
+    await p.go('/parts/bare-thing'); await p.tap('#rows .tabs button', 'Sources'); assert.match(await p.text('#rows [data-k=m3d]'), /3D model\s+None/); await p.tap('#rows [data-k=m3d]'); assert.deepEqual(await p.all('#rows .un button'), ['Use a file']);
+    await choose('{"a": 1}'); await p.toast(/This file has no 3D model from Pinbin/); assert.ok(!(await p.now())('bare').newshape);
+    await choose(JSON.stringify({ ...JSON.parse(text), shape: { ...shape, items: [{ is: 'bomb' }] } })); await p.toast(/^Not saved\. (?!Not saved)/); assert.ok(!(await p.now())('bare').newshape, 'the server checks the file too'); assert.match(p.errors.pop(), /^422 .*api.changes$/);
+    await choose(text); await p.toast(/waits for Keep or Delete/); await p.is(`document.querySelector('#rows [data-does=keepModel]') && is3() && M3.cur?.ready`, 'the new model'); assert.match(await p.text('#rows .in'), /Somebody saved this model as “Every shape/);
+    const r = (await p.now())('bare'); assert.ok(!r.shape && !r.newshape.pins && r.owned == 1); await p.tap('#rows .acts button', 'Keep'); await p.toast(/has its new 3D model/);
+  });
+
   await t.test('a pin on the back has no name on the front, and a name covers no other name', async () => {
     const pins = Array.from({ length: 9 }, (_, i) => ({ name: `P${i}`, at: [i < 5 ? 2 : 28, 3 + i % 5 * 5, .1], kind: 'sig', side: i < 5 ? 'l' : 'r' })).concat([{ name: 'BACK', at: [8, 8, -1.6], kind: 'pow', side: 'l' }, { name: 'INNER', at: [22, 4, .1], kind: 'oth', side: 'r' }]);
     await p.other({ do: 'create', kind: 'part', id: 'rows', data: { name: 'Two rows', type: 'Boards', what: 'For a test.', pins: pins.map(q => ({ name: q.name })), newshape: { from: { title: 'A test', text: 'Two rows of pins.' }, size: [30, 26], thick: 1.6, view: [0, 1], pins, items: [{ is: 'plate', size: [30, 26], high: 1.6, at: [0, 0, -1.6] }, { is: 'box', side: 'back', size: [2, 2, 1], at: [21, 7] }] } } });

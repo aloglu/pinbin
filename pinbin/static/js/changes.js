@@ -45,7 +45,7 @@ async function send(body, done) {
     if (done) hooks.toast(done, got.again ? null : () => undo(got.change));
   } else if (status) {
     await refresh(true);
-    hooks.toast(`Not saved. ${got.detail || 'Pinbin did not accept this.'}`);
+    hooks.toast(`Not saved. ${String(got.detail || 'Pinbin did not accept this.').replace(/^Not saved\. /, '')}`);
   } else if (got.out) signIn('Not saved. You are signed out.');
   else hooks.toast('Not saved. Pinbin does not answer.', () => { queue(() => send(body, done)); }, 'Try again');
   hooks.paint();
