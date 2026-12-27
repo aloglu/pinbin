@@ -3,7 +3,7 @@ import { P } from '../static/js/engine/core.js';
 import { FIT, PLUGS, fitOf, kindOf, voltsOf, seatsOf } from '../static/js/engine/fit.js';
 import { LEG, NET, asker, isL, isN, isO, isT } from './asker.js';
 
-const FIELDS = ['like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'solder'];
+const FIELDS = ['like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'both', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'solder'];
 const PIN = /^[\w.~+-]{1,10}$/, nums = (l, n, a = -300, b = 300) => Array.isArray(l) && l.length == n && l.every(v => isN(v, a, b)), one = v => [undefined, 1, true].includes(v);
 const LOOSE = ['at', 'size', 'pins', 'high', 'room', 'slide'];
 
@@ -52,7 +52,7 @@ export function wrongFit(id, own) {
   }
   if (plain || loose) { ask(isT(f.job, 24), 'job must be one or two words, for example Sensor'); ask(isT(f.me, 40) && f.me.startsWith('the '), 'me must name it in a sentence, for example "the distance sensor"'); }
   ask(f.turns === undefined || Array.isArray(f.turns) && f.turns.length && f.turns.every(t => [0, 1, 2, 3].includes(t)), 'turns must be a list of quarter turns from 0 to 3');
-  for (const k of ['row', 'free', 'gives']) q.list(f[k], k);
+  for (const k of ['row', 'free', 'gives', 'both']) q.list(f[k], k);
   q.say(f.say, 'say'); ask(f.why === undefined || isO(f.why) && Object.entries(f.why).every(([k, v]) => q.leg(k) && isT(v)), 'why must give a sentence for a leg');
   ask(f.flat === undefined || Array.isArray(f.flat) && f.flat.length == 2 && f.flat.every(Number.isInteger) && Math.abs(f.flat[0]) + Math.abs(f.flat[1]) == 1, 'flat must be the direction of the flat side: [0, 1] is toward the person, and [0, -1] is away');
   ask([undefined, true, false].includes(f.printed), 'printed must be true or false'); ask(one(f.hand) && one(f.hello), 'hand and hello must be true, or not there');

@@ -343,6 +343,24 @@ export function electric(pr) {
       if (fullRun && !o.f.mark && !o.f.ways?.length) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
     }
     for (const n of nets) if (!kindOf(n) && !pins.includes(n) && !isBus(n) && parts.filter(o => Object.values(o.legs).includes(n)).length < 2) { const o = parts.find(o => Object.values(o.legs).includes(n)); stop(`${cap0(o.me)} has a wire that goes nowhere`, `Nothing else uses the connection ${n}, and the program does not name it.`, [o.id]); }
+    // Two things that push against each other: gives leg on GND/power/output pin, or two gives legs together
+    const readsToo = n => pinModeOf(program, n, 'INPUT\\w*') || says(program, n, '(?:digitalRead|analogRead|pulseIn(?:Long)?)');
+    for (const o of parts) for (const l of o.f.gives || []) {
+      const net = o.legs[l]; if (!net || isBus(net)) continue;
+      if (kindOf(net)) stop(`${cap0(o.me)} pushes against ${net == 'GND' ? 'ground' : voltSay(net)}`, `Leg ${l} sends a signal, and it goes straight to ${net == 'GND' ? 'ground' : voltSay(net)}. This can break ${o.me}.`, [o.id]);
+      else if (outs.includes(net)) {
+        const bothOk = o.f.both?.includes(l);
+        if (!readsToo(net)) {
+          if (!bothOk || fullRun) stop(`${cap0(o.me)} and pin ${pinLabel(net)} push against each other`, `Leg ${l} of ${o.me} sends a signal, and pin ${pinLabel(net)} of ${B.me} also sends one. This can break one of them.`, [o.id]);
+        } else if (!bothOk && fullRun) {
+          L.push(['check', `${cap0(o.me)} and pin ${pinLabel(net)} share a wire`, `Leg ${l} of ${o.me} sends a signal, and the program both writes and reads pin ${pinLabel(net)}. If both send at the same time, one can break. Ask your agent if this leg shares one wire.`, [o.id]]);
+        }
+      }
+    }
+    if (fullRun) for (const n of nets) if (!kindOf(n) && !isBus(n)) {
+      const drv = parts.flatMap(o => (o.f.gives || []).filter(l => o.legs[l] == n).map(l => [o, l]));
+      if (drv.length > 1 && drv.some(([o, l]) => !o.f.both?.includes(l))) L.push(['check', 'Two parts send on the same wire', `${cap0(listOf([...new Set(drv.map(d => d[0].me))]))} both send a signal on the same wire. If they send different signals at the same time, one can break. Ask your agent if they may share a wire.`, [...new Set(drv.map(d => d[0].id))]]);
+    }
     if (fullRun) for (const n of sureIns) {
       const hasUp = pinModeOf(program, n, 'INPUT_PULLUP') || pinModeOf(program, n, 'INPUT') && says(program, n, 'digitalWrite'), hasDown = pinModeOf(program, n, 'INPUT_PULLDOWN');
       const reach = allowPress => { const seen = [n], r = { gnd: false, pow: false, driven: false, viaPressGnd: false, viaPressPow: false }, walk = (a, viaP) => { if (a == 'GND') { if (viaP) r.viaPressGnd = true; else r.gnd = true; return; } if (pow(a)) { if (viaP) r.viaPressPow = true; else r.pow = true; return; } if (!viaP && parts.some(o => o.f.gives?.some(l => o.legs[l] == a))) r.driven = true; for (const e of edges) if (e.a == a && (e.ohm !== undefined || allowPress && e.press)) { const k = e.b + (viaP || !!e.press); if (!seen.includes(k)) { seen.push(k); walk(e.b, viaP || !!e.press); } } }; walk(n, false); return r; };

@@ -303,3 +303,27 @@ test('too many volts at a signal leg, with and without io, and behind a switch (
     });
   } finally { for (const k of ['sens33', 'sens33io', 'sens5']) { delete FIT[k]; delete P[k]; } }
 });
+test('two things that push against each other (1f)', () => {
+  FIT.sens5 = { me: 'the 5 V sensor', legs: [['VCC', 0, 0], ['GND', 1, 0], ['OUT', 2, 0]], volts: [4.5, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }], gives: ['OUT'] }; P.sens5 = { id: 'sens5', name: 'sens5', fit: FIT.sens5 };
+  FIT.onewire = { me: 'the climate sensor', legs: [['VCC', 0, 0], ['GND', 1, 0], ['DATA', 2, 0]], volts: [3, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 2 }], gives: ['DATA'], both: ['DATA'] }; P.onewire = { id: 'onewire', name: 'onewire', fit: FIT.onewire };
+  FIT.i2c = { me: 'the clock', legs: [['VCC', 0, 0], ['GND', 1, 0], ['SDA', 2, 0]], volts: [3, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 2 }], gives: ['SDA'] }; P.i2c = { id: 'i2c', name: 'i2c', fit: FIT.i2c };
+  try {
+    // gives leg straight on GND or power -> Stop
+    assert.ok(el({ sens5: { VCC: '5V', GND: 'GND', OUT: 'GND' } }).some(c => c[0] == 'stop' && /pushes against ground/.test(c[1])));
+    assert.ok(el({ sens5: { VCC: '5V', GND: 'GND', OUT: '5V' } }).some(c => c[0] == 'stop' && /pushes against 5 V/.test(c[1])));
+    // gives leg on output-only pin -> Stop
+    assert.ok(el({ sens5: { VCC: '5V', GND: 'GND', OUT: 'A' } }, out('A')).some(c => c[0] == 'stop' && /push against each other/.test(c[1])));
+    // Pin that both writes and reads: with `both` -> quiet; without `both` -> Check first
+    const rw = 'const byte A = 2; pinMode(A, OUTPUT); digitalWrite(A, LOW); pinMode(A, INPUT_PULLUP); digitalRead(A);';
+    assert.deepEqual(el({ onewire: { VCC: '5V', GND: 'GND', DATA: 'A' } }, rw).filter(c => c[0] != 'none'), [], 'one-wire sensor with both stays quiet');
+    assert.deepEqual(el({ onewire: { VCC: '5V', GND: 'GND', DATA: 'A' } }, 'const byte A = 2; OneWire d(A);').filter(c => c[0] != 'none'), [], 'one-wire sensor with library stays quiet');
+    const noBoth = el({ sens5: { VCC: '5V', GND: 'GND', OUT: 'A' } }, rw);
+    assert.equal(noBoth.filter(c => c[0] == 'stop').length, 0);
+    assert.ok(noBoth.some(c => c[0] == 'check' && /share a wire/.test(c[1])));
+    // Two gives legs together: without `both` -> Check first; with `both` -> quiet; on bus line (SDA) -> quiet
+    const twoBad = el({ sens5_1: { VCC: '5V', GND: 'GND', OUT: 'IN' }, sens5_2: { VCC: '5V', GND: 'GND', OUT: 'IN' } }, reads);
+    assert.ok(twoBad.some(c => c[0] == 'check' && /Two parts send on the same wire/.test(c[1])));
+    assert.deepEqual(el({ onewire_1: { VCC: '5V', GND: 'GND', DATA: 'IN' }, onewire_2: { VCC: '5V', GND: 'GND', DATA: 'IN' } }, reads).filter(c => c[0] != 'none'), []);
+    assert.deepEqual(el({ i2c_1: { VCC: '5V', GND: 'GND', SDA: 'SDA' }, i2c_2: { VCC: '5V', GND: 'GND', SDA: 'SDA' } }).filter(c => c[0] != 'none'), [], 'I2C bus lines are always shared');
+  } finally { for (const k of ['sens5', 'onewire', 'i2c']) { delete FIT[k]; delete P[k]; } }
+});
