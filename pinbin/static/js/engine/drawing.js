@@ -25,7 +25,7 @@ const RAILS = [['tn', -1.35], ['tp', 1.35], ['bn', -1.35], ['bp', 1.35]]; // The
 export const railHas = c => c % 6; // A breadboard with 400 holes: each long line has 25, in groups of five. Their exact place is an estimate.
 // b: which breadboard. Column 1 is always at the same place, so a longer one only goes on to the right
 // Two half-size breadboards can lie side by side. The columns of the right one are 101 to 130 here, and the page always shows the printed number and the side.
-export const RIGHT = 100, onRight = k => +/\d+$/.exec(k)?.[0] > RIGHT, colMm = c => c > RIGHT ? BREADS.half.W + 2.63 + (c - RIGHT) * PITCH : 2.63 + c * PITCH;
+export const RIGHT = 100, onRight = k => +/^(?:[a-j]|[tb][np])(\d+)$/.exec(k)?.[1] > RIGHT, colMm = c => c > RIGHT ? BREADS.half.W + 2.63 + (c - RIGHT) * PITCH : 2.63 + c * PITCH;
 export const hole = (k, b = BREADS.half) => { const m = /^(tn|tp|bn|bp|[a-j])(\d+)$/.exec(k), c = m && (b.two && m[2] > RIGHT ? m[2] - RIGHT : +m[2]); if (!m || c < 1 || c > b.n || m[1][1] && !b.has(c)) throw Error('No such hole ' + k); return [colMm(+m[2]), 5.41 + ROWY[m[1]] * PITCH]; };
 // ---- Breadboards. left: where its left edge is, if column 1 is at the place of hole(). rows: where each row is, in millimeters from the back. has: which columns of the long lines have a hole. wide, deep: the funnel of each hole.
 const rowsFrom = (z, n) => Array.from({ length: n }, (_, i) => z + i * PITCH), MINI = { W: 45.7, D: 35.6, top: 9.4, n: 17, x0: -.01, rows: [...rowsFrom(3.83, 5), ...rowsFrom(21.61, 5)], rails: [] };

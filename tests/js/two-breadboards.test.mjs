@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BREADS, TWO, colsOf, hole } from '../../pinbin/static/js/engine/drawing.js';
+import { BREADS, TWO, colsOf, hole, onRight } from '../../pinbin/static/js/engine/drawing.js';
 import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { make, needOf } from '../../pinbin/static/js/engine/project.js';
 import { take } from '../../pinbin/static/js/records.js';
@@ -17,6 +17,7 @@ const plan = f => { const p = copy(PLANS['MANY slim']); f?.(p); return p; }, mad
 test('the holes of the right breadboard: one board is 84 mm wide, and column 1 is 5.17 mm from its edge', () => {
   near(hole('a105', TWO), [84 + 2.63 + 5 * 2.54, hole('a5')[1]]); near(hole('a5', TWO), hole('a5')); near(hole('tn101', TWO), [84 + 2.63 + 2.54, hole('tn1')[1]]);
   for (const k of ['a31', 'a100', 'a131', 'a0', 'tn6', 'tn106', 'tp31']) assert.throws(() => hole(k, TWO), /No such hole/, k); assert.throws(() => hole('a105'), /No such hole/); assert.throws(() => hole('a105', BREADS.full), /No such hole/);
+  assert.deepEqual(['a101', 'tn130', 'a30', 'tp5', 'U.D104', 'U.104', 'L.S130', 'over tn'].map(onRight), [true, true, false, false, false, false, false, false], 'a pin can have any name');
   assert.equal(colsOf(BREADS.half).length, 30); assert.deepEqual([colsOf(TWO).length, colsOf(TWO)[29], colsOf(TWO)[30], colsOf(TWO).at(-1)], [60, 30, 101, 130]);
 });
 test('a part stands in one of them, never across both', () => {
