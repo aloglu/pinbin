@@ -43,7 +43,7 @@ test('more buttons than Pinbin can try together', () => {
 test('a light close to its limit: 5 % more volts from USB, and 5 % less Ω', () => {
   const light = (ohm, legs, code = '') => made({ r: res(ohm) }, () => strong(() => loud(el({ r: legs[0], lamp: legs[1] }, code)))), near = [['check', 'The lamp is close to its limit', ['lamp', 'r']]];
   const up = [{ 1: '5V', 2: 'x' }, { plus: 'x', minus: 'GND' }], pin = [{ 1: 'A', 2: 'x' }, { plus: 'x', minus: 'GND' }], down = [{ 1: '5V', 2: 'x' }, { plus: 'x', minus: 'A' }], two = [{ 1: 'A', 2: 'x' }, { plus: 'x', minus: 'B' }];
-  for (const [w, code] of [[up, ''], [pin, out('A')], [down, out('A')], [two, out('A', 'B')]]) { // 3.25 V / (.95 × 172 Ω) = 19.9 mA, and with 170 Ω 20.1 mA. 3 V / 170 Ω alone is 17.6 mA
+  for (const [w, code] of [[up, ''], [pin, out('A')], [down, out('A')], [two, out('A', 'B')]]) { // (5 × 1.05 − 2) V / (.95 × 172 Ω) = 19.9 mA, and with 170 Ω 20.1 mA. 3 V / 170 Ω alone is 17.6 mA
     assert.deepEqual(light(172, w, code), []); assert.deepEqual(light(170, w, code), near);
   }
   const low = ohm => other('main', { volts: 3.3, most: 3.6 }, () => light(ohm, [{ 1: '3V3', 2: 'x' }, { plus: 'x', minus: 'GND' }])); // 3.3 V comes from a part that holds it, so only the resistor counts: 1.3 V / (.95 × 69 Ω) = 19.8 mA
@@ -100,6 +100,10 @@ test('too many volts at a pin: who sends them, and what the resistors leave', ()
 test('the power leg has another name, and a part gets the wrong volts', () => {
   const chip = (name, volts) => ({ volts, legs: [[name, 0, 0], ['GND', 1, 0], ['S', 2, 0]], gives: ['S'], ways: [{ from: name, to: 'GND', one: 1, ma: 5 }] }), read = 'const byte IN = 2; pinMode(IN, INPUT);';
   for (const name of ['VCC', 'VDD', '+', 'PLUS']) { const l = v => made({ chip: chip(name, v) }, () => loud(el({ chip: { [name]: '5V', GND: 'GND', S: 'IN' } }, read))); assert.deepEqual(l([3, 5]), [], name); assert.deepEqual(l([3, 4.9]), [['stop', 'The chip does not fit 5 V', ['chip']]], name); assert.deepEqual(l([5, 6]), [], name); assert.deepEqual(l([5.1, 6]), [['stop', 'The chip does not fit 5 V', ['chip']]], name); }
+  // A part with its own names for all legs, on a board whose pins give 3.3 V: the signal leg is no power leg
+  const arm = { volts: [4.5, 5.5], hears: 3, gives: [], legs: [['P', 0, 0], ['M', 1, 0], ['T', 2, 0]], ways: [{ from: 'P', to: 'M', one: 1, ma: 5, coil: 0 }] }, on = (fit, legs) => other('main', { volts: 3.3, most: 3.6 }, () => made({ arm: fit }, () => loud(el({ arm: legs }, out('A')))));
+  assert.deepEqual(on(arm, { P: '5V', M: 'GND', T: 'A' }), []); assert.deepEqual(on(arm, { P: '3V3', M: 'GND', T: 'A' }), [['stop', 'The arm does not fit 3.3 V', ['arm']]]); assert.deepEqual(on({ ...arm, ways: [{ from: 'P', to: 'M', ma: 5, coil: 0 }] }, { P: '5V', M: 'GND', T: 'A' }), [], 'a part that works both ways around');
+  assert.deepEqual(on({ ...arm, io: 3.3 }, { P: '5V', M: 'GND', T: '5V' }).map(c => c[1]), ['The arm gets too much at T']);
   assert.deepEqual(made({ chip: chip('VCC', [3, 5]) }, () => loud(el({ chip: { VCC: 'A', GND: 'GND', S: 'IN' } }, `${out('A')} const byte IN = 3; pinMode(IN, INPUT);`))), [], 'a pin gives its power');
 });
 

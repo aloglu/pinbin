@@ -19,6 +19,7 @@ export function castOf(data) {
   const l = Object.entries(data.with).map(([id, o]) => ({ stage: 0, ...o, id, f: FIT[o.part] || {} })), same = o => l.filter(q => q.part == o.part), no = o => same(o).length > 1 ? ' ' + (same(o).indexOf(o) + 1) : '';
   for (const o of l) { const p = P[o.part]; if (!p) throw Error('No record of ' + o.part); if (!o.f.legs) throw Error(`The record of ${o.part} does not say where its legs are`); o.p = p; o.job ||= (o.f.job || p.name) + no(o); o.name ||= p.name.split(',')[0] + no(o); if (!o.me) { const m = o.f.me || 'the ' + low0(p.name.split(',')[0]); o.me = no(o) ? m.replace(/^the /, '') + no(o) : m; } }
   for (const o of l) if (!data.with[o.id].me && l.some(q => q.me == o.me && q.part != o.part)) o.mine = `the ${/^[A-Z][a-z]/.test(o.name) ? low0(o.name) : o.name}`; // Two parts of one kind, such as a red and a green LED: the name says which one
+  const base = o => o.f.job || o.p.name; for (const o of l) if (data.with[o.id].name && !data.with[o.id].job && !isRes(o) && l.some(q => q.part != o.part && base(q) == base(o))) o.job = o.name; // Then the names of the wires use the name too. The number of a job counts only the same parts
   for (const o of l) if (o.mine && l.every(q => q == o || (q.mine || q.me) != o.mine)) o.me = o.mine;
   let x = 0; l.filter(o => o.f.mark && o.f.mark != 'U').forEach((o, i) => { // Each thing beside the breadboard has its own letter, and those without a place of their own stand in one line
     o.f = { ...o.f, mark: 'LMN'[i] || '?', ...o.f.auto && { at: [Math.max(x, o.f.at[0]), o.f.at[1]] } }; x = o.f.at[0] + o.f.size[0] + o.f.room[2] + 6;
@@ -291,8 +292,10 @@ export function electric(pr) {
     const plainH = runBWays.filter(w => !w.gate && !w.cap && (w.press || w.at || w.ohm !== undefined || !w.v && !w.ma));
     const powerComps = splitWays(plainH, ['GND', ...powNets, ...outs]).map(g => ({ nets: new Set(g.flatMap(w => [w.a, w.b])), sw: choices(g.filter(w => w.press || w.at)), res: g.filter(w => !w.press && !w.at).map(w => ({ ...w, ohm: w.ohm ?? 0 })) }));
     const railAt = (n, extra) => { const d = extra.find(e => e.net == n); if (d) return d.v; const c = powerComps.find(g => g.nets.has(n)); return c ? Math.max(-1, ...c.sw.map(s => solve(s, [], () => extra, c.res).of(n) ?? -1)) : -1; };
+    // The legs that bring power into a part. Its record says it: what it needs goes from that leg to another one. The names of the legs differ from maker to maker, so they only help
+    const feedLegs = o => [...new Set([...(o.f.ways?.filter(w => w.ma && (w.one || /^GND/i.test(w.to) || o.legs[w.to] == 'GND')).map(w => w.from) || []), ...Object.keys(o.legs).filter(l => POW_LEG.test(l) && !o.f.gives?.includes(l))])];
     const powLegsOf = o => {
-      const m = [...new Set([...(o.f.ways?.filter(w => w.ma && /^GND/i.test(w.to)).map(w => w.from) || []), ...Object.keys(o.legs).filter(l => POW_LEG.test(l) && !o.f.gives?.includes(l))])];
+      const m = feedLegs(o);
       return m.length ? m : Object.keys(o.legs).filter(l => !/^GND/i.test(l) && !o.f.gives?.includes(l));
     };
     const powerOf = o => {
@@ -322,7 +325,7 @@ export function electric(pr) {
       for (const o of parts) {
         if (misfit.has(o.id)) continue;
         if (o.f.io !== undefined || o.f.volts) {
-          const pLegs = new Set([...(o.f.ways?.filter(w => w.ma && /^GND/i.test(w.to)).map(w => w.from) || []), ...Object.keys(o.legs).filter(l => POW_LEG.test(l) && !o.f.gives?.includes(l))]), pV = powerOf(o);
+          const pLegs = new Set(feedLegs(o).filter(l => !isBus(o.legs[l]))), pV = powerOf(o);
           for (const [q, net] of Object.entries(o.legs)) {
             if (/^GND/i.test(q) || pLegs.has(q)) continue;
             const ex = o.f.gives?.includes(q) ? allExtra.filter(e => !(e.net == net && e.kind?.startsWith('s') && senders[+e.kind.slice(1)]?.[2] == o)) : allExtra;
