@@ -168,7 +168,8 @@ ul {
 :focus {
   outline: 0;
 }
-[data-keys] :focus-visible {
+[data-keys] :focus-visible,
+.door :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: -3px;
 }
@@ -1619,10 +1620,13 @@ a.t {
   width: max-content;
   max-width: calc(100% - 32px);
   min-height: 50px;
-  padding: 0 6px 0 16px;
+  padding: 0 16px;
   background: var(--ink);
   color: var(--bg);
   --focus: light-dark(#8ab4ff, #0050d8);
+}
+#toast:has(button) {
+  padding-right: 6px;
 }
 #toast button {
   min-height: 44px;
@@ -1984,11 +1988,14 @@ a.t {
 .door {
   --u: clamp(15px, min(1.72vw, 3.9vh), 40px);
   --top: calc(50dvh + 3.5 * var(--u) - 28px);
+  height: auto;
+  min-height: 100dvh;
   overflow-x: hidden;
   background: var(--view);
 }
 .door main {
   position: relative;
+  flex: none;
   box-sizing: border-box;
   width: min(420px, 48%);
   min-height: 100dvh;
@@ -2054,8 +2061,8 @@ a.t {
   }
   .door main {
     width: 100%;
-    overflow: hidden;
-    padding: calc(var(--top) - 58px) 24px 24px;
+    overflow-x: clip;
+    padding: calc(var(--top) - 58px) 24px calc(24px + env(safe-area-inset-bottom, 0px));
   }
   .door main::before {
     position: absolute;
@@ -2896,6 +2903,9 @@ a.t {
     z-index: 1;
     background: var(--deep);
   }
+  .editor .panel {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
   .duo.put-in,
   .editor.duo {
     padding-bottom: 0;
@@ -2905,7 +2915,7 @@ a.t {
     align-items: baseline;
     gap: 12px;
     margin-left: 22px;
-    padding: 12px 16px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   }
   .put-in .tray > :is(h2, p) {
     padding: 0;
@@ -3031,7 +3041,13 @@ a.t {
   }
 }
 @media (max-width: 1180px) {
-  #pg:has(.editor, .put-in) ~ #toast { /* Not over the numbers and the buttons */
+  #pg:has(#app.item:not(.q):not(.shut) .put-in) ~ #toast { /* Not over the numbers and the buttons */
+    top: 66px;
+    bottom: auto;
+  }
+}
+@media (max-width: 1180px) and (min-height: 521px) {
+  #pg:has(#app.item:not(.q):not(.shut) .editor) ~ #toast {
     top: 66px;
     bottom: auto;
   }
@@ -3078,7 +3094,7 @@ a.t {
     overflow: visible;
   }
   .step {
-    min-height: calc(100cqh - var(--bar) - 67px - clamp(270px, 45cqh, 560px)); /* So Done is always at the bottom of the screen */
+    min-height: calc(100cqh - var(--bar) - 67px - env(safe-area-inset-bottom, 0px) - clamp(270px, 45cqh, 560px)); /* So Done is always at the bottom of the screen */
     padding-bottom: 12px;
     font-size: 16px;
   }
@@ -3104,9 +3120,16 @@ a.t {
   #rows:has(.step) {
     padding-top: 0;
   }
+  #rows .g,
+  #rows .cp {
+    top: var(--bar);
+  }
+  #app.on #rows .g {
+    top: calc(var(--bar) + clamp(270px, 45cqh, 560px));
+  }
   .do {
-    height: 67px;
-    padding-block: 8px 10px;
+    min-height: calc(67px + env(safe-area-inset-bottom, 0px));
+    padding-block: 8px calc(10px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--line);
   }
 }
@@ -3128,11 +3151,14 @@ a.t {
 }
 /* What stays at the top must not cover a row that the page scrolls to */
 @media (max-width: 899px) and (orientation: portrait) {
-  #pg:has(#app.item) {
-    scroll-padding: var(--bar) 0 67px;
+  #pg:has(#app.item:not(.q)) {
+    scroll-padding: var(--bar) 0 0;
   }
-  #pg:has(#app.on) {
-    scroll-padding-top: calc(var(--bar) + clamp(270px, 45svh, 560px));
+  #pg:has(#app.item:not(.q):not(.shut) .do) {
+    scroll-padding-bottom: calc(67px + env(safe-area-inset-bottom, 0px));
+  }
+  #pg:has(#app.item.on:not(.q)) {
+    scroll-padding-top: calc(var(--bar) + clamp(270px, 45dvh, 560px));
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -394,6 +394,10 @@ export const projectSteps = size => async t => {
     await p.tap('[data-done]', 'Done'); await step(3);
     await until(b => b.done.length == 2, 'step 2 is saved');
     await p.tap('[data-home]'); await p.is(`document.querySelector('#rows .g')`); assert.match(await p.text('#rows .g'), /Get ready\s+2 of 4/);
+    if (size == 'phone') {
+      const stuck = await p.evaluate(`const pg = document.querySelector('#pg'); pg.scrollTop = 950; const bar = Math.round(document.querySelector('#list').getBoundingClientRect().bottom); const min = Math.min(...[...document.querySelectorAll('#rows .g')].map(e => Math.round(e.getBoundingClientRect().top))); pg.scrollTop = 0; return { bar, min };`);
+      assert.ok(stuck.min >= stuck.bar, `sticky step headers stay below top bar (${stuck.min} >= ${stuck.bar})`);
+    }
   });
 
   await t.test('after loading the page again, it goes on with the first open step', async () => {
