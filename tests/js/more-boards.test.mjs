@@ -184,7 +184,9 @@ test('how high a part is: its model says it, then its record', () => {
 test('a model that floats above its holes, or sinks into the breadboard', () => {
   const f = { legs: [['a', 0, 0], ['b', 1, 0], ['c', 'n', 0]] }, m = (z, x = 0) => ({ size: [10, 10], thick: 1, items: [{ is: 'box', at: [0, 0, 0], size: [10, 10, 3] }, { is: 'pin', every: [[1.27, 1.27, 0], [3.81, 1.27, 0]], to: 'down', long: 6 }], stand: { items: [{ is: 'self', at: [x - 1.27, -1.27, z] }] } });
   assert.deepEqual(standing(m(2), f), []); assert.match(standing(m(9), f)[0], /^stand: nothing goes into the hole of a, b\. The lowest point there is at z 3, so the part floats/); assert.match(standing(m(-1), f)[0], /^stand: a part of the body is at z -1\. /); assert.match(standing(m(2, 30), f)[0], /The model has nothing at that place/);
-  assert.match(standing(m(9), { legs: Array.from({ length: 6 }, (_, i) => ['p' + i, i, 0]) })[0], /p0, p1, p2, p3 and 2 more/); assert.deepEqual([standing({ ...m(9), stand: undefined }, f), standing(m(9), undefined), standing(m(9), { like: 'x' })], [[], [], []]);
+  assert.match(standing(m(9), { legs: Array.from({ length: 6 }, (_, i) => ['p' + i, i, 0]) })[0], /p0, p1, p2, p3 and 2 more/);
+  assert.match(standing({ ...m(9), stand: undefined }, f)[0], /^stand: this part stands in a breadboard.*plain gray block/);
+  assert.deepEqual([standing({ ...m(9), stand: undefined }, { ...f, board: {} }), standing({ ready: 'led' }, f), standing(m(9), undefined), standing(m(9), { like: 'x' })], [[], [], [], []]);
 });
 test('each board gets the cable for its own USB socket', () => {
   const usb = (k, board) => { const pr = made(k, board); return [pr.part.usb, pr.needs.filter(n => /^usb/.test(n[0]))]; }; assert.deepEqual(usb('LIGHT', 'slim'), ['usbm', [['usbm', 1]]]); assert.deepEqual(usb('LIGHT', 'wide'), ['usbc', [['usbc', 1]]]);

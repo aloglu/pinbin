@@ -13,7 +13,9 @@ export function plugged(d, fit) {
   return [`board.usb: the model has no USB socket around that place, so the plug of the cable hangs in the air. usb must be the middle of the socket: x, y, and the height above the face of the board`];
 }
 export function standing(d, fit) { // d: the model. fit: where the legs of the part are. The answer is a list of texts for the agent
-  if (!d?.stand?.items || !Array.isArray(fit?.legs)) return []; const all = boxes(d, d.stand.items), legs = fit.legs.filter(l => l.slice(1).every(Number.isFinite)), out = [];
+  if (!Array.isArray(fit?.legs)) return [];
+  if (!d?.stand?.items) return d?.items && !fit.board ? ['stand: this part stands in a breadboard, so its 3D model needs stand. Without stand, projects show a plain gray block instead of the model. See "How it stands in a project" in guide("model").'] : [];
+  const all = boxes(d, d.stand.items), legs = fit.legs.filter(l => l.slice(1).every(Number.isFinite)), out = [];
   const at = ([, x, y]) => all.filter(([a, b]) => x * PITCH > a[0] - .8 && x * PITCH < a[1] + .8 && y * PITCH > b[0] - .8 && y * PITCH < b[1] + .8).map(b => b[2][0]), low = legs.map(l => Math.min(...at(l))), up = legs.filter((l, i) => low[i] > -1);
   if (up.length) { const z = Math.min(...up.map(l => low[legs.indexOf(l)])); out.push(`stand: nothing goes into the hole of ${up.slice(0, 4).map(l => l[0]).join(', ')}${up.length > 4 ? ` and ${up.length - 4} more` : ''}. ${Number.isFinite(z) ? `The lowest point there is at z ${n1(z)}, so the part floats. A leg must go to about z -4.` : 'The model has nothing at that place. Compare the places of the legs in fit with stand.'}`); }
   const deep = all.filter(([a, b, c]) => a[1] - a[0] > 3 && b[1] - b[0] > 3 && c[0] < -.5).map(b => b[2][0]); // A leg is thin, so anything wider belongs above the holes

@@ -987,6 +987,16 @@ def test_a_model_that_floats_above_the_breadboard(web):
     assert "looks wrong" not in send(2)
     text = send(12)
     assert "This looks wrong in the 3D model of Eye" in text and "stand: nothing goes into the hole of a, b" in text and "so the part floats" in text
+    no_stand = {"from": {"title": "Invented", "text": "For a test."}, "size": [10, 10], "items": [{"is": "box", "size": [10, 10, 5], "color": "#223344"}]}
+    fit = {"job": "Eye", "me": "the eye", "legs": [["a", 0, 0], ["b", 1, 0]], "body": [{"x": 3.7, "y": 3.7, "w": 10, "h": 10}]}
+    miss = answer(web, "change", ref=f"agent-ref-{next(REF)}", message="Test", **{"try": True}, actions=[{"do": "create", "kind": "part", "id": "eye2", "data": {"name": "Eye2", "type": "Tools", "newshape": no_stand, "fit": fit}}])[0]
+    assert "plain gray block" in miss
+    assert not change(web, {"do": "create", "kind": "part", "id": "eye3", "data": {"name": "Eye3", "type": "Tools", "newshape": no_stand}})[1]
+    assert not change(web, {"do": "keep", "id": "eye3", "rev": 1})[1]
+    hint_try = answer(web, "change", ref=f"agent-ref-{next(REF)}", message="Add fit", **{"try": True}, actions=[{"do": "edit", "id": "eye3", "rev": 2, "set": {"fit": fit}}])[0]
+    assert "no stand field yet" in hint_try and "gray block" in hint_try
+    hint_save, bad = change(web, {"do": "edit", "id": "eye3", "rev": 2, "set": {"fit": fit}})
+    assert not bad and "no stand field yet" in hint_save
 
 
 def test_a_project_on_a_long_breadboard(web):
