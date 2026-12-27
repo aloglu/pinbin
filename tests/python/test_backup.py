@@ -269,17 +269,33 @@ def test_a_file_with_two_sets_of_records(web):
     assert r.status_code == 422 and "not a backup" in r.json()["detail"]
 
 
-def test_real_unpacked_bytes_cannot_pass_the_size_limit(web, monkeypatch):
+def test_real_unpacked_bytes_cannot_pass_the_size_limit(web, monkeypatch, tmp_path):
     # Upload itself respects MOST even when the disk has plenty of free space
     good = web.get("/api/backup").content
     monkeypatch.setattr(backup, "MOST", 1000)
     r = web.post("/api/restore", content=good)
     assert r.status_code == 422 and "not enough space" in r.json()["detail"]
-    # Streaming unpack aborts if decompressed bytes exceed the limit despite a small header size
-    tiny = packed(**{"pinbin.db": b"x"})
-    monkeypatch.setattr(zipfile.ZipFile, "open", lambda self, info, *a, **kw: io.BytesIO(b"0" * 5000))
+    # Streaming unpack sums bytes across files in chunks and rejects when total passes the limit
+    tiny = packed(**{"pinbin.db": b"x", "photos/a.png": b"y"})
+    seen = []
+
+    class Chunked(io.BytesIO):
+        def read(self, size=-1):
+            seen.append(size)
+            return super().read(size)
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", lambda self, info, *a, **kw: Chunked(b"0" * 600))
     r2 = web.post("/api/restore", content=tiny)
     assert r2.status_code == 422 and "not enough space" in r2.json()["detail"]
+    assert seen and all(isinstance(s, int) and s > 0 for s in seen)
+    # A backup whose real unpacked bytes equal the limit still unpacks
+    monkeypatch.undo()
+    with zipfile.ZipFile(io.BytesIO(good)) as z:
+        exact = sum(len(z.read(i)) for i in z.infolist())
+    monkeypatch.setattr(backup, "MOST", exact)
+    out = tmp_path / "exact"
+    out.mkdir()
+    assert backup.unpack(io.BytesIO(good), out)["photos"] >= 0
 
 
 def test_failed_restore_removes_newly_added_photos(web, monkeypatch):
