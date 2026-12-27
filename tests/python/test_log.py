@@ -81,6 +81,20 @@ def test_an_agent_that_did_not_come_back(app, tmp_path):  # noqa: F811
     assert [(e["what"], e["name"]) for e in k.log.events()] == [("agent expired", "Old"), ("agent allowed", "Old")]
 
 
+def test_access_db_uses_wal_and_rolls_back_on_error(tmp_path):
+    from pinbin.log import tx
+    l = Log(tmp_path / "access.db")
+    assert l._db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+    assert l._db.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+    with pytest.raises(RuntimeError):
+        with tx(l._db):
+            l._add("sign-in refused", {"tries": 1, "last": "2026-12-27T00:00:00Z"})
+            raise RuntimeError("boom")
+    assert not l._db.in_transaction and l.events() == []
+    l.refused()
+    assert len(l.events()) == 1
+
+
 def test_a_change_says_which_agent_made_it(two):  # noqa: F811
     c, agent = two
     client, a = connected(c, agent)

@@ -26,7 +26,7 @@ from webauthn.helpers.structs import (
 )
 
 from .kinds import Invalid
-from .log import Log
+from .log import Log, access_db, tx
 from .store import Missing
 
 SCHEMA = """
@@ -64,7 +64,7 @@ class Keys:
         self.url, self.host = url, url.split("://")[-1].split(":")[0]
         self._lock = threading.RLock()
         Path(path).touch(mode=0o600)
-        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db = access_db(path)
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)
         self.log = Log(path)
@@ -204,10 +204,9 @@ class Keys:
     def new_code(self):
         code = f"{secrets.randbelow(10 ** 8):08}"
         with self._lock:
-            self._db.execute("BEGIN IMMEDIATE")
-            self._db.execute("DELETE FROM code")
-            self._db.execute("INSERT INTO code VALUES (?, ?, 0)", (hashed(code), int(time.time()) + CODE))
-            self._db.execute("COMMIT")
+            with tx(self._db):
+                self._db.execute("DELETE FROM code")
+                self._db.execute("INSERT INTO code VALUES (?, ?, 0)", (hashed(code), int(time.time()) + CODE))
             self.log.note("code made")
         return code
 
@@ -254,13 +253,12 @@ class Keys:
         """old: the refresh token that these two replace. After its first use, its time counts from there."""
         now = int(time.time())
         with self._lock:
-            self._db.execute("BEGIN IMMEDIATE")
-            self._db.execute("DELETE FROM tokens WHERE until <= ?", (now,))
-            if old:
-                self._db.execute("UPDATE tokens SET used = ? WHERE hash = ? AND NOT used", (now, hashed(old)))
-            self._db.execute("INSERT OR REPLACE INTO tokens VALUES (?, ?, 0, ?, 0)", (hashed(access), agent, now + access_for))
-            self._db.execute("INSERT OR IGNORE INTO tokens VALUES (?, ?, 1, ?, 0)", (hashed(refresh), agent, now + refresh_for))
-            self._db.execute("COMMIT")
+            with tx(self._db):
+                self._db.execute("DELETE FROM tokens WHERE until <= ?", (now,))
+                if old:
+                    self._db.execute("UPDATE tokens SET used = ? WHERE hash = ? AND NOT used", (now, hashed(old)))
+                self._db.execute("INSERT OR REPLACE INTO tokens VALUES (?, ?, 0, ?, 0)", (hashed(access), agent, now + access_for))
+                self._db.execute("INSERT OR IGNORE INTO tokens VALUES (?, ?, 1, ?, 0)", (hashed(refresh), agent, now + refresh_for))
 
     def refresh(self, token, client):
         """The agent of a refresh token, and when somebody used it first. None: it is no good."""

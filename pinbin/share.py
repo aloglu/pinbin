@@ -5,7 +5,7 @@ The links are not in the workshop's own file. A backup in the wrong hands then o
 """
 
 import secrets
-import sqlite3
+from .log import access_db
 import threading
 from datetime import datetime, timezone
 
@@ -78,7 +78,7 @@ def needs(project, parts):
 class Links:
     def __init__(self, path):
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db = access_db(path)
         self._db.execute("CREATE TABLE IF NOT EXISTS links (record TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, at TEXT NOT NULL)")
 
     def all(self):

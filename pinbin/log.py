@@ -7,6 +7,7 @@ backup, a restore does not take them away, and no agent can read them. An event 
 import json
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 SCHEMA = "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at TEXT NOT NULL, what TEXT NOT NULL, about TEXT NOT NULL)"
@@ -19,17 +20,35 @@ BEFORE = {
 }
 
 
+def access_db(path):
+    db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+    db.execute("PRAGMA journal_mode = WAL")
+    db.execute("PRAGMA busy_timeout = 5000")
+    return db
+
+
+@contextmanager
+def tx(db):
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+
 class Log:
     def __init__(self, path):
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db = access_db(path)
         there = {name for name, in self._db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         if "events" not in there:
-            self._db.execute("BEGIN IMMEDIATE")
-            self._db.execute(SCHEMA)
-            old = [r for table, sql in BEFORE.items() if table in there for r in self._db.execute(sql).fetchall()]
-            self._db.executemany("INSERT INTO events (at, what, about) VALUES (?, ?, ?)", sorted(old))
-            self._db.execute("COMMIT")
+            with tx(self._db):
+                self._db.execute(SCHEMA)
+                old = [r for table, sql in BEFORE.items() if table in there for r in self._db.execute(sql).fetchall()]
+                self._db.executemany("INSERT INTO events (at, what, about) VALUES (?, ?, ?)", sorted(old))
 
     def note(self, what, **about):
         with self._lock:
@@ -42,13 +61,12 @@ class Log:
         """Somebody could not sign in. Anybody can try this, so all tries of 24 hours are one event with a number, and strangers cannot fill the list."""
         now = _now()
         with self._lock:
-            self._db.execute("BEGIN IMMEDIATE")
-            last = self._db.execute("SELECT id, at, about FROM events WHERE what = 'sign-in refused' ORDER BY id DESC LIMIT 1").fetchone()
-            if last and last[1] > (datetime.now(timezone.utc) - timedelta(days=1)).strftime(FORM):
-                self._db.execute("UPDATE events SET about = ? WHERE id = ?", (json.dumps({"tries": json.loads(last[2])["tries"] + 1, "last": now}), last[0]))
-            else:
-                self._add("sign-in refused", {"tries": 1, "last": now})
-            self._db.execute("COMMIT")
+            with tx(self._db):
+                last = self._db.execute("SELECT id, at, about FROM events WHERE what = 'sign-in refused' ORDER BY id DESC LIMIT 1").fetchone()
+                if last and last[1] > (datetime.now(timezone.utc) - timedelta(days=1)).strftime(FORM):
+                    self._db.execute("UPDATE events SET about = ? WHERE id = ?", (json.dumps({"tries": json.loads(last[2])["tries"] + 1, "last": now}), last[0]))
+                else:
+                    self._add("sign-in refused", {"tries": 1, "last": now})
 
     def events(self, limit=50, before=None):
         """The newest first."""
