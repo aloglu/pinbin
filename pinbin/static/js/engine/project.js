@@ -5,7 +5,7 @@ import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, Y
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
-import { dark, guarded, howHot, noDiode, openDiode, swapped, tooHot, whichCoil } from './limits.js';
+import { ASK, dark, guarded, howHot, noDiode, openDiode, swapped, tooHot, whichCoil } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
 import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
@@ -240,29 +240,59 @@ export function electric(pr) {
     const pinOutAt = (s, v) => sum(partsNet.filter(p => p.gNets.has(s)).map(p => { const l = p.calm.filter(st => st.held(s)?.v === v).map(st => (v ? st.out(s) : -st.out(s)) * 1000); return l.length ? Math.max(...l) : 0; }));
     const railMinOut = n => sum(partsNet.filter(p => p.gNets.has(n)).map(p => { const l = p.calm.map(st => st.out(n) * 1000); return l.length ? Math.min(...l) : 0; }));
     const lowered = [];
+    const POW_LEG = /^(VCC|VDD|VIN|V\+|5V|3V3|3\.3V|VBUS|PWR|plus)$/i;
+    const plainH = bWays.filter(w => !w.gate && !w.cap && (w.press || w.at || w.ohm !== undefined || !w.v && !w.ma));
+    const powerComps = splitWays(plainH, ['GND', ...powNets, ...outs]).map(g => ({ nets: new Set(g.flatMap(w => [w.a, w.b])), sw: choices(g.filter(w => w.press || w.at)), res: g.filter(w => !w.press && !w.at).map(w => ({ ...w, ohm: w.ohm ?? 0 })) }));
+    const railAt = (n, extra) => { const d = extra.find(e => e.net == n); if (d) return d.v; const c = powerComps.find(g => g.nets.has(n)); return c ? Math.max(-1, ...c.sw.map(s => solve(s, [], () => extra, c.res).of(n) ?? -1)) : -1; };
+    const powLegsOf = o => {
+      const m = [...new Set([...(o.f.ways?.filter(w => w.ma && /^GND/i.test(w.to)).map(w => w.from) || []), ...Object.keys(o.legs).filter(l => POW_LEG.test(l) && !o.f.gives?.includes(l))])];
+      return m.length ? m : Object.keys(o.legs).filter(l => !/^GND/i.test(l) && !o.f.gives?.includes(l));
+    };
+    const powerOf = o => {
+      const legsP = powLegsOf(o), vs = legsP.map(l => o.legs[l]).filter(Boolean).map(n => { const v = railAt(n, baseFixed); return v > .01 ? v : outs.includes(n) ? V : 0; });
+      return Math.max(0, ...vs);
+    };
     function tooHigh(misfit) {
-      const most = B.most ?? V, powerOf = o => Math.max(0, ...Object.values(o.legs).map(voltsOf));
+      const most = B.most ?? V;
       const senders = parts.filter(o => !misfit.has(o.id)).flatMap(o => { const v = powerOf(o), sends = o.f.gives || Object.keys(o.legs).filter(l => o.f.mark && isBus(o.legs[l])), l = [...new Set([...sends, ...Object.keys(o.legs).filter(l => isBus(o.legs[l]) && o.f.volts)])]; return v ? l.filter(x => o.legs[x] && !kindOf(o.legs[x])).map(x => [o.legs[x], o.f.sends ?? v, o]) : []; });
       const highSrcs = [...powNets.filter(p => voltsOf(p) > most).map(p => [p, voltsOf(p), null]), ...senders.filter(([, v]) => v > most)];
-      const plain = bWays.filter(w => !w.gate && !w.cap && (w.press || w.at || w.ohm !== undefined || !w.v && !w.ma));
-      const fixedH = ['GND', ...powNets, ...senders.map(s => s[0])];
-      const compsH = splitWays(plain, fixedH).map(g => ({ g, nets: new Set(g.flatMap(w => [w.a, w.b])), sw: choices(g.filter(w => w.press || w.at)), res: g.filter(w => !w.press && !w.at).map(w => ({ ...w, ohm: w.ohm ?? 0 })) }));
+      const busNets = nets.filter(isBus), fixedH = ['GND', ...powNets, ...outs, ...busNets, ...senders.map(s => s[0])];
+      const compsH = splitWays(plainH, fixedH).map(g => ({ g, nets: new Set(g.flatMap(w => [w.a, w.b])), sw: choices(g.filter(w => w.press || w.at)), res: g.filter(w => !w.press && !w.at).map(w => ({ ...w, ohm: w.ohm ?? 0 })) }));
       const atPin = (n, extra) => {
         const direct = extra.find(e => e.net == n); if (direct) return direct.v;
         const c = compsH.find(g => g.nets.has(n)); if (!c) return -1;
         return Math.max(-1, ...c.sw.map(s => solve(s, [], () => extra, c.res).of(n) ?? -1));
       };
+      const allExtra = [...baseFixed, ...outs.map(s => ({ net: s, v: V, kind: 'pin' })), ...busNets.map(s => ({ net: s, v: V, kind: 'bus' })), ...senders.map(([m, v], i) => ({ net: m, v, kind: 's' + i }))];
       if (highSrcs.length) {
-        const allExtra = [...baseFixed, ...senders.map(([m, v], i) => ({ net: m, v, kind: 's' + i }))];
+        const pinExtra = [...baseFixed, ...senders.map(([m, v], i) => ({ net: m, v, kind: 's' + i }))];
         for (const n of nets.filter(n => pins.includes(n) || isBus(n))) {
-          const l = highSrcs.map(([m, v, o]) => { const solo = atPin(n, [{ net: 'GND', v: 0, kind: 'minus' }, { net: m, v, kind: 'hi' }]); return solo > .01 ? [Math.max(solo, atPin(n, allExtra)), v, o] : null; }).filter(Boolean).sort((a, b) => b[0] - a[0])[0];
+          const l = highSrcs.map(([m, v, o]) => { const solo = atPin(n, [{ net: 'GND', v: 0, kind: 'minus' }, { net: m, v, kind: 'hi' }]); return solo > .01 ? [Math.max(solo, atPin(n, pinExtra)), v, o] : null; }).filter(Boolean).sort((a, b) => b[0] - a[0])[0];
           if (l && l[0] <= most * 1.001) lowered.push(['none', `Pin ${pinLabel(n)} does not get too many volts`, `${l[2] ? `${cap0(l[2].me)} sends` : 'The + line gives'} ${l[1]} V. The resistors lower this to about ${+l[0].toFixed(1)} V, and ${B.me} can take ${most} V there.`, parts.filter(o => Object.values(o.legs).includes(n)).map(o => o.id)]);
           if (l && l[0] > most * 1.001) { const name = pinLabel(n); stop(`Too many volts for pin ${name}`, `${l[2] ? `${cap0(l[2].me)} can send ${l[1]} V` : `${l[1]} V can come`} to this pin, and ${B.me} can take ${most} V there. It can break. It needs two resistors that lower the volts, or a part in between.`, [...new Set([...(l[2] ? [l[2].id] : []), ...parts.filter(o => Object.values(o.legs).includes(n)).map(o => o.id)])]); }
         }
       }
-      for (const o of parts) if (o.f.volts && powerOf(o) > V) { const mine = Object.entries(o.legs).filter(([, n]) => pins.includes(n) || isBus(n)); if (!mine.length) continue;
-        if (powerOf(o) > most && !o.f.gives && o.f.sends === undefined && !mine.some(([, n]) => isBus(n))) L.push(['check', `Which pins of ${o.me} send?`, `It gets ${powerOf(o)} V, and a pin of ${B.me} can take only ${most} V. Its record does not say which of its pins send something. Ask your agent before you connect it.`, [o.id]]);
-        if (mine.some(([l, n]) => outs.includes(n) && !o.f.gives?.includes(l))) { if (o.f.hears === undefined) L.push(['check', `Does ${o.me} notice ${V} V?`, `It gets ${powerOf(o)} V, and ${B.me} sends only ${V} V. Nobody has entered how many volts it needs to notice a signal. It breaks nothing, but it can fail.`, [o.id]]); else if (o.f.hears > V) stop(`${cap0(o.me)} does not notice ${V} V`, `It needs ${o.f.hears} V to notice a signal, and ${B.me} sends ${V} V. It needs a part in between.`, [o.id]); }
+      for (const o of parts) {
+        if (misfit.has(o.id)) continue;
+        if (o.f.io !== undefined || o.f.volts) {
+          const pLegs = new Set([...(o.f.ways?.filter(w => w.ma && /^GND/i.test(w.to)).map(w => w.from) || []), ...Object.keys(o.legs).filter(l => POW_LEG.test(l) && !o.f.gives?.includes(l))]), pV = powerOf(o);
+          for (const [q, net] of Object.entries(o.legs)) {
+            if (/^GND/i.test(q) || pLegs.has(q)) continue;
+            const ex = o.f.gives?.includes(q) ? allExtra.filter(e => !(e.net == net && e.kind?.startsWith('s') && senders[+e.kind.slice(1)]?.[2] == o)) : allExtra;
+            const vLeg = atPin(net, ex);
+            if (vLeg <= 0) continue;
+            if (o.f.io !== undefined && vLeg > o.f.io * 1.001) {
+              if ((outs.includes(net) || isBus(net)) && V > o.f.io && Math.abs(vLeg - V) < .05) once('io' + o.id, () => stop(`${cap0(B.me)} sends too much to ${o.me}`, `Its signal pins can take ${o.f.io} V, and ${B.me} sends ${V} V. It needs a part in between that lowers this.`, [o.id]));
+              else stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${+vLeg.toFixed(1)} V, and it can take ${o.f.io} V. More can break it. It needs two resistors that lower the volts, or a part in between.`, [o.id]);
+            } else if (o.f.io === undefined && o.f.volts && pV > 0 && vLeg > pV + .301 && fullRun) {
+              L.push(['check', `Pinbin does not know what ${o.me} takes at ${q}`, `This leg can get ${+vLeg.toFixed(1)} V, and ${o.me} gets ${+pV.toFixed(1)} V. Its record has no io limit. ${ASK}`, [o.id]]);
+            }
+          }
+        }
+        if (o.f.volts && powerOf(o) > V) { const mine = Object.entries(o.legs).filter(([, n]) => pins.includes(n) || isBus(n)); if (!mine.length) continue;
+          if (powerOf(o) > most && !o.f.gives && o.f.sends === undefined && !mine.some(([, n]) => isBus(n))) L.push(['check', `Which pins of ${o.me} send?`, `It gets ${powerOf(o)} V, and a pin of ${B.me} can take only ${most} V. Its record does not say which of its pins send something. Ask your agent before you connect it.`, [o.id]]);
+          if (mine.some(([l, n]) => outs.includes(n) && !o.f.gives?.includes(l))) { if (o.f.hears === undefined) L.push(['check', `Does ${o.me} notice ${V} V?`, `It gets ${powerOf(o)} V, and ${B.me} sends only ${V} V. Nobody has entered how many volts it needs to notice a signal. It breaks nothing, but it can fail.`, [o.id]]); else if (o.f.hears > V) stop(`${cap0(o.me)} does not notice ${V} V`, `It needs ${o.f.hears} V to notice a signal, and ${B.me} sends ${V} V. It needs a part in between.`, [o.id]); }
+        }
       }
     }
     const idsOf = l => [...new Set(l.flatMap(f => f.ids))], through = e => facts.filter(f => f.q.includes(e)), together = l => { const m = l.filter(f => isFinite(f.i)); return Math.min(shared(m, 0), shared(m.map(f => ({ ...f, q: [...f.q].reverse() })), 0)); };
@@ -308,9 +338,8 @@ export function electric(pr) {
     for (const o of parts) {
       for (const [n] of o.f.legs || []) if (!o.legs[n] && !o.f.free?.includes(n)) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where leg ${n} goes.`, [o.id]);
       if (o.f.needs && o.f.needs != V) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs} V.`, [o.id]);
-      const l = Object.values(o.legs), from = l.filter(pow).map(voltsOf), gets = from.length ? from : l.some(n => outs.includes(n)) ? [V] : [];
+      const gets = powLegsOf(o).map(l => o.legs[l]).filter(Boolean).map(n => { const v = railAt(n, baseFixed); return v > .01 ? v : outs.includes(n) ? V : 0; }).filter(v => v > 0);
       if (o.f.volts) for (const v of new Set(gets)) if (v < o.f.volts[0] || v > o.f.volts[1]) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${v} V`, `It gets ${v} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
-      if (o.f.io && o.f.io < V && Object.values(o.legs).some(n => outs.includes(n) || isBus(n))) stop(`${cap0(B.me)} sends too much to ${o.me}`, `Its signal pins can take ${o.f.io} V, and ${B.me} sends ${V} V. It needs a part in between that lowers this.`, [o.id]);
       if (fullRun && !o.f.mark && !o.f.ways?.length) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
     }
     for (const n of nets) if (!kindOf(n) && !pins.includes(n) && !isBus(n) && parts.filter(o => Object.values(o.legs).includes(n)).length < 2) { const o = parts.find(o => Object.values(o.legs).includes(n)); stop(`${cap0(o.me)} has a wire that goes nowhere`, `Nothing else uses the connection ${n}, and the program does not name it.`, [o.id]); }

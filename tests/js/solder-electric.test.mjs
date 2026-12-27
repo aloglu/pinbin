@@ -107,7 +107,12 @@ test('a part behind a switch', () => { // With the switch open, nothing holds it
   only(small({ pins, ...five, screen: screen(), r: res(75, 'SW', 'GND') }), 'stop', /^The resistor gets too hot/); quiet(small({ pins: SPINS, s: { part: 'switch-a', legs: { 2: 'G', 3: 'GND' } }, screen: screen({ GND: 'G' }) })); // Also in the ground wire
   only(small({ pins: { ...pins, ...APINS }, air: air(), five: { part: 'switch-a', legs: { 2: '5V', 3: 'P' } }, r: res(10000, 'P', 'A') }), 'stop', /^(The sensor gets too much at OUT|Pin P4)/, 2);
 });
-test('a signal leg does not get more than the part itself', () => only(small({ pins: APINS, air: air({ OUT: 'A' }), bat: { part: 'battery-a', plug: 'b' }, b: { part: 'socket-a', legs: { plus: 'BAT', minus: 'N' } }, x: { part: 'socket-a', legs: { plus: 'BAT', minus: 'N' } }, main: { ...main({}), plug: 'x' }, r: res(1000, 'BAT', 'A') }), 'stop', /^The sensor gets too much at OUT\. This leg can get 4\.2 V/));
+test('a signal leg does not get more than the part itself', () => {
+  only(small({ pins: APINS, air: air({ OUT: 'A' }), bat: { part: 'battery-a', plug: 'b' }, b: { part: 'socket-a', legs: { plus: 'BAT', minus: 'N' } }, x: { part: 'socket-a', legs: { plus: 'BAT', minus: 'N' } }, main: { ...main({}), plug: 'x' }, r: res(1000, 'BAT', 'A') }), 'stop', /^The sensor gets too much at OUT\. This leg can get 4\.2 V/);
+  // S2: 5 V main board driving a 3.3 V screen on signal pins
+  const stops = pinIs({ volts: 5, most: 5.5, high: 3.5, reads: 5 }, () => of(small({ pins: SPINS, s: screen() }), 'stop'));
+  assert.ok(stops.some(c => /^The screen gets too much at RST\. This leg can get 5 V/.test(line(c))), stops.map(line).join('\n'));
+});
 test('a part on the 5 V pin has no power from the battery', () => { // The sensor cannot take 5 V, so its limit is higher in this test
   const was = PADS['sensor-a'].gets; PADS['sensor-a'].gets = [['VIN', 2.2, 5.5]]; try { const l = meter(t => { t.main.legs['5V'] = '5V'; t.sensor.legs.VIN = '5V'; t.capsensor.legs[1] = '5V'; }); assert.match(line(only(l, 'check', /^The sensor works only with USB/)), /It gets its power from the 5 V pin of the main board\. When only the battery gives power, there is nothing on that pin\.$/); quiet(small({ pins: { ...APINS, '5V': '5V' }, air: air({ VIN: '5V' }) })); } finally { PADS['sensor-a'].gets = was; }
   const old = PADS['sensor-a'].gets; PADS['sensor-a'].gets = [['VIN', 3.1, 5.5]]; try { only(meter(t => { t.sensor.legs.VIN = 'ON'; t.capsensor.legs[1] = 'ON'; }), 'stop', /^The sensor gets too little\. It can get only 3 V, and it needs 3\.1 V/); } finally { PADS['sensor-a'].gets = old; }

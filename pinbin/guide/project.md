@@ -42,7 +42,7 @@ A draft changes nothing else: its parts are not saved, and it takes no part away
 ## A board with 3.3 V
 Many small boards send 3.3 V, and their pins break at 5 V. Pinbin checks this, but only with the numbers in the records (`most`, `volts`, `gives`, `sends`, `hears`).
 - If a part can work with 3.3 V, give it `3V3`. Then nothing else is necessary.
-- If a part needs 5 V and sends a signal back, two resistors must lower that signal. 1 kΩ from the part to the pin and 2 kΩ from the pin to `GND` make 3.3 V from 5 V. Give the leg its own connection, such as `echo5`, and the pin the name in the program.
+- If a part needs 5 V and sends a signal back, two resistors must lower that signal. 1.8 kΩ from the part to the pin and 3.3 kΩ from the pin to `GND` make 3.2 V from 5 V (3.4 V when USB is high). Give the leg its own connection, such as `echo5`, and the pin the name in the program.
 - If a part needs 5 V and does not notice 3.3 V, it needs another part in between. Say so.
 
 ## The program

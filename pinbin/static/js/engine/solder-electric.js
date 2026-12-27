@@ -87,7 +87,6 @@ export function solderElectric({ all, cast, netOf, legSay }) {
     else if (!best.held(p)) stop(`${cap0(o.me)} gets its power through a resistor`, 'The resistor holds too much back, so the part does not work well.', [o.id]);
     else if (empty < lo) stop(`${cap0(o.me)} gets too little`, `It can get only ${V(empty)}, and it needs ${V(lo)}.`, [o.id]);
     else { fed.push([o, best.held(p), top, empty]); const { kind } = best.held(p); if (cell && brain.f.supply[kind]?.usb) check(`${cap0(o.me)} works only with USB`, `It gets its power from ${supply(kind)}. When only the battery gives power, there is nothing on that pin.`, [o.id], brain.part); }
-    for (const q of legs(o)) if (q != n && q != 'GND' && full.some(s => s.of(net(o, q)) > (s.of(p) ?? 0) + (o.f.over || 0) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(full, s => s.of(net(o, q))))}. ${o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);
   }
   for (const w of ways.filter(w => w.cap)) {
     const across = s => s.of(w.a) === undefined || s.of(w.b) === undefined ? undefined : s.of(w.a) - s.of(w.b), top = most(full, across), back = most(full, s => across(s) === undefined ? undefined : -across(s)), me = cap0(w.o.me);
@@ -120,7 +119,11 @@ export function solderElectric({ all, cast, netOf, legSay }) {
   if (pins.length && !sure) check(`Pinbin has no numbers for the pins of ${brain.me}`, `Its record does not say all that they can give and take, so no check covers them. ${ask}`, [brain.id]);
 
   // ---- Lights, diodes and loads: with each pin on and off
-  const every = [...seen, ...pairs];
+  const every = [...seen, ...pairs], okFed = new Set(fed.map(f => f[0]));
+  for (const o of parts) if (okFed.has(o)) for (const [n] of o.f.gets || []) {
+    const p = net(o, n), baseV = most(full, s => s.of(p));
+    for (const q of legs(o)) if (q != n && q != 'GND' && every.some(s => s.of(net(o, q)) > (s.of(p) ?? baseV ?? 0) + (o.f.over || 0) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(every, s => s.of(net(o, q))))}. ${o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);
+  }
   for (const w of soft) {
     const top = Math.max(...every.map(s => s.through(w))), back = Math.max(...every.map(s => -s.across(w))), { me, id } = w.o, on = [id], bare = every.find(s => s.held(w.a) && s.held(w.b) && s.across(w) > .01) || (w.v ? every.find(s => s.through(w) > ENDLESS) : null); // bare: nothing holds the electricity back
     if (w.gate) { if (bare) stop(`${cap0(me)} has no resistor`, `Far too much can go from the pin into ${me}. Both can break.`, on); continue; }

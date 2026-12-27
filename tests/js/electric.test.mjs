@@ -268,3 +268,38 @@ test('splitting independent circuit parts matches full solve and stays fast (1c 
   assert.deepEqual(res.filter(c => c[0] == 'stop'), []);
   assert.ok(dt < 60, `8 buttons + 10 lights took ${dt.toFixed(1)} ms (target < 60 ms)`);
 });
+test('too many volts at a signal leg, with and without io, and behind a switch (1e)', () => {
+  FIT.sens33 = { me: 'the 3.3 V sensor', legs: [['VCC', 0, 0], ['GND', 1, 0], ['IN', 2, 0]], volts: [3, 3.6], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }], gives: [] }; P.sens33 = { id: 'sens33', name: 'sens33', fit: FIT.sens33 };
+  FIT.sens33io = { ...FIT.sens33, me: 'the 3.3 V module', io: 3.6 }; P.sens33io = { id: 'sens33io', name: 'sens33io', fit: FIT.sens33io };
+  FIT.sens5 = { me: 'the 5 V sensor', legs: [['VCC', 0, 0], ['GND', 1, 0], ['OUT', 2, 0]], volts: [4.5, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }], gives: ['OUT'] }; P.sens5 = { id: 'sens5', name: 'sens5', fit: FIT.sens5 };
+  try {
+    // B5a: 5 V pin -> 1 kΩ -> 3.3 V module (io: 3.6) -> Stop
+    const b5a = el({ sens33io: { VCC: '3V3', GND: 'GND', IN: 'x' }, r1000: { 1: 'A', 2: 'x' } }, out('A'));
+    assert.ok(b5a.some(c => c[0] == 'stop' && /^The 3\.3 V module gets too much at IN/.test(c[1])), b5a.map(c => c[1]).join());
+    // A3: 5 V pin -> 3.3 V sensor WITHOUT io -> Check first
+    const a3 = el({ sens33: { VCC: '3V3', GND: 'GND', IN: 'A' } }, out('A'));
+    assert.ok(a3.some(c => c[0] == 'check' && /does not know what the 3\.3 V sensor takes at IN/.test(c[1])), a3.map(c => c[1]).join());
+    // A4: 5 V sensor directly to 3.3 V module (no pin in between) -> Stop
+    const a4 = el({ sens33io: { VCC: '3V3', GND: 'GND', IN: 'm' }, sens5: { VCC: '5V', GND: 'GND', OUT: 'm' } });
+    assert.ok(a4.some(c => c[0] == 'stop' && /^The 3\.3 V module gets too much at IN/.test(c[1])), a4.map(c => c[1]).join());
+    // Signal leg wired to 5V rail: with io -> Stop; without io -> Check first
+    assert.ok(el({ sens33io: { VCC: '3V3', GND: 'GND', IN: '5V' } }).some(c => c[0] == 'stop' && /gets too much at IN/.test(c[1])));
+    assert.ok(el({ sens33: { VCC: '3V3', GND: 'GND', IN: '5V' } }).some(c => c[0] == 'check' && /takes at IN/.test(c[1])));
+    // Right divider from project.md: 1.8 kΩ + 3.3 kΩ from 5 V (3.24 V) and from 5.25 volts (3.40 V) -> quiet
+    const div = v => other('main', { volts: v, hubs: { GND: ['GND'], '5V': ['5V'], '3V3': ['3V3'] } }, () =>
+      other('r1000', { ways: [{ from: '1', to: '2', ohm: 1800, watt: 5 }] }, () =>
+        other('r300', { ways: [{ from: '1', to: '2', ohm: 3300, watt: 5 }] }, () =>
+          el({ sens33io: { VCC: '3V3', GND: 'GND', IN: 'x' }, r1000: { 1: 'A', 2: 'x' }, r300: { 1: 'x', 2: 'GND' } }, out('A')))));
+    assert.deepEqual(div(5).filter(c => c[0] != 'none'), []);
+    assert.deepEqual(div(5.25).filter(c => c[0] != 'none'), []);
+    // B5b & B5c on a 3.3 V board
+    other('main', { volts: 3.3, most: 3.6, hubs: { GND: ['GND'], '3V3': ['3V3'], '5V': ['5V'] } }, () => {
+      // B5b: 5V rail -> 1 kΩ -> 3.3 V module
+      assert.ok(el({ sens33io: { VCC: '3V3', GND: 'GND', IN: 'x' }, r1000: { 1: '5V', 2: 'x' } }).some(c => c[0] == 'stop' && /gets too much at IN/.test(c[1])));
+      // B5c: 5 V sensor powered through a button -> 3.3 V pin
+      assert.ok(el({ push: { x: '5V', y: 'sw5' }, sens5: { VCC: 'sw5', GND: 'GND', OUT: 'IN' } }, reads).some(c => c[0] == 'stop' && /^Too many volts for pin 2/.test(c[1])));
+      // Right circuit: 3.3 V sensor on 3.3 V pin without io -> quiet
+      assert.deepEqual(el({ sens33: { VCC: '3V3', GND: 'GND', IN: 'A' } }, out('A')).filter(c => c[0] != 'none'), []);
+    });
+  } finally { for (const k of ['sens33', 'sens33io', 'sens5']) { delete FIT[k]; delete P[k]; } }
+});
