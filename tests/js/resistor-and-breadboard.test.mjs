@@ -88,4 +88,9 @@ test('names of holes agree with the board, and the lines have their warning', ()
   assert.deepEqual(l.map(([s]) => [s.k, s.front]), [['minus', false], ['plus', false], ['minus', true], ['plus', true]]); assert.deepEqual(l[3][0].at[0], get("hole('bp1')"));
   for (const [, i] of l) assert.match(get(`readStrip(P.bread, ${i}).text`), /cut the line in the middle.*A beep: one line. Silence: two lines/);
   assert.match(get('readStrip(P.bread, 64).title'), /Nothing is joined/);
+  // A breadboard with +-+- rails swaps the + and − metal strips on both sides
+  const flipped = get(`stripsOf(boardOf({ look: 1, m3: ['bread', 'half', '#f3f1ea', '+-+-'] }))`).filter(s => /us$/.test(s.k)).sort((a, b) => a.at[0][1] - b.at[0][1]);
+  assert.deepEqual(flipped.map(s => [s.k, s.front]), [['plus', false], ['minus', false], ['plus', true], ['minus', true]]);
+  assert.deepEqual(flipped[0].at[0], get(`hole('tp1', breadWith(BREADS.half, '+-+-'))`));
+  assert.deepEqual(flipped[3].at[0], get(`hole('bn1', breadWith(BREADS.half, '+-+-'))`));
 });

@@ -1,21 +1,21 @@
 // Ready-made models: common things that look the same in every workshop, such as a resistor or a row of pins. No part is named here.
 // A record picks one with its sizes: { "ready": "pins", "n": 40, "long": 9.5 }. READY says which fields each one has.
 // This file has the drawing from above. ../models/families.js has the 3D models. Both show the thing in the same position.
-import { BREADS, C, L, PITCH, R, T, breadboard, jumper, led, n2, pinDown, seq, sh, shc } from '../drawing.js';
+import { BREADS, C, L, PITCH, R, T, breadWith, breadboard, jumper, led, n2, pinDown, seq, sh, shc } from '../drawing.js';
 import { BLUE, GREEN, ORANGE, RED, YEL } from '../core.js';
 import { BANDX, HUEC, bandsFor } from '../resistors.js';
 
 const BODY = '#1d1f21', LEAD = '#a9aeb3', SHINE = '#d9dcde';
 
 // ---- Breadboards. BREADS in drawing.js has their sizes.
-export function breadTop(k, color = '#f3f1ea') {
-  const b = BREADS[k], half = b.wide || .5, railAt = z => b.rails.some(r => r[0] == z); let h = '';
+export function breadTop(k, color = '#f3f1ea', rails) {
+  const b = typeof k == 'string' ? breadWith(BREADS[k], rails) : k, half = b.wide || .5, railAt = z => b.rails.some(r => r[0] == z); let h = '';
   for (const z of b.rows) for (let c = 1; c <= b.n; c++) if (!railAt(z) || b.has(c)) h += `M${n2(b.x0 + c * PITCH - half)} ${n2(z - half)}h${half * 2}v${half * 2}h${-half * 2}z`;
   let s = sh(0, 0, b.W, b.D, 1.2, 1.2) + R(0, 0, b.W, b.D, color, 1, 'class="ol"');
   if (b.slot) s += R(b.slot[0], 16.4, b.slot[1] - b.slot[0], 2.8, '#000', .2, 'opacity=".32"') + (b.screws || []).map(x => C(x, 17.8, 1.9, '#000', 'opacity=".3"') + C(x, 17.8, 1.1, '#000', 'opacity=".45"')).join('');
   else s += R(2, 25.9, b.W - 4, 2.6, '#dcd9cf', .4) + [9.6, 44.4].map(y => R(0, y - .2, b.W, .3, '#d5d2c8')).join('');
   s += b.rails.map(([z, d, plus]) => R(5, z + d - .15, b.W - 10, .3, plus ? '#d42a22' : '#2a5fc4') + T(2.4, z + .8, 2.6, plus ? '+' : '−', plus ? '#d42a22' : '#2a5fc4')).join('');
-  return s + `<path d="${h}" fill="${b.slot ? '#000' : '#45484a'}" ${b.slot ? `opacity="${k == 'mini' ? .3 : .6}"` : ''}/>` + (b.marks || []).map(c => T(b.x0 + c * PITCH, 11.6, 1.4, c, '#8f8c83') + T(b.x0 + c * PITCH, 43.4, 1.4, c, '#8f8c83')).join('');
+  return s + `<path d="${h}" fill="${b.slot ? '#000' : '#45484a'}" ${b.slot ? `opacity="${b.screws ? .6 : .3}"` : ''}/>` + (b.marks || []).map(c => T(b.x0 + c * PITCH, 11.6, 1.4, c, '#8f8c83') + T(b.x0 + c * PITCH, 43.4, 1.4, c, '#8f8c83')).join('');
 }
 
 // ---- Each family gives [width, height, drawing, the piece that the list shows]. o has what is special about one part.
@@ -29,7 +29,7 @@ export const FAMILY = {
   wires: k => k == 'bent' ? [22, 12, () => [[1, '#d8322b', 20], [5, '#22262a', 14], [9, '#f0b81c', 8]].map(([y, c, w]) => L(`M1 ${y}H${w}`, '#b7bcc1', .6) + L(`M2.4 ${y}H${w - 1.4}`, c, 1.4)).join(''), [0, 0, 22, 12]]
     : [40, 16, () => k == 'pin to pin' ? jumper(['#d8322b', '#1d2022', '#2a6fd0', '#f0b81c', '#2f9a4c'], 0) : k == 'pin to socket' ? jumper(['#8b4a22', '#d8322b', '#ef8b22', '#7d43a8', '#e9ebea'], 1) : jumper([BLUE, GREEN, RED, YEL, ORANGE], 2)],
   usb: kind => [48, 22, () => L('M14 6C26 6 18 16 30 16H36', '#1b1d1f', 4) + (kind ? R(...{ mini: [1.2, 2.6, 7, 6.8], micro: [2.6, 2.6, 5.6, 6.8], C: [1.5, 1.9, 6.7, 8.2] }[kind], 'url(#mt)', kind == 'C' ? 1 : .4, 'class="ol"') + R(8, kind == 'C' ? 0 : .7, 13, kind == 'C' ? 12 : 10.6, 'url(#blk)', 1.4, 'class="ol"') : R(.4, 1, 8, 10, 'url(#mt)', .8, 'class="ol"') + R(7, 0, 13, 12, 'url(#blk)', 1.4, 'class="ol"')) + R(33, 12, 7, 8, 'url(#blk)', 1, 'class="ol"') + R(40, 13.4, 6, 5.2, 'url(#mt)', .4, 'class="ol"')],
-  bread: (k, color) => k == 'half' ? [BREADS.half.W, BREADS.half.D, breadboard] : [BREADS[k].W, BREADS[k].D, () => breadTop(k, color), [0, 0, 36, 24]],
+  bread: (k, color, rails) => { const b = breadWith(BREADS[k], rails); return k == 'half' && (!color || color == '#f3f1ea') ? [b.W, b.D, () => breadboard(b)] : [b.W, b.D, () => breadTop(b, color || '#f3f1ea'), [0, 0, 36, 24]]; },
   pins(n, { c = BODY, long = 6.1, short = 3, bent } = {}) {
     const a = bent ? 2.1 : long, b = bent ? 6 : short, h = a + 2.5 + b; // The long ends look to the back, and the bent row looks to the person
     return [wide(n), h, () => rowOf(n, x => pinDown(x, 0, h)) + sh(0, a, wide(n), 2.5, .2) + rowOf(n, x => R(x - 1.27, a, 2.54, 2.5, c, .5, 'class="ol"')), [0, 0, 11, h]];
@@ -57,7 +57,7 @@ const mm = (a, b) => ({ mm: [a, b] }), whole = (a, b) => ({ whole: [a, b] }), te
 export const READY = {
   resistor: { needs: { ohm: { ohm: 1 } }, can: { stripes: one(1, 4, 5) }, m3: d => ['res', d.stripes == 1 || !d.ohm ? [0] : bandsFor(d.ohm, d.stripes || 5)] }, // One black stripe: 0 ohms
   led: { needs: { color: one(...Object.keys(LIGHTS)) }, m3: d => ['led', d.color] },
-  breadboard: { needs: { size: one('half', 'full', 'mini', 'mini with screws') }, can: { color: COLOR }, m3: d => ['bread', d.size == 'mini with screws' ? 'screw' : d.size, ...d.color ? [d.color] : []] },
+  breadboard: { needs: { size: one('half', 'full', 'mini', 'mini with screws') }, can: { color: COLOR, rails: one('-+-+', '+-+-', '-++-', '+--+') }, m3: d => ['bread', d.size == 'mini with screws' ? 'screw' : d.size, ...d.color || d.rails ? [d.color || '#f3f1ea', ...d.rails ? [d.rails] : []] : []] },
   pins: { needs: { n: whole(1, 80) }, can: { long: mm(2, 40), bent: YES, color: COLOR }, m3: d => ['pins', d.n, some({ long: d.long, bent: d.bent, c: d.color })] },
   sockets: { needs: { n: whole(1, 80) }, can: { bent: YES, round: YES }, m3: d => ['sockets', d.n, some({ bent: d.bent, round: d.round })] },
   capacitor: { needs: { text: text(20), wide: mm(3, 30), high: mm(4, 60) }, m3: d => ['ely', d.text, d.wide, d.high] }, // A round one, with a stripe at minus

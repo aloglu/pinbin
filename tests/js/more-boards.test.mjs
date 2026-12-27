@@ -169,6 +169,19 @@ test('a loose board at the right of the breadboard goes further to the right', (
 test('a full-size breadboard counts before the person keeps its picture', () => {
   const b = size => ({ m3: ['bread', size] }); assert.deepEqual([b('full'), { soon: b('full') }, { ...b('half'), soon: b('full') }, { m3: ['data', {}] }, {}, undefined].map(readyBread), ['full', 'full', 'half', undefined, undefined, undefined]);
 });
+test('a project uses the rail order of its breadboard for holes and flat drawing', () => {
+  const was = P.bread.m3;
+  try {
+    const defPr = made('LIGHT');
+    const [defTn, defTp] = [defPr.point('tn1')[1], defPr.point('tp1')[1]];
+    assert.ok(defTn < defTp);
+    P.bread.m3 = ['bread', 'half', '#f3f1ea', '+-+-'];
+    const flipPr = made('LIGHT');
+    assert.equal(flipPr.grid.railOrder, '+-+-');
+    assert.deepEqual([flipPr.point('tp1')[1], flipPr.point('tn1')[1]], [defTn, defTp]);
+    assert.ok(flipPr.point('bp1')[1] < flipPr.point('bn1')[1]);
+  } finally { P.bread.m3 = was; }
+});
 test('only a breadboard with long lines can carry a project', () => {
   for (const id of ['lamp', 'nothing', 'bread']) assert.match(checkOne(data('LIGHT', 'slim ' + id)).wrong[0], /bread must be the id of a breadboard whose model is ready-made/, id);
 });

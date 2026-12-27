@@ -26,7 +26,7 @@ export const railHas = c => c % 6; // A breadboard with 400 holes: each long lin
 // b: which breadboard. Column 1 is always at the same place, so a longer one only goes on to the right
 // Two half-size breadboards can lie side by side. The columns of the right one are 101 to 130 here, and the page always shows the printed number and the side.
 export const RIGHT = 100, onRight = k => +/^(?:[a-j]|[tb][np])(\d+)$/.exec(k)?.[1] > RIGHT, colMm = c => c > RIGHT ? BREADS.half.W + 2.63 + (c - RIGHT) * PITCH : 2.63 + c * PITCH;
-export const hole = (k, b = BREADS.half) => { const m = /^(tn|tp|bn|bp|[a-j])(\d+)$/.exec(k), c = m && (b.two && m[2] > RIGHT ? m[2] - RIGHT : +m[2]); if (!m || c < 1 || c > b.n || m[1][1] && !b.has(c)) throw Error('No such hole ' + k); return [colMm(+m[2]), 5.41 + ROWY[m[1]] * PITCH]; };
+export const hole = (k, b = BREADS.half) => { const m = /^(tn|tp|bn|bp|[a-j])(\d+)$/.exec(k), c = m && (b.two && m[2] > RIGHT ? m[2] - RIGHT : +m[2]); if (!m || c < 1 || c > b.n || m[1][1] && !b.has(c)) throw Error('No such hole ' + k); return [colMm(+m[2]), 5.41 + (b.rowY || ROWY)[m[1]] * PITCH]; };
 // ---- Breadboards. left: where its left edge is, if column 1 is at the place of hole(). rows: where each row is, in millimeters from the back. has: which columns of the long lines have a hole. wide, deep: the funnel of each hole.
 const rowsFrom = (z, n) => Array.from({ length: n }, (_, i) => z + i * PITCH), MINI = { W: 45.7, D: 35.6, top: 9.4, n: 17, x0: -.01, rows: [...rowsFrom(3.83, 5), ...rowsFrom(21.61, 5)], rails: [] };
 export const BREADS = {
@@ -38,15 +38,25 @@ export const BREADS = {
   screw: { ...MINI, wide: .62, deep: .4, slot: [8.6, 37.1], screws: [4.6, 41.1] },
 };
 export const TWO = { ...BREADS.half, W: 2 * BREADS.half.W, two: 1 }; // Two of them, side by side. It is no model of its own
+const WITH = new WeakMap();
+// A breadboard with its own order of + and − long lines, reading from back to front (default '-+-+')
+export function breadWith(base, rails = '-+-+') {
+  if (!base.rails.length || !rails || rails == '-+-+') return base;
+  let by = WITH.get(base); if (!by) WITH.set(base, by = {});
+  if (by[rails]) return by[rails];
+  const rowY = { ...ROWY, tn: rails[0] == '-' ? 0 : 1, tp: rails[0] == '+' ? 0 : 1, bn: rails[2] == '-' ? 16 : 17, bp: rails[2] == '+' ? 16 : 17 };
+  const rs = [['tn', rowY.tn == 0 ? -1.35 : 1.35], ['tp', rowY.tp == 0 ? -1.35 : 1.35], ['bn', rowY.bn == 16 ? -1.35 : 1.35], ['bp', rowY.bp == 16 ? -1.35 : 1.35]];
+  return (by[rails] = { ...base, railOrder: rails, rowY, rails: rs.map(([r, d]) => [5.41 + rowY[r] * PITCH, d, r[1] == 'p']) });
+}
 export const colsOf = b => Array.from({ length: b.n * (b.two ? 2 : 1) }, (_, i) => i < b.n ? i + 1 : RIGHT + 1 + i - b.n);
-export function breadboard() {
+export function breadboard(b = BREADS.half) {
   let s = sh(0, 0, 84, 54, 1.4, 1.2) + R(0, 0, 84, 54, '#f3f1ea', 1.4, 'class="ol"') + R(.3, .3, 83.4, 53.4, 'none', 1.2, 'stroke="#fff" stroke-width=".5"');
   s += [9.6, 44.4].map(y => R(0, y - .2, 84, .3, '#d5d2c8')).join('') + R(2, 25.9, 80, 2.6, '#dcd9cf', .4);
-  s += RAILS.map(([r, d]) => [r, d, r[1] == 'p' ? '#d42a22' : '#2a5fc4']).map(([r, d, c]) => R(4, 5.41 + ROWY[r] * PITCH + d - .15, 76, .3, c) + T(2, 5.41 + ROWY[r] * PITCH + .8, 2.6, r[1] == 'p' ? '+' : '−', c)).join('');
-  let h = ''; for (const r in ROWY) for (let c = 1; c <= 30; c++) { if (r[1] && !railHas(c)) continue; const [x, y] = hole(r + c); h += `M${n2(x - .5)} ${n2(y - .5)}h1v1h-1z`; }
+  s += b.rails.map(([z, d, plus]) => [z, d, plus ? '#d42a22' : '#2a5fc4', plus]).map(([z, d, c, plus]) => R(4, z + d - .15, 76, .3, c) + T(2, z + .8, 2.6, plus ? '+' : '−', c)).join('');
+  let h = ''; for (const r in ROWY) for (let c = 1; c <= 30; c++) { if (r[1] && !railHas(c)) continue; const [x, y] = hole(r + c, b); h += `M${n2(x - .5)} ${n2(y - .5)}h1v1h-1z`; }
   s += `<path d="${h}" fill="#45484a"/><path d="${h}" fill="none" stroke="#c9c6bc" stroke-width=".18"/>`;
-  s += 'jihgfedcba'.split('').map(r => [2.6, 81.4].map(x => T(x, hole(r + 1)[1] + .5, 1.5, r, '#8f8c83')).join('')).join('');
-  s += [1, 5, 10, 15, 20, 25, 30].map(c => T(hole('j' + c)[0], 11.6, 1.4, c, '#8f8c83') + T(hole('j' + c)[0], 43.4, 1.4, c, '#8f8c83')).join('');
+  s += 'jihgfedcba'.split('').map(r => [2.6, 81.4].map(x => T(x, hole(r + 1, b)[1] + .5, 1.5, r, '#8f8c83')).join('')).join('');
+  s += [1, 5, 10, 15, 20, 25, 30].map(c => T(hole('j' + c, b)[0], 11.6, 1.4, c, '#8f8c83') + T(hole('j' + c, b)[0], 43.4, 1.4, c, '#8f8c83')).join('');
   return s;
 }
 export const draw = id => ART[id][2]();

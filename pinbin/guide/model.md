@@ -21,7 +21,7 @@ Some common things look the same in every workshop. For these, send a name and t
 | `post`, `cap`, `magnet` | `high`; `color`; `wide` and `high` | |
 | `battery` (flat, with two wires) | `text`, `size` `[length, width, thickness]` | `below` |
 | `wires` | `ends`: pin to pin, pin to socket, socket to socket or bent | |
-| `breadboard` | `size`: half, full, mini or mini with screws | `color` |
+| `breadboard` | `size`: half, full, mini or mini with screws | `color`; `rails` (`-+-+`, `+-+-`, `-++-` or `+--+`, back to front, default `-+-+`) |
 
 For everything else, make the model as follows.
 

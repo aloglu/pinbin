@@ -1,6 +1,6 @@
 // From a project's data to everything on its page: wires, steps, checks, help, drawings and the program. No project is named here.
 // The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records, as fit.js reads them.
-import { BREADS, RIGHT, ROWY, TWO, hole as holeOn, onRight } from './drawing.js';
+import { BREADS, RIGHT, ROWY, TWO, breadWith, hole as holeOn, onRight } from './drawing.js';
 import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, val } from './core.js';
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
@@ -57,7 +57,8 @@ const jobOf = (program, net) => says(program, net, 'attachInterrupt') ? 'notice'
 export const powersOf = B => Object.keys(B.hubs).filter(n => kindOf(n) == 'pow').sort((a, b) => (voltsOf(b) == B.volts) - (voltsOf(a) == B.volts));
 // What the planner has to solve: parts, connections and possible pins, without any place
 // The breadboard of a project. Its record says which size it has. Without a name it is the half-size one, with the id bread
-export const breadId = data => data.bread || 'bread', readyBread = p => [p?.m3, p?.soon?.m3].find(m => m?.[0] == 'bread')?.[1], gridOf = data => readyBread(P[breadId(data)]) == 'full' ? BREADS.full : data.breads == 2 ? TWO : BREADS.half; // Its size is a fact, so it counts before the person keeps the picture
+const breadM3 = p => [p?.m3, p?.soon?.m3].find(m => m?.[0] == 'bread');
+export const breadId = data => data.bread || 'bread', readyBread = p => breadM3(p)?.[1], gridOf = data => { const b = breadM3(P[breadId(data)]); return breadWith(b?.[1] == 'full' ? BREADS.full : data.breads == 2 ? TWO : BREADS.half, b?.[3]); }; // Its size and rail order are facts, so they count before the person keeps the picture
 // seat: the row where a wide main board stands. There, some of its pins have no free hole, so no wire can go to them
 export function needOf(data, program, start = {}, seat, grid = gridOf(data)) {
   const all = castOf(data), B = openOnly(FIT[data.board], seat), hole = k => holeOn(k, grid), at = o => atOf(o, grid), m = B.mark, loose = Object.values(all).filter(o => o.f.mark), boards = [...B.seat ? [] : [{ id: data.board, f: B }], ...loose], byMark = Object.fromEntries(boards.map(o => [o.f.mark, o])), nets = {}, open = l => l.filter(p => !B.shut?.includes(p)), bus = { ...Object.fromEntries(B.same.map(l => [l[0], open(l)])), ...Object.fromEntries(Object.entries(B.bus || {}).map(([n, p]) => [n, open([p])])) };

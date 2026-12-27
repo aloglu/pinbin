@@ -1,6 +1,6 @@
 // 3D models of a project on the desk, from its plan: the loose boards, the parts in the breadboard, the wires and the USB cable. No part is named here. Each one comes from its record.
 import { OWN3 } from './own-shape.js';
-import { BREADS, PITCH } from '../drawing.js';
+import { BREADS, PITCH, breadWith } from '../drawing.js';
 import { BLACK, P, PLAN } from '../core.js';
 import { DOTS } from '../dots.js';
 import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, sideDir, socketOf } from '../fit.js';
@@ -59,7 +59,7 @@ export function MORE3(K) {
   function desk(pr) {
     const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); return o; }, F = Object.fromEntries(Object.entries(pr.loose).map(([m, id]) => [m, (pr.cast[id] || pr.main).f])), M = pr.main;
     P3[pr.id] = k => { const [x, z] = pr.point(k); return [x, k[1] == '.' ? F[k[0]].high[0] + F[k[0]].high[1] : TOP, z]; };
-    for (const [id, x] of [['bread', pr.grid.left], ...pr.grid.two ? [['bread2', BREADS.half.W]] : []]) { const table = bread(pr.grid.two ? BREADS.half : pr.grid).g; table.position.x = x; put('obj', id, table).userData.holes = 1; }
+    for (const [id, x] of [['bread', pr.grid.left], ...pr.grid.two ? [['bread2', BREADS.half.W]] : []]) { const table = bread(pr.grid.two ? breadWith(BREADS.half, pr.grid.railOrder) : pr.grid).g; table.position.x = x; put('obj', id, table).userData.holes = 1; }
     if (M.f.seat) { // A main board with pins stands in the breadboard
       const f = M.f, at = pr.plan.place[M.id], [x, z] = holeMm(at.x, at.y), q = group(), d = P[M.id].m3?.[0] == 'data' && P[M.id].m3[1], l = d && seatOf(d, f); q.position.set(x, TOP, z); q.rotation.y = -f.turns[0] * pi / 2; q.add(l ? own.standing(d, l) : block({ f }, { span: 0 })); put('obj', M.id, q);
     }

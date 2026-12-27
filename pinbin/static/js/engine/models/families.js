@@ -1,5 +1,5 @@
 // The 3D models of the families in ../parts/families.js. Sizes are in millimeters. A part lies or stands as it would on a desk, and in the same position as its flat drawing.
-import { BREADS, PITCH } from '../drawing.js';
+import { BREADS, PITCH, breadWith } from '../drawing.js';
 import { BLACK, RED, YEL } from '../core.js';
 import { wide } from '../parts/families.js';
 import { PLUGS } from '../fit.js';
@@ -90,7 +90,7 @@ export function FAM3(K) {
   function usb(kind) { // One plug for the board, and one flat plug, type A
     const g = group(), p = plug(kind), { back, wire } = p.userData, y = PLUGS[kind || 'B'].body[1] / 2, m = std('#1c1d1f', .55); p.position.y = y; g.add(p); cable(g, [[back + 1, y, 0], [-40, 4, 0], [-62, 2.4, 14], [-40, 2.4, 34], [-18, 3.4, 36], [-8, 4, 36]], wire, m); const a = group(g, -8, 4, 36); bx(a, 0, -4, -8, 18, 8, 16, std('#1c1d1f', .5), 1.6, .7); bx(a, 18, -2.25, -6, 18.8, 4.5, 12, steel(), .2, .15); return { g, view: [.5, .85] };
   }
-  const boards = (k, c = '#f3f1ea') => ({ g: bread(BREADS[k], c).g, view: k == 'full' ? [-.5, .7] : k == 'half' ? [-.4, .72] : [-.42, .75] });
+  const boards = (k, c = '#f3f1ea', rails) => ({ g: bread(breadWith(BREADS[k], rails), c).g, view: k == 'full' ? [-.5, .7] : k == 'half' ? [-.4, .72] : [-.42, .75] });
   const made = { bread: boards, res: res3, led: led3, dip: dip3, ely: ely3, wires, usb, pins, sockets: socks, diode, to92, to220, screw, post, cap, magnet, lipo, tact };
   return m => made[m[0]]?.(...m.slice(1)) || null;
 }

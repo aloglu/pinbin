@@ -1,9 +1,9 @@
 // The holes of a breadboard: which ones the metal inside joins. BREADS in engine/drawing.js has the size of each board. All numbers are in millimeters from the corner at the back on the left.
-import { BREADS, PITCH, n2 } from './engine/drawing.js';
+import { BREADS, PITCH, breadWith, n2 } from './engine/drawing.js';
 import { lab, txt } from './text.js';
 import { row } from './rows.js';
 
-export const boardOf = p => p?.look && p.m3?.[0] == 'bread' ? BREADS[p.m3[1]] : null;
+export const boardOf = p => p?.look && p.m3?.[0] == 'bread' ? breadWith(BREADS[p.m3[1]], p.m3[3]) : null;
 const STRIPS = new Map();
 export function stripsOf(b) { // The columns above the gap from left to right, those below it, the long lines, and the gap
   if (STRIPS.has(b)) return STRIPS.get(b);

@@ -43,6 +43,23 @@ test('breadboards: size and number of holes', () => {
   for (const k of ['half', 'full', 'mini', 'screw']) { // Every hole is 2.54 mm from the next one, or a whole number of holes farther
     const b = JSON.parse(js(`JSON.stringify(BREADS.${k})`)); for (const z of b.rows) { const n = (z - b.rows[0]) / 2.54; near(n, Math.round(n)); } assert.ok(b.x0 + 2.54 > 1.2 && b.x0 + b.n * 2.54 < b.W - 1.2, k);
   }
+  // Custom rail orders from back to front: default is -+-+, and all four orders move holes, stripes and signs together
+  for (const r of ['-+-+', '+-+-', '-++-', '+--+']) {
+    assert.deepEqual(wrong({ ready: 'breadboard', size: 'half', rails: r }), [], r);
+    const look = made('breadboard', { size: 'half', rails: r }), d = js(`draw('${look}')`);
+    assert.ok(d.length > 40 && !/NaN|undefined|null/.test(d), r);
+    const b = get(`breadWith(BREADS.half, '${r}')`);
+    assert.equal(b.rails.map(([, , plus]) => plus ? '+' : '-').sort((a, b) => 0).length, 4);
+    const byY = [...b.rails].sort((a, c) => a[0] - c[0]);
+    assert.equal(byY.map(([, , plus]) => plus ? '+' : '-').join(''), r, r);
+    assert.deepEqual(byY.map(([, d]) => d), [-1.35, 1.35, -1.35, 1.35], 'stripes stay outside each pair');
+    const [tn, tp, bn, bp] = ['tn1', 'tp1', 'bn1', 'bp1'].map(k => get(`hole('${k}', breadWith(BREADS.half, '${r}'))`)[1]);
+    assert.equal(tn < tp, r[0] == '-', `${r} back`);
+    assert.equal(bn < bp, r[2] == '-', `${r} front`);
+  }
+  assert.equal(js(`breadWith(BREADS.half, '+-+-') === breadWith(BREADS.half, '+-+-')`), true, 'cached');
+  assert.equal(js(`breadWith(BREADS.mini, '+-+-') === BREADS.mini`), true, 'mini has no rails');
+  assert.match(wrong({ ready: 'breadboard', size: 'half', rails: '++++' }).join(), /rails must be one of/);
 });
 
 test('a model has the size that the record gives', () => {
