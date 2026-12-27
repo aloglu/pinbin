@@ -240,7 +240,7 @@ export function electric(pr) {
     const pinOutAt = (s, v) => sum(partsNet.filter(p => p.gNets.has(s)).map(p => { const l = p.calm.filter(st => st.held(s)?.v === v).map(st => (v ? st.out(s) : -st.out(s)) * 1000); return l.length ? Math.max(...l) : 0; }));
     const railMinOut = n => sum(partsNet.filter(p => p.gNets.has(n)).map(p => { const l = p.calm.map(st => st.out(n) * 1000); return l.length ? Math.min(...l) : 0; }));
     const lowered = [];
-    const POW_LEG = /^(VCC|VDD|VIN|V\+|5V|3V3|3\.3V|VBUS|PWR|plus)$/i;
+    const POW_LEG = /^(VCC|VDD|VIN|V\+|5V|3V3|3\.3V|VBUS|PWR)$/i;
     const plainH = bWays.filter(w => !w.gate && !w.cap && (w.press || w.at || w.ohm !== undefined || !w.v && !w.ma));
     const powerComps = splitWays(plainH, ['GND', ...powNets, ...outs]).map(g => ({ nets: new Set(g.flatMap(w => [w.a, w.b])), sw: choices(g.filter(w => w.press || w.at)), res: g.filter(w => !w.press && !w.at).map(w => ({ ...w, ohm: w.ohm ?? 0 })) }));
     const railAt = (n, extra) => { const d = extra.find(e => e.net == n); if (d) return d.v; const c = powerComps.find(g => g.nets.has(n)); return c ? Math.max(-1, ...c.sw.map(s => solve(s, [], () => extra, c.res).of(n) ?? -1)) : -1; };
