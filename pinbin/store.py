@@ -586,7 +586,8 @@ class Store:
                         or id in (x.get("trial") or {}).get("has", {}))
             uses = [x["name"] for x in now["project"] if _uses_part(x)]
             uses += [x["name"] for x in now["part"] if x["id"] != id and (x.get("fit") or {}).get("like") == id]
-            uses += [f"draft {x['id']}" for x in now["draft"] if _uses_part(x["show"])]
+            uses += [f"draft {x['id']}" for x in now["draft"]
+                     if _uses_part(x["show"]) and not any(a.get("do") == "create" and a.get("id") == id for a in x.get("actions", []))]
             if uses:
                 raise Conflict(f"{', '.join(uses)} uses it")
             for x in now["buy"]:

@@ -507,14 +507,16 @@ def test_part_removal_checks_all_references_and_cleans_arrived_buys(s):
        {"do": "create", "kind": "part", "id": "brd", "data": {"name": "Big breadboard", "type": "Boards"}},
        {"do": "create", "kind": "part", "id": "w1", "data": {"name": "Wire", "type": "Wires and sockets"}},
        {"do": "create", "kind": "part", "id": "base", "data": {"name": "Base part", "type": "Boards"}},
-       {"do": "create", "kind": "part", "id": "clone", "data": {"name": "Clone part", "type": "Boards", "fit": {"like": "base"}}},
+       {"do": "create", "kind": "part", "id": "proto", "data": {"name": "Proto part", "type": "Boards"}},
+       {"do": "create", "kind": "part", "id": "clone", "data": {"name": "Clone part", "type": "Boards", "fit": {"like": "proto"}}},
+       {"do": "create", "kind": "part", "id": "extra", "data": {"name": "Trial part", "type": "Tools"}},
        {"do": "create", "kind": "part", "id": "solo", "data": {"name": "Solo part", "type": "Tools"}})
-    proj = {"name": "Demo", "goal": "Goal", "board": "base", "bread": "brd", "stages": [{"name": "First"}], "with": {"a": {"part": "lamp", "legs": {"1": "GND"}}}, "plan": {"wires": [{"k": "w1"}]}}
+    proj = {"name": "Demo", "goal": "Goal", "board": "base", "bread": "brd", "stages": [{"name": "First"}], "with": {"a": {"part": "lamp", "legs": {"1": "GND"}}}, "plan": {"wires": [{"k": "w1"}]}, "trial": {"name": "Desk test", "has": {"extra": 1}}}
     do(s, {"do": "create", "kind": "project", "id": "p1", "data": proj})
-    for pid in ("brd", "w1", "base"):
+    for pid in ("brd", "w1", "base", "proto", "extra"):
         with pytest.raises(Conflict, match="uses it"):
             do(s, {"do": "remove", "id": pid, "rev": 1})
-    do(s, {"do": "create", "kind": "draft", "id": "draft-1", "data": {"project": "p2", "say": "Try", "actions": [{"do": "create"}], "show": {**proj, "with": {"a": {"part": "solo", "legs": {"1": "GND"}}}}, "parts": []}})
+    do(s, {"do": "create", "kind": "draft", "id": "draft-1", "data": {"project": "p2", "say": "Try", "actions": [{"do": "create", "id": "p2"}], "show": {**proj, "with": {"a": {"part": "solo", "legs": {"1": "GND"}}}}, "parts": []}})
     with pytest.raises(Conflict, match="draft draft-1 uses it"):
         do(s, {"do": "remove", "id": "solo", "rev": 1})
     do(s, {"do": "remove", "id": "draft-1", "rev": 1},

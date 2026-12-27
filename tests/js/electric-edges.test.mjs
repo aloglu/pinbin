@@ -75,10 +75,14 @@ test('exactly at a limit is quiet, and a little more is not', () => {
   const cap = (v, one) => made({ can: { ways: [{ from: 'plus', to: 'minus', cap: v, one }] } }, () => loud(el({ can: { plus: '5V', minus: 'GND' } }))); for (const one of [0, 1]) { assert.deepEqual(cap(5, one), []); assert.deepEqual(cap(4.9, one), [['stop', 'The can gets too much', ['can']]]); }
 });
 
-test('the gate of a MOSFET gets what is left behind its resistors', () => made({ mos: { ways: [{ from: 'G', to: 'S', gate: 1, vgs: 4.5 }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, up: res(1000), down: res(9000) }, () => {
+test('the gate of a MOSFET gets what is left behind its resistors', () => made({ mos: { ways: [{ from: 'G', to: 'S', gate: 1, vgs: 4.5 }, { from: 'D', to: 'S', press: 1, one: 1, max: 5000 }] }, up: res(1000), down: res(9000), mid: res(1000), bot: res(1000), sw: { ways: [{ from: 'a', to: 'b', press: 1 }] } }, () => {
   const l = ohm => other('down', res(ohm), () => loud(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'g', D: 'd', S: 'GND' }, up: { 1: 'A', 2: 'g' }, down: { 1: 'g', 2: 'GND' } }, out('A'))));
   assert.deepEqual(l(9000), [], '5 V × 9 / 10 = 4.5 V'); assert.deepEqual(l(8000), [['stop', 'The mos does not turn all the way on', ['mos']]], '4.4 V');
   assert.deepEqual(loud(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'IN', D: 'd', S: 'GND' }, down: { 1: 'IN', 2: 'GND' } }, 'const byte IN = 2; pinMode(IN, INPUT);')), [], 'nothing turns it on');
+  // Shared switch moves both gate and source together: per-state vGS is 2.5 V (not 5 − 0 = 5 V)
+  assert.deepEqual(loud(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'g', D: 'd', S: 's' }, sw: { a: '5V', b: 'g' }, up: { 1: 'g', 2: 's' }, mid: { 1: 's', 2: 'GND' } })), [['stop', 'The mos does not turn all the way on', ['mos']]]);
+  // Independent source divider lifts source to 2.5 V: vGS is 5 − 2.5 = 2.5 V
+  assert.deepEqual(loud(el({ horn: { plus: '5V', minus: 'd' }, mos: { G: 'A', D: 'd', S: 's' }, mid: { 1: '5V', 2: 's' }, bot: { 1: 's', 2: 'GND' } }, out('A'))), [['stop', 'The mos does not turn all the way on', ['mos']]]);
 }));
 
 test('too many volts at a pin: who sends them, and what the resistors leave', () => {

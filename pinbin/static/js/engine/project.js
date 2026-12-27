@@ -385,8 +385,8 @@ export function electric(pr) {
         }
       } else if (iC > .01 && o.legs[gWay.from] && o.legs[gWay.to]) {
         const gNet = o.legs[gWay.from], sNet = o.legs[gWay.to], extraG = [...baseFixed, ...outs.map(s => ({ net: s, v: V, kind: 'pin' }))];
-        const cG = powerComps.find(g => g.nets.has(gNet)), cS = powerComps.find(g => g.nets.has(sNet)), c = cG && cS && cG != cS ? null : cG || cS;
-        const vGS = c ? Math.max(0, ...c.sw.map(st => { const r = solve(st, [], () => extraG, c.res), a = r.of(gNet), b = r.of(sNet); return a !== undefined && b !== undefined ? a - b : 0; })) : (() => { const vG = railAt(gNet, extraG), sVs = cS ? cS.sw.map(st => solve(st, [], () => extraG, cS.res).of(sNet)).filter(v => v !== undefined) : [railAt(sNet, extraG)], vS = sVs.length ? Math.min(...sVs) : -1; return vG >= 0 && vS >= 0 ? vG - vS : 0; })();
+        const cG = powerComps.find(g => g.nets.has(gNet)), cS = powerComps.find(g => g.nets.has(sNet));
+        const vGS = cG && cG == cS ? Math.max(0, ...cG.sw.map(st => { const r = solve(st, [], () => extraG, cG.res), a = r.of(gNet), b = r.of(sNet); return a !== undefined && b !== undefined ? a - b : 0; })) : (() => { const vG = railAt(gNet, extraG), vS = cS ? Math.min(...cS.sw.map(st => solve(st, [], () => extraG, cS.res).of(sNet)).filter(v => v !== undefined)) : railAt(sNet, extraG); return vG >= 0 && vS >= 0 && isFinite(vS) ? vG - vS : 0; })();
         if (vGS > .01) {
           if (gWay.vgs === undefined && fullRun) once('mvgs' + o.id, () => L.push(['check', ...mosNoVgs(o.me), [o.id]]));
           else if (gWay.vgs !== undefined && vGS < gWay.vgs - .01) once('mvgs' + o.id, () => stop(...mosLow(o.me, `${+vGS.toFixed(1)} V`, gWay.vgs), [o.id]));
