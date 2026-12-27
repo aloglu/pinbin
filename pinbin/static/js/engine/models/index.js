@@ -21,8 +21,13 @@ export const models = T => {
   const group = (g, x = 0, y = 0, z = 0) => { const a = new T.Group(); a.position.set(x, y, z); g?.add(a); return a; };
   const round = (x, y, w, h, r, s = new T.Shape()) => { r = Math.min(r, w / 2, h / 2); s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -pi / 2, 0); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, pi / 2); s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, pi / 2, pi); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, pi, 1.5 * pi); const all = s.getPoints; s.getPoints = n => { const p = all.call(s, n); return p.filter((a, i) => a.distanceTo(p[(i + 1) % p.length]) > 1e-6); }; return s; }; // Two points in one place would break the bevel at a corner
   const plate = (s, t, o = {}) => { const e = new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 10, ...o }); e.rotateX(pi / 2); e.translate(0, t, 0); return e; };
-  // A box from its lowest corner, with small rounded edges that catch the light.
-  const bx = (g, x, y, z, w, h, d, m, r = .2, b = Math.min(.12, w / 5, h / 5, d / 5)) => mesh(g, once(['b', w, h, d, r, b].join(), () => { const e = new T.ExtrudeGeometry(round(b, b, w - 2 * b, d - 2 * b, r), { depth: h - 2 * b, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 5 }); e.rotateX(pi / 2); e.translate(0, h - b, 0); return e; }), m, x, y, z);
+  // A box from its lowest corner, with small rounded edges that catch the light. Tiny sub-millimeter pieces use a plain box: their bevel is smaller than a pixel
+  const bx = (g, x, y, z, w, h, d, m, r = .2, b = Math.min(.12, w / 5, h / 5, d / 5)) => mesh(g, once(['b', w, h, d, r, b].join(), () => {
+    if (b <= .055 && r <= .16 || Math.min(w, h, d) <= .7 && r <= .16) return new T.BoxGeometry(w, h, d).translate(w / 2, h / 2, d / 2);
+    const cs = r <= .5 ? 2 : Math.min(5, Math.ceil(r * 2)), bs = b > .15 ? 2 : 1;
+    const e = new T.ExtrudeGeometry(round(b, b, w - 2 * b, d - 2 * b, r), { depth: h - 2 * b, bevelSize: b, bevelThickness: b, bevelSegments: bs, curveSegments: cs });
+    e.rotateX(pi / 2); e.translate(0, h - b, 0); return e;
+  }), m, x, y, z);
   const cyl = (g, x, y, z, r, h, m, r2 = r, n = 32) => mesh(g, new T.CylinderGeometry(r2, r, h, n), m, x, y + h / 2, z);
   const lathe = (g, pts, m, x = 0, y = 0, z = 0, n = 56) => mesh(g, new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n), m, x, y, z);
   const many = (g, geo, m, at) => { const a = new T.InstancedMesh(geo, m, at.length), M = new T.Matrix4(); at.forEach((p, i) => a.setMatrixAt(i, M.makeTranslation(...p))); a.castShadow = a.receiveShadow = true; g.add(a); return a; };

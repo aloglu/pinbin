@@ -21,7 +21,7 @@ export const OWN3 = K => {
     const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(all.flatMap(([x, y, z]) => [x, z, y]), 3)); if (all[0].length > 3) e.setAttribute('color', new T.Float32BufferAttribute(all.flatMap(p => [p[3], p[3], p[3]]), 3)); e.setIndex(at); e.computeVertexNormals(); return e;
   }, tinted = new Map(), tint = m => { if (!tinted.has(m)) { const t = m.clone(); t.vertexColors = true; tinted.set(m, t); } return tinted.get(m); };
   const ONE = { // o: the place of this one thing
-    plate(o, i) { const [b, v = b] = [].concat(i.bevel || 0), t = i.high, s = i.line ? path(around(curved(i.line)), new T.Shape()) : round(b, b, i.size[0] - 2 * b, i.size[1] - 2 * b, i.r || .01); for (const q of i.holes || []) if (inside(q)) s.holes.push(inside(q)); else if (q.length == 3) holeAt(s, ...q); else s.holes.push(round(q[0] - b, q[1] - b, q[2] + 2 * b, q[3] + 2 * b, .02, new T.Path())); const fine = Math.max(0, ...(i.holes || []).map(q => q.length == 3 && !inside(q) ? sidesOf(q[2]) / 2 : 0)), e = plate(s, t - 2 * v, b ? { bevelEnabled: true, bevelSize: b, bevelThickness: v, bevelSegments: 3, curveSegments: Math.max(14, fine), ...i.inset && { bevelOffset: -b } } : { curveSegments: Math.max(32, fine) }); if (i.taper) { const p = e.attributes.position; for (let k = 0; k < p.count; k++) { const f = 1 - (1 - i.taper) * (p.getY(k) + v) / t; p.setX(k, p.getX(k) * f); p.setZ(k, p.getZ(k) * f); } e.computeVertexNormals(); } mesh(o, smoothed(e, !i.smooth), i.edge ? [of(i), std(i.edge, .85)] : of(i), 0, v, 0); },
+    plate(o, i) { const [b, v = b] = [].concat(i.bevel || 0), t = i.high, s = i.line ? path(around(curved(i.line)), new T.Shape()) : round(b, b, i.size[0] - 2 * b, i.size[1] - 2 * b, i.r || .01); for (const q of i.holes || []) if (inside(q)) s.holes.push(inside(q)); else if (q.length == 3) holeAt(s, ...q); else s.holes.push(round(q[0] - b, q[1] - b, q[2] + 2 * b, q[3] + 2 * b, .02, new T.Path())); const fine = Math.max(0, ...(i.holes || []).map(q => q.length == 3 && !inside(q) ? sidesOf(q[2]) / 2 : 0)), e = plate(s, t - 2 * v, b ? { bevelEnabled: true, bevelSize: b, bevelThickness: v, bevelSegments: 3, curveSegments: Math.max(12, fine), ...i.inset && { bevelOffset: -b } } : { curveSegments: Math.max(12, fine) }); if (i.taper) { const p = e.attributes.position; for (let k = 0; k < p.count; k++) { const f = 1 - (1 - i.taper) * (p.getY(k) + v) / t; p.setX(k, p.getX(k) * f); p.setZ(k, p.getZ(k) * f); } e.computeVertexNormals(); } mesh(o, smoothed(e, !i.smooth), i.edge ? [of(i), std(i.edge, .85)] : of(i), 0, v, 0); },
     rod(o, i) { const h = i.high; const n = i.sides || sidesOf(Math.max(i.r, i.r2 || 0)); if (i.hole) { const s = new T.Shape(); if (i.sides) path(Array.from({ length: n }, (_, k) => [i.r * Math.cos(k / n * 2 * pi), i.r * Math.sin(k / n * 2 * pi)]), s); else s.absarc(0, 0, i.r, 0, 2 * pi); holeAt(s, 0, 0, i.hole); mesh(o, smoothed(plate(s, h, { curveSegments: n / (i.sides ? 1 : 2) }), true), of(i)); return; } const [from, long] = i.sweep || [0, 360]; const e = new T.CylinderGeometry(i.r2 ?? i.r, i.r, h, n, 1, !!i.open, from * pi / 180, long * pi / 180); mesh(o, i.sides < 13 ? facets(e) : e, of(i), 0, h / 2, 0); }, // A nut has flat sides
     sheet(o, i) { if (i.size) mesh(o, new T.PlaneGeometry(...i.size).rotateX(-pi / 2), of(i), i.size[0] / 2, 0, i.size[1] / 2); else mesh(o, new T.CircleGeometry(i.r, sidesOf(i.r)).rotateX(-pi / 2), of(i)); },
     ball(o, i) { const [w, d, h] = i.size, q = i.square, n = sidesOf(Math.max(w, d) / 2, 40), e = new T.SphereGeometry(1, n, Math.ceil(n * .7), 0, 2 * pi, 0, i.half ? pi / 2 : pi); if (q) { const p = e.attributes.position, f = c => Math.sign(c) * Math.abs(c) ** q; for (let k = 0; k < p.count; k++) p.setXYZ(k, f(p.getX(k)), f(p.getY(k)), f(p.getZ(k))); } e.scale(w / 2, h / 2, d / 2); if (q) e.computeVertexNormals(); mesh(o, e, of(i)); },
@@ -48,9 +48,21 @@ export const OWN3 = K => {
   };
   // A cut-out has flat sides. This makes the round ones smooth, and sharp edges stay sharp. walls: only around, and an edge that catches the light stays as it is
   const smoothed = (e, walls, sharp = .8) => {
-    const p = e.attributes.position, n = e.attributes.normal, at = new Map(), a = V(0, 0, 0), b = V(0, 0, 0), out = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1e3)).join(); at.has(k) ? at.get(k).push(i) : at.set(k, [i]); }
-    for (const l of at.values()) for (const i of l) { a.fromBufferAttribute(n, i); const t = V(0, 0, 0); for (const j of l) if (b.fromBufferAttribute(n, j).dot(a) > sharp && !(walls && Math.abs(a.y - b.y) > .02)) t.add(b); t.normalize().toArray(out, i * 3); }
+    const pa = e.attributes.position.array, na = e.attributes.normal.array, cnt = e.attributes.position.count, at = new Map(), out = new Float32Array(cnt * 3);
+    for (let i = 0; i < cnt; i++) { const o = i * 3, k = `${Math.round(pa[o] * 1e3)},${Math.round(pa[o + 1] * 1e3)},${Math.round(pa[o + 2] * 1e3)}`; const l = at.get(k); if (l) l.push(i); else at.set(k, [i]); }
+    for (const l of at.values()) {
+      const m = l.length;
+      for (let a = 0; a < m; a++) {
+        const i = l[a], oi = i * 3, ax = na[oi], ay = na[oi + 1], az = na[oi + 2];
+        let tx = 0, ty = 0, tz = 0;
+        for (let b = 0; b < m; b++) {
+          const oj = l[b] * 3, bx = na[oj], by = na[oj + 1], bz = na[oj + 2];
+          if (ax * bx + ay * by + az * bz > sharp && !(walls && Math.abs(ay - by) > .02)) { tx += bx; ty += by; tz += bz; }
+        }
+        const len = Math.hypot(tx, ty, tz) || 1;
+        out[oi] = tx / len; out[oi + 1] = ty / len; out[oi + 2] = tz / len;
+      }
+    }
     e.setAttribute('normal', new T.BufferAttribute(out, 3)); return e;
   };
   // Where a thing stands, for three.js

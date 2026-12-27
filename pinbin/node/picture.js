@@ -48,7 +48,7 @@ function pieces({ T }, g, n) {
 export const alone = (items, say = 'items', wrap = i => i) => items.flatMap((i, n) => i.is == 'group' ? alone(i.items, `${say} ${n}: items`, x => wrap({ ...i, items: [x] })) : [{ i, item: wrap(i), say: `${say} ${n} (${i.is}${i.as ? ', ' + i.as : ''})` }]);
 
 // ---- One picture: each point gets the nearest surface
-const FULL = 65535, WHITE = 55000, SHINE = Float32Array.from({ length: 4096 }, (_, k) => { const v = k / 4095; return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055); }), shine = v => SHINE[v >> 4], light = v => Math.min(1, v) * FULL; // From light to the number in the picture
+const FULL = 65535, WHITE = 55000, SHINE = Float32Array.from({ length: 4096 }, (_, k) => { const v = k / 4095; return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055); }), LINEAR = Float32Array.from({ length: 256 }, (_, k) => (k / 255) ** 2.2), shine = v => SHINE[v >> 4], light = v => Math.min(1, v) * FULL; // From light to the number in the picture
 function smaller(map, ratio) { // The print in about the size of the picture, or thin lines break. Each point is the middle of k × k points
   const k = Math.max(1, Math.floor(ratio)), { w: W, h: H, d: all } = map; if (k == 1) return map; if (map.last?.k == k) return map.last;
   const w = Math.max(1, Math.floor(W / k)), h = Math.max(1, Math.floor(H / k));
@@ -80,7 +80,9 @@ function paint(t, meshes, [r, u, f], W, H, scale, mid) {
       for (let y = y1; y <= y2; y++) {
         // In this line, each corner has a share that grows by the same step from point to point. All three must be above 0
         const py = y + .5 - Y[a], b0 = ((.5 - X[a]) * (Y[c] - Y[a]) - py * (X[c] - X[a])) / area, c0 = ((X[b] - X[a]) * py - (Y[b] - Y[a]) * (.5 - X[a])) / area, a0 = 1 - b0 - c0; let from = 0, to = W - 1;
-        for (const [w, d] of [[a0, da], [b0, db], [c0, dc]]) if (d > 1e-12) from = Math.max(from, Math.ceil((-1e-6 - w) / d)); else if (d < -1e-12) to = Math.min(to, Math.floor((-1e-6 - w) / d)); else if (w < -1e-6) to = -1;
+        if (da > 1e-12) from = Math.max(from, Math.ceil((-1e-6 - a0) / da)); else if (da < -1e-12) to = Math.min(to, Math.floor((-1e-6 - a0) / da)); else if (a0 < -1e-6) to = -1;
+        if (db > 1e-12) from = Math.max(from, Math.ceil((-1e-6 - b0) / db)); else if (db < -1e-12) to = Math.min(to, Math.floor((-1e-6 - b0) / db)); else if (b0 < -1e-6) to = -1;
+        if (dc > 1e-12) from = Math.max(from, Math.ceil((-1e-6 - c0) / dc)); else if (dc < -1e-12) to = Math.min(to, Math.floor((-1e-6 - c0) / dc)); else if (c0 < -1e-6) to = -1;
       for (let x = from; x <= to; x++) {
         const wb = b0 + db * x, wc = c0 + dc * x, wa = 1 - wb - wc, o = y * W + x, z = wa * Z[a] + wb * Z[b] + wc * Z[c];
         if (!seen) { if (z > inside[o]) { inside[o] = z; whose[o] = m.n; } continue; }
@@ -89,7 +91,7 @@ function paint(t, meshes, [r, u, f], W, H, scale, mid) {
         if (m.tint) { cr *= wa * m.tint[a * 3] + wb * m.tint[b * 3] + wc * m.tint[c * 3]; cg *= wa * m.tint[a * 3 + 1] + wb * m.tint[b * 3 + 1] + wc * m.tint[c * 3 + 1]; cb *= wa * m.tint[a * 3 + 2] + wb * m.tint[b * 3 + 2] + wc * m.tint[c * 3 + 2]; }
         if (tex) {
           const tu = wa * m.uv[a * 2] + wb * m.uv[b * 2] + wc * m.uv[c * 2], tv = 1 - (wa * m.uv[a * 2 + 1] + wb * m.uv[b * 2 + 1] + wc * m.uv[c * 2 + 1]), q = (Math.min(tex.h - 1, Math.max(0, Math.floor(tv * tex.h))) * tex.w + Math.min(tex.w - 1, Math.max(0, Math.floor(tu * tex.w)))) * 4;
-          see = tex.d[q + 3] / 255; if (!see) continue; cr = (tex.d[q] / 255) ** 2.2; cg = (tex.d[q + 1] / 255) ** 2.2; cb = (tex.d[q + 2] / 255) ** 2.2;
+          see = tex.d[q + 3] / 255; if (!see) continue; cr = LINEAR[tex.d[q]]; cg = LINEAR[tex.d[q + 1]]; cb = LINEAR[tex.d[q + 2]];
         }
         const e = o * 3; cr = light(cr * l); cg = light(cg * l); cb = light(cb * l); if (late) { if (near[o] < -1e8) rgb[e] = rgb[e + 1] = rgb[e + 2] = WHITE; rgb[e] += (cr - rgb[e]) * see; rgb[e + 1] += (cg - rgb[e + 1]) * see; rgb[e + 2] += (cb - rgb[e + 2]) * see; if (near[o] < -1e8) { near[o] = z; who[o] = -2; } } else { rgb[e] = cr; rgb[e + 1] = cg; rgb[e + 2] = cb; near[o] = z; who[o] = m.n; }
       } }
