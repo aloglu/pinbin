@@ -29,6 +29,13 @@ export const use = size => async t => {
     assert.match(await p.text('#rows [data-k=edit][data-i=place]'), /Place\s+Blue box/);
   });
 
+  await t.test('a long name shows completely, and the bar on a phone keeps its height', async () => {
+    await p.go('part-lcd'); const look = name => p.evaluate(`P.lcd.name = ${J(name)}; paint(); const h = document.querySelector(${J(size == 'phone' ? '#open h1' : 'h1')}), r = h.getBoundingClientRect(), b = document.querySelector('#bar').getBoundingClientRect(); return { bar: b.height, inside: !h.closest('#open') || r.top >= b.top && r.bottom <= b.bottom, all: h.scrollHeight < r.height + 6, size: getComputedStyle(h).fontSize }`), was = await p.evaluate('return P.lcd.name');
+    const short = await look('Lamp'), long = await look('Sensor for damp air and the wind outside, with a round screen, B1'), most = await look('Sensor for the damp air and the wind outside, with a round screen and 2 plugs, B1'); // 65 letters, and 80, the most that a name can have
+    assert.ok(short.inside && short.all); assert.deepEqual([long.bar, long.inside, long.all, most.bar, most.inside], [short.bar, true, true, short.bar, true]); if (size == 'phone') assert.deepEqual([short.size, long.size], ['20px', '15px']);
+    assert.deepEqual(await look('Lamp'), short); await look(was); // And back again
+  });
+
   await t.test('a new count is saved, and Undo takes it back', async () => {
     await p.go('part-ledr'); assert.match(await p.text('#rows [data-k=edit][data-i=owned]'), /Owned\s+5/); await p.tap('#rows [data-k=edit][data-i=owned]');
     await p.evaluate(`for (let i = 0; i < 2; i++) document.querySelector('[data-add="1"][data-of=owned]').click(); return 1`); // In one moment, so a slow computer does not make two changes of it. Other tests really press this button

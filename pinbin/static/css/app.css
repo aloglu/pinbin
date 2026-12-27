@@ -375,6 +375,14 @@ ul {
   font-size: 20px;
   line-height: 1.15;
 }
+#open h1.long { /* A name that needs more than two lines */
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 17px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 
 /* One row, used for everything. The list draws only the rows in view, so there every row has one height. */
 .r {

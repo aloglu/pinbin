@@ -77,6 +77,7 @@ export function titleBar(name) {
   const o = $('#open'), html = name && small() ? `${backLink()}<h1>${title(name)}</h1>${pageButtons()}` : '';
   if (o.innerHTML != html) { const f = o.contains(document.activeElement) && document.activeElement.selectionStart; o.innerHTML = html; const field = $('input', o); if (field && typeof f == 'number') { field.focus({ preventScroll: true }); field.setSelectionRange(f, f); } } // Somebody can write in the title at this moment
   o.hidden = !html;
+  const h = $('h1', o); if (h) { h.className = ''; if (h.scrollHeight > o.clientHeight) h.className = 'long'; } // The bar keeps its height, so a long name gets smaller letters and a third line
 }
 
 // The meaning of an underlined word stands directly below its text. ST.term: the word, and which one it is in the column
