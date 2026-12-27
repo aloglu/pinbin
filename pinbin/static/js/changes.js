@@ -18,7 +18,8 @@ export let line = Promise.resolve();
 export async function post(body, tries = 3) {
   for (let n = 1; ; n++) { // The reference stays the same, so a change that already arrived does not count twice
     try {
-      const r = await fetch('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, redirect: 'manual', keepalive: utf8(body) < 60000, signal: AbortSignal.timeout(120000) }); // A phone that changes its network can leave a request without an end, and all others wait for it
+      const headers = { 'Content-Type': 'application/json', ...(VERSION >= 0 ? { 'X-Pinbin-Since': String(VERSION) } : {}) };
+      const r = await fetch('/api/changes', { method: 'POST', headers, body, redirect: 'manual', keepalive: utf8(body) < 60000, signal: AbortSignal.timeout(120000) }); // A phone that changes its network can leave a request without an end, and all others wait for it
       if (signedOut(r)) return [0, { out: true }]; // Nothing arrived, so nothing is lost
       if (r.status < 500) return [r.status, await r.json().catch(() => ({}))];
     } catch { /* No connection */ }
@@ -42,7 +43,7 @@ export const queue = job => line = line.then(job, job);
 async function send(body, done) {
   const [status, got] = await post(body);
   if (status == 200) {
-    take(got.workshop);
+    if (!take(got.workshop)) await refresh(true, true);
     if (done) hooks.toast(done, got.again ? null : () => undo(got.change));
   } else if (status) {
     await refresh(true);
@@ -56,16 +57,17 @@ async function send(body, done) {
 export const undo = n => change('Undo', () => [{ do: 'undo', change: n }], 'Undone.');
 
 // Another device, or later an agent, can change the workshop too.
-export async function refresh(quiet) {
+export async function refresh(quiet, full) {
   try {
-    const r = await fetch('/api/workshop?since=' + VERSION, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
+    const headers = !full && VERSION >= 0 ? { 'X-Pinbin-Since': String(VERSION) } : undefined;
+    const r = await fetch('/api/workshop?since=' + VERSION, { ...(headers ? { headers } : {}), redirect: 'manual', signal: AbortSignal.timeout(20000) });
     ST.served = r.headers?.get('X-Pinbin') || ST.served;
     if (signedOut(r)) { if (!told) signIn('You are signed out.'); told = true; return; }
     told = false;
     if (r.status != 200) return;
     const now = await r.json();
     if (now.version < VERSION) return;
-    take(now);
+    if (!take(now)) return !full && refresh(quiet, true);
     if (!quiet) hooks.paint();
   } catch { /* The next try comes soon */ }
 }

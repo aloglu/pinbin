@@ -170,6 +170,35 @@ class Store:
                 out[kind].append(item)
             return out
 
+    def thin(self, since):
+        """The workshop without 3D models that have not changed since this version. Unchanged models stand as True."""
+        with self._lock:
+            now = self.all()
+            if type(since) is not int or since < 0 or since > now["version"]:
+                return now
+            if self._db.execute("SELECT 1 FROM changes WHERE id > ? AND ref LIKE 'restore-%' LIMIT 1", (since,)).fetchone():
+                return now
+            touched = {r[0] for r in self._db.execute("SELECT DISTINCT record FROM versions WHERE change > ?", (since,))}
+            parts = []
+            for p in now["part"]:
+                if "shape" not in p and "newshape" not in p:
+                    parts.append(p)
+                    continue
+                same_shape = same_new = p["id"] not in touched
+                if not same_shape:
+                    old = self._db.execute(
+                        "SELECT gone, data FROM versions WHERE record = ? AND change <= ? ORDER BY rev DESC LIMIT 1",
+                        (p["id"], since),
+                    ).fetchone()
+                    if old and not old["gone"]:
+                        was = json.loads(old["data"])
+                        same_shape = "shape" in p and was.get("shape") == p["shape"]
+                        same_new = "newshape" in p and was.get("newshape") == p["newshape"]
+                if same_shape and "shape" in p or same_new and "newshape" in p:
+                    p = {**p, **({"shape": True} if same_shape and "shape" in p else {}), **({"newshape": True} if same_new and "newshape" in p else {})}
+                parts.append(p)
+            return {**now, "part": parts}
+
     def _live(self):
         """Each record that is there now: id, kind, rev, data."""
         heads = self._db.execute(

@@ -165,11 +165,13 @@ export function flatShape(d, items = d.items, m) {
 
 // ---- A record brings its model, and the drawing gets a name for exactly these numbers. So a new model is never mixed up with the one before
 const named = (id, text) => `own-${id}-${hash(text)}`;
+const KEYS = new WeakMap();
 export const saysReady = d => typeof d?.ready == 'string';
 const madeOf = d => saysReady(d) ? READY[d.ready].m3(d) : ['data', d];
 export function learn(id, d, pins) { // The name of the drawing, or '' if these numbers give none
   try {
-    const k = named(id, JSON.stringify(d)), ready = saysReady(d);
+    let byId = KEYS.get(d); if (!byId) KEYS.set(d, byId = {});
+    const k = byId[id] ||= named(id, JSON.stringify(d)), ready = saysReady(d);
     if (!SHAPES[k]) {
       const m3 = madeOf(d), from = d.from ? [String(d.from.title), String(d.from.text)] : ready ? SHAPE3 : ['From your agent', 'Your agent made this model.'];
       if (ready) { ART[k] = FAMILY[m3[0]](...m3.slice(1)); SHAPES[k] = { m3, m3d: from, ...m3[0] == 'usb' ? { bends: 1 } : {} }; } else {

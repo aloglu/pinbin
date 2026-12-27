@@ -118,3 +118,20 @@ test('non-JSON 4xx response falls back cleanly and keepalive counts UTF-8 bytes'
   assert.equal(p.sent[0].keepalive, false, '70000 UTF-8 bytes disables keepalive even though length is under 60000');
   assert.match(p.said[0].msg, /Not saved\. Pinbin did not accept this/);
 });
+
+test('thin responses keep cached 3D models and fall back to full load if a model is missing', async () => {
+  const shape = { ready: 'pins', n: 4 };
+  const p = await page([
+    [200, { change: 2, again: false, workshop: { version: 2, part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned: 3, shape: true }], buy: [], project: [], build: [] } }],
+    [200, { version: 3, part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned: 4, shape: true }, { id: 'newp', rev: 1, name: 'New', type: 'x', owned: 1, shape: true }], buy: [], project: [], build: [] }],
+    [200, { version: 3, part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned: 4, shape }, { id: 'newp', rev: 1, name: 'New', type: 'x', owned: 1, shape }], buy: [], project: [], build: [] }],
+  ]);
+  await p.js(`take({ version: 1, part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned: 2, shape: ${JSON.stringify(shape)} }], buy: [], project: [], build: [] })`);
+  assert.equal(await p.js(add), 200);
+  assert.equal(JSON.stringify(p.js('P.led.shape')), JSON.stringify(shape));
+  assert.equal(p.js('P.led.own'), 3);
+  // If a thin poll references a shape the client does not have, refresh retries without X-Pinbin-Since
+  await p.js('refresh()');
+  assert.equal(JSON.stringify(p.js('P.newp.shape')), JSON.stringify(shape));
+  assert.equal(p.sent.length, 3);
+});

@@ -7,10 +7,19 @@ import { unmarked } from './markdown.js';
 
 export const AFTER = []; // Later files add what must follow after new records
 export const BUY = {}, BUILD = {}, PROJECT = {}, DRAFTS = {}, ORG = {}; // ORG: the things with drawers
-const INDEX = []; // INDEX: the words of each part, for the search
+const INDEX = [], WORDS = new Map(); // INDEX: the words of each part, for the search
 export let VERSION = -1;
 
 export function take(now) {
+  const was = { ...P };
+  let miss = false;
+  const parts = now.part.map(r => {
+    if (r.shape !== true && r.newshape !== true) return r;
+    const old = was[r.id];
+    if (r.shape === true && !old?.shape || r.newshape === true && !old?.newshape) miss = true;
+    return { ...r, ...(r.shape === true ? { shape: old?.shape } : {}), ...(r.newshape === true ? { newshape: old?.newshape } : {}) };
+  });
+  if (miss) return false;
   VERSION = now.version;
   for (const l of [P, BUY, PROJECT, DRAFTS, BUILD, ORG]) for (const k of Object.getOwnPropertyNames(l)) delete l[k]; // Also the hidden parts of a draft
   for (const r of now.buy) BUY[r.id] = r;
@@ -18,10 +27,20 @@ export function take(now) {
   for (const r of now.draft || []) DRAFTS[r.id] = r;
   for (const r of now.build) BUILD[r.id] = r;
   for (const r of now.organizer || []) ORG[r.id] = r;
-  for (const r of now.part) P[r.id] = partOf(r);
+  for (const r of parts) P[r.id] = partOf(r);
   INDEX.length = 0;
-  for (const p of Object.values(P)) INDEX.push(wordsOf(p));
+  const live = new Set();
+  for (const p of Object.values(P)) {
+    live.add(p.id);
+    const key = `${p.rev}|${p.name}|${p.model || ''}|${p.type}|${placeSay(p.place)}|${p.what}|${p.note || ''}`;
+    const hit = WORDS.get(p.id);
+    const w = hit && hit[0] == key ? hit[1] : wordsOf(p);
+    if (!hit || hit[0] != key) WORDS.set(p.id, [key, w]);
+    INDEX.push(w);
+  }
+  for (const id of WORDS.keys()) if (!live.has(id)) WORDS.delete(id);
   AFTER.forEach(f => f());
+  return true;
 }
 
 // A record says what the part is, and it brings its own model. Without one, Pinbin knows only how a resistor looks

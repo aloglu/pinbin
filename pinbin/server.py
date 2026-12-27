@@ -316,10 +316,17 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
             return page()
         return page() if now and (what == "change" or re.fullmatch(r"[1-9][0-9]{0,5}", what)) else page(404)
 
+    def thin_since(request):
+        raw_since = request.headers.get("x-pinbin-since", "")
+        return int(raw_since) if raw_since.isdigit() else None
+
     @app.get("/api/workshop")
-    def workshop(since: int = -1):
+    def workshop(request: Request, since: int = -1):
         head = {"X-Pinbin": edition(), "Cache-Control": "no-store"}  # An open page sees here that Pinbin itself is new
-        return Response(status_code=204, headers=head) if since == store.version() else JSONResponse(store.all(), headers=head)
+        if since == store.version():
+            return Response(status_code=204, headers=head)
+        base = thin_since(request)
+        return JSONResponse(store.all() if base is None else store.thin(base), headers=head)
 
     if keys:
         sign_in(app, keys)
@@ -389,11 +396,12 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
         body = await sent(request)
         if not isinstance(body, dict) or set(body) != {"ref", "message", "actions"}:
             raise Invalid("A change needs ref, message and actions")
+        base = thin_since(request)
 
         def save():
             store.backup(folder / "backups")
             done = work.change(body["ref"], "owner", body["message"], body["actions"])
-            return {"change": done["change"], "again": done["again"], "workshop": store.all()}
+            return {"change": done["change"], "again": done["again"], "workshop": store.all() if base is None else store.thin(base)}
         return await run_in_threadpool(save)  # A new layout takes a while, and the page must still answer
 
     # Only the page offers these three. The agent has no tool for them.

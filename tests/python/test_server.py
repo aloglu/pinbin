@@ -226,3 +226,26 @@ def test_the_addresses_of_an_organizer(web):
 def test_large_responses_are_compressed(web):
     r = web.get("/", headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip" and "<title>Pinbin</title>" in r.text
+
+
+def test_thin_responses_omit_unchanged_shapes(web):
+    shape = {"ready": "pins", "n": 4}
+    shape2 = {"ready": "pins", "n": 6}
+    assert send(web, {"do": "create", "kind": "part", "id": "hdr", "data": {"name": "Pin header", "type": "Wires and sockets", "newshape": shape}}).status_code == 200
+    assert send(web, {"do": "keep", "id": "hdr", "rev": 1}, ref="web-ref-keep").status_code == 200
+    v = web.get("/api/workshop").json()["version"]
+    # Count change omits unchanged shape when X-Pinbin-Since is sent
+    r = web.post("/api/changes", headers={"X-Pinbin-Since": str(v)}, json={"ref": "web-ref-cnt1", "message": "Count", "actions": [{"do": "add", "id": "hdr", "more": 2}]})
+    assert r.status_code == 200 and r.json()["workshop"]["part"][0]["shape"] is True
+    # Note edit on the same part also keeps shape omitted
+    v2 = r.json()["workshop"]["version"]
+    r2 = web.post("/api/changes", headers={"X-Pinbin-Since": str(v2)}, json={"ref": "web-ref-note", "message": "Note", "actions": [{"do": "edit", "id": "hdr", "rev": 2, "set": {"note": "Drawer A"}}]})
+    assert r2.status_code == 200 and r2.json()["workshop"]["part"][0]["shape"] is True
+    # Polling with X-Pinbin-Since after a newshape edit returns the newshape in full, while shape stays omitted
+    v3 = r2.json()["workshop"]["version"]
+    assert send(web, {"do": "edit", "id": "hdr", "rev": 3, "set": {"newshape": shape2}}, ref="web-ref-new1").status_code == 200
+    polled = web.get(f"/api/workshop?since={v3}", headers={"X-Pinbin-Since": str(v3)}).json()
+    assert polled["part"][0]["shape"] is True and polled["part"][0]["newshape"] == shape2
+    # Without X-Pinbin-Since, the full shape is returned
+    full = web.get("/api/workshop").json()
+    assert full["part"][0]["shape"] == shape and full["part"][0]["newshape"] == shape2
