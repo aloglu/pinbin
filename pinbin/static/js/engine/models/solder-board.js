@@ -24,7 +24,7 @@ export function SOLDER3(K) {
   // How a part stands. l: its legs. pr: the project. far: another point, seen from this part. A ready-made model knows how it stands. Every other model says it, in its field stand.
   function standOf(o, l, pr, far) {
     const [is, d, ...more] = o.p.m3 || [], g = group(); if (o.f.corner) return posts(pr.board); if (o.f.row) return sock(l); if (is == 'res') return res(d, l); if (is == 'ely' && l.length == 2) return ely(l, ...more);
-    if (is == 'data' && d.stand) g.add(own.standing(d, d.stand.items)); else l.forEach(([x, z]) => low(g, x, z)); // Without a model, only its legs show
+    if (is == 'data' && d.stand) { const m = own.standing(d, d.stand.items); if (o.f.seat) m.position.y += 8.5; g.add(m); } else l.forEach(([x, z]) => low(g, x, z)); // Without a model, only its legs show
     if (!o.f.seat) l.forEach(p => drop(g, ...p)); if (o.plug && o.f.plug) plugIn(g, ['plus', 'minus'].map(n => far(`${o.plug}.${n}`)), o.f.plug.from, o.f.plug.via); return g;
   }
   // Each wire takes the first height that stays clear of the wires before it

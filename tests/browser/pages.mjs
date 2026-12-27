@@ -377,6 +377,8 @@ export const stepNames = size => async t => {
   // A wire on a board for solder lies on its way. It does not hang above it, and the board gets lighter, because it is dark
   await p.go('project-meter'); await p.evaluate(`setMode('3d'); ST.sel = null; pick('step', flatSteps(planNow()).findIndex(s => s.wire)); return 1`); await p.is('is3() && M3.cur?.ready');
   assert.deepEqual(await p.evaluate(`M3.render(); const o = M3.cur.it.find(o => o.userData.id == wireNow().id); return [o.position.y, M3.cur.glass, document.querySelectorAll('#over .th').length]`), [0, false, 0]);
+  // Parts that sit in female sockets on a board for solder are lifted 8.5 mm automatically, while directly soldered parts sit at 0
+  assert.deepEqual(await p.evaluate(`const yOf = id => M3.cur.it.find(o => o.userData.id == id).children[0].children[0].children[0].position.y; return [yOf('main'), yOf('screen'), yOf('knob')]`), [8.5, 8.5, 0]);
   // The words stay at their usual place. If a name is there, they take the nearest free one
   assert.deepEqual(await p.evaluate(`const holes = [[100, 100], [100, 120]], usual = [40, 88]; return [freePlace(usual, holes, 50, [], []), freePlace(usual, holes, 50, [[30, 80, 60, 28]], [])]`), [[40, 88], [28, 108]]); // Left of the second hole: directly below the name, and nearer than the right side
   quiet(p);
