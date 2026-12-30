@@ -136,7 +136,7 @@ def _tree(most, deepest=8):
 
 
 def _with(v):
-    v = _tree(12000)(v)
+    v = _tree(24000)(v)
     if not isinstance(v, dict) or not all(isinstance(o, dict) and isinstance(o.get("part"), str) for o in v.values()):
         raise Invalid('must name each thing with its part, for example {"led": {"part": "ledr", "legs": {…}}}')
     return v

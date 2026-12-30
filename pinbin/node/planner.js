@@ -84,9 +84,11 @@ export function planner(need) {
     }
     return o.w ? lineGap(o, q.a, q.b) - q.r : q.w ? lineGap(q, o.a, o.b) - o.r : segs(o.a, o.b, q.a, q.b) - o.r - q.r;
   };
-  // A wide main board has only one place. Then the search never even tries a place that the board covers
-  const fixed = main && rowsOf.length == 1 && { x: MX, y: rowsOf[0], turn: parts[main].turns[0], span: 0 }, fits = (id, p) => inHoles(id, p) && (!fixed || id == main || clearOf(id, p)[0]);
-  const its = keep(() => new Set(Object.values(stripsOf(fixed)))), clearOf = once((id, p) => [legsOf(id, p).every(([, x, y]) => !its().has(strip(ROW_AT[y] + x))) && shapes(id, p).every(o => shapes(main, fixed).every(q => apart(o, q) >= .4))]);
+  // A wide main board has only one place. Then the search never even tries a place that the board covers. Even when a main board can shift rows, strips that it occupies in every valid row stay off-limits to other parts.
+  const fixed = main && rowsOf.length == 1 && { x: MX, y: rowsOf[0], turn: parts[main].turns[0], span: 0 };
+  const its = keep(() => { const sets = rowsOf.map(y => new Set(Object.values(stripsOf({ x: MX, y, turn: parts[main].turns[0], span: 0 })))); return new Set([...sets[0]].filter(s => sets.every(q => q.has(s)))); });
+  const clearOf = once((id, p) => [legsOf(id, p).every(([, x, y]) => !its().has(strip(ROW_AT[y] + x))) && (!fixed || shapes(id, p).every(o => shapes(main, fixed).every(q => apart(o, q) >= .4)))]);
+  const fits = (id, p) => inHoles(id, p) && (!main || !rowsOf.length || id == main || clearOf(id, p)[0]);
   const bodyBox = o => o.w ? [o.x - o.w, o.x + o.w, o.y - o.h, o.y + o.h] : [Math.min(o.a[0], o.b[0]) - o.r, Math.max(o.a[0], o.b[0]) + o.r, Math.min(o.a[1], o.b[1]) - o.r, Math.max(o.a[1], o.b[1]) + o.r];
   const shaped = once((id, p) => shapes(id, p).map(o => [o, bodyBox(o)]));
 

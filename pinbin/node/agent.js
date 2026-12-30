@@ -20,7 +20,7 @@ export function wrongData(d) { // The data of a project, before the planner sees
   const main = Object.keys(FIT).filter(k => FIT[k].mark == 'U'); if (!ask(main.includes(d.board), `board must be a main board that the parts know: ${main.join(', ') || 'none yet'}. A part becomes one when its fit has the field board. The guide "part" says how. Pinbin plans for breadboards with power from USB, not from a battery. A power bank can go into the USB socket`)) return ask.bad;
   const powers = powersOf(FIT[d.board]);
   ask(d.bread === undefined || BREADS_OK.includes(readyBread(P[d.bread])), 'bread must be the id of a breadboard whose model is ready-made, with the size half or full. Leave it out for the half-size one with the id bread'); ask(d.breads === undefined || d.breads == 1 || readyBread(P[breadId(d)]) != 'full', 'breads: 2 is only for half-size breadboards. A full-size one has more columns than two of them');
-  if (!ask(Object.keys(t).length > 0 && Object.keys(t).length <= 20, 'with must hold 1 to 20 things')) return ask.bad;
+  if (!ask(Object.keys(t).length > 0 && Object.keys(t).length <= 40, 'with must hold 1 to 40 things')) return ask.bad;
   ask(Array.isArray(d.stages) && d.stages.length && d.stages.length <= 4 && d.stages.every(isO), 'stages must be a list with 1 to 4 stages'); if (ask.bad.length) return ask.bad;
   for (const [id, o] of Object.entries(t)) {
     const at = `with.${id}: `, f = FIT[o.part];
@@ -85,7 +85,8 @@ function layoutAs(d, start, stay, seat, ms = 30000) { // ms: after this time it 
   const most = need.grid.two ? 30 : need.grid.n > 30 ? 30 + (need.main ? Math.max(...FIT[d.board].legs.map(l => Math.abs(l[1])), ...FIT[d.board].legs.map(l => Math.abs(l[2]))) : 0) : 0, near = most ? planner({ ...need, most }) : S; // On a long breadboard, first try with only the columns near the main board, because shorter wires are easier to follow
   const hard = most || seat !== undefined, size = 5000 + ids.length * 700, t = Date.now(); let best = null; // hard: little room, or many columns. Then each search takes more tries, and three searches are enough
   for (let seed = 1; seed <= (hard ? 3 : 5) && !(seed > 2 && !hard && best && !best.judge.bad.length) && Date.now() - t < ms; seed++) {
-    const b = need.grid.two ? seed > 1 ? S.search({ seed, runs: 1, steps: size * 3, ms: 12000 }) : near.search({ seed, runs: 1, steps: size, ms: 5000 }) : (seed > 2 ? S : near).search({ seed, runs: hard ? 3 : 1, steps: hard ? size * 2 : size });
+    const left = Math.max(1000, ms - (Date.now() - t));
+    const b = most ? (seed == 1 ? near.search({ seed, runs: 1, steps: size, ms: Math.min(5000, Math.floor(left / 2)) }) : S.search({ seed, runs: 1, steps: size * 3, ms: Math.min(12000, Math.floor(left / 2)) })) : S.search({ seed, runs: hard ? 3 : 1, steps: hard ? size * 2 : size, ms: Math.floor(left / (hard ? 4 : 2)) });
     if (!b) continue;
     if (!best || b.judge.score < best.judge.score) best = b;
     if (need.grid.two && seed == 1 && !b.judge.bad.length) break; // Everything fits on one breadboard, so nobody needs the second one

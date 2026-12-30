@@ -185,6 +185,11 @@ test('a project uses the rail order of its breadboard for holes and flat drawing
 test('only a breadboard with long lines can carry a project', () => {
   for (const id of ['lamp', 'nothing', 'bread']) assert.match(checkOne(data('LIGHT', 'slim ' + id)).wrong[0], /bread must be the id of a breadboard whose model is ready-made/, id);
 });
+test('parts stay off the strips that a narrow breadboard main board occupies in every valid row', () => {
+  const S = planner(needOf(data('LIGHT'), M.LIGHT.code));
+  assert.equal(S.fits('lamp', { x: 1, y: 3, turn: 0, span: 0 }), false, 'column 1 belongs to slim in every row');
+  assert.equal(S.fits('lamp', { x: 12, y: 3, turn: 0, span: 0 }), true, 'columns clear of slim stay open');
+});
 test('no wire in the air goes over a part that is higher than 17 mm', () => {
   const over = (tall, id = 'warm') => other(id, { tall }, () => { const pr = made('HEAT'), d = data('HEAT'); return [clashes(pr), planner(needOf(d, d.code)).judge(PLANS['HEAT slim']).bad.filter(b => b[0] == 'over').map(b => [b[1], b[2]]), stops(pr)]; });
   assert.equal(AIR, 17); assert.deepEqual(over(17), [[], [], []]); const [a, b, c] = over(17.1); assert.deepEqual(a.map(x => x.slice(1)), [['over', 'warm'], ['over', 'warm'], ['over', 'warm']]); assert.deepEqual(b.sort(), [['BUTTON', 'warm'], ['HEAT', 'warm'], ['LIGHT', 'warm']]); assert.equal(c.length, 3); assert.match(c[0], / goes through Heat sensor$/);

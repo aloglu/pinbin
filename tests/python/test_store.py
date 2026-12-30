@@ -544,3 +544,13 @@ def test_store_cache_tracks_edits_dry_runs_removals_and_replace(s, tmp_path):
     assert s.all()["part"][0]["name"] == "Restored LED" and s.at("part", "restored-led") == ("part", "restored-led")
     do(s, {"do": "remove", "id": "lamp", "rev": 1})
     assert s.all()["part"] == [] and s.at("part", "restored-led") is None
+
+
+def test_project_with_allows_large_part_lists_up_to_24000_chars():
+    big = {f"p{i}": {"part": "r220", "name": f"Resistor {i}", "legs": {"1": f"N{i}", "2": "GND"}, "why": {"1": "x" * 250}} for i in range(40)}
+    assert len(json.dumps(big)) > 12000
+    proj = {"name": "Big", "goal": "Many parts.", "board": "uno", "stages": [{"name": "First"}], "with": big}
+    assert len(check("project", proj)["with"]) == 40
+    too_big = {**big, "extra": {"part": "r220", "why": {"1": "x" * 15000}}}
+    with pytest.raises(Invalid, match="24000"):
+        check("project", {**proj, "with": too_big})

@@ -20,7 +20,7 @@ test('the two examples have nothing wrong, and their layouts stay', () => {
 
 test('data of a project: each mistake is named', () => {
   for (const [path, v, expect] of [
-    ['board', 'nano', /board must be a main board that the parts know: uno\./], ['with', {}, /1 to 20 things/], ['with', Object.fromEntries(Array.from({ length: 21 }, (_, i) => ['r' + i, night.with.led])), /1 to 20 things/],
+    ['board', 'nano', /board must be a main board that the parts know: uno\./], ['with', {}, /1 to 40 things/], ['with', Object.fromEntries(Array.from({ length: 41 }, (_, i) => ['r' + i, night.with.led])), /1 to 40 things/],
     ['stages', [], /1 to 4 stages/], ['stages', ['x'], /1 to 4 stages/], ['with.uno', night.with.led, /a word that Pinbin uses itself/], ['with.Led', night.with.led, /small letters/],
     ['with.led.color', 'red', /color is not a field/], ['with.led.part', 'sensor-a', /sensor-a cannot stand on a breadboard yet/], ['with.led.name', 'x'.repeat(31), /name must be text/], ['with.led.stage', 1, /number of a stage/], ['with.led.stage', '0', /number of a stage/],
     ['with.led.legs', null, /legs must say where/], ['with.led.legs.tip', 'GND', /it has no leg tip/], ['with.led.legs.plus', 'a b', /must go to a connection/], ['with.led.legs.plus', '(', /must go to a connection/], ['with.led.legs.plus', 5, /must go to a connection/], ['with.led.why', { plus: 5 }, /why must give/],
@@ -224,4 +224,22 @@ test('breadboard project rejects malformed sources and trial', () => {
   assert.match(js(`wrongData(${J({ ...night, sources: { s1: 'bad' } })}).join()`), /sources must be/);
   assert.match(js(`wrongData(${J({ ...night, trial: { name: 'Desk', has: { nope: 1 } } })}).join()`), /trial must be/);
   assert.equal(say(js(`wrongData(${J({ ...night, sources: { s1: ['Sheet', 'https://example.com', 'Official'] }, trial: { name: 'Desk test', has: { ledr: 1 } } })})`)), '');
+});
+
+test('breadboard project accepts up to 40 parts and falls back to all columns on a full-size breadboard', async () => {
+  const forty = structuredClone(night), base = Object.keys(forty.with).length;
+  for (let i = base; i < 40; i++) forty.with['l' + i] = { ...night.with.led, legs: { plus: 'lamp', minus: 'GND' } };
+  assert.equal(Object.keys(forty.with).length, 40);
+  assert.equal(say(js(`wrongData(${J(forty)})`)), '');
+  const fullBoard = { id: 'long', rev: 1, owned: 1, name: 'Full breadboard', type: 'Boards to build on', shape: { ready: 'breadboard', size: 'full' } };
+  const stub = `export const planner = need => ({ search: o => { globalThis.__calls.push([need.most || 0, o.seed, o.ms]); if (need.most) return { judge: { score: 900, bad: [['too close', 'a', 'b']], crossings: 0, order: [] }, place: {}, desk: {}, wires: [], pin: {} }; return { judge: { score: 10, bad: [], crossings: 0, order: [] }, place: {}, desk: {}, wires: [], pin: {} }; } });`;
+  const m = await page([fullBoard], { 'node/planner.js': stub });
+  m('globalThis.__calls = []');
+  const d = structuredClone(night); delete d.plan; d.bread = 'long';
+  const r = m(`layoutOf(${J(d)})`);
+  assert.equal(r.bad, undefined); assert.ok(r.plan);
+  const seen = JSON.parse(m('JSON.stringify(globalThis.__calls)'));
+  assert.equal(seen[0][0] > 0, true, 'seed 1 tries columns near the main board first');
+  assert.equal(seen[1][0], 0, 'seed 2 switches to the full breadboard immediately');
+  assert.ok(seen.every(([, , ms]) => ms > 0 && ms <= 12000), 'every search stays time-bounded');
 });
