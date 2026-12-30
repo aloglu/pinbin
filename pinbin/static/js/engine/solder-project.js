@@ -112,9 +112,11 @@ export function makeSolder(data, plan) {
   const beep = (t, a, b, say, res) => act(t, `${say ? say + ' ' : ''}Beep test: put one tip on ${endSay(a)}. Put the other on ${endSay(b)}.`, [], { pts: [a, b], under: true, res });
   function steps() {
     const W = pr.wires(), have = [], of = j => W.filter(w => w.job == j).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: true }));
+    const pinAt = h => Object.keys(AT).find(k => String(AT[k]) == String(h)) || h;
     const put = s => { // Its words can count only from what is on the board already
       let path = null; const o = cast[s.on[0]], at = k => { const q = from(k, 0, have); path ||= q.from && q; return q.say; }, b = !s.b && o.f.row ? `Solder ${o.me} (${o.n} holes) from ${at(o.holes[0])} to ${at(o.holes.at(-1))}.` : fill(s.b || o.f.put || PLAIN, o, at); have.push(...s.on);
-      return act(s.t || (o.f.row ? cap0(o.me.replace(/^the /, '')) : o.p.name.split(',')[0]), b, s.on, { pts: s.pts || (o.f.row ? [o.holes[0], o.holes.at(-1)] : s.on.flatMap(i => cast[i].f.legs.map(([n]) => `${i}.${n}`))), lift: s.on, path, under: false });
+      const title = s.t || (() => { const t = o.name || (o.f.row || o.me != o.f.me ? cap0(o.me.replace(/^the /, '')) : o.p.name.split(',')[0]); return W.some(w => slug(w.t) == slug(t)) ? `${t} in place` : t; })();
+      return act(title, b, s.on, { pts: s.pts || s.on.flatMap(i => cast[i].f.row ? [pinAt(cast[i].holes[0]), pinAt(cast[i].holes.at(-1))] : cast[i].f.legs.map(([n]) => `${i}.${n}`)), lift: s.on, path, under: false });
     };
     const supply = brain ? Object.keys(brain.f.supply).map(n => { const k = `${brain.id}.${n}`; return beep(`${powerName(brain.f, n)} and ground`, k, `${brain.id}.GND`, '', APART(netOf(k) && Object.keys(AT).some(q => q != k && netOf(q) == netOf(k)))); }) : []; // A pin that gives power to parts can beep one time, because they fill up
     const tests = (data.tests || []).filter(s => here(s.only)), batPair = battery?.plug && [`${battery.plug}.plus`, `${battery.plug}.minus`], batBeep = batPair && !tests.some(s => batPair.includes(s.a) && batPair.includes(s.b)) ? [beep('Battery plus and minus', batPair[0], batPair[1], '', APART())] : [];

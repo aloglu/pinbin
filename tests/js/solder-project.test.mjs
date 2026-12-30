@@ -219,3 +219,25 @@ test('unsure, check, and checks of every part show once on a board for solder (1
     assert.equal(cRows[0][3].length, 3, 'all 3 c104 instances are marked on the single row');
   } finally { [s.unsure, s.check, s.fit.checks, c.unsure] = old; }
 });
+test('socket rows without custom step text get default title, endpoints, and slug-unique wire titles', () => {
+  const pr = made((d, p) => {
+    d.solder = d.solder.map(s => s.on.includes('rowup') ? { on: ['rowup'] } : s.on.includes('rowlow') ? { on: ['rowlow'] } : s.on.includes('switch') ? { on: ['switch'] } : s.on.includes('batsock') ? { on: ['batsock'] } : s.on.includes('mainsock') ? { on: ['mainsock'] } : s);
+    d.with.rowlow.me = 'row for the bottom';
+    d.with.batsock.name = 'Battery plug';
+    d.with.mainsock.me = 'the board socket';
+    d.wiring = { ...d.wiring, 'sensor.VIN': ['Socket, +', 'Plus wire.'], 'sensor.GND': ['Socket, −', 'Minus wire.'], 'switch.2': ['Test switch A, −', 'Switch power.'] };
+  });
+  const steps = flat(pr), up = steps.find(s => s.on.includes('rowup')), low = steps.find(s => s.on.includes('rowlow'));
+  const sw = steps.find(s => s.on.includes('switch')), sock = steps.find(s => s.on.includes('batsock')), msock = steps.find(s => s.on.includes('mainsock'));
+  assert.equal(up.t, 'Upper row'); assert.equal(low.t, 'Row for the bottom');
+  assert.equal(sock.t, 'Battery plug', 'solder step without t uses custom name');
+  assert.equal(msock.t, 'Board socket', 'solder step without t uses custom me');
+  assert.equal(sw.t, 'Test switch A in place', 'solder step without t avoids colliding with a wire slug');
+  assert.deepEqual(up.pts, ['main.P1', 'main.P6']);
+  assert.match(up.b, /Solder the upper row \(6 holes\) from .+ to .+\.$/);
+  assert.notEqual(up.b.split(' to ')[1], pr.from(pr.rowsOf.find(o => o.id == 'rowup').holes[1], 0, ['r1', 'r2', 'caphalf', 'capsensor', 'capscreen', 'big', 'switch', 'batsock', 'mainsock']).say + '.');
+  const sockWires = pr.wires().filter(w => w.t.startsWith('Socket,'));
+  assert.equal(sockWires.length, 2);
+  assert.notEqual(sockWires[0].t, sockWires[1].t);
+  assert.ok(sockWires.every(w => / [12]$/.test(w.t)), 'wires whose titles share a slug get numbered');
+});

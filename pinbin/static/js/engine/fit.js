@@ -86,7 +86,7 @@ export function takeFits() {
   for (const { id, fit } of Object.values(P)) {
     if (fit) { const f = fitOf(fit, id); if (f.legs || f.mark) FIT[id] = f; }
     if (hasBands(fit?.ohm)) P[id].m3 ||= ['res', bandsFor(fit.ohm, 5)];
-    if (fit?.solder) { const { board, pin, supply, ...o } = fit.solder, body = o.body ?? (Array.isArray(fit.body) && !fit.board && !fit.screen && !fit.beside ? fit.body : undefined); PADS[id] = { me: fit.me, ...o, ...body && { body }, ...supply && { supply: supplyOf(id, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pin && { pin: { ...pin, src: rowsOf(id, pin.src) } }, src: rowsOf(id, o.src), like: rowsOf(id, o.like) }; }
+    if (fit?.solder) { const { board, pin, supply, ...o } = fit.solder, body = o.body ?? (Array.isArray(fit.body) && !fit.board ? fit.body : undefined); PADS[id] = { me: fit.me, ...o, ...body && { body }, ...supply && { supply: supplyOf(id, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pin && { pin: { ...pin, src: rowsOf(id, pin.src) } }, src: rowsOf(id, o.src), like: rowsOf(id, o.like) }; }
     else { const ohm = hasBands(fit?.ohm) ? fit.ohm : P[id].m3?.[0] == 'res' ? bandOhm(P[id].m3[1]) : 0; if (ohm) PADS[id] = { ...RESISTOR, ways: [{ from: '1', to: '2', ohm, watt: fit?.watt }] }; }
   }
 }

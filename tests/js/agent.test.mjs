@@ -75,7 +75,8 @@ test('a project on a board for solder: one wrong thing between right ones, and t
     ['sources.sheet', ['A', 'javascript:alert("http://a")', ''], /sources must be/], ['sources.sheet', ['A', 'http://a b', ''], /sources must be/], ['sources.sheet', [x(81), '', ''], /sources must be/], ['sources.sheet', ['A', '', 5], /sources must be/], ['sources.sheet', ['A', '', x(161)], /sources must be/], ['trial.name', '', /trial must be/], ['trial.has', { 'board-a': 1, nobody: 1 }, /trial must be/], ['trial.has', 5, /trial must be/],
     ...[['for', 61], ['by', 81], ['tag', 21], ['test', 331]].map(([k, n]) => [`with.knob.${k}`, x(n), RegExp(`${k} must be text`)]),
   ]) assert.match(look(path, val), expect, `${path} ${J(val)?.slice(0, 60)}`);
-  for (const [path, val] of [['sources.sheet', ['A', 'http://a', x(160)]], ['with.knob.tag', x(20)], ['tests', undefined]]) assert.equal(look(path, val), '', path);
+  for (const [path, val] of [['sources.sheet', ['A', 'http://a', x(160)]], ['with.knob.tag', x(20)], ['tests', undefined], ['with.rowup.under', 'main'], ...['left', 'right', 'top', 'bottom'].map(e => ['with.switch.edge', e])]) assert.equal(look(path, val), '', path);
+  assert.match(say(js(`wrongSolder(${J(put(put(meter, 'with.badp', { part: 'nobody' }), 'with.rowup.under', 'badp'))})`)), /under is only for a row of sockets/);
 });
 test('a board for solder: the battery has a socket, and there are only a few switches', () => {
   const look = f => { const d = structuredClone(meter); f(d.with); return say(js(`wrongSolder(${J(d)})`)); }; assert.equal(look(() => {}), '');

@@ -41,7 +41,7 @@ test('planSolder plans a board with socket rows, edges, helps, variants, and leg
     with: {
       main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3', P1: 'S1', P2: 'S2', P3: 'OPT' } },
       rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
-      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'row for the bottom' },
       vmod: { part: 'vmod', legs: { VCC: '3V3', GND: 'GND', OUT: 'S1' } },
       rv: { part: 'row-a', n: 3, under: 'vmod', me: 'the module row' },
       cap: { part: 'c104', helps: 'vmod', legs: { 1: '3V3', 2: 'GND' } },
@@ -70,9 +70,17 @@ test('planSolder plans a board with socket rows, edges, helps, variants, and leg
   assert.equal(Math.min(pr.AT['big.plus'][1], pr.AT['big.minus'][1]), 1, 'edge top');
   assert.equal(Math.max(pr.AT['bares.1'][1], pr.AT['bares.2'][1]), 20, 'edge bottom');
   assert.ok(Array.isArray(r.plan.place.pad.mm), 'legless part placed in mm');
-  // Socket rows get clean default step text when s.b is omitted
-  const rowStep = pr.steps().flatMap(g => g[1]).find(s => s.t == 'Upper row');
-  assert.match(rowStep.b, /^Solder the upper row \(6 holes\) from /);
+  // Socket rows get clean default step text and end pin pts when s.b / s.pts are omitted
+  const allSteps = pr.steps().flatMap(g => g[1]), rowStep = allSteps.find(s => s.t == 'Upper row'), botStep = allSteps.find(s => s.t == 'Row for the bottom');
+  assert.ok(rowStep && botStep, 'default titles strip only leading "the "');
+  assert.equal(rowStep.pts.length, 2); assert.ok(rowStep.pts.every(k => typeof k == 'string' && k.startsWith('main.')), 'row step pts resolve to end seat pins');
+  const [h0, h1] = rowStep.pts.map(k => pr.AT[k]);
+  assert.equal(Math.abs(h0[0] - h1[0]) + Math.abs(h0[1] - h1[1]), 5, 'row step pts span all 6 holes');
+  const m = rowStep.b.match(/^Solder the upper row \(6 holes\) from (.+) to (.+)\.$/);
+  assert.ok(m, rowStep.b);
+  assert.notEqual(m[1], m[2]);
+  const sameRowH = pr.rowsOf.find(o => o.id == 'rtop').holes;
+  assert.equal(Math.abs(sameRowH[0][0] - sameRowH.at(-1)[0]) + Math.abs(sameRowH[0][1] - sameRowH.at(-1)[1]), 5);
 
   // 2. Battery + tape (legless parts) + socket-row inference from solder.pts (without explicit under)
   const batProj = {

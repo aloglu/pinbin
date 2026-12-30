@@ -83,11 +83,11 @@ function layoutAs(d, start, stay, seat, ms = 30000) { // ms: after this time it 
     if (same && pins.every(([p, n]) => n.pins.includes(p)) && new Set(pins.map(p => p[0])).size == pins.length && start.wires.every(w => need.nets[w.net]) && ids.every(i => S.fits(i, start.place[i])) && !S.judge(start).bad.length) return { plan: start, kept: true };
   } catch { /* Something that the old layout needs is gone */ }
   if (stay) return { moved: 1 };
-  const most = need.grid.two ? 30 : need.grid.n > 30 ? 30 + (need.main ? Math.max(...FIT[d.board].legs.map(l => Math.abs(l[1])), ...FIT[d.board].legs.map(l => Math.abs(l[2]))) : 0) : 0, near = most ? planner({ ...need, most }) : S; // On a long breadboard, first try with only the columns near the main board, because shorter wires are easier to follow
-  const hard = most || seat !== undefined, size = 5000 + ids.length * 700, t = Date.now(); let best = null; // hard: little room, or many columns. Then each search takes more tries, and three searches are enough
+  const most = need.grid.two ? 30 : need.grid.n > 30 && ids.length <= 16 ? 30 + (need.main ? Math.max(...FIT[d.board].legs.map(l => Math.abs(l[1])), ...FIT[d.board].legs.map(l => Math.abs(l[2]))) : 0) : 0, near = most ? planner({ ...need, most }) : S; // On a long breadboard, first try with only the columns near the main board, because shorter wires are easier to follow
+  const hard = most || seat !== undefined || ids.length > 16, size = 5000 + ids.length * 700, t = Date.now(); let best = null; // hard: little room, or many columns. Then each search takes more tries, and three searches are enough
   for (let seed = 1; seed <= (hard ? 3 : 5) && !(seed > 2 && !hard && best && !best.judge.bad.length) && Date.now() - t < ms; seed++) {
     const left = Math.max(1000, ms - (Date.now() - t));
-    const b = most ? (seed == 1 ? near.search({ seed, runs: 1, steps: size, ms: Math.min(5000, Math.floor(left / 2)) }) : S.search({ seed, runs: 1, steps: size * 3, ms: Math.min(12000, Math.floor(left / 2)) })) : S.search({ seed, runs: hard ? 3 : 1, steps: hard ? size * 2 : size, ms: Math.floor(left / (hard ? 4 : 2)) });
+    const b = most ? (seed == 1 ? near.search({ seed, runs: 1, steps: size, ms: Math.min(5000, Math.floor(left / 3)) }) : S.search({ seed, runs: 1, steps: size * 3, ms: Math.min(8000, Math.floor(left / 2)) })) : S.search({ seed, runs: hard ? 2 : 1, steps: hard ? size * 2 : size, ms: Math.floor(left / (hard ? 4 : 2)) });
     if (!b) continue;
     if (!best || b.judge.score < best.judge.score) best = b;
     if (need.grid.two && seed == 1 && !b.judge.bad.length) break; // Everything fits on one breadboard, so nobody needs the second one
