@@ -11,6 +11,7 @@ import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, sy
 import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
 import { planner } from './planner.js';
+import { planSolder } from './solder-planner.js';
 import { wrongSolder } from './solder-data.js';
 import { wrongFit } from './fit-data.js';
 
@@ -98,11 +99,14 @@ function layoutAs(d, start, stay, seat, ms = 30000) { // ms: after this time it 
 const BREADS_OK = ['half', 'full'], longer = d => { if (readyBread(P[breadId(d)]) == 'full') return ''; const l = Object.values(P).filter(p => readyBread(p) == 'full').map(p => p.id); return `, or use a full-size breadboard: ${l.length ? `bread: "${l[0]}"` : 'its record needs the ready-made model of a breadboard with the size full, and the project names it in bread'}${d.breads == 2 ? '' : '. If the person has two half-size ones, use breads: 2'}`; }; // What gives more room
 const HUB_NET = n => !!n.hub;
 
-// A board for solder keeps its layout. Pinbin can check one, but it cannot plan a new one yet
-function solderLayout(d) {
-  if (!d.plan) return { wrong: [`${d.name}: Pinbin cannot plan a new board for solder yet. Use a main board and a breadboard`] };
-  const l = planOf(d, d.plan).wrong();
-  return l.length ? { wrong: [`${d.name}: this change needs another layout, and Pinbin cannot plan a board for solder yet. ${l.slice(0, 6).join('. ')}`] } : { plan: d.plan, kept: true };
+// A board for solder keeps its layout if it is still right, or plans a new one. stay: the person built with the old one, so do not look for another
+function solderLayout(d, stay) {
+  if (d.plan) try {
+    if (!planOf(d, d.plan).wrong().length) return { plan: d.plan, kept: true };
+  } catch { /* A part or place that the old layout needs is gone */ }
+  if (stay) return { moved: 1 };
+  const r = planSolder(d);
+  return r.bad ? { wrong: [`${d.name}: Pinbin found no layout. ${r.bad}. Use a larger board, fewer parts, or change the connections.`] } : { plan: r.plan };
 }
 const stepsOf = pr => pr.steps().flatMap(g => g[1]);
 function eachVariant(pr, f) { // Everything of a project, once for each variant
@@ -115,7 +119,7 @@ export function checkOne(d, stay) {
   const solder = isBoard(d.board), used = [d.board, ...Object.values(d.with).map(o => o.part)], fits = Object.values(P).filter(p => p.fit && (used.includes(p.id) || used.some(u => P[u]?.fit?.like == p.id))).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : solder ? wrongSolder(d) : wrongData(d);
   if (wrong.length) return { wrong };
   try {
-    const L = solder ? solderLayout(d) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. ${L.only ? '' : `Use fewer or smaller parts, or change the connections${longer(d)}.`}`.trim()] };
+    const L = solder ? solderLayout(d, stay) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. ${L.only ? '' : `Use fewer or smaller parts, or change the connections${longer(d)}.`}`.trim()] };
     const pr = planOf(d, L.plan), none = (pr.needs || []).filter(([k]) => !P[k]).map(([k]) => `${k}${KINDS[k] ? ` (${k == 'link' ? 'short wire, bent' : `jumper wire, ${low0(KINDS[k])}`})` : ''}`); if (none.length) return { wrong: [`${d.name}: it needs a part record with the id ${none.join(' and ')}. Create it first, with the count that the person tells you`] };
     const all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
     const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];

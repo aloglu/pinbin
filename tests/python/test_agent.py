@@ -231,20 +231,36 @@ def test_a_part_that_a_project_uses(web):
 
 
 def test_a_project_on_a_board_for_solder(web):
-    """Its words can change. Its layout stays, because Pinbin cannot plan another one yet."""
+    """Its words keep its layout, a new board is planned, and a build on the desk blocks re-layout."""
     r = now(web, "project", "meter")
     text, bad = change(web, {"do": "edit", "id": "meter", "rev": 1, "set": {"goal": "It shows the heat of a room."}})
     assert not bad and "meter" in text and now(web, "project", "meter") == {**r, "rev": 2, "goal": "It shows the heat of a room."}
+    # Creating a brand-new soldered project plans its layout and passes checks
+    small = {
+        "name": "Small filter", "goal": "A small filter.", "board": "pcb-a",
+        "with": {
+            "res": {"part": "r100000", "legs": {"1": "IN", "2": "OUT"}},
+            "cap": {"part": "c104", "legs": {"1": "OUT", "2": "GND"}},
+            "plug": {"part": "socket-a", "edge": "left", "legs": {"plus": "IN", "minus": "GND"}},
+        },
+        "nets": {"IN": {"job": "power"}},
+        "solder": [{"on": ["res"], "t": "Place resistor"}, {"on": ["cap"], "t": "Place capacitor"}, {"on": ["plug"], "t": "Place socket"}],
+        "stages": [{"name": "Look", "try": [{"t": "Look at it", "b": "Check the back.", "side": "back"}]}],
+    }
+    text, bad = change(web, {"do": "create", "kind": "project", "id": "mini", "data": small})
+    assert not bad and "mini" in text and "new layout" in text
+    saved = now(web, "project", "mini")
+    assert saved["plan"]["place"]["plug"]["x"] <= 2 and len(saved["plan"]["wires"]["all"]) == 3
+    # While a build is in progress on the desk, a change that needs another layout is refused
+    text, bad = change(web, {"do": "create", "kind": "build", "id": "build-meter", "data": {"project": "meter", "state": "building", "done": ["hold-the-board-upright"]}})
+    assert not bad
     parts = copy.deepcopy(r["with"])
     parts["main"]["legs"]["P8"], parts["main"]["legs"]["P9"] = "TURN_B", "TURN_A"
     text, bad = change(web, {"do": "edit", "id": "meter", "rev": 2, "set": {"with": parts}})
-    assert bad and "cannot plan a board for solder yet" in text and now(web, "project", "meter")["rev"] == 2
-    data = {k: v for k, v in r.items() if k not in ("id", "rev", "path", "plan")}
-    text, bad = change(web, {"do": "create", "kind": "project", "id": "clock", "data": {**data, "name": "Clock"}})
-    assert bad and "cannot plan a new board for solder yet" in text
+    assert bad and "needs another layout" in text and now(web, "project", "meter")["rev"] == 2
     for id in ("pcb-a", "wire-a", "switch-a"):  # The board, the wire, and a part of it
         text, bad = change(web, {"do": "remove", "id": id, "rev": 1})
-        assert bad and "Test meter uses it" in text, id
+        assert bad and "Test meter" in text and "uses it" in text, id
     text, bad = change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"code": ""}})
     assert bad and "setup and loop" in text
 

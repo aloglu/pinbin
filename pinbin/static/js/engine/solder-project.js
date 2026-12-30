@@ -2,7 +2,7 @@
 // The data says which parts there are, what connects to what, and what the person does after soldering. The layout says where each part stands and which way each wire takes on the back.
 // A hole is [column, row], seen from the side with the parts. A point is a part and its leg, such as screen.VCC. The middle of the board is 0, 0, in millimeters.
 import { ST } from '../state.js';
-import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks } from './core.js';
+import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug } from './core.js';
 import { APART, act, meterStep } from './steps.js';
 import { legsAt } from './fit.js';
 import { solderElectric } from './solder-electric.js';
@@ -88,7 +88,7 @@ export function makeSolder(data, plan) {
   const careful = w => { const [o, n] = split(w.a), g = o.f.supply?.[n] && Object.keys(AT).find(k => split(k)[0] == o && split(k)[1] == 'GND'), [d, e] = g ? delta(w.a, g) : []; return g && Math.abs(d) + Math.abs(e) == 1 ? ` Count carefully: GND is the hole next to ${n}.` : ''; };
   const drawn = () => { // As planned, before the person chose other colors
     const nets = [...new Set(plan.wires[now().id].map(w => w.net))].filter(n => jobOf(n) == 's'), W = plan.wires[now().id].map(w => { const job = jobOf(w.net), [t, why, c] = wordsOf(w), bare = isBare(w); return { ...w, id: `${job}-${w.b}`, job, t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' : fill(why)) + careful(w), under: true, c: bare ? '#c3c7ca' : COLORS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: endSay(w.a), B: endSay(w.b) }; });
-    for (const w of W) { const l = W.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); } return W;
+    for (const w of W) { const l = W.filter(v => slug(v.t) == slug(w.t)); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); } return W;
   };
   const wires = () => asBuilt(data.id, drawn()), ends = k => pr.wires().filter(w => w.b == k).map(w => w.id);
   const things = l => (l || []).flatMap(k => k.includes('.') ? ends(k) : [k]); // A point stands for the wires that end there
@@ -113,8 +113,8 @@ export function makeSolder(data, plan) {
   function steps() {
     const W = pr.wires(), have = [], of = j => W.filter(w => w.job == j).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: true }));
     const put = s => { // Its words can count only from what is on the board already
-      let path = null; const o = cast[s.on[0]], at = k => { const q = from(k, 0, have); path ||= q.from && q; return q.say; }, b = fill(s.b || o.f.put || PLAIN, o, at); have.push(...s.on);
-      return act(s.t || o.p.name.split(',')[0], b, s.on, { pts: s.pts || s.on.flatMap(i => cast[i].f.legs.map(([n]) => `${i}.${n}`)), lift: s.on, path, under: false });
+      let path = null; const o = cast[s.on[0]], at = k => { const q = from(k, 0, have); path ||= q.from && q; return q.say; }, b = !s.b && o.f.row ? `Solder ${o.me} (${o.n} holes) from ${at(o.holes[0])} to ${at(o.holes.at(-1))}.` : fill(s.b || o.f.put || PLAIN, o, at); have.push(...s.on);
+      return act(s.t || (o.f.row ? cap0(o.me.replace(/^the /, '')) : o.p.name.split(',')[0]), b, s.on, { pts: s.pts || (o.f.row ? [o.holes[0], o.holes.at(-1)] : s.on.flatMap(i => cast[i].f.legs.map(([n]) => `${i}.${n}`))), lift: s.on, path, under: false });
     };
     const supply = brain ? Object.keys(brain.f.supply).map(n => { const k = `${brain.id}.${n}`; return beep(`${powerName(brain.f, n)} and ground`, k, `${brain.id}.GND`, '', APART(netOf(k) && Object.keys(AT).some(q => q != k && netOf(q) == netOf(k)))); }) : []; // A pin that gives power to parts can beep one time, because they fill up
     const tests = (data.tests || []).filter(s => here(s.only)), batPair = battery?.plug && [`${battery.plug}.plus`, `${battery.plug}.minus`], batBeep = batPair && !tests.some(s => batPair.includes(s.a) && batPair.includes(s.b)) ? [beep('Battery plus and minus', batPair[0], batPair[1], '', APART())] : [];

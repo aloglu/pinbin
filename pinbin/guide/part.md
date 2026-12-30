@@ -125,12 +125,13 @@ A motor with a plug, or a sensor that must lie somewhere else. It has `job`, `me
 `size` is its width and depth in mm. `pins` is the place of each pin in mm from its corner at the back left, the same place as in its 3D model. A name has only letters, numbers and _, so name a pin with the sign + `plus`, and write `"say": {"plus": "+ pin"}`. `high` is the top of the part above the table, and the end of a wire above that. `wire` is `mf` if the part has pins, or `mm` if it has a plug with holes. Leave out `at`, `room` and `slide`, and Pinbin finds the place. Up to three such things fit, and they must be there from the first stage. Put into `ways` how many mA the part needs, for a motor when something blocks it. If no maker says it, leave `ways` empty, and Pinbin asks about it.
 
 ### On a board for solder
-The field `solder` in `fit` says how the part sits on a board that the person solders. Pinbin can show such a project, but it cannot plan a new one yet, so a new part does not need it. Do not remove it from a part that has it.
+The field `solder` in `fit` says how the part sits on a board that the person solders. Pinbin uses it to place the part, route wires on the back, and check the electricity.
 
-These numbers are for the checks of the electricity. Pinbin knows none of them by itself, and says so when one is missing. Take each one from the maker's sheet, and add the sheet to `src`. Never copy the numbers of this table.
+These numbers are for placement and for the checks of the electricity. Pinbin knows none of the electrical limits by itself, and says so when one is missing. Take each one from the maker's sheet, and add the sheet to `src`. Never copy the numbers of this table.
 
 | Field | Meaning |
 |---|---|
+| `body`, `turns`, `spans` | Optional footprint (`body`, same format as on a breadboard; inherits `fit.body` or the 3D `stand` if omitted), allowed quarter turns (`turns`, default `[0, 1, 2, 3]`), and bendable leg hole counts (`spans`, e.g. `[1, 2]` for a small capacitor) |
 | `gets`, `ma` | Of a part that needs power: `[["VCC", 2.5, 3.5]]`, the leg, the least and the most volts, and how many mA it needs. It also needs a leg `GND` |
 | `over` | How many volts more than its own power its signal legs can take. A sheet often says VDD + 0.3 V, so `0.3`. Without it, nothing more is allowed |
 | `power`, `recharge`, `chargeMax` | Of a battery: `power` is `[3, 4.2]`, its volts when it is empty and when it is full. `recharge` is `true` if it can be charged and `false` if not. `chargeMax` is the most mA that it can be charged with, from the maker's sheet |

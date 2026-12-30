@@ -61,6 +61,7 @@ export function bounds(i) {
   return [0, 0, 0, w, h, i.is == 'print' ? .02 : t];
 }
 export const heights = (d, items) => { const l = laid(d, items, undefined, 1).flatMap(({ i, at }) => { const r = bounds(i); return at.flatMap(o => corners(o, r).map(q => q[2])); }); return l.length ? span(l) : [0, 0]; }; // The lowest and the highest point of a part as it stands in a project. The holes are at 0
+export const footprint = (d, items) => { const l = laid(d, items, undefined, 1).flatMap(({ i, at }) => { const r = bounds(i); return at.flatMap(o => corners(o, r)); }); return l.length ? [...span(l.map(q => q[0])), ...span(l.map(q => q[1]))] : null; }; // [x1, x2, y1, y2] in mm around the first leg
 // All of that on the part itself, seen from the front, also for a thing on the back
 export function outer(d) {
   const W = no(d.size[0]), under = no(d.thick), all = [1 / 0, 1 / 0, 1 / 0, -1 / 0, -1 / 0, -1 / 0];

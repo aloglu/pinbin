@@ -61,9 +61,13 @@ In `help`, `checks`, `t` and `b`, name a place as `{led.plus}`, `{at led.minus}`
 - After you change the program of a project that is built, tell the person to copy it and send it to the main board again.
 
 ## A project on a board for solder
-Pinbin can show a project whose `board` is a board for solder, but it **cannot plan a new one yet**. You can change its words, such as `goal`, `about`, `wiring`, `help` and `checks`. A change of `with` or of a connection needs another layout, so Pinbin refuses it. Tell the person, and do not look for a way around it.
+Pinbin can plan a project whose `board` is a board for solder (a part whose `fit.solder` has `board`). It chooses where each part stands and routes every wire on the back without covering any hole that you still need. On a solder board, Pinbin keeps the pin assignments you write in `with.<main>.legs` so the wiring always matches your firmware.
 
-`solder` is the order of the parts, and `wiring` says what each wire is for. `tests` are beep tests before power, and `stages` say what comes after that. The battery always comes in the last stage. In a text, use `{at slide.1}` for a hole, `{pin KNOB_CLK}` for a pin and `{way c47.plus c47.minus}` for the way from one leg to the other. Never write a hole or a pin yourself.
+- Put socket rows in `with` for every part that sits in sockets (`seat: true`), and set `"under": "main"` (or the id of the socketed part) so Pinbin aligns each socket row directly under its pins.
+- Set `"edge": "left"` (or `"right"`, `"top"`, `"bottom"`) on any part that should sit on a board edge, such as a slide switch or power socket.
+- Set `"helps": "sensor"` on a decoupling capacitor so Pinbin keeps it close and wires it directly to that part.
+- `solder` is the order of the parts (low ones first), and `wiring` says what each wire is for. `tests` are beep tests before power, and `stages` say what comes after that. The battery always comes in the last stage. In a text, use `{at slide.1}` for a hole, `{pin KNOB_CLK}` for a pin and `{way c47.plus c47.minus}` for the way from one leg to the other. Never write a hole or a pin yourself.
+- While a build is in progress or finished on the desk, Pinbin refuses any change that needs another layout. Ask the person first.
 
 Pinbin follows the electricity through such a project, for every variant, every position of a switch and each button. It gives a Stop for a shortcut, a battery the wrong way around, too much voltage at a part or a pin, too much current from a pin or from a pin that gives power, a battery that does not fit the charger, and a leg without a wire. All limits come from the records of the parts. If a number is missing, a check says which one. It does not know the program, the plug of a real battery, or how the person soldered. Say so.
 

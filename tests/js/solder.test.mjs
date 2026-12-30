@@ -1,8 +1,13 @@
 // The planner for a board that you solder, on a small board that lives only here. The check of a real board is in solder-project.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { netsOf, solderer, wireOrder } from '../../pinbin/node/solder-planner.js';
+import { netsOf, planSolder, solderer, wireOrder } from '../../pinbin/node/solder-planner.js';
+import { P } from '../../pinbin/static/js/engine/core.js';
+import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { softPath } from '../../pinbin/static/js/engine/solder.js';
+import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
+import { take } from '../../pinbin/static/js/records.js';
+import { sample } from './load.mjs';
 
 test('a small board: the planner goes around points, picks a free pin and keeps a capacitor direct', () => {
   const small = { cols: 10, rows: 10, pitch: 2.54, size: [30, 30], most: 2, posts: [], keep: [[-30, 2, 30, 30]], at: { P1: [2, 9], P2: [5, 9], P3: [8, 9], A: [2, 2], M: [5, 5], N: [5, 7], B: [8, 2] }, always: ['P1', 'P2', 'P3', 'A', 'B', 'M', 'N'],
@@ -17,3 +22,88 @@ test('a small board: the planner goes around points, picks a free pin and keeps 
 });
 test('a wire between two rows of points bends around them', () => { const row = Object.fromEntries(Array.from({ length: 6 }, (_, i) => ['w' + i, [i + 3, 5]])), n = { cols: 10, rows: 10, pitch: 2.54, size: [30, 30], most: 2, posts: [], keep: [], at: { A: [5, 2], B: [5, 8], ...row }, always: Object.keys(row), move: {}, nets: { x: { job: 's', pads: ['A', 'B'] } }, variants: { v: {} } }, S = solderer(n), r = S.route({ place: {}, pin: {}, order: { v: { x: ['A', 'B'] } } }, 'v'); assert.deepEqual(r.J.bad, []); assert.ok(r.wires[0].path.length > 2 && r.J.len > 15.3 && r.J.len < 24, r.J.len); });
 test('round bends start and end on the same points', () => { const p = [[0, 0], [10, 0], [10, 10]], q = softPath(p); assert.deepEqual(q[0], p[0]); assert.deepEqual(q.at(-1), p[2]); assert.ok(Math.min(...q.map(a => Math.hypot(a[0] - 10, a[1]))) > .2, 'round'); assert.ok(q.every(a => a[1] < .01 || a[0] > 8.9), 'close to the plan'); assert.deepEqual(softPath([[0, 0], [2, 0]]).length, 7); });
+
+test('planSolder plans a board with socket rows, edges, helps, variants, and legless parts', () => {
+  const records = sample(); take({ draft: [], ...records }); takeFits();
+  // Add a custom part with explicit solder.body (box + round), a vertical socketed part, and a bare part without body/stand
+  const extra = [
+    { id: 'box-s', rev: 1, owned: 1, name: 'Box sensor', type: 'Sensors', fit: { body: [{ x: 1.27, y: 0, w: 5, h: 3 }, { a: [0, 0], b: [2.54, 0], r: 1 }], solder: { me: 'the box sensor', plain: true, legs: [['1', 0, 0], ['2', 1, 0]], ways: [{ from: '1', to: '2', ohm: 1000 }] } } },
+    { id: 'bare-s', rev: 1, owned: 1, name: 'Bare jumper', type: 'Small parts', fit: { solder: { me: 'the bare part', plain: true, legs: [['1', 0, 0], ['2', 1, 0]], ways: [{ from: '1', to: '2', ohm: 1000 }] } } },
+    { id: 'vmod', rev: 1, owned: 1, name: 'Vertical mod', type: 'Sensors', fit: { solder: { me: 'the vertical module', seat: true, z: 2, legs: [['VCC', 0, 0], ['GND', 0, 1], ['OUT', 0, 2]], gets: [['VCC', 2.5, 3.6]], ma: 5 } } },
+    { id: 'tiny-pcb', rev: 1, owned: 1, name: 'Tiny board', type: 'Boards to build on', fit: { solder: { board: { cols: 2, rows: 2, size: [10, 10], most: 2, posts: [] } } } },
+    { id: 'pad-s', rev: 1, owned: 1, name: 'Foam pad', type: 'Screws and covers', fit: { solder: { me: 'the pad', z: 5 } } },
+  ];
+  take({ draft: [], ...records, part: [...records.part, ...extra] }); takeFits();
+
+  // 1. Socket rows + helps + variants + all four edges + electrolytic cap + explicit body + bare part + legless pad
+  const proj = {
+    id: 'auto1', name: 'Auto board', goal: 'Tests solder planning.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3', P1: 'S1', P2: 'S2', P3: 'OPT' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      vmod: { part: 'vmod', legs: { VCC: '3V3', GND: 'GND', OUT: 'S1' } },
+      rv: { part: 'row-a', n: 3, under: 'vmod', me: 'the module row' },
+      cap: { part: 'c104', helps: 'vmod', legs: { 1: '3V3', 2: 'GND' } },
+      big: { part: 'cap-big', edge: 'top', legs: { plus: '3V3', minus: 'GND' } },
+      boxs: { part: 'box-s', edge: 'right', legs: { 1: 'OPT', 2: 'GND' } },
+      bares: { part: 'bare-s', edge: 'bottom', legs: { 1: 'S2', 2: 'GND' } },
+      res: { part: 'r100000', edge: 'left', legs: { 1: '3V3', 2: 'S2' } },
+      pad: { part: 'pad-s' },
+    },
+    nets: { '3V3': { job: 'power' } },
+    variants: [
+      { id: 'v1', name: 'V1', title: 'V1: P3 on sensor', say: 'Uses P3.', on: ['boxs.1'] },
+      { id: 'v2', name: 'V2', title: 'V2: P3 free', say: 'P3 is free.', on: ['boxs.1'], legs: { 'main.P3': null, 'boxs.1': '3V3' } },
+    ],
+    solder: [{ on: ['res'] }, { on: ['cap'] }, { on: ['big'] }, { on: ['boxs'] }, { on: ['bares'] }, { on: ['rtop'] }, { on: ['rbot'] }, { on: ['rv'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Check USB', b: 'Plug in USB.' }] }],
+  };
+  const r = planSolder(proj, { ms: 12000 });
+  assert.equal(r.bad, undefined, r.bad);
+  const pr = makeSolder(proj, r.plan);
+  assert.deepEqual(pr.wrong(), []);
+  assert.equal(pr.checks().filter(c => c[0] == 'stop').length, 0);
+  assert.ok(r.plan.wires.v1.length > 0 && r.plan.wires.v2.length > 0);
+  assert.equal(Math.min(pr.AT['res.1'][0], pr.AT['res.2'][0]), 1, 'edge left');
+  assert.equal(Math.max(pr.AT['boxs.1'][0], pr.AT['boxs.2'][0]), 14, 'edge right');
+  assert.equal(Math.min(pr.AT['big.plus'][1], pr.AT['big.minus'][1]), 1, 'edge top');
+  assert.equal(Math.max(pr.AT['bares.1'][1], pr.AT['bares.2'][1]), 20, 'edge bottom');
+  assert.ok(Array.isArray(r.plan.place.pad.mm), 'legless part placed in mm');
+  // Socket rows get clean default step text when s.b is omitted
+  const rowStep = pr.steps().flatMap(g => g[1]).find(s => s.t == 'Upper row');
+  assert.match(rowStep.b, /^Solder the upper row \(6 holes\) from /);
+
+  // 2. Battery + tape (legless parts) + socket-row inference from solder.pts (without explicit under)
+  const batProj = {
+    id: 'batp', name: 'Bat board', goal: 'Battery board.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', plug: 'msock', legs: { GND: 'GND', '3V3': '3V3' } },
+      rtop: { part: 'row-a', n: 6, me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, me: 'the lower row' },
+      bsock: { part: 'socket-a', me: 'the battery socket', legs: { plus: 'BATP', minus: 'BATN' } },
+      msock: { part: 'socket-a', me: 'the board socket', legs: { plus: 'ON', minus: 'BATN' } },
+      sw: { part: 'switch-a', edge: 'left', legs: { 2: 'BATP', 3: 'ON' } },
+      res: { part: 'r100000', legs: { 1: '3V3', 2: 'GND' } },
+      bat: { part: 'battery-a', plug: 'bsock' },
+      tape: { part: 'tape-a' },
+      post: { part: 'post-a', n: 4 },
+    },
+    nets: { BATN: { job: 'ground' }, BATP: { job: 'power' }, ON: { job: 'power' }, '3V3': { job: 'power' } },
+    solder: [{ on: ['res'] }, { on: ['sw'] }, { on: ['bsock'] }, { on: ['msock'] }, { on: ['rtop'], pts: ['main.P1', 'main.P6'] }, { on: ['rbot'], pts: ['main.5V', 'main.P9'] }],
+    stages: [{ name: 'USB', try: [{ t: 'USB', b: 'Try USB.' }] }, { name: 'Bat', try: [{ t: 'Battery', b: 'Plug in battery.', on: ['bat'] }] }],
+  };
+  const br = planSolder(batProj, { ms: 8000 });
+  assert.equal(br.bad, undefined, br.bad);
+  assert.deepEqual(makeSolder(batProj, br.plan).wrong(), []);
+  assert.deepEqual(br.plan.place.tape.mm, br.plan.place.bat.mm, 'tape sits under the battery');
+
+  // 3. Missing socket row for a seat part and unmatched socket row both fail cleanly
+  const noRow = structuredClone(proj); delete noRow.with.rv; noRow.solder = noRow.solder.filter(s => !s.on.includes('rv'));
+  assert.match(planSolder(noRow).bad, /vmod needs a row of sockets/);
+  const badRow = structuredClone(proj); badRow.with.rv.n = 4;
+  assert.match(planSolder(badRow).bad, /rv has no matching row of 4 pins/);
+  // 4. Impossible board (part larger than 2x2 board) fails cleanly
+  const tiny = { ...proj, board: 'tiny-pcb' };
+  assert.match(planSolder(tiny).bad, /No place for/);
+});

@@ -1,46 +1,105 @@
 // The route planner for a board that you solder. It knows no project. The data says which points there are, what connects to what,
 // which parts may move and which pins may swap. The planner chooses their places, the order of the points in each connection, and the
 // way of every wire on the back. It works in millimeters from the middle of the board, seen from the side with the parts.
-// No project uses it yet: the one board for solder that Pinbin has keeps the plan that it made. New boards come later.
+import { PITCH } from '../static/js/engine/drawing.js';
+import { P } from '../static/js/engine/core.js';
+import { QUARTER, bodyOf, legsAt } from '../static/js/engine/fit.js';
+import { footprint } from '../static/js/engine/own-shape.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
+import { padsOf } from '../static/js/engine/solder-fit.js';
+import { makeSolder } from '../static/js/engine/solder-project.js';
 
 const boxOf = p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of p) { if (q[0] < a) a = q[0]; if (q[1] < b) b = q[1]; if (q[0] > c) c = q[0]; if (q[1] > d) d = q[1]; } return [a, b, c, d]; }, apart2 = (a, b, e) => a[0] > b[2] + e || b[0] > a[2] + e || a[1] > b[3] + e || b[1] > a[3] + e;
+const hits = (a, b, pad = 0) => a[0] < b[2] + pad - 1e-6 && b[0] < a[2] + pad - 1e-6 && a[1] < b[3] + pad - 1e-6 && b[1] < a[3] + pad - 1e-6;
+const postBox = ([x, y, r]) => [x - r, y - r, x + r, y + r];
 
 export function solderer(need) {
   const { cols, rows } = need, { XY, half, parted, judge } = solderCheck(need), pitch = need.pitch, kinds = Object.keys(need.variants).slice(0, 1); // The first variant is planned in full. Each other one keeps all its wires and changes only one.
   const turnOf = ([x, y], t) => t == 0 ? [x, y] : t == 1 ? [-y, x] : t == 2 ? [-x, -y] : [y, -x];
-  const spotsOf = id => { const m = need.move[id], l = []; for (const t of m.turns) for (const s of m.spans || [0]) for (let c = 1; c <= cols; c++) for (let r = 1; r <= rows; r++) { // Every place where this part fits, away from everything that does not move
-    const pads = Object.fromEntries(Object.entries(m.pads).map(([k, [x, y]]) => { const [a, b] = turnOf([x === 'n' ? s : x, y], t); return [k, [c + a, r + b]]; })), p = Object.values(pads), q = p.map(XY), mid = [0, 1].map(i => (Math.min(...q.map(v => v[i])) + Math.max(...q.map(v => v[i]))) / 2), [w, h] = t % 2 ? [m.body[1], m.body[0]] : m.body, wide = s ? s * pitch / 2 + .4 : 0, bx = [mid[0] - Math.max(w, t % 2 ? 0 : wide), mid[1] - Math.max(h, t % 2 ? wide : 0), mid[0] + Math.max(w, t % 2 ? 0 : wide), mid[1] + Math.max(h, t % 2 ? wide : 0)];
-    if (p.some(v => v[0] < 1 || v[0] > cols || v[1] < 1 || v[1] > rows) || need.keep.some(k => hits(bx, k)) || p.some(v => Object.values(need.at).some(o => o[0] == v[0] && o[1] == v[1]))) continue;
-    if ((m.near || []).every(([a, b, d]) => !need.at[b] || Math.hypot(...XY(pads[a]).map((v, i) => v - XY(need.at[b])[i])) <= d)) l.push({ c, r, t, s, pads, bx }); } if (!l.length) throw Error('No place for ' + id); return l; };
-  const hits = (a, b) => a[0] < b[2] - 1e-6 && b[0] < a[2] - 1e-6 && a[1] < b[3] - 1e-6 && b[1] < a[3] - 1e-6;
+  const postBoxes = (need.posts || []).map(postBox), fixedHoles = new Set(Object.values(need.at).map(o => `${o[0]},${o[1]}`));
+  const edgeOk = (p, e) => !e || (e == 'left' ? Math.min(...p.map(v => v[0])) == 1 : e == 'right' ? Math.max(...p.map(v => v[0])) == cols : e == 'top' ? Math.min(...p.map(v => v[1])) == 1 : Math.max(...p.map(v => v[1])) == rows);
+  const spotsOf = id => {
+    const m = need.move[id], l = [];
+    for (const t of m.turns) for (const s of m.spans || [0]) {
+      const rel = m.box ? m.box(t, s) : null;
+      for (let c = 1; c <= cols; c++) for (let r = 1; r <= rows; r++) { // Every place where this part fits, away from everything that does not move
+        const pads = Object.fromEntries(Object.entries(m.pads).map(([k, [x, y]]) => { const [a, b] = turnOf([x === 'n' ? s : x, y], t); return [k, [c + a, r + b]]; })), p = Object.values(pads);
+        if (p.some(v => v[0] < 1 || v[0] > cols || v[1] < 1 || v[1] > rows || fixedHoles.has(`${v[0]},${v[1]}`)) || !edgeOk(p, m.edge)) continue;
+        let bx;
+        if (rel) { const [ox, oy] = XY([c, r]); bx = [ox + rel[0], oy + rel[1], ox + rel[2], oy + rel[3]]; }
+        else { const q = p.map(XY), mid = [0, 1].map(i => (Math.min(...q.map(v => v[i])) + Math.max(...q.map(v => v[i]))) / 2), [w, h] = t % 2 ? [m.body[1], m.body[0]] : m.body, wide = s ? s * pitch / 2 + .4 : 0; bx = [mid[0] - Math.max(w, t % 2 ? 0 : wide), mid[1] - Math.max(h, t % 2 ? wide : 0), mid[0] + Math.max(w, t % 2 ? 0 : wide), mid[1] + Math.max(h, t % 2 ? wide : 0)]; }
+        if (need.keep.some(k => hits(bx, k)) || (m.box && (bx[0] < -half[0] - 1.5 || bx[2] > half[0] + 1.5 || bx[1] < -half[1] - 1.5 || bx[3] > half[1] + 1.5))) continue;
+        if ((need.posts || []).some((q, i) => hits(bx, postBoxes[i]) || p.some(v => { const u = XY(v); return Math.hypot(u[0] - q[0], u[1] - q[1]) < q[2] + SOLDER.pad; }))) continue;
+        if ((m.near || []).every(([a, b, d]) => !need.at[b] || Math.hypot(...XY(pads[a]).map((v, i) => v - XY(need.at[b])[i])) <= d)) l.push({ c, r, t, s, pads, bx, holes: p.map(v => v[0] * 128 + v[1]) });
+      }
+    }
+    if (!l.length) throw Error('No place for ' + id);
+    return l;
+  };
   const ids = Object.keys(need.move), SPOT = Object.fromEntries(ids.map(id => [id, spotsOf(id)])), free = Object.keys(need.nets).filter(n => need.nets[n].pins?.length > 1);
-  const padsOf = s => Object.assign({}, need.at, ...ids.map(id => s.place[id].pads)), fits = s => ids.every((a, i) => ids.slice(i + 1).every(b => !hits(s.place[a].bx, s.place[b].bx)));
+  const padsOf = s => Object.assign({}, need.at, ...ids.map(id => s.place[id].pads));
+  const clash = (a, b, ia, ib) => {
+    if (a.holes.some(h => b.holes.includes(h))) return true;
+    if (need.over && need.over(ia, ib)) return false;
+    return hits(a.bx, b.bx, need.gap || 0);
+  };
+  const fitsOne = (s, id, spot) => ids.every(b => b == id || !clash(spot, s.place[b], id, b));
   const chain = (s, v, n) => [...s.order[v][n]].map(k => k == '*' ? s.pin[n] : k); // * stands for the pin of the board
   const wiresOf = (s, v) => Object.keys(s.order[v]).flatMap(n => { const l = chain(s, v, n); return l.slice(1).map((b, i) => ({ net: n, a: l[i], b })); });
-
+  const nearPairs = need.near || []; // [[padA, padB, maxMm]] between movable parts
 
   // A quick score with straight lines. It is only there to compare many layouts.
   function guess(s) {
     const at = padsOf(s), P = {}; for (const k in at) P[k] = XY(at[k]); let c = 0;
+    for (const [a, b, lim] of nearPairs) if (P[a] && P[b]) { const d = Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]); if (d > lim) c += (d - lim) * 18; }
     for (const v of kinds) { const W = wiresOf(s, v), used = new Set(W.flatMap(w => [w.a, w.b])), l = W.map(w => [P[w.a], P[w.b], w]); c += 120 * parted(W).length;
       for (const k of need.always || []) used.add(k);
       for (let i = 0; i < l.length; i++) { const [a, b, w] = l[i]; c += Math.hypot(a[0] - b[0], a[1] - b[1]) * .35; for (const k of used) if (k != w.a && k != w.b && segDist(P[k], a, b) < SOLDER.clear) c += 14; for (let j = i + 1; j < l.length; j++) if (segCross(a, b, l[j][0], l[j][1])) c += 45; } }
     return c / kinds.length;
   }
   const copy = s => ({ place: { ...s.place }, pin: { ...s.pin }, order: Object.fromEntries(kinds.map(v => [v, Object.fromEntries(Object.entries(s.order[v]).map(([n, l]) => [n, [...l]]))])) });
-  function search({ seed = 1, steps = 200000, hot = 60 } = {}) {
+  function initial(I) { // Largest bodies / fewest choices first, so tight boards still find a starting layout
+    const order = [...ids].sort((a, b) => SPOT[a].length - SPOT[b].length);
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const place = {}; let ok = true;
+      for (const id of order) {
+        const list = SPOT[id], start = I(list.length); let pick = null;
+        for (let k = 0; k < list.length; k++) { const cand = list[(start + k) % list.length]; if (Object.entries(place).every(([b, q]) => !clash(cand, q, id, b))) { pick = cand; break; } }
+        if (!pick) { ok = false; break; }
+        place[id] = pick;
+      }
+      if (ok) return place;
+    }
+    throw Error('Parts do not fit together on this board');
+  }
+  function search({ seed = 1, steps = 200000, hot = 60, ms = Infinity } = {}) {
     let q = seed * 7919 + 17; const R = () => (q = Math.imul(q ^ q >>> 15, 1 | q), q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q, ((q ^ q >>> 14) >>> 0) / 4294967296), I = n => Math.floor(R() * n), any = l => l[I(l.length)];
-    let s, tries = 0; do { if (++tries > 50000) throw Error('Parts do not fit together on this board'); s = { place: Object.fromEntries(ids.map(id => [id, any(SPOT[id])])), pin: {}, order: {} }; } while (!fits(s));
+    let s = { place: initial(I), pin: {}, order: {} };
     const taken = new Set(Object.values(need.nets).filter(n => n.pins?.length == 1).map(n => n.pins[0])); const give = l => { if (!l.length) return true; const n = l[0]; for (const p of need.nets[n].pins) if (!taken.has(p)) { taken.add(p); s.pin[n] = p; if (give(l.slice(1))) return true; taken.delete(p); } return false; }; if (!give([...free].sort((a, b) => need.nets[a].pins.length - need.nets[b].pins.length))) throw Error('Not enough pins');
     for (const n in need.nets) if (need.nets[n].pins?.length == 1) s.pin[n] = need.nets[n].pins[0];
     for (const v of kinds) s.order[v] = Object.fromEntries(Object.entries(need.nets).map(([n, o]) => [n, [...(o.pins ? ['*'] : []), ...o.pads]]));
     let g = guess(s), best = s, bg = g; const long = kinds.flatMap(v => Object.keys(s.order[v]).filter(n => s.order[v][n].length > 2).map(n => [v, n]));
-    for (let t = 0; t < steps; t++) { const T = hot * (.4 / hot) ** (t / steps), z = copy(s), m = R();
-      if (m < .3) { const id = any(ids), p = z.place[id]; if (R() < .3) z.place[id] = any(SPOT[id]); else { const l = SPOT[id].filter(o => Math.abs(o.c - p.c) + Math.abs(o.r - p.r) <= 2); z.place[id] = any(l); } if (!fits(z)) continue; }
-      else if (m < .4 && free.length) { const n = any(free), p = any(need.nets[n].pins), o = free.find(k => k != n && z.pin[k] == p); if (o) { if (!need.nets[o].pins.includes(z.pin[n])) continue; z.pin[o] = z.pin[n]; } z.pin[n] = p; }
-      else { const [v, n] = any(long), l = z.order[v][n]; if (R() < .5) { const i = I(l.length), [k] = l.splice(i, 1); l.splice(I(l.length + 1), 0, k); } else { let i = I(l.length), j = I(l.length); if (i > j) [i, j] = [j, i]; l.splice(i, j - i + 1, ...l.slice(i, j + 1).reverse()); } if (R() < .4) for (const u of kinds) if (u != v && z.order[u][n]?.length == l.length) z.order[u][n] = [...l]; }
-      const k = guess(z); if (k <= g || R() < Math.exp((g - k) / T)) { s = z; g = k; if (g < bg) { best = s; bg = g; } } }
+    const t0 = Date.now(); let late = 0;
+    for (let t = 0; t < steps && late < 1; t++) {
+      if (ms < Infinity && t % 128 == 127) late = (Date.now() - t0) / ms;
+      const T = hot * (.4 / hot) ** Math.max(t / steps, late), z = copy(s), m = R();
+      if (ids.length && (m < .3 || !free.length && !long.length)) {
+        const id = any(ids), p = z.place[id];
+        const cand = R() < .3 ? any(SPOT[id]) : any(SPOT[id].filter(o => Math.abs(o.c - p.c) + Math.abs(o.r - p.r) <= 2));
+        if (!cand || !fitsOne(z, id, cand)) continue;
+        z.place[id] = cand;
+      } else if (m < .4 && free.length) {
+        const n = any(free), p = any(need.nets[n].pins), o = free.find(k => k != n && z.pin[k] == p);
+        if (o) { if (!need.nets[o].pins.includes(z.pin[n])) continue; z.pin[o] = z.pin[n]; }
+        z.pin[n] = p;
+      } else if (long.length) {
+        const [v, n] = any(long), l = z.order[v][n];
+        if (R() < .5) { const i = I(l.length), [k] = l.splice(i, 1); l.splice(I(l.length + 1), 0, k); }
+        else { let i = I(l.length), j = I(l.length); if (i > j) [i, j] = [j, i]; l.splice(i, j - i + 1, ...l.slice(i, j + 1).reverse()); }
+        if (R() < .4) for (const u of kinds) if (u != v && z.order[u][n]?.length == l.length) z.order[u][n] = [...l];
+      } else continue;
+      const k = guess(z); if (k <= g || R() < Math.exp((g - k) / T)) { s = z; g = k; if (g < bg) { best = s; bg = g; } }
+    }
     return { s: best, guess: bg };
   }
 
@@ -76,7 +135,7 @@ export function solderer(need) {
   const route = (s, v, o) => router(s, v, o).all();
   function refine(s, v, { seed = 1, ms = 20000 } = {}) { // Starts from the quick result and keeps only what makes the real wires better
     let q = seed * 104729 + 5; const R = () => (q = Math.imul(q ^ q >>> 15, 1 | q), q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q, ((q ^ q >>> 14) >>> 0) / 4294967296), I = n => Math.floor(R() * n); s = copy(s); const G = router(s, v); let best = G.all(), cur = best; if (!best) return null; const long = Object.keys(s.order[v]).filter(n => s.order[v][n].length > 2), end = Date.now() + ms, t0 = Date.now(); let bestS = s, n = 0;
-    while (Date.now() < end) { n++; const z = copy(s), l = z.order[v][long[R() < .75 ? long.reduce((a, k, i) => s.order[v][k].length > s.order[v][long[a]].length ? i : a, 0) * (R() < .6) || I(long.length) : I(long.length)]]; if (R() < .5) { const [k] = l.splice(I(l.length), 1); l.splice(I(l.length + 1), 0, k); } else { let i = I(l.length), j = I(l.length); if (i > j) [i, j] = [j, i]; l.splice(i, j - i + 1, ...l.slice(i, j + 1).reverse()); }
+    while (long.length && Date.now() < end) { n++; const z = copy(s), l = z.order[v][long[R() < .75 ? long.reduce((a, k, i) => s.order[v][k].length > s.order[v][long[a]].length ? i : a, 0) * (R() < .6) || I(long.length) : I(long.length)]]; if (R() < .5) { const [k] = l.splice(I(l.length), 1); l.splice(I(l.length + 1), 0, k); } else { let i = I(l.length), j = I(l.length); if (i > j) [i, j] = [j, i]; l.splice(i, j - i + 1, ...l.slice(i, j + 1).reverse()); }
       const { r, undo } = G.swap(z), T = 18 * (1 - (Date.now() - t0) / ms) + .1; if (r && (r.J.score <= cur.J.score || R() < Math.exp((cur.J.score - r.J.score) / T))) { s = z; cur = r; if (r.J.score < best.J.score) { best = r; bestS = z; } } else undo(); }
     const F = router(bestS, v); F.exact(); const last = F.all(10); if (last && last.J.score < best.J.score) best = last; return { ...best, s: bestS, tries: n };
   }
@@ -86,7 +145,27 @@ export function solderer(need) {
     for (const front of [true, false]) { const z = copy(s), l = z.order[kinds[0]][net]; delete z.order[kinds[0]][without]; front ? l.unshift(pad) : l.push(pad); const G = router(z, kinds[0], { ways }), W = wiresOf(z, kinds[0]), i = W.findIndex(w => w.a == pad || w.b == pad); G.exact(); if (G.again([i]) < 0) continue; const o = G.result(); if (!best || o.J.score < best.J.score) best = o; }
     return best;
   }
-  return { search, route, refine, variant, judge, padsOf, wiresOf, guess, XY, SPOT };
+  // General variant: keep every wire from the base variant whose two ends still share the same net, and route only the new or changed connections
+  function routeVariant(s, wires, varNets) {
+    const ways = Object.fromEntries(wires.map(w => [[w.a, w.b].join(), w.path])), v0 = kinds[0], base = s.order[v0], order = {}, at = padsOf(s);
+    for (const [n, pads] of Object.entries(varNets)) {
+      if (pads.length < 2) continue;
+      const keep = (base[n] || []).filter(k => pads.includes(k)), extra = pads.filter(k => !keep.includes(k));
+      if (!extra.length) { order[n] = keep; continue; }
+      const list = [...keep];
+      for (const pad of extra) { // Attach each added pad to the nearest end so unchanged wires stay intact
+        if (!list.length) { list.push(pad); continue; }
+        const p = XY(at[pad]), d0 = Math.hypot(p[0] - XY(at[list[0]])[0], p[1] - XY(at[list[0]])[1]), d1 = Math.hypot(p[0] - XY(at[list.at(-1)])[0], p[1] - XY(at[list.at(-1)])[1]);
+        d0 < d1 ? list.unshift(pad) : list.push(pad);
+      }
+      order[n] = list;
+    }
+    const z = { ...copy(s), order: { [v0]: order } }, G = router(z, v0, { ways }), W = wiresOf(z, v0), fresh = W.map((w, i) => ways[[w.a, w.b].join()] || ways[[w.b, w.a].join()] ? -1 : i).filter(i => i >= 0);
+    G.exact();
+    if (!fresh.length) return G.result();
+    return G.again(fresh) < 0 ? G.all(8) : G.result();
+  }
+  return { search, route, refine, variant, routeVariant, judge, padsOf, wiresOf, guess, XY, SPOT };
 }
 
 // ---- From a plan to wires that a person can follow. A plan holds the places (at), the pins (pin) and the wires of each variant.
@@ -97,4 +176,164 @@ export function wireOrder(need, plan, v) {
   const out = []; for (const job of ['g', 's', 'p']) for (const [n, o] of Object.entries(need.nets)) { if (o.job != job) continue; let l = plan.wires[v].filter(w => w.net == n); if (!l.length) continue; const root = o.pins ? plan.pin[n] : o.pads[0], todo = [root];
     while (todo.length) { const a = todo.pop(), next = l.filter(w => w.a == a || w.b == a); l = l.filter(w => !next.includes(w)); for (const w of next) { const turn = w.a != a, b = turn ? w.a : w.b; out.push({ id: `${job}_${b}`, job, net: n, a, b, path: turn ? [...w.path].reverse() : w.path }); todo.push(b); } } }
   return out;
+}
+
+// ---- Plan a whole project on a board for solder, from its data alone
+function pinLines(legs) { // Split a socketed part's legs into straight consecutive rows of pins
+  const used = new Set(), out = [], by = (k, s) => {
+    const groups = {}; for (const l of legs) if (!used.has(l[0])) (groups[l[k]] ||= []).push(l);
+    for (const g of Object.values(groups)) {
+      g.sort((a, b) => a[s] - b[s]); let run = [g[0]];
+      const flush = () => { if (run.length > 1) { run.forEach(l => used.add(l[0])); out.push({ x: run[0][1], y: run[0][2], dt: k == 2 ? 0 : 1, len: run.length, names: run.map(l => l[0]) }); } };
+      for (let i = 1; i < g.length; i++) if (g[i][s] == g[i - 1][s] + 1) run.push(g[i]); else { flush(); run = [g[i]]; }
+      flush();
+    }
+  };
+  by(2, 1); by(1, 2); return out;
+}
+
+function bodyBoxOf(o, turn, span) { // Axis-aligned [x0, y0, x1, y1] in mm around the first leg
+  const f = o.f, [is, d] = o.p?.m3 || [];
+  if (f.body == 'rod' || Array.isArray(f.body)) {
+    const xs = [], ys = [];
+    for (const s of bodyOf(f, span)) {
+      if (s.w) { const [x, y] = QUARTER([s.x, s.y], turn), hw = (turn % 2 ? s.h : s.w) / 2, hh = (turn % 2 ? s.w : s.h) / 2; xs.push(x - hw, x + hw); ys.push(y - hh, y + hh); }
+      else { const a = QUARTER(s.a, turn), b = QUARTER(s.b, turn); xs.push(a[0] - s.r, a[0] + s.r, b[0] - s.r, b[0] + s.r); ys.push(a[1] - s.r, a[1] + s.r, b[1] - s.r, b[1] + s.r); }
+    }
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
+  if (is == 'data' && d.stand) {
+    const fp = footprint(d, d.stand.items);
+    if (fp) { const cs = [[fp[0], fp[2]], [fp[1], fp[2]], [fp[0], fp[3]], [fp[1], fp[3]]].map(q => QUARTER(q, turn)); return [Math.min(...cs.map(q => q[0])), Math.min(...cs.map(q => q[1])), Math.max(...cs.map(q => q[0])), Math.max(...cs.map(q => q[1]))]; }
+  }
+  if (is == 'ely' && f.legs?.length == 2) { const r = o.p.m3[1] / 2, [x, y] = QUARTER([f.legs[1][1] * PITCH / 2, 0], turn); return [x - r, y - r, x + r, y + r]; }
+  if (f.legs) { const l = legsAt(f, { x: 0, y: 0, turn, span }).map(([, x, y]) => [x * PITCH, y * PITCH]); return [Math.min(...l.map(q => q[0])) - 1.3, Math.min(...l.map(q => q[1])) - 1.3, Math.max(...l.map(q => q[0])) + 1.3, Math.max(...l.map(q => q[1])) + 1.3]; }
+  return [-4, -4, 4, 4];
+}
+
+function matchRows(data, cast) { // Pair every socket row with its pin line on a socketed part
+  const seats = Object.values(cast).filter(o => o.f.seat && o.f.legs), rows = Object.values(cast).filter(o => o.f.row);
+  const lines = Object.fromEntries(seats.map(s => [s.id, pinLines(s.f.legs)])), map = Object.fromEntries(seats.map(s => [s.id, []])), taken = new Set();
+  const ptsOf = id => (data.solder || []).find(s => s.on.includes(id))?.pts || [];
+  for (const r of rows) {
+    const pts = ptsOf(r.id), hinted = r.under || pts.map(k => k.split('.')[0]).find(id => lines[id]);
+    const pool = hinted ? [[hinted, lines[hinted]]] : Object.entries(lines);
+    let pick = null;
+    for (const [sid, ls] of pool) for (let i = 0; i < ls.length; i++) {
+      const key = `${sid}:${i}`, ln = ls[i];
+      if (taken.has(key) || ln.len != r.n) continue;
+      if (pts.length && pts.every(k => k.startsWith(sid + '.') && ln.names.includes(k.split('.')[1]))) { pick = [sid, i, ln]; break; }
+      pick ||= [sid, i, ln];
+    }
+    if (!pick) return { bad: `${r.id} has no matching row of ${r.n} pins on a socketed part. Name the part in under` };
+    taken.add(`${pick[0]}:${pick[1]}`); map[pick[0]].push({ rowId: r.id, dx: pick[2].x, dy: pick[2].y, dt: pick[2].dt });
+  }
+  for (const [sid, ls] of Object.entries(lines)) if (ls.some((_, i) => !taken.has(`${sid}:${i}`))) return { bad: `${sid} needs a row of sockets in with for each of its pin rows` };
+  return { map };
+}
+
+function orderVariantWires(wires, varNets, jobOf, brainId, wiring = {}) { // Ground, signal, power; each wire starts at an already-soldered pad
+  const out = [];
+  for (const job of ['g', 's', 'p']) for (const [n, pads] of Object.entries(varNets)) {
+    if (pads.length < 2 || jobOf(n) != job) continue;
+    let left = wires.filter(w => w.net == n); if (!left.length) continue;
+    const root = (brainId && pads.find(k => k.startsWith(brainId + '.'))) || pads.find(k => !wiring[k]) || pads[0], todo = [root];
+    while (todo.length) {
+      const a = todo.pop(), next = left.filter(w => w.a == a || w.b == a); left = left.filter(w => !next.includes(w));
+      for (const w of next) { const flip = w.a != a, b = flip ? w.a : w.b; out.push({ net: n, a, b, path: flip ? [...w.path].reverse() : w.path }); todo.push(b); }
+    }
+  }
+  return out;
+}
+
+function placeLegless(legless, place, board, XY, boxes) { // Place battery, tape or other legless parts in free board space
+  const half = board.size.map(v => v / 2), pBoxes = (board.posts || []).map(postBox), placed = {}, bat = legless.find(o => o.f.power);
+  const freeAt = (o, x, y, avoid) => {
+    const rel = bodyBoxOf(o, 0, 0), bx = [x + rel[0], y + rel[1], x + rel[2], y + rel[3]];
+    if (bx[0] < -half[0] - 1 || bx[2] > half[0] + 1 || bx[1] < -half[1] - 1 || bx[3] > half[1] + 1) return false;
+    return !pBoxes.some(p => hits(bx, p)) && !avoid.some(b => hits(bx, b, .4));
+  };
+  const findSpot = (o, near, avoid) => {
+    let best = null, bd = Infinity;
+    for (let x = Math.ceil(-half[0] + 4); x <= half[0] - 4; x += 2) for (let y = Math.ceil(-half[1] + 4); y <= half[1] - 4; y += 2) {
+      if (!freeAt(o, x, y, avoid)) continue;
+      const d = near ? Math.hypot(x - near[0], y - near[1]) : Math.hypot(x, y);
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+    return best;
+  };
+  if (bat) {
+    const sock = bat.plug && place[bat.plug], near = sock ? XY([sock.x, sock.y]) : null;
+    const lowBoxes = boxes.filter(b => b.z <= (bat.f.z || 0)).map(b => b.bx);
+    const pt = findSpot(bat, near, boxes.map(b => b.bx)) || findSpot(bat, near, lowBoxes) || [0, 0];
+    placed[bat.id] = { mm: pt };
+  }
+  for (const o of legless) if (o != bat) {
+    if (bat && (o.f.z || 0) <= (bat.f.z || 0)) { placed[o.id] = { mm: [...placed[bat.id].mm] }; continue; } // Tape or pad sitting under the battery
+    const pt = findSpot(o, null, boxes.map(b => b.bx)) || [0, 0];
+    placed[o.id] = { mm: pt };
+  }
+  return placed;
+}
+
+export function planSolder(data, { ms = 25000 } = {}) {
+  const board = padsOf(data.board).board, cast = Object.fromEntries(Object.entries(data.with).map(([id, o]) => [id, { legs: {}, ...o, id, p: P[o.part], f: padsOf(o.part) }]));
+  const rows = matchRows(data, cast); if (rows.bad) return rows;
+  const legged = Object.values(cast).filter(o => o.f.legs && !o.f.row), legless = Object.values(cast).filter(o => !o.f.legs && !o.f.row && !o.f.corner && !o.on);
+  const variants = data.variants || [{ id: 'all' }], v0 = variants[0], brain = legged.find(o => o.f.supply);
+  const jobOf = n => n == 'GND' || data.nets?.[n]?.job == 'ground' ? 'g' : data.nets?.[n]?.job == 'power' ? 'p' : 's';
+  const netsFor = v => {
+    const out = {};
+    for (const o of legged) for (const [l] of o.f.legs) { const k = `${o.id}.${l}`, n = v.legs && k in v.legs ? v.legs[k] : o.legs[l]; if (n) (out[n] ||= []).push(k); }
+    return out;
+  };
+  const v0Nets = netsFor(v0), always = legged.flatMap(o => o.f.legs.map(([l]) => `${o.id}.${l}`));
+  const together = [], near = [];
+  for (const o of legged) if (o.helps && cast[o.helps]?.f.legs) for (const [l] of o.f.legs) {
+    const net = v0.legs && `${o.id}.${l}` in v0.legs ? v0.legs[`${o.id}.${l}`] : o.legs[l];
+    const target = net && cast[o.helps].f.legs.map(([q]) => `${o.helps}.${q}`).find(k => (v0.legs && k in v0.legs ? v0.legs[k] : cast[o.helps].legs[k.split('.')[1]]) == net);
+    if (target) { together.push([`${o.id}.${l}`, target]); near.push([`${o.id}.${l}`, target, 12]); }
+  }
+  const move = Object.fromEntries(legged.map(o => [o.id, {
+    pads: Object.fromEntries(o.f.legs.map(([l, x, y]) => [`${o.id}.${l}`, [x, y]])),
+    turns: o.f.turns || (o.f.plain && o.f.legs.length == 2 ? [0, 1] : [0, 1, 2, 3]),
+    spans: o.f.legs.some(l => l[1] == 'n') ? (o.f.spans || (o.f.bends ? [4, 5] : [1, 2])) : [0],
+    box: (t, s) => bodyBoxOf(o, t, s), edge: o.edge,
+  }]));
+  const nets = Object.fromEntries(Object.entries(v0Nets).filter(([, l]) => l.length > 1).map(([n, pads]) => [n, { job: jobOf(n), pads }]));
+  const baseNeed = { ...board, keep: [], at: {}, always, move, nets, together, near, gap: .4, variants: { [v0.id]: {} } };
+  const over = (a, b) => { const za = cast[a].f.z || 0, zb = cast[b].f.z || 0; return (cast[a].f.seat && za >= 4 && zb == 0) || (cast[b].f.seat && zb >= 4 && za == 0); };
+  let S;
+  try { S = solderer(baseNeed); } catch (e) { return { bad: e.message }; }
+  const t0 = Date.now(); let best = null, lastErr = 'Parts do not fit together on this board';
+  for (let pass = 0; pass < 2 && !best; pass++) {
+    if (pass) { if (!legged.some(o => o.f.seat && (o.f.z || 0) >= 4)) break; S = solderer({ ...baseNeed, over }); }
+    for (let seed = 1; seed <= 3 && Date.now() - t0 < ms; seed++) {
+      const left = Math.max(800, ms - (Date.now() - t0));
+      let found; try { found = S.search({ seed, steps: Math.min(80000, 15000 + legged.length * 4000), ms: Math.min(4000, Math.floor(left / 4)) }); } catch (e) { lastErr = e.message; continue; }
+      const r = S.refine(found.s, v0.id, { seed, ms: Math.min(4000, Math.floor(left / 2)) });
+      if (!r || r.J.bad.length) { lastErr = r ? r.J.bad.map(b => b.filter(Boolean).join(': ')).slice(0, 4).join('. ') : 'Wires could not be routed around all points'; continue; }
+      const wires = { [v0.id]: orderVariantWires(r.wires, v0Nets, jobOf, brain?.id, data.wiring) };
+      let ok = true;
+      for (const v of variants.slice(1)) {
+        const vn = netsFor(v), vr = S.routeVariant(r.s, r.wires, vn);
+        if (!vr || vr.J.bad.length) { ok = false; lastErr = `Variant ${v.id} could not be routed`; break; }
+        wires[v.id] = orderVariantWires(vr.wires, vn, jobOf, brain?.id, { ...data.wiring, ...v.wiring });
+      }
+      if (!ok) continue;
+      const place = {}, boxes = [];
+      for (const o of legged) {
+        const p = r.s.place[o.id], hasN = o.f.legs.some(l => l[1] == 'n');
+        place[o.id] = { x: p.c, y: p.r, turn: p.t, ...(hasN && { span: p.s }) };
+        boxes.push({ id: o.id, z: o.f.z || 0, bx: p.bx });
+        for (const sr of rows.map[o.id] || []) { const [rx, ry] = QUARTER([sr.dx, sr.dy], p.t); place[sr.rowId] = { x: p.c + rx, y: p.r + ry, turn: (p.t + sr.dt) % 4 }; }
+      }
+      Object.assign(place, placeLegless(legless, place, board, S.XY, boxes));
+      const plan = { place, wires }, wrong = makeSolder(data, plan).wrong();
+      if (wrong.length) { lastErr = wrong.slice(0, 4).join('. '); continue; }
+      if (!best || r.J.score < best.score) best = { plan, score: r.J.score, crossings: r.J.crossings };
+      if (!r.J.crossings || seed >= 2) break;
+    }
+  }
+  return best ? { plan: best.plan } : { bad: lastErr };
 }

@@ -17,6 +17,7 @@ function kit(ask, id, names) { // The questions that a breadboard and a board fo
     test: (t, two, k = 'test') => { if (t !== undefined && ask(isO(t), `${k} must be a set of named fields`)) { ask.only(t, ['t', 'legs', 'b', 'res', 'ohms'], `${k}: `); ask(isT(t.t, 40) && isT(t.b) && (two ? Array.isArray(t.legs) && t.legs.length == 2 && t.legs.every(leg) : t.legs === undefined) && t.res, `${k} needs t, b, ${two ? 'two legs, ' : ''}and res`); ask.results(t.res, `${k}: `); } },
   };
 }
+const bodyOk = (ask, b, k = 'body') => ask(Array.isArray(b) && b.length && b.length <= 6 && b.every(o => isO(o) && ('w' in o ? isN(o.x, -80, 80) && isN(o.y, -60, 60) && isN(o.w, .5, 90) && isN(o.h, .5, 70) : Array.isArray(o.a) && Array.isArray(o.b) && [...o.a, ...o.b].length == 4 && [...o.a, ...o.b].every(v => isN(v, -80, 80)) && isN(o.r, .2, 30))), `${k} must be a list of { x, y, w, h } or { a: [x, y], b: [x, y], r } in millimeters from the first leg. One hole is 2.54 mm`);
 const legsOk = (ask, l, k, n) => { // n: a leg can stand at "n", a place that the layout chooses
   const names = Array.isArray(l) ? l.map(q => q?.[0]) : [];
   return ask(Array.isArray(l) && l.length && l.length <= 60 && l.every(q => Array.isArray(q) && q.length == 3 && LEG.test(q[0]) && (Number.isInteger(q[1]) || n && q[1] == 'n') && Number.isInteger(q[2]) && !(Math.abs(q[1]) >= 30) && Math.abs(q[2]) < 16) && new Set(names).size == names.length, `${k} must be a list of [name, x, y]. x (up to 29) and y (up to 15) are whole holes from the first leg, so a long row goes along x. A name has letters, numbers or _`)
@@ -47,7 +48,7 @@ export function wrongFit(id, own) {
   if (own.screen && !screen(ask, own.screen)) return ask.bad;
   if (plain) {
     if (!legsOk(ask, f.legs, 'legs')) return ask.bad;
-    ask(Array.isArray(f.body) && f.body.length && f.body.length <= 6 && f.body.every(b => isO(b) && ('w' in b ? isN(b.x, -80, 80) && isN(b.y, -60, 60) && isN(b.w, .5, 90) && isN(b.h, .5, 70) : Array.isArray(b.a) && Array.isArray(b.b) && [...b.a, ...b.b].length == 4 && [...b.a, ...b.b].every(v => isN(v, -80, 80)) && isN(b.r, .2, 30))), 'body must be a list of { x, y, w, h } or { a: [x, y], b: [x, y], r } in millimeters from the first leg. One hole is 2.54 mm');
+    bodyOk(ask, f.body);
     if (stands && (ask.bad.length || !mainBoard(ask, own.board, q, names, own))) return ask.bad;
     ask(!stands || seatsOf(f).some(s => s[1].size), 'legs: this board cannot stand in a breadboard, because no pin would keep a free hole for a wire. Its two rows of pins must be 3 to 10 holes apart, and its body must not cover the next hole');
     ask(f.legs.length < 3 || !f.row || f.put, 'a part with three or more plain legs needs put. Say which way around it goes, for example with {flat}');
@@ -113,13 +114,16 @@ function screen(ask, s) {
 }
 
 // ---- How it sits on a board that the person solders: the field solder
-const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'put', 'test', 'row', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'chargeMa', 'pin', 'seat', 'power', 'chargeMax', 'recharge', 'corner', 'top', 'plug'];
+const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'body', 'turns', 'spans', 'put', 'test', 'row', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'chargeMa', 'pin', 'seat', 'power', 'chargeMax', 'recharge', 'corner', 'top', 'plug'];
 function wrongPads(ask, id, own) {
   const s = own.solder; if (!ask(isO(s), 'solder must be a set of named fields')) return; ask.only(s, SOLDER, 'solder: ');
   const at = 'solder: ', b = s.board, names = Array.isArray(s.legs) ? s.legs.map(l => l?.[0]) : [], q = kit(ask, id, names);
   if (b !== undefined) { ask(isO(b) && Object.keys(b).every(k => ['cols', 'rows', 'size', 'most', 'posts'].includes(k)) && Number.isInteger(b.cols) && isN(b.cols, 2, 80) && Number.isInteger(b.rows) && isN(b.rows, 2, 80) && nums(b.size, 2, 5, 250) && isN(b.most, 1, 4) && isL(b.posts, 8, 0) && b.posts.every(p => nums(p, 3)), at + 'board needs cols and rows (its holes, 2.54 mm apart), size [width, depth] in mm, most (how many wires a point can have), and posts, the holes for screws: [x, y, free radius] in mm from its middle'); return; }
   ask(isT(s.me ?? own.me, 40) && (s.me ?? own.me).startsWith('the '), at + 'me must name it in a sentence, for example "the switch"');
   if (s.legs !== undefined && !legsOk(ask, s.legs, 'solder: legs', 1)) return;
+  if (s.body !== undefined) bodyOk(ask, s.body, at + 'body');
+  ask(s.turns === undefined || Array.isArray(s.turns) && s.turns.length && s.turns.every(t => [0, 1, 2, 3].includes(t)), at + 'turns must be a list of quarter turns from 0 to 3');
+  ask(s.spans === undefined || s.legs?.some(l => l[1] == 'n') && isL(s.spans, 6) && s.spans.every(v => Number.isInteger(v) && isN(v, 1, 10)), at + 'spans must be a list of 1 to 6 hole counts (1 to 10), only for a part with a bendable leg "n"');
   ask(s.row === undefined || !s.legs && Number.isInteger(s.row) && isN(s.row, 2, 80), at + 'row must be how many holes a new row of sockets has, and then it has no legs of its own');
   ask(s.tag === undefined || isT(s.tag, 20), at + 'tag must be its short name in the picture'); q.say(s.tags, at + 'tags'); q.say(s.say, at + 'say'); q.list(s.free, at + 'free');
   for (const k of ['plain', 'bends', 'seat', 'corner']) ask(one(s[k]), `${at}${k} must be true, or not there`); ask(!s.plain || names.length < 4, at + 'plain is only for a part with two or three legs'); ask(!s.legs || s.plain || s.seat || s.put || names.length > 3, at + 'put must say which leg goes into {at plus}, because its legs are not the same');

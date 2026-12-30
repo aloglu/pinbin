@@ -61,6 +61,11 @@ test('a part for a board that the person solders', () => {
   for (const k of ['max', 'ma', 'watt', 'cap']) assert.match(wrong(put(SOLDER, 'solder.ways', [{ from: '1', to: '3', [k]: 0 }])), new RegExp(`ways: ${k} must be`), k);
   assert.match(wrong(put(SOLDER, 'solder.ma', 0)), /with ma/);
   assert.equal(wrong({ solder: { me: 'the holder', row: 10 } }), ''); assert.match(wrong({ solder: { me: 'the thing', legs: LEGS.slice(0, 2).concat([['3', 2, 0]]) } }), /put must say which leg/); assert.equal(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1 } }), '');
+  assert.equal(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, body: [{ x: 2, y: 0, w: 6, h: 3 }], turns: [0, 1], spans: [1, 2] } }), '');
+  assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, body: [] } }), /solder: body must be/);
+  assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, turns: [4] } }), /solder: turns must be/);
+  assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 1, 0]], plain: 1, spans: [1, 2] } }), /solder: spans must be/);
+  assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, spans: [0] } }), /solder: spans must be/);
   assert.equal(wrong({ solder: { me: 'the battery', plug: { from: [[0, 1, 0], [2, 1, 0]], via: [[[5, 1, 5]], [[7, 1, 5]]] } } }, 'plug'), '');
   const POWER = { solder: { me: 'the battery', power: [3, 4.2] } }; each(POWER, 'thing', [true, [4.2, 3], [4.2, 4.2], [3], [.4, 4.2], [3, 30.1], 4.2].map(v => ['solder.power', v, /power must be the volts of the battery, \[empty, full\]/])); assert.equal(wrong(put(POWER, 'solder.power', [.5, 30])), '');
   const PERF = { solder: { board: { cols: 20, rows: 14, size: [60, 40], most: 3, posts: [[27, 17, 3]] } } }; each(PERF, 'thing', [['solder.board', {}, /board needs cols and rows/], ['solder.board.cols', 1, /board needs/], ['solder.board.most', 5, /board needs/], ['solder.board.posts', [[1, 2]], /board needs/], ['solder.board.pitch', 1, /board needs/]]);

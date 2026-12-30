@@ -86,12 +86,12 @@ export function takeFits() {
   for (const { id, fit } of Object.values(P)) {
     if (fit) { const f = fitOf(fit, id); if (f.legs || f.mark) FIT[id] = f; }
     if (hasBands(fit?.ohm)) P[id].m3 ||= ['res', bandsFor(fit.ohm, 5)];
-    if (fit?.solder) { const { board, pin, supply, ...o } = fit.solder; PADS[id] = { me: fit.me, ...o, ...supply && { supply: supplyOf(id, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pin && { pin: { ...pin, src: rowsOf(id, pin.src) } }, src: rowsOf(id, o.src), like: rowsOf(id, o.like) }; }
+    if (fit?.solder) { const { board, pin, supply, ...o } = fit.solder, body = o.body ?? (Array.isArray(fit.body) && !fit.board && !fit.screen && !fit.beside ? fit.body : undefined); PADS[id] = { me: fit.me, ...o, ...body && { body }, ...supply && { supply: supplyOf(id, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pin && { pin: { ...pin, src: rowsOf(id, pin.src) } }, src: rowsOf(id, o.src), like: rowsOf(id, o.like) }; }
     else { const ohm = hasBands(fit?.ohm) ? fit.ohm : P[id].m3?.[0] == 'res' ? bandOhm(P[id].m3[1]) : 0; if (ohm) PADS[id] = { ...RESISTOR, ways: [{ from: '1', to: '2', ohm, watt: fit?.watt }] }; }
   }
 }
 const supplyOf = (id, s) => Object.fromEntries(Array.isArray(s) ? s.map(n => [n, {}]) : Object.entries(s).map(([n, v]) => [n, { ...v, src: rowsOf(id, v.src) }])); // An older record has only a list of names. Then a check says that the numbers are missing
-const RESISTOR = { me: 'the resistor', tag: 'Resistor', plain: 1, bends: 1, legs: [['1', 0, 0], ['2', 'n', 0]] };
+const RESISTOR = { me: 'the resistor', tag: 'Resistor', plain: 1, bends: 1, legs: [['1', 0, 0], ['2', 'n', 0]], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5] };
 // ---- Which ready-made model a part has, if its legs are where this model has them. Otherwise the picture would lie
 export const inLed = o => o.p.m3?.[0] == 'led' && o.f.legs.length == 2 && o.f.legs[0][1] == 0 && o.f.legs[1][1] == 1 && o.f.legs[0][2] == o.f.legs[1][2];
 // A part in the TO-92 shape, as it stands in a breadboard: three legs next to each other, and a flat side with letters. A record gives the legs and says where the flat side looks.

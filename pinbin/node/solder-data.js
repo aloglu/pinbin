@@ -4,7 +4,7 @@ import { padsOf } from '../static/js/engine/solder-fit.js';
 import { SRC } from '../static/js/engine/sources.js';
 import { KEY, NET, asker, isL, isN, isO, isT } from './asker.js';
 
-const THING = ['part', 'name', 'me', 'for', 'by', 'helps', 'tag', 'n', 'test', 'plug', 'on', 'legs'], POWER = /^\d+V\d*$/; // 5V and 3V3
+const THING = ['part', 'name', 'me', 'for', 'by', 'helps', 'tag', 'n', 'test', 'plug', 'on', 'under', 'edge', 'legs'], POWER = /^\d+V\d*$/; // 5V and 3V3
 export function wrongSolder(d) {
   const ask = asker(d.name || d.id), t = d.with, texts = (o, l, at) => { for (const [k, n] of l) ask(o[k] === undefined || isT(o[k], n), `${at}${k} must be text with at most ${n} characters`); };
   ask(d.code === undefined || isT(d.code, 40000), 'code must be text');
@@ -18,6 +18,8 @@ export function wrongSolder(d) {
     if (!ask(f && !f.board, `${at}Pinbin does not know how ${o.part} sits on a board for solder`)) continue;
     texts(o, [['name', 30], ['me', 40], ['for', 60], ['by', 80], ['tag', 20], ['test', 330]], at);
     for (const k of ['helps', 'plug', 'on']) ask(o[k] === undefined || t[o[k]] && o[k] != id, `${at}${k} must name another thing`);
+    ask(o.under === undefined || f.row && t[o.under] && padsOf(t[o.under].part)?.seat, at + 'under is only for a row of sockets, and must name a part that sits in sockets');
+    ask(o.edge === undefined || f.legs && ['left', 'right', 'top', 'bottom'].includes(o.edge), at + 'edge must be left, right, top or bottom');
     ask(f.row ? Number.isInteger(o.n) && isN(o.n, 2, f.row) : o.n === undefined || !f.legs && Number.isInteger(o.n) && isN(o.n, 1, 20), at + (f.row ? `n must say how many holes the row has, from 2 to ${f.row}` : 'n is only for a thing without legs, from 1 to 20'));
     if (!f.legs) { ask(o.legs === undefined, at + 'it has no legs that you can connect'); continue; }
     const names = f.legs.map(l => l[0]);
