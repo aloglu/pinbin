@@ -47,7 +47,7 @@ export function makeSolder(data, plan) {
   for (const p of [...boardParts, data.wire]) if (p && !P[p]) throw Error('No record of ' + p);
   const cast = solderCast(data), all = Object.values(cast);
   const boardList = multi
-    ? Object.entries(data.boards).map(([id, b]) => ({ id, part: b.part, name: b.name, spec: padsOf(b.part).board, at: plan.boards?.[id]?.at || [0, 0] }))
+    ? Object.entries(data.boards).map(([id, b]) => ({ id, part: b.part, name: b.name, spec: padsOf(b.part).board, at: plan.boards?.[id]?.at || [0, 0] })).sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
     : [{ id: data.board, part: data.board, name: P[data.board].name.split(',')[0], spec: padsOf(data.board).board, at: [0, 0] }];
   const boardMap = Object.fromEntries(boardList.map(b => [b.id, b]));
   const XYOf = Object.fromEntries(boardList.map(b => [b.id, solderCheck(b.spec).XY]));

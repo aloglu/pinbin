@@ -367,7 +367,9 @@ export function planSolder(data, { ms = 25000 } = {}) {
     const plan = { place: { ...r.place, ...placeBeside(beside, board) }, wires: r.wires }, wrong = makeSolder(data, plan).wrong();
     return wrong.length ? { bad: wrong.slice(0, 4).join('. ') } : { plan };
   }
-  const bEntries = Object.entries(data.boards), gap = 16, place = {}, wires = Object.fromEntries(variants.map(v => [v.id, []])), boardsAt = {};
+  const firstBoard = bid => { const i = (data.solder || []).findIndex(s => s.on.some(id => cast[id]?.board == bid)); return i < 0 ? 99 : i; };
+  const bEntries = Object.entries(data.boards).sort(([a], [b]) => firstBoard(a) - firstBoard(b));
+  const gap = 16, place = {}, wires = Object.fromEntries(variants.map(v => [v.id, []])), boardsAt = {};
   const bSpecs = bEntries.map(([bid, b]) => [bid, b, padsOf(b.part).board]);
   const totalW = bSpecs.reduce((s, [, , b]) => s + b.size[0], 0) + gap * (bSpecs.length - 1), maxH = Math.max(...bSpecs.map(([, , b]) => b.size[1]));
   let bx = -totalW / 2;
