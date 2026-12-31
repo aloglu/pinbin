@@ -57,6 +57,10 @@ export function feasibility(goal, ids, method) {
   if (needed.size && method == 'breadboard' && !parts.some(o => o.f.mark == 'U')) gaps.push('Choose a main board for the breadboard.');
   if (needed.size && method != 'solder' && !selected.some(id => bread.includes(id))) questions.push('Choose a breadboard and check its size.');
   if (needed.size && method != 'breadboard' && !selected.some(id => perf.includes(id))) questions.push('Choose a base for solder and check its size.');
+  if (method == 'solder' && selected.some(id => FIT[id] && !PADS[id]) &&
+      !selected.some(id => PADS[id]?.legs || PADS[id]?.row)) {
+    gaps.push('All selected parts sit beside the board. Choose a part to solder on it, such as a row of contacts, or use a breadboard.');
+  }
   const main = ids.length ? selected.find(id => FIT[id]?.mark == 'U' || PADS[id]?.supply) : undefined;
   const volts = FIT[main]?.volts ?? PADS[main]?.pin?.volts;
   for (const id of selected) {

@@ -18,6 +18,12 @@ const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GRAY], low0 = t 
 export function castOf(data) {
   const l = Object.entries(data.with).map(([id, o]) => ({ stage: 0, ...o, id, f: FIT[o.part] || {} })), same = o => l.filter(q => q.part == o.part), no = o => same(o).length > 1 ? ' ' + (same(o).indexOf(o) + 1) : '';
   for (const o of l) { const p = P[o.part]; if (!p) throw Error('No record of ' + o.part); if (!o.f.legs) throw Error(`The record of ${o.part} does not say where its legs are`); o.p = p; o.job ||= (o.f.job || p.name) + no(o); o.name ||= p.name.split(',')[0] + no(o); if (!o.me) { const m = o.f.me || 'the ' + low0(p.name.split(',')[0]); o.me = no(o) ? m.replace(/^the /, '') + no(o) : m; } }
+  // Different records can share a short name. A duplicate placement
+  // title cannot have a saved mark because the planner refuses it.
+  for (const o of l) if (!data.with[o.id].name && isRes(o) && l.some(q => q != o && slug(q.name) == slug(o.name))) {
+    const name = o.name;
+    for (const q of l) if (isRes(q) && !data.with[q.id].name && slug(q.name) == slug(name)) q.name = cap0(q.me.replace(/^the /, ''));
+  }
   for (const o of l) if (!data.with[o.id].me && l.some(q => q.me == o.me && q.part != o.part)) o.mine = `the ${/^[A-Z][a-z]/.test(o.name) ? low0(o.name) : o.name}`; // Two parts of one kind, such as a red and a green LED: the name says which one
   const base = o => o.f.job || o.p.name; for (const o of l) if (data.with[o.id].name && !data.with[o.id].job && !isRes(o) && l.some(q => q.part != o.part && base(q) == base(o))) o.job = o.name; // Then the names of the wires use the name too. The number of a job counts only the same parts
   for (const o of l) if (o.mine && l.every(q => q == o || (q.mine || q.me) != o.mine)) o.me = o.mine;

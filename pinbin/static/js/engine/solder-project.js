@@ -229,12 +229,12 @@ export function makeSolder(data, plan) {
   }
   const named = o => endNames.get(o) || o.me;
   function legSay(k, bk, original = false) {
-    const [o, n] = split(k), who = original ? o.me : named(o);
-    if (o.off) return `${o.f.say?.[n] || n} of ${who}`;
+    const [o, n] = split(k), who = original ? o.me : named(o), say = o.f.say?.[n] || (!original && FIT[o.part]?.say?.[n]);
+    if (o.off) return `${say || n} of ${who}`;
     if (o.f.row) return `${o.f.say?.[n] || (o.contact == 'socket' ? `hole ${n}` : `pin ${n}`)} of ${who}`;
     const l = lineOf(o);
     if (l.length > 2 && (original || !endNames.has(o))) { const i = bk ? l.length - 1 - l.indexOf(k) : l.indexOf(k), j = Math.min(i, l.length - 1 - i), side = i == j ? 'left' : 'right'; return j ? `the ${ord(j)} resistor leg from the ${side}` : `the resistor leg at the ${side} end`; }
-    return o.f.plain ? `the ${placeSay(o, k, bk)} leg of ${who}${about(o, bk)}` : `${o.f.say?.[n] || n} of ${who}`;
+    return o.f.plain ? `the ${placeSay(o, k, bk)} leg of ${who}${about(o, bk)}` : `${say || n} of ${who}`;
   }
   // Finding a hole without letters: from a known hole, a person counts to this one. have: the parts that are on this board already.
   function from(k, bk, have, bid = !Array.isArray(k) ? split(k)[0].boardId : boardList[0].id) {

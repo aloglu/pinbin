@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from pinbin.server import create_app
+from tests.sample import DATA, MORE, METER
 from tests.python.test_agent import change, good, now, use, ready, web
 
 
@@ -16,10 +17,12 @@ def bench(tmp_path, monkeypatch):
     with TestClient(create_app(tmp_path, "", "")) as c:
         parts = json.loads(subprocess.check_output(["node", "--input-type=module", "-e",
             "import {parts} from './tests/js/more-boards.mjs'; console.log(JSON.stringify(parts))"]))
-        chosen = {p["id"]: p for p in parts if p["id"] in ("slim", "push", "lamp", "r300", "bread", "usbm", "mm", "mf", "link")}
+        chosen = {p["id"]: p for p in parts if p["id"] in ("slim", "push", "lamp", "r300", "bread", "usbm", "mm", "mf", "link", "r1000", "r1800", "far")}
         for k in ("push", "lamp"):
             f = chosen[k]["fit"]
             f["solder"] = {"legs": f["legs"], "put": "The long leg goes into {at plus}. The short leg goes into {at minus}." if k == "lamp" else "Put one leg into {at x} and the other into {at y}."}
+        chosen["second"] = {**chosen["lamp"], "name": "Second lamp"}
+        chosen["ff"] = {"name": "Two sockets", "type": "Wires and sockets"}
         chosen["plate"] = {"name": "Test base", "type": "Boards to build on", "fit": {"solder": {"board": {
             "cols": 12, "rows": 9, "size": [36, 28], "most": 3, "posts": []}}}}
         chosen["wire"] = {"name": "Test wire", "type": "Wires and sockets", "fit": {"amps": 1}}
@@ -61,6 +64,8 @@ def test_call_light(bench, method):
     ids = ["slim", "lamp", "r300", "push"] + (["plate", "wire", "row"] if solder else ["bread"])
     result = good(c, "feasibility", goal=goal, ids=ids, method=method)
     assert "No known shortage" in result and "usbm" in result
+    if solder:
+        assert "All selected parts sit beside" in good(c, "feasibility", goal=goal, ids=["plate", "slim", "wire"], method=method)
     for old, new, error in [("INPUT_PULLUP", "OUTPUT", "touch minus"), ("INPUT_PULLUP", "INPUT", "nothing to rest"),
                             ("void loop() {", "void loop() { int n = ;", "syntax")]:
         bad_project = copy.deepcopy(project)
@@ -110,21 +115,20 @@ def test_before_design(web):
     before = web.get("/api/workshop").json()
     for goal in (" ", "x" * 501):
         message, bad = use(web, "feasibility", goal=goal)
-        assert bad and "Give a goal in 1 to 500 characters." in message
+        assert bad and message == "Give a goal in 1 to 500 characters."
     inventory = good(web, "feasibility", goal="x" * 500)
     assert "Goal: " + "x" * 500 in inventory and "Inventory only" in inventory
     assert "Breadboard, USB" in inventory and "Solder, permanent" in inventory
     chosen = good(web, "feasibility", goal="Count lamps", ids=["ledy"], method="solder")
     assert "Solder, permanent" in chosen and "Breadboard, USB" not in chosen
-    assert "no solder fit" not in good(web, "feasibility", goal="Choose parts", ids=["bread"])
+    assert "No known shortage" in good(web, "feasibility", goal="Choose parts", ids=["bread"])
     text = good(web, "feasibility", goal="Use two sensors", ids=["sensor-a", "sensor-a", "charger", "ledy", "absent"])
     for phrase in ("short by 2", "ordered 1", "needs a count", "charger has no circuit data", "absent has no record", "details to verify"):
         assert phrase in text, text
     assert web.get("/api/workshop").json() == before
 
-@pytest.mark.parametrize("method", ["breadboard", "solder"])
-def test_read_a_sensor(bench, method):
-    """A 2 mA sensor needs 3 to 3.6 V. The analog signal goes into a measuring pin."""
+@pytest.fixture
+def lab(bench):
     c = bench
     slim, warm = json.loads(subprocess.check_output(["node", "--input-type=module", "-e",
         "import {parts} from './tests/js/more-boards.mjs'; console.log(JSON.stringify(['slim','warm'].map(k=>parts.find(p=>p.id==k).fit)))"]))
@@ -141,6 +145,13 @@ def test_read_a_sensor(bench, method):
                     {"do": "add", "id": part, "more": 1}]
     text, bad = change(c, *actions)
     assert not bad, text
+    return c
+
+
+@pytest.mark.parametrize("method", ["breadboard", "solder"])
+def test_read_a_sensor(lab, method):
+    """A 2 mA sensor needs 3 to 3.6 V. The analog signal goes into a measuring pin."""
+    c = lab
     solder = method == "solder"
     goal = "Show the heat sensor reading on my computer."
     result = good(c, "feasibility", goal=goal, ids=["probe", "dual"] + (["base", "wire"] if solder else ["bread"]), method=method)
@@ -180,3 +191,154 @@ def test_read_a_sensor(bench, method):
         assert {"HEAT", "GND", "3V3"} <= {w["net"] for w in plan["wires"]}
     steps = report.split("## Steps:")[-1]
     assert steps.index("Ground wires") < steps.index("Signal wires") < steps.index("Power wires") < steps.index("Plug in") < steps.index("Read the number")
+
+
+def finish(c, data):
+    action = {"do": "create", "kind": "project", "id": "trial", "data": data}
+    text, bad = change(c, action, draft=True)
+    assert not bad, text
+    draft, = c.get("/api/workshop").json()["draft"]
+    text, bad = change(c, {"do": "keep", "id": draft["id"], "rev": draft["rev"]})
+    assert not bad, text
+    report = good(c, "read", ids=["trial"]).replace("\u00a0", " ")
+    assert "Stop." not in report.split("## Checks")[-1].split("## Parts")[0]
+    return now(c, "project", "trial")["plan"], report, report.split("## Steps:")[-1]
+
+
+@pytest.mark.parametrize("method", ["breadboard", "solder"])
+@pytest.mark.parametrize("request_id", ["pair", "lights", "distance"])
+def test_complete_request(lab, method, request_id):
+    c, solder = lab, method == "solder"
+    pins = {"GND2": "GND"}
+    if request_id == "pair":
+        goal = "Read two devices on the same pair of wires."
+        for key in ("left", "right"):
+            fit = {"me": "the reader", "job": "Reader", "volts": [3, 3.6], "io": 3.6, "both": ["SDA", "SCL"],
+                   "legs": [[n, i, 0] for i, n in enumerate(["VCC", "SCL", "SDA", "GND"])],
+                   "body": [{"x": 3.81, "y": 3, "w": 11, "h": 10}], "ways": [{"from": "VCC", "to": "GND", "ma": 2, "one": 1}]}
+            fit["solder"] = {"legs": fit["legs"], "gets": [["VCC", 3, 3.6]], "ma": 2}
+            text, bad = change(c, {"do": "create", "kind": "part", "id": key, "data": {"type": "Sensors", "name": key.title() + " reader", "fit": fit}},
+                               {"do": "add", "id": key, "more": 1})
+            assert not bad, text
+        parts = {k: {"part": k, "legs": {"VCC": "3V3", "GND": "GND", "SCL": "SCL", "SDA": "SDA"}} for k in ("left", "right")}
+        pins.update({"3V3": "3V3", "D20": "SDA", "D21": "SCL"})
+        code = """#include <Wire.h>
+void setup() { Wire.begin(); Serial.begin(9600); }
+void loop() {
+  for (int address = 40; address <= 41; address++) {
+    Wire.requestFrom(address, 1);
+    if (Wire.available()) Serial.println(Wire.read());
+  }
+  delay(500);
+}"""
+    elif request_id == "lights":
+        goal = "Flash two different lamps in turn."
+        parts = {}
+        for i, (lamp, label) in enumerate([("lamp", "Upper"), ("second", "Lower")], 1):
+            name = label.upper()
+            parts[lamp] = {"part": lamp, "name": label + " lamp", "legs": {"plus": label, "minus": "GND"}}
+            parts["r" + str(i)] = {"part": "r300", "name": label + " resistor", "legs": {"1": name, "2": label}}
+            pins["D" + str(i)] = name
+        code = """const byte UPPER = 1;
+const byte LOWER = 2;
+void setup() { pinMode(UPPER, OUTPUT); pinMode(LOWER, OUTPUT); }
+void loop() {
+  digitalWrite(UPPER, HIGH); digitalWrite(LOWER, LOW); delay(500);
+  digitalWrite(UPPER, LOW); digitalWrite(LOWER, HIGH); delay(500);
+}"""
+    else:
+        goal = "Show the time for a pulse to come back."
+        # The invented sensor accepts a 2 V trigger. At 5 V the two resistors
+        # put 5 * 1800 / 2800 = 3.21 V on the input. Its limit is 3.6 V.
+        parts = {"probe": {"part": "far", "legs": {"VCC": "5V", "GND": "GND", "Trig": "TRIG", "Echo": "high"}},
+                 "top": {"part": "r1000", "legs": {"1": "high", "2": "ECHO"}},
+                 "low": {"part": "r1800", "legs": {"1": "ECHO", "2": "GND"}}}
+        pins.update({"5V": "5V", "D1": "TRIG", "D2": "ECHO"})
+        if solder:
+            parts["probe"]["beside"] = True
+        code = """const byte TRIG = 1;
+const byte ECHO = 2;
+void setup() { Serial.begin(9600); pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT); }
+void loop() {
+  digitalWrite(TRIG, HIGH); delayMicroseconds(10); digitalWrite(TRIG, LOW);
+  Serial.println(pulseIn(ECHO, HIGH)); delay(500);
+}"""
+    assert "Inventory only" in good(c, "feasibility", goal=goal)
+    ids = ["dual", *(o["part"] for o in parts.values())] + (["base", "wire"] if solder else ["bread"])
+    result = good(c, "feasibility", goal=goal, ids=ids, method=method)
+    assert "No known shortage" in result, result
+    data = {"name": "Bench test", "goal": goal, "with": parts, "board": "dual", "code": code,
+            "stages": [{"name": "Try", "try": [{"t": "Test the result", "b": goal,
+                "res": [["Works", "ok", "It works."], ["Wrong result or nothing", "stop", "Unplug USB. Check the connections."]]}]}]}
+    if solder:
+        parts["main"] = {"part": "dual", "legs": pins}
+        data.update(board="base", wire="wire", solder=[{"on": [k]} for k, o in parts.items() if not o.get("beside")],
+                    nets={n: {"job": "power"} for n in ("3V3", "5V") if n in pins})
+        data["stages"][0]["try"].insert(0, {"t": "Plug in USB", "b": "Connect USB. Send the program.", "copy": True})
+    if request_id == "distance":
+        wrong = copy.deepcopy(data)
+        for key in ("top", "low"):
+            del wrong["with"][key]
+        wrong["with"]["probe"]["legs"]["Echo"] = "ECHO"
+        if solder:
+            wrong["solder"] = [{"on": ["main"]}]
+        text, bad = change(c, {"do": "create", "kind": "project", "id": "trial", "data": wrong}, draft=True)
+        assert bad and "Stop." in text and "5 V" in text and "3.6 V" in text, text
+        assert not c.get("/api/workshop").json()["draft"]
+    plan, report, steps = finish(c, data)
+    assert "Check the program" in report
+    assert steps.index("Ground wires") < steps.index("Signal wires") < steps.index("Check before") < steps.index("Plug in") < steps.index("Test the result")
+    if solder:
+        wires = plan["wires"]["all"] + plan.get("cables", {}).get("all", [])
+        for net in {n for part in parts.values() for n in part["legs"].values()}:
+            expected = {k + "." + leg for k, part in parts.items() for leg, n in part["legs"].items() if n == net}
+            assert {w[end] for w in wires if w["net"] == net for end in ("a", "b")} == expected
+    else:
+        assert set(pins.values()) <= {w["net"] for w in plan["wires"]}
+        if request_id == "pair":
+            assert plan["pin"]["SDA"] == "U.D20" and plan["pin"]["SCL"] == "U.D21"
+        else:
+            a, b = ("UPPER", "LOWER") if request_id == "lights" else ("TRIG", "ECHO")
+            assert plan["pin"][a] != plan["pin"][b]
+    if request_id == "lights":
+        assert "Upper lamp" in steps and "Lower lamp" in steps and "300 Ω" in steps
+        assert steps.count("orange, black, black, black, brown") == 2
+        if solder:
+            assert "short leg of Upper lamp" in steps and "short leg of Lower lamp" in steps
+            assert "leg of the lamp" not in steps and "leg of the resistor" not in steps
+            assert "The resistor limits" in steps
+    if request_id == "distance":
+        assert "1 kΩ" in steps and "1.8 kΩ" in steps and "5 V pin can give" in report
+        if solder:
+            assert "D1 of the slim board. Connect the other end to Trig of the distance sensor" in steps
+            assert "D1 of the slim board (D1" not in steps
+
+
+def test_switched_battery(bench):
+    """The board input must be downstream of the switch in both variants."""
+    c = bench
+    data = copy.deepcopy(METER[1])
+    del data["plan"]
+    del data["trial"]
+    ids = [data["board"], data["wire"], *(o["part"] for o in data["with"].values())]
+    labels = {key: (name, kind) for key, _, kind, name in MORE}
+    labels.update({"sensor-a": ("Air sensor", "Sensors"), "c104": ("Flat capacitor", "Small parts")})
+    actions = []
+    for key in sorted(set(ids)):
+        name, kind = labels[key]
+        facts = {k: v for k, v in DATA.get(key, {}).items() if k in ("fit", "src")}
+        actions += [{"do": "create", "kind": "part", "id": key, "data": {**facts, "name": name, "type": kind}},
+                    {"do": "add", "id": key, "more": 10}]
+    text, bad = change(c, *actions)
+    assert not bad, text
+    goal = "Run the meter on a battery with an off switch."
+    assert "Inventory only" in good(c, "feasibility", goal=goal)
+    assert "No known shortage" in good(c, "feasibility", goal=goal, ids=ids, method="solder")
+    plan, report, steps = finish(c, data)
+    assert len(plan["wires"]) == 2
+    for wires in plan["wires"].values():
+        for net, ends in {"BATP": {"switch.2", "batsock.plus"}, "ON": {"switch.3", "mainsock.plus", "r1.1"},
+                          "BATN": {"batsock.minus", "mainsock.minus"}}.items():
+            assert {w[k] for w in wires if w["net"] == net for k in ("a", "b")} == ends
+    assert steps.index("Keep the battery") < steps.index("Ground wires") < steps.index("Power wires") < steps.index("Check before")
+    assert steps.index("Check before") < steps.index("Unplug USB, then the screen") < steps.index("Check the battery plug") < steps.index("Battery in")
