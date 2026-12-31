@@ -139,7 +139,8 @@ export const boards = size => async t => {
     await p.evaluate(`const S = flatSteps(planNow()); pick('step', S.findIndex(s => s.board == 'all' && s.wire)); return 1`);
     await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'all'`);
     assert.equal(await p.evaluate(`return !!document.querySelector('#flat [data-i=front]') && !!document.querySelector('#flat [data-i=back]')`), true);
-    // Program tab is shown and audit passes cleanly in flat and 3D
+    // Closing the step shows the tabs (including Program), and audit passes cleanly in flat and 3D
+    await p.evaluate(`ST.sel = null; paint(); return 1`);
     assert.ok((await p.all('#rows [data-tab]')).includes('Program'));
     assert.deepEqual((await auditPage(p)).map(f => `${f.check}, ${f.where}, ${f.detail}`), []);
     await p.evaluate(`setMode('3d'); return 1`); await p.is('is3() && M3.cur?.ready');
