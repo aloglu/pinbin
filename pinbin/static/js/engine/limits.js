@@ -76,6 +76,7 @@ export const applies = (when, parts, code) => when != 'switch' || /\bINPUT_PULLD
 
 export function projectWarnings(parts, code, board) {
   const rows = parts.filter(o => o.f.conflict).map(o => ['stop', 'Check the record of ' + o.me, o.f.conflict, [o.id]]);
+  for (const o of parts) if (o.f.limitCheck) rows.push(['check', 'Check the limits of ' + o.me, o.f.limitCheck, [o.id]]);
   if (code) rows.push(['check', 'Check the program', 'Pinbin did not compile the program. Ask your agent to check this copy for your board and its libraries before you build.', [board]]);
   return rows;
 }

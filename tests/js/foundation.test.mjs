@@ -39,24 +39,40 @@ test('two drawings must agree after inheritance, including limits and positions'
   assert.equal(PADS.warm.io, 3.6);
   assert.deepEqual(PADS.warm.ways, sensor.ways);
   for (const [change, reason] of [
-    [{ ma: 4 }, /current/], [{ gets: [['VCC', 2, 3.6]] }, /volts at VCC/], [{ gets: [['OUT', 3, 3.6]] }, /power leg/],
+    [{ gets: [['VCC', 2, 3.6]] }, /volts at VCC/], [{ gets: [['OUT', 3, 3.6]] }, /power leg/],
     [{ legs: [['VCC', 0, 0], ['GND', 1, 0], ['OUT', 2, 0]] }, /place of OUT/],
     [{ legs: [['VCC', 0, 0], ['Q', 1, 0], ['GND', 2, 0]] }, /leg names/],
-    [{ ways: [{ ...sensor.ways[0], ma: 6 }] }, /ways/],
+    [{ ways: [{ ...sensor.ways[0], from: 'OUT' }] }, /ways/],
   ]) assert.match(wrong('warm', sensor, change), reason);
   assert.match(wrong('slim', board, { gndPins: ['GND'] }), /ground pins/);
   assert.match(wrong('slim', board, { gndPins: ['GND', '5V'] }), /gndPins/);
-  for (const [k, v] of Object.entries({ ma: 23, all: 201, volts: 3.4, most: 4, num: { D1: 5 }, measure: ['A0'] }))
+  for (const [k, v] of Object.entries({ volts: 3.4, num: { D1: 5 }, measure: ['A0'] }))
     assert.match(wrong('slim', board, { pin: { ...board.solder.pin, [k]: v } }), /disagree/, k);
   assert.match(wrong('slim', board, { supply: { '5V': { volts: 5 } } }), /power pins/);
-  assert.match(wrong('slim', board, { supply: { ...board.solder.supply, '3V3': { volts: 3.3, spare: 90 } } }), /current/);
-  assert.match(wrongFit('copy', { like: 'warm', ways: [{ ...sensor.ways[0], ma: 4 }] }).join(), /current/);
+  assert.equal(wrong('slim', board, { supply: { ...board.solder.supply, '3V3': { volts: 3.3, spare: 90 } } }), '');
+  assert.equal(wrongFit('copy', { like: 'warm', ways: [{ ...sensor.ways[0], ma: 4 }] }).join(), '');
   const changed = structuredClone(workshop);
   changed.part.findLast(p => p.id == 'warm').fit.solder.ma = 4;
+  const raw = changed.part.findLast(p => p.id == 'slim').fit.solder;
+  Object.assign(raw.pin, { ma: 12, all: 220, most: 3.5 });
+  raw.supply['3V3'].spare = 90;
+  changed.part.push(item('high', { ...sensor, solder: { ...sensor.solder, ways: [{ ...sensor.ways[0], ma: 6 }] } }),
+    item('low', { ...sensor, solder: { ...sensor.solder, ma: 1 } }));
   take(changed); takeFits();
+  assert.deepEqual([FIT.slim.pinMax, FIT.slim.all, FIT.slim.most, FIT.slim.spare['3V3']], [12, 200, 3.5, 90]);
+  const { pin, supply } = PADS.slim;
+  assert.deepEqual([pin.ma, pin.all, pin.most, supply['3V3'].spare], [12, 200, 3.5, 90]);
+  assert.equal(raw.pin.all, 220);
+  assert.equal(sensor.ways[0].ma, 2);
+  assert.match(FIT.slim.limitCheck, /300 mA.*90 mA.*20 mA.*12 mA.*3.6 V.*3.5 V.*200 mA.*220 mA/);
+  for (const [id, ma] of [['high', 6], ['low', 2]]) {
+    assert.equal(FIT[id].ways[0].ma, ma);
+    assert.equal(PADS[id].ma, ma);
+  }
   for (const f of [FIT.warm, PADS.warm, offPadsOf('warm')]) {
     const warning = projectWarnings([{ id: 'w', me: f.me, f }], '', 'main');
-    assert.equal(warning[0][0], 'stop'); assert.match(warning[0][2], /current/);
+    assert.equal(f.ways[0].ma, 4);
+    assert.equal(warning[0][0], 'check'); assert.match(warning[0][2], /2 mA.*4 mA.*used 4 mA/);
   }
   take(workshop); takeFits();
 });
@@ -114,14 +130,14 @@ test('an idea can use only free pieces and a compatible main board', () => {
   w.part.push(item('hot', { ...sensor, needs: 5, volts: [5, 5], solder: undefined }),
     item('nothing', undefined), item('cell', { solder: { me: 'the cell', power: [3, 4.2] } }),
     item('blank', { ...eye, ways: [] }), { ...item('stock', undefined), count: true, unsure: true },
-    { ...item('conflict', sensor), fit: { ...sensor, solder: { ...sensor.solder, ma: 5 } } });
+    { ...item('conflict', sensor), fit: { ...sensor, solder: { ...sensor.solder, gets: [['VCC', 5, 5]] } } });
   w.part.findLast(p => p.id == 'slim').check = [{ title: 'Check pins', say: 'Read the names.' }];
   take(w);
   DESK.push({ of: 'first', name: 'First build', has: [['warm', 3]] });
   const report = (ids = [], method = 'both') => feasibility('Measure heat', ids, method);
   const all = report();
   for (const s of ['Goal: Measure heat', 'Inventory only', 'Check pins. Read the names.', 'needs a count', 'details to verify',
-    'has no circuit data', 'no electrical limits', 'needs a solder plan', 'drawings disagree about current', 'compile']) assert.ok(all.includes(s), s);
+    'has no circuit data', 'no electrical limits', 'needs a solder plan', 'drawings disagree about volts', 'compile']) assert.ok(all.includes(s), s);
   assert.doesNotMatch(all, /hot needs a 5 V main board/);
   const chosen = report(['slim', 'hot', 'warm', 'warm', 'missing'], 'breadboard');
   for (const s of ['hot needs a 5 V main board', 'needs a higher supply', 'missing has no record', 'warm is short by 1',

@@ -9,7 +9,15 @@ const groups = gs => sorted(gs.map(g => key({ ...g, pins: sorted(g.pins) })));
 
 export function reconcile(f, s, voltsOf) {
   if (!s.legs || !f) return;
-  const bad = new Set();
+  const bad = new Set(), notes = [];
+  // A load may draw the larger current. A source must meet the smaller rating.
+  // Do not average values or change the stored record.
+  const bound = (field, a, b, pick = Math.min, unit = 'mA') => {
+    if (a === undefined || b === undefined || a === b) return a ?? b;
+    const value = pick(a, b);
+    notes.push(`${field} is ${a} ${unit} in one drawing and ${b} ${unit} in the other. Pinbin used ${value} ${unit}.`);
+    return value;
+  };
   const compare = (field, a, b, as = key) => {
     if (a !== undefined && b !== undefined && as(a) !== as(b)) bad.add(field);
   };
@@ -20,7 +28,19 @@ export function reconcile(f, s, voltsOf) {
     const p = s.legs.find(l => l[0] == n);
     if (p && x !== undefined && x != 'n' && p[1] != 'n') compare('place of ' + n, [x, y], p.slice(1, 3));
   }
-  compare('ways', f.ways, s.ways, pathsAsText);
+  if (f.ways && s.ways && pathsAsText(f.ways) != pathsAsText(s.ways)) {
+    // Only match a path when its identity is unambiguous.
+    const identity = ({ ma, ...w }) => key(w);
+    const paths = f.ways.map(w => {
+      const other = s.ways.filter(q => identity(q) == identity(w));
+      if (!w.ma || other.length != 1 || !other[0].ma) return w;
+      return { ...w, ma: bound('The load at ' + w.from, w.ma, other[0].ma, Math.max) };
+    });
+    if (new Set(f.ways.map(identity)).size != f.ways.length ||
+        key(sorted(paths.map(identity))) != key(sorted(s.ways.map(identity))) ||
+        paths.some(w => s.ways.some(q => identity(q) == identity(w) && !!q.ma != !!w.ma))) bad.add('ways');
+    else f.ways = s.ways = paths;
+  }
   compare('free', f.free, s.free, a => key(sorted(a)));
   for (const k of ['ways', 'free', 'holder']) {
     if (f[k] !== undefined) s[k] ??= f[k];
@@ -33,24 +53,29 @@ export function reconcile(f, s, voltsOf) {
     s.gndPins ??= f.hubs.GND;
     const rails = Object.entries(f.hubs).filter(([k]) => k != 'GND');
     compare('power pins', sorted(rails.flatMap(([, ps]) => ps)), sorted(Object.keys(s.supply)));
-    for (const [rail, ps] of rails) for (const n of ps) {
-      const r = s.supply[n];
-      if (!r) continue;
-      compare(n + ' volts', voltsOf(rail), r.volts);
-      compare(n + ' current', f.spare?.[rail], r.spare);
-      if (r.spare !== undefined) f.spare = { ...f.spare, [rail]: r.spare };
-      else if (f.spare?.[rail] !== undefined) s.supply[n] = { ...r, spare: f.spare[rail] };
+    for (const [rail, ps] of rails) {
+      let spare = f.spare?.[rail];
+      for (const n of ps) {
+        const r = s.supply[n];
+        if (!r) continue;
+        compare(n + ' volts', voltsOf(rail), r.volts);
+        spare = bound('The available current at ' + n, spare, r.spare);
+      }
+      if (spare !== undefined) {
+        f.spare = { ...f.spare, [rail]: spare };
+        for (const n of ps) if (s.supply[n]) s.supply[n].spare = spare;
+      }
     }
     if (s.pin) {
       compare('pin volts', f.volts, s.pin.volts);
-      compare('pin current', f.pinMax, s.pin.ma);
-      compare('pin limit', f.most, s.pin.most);
-      compare('total pin current', f.all, s.pin.all);
+      f.pinMax = s.pin.ma = bound('The current limit for one pin', f.pinMax, s.pin.ma);
+      f.most = s.pin.most = bound('The pin voltage limit', f.most, s.pin.most, Math.min, 'V');
+      f.all = s.pin.all = bound('The total pin current limit', f.all, s.pin.all);
       compare('pin groups', f.groups, s.pin.groups, a => key(groups(a)));
       compare('measure', f.can.measure, s.pin.measure, a => key(sorted(a)));
       for (const n in f.num) compare('number of ' + n, f.num[n], s.pin.num?.[n]);
       if (f.num || s.pin.num) f.num = s.pin.num = { ...f.num, ...s.pin.num };
-      for (const k of ['most', 'groups', 'all']) if (f[k] !== undefined || s.pin[k] !== undefined) f[k] = s.pin[k] = f[k] ?? s.pin[k];
+      if (f.groups || s.pin.groups) f.groups = s.pin.groups = f.groups ?? s.pin.groups;
     }
   } else if (f.mark == 'U' || s.supply && other.length) bad.add('main board');
   else {
@@ -60,7 +85,13 @@ export function reconcile(f, s, voltsOf) {
         compare('volts at ' + n, f.volts, [lo, hi]);
         if (feeds.length && !feeds.some(w => w.from == n)) bad.add('power leg ' + n);
       }
-      if (feeds.length) compare('current', feeds.reduce((m, w) => m + w.ma, 0), s.ma);
+      if (feeds.length == 1 && s.gets.length == 1 && feeds[0].from == s.gets[0][0]) {
+        s.ma = bound('The load at ' + feeds[0].from, feeds[0].ma, s.ma, Math.max);
+        f.ways = s.ways = f.ways.map(w => w == feeds[0] ? { ...w, ma: s.ma } : w);
+      } else if (feeds.length) {
+        compare('power legs', sorted(feeds.map(w => w.from)), sorted(s.gets.map(g => g[0])));
+        compare('current', feeds.reduce((m, w) => m + w.ma, 0), s.ma);
+      }
       if (s.gets.length == 1) {
         f.volts ??= s.gets[0].slice(1);
         if (!feeds.length && f.legs) f.ways = [...f.ways || [], { from: s.gets[0][0], to: 'GND', ma: s.ma, one: 1 }];
@@ -73,5 +104,6 @@ export function reconcile(f, s, voltsOf) {
       s.returnLeg = feeds[0].to;
     }
   }
+  if (notes.length) f.limitCheck = s.limitCheck = notes.join(' ') + ' Check the maker’s sheet before you add power.';
   if (bad.size) f.conflict = s.conflict = 'The two drawings disagree about ' + [...bad].join(', ') + '. Check the part and its sheet before you use it.';
 }
