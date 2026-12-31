@@ -164,6 +164,14 @@ test('multiple identical buttons get unique step and test titles on both breadbo
   assert.ok(titles.includes('Test the button: Mode button') && titles.includes('Test the button: Dim button'), titles.join(', '));
   assert.equal(new Set(titles.map(slug)).size, titles.length);
 
+  // The same words on two different records must also identify each end.
+  P.twin = { ...P.pbtn, id: 'twin' }; takeFits();
+  const mixed = structuredClone(sp); mixed.with.b2.part = 'twin';
+  const both = makeSolder(mixed, r.plan);
+  assert.match(both.legSay('b1.a', 1), /Mode button/);
+  assert.match(both.legSay('b2.a', 1), /Dim button/);
+  delete P.twin; takeFits();
+
   // Without custom names, both pre-tests and solder steps auto-number cleanly
   const spPlain = structuredClone(sp); delete spPlain.with.b1.name; delete spPlain.with.b2.name;
   const rPlain = checkOne(spPlain, false);

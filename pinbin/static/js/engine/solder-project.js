@@ -4,7 +4,7 @@
 import { ST } from '../state.js';
 import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, KINDS, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug, wireKey } from './core.js';
 import { APART, act, meterStep, stepTitle } from './steps.js';
-import { FIT, legsAt } from './fit.js';
+import { FIT, legsAt, stripes } from './fit.js';
 import { applies, projectWarnings } from './limits.js';
 import { solderElectric } from './solder-electric.js';
 import { PLAIN, bodyBoxOf, canOverlap, hits, offPadsOf, padsOf, powerName, rowPins, spansOf } from './solder-fit.js';
@@ -211,21 +211,29 @@ export function makeSolder(data, plan) {
   const about = (o, bk) => { const t = bk ? o.by : o.for; return t ? ' ' + t.replace(/\{side (\w+)\}/, (_, id) => first(o, bk) < first(cast[id], bk) ? 'left' : 'right') : ''; }; // While the parts go in, the job of a part says more than its place, because its neighbors are not there yet
   // Match placement order, even when the order of the project fields differs.
   // Keep titles and build marks independent of the text at a wire end.
-  const ordered = [...boardList.flatMap(b => (data.solder || []).filter(s => !s.t && s.on.length == 1).map(s => cast[s.on[0]]).filter(o => o?.boardId == b.id)), ...all.filter(o => o.off)];
-  const endNames = new Map();
+  const puts = boardList.flatMap(b => (data.solder || []).filter(s => cast[s.on[0]]?.boardId == b.id));
+  const ordered = [...puts.flatMap(s => s.on.map(id => cast[id])), ...all.filter(o => o.off)];
+  const endNames = new Map(), resistor = o => o.p.fit?.ohm && FIT[o.part];
+  const title = o => o.name || o.p.name.split(',')[0];
   for (const o of ordered) {
-    const peers = ordered.filter(q => q.me == o.me && q.part == o.part);
-    if (peers.length < 2 || o.by || o.for) continue;
-    const title = q => q.name || q.p.name.split(',')[0];
+    const peers = ordered.filter(q => q.me == o.me);
+    const r = resistor(o);
+    if (peers.length < 2 && !r) continue;
+    if (o.by && o.for) continue; // Both sides already have a description.
+    const put = puts.find(s => s.on.includes(o.id));
+    // A single authored step can describe a whole line by position.
+    if (put?.on.length > 1 && peers.every(q => put.on.includes(q.id))) continue;
     const same = peers.filter(q => slug(title(q)) == slug(title(o)));
-    endNames.set(o, title(o) + (same.length > 1 ? ' ' + (same.indexOf(o) + 1) : ''));
+    const label = title(o) + (same.length > 1 ? ' ' + (same.indexOf(o) + 1) : '');
+    endNames.set(o, r ? (peers.length > 1 || o.name ? `${label} (${r.me})` : r.me) : label);
   }
+  const named = o => endNames.get(o) || o.me;
   function legSay(k, bk, original = false) {
-    const [o, n] = split(k), who = original ? o.me : endNames.get(o) || o.me;
+    const [o, n] = split(k), who = original ? o.me : named(o);
     if (o.off) return `${o.f.say?.[n] || n} of ${who}`;
     if (o.f.row) return `${o.f.say?.[n] || (o.contact == 'socket' ? `hole ${n}` : `pin ${n}`)} of ${who}`;
     const l = lineOf(o);
-    if (l.length > 2) { const i = bk ? l.length - 1 - l.indexOf(k) : l.indexOf(k), j = Math.min(i, l.length - 1 - i), side = i == j ? 'left' : 'right'; return j ? `the ${ord(j)} resistor leg from the ${side}` : `the resistor leg at the ${side} end`; }
+    if (l.length > 2 && (original || !endNames.has(o))) { const i = bk ? l.length - 1 - l.indexOf(k) : l.indexOf(k), j = Math.min(i, l.length - 1 - i), side = i == j ? 'left' : 'right'; return j ? `the ${ord(j)} resistor leg from the ${side}` : `the resistor leg at the ${side} end`; }
     return o.f.plain ? `the ${placeSay(o, k, bk)} leg of ${who}${about(o, bk)}` : `${o.f.say?.[n] || n} of ${who}`;
   }
   // Finding a hole without letters: from a known hole, a person counts to this one. have: the parts that are on this board already.
@@ -235,7 +243,7 @@ export function makeSolder(data, plan) {
     for (const o of all.filter(q => q.f.row && q.boardId == bid)) if (have.includes(o.id) && o.holes) {
       const vert = o.holes.length > 1 && o.holes[0][0] == o.holes.at(-1)[0];
       const l = [...o.holes].sort((a, b) => vert ? a[1] - b[1] : vc(a[0]) - vc(b[0])), i = l.findIndex(h => String(h) == String(t)), j = Math.min(i, l.length - 1 - i);
-      if (i >= 0) return { say: l.length % 2 && j == (l.length - 1) / 2 ? `the middle hole of ${o.me}` : `the ${ord(j)} hole from the ${vert ? (i == j ? 'top' : 'bottom') : (i == j ? 'left' : 'right')} in ${o.me}` };
+      if (i >= 0) return { say: l.length % 2 && j == (l.length - 1) / 2 ? `the middle hole of ${named(o)}` : `the ${ord(j)} hole from the ${vert ? (i == j ? 'top' : 'bottom') : (i == j ? 'left' : 'right')} in ${named(o)}` };
     }
     const L = [[1, 1], [cols, 1], [1, rows], [cols, rows]].map(h => [h, `the ${h[1] == 1 ? 'top' : 'bottom'} ${vc(h[0]) == 1 ? 'left' : 'right'} corner hole`]);
     for (const o of all) if (!o.off && o.boardId == bid && o.f.legs && !o.f.row && !o.f.seat && have.includes(o.id)) for (const [n] of o.f.legs) L.push([AT[`${o.id}.${n}`], legSay(`${o.id}.${n}`, bk)]);
@@ -243,7 +251,7 @@ export function makeSolder(data, plan) {
       const vert = o.holes.length > 1 && o.holes[0][0] == o.holes.at(-1)[0];
       for (const h of [o.holes[0], o.holes.at(-1)]) {
         const end = vert ? (h[1] == Math.min(...o.holes.map(q => q[1])) ? 'top' : 'bottom') : (vc(h[0]) == Math.min(...o.holes.map(q => vc(q[0]))) ? 'left' : 'right');
-        L.push([h, `the ${end} end of ${o.me}`]);
+        L.push([h, `the ${end} end of ${named(o)}`]);
       }
     }
     const [m, n] = L.map(l => [l, Math.abs(vc(t[0]) - vc(l[0][0])) + Math.abs(t[1] - l[0][1]) + (t[0] != l[0][0] && t[1] != l[0][1] ? 2.5 : 0)]).sort((a, b) => a[1] - b[1])[0]; if (!n) return { say: m[1] };
@@ -281,7 +289,15 @@ export function makeSolder(data, plan) {
 
   // ---- Wires. The layout says which points they join. The data can say what a wire is for: at its end, between two parts, or for the whole connection.
   const isBare = w => !w.off && (() => { const [d, e] = delta(w.a, w.b); return Math.abs(d) + Math.abs(e) == 1 && [w.a, w.b].every(k => split(k)[0].f.bends); })(); // Two long legs side by side: bend one over
-  const wordsOf = (w, v) => { const a = split(w.a)[0], b = split(w.b)[0], own = v.wiring || {}, l = data.wiring || {}, n = data.nets?.[w.net]; return own[w.b] || l[`${a.id} ${b.id}`] || l[`${b.id} ${a.id}`] || l[w.b] || [n?.name || cap0(b.me.replace(/^the /, '')) + (b.f.plain ? '' : `, ${show(w.b)}`), n?.why || `It joins ${legSay(w.a, w.off ? 0 : 1)} and ${legSay(w.b, w.off ? 0 : 1)}.`, n?.color || n?.colour]; };
+  function purpose(w, a, b) {
+    const [part, leg] = split(w.b), [other, from] = split(w.a);
+    const why = FIT[part.part]?.why?.[leg] || FIT[other.part]?.why?.[from];
+    if (why && !why.includes('{')) return why;
+    const r = resistor(a) || resistor(b);
+    if (r) return w.net == 'GND' ? `This connects ${r.me} to ground.` : `The resistor limits how much electricity can go through this wire.`;
+    return `It joins ${legSay(w.a, w.off ? 0 : 1)} and ${legSay(w.b, w.off ? 0 : 1)}.`;
+  }
+  const wordsOf = (w, v) => { const a = split(w.a)[0], b = split(w.b)[0], own = v.wiring || {}, l = data.wiring || {}, n = data.nets?.[w.net]; return own[w.b] || l[`${a.id} ${b.id}`] || l[`${b.id} ${a.id}`] || l[w.b] || [n?.name || cap0((plan.namedWires ? named(b) : b.me).replace(/^the /, '')) + (b.f.plain ? '' : `, ${show(w.b)}`), n?.why || purpose(w, a, b), n?.color || n?.colour]; };
   const careful = w => { if (w.off) return ''; const [o, n] = split(w.a), g = o.f.supply?.[n] && Object.keys(AT).find(k => split(k)[0] == o && split(k)[1] == 'GND'), [d, e] = g ? delta(w.a, g) : []; return g && Math.abs(d) + Math.abs(e) == 1 ? ` Count carefully: GND is the hole next to ${n}.` : ''; };
   // A step mark must describe the same physical wire in every variant.
   // Keep the first use of a title and the existing numbers within each variant.
@@ -315,7 +331,7 @@ export function makeSolder(data, plan) {
       const job = jobOf(w.net), bare = isBare(w), baseId = `${w.off ? 'x' : ''}${job}-${w.b}`;
       seenId[baseId] = (seenId[baseId] || 0) + 1; const id = seenId[baseId] > 1 ? `${baseId}-${seenId[baseId]}` : baseId;
       const bId = w.off ? 'all' : split(w.a)[0].boardId;
-      return { ...w, id, job, ...(multi && { board: bId }), t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' : fill(why)) + careful(w), under: !w.off, c: bare ? '#c3c7ca' : COLORS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: w.off ? frontSay(w.a) : endSay(w.a), B: w.off ? frontSay(w.b) : endSay(w.b) };
+      return { ...w, id, job, ...(multi && { board: bId }), t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' + (plan.namedWires ? ' ' + fill(why) : '') : fill(why)) + careful(w), under: !w.off, c: bare ? '#c3c7ca' : COLORS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: w.off ? frontSay(w.a) : endSay(w.a), B: w.off ? frontSay(w.b) : endSay(w.b) };
     };
     return allRaw.map(mk);
   };
@@ -411,7 +427,7 @@ export function makeSolder(data, plan) {
   const preTests = () => {
     const raw = all.filter(o => o.f.test).map(o => {
       const tLegs = o.f.test.legs || [], extra = tLegs.length >= 2 ? { 1: legSay(`${o.id}.${tLegs[0]}`, 0), 2: legSay(`${o.id}.${tLegs[1]}`, 0) } : {};
-      const expand = t => fill(t, o, null, extra);
+      const expand = t => fill(t, o, null, { ...extra, me: named(o), Me: cap0(named(o)) });
       const title = fill(o.f.test.t, o, null, tLegs.length < 2 ? {} : { 1: legSay(`${o.id}.${tLegs[0]}`, 0, true), 2: legSay(`${o.id}.${tLegs[1]}`, 0, true) });
       return { o, t: stepTitle(title), b: expand(o.test || o.f.test.b), res: o.f.test.res.map(([r, k, say]) => [expand(r), k, expand(say)]) };
     });
@@ -435,11 +451,13 @@ export function makeSolder(data, plan) {
     const of = (j, bid = null) => boardW.filter(w => w.job == j && (!bid || w.board == bid)).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: true, ...(bid && { board: bid }) }));
     const ofExt = j => extW.filter(w => w.job == j).map(w => act(w.t, `${!w.k ? `Solder one end to ${w.A}. Connect the other end to ${w.B}.` : `Take a ${KINDS[w.k].toLowerCase()} wire. Connect ${w.A} to ${w.B}.`} ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: false, ...(multi && { board: 'all' }) }));
     const pinAt = (h, bid) => Object.keys(AT).find(k => split(k)[0].boardId == bid && String(AT[k]) == String(h)) || h;
-    const defaultPut = o => o.f.plain && o.f.legs?.length == 2 ? `One leg goes into {at ${o.f.legs[0][0]}}. The other goes {way ${o.f.legs[0][0]} ${o.f.legs[1][0]}}. Either way around works.` : o.f.legs?.length ? `First read the names on it. ${o.f.legs.map(([n]) => `${n} goes into {at ${n}}`).join('. ')}.` : PLAIN;
+    const defaultPut = o => resistor(o)
+      ? `Use ${named(o)}. ${stripes(o.p.fit.ohm)} ${PLAIN}`
+      : o.f.plain && o.f.legs?.length == 2 ? `One leg goes into {at ${o.f.legs[0][0]}}. The other goes {way ${o.f.legs[0][0]} ${o.f.legs[1][0]}}. Either way around works.` : o.f.legs?.length ? `First read the names on it. ${o.f.legs.map(([n]) => `${n} goes into {at ${n}}`).join('. ')}.` : PLAIN;
     const putsFor = bid => {
       const have = [], list = multi ? data.solder.filter(s => cast[s.on[0]].boardId == bid) : data.solder;
       return list.map(s => {
-        let path = null; const o = cast[s.on[0]], at = k => { const q = from(k, 0, have, bid); path ||= q.from && q; return q.say; }, b = !s.b && o.f.row ? `Solder ${o.me} (${o.n} holes) from ${at(o.holes[0])} to ${at(o.holes.at(-1))}.` : fill(s.b || o.f.put || defaultPut(o), o, at); have.push(...s.on);
+        let path = null; const o = cast[s.on[0]], at = k => { const q = from(k, 0, have, bid); path ||= q.from && q; return q.say; }, b = !s.b && o.f.row ? `Solder ${named(o)} (${o.n} holes) from ${at(o.holes[0])} to ${at(o.holes.at(-1))}.` : fill(s.b || o.f.put || defaultPut(o), o, at, { me: named(o), Me: cap0(named(o)) }); have.push(...s.on);
         const title = s.t || (() => { const t = o.name || (o.f.row || o.me != o.f.me ? cap0(o.me.replace(/^the /, '')) : o.p.name.split(',')[0]); return W.some(w => slug(w.t) == slug(t)) ? `${t} in place` : t; })();
         return Object.assign(act(title, b, s.on, { pts: s.pts || s.on.flatMap(i => cast[i].f.row ? [pinAt(cast[i].holes[0], bid), pinAt(cast[i].holes.at(-1), bid)] : cast[i].f.legs.map(([n]) => `${i}.${n}`)), lift: s.on, path, under: false, ...(multi && { board: bid }) }), !s.t ? { _auto: 1 } : {});
       });
@@ -451,7 +469,7 @@ export function makeSolder(data, plan) {
     const offSteps = offParts.map(o => {
       const t0 = o.name || (o.me != o.f.me ? cap0(o.me.replace(/^the /, '')) : o.p.name.split(',')[0]);
       const t = W.some(w => slug(w.t) == slug(t0)) || allPuts.some(s => slug(s.t) == slug(t0)) ? `${t0} beside the board` : t0;
-      return act(t, o.f.put && !/\{(?:at|next|way) /.test(o.f.put) ? fill(o.f.put, o) : `Place ${o.me} beside the board, with all power unplugged.`, [o.id], { under: false, ...(multi && { board: 'all' }) });
+      return act(t, o.f.put && !/\{(?:at|next|way) /.test(o.f.put) ? fill(o.f.put, o, null, { me: named(o), Me: cap0(named(o)) }) : `Place ${named(o)} beside the board, with all power unplugged.`, [o.id], { under: false, ...(multi && { board: 'all' }) });
     });
     for (const s of offSteps) { const g = offSteps.filter(q => slug(q.t) == slug(s.t)); if (g.length > 1) g.forEach((q, i) => { q.t = stepTitle(q.t + ' ' + (i + 1)); }); }
     const brainGnd = brain && `${brain.id}.${(brain.f.gndPins || ['GND']).find(g => netOf(`${brain.id}.${g}`)) || 'GND'}`;

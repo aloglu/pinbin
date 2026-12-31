@@ -12,9 +12,12 @@ import { rowsOf, takeSources } from './sources.js';
 
 export const FIT = {}, PADS = {}; // PADS: how a part sits on a board that you solder. See solder-fit.js
 const GO_RES = ohm => ({ go: ['look-size-' + ohm, 'See its colors'] });
-function resistorFit(ohm, watt) { // Any resistor with wire legs
+export function stripes(ohm) {
   const five = bandsFor(ohm, 5), four = bandsFor(ohm, 4), c = v => v.map(i => HUE[i].toLowerCase()).join(', ');
-  return { job: 'Resistor', me: `the ${val(ohm, 'Ω')} resistor`, legs: [['1', 0, 0], ['2', 'n', 0]], row: ['1', '2'], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5], ways: [{ from: '1', to: '2', ohm, watt }], put: `Bend its legs down. Put one into {1} and the other into {2}, either way around. Its stripes are ${c(five)}. With four stripes: ${c(four)}.`, more: GO_RES(ohm) };
+  return `Its stripes are ${c(five)}. With four stripes: ${c(four)}.`;
+}
+function resistorFit(ohm, watt) { // Any resistor with wire legs
+  return { job: 'Resistor', me: `the ${val(ohm, 'Ω')} resistor`, legs: [['1', 0, 0], ['2', 'n', 0]], row: ['1', '2'], body: 'rod', turns: [0, 1, 2, 3], spans: [4, 5], ways: [{ from: '1', to: '2', ohm, watt }], put: `Bend its legs down. Put one into {1} and the other into {2}, either way around. ${stripes(ohm)}`, more: GO_RES(ohm) };
 }
 export const hasBands = ohm => ohm >= 1 && ohm <= 1e7;
 // ---- A loose board lies next to the breadboard. Each contact has a name and a place. The letter in front of the name says which board it is: U is the main board, and L, M and N are the others.

@@ -108,6 +108,7 @@ function solderLayout(d, stay) {
   } catch { /* A part or place that the old layout needs is gone */ }
   if (stay) return { moved: 1 };
   const r = planSolder(d);
+  if (r.plan) r.plan.namedWires = true; // Saved plans keep their step titles and marks.
   return r.bad ? { wrong: [`${d.name}: Pinbin found no layout. ${r.bad}. Use a larger board, fewer parts, or change the connections.`] } : { plan: r.plan };
 }
 const stepsOf = pr => pr.steps().flatMap(g => g[1]);
