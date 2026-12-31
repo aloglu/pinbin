@@ -59,6 +59,7 @@ export function reconcile(f, s, voltsOf) {
         const r = s.supply[n];
         if (!r) continue;
         compare(n + ' volts', voltsOf(rail), r.volts);
+        r.volts ??= voltsOf(rail);
         spare = bound('The available current at ' + n, spare, r.spare);
       }
       if (spare !== undefined) {
@@ -66,6 +67,9 @@ export function reconcile(f, s, voltsOf) {
         for (const n of ps) if (s.supply[n]) s.supply[n].spare = spare;
       }
     }
+    // A legacy solder drawing may omit pin limits. The board still
+    // has its documented drive current and analog pin assignments.
+    if (!s.pin && f.volts) s.pin = { volts: f.volts, ma: f.pinMax, most: f.most ?? f.volts, measure: f.can.measure };
     if (s.pin) {
       compare('pin volts', f.volts, s.pin.volts);
       f.pinMax = s.pin.ma = bound('The current limit for one pin', f.pinMax, s.pin.ma);

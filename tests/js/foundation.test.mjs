@@ -2,6 +2,7 @@
 // resistor passes 4.33 mA and dissipates less than 6 mW.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { reconcile } from '../../pinbin/static/js/engine/facts.js';
 import { checkOne } from '../../pinbin/node/agent.js';
 import { feasibility } from '../../pinbin/node/feasibility.js';
 import { DESK } from '../../pinbin/static/js/engine/core.js';
@@ -72,7 +73,7 @@ test('two drawings must agree after inheritance, including limits and positions'
   for (const f of [FIT.warm, PADS.warm, offPadsOf('warm')]) {
     const warning = projectWarnings([{ id: 'w', me: f.me, f }], '', 'main');
     assert.equal(f.ways[0].ma, 4);
-    assert.equal(warning[0][0], 'check'); assert.match(warning[0][2], /2 mA.*4 mA.*used 4 mA/);
+    assert.deepEqual(warning[0][3], ['w']); assert.equal(warning[0][0], 'check'); assert.match(warning[0][2], /2 mA.*4 mA.*used 4 mA/);
   }
   take(workshop); takeFits();
 });
@@ -103,8 +104,8 @@ function compare(things, body, expected, pin = 'D1', checks = []) {
   for (const rows of [bread, solder]) {
     const errors = rows.filter(r => r[0] != 'none');
     for (const text of checks) assert.ok(errors.some(([level, title]) => level == 'check' && text.test(title)), JSON.stringify(rows));
-    if (expected?.source == 'does not fit 5 V') assert.equal(errors.filter(c => c[0] == 'stop').length, 1, JSON.stringify(errors));
-    if (expected?.source == 'no resistor') assert.equal(errors.filter(c => expected.test(c[1])).length, 1);
+    if (['does not fit 5 V', 'touch minus'].includes(expected?.source)) assert.equal(errors.filter(c => c[0] == 'stop').length, 1, JSON.stringify(errors));
+    if (['no ground', 'no resistor', 'Too many volts for pin'].includes(expected?.source)) assert.equal(errors.filter(c => expected.test(c[1])).length, 1);
     if (expected) assert.ok(errors.some(([level, title]) => level == 'stop' && expected.test(title)), JSON.stringify(rows));
     else assert.deepEqual(errors.filter(([level, title]) => level == 'stop' || !checks.some(re => re.test(title))), []);
   }
@@ -210,5 +211,81 @@ test('record conflicts are specific to the part and stay visible next to the pro
   for (const paths of [[{ ma: 2 }, { press: 1 }], [{ at: 'left' }]]) assert.equal(applies('switch', [{ f: {} }, { f: { ways: paths } }], ''), true);
   assert.deepEqual(wrongFit('warm', { ...sensor, checks: [['check', 'A switch', 'Check its wires.', 0, 'switch']] }), []);
   assert.match(wrongFit('warm', { ...sensor, checks: [['check', 'A switch', 'Check its wires.', 0, 'unknown']] }).join(), /checks must/);
+  take(workshop);
+});
+
+test('the same limits apply to old drawings, holders, unused legs and multiple power inputs', () => {
+  const volts = n => n == '3V3' ? 3.3 : 5;
+  const f = structuredClone(FIT.slim), s = { legs: board.legs, supply: { '3V3': {}, '5V': {} } };
+  reconcile(f, s, volts);
+  assert.equal(s.conflict, undefined);
+  assert.equal(s.supply['3V3'].volts, 3.3);
+  assert.equal(s.supply['5V'].volts, 5);
+  assert.equal(s.supply['5V'].spare, undefined);
+  assert.equal(s.pin.volts, 3.3);
+  assert.equal(s.pin.all, 200);
+  assert.equal(s.pin.most, 3.6);
+  assert.equal(s.pin.ma, 20);
+  assert.deepEqual(s.pin.measure, f.can.measure);
+  assert.equal(s.pin.reads, undefined);
+  assert.deepEqual(s.pin.num, board.board.num);
+  s.supply['3V3'].volts = 5;
+  reconcile(f, s, volts);
+  assert.match(s.conflict, /3V3 volts/);
+  const holder = { volts: [2, 3], charge: 3, chargeMa: 20 }, legs = sensor.legs;
+  for (const [k, v] of Object.entries({ volts: [2, 4], charge: 4, chargeMa: 25 })) {
+    const a = { legs, holder }, b = { legs, holder: { ...holder, [k]: v } };
+    reconcile(a, b, volts);
+    assert.ok(a.conflict.includes('holder.' + k));
+    assert.equal(a.conflict, b.conflict);
+  }
+  const paths = [{ from: 'VCC', to: 'GND', ma: 2 }, { from: 'OUT', to: 'GND', ma: 3 }];
+  for (const flip of [true, false]) {
+    const a = { legs, holder, free: ['OUT'], ways: paths }, b = { legs };
+    reconcile(flip ? a : b, flip ? b : a, volts);
+    assert.deepEqual(b.ways, paths);
+    assert.deepEqual(b.free, ['OUT']);
+    assert.deepEqual(b.holder, holder);
+    assert.equal(a.conflict, undefined);
+    assert.equal(a.limitCheck, undefined);
+  }
+  const gets = [['OUT', 3, 3.6], ['VCC', 3, 3.6]];
+  for (const [changes, fault] of [[{}, null], [{ ma: 4 }, /current/], [{ gets: gets.slice(0, 1) }, /power legs/],
+    [{ ways: [paths[0], paths[0]] }, /ways/], [{ ways: [{ from: 'VCC', to: 'GND' }, paths[1]] }, /ways/]]) {
+    const a = { legs, ways: paths }, b = { legs, ways: [...paths].reverse(), gets, ma: 5, ...changes };
+    reconcile(a, b, volts);
+    if (fault) assert.match(a.conflict, fault);
+    else assert.equal(a.conflict, undefined);
+    if (!fault) assert.equal(a.volts, undefined);
+    assert.equal(a.limitCheck, undefined);
+    assert.deepEqual(a.ways, paths);
+  }
+  const a = { legs, ways: [paths[0], { from: 'OUT', to: 'GND', ohm: 10 }] }, b = { legs, gets: gets.slice(1), ma: 4 };
+  reconcile(a, b, volts);
+  assert.equal(a.ways[1].ma, undefined);
+  assert.equal(a.ways[1].ohm, 10);
+  assert.equal(a.ways[0].ma, 4);
+  assert.equal(a.conflict, undefined);
+  assert.equal(b.limitCheck, a.limitCheck);
+  const flex = { legs: [['L', 0, 0], ['R', 'n', 0]] };
+  reconcile(flex, { legs: [['L', 0, 0], ['R', 4, 0]] }, volts);
+  assert.equal(flex.conflict, undefined);
+});
+
+test('an explicit signal limit still applies when the supply is wrong', () => {
+  const input = 'pinMode(SIG, INPUT);';
+  const far = { part: 'far', legs: { VCC: '5V', GND: 'GND', Trig: 'GND', Echo: 'SIG' } };
+  compare({ far }, input, /Too many volts for pin/, 'D1', [/pin can give/]);
+  const w = structuredClone(workshop);
+  w.part.push(item('explicit', { ...sensor, sends: 5 }));
+  take(w);
+  const over = { part: 'explicit', legs: { VCC: '5V', OUT: 'SIG', GND: 'GND' } };
+  const all = [{ id: 'ctrl', part: 'slim', f: PADS.slim, legs: { GND: 'GND', '5V': '5V', D1: 'SIG' } },
+    { ...over, id: 'o', me: 'the probe', f: PADS.explicit }];
+  const cast = { ctrl: all[0], o: all[1] };
+  const rows = solderElectric({ all, cast, program: code(input), netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => k });
+  assert.equal(rows.filter(r => r[0] == 'stop').length, 2);
+  assert.ok(rows.some(r => r[1].includes('does not fit 5 V')));
+  assert.ok(rows.some(r => r[1].includes('D1') && r[3].includes('ctrl.D1')));
   take(workshop);
 });

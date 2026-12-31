@@ -259,7 +259,11 @@ export function circuit(pr, bread = false) {
   const carries = bread && carrier(pr);
 
   function analyze(outs, fullRun) {
-    const L = [], stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
+    const L = [], stop = (t, b, on, cause) => {
+      const row = ['stop', t, b + ' Do not build this. Tell your agent.', on];
+      if (fullRun && cause) pr.faults?.set(cause, row);
+      L.push(row);
+    }, said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
     const follow = edges => { const ways = [], walk = (src, at, path, seen) => { for (const e of edges) { if (e.a != at || seen.includes(e.b) || path.some(p => p.o == e.o && (p.from == e.from && p.to == e.to || p.at && e.at && p.at != e.at || p.press && e.press))) continue; const q = [...path, e]; if (e.b == 'GND' || outs.includes(e.b) || pow(src) && pow(e.b) && voltsOf(e.b) < voltsOf(src)) ways.push([src, q, e.b]); else if (!pow(e.b)) walk(src, e.b, q, [...seen, e.b]); } }; for (const s of [...powNets, ...outs]) walk(s, s, [], [s]); return ways; };
     // Detect swapped C/E (or D/S) on transistors first, and keep analyzing the flipped channel so motor/diode/USB checks are never hidden
     let runEdges = edges, runBWays = bWays, ways = follow(runEdges);
@@ -345,7 +349,7 @@ export function circuit(pr, bread = false) {
         for (const n of nets.filter(n => pins.includes(n) || isBus(n))) {
           const l = highSrcs.map(([m, v, o]) => { const solo = atPin(n, [{ net: 'GND', v: 0, kind: 'minus' }, { net: m, v, kind: 'hi' }]); return solo > .01 ? [Math.max(solo, atPin(n, pinExtra)), v, o] : null; }).filter(Boolean).sort((a, b) => b[0] - a[0])[0];
           if (l && l[0] <= most * 1.001) lowered.push(['none', `Pin ${pinLabel(n)} does not get too many volts`, `${l[2] ? `${cap0(l[2].me)} sends` : 'The + line gives'} ${l[1]} V. The resistors lower this to about ${+l[0].toFixed(1)} V, and ${B.me} can take ${most} V there.`, parts.filter(o => Object.values(o.legs).includes(n)).map(o => o.id)]);
-          if (l && l[0] > most * 1.001) { const name = pinLabel(n); stop(`Too many volts for pin ${name}`, `${l[2] ? `${cap0(l[2].me)} can send ${l[1]} V` : `${l[1]} V can come`} to this pin, and ${B.me} can take ${most} V there. It can break. It needs two resistors that lower the volts, or a part in between.`, [...new Set([...(l[2] ? [l[2].id] : []), ...parts.filter(o => Object.values(o.legs).includes(n)).map(o => o.id)])]); }
+          if (l && l[0] > most * 1.001) { const name = pinLabel(n); stop(`Too many volts for pin ${name}`, `${l[2] ? `${cap0(l[2].me)} can send ${l[1]} V` : `${l[1]} V can come`} to this pin, and ${B.me} can take ${most} V there. It can break. It needs two resistors that lower the volts, or a part in between.`, [...new Set([...(l[2] ? [l[2].id] : []), ...parts.filter(o => Object.values(o.legs).includes(n)).map(o => o.id)])], 'voltage:' + name); }
         }
       }
       for (const o of parts) {
@@ -376,7 +380,7 @@ export function circuit(pr, bread = false) {
     const idsOf = l => [...new Set(l.flatMap(f => f.ids))], through = e => facts.filter(f => f.q.includes(e)), together = l => Math.max(0, ...oneAt(l.filter(f => isFinite(f.i))).map(m => Math.min(shared(m, 0), shared(m.map(f => ({ ...f, q: [...f.q].reverse() })), 0))));
     for (const f of facts) {
       const led = f.q.find(e => e.max && !e.diode && !e.press), load = f.q.find(e => e.ma), gate = f.q.find(e => e.gate), diode = f.q.find(e => e.diode);
-      if (f.i == Infinity) once('short' + f.ids.join(), () => diode && !led && !gate && !pow(f.end) ? stop(...openDiode(diode.o.me), f.ids) : led ? stop(`${cap0(led.o.me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${led.o.me}.`, f.ids) : gate ? stop(`${cap0(gate.o.me)} has no resistor`, `Far too much can go from the pin into ${gate.o.me}. Both can break.`, f.ids) : pow(f.end) ? stop('Two supplies can touch', `${voltSay(f.src)} goes straight to ${voltSay(f.end)}. This can break ${B.me} and everything on it.`, f.ids) : stop('Plus can touch minus', `${f.q.some(e => e.press) ? `When you use ${f.q.find(e => e.press).o.me}, plus` : 'Plus'} goes straight to minus. Wires can get very hot.`, f.ids));
+      if (f.i == Infinity) once('short' + f.ids.join(), () => diode && !led && !gate && !pow(f.end) ? stop(...openDiode(diode.o.me), f.ids) : led ? stop(`${cap0(led.o.me)} has no resistor`, `Nothing holds the electricity back, so far too much goes through ${led.o.me}.`, f.ids) : gate ? stop(`${cap0(gate.o.me)} has no resistor`, `Far too much can go from the pin into ${gate.o.me}. Both can break.`, f.ids) : pow(f.end) ? stop('Two supplies can touch', `${voltSay(f.src)} goes straight to ${voltSay(f.end)}. This can break ${B.me} and everything on it.`, f.ids) : stop('Plus can touch minus', `${f.q.some(e => e.press) ? `When you use ${f.q.find(e => e.press).o.me}, plus` : 'Plus'} goes straight to minus. Wires can get very hot.`, f.ids, 'short:' + pinLabel(f.src)));
       else {
         let bad = false;
         for (const e of f.q) if (e.max && !e.diode && !e.press) {
@@ -385,7 +389,7 @@ export function circuit(pr, bread = false) {
           else if (fullRun && i > 0) { const hi = softFlowHi(e); if (hi > e.max + .01) once('ledc' + e.o.id, () => L.push(['check', ...closeLight(e.o.me, ma(hi), e.max), idsOf(through(e))])); }
         }
         for (const e of f.q) if (e.diode && e.max) { const i = softFlow(e); if (i > e.max + .01) { bad = true; once('led' + e.o.id, () => stop(`Too much goes through ${e.o.me}`, `About ${ma(i)} goes through ${e.o.me}. It can take ${e.max} mA.`, idsOf(through(e)))); } }
-        if (!bad && f.pin && load && f.i > B.pinMax) once('pin' + f.ids.join(), () => (said.add('pin ' + f.src).add('pin ' + f.end), stop(`${cap0(load.o.me)} needs more than a pin can give`, `It needs about ${ma(f.i)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids)));
+        if (!bad && f.pin && load && f.i > B.pinMax) once('pin' + f.ids.join(), () => (said.add('pin ' + f.src).add('pin ' + f.end), stop(`${cap0(load.o.me)} needs more than a pin can give`, `It needs about ${ma(f.i)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids, 'load:' + load.o.id)));
         else if (!bad && f.pin && !load && f.i > B.pinMax) {
           const pinNet = pow(f.src) ? f.end : f.src, pinFlow = Math.max(pinOutAt(pinNet, V), pinOutAt(pinNet, 0));
           if (pinFlow > B.pinMax + .01) once('pin' + f.ids.join(), () => (said.add('pin ' + f.src).add('pin ' + f.end), stop(`${cap0(f.q[0].o.me)} needs more than a pin can give`, `It needs about ${ma(pinFlow)}, and a pin of ${B.me} can give ${B.pinMax} mA. It needs a transistor in between.`, f.ids)));
@@ -482,15 +486,14 @@ export function circuit(pr, bread = false) {
     const misfit = new Set();
     for (const o of parts) {
       for (const w of o.f.ways || []) if (w.ma && o.f.volts && o.legs[w.from] != 'GND' && /^GND$/i.test(w.to) && o.legs[w.to] && o.legs[w.to] != 'GND') {
-        stop(cap0(o.me) + ' has no ground', 'Its ground leg must go to ground on the main board.', [o.id]);
+        stop(cap0(o.me) + ' has no ground', 'Its ground leg must go to ground on the main board.', [o.id], 'ground:' + o.id);
       }
       for (const [n] of o.f.legs || []) if (!o.legs[n] && !o.f.free?.includes(n)) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where leg ${n} goes.`, [o.id]);
       if (o.f.needs && o.f.needs != V) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs} V.`, [o.id]);
       const gets = powLegsOf(o).map(l => o.legs[l]).filter(Boolean).map(n => { const v = railAt(n, baseFixed); return v > .01 ? v : outs.includes(n) ? V : 0; }).filter(v => v > 0);
       if (o.f.volts) for (const v of new Set(gets)) if (v < o.f.volts[0] || v > o.f.volts[1]) {
-        pr.supplyFaults?.add(o.id);
         misfit.add(o.id);
-        stop(`${cap0(o.me)} does not fit ${v} V`, `It gets ${v} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
+        stop(`${cap0(o.me)} does not fit ${v} V`, `It gets ${v} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id], 'supply:' + o.id);
       }
       if (bread && fullRun && !o.f.ways?.length && !o.f.gets) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
     }
