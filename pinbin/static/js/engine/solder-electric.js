@@ -100,8 +100,9 @@ function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wi
   if (L.some(l => l[0] == 'stop')) return L; // Without these, the voltages mean nothing
   // Analyze the actual variant, including off-board components. Supply pin labels
   // need not be voltage names. A voltage name alone never creates a source.
+  const wrongSupply = new Set();
   if (program && brain?.f.pin?.volts) {
-    const common = fixedCircuit(brain, parts, net, legs, gndPins, program, !!cell);
+    const common = fixedCircuit(brain, parts, net, legs, gndPins, program, !!cell, wrongSupply);
     L.push(...common);
   }
 
@@ -158,6 +159,7 @@ function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wi
     if (full.every(s => s.root(g) != s.root('GND')) && !(least < -.01)) stop(`${cap0(o.me)} has no ground`, `${cap0(legSay(`${o.id}.GND`, 0))} does not go to ground, so the electricity has no way back.`, [o.id]);
     else if (least < -.01) stop(`${cap0(o.me)} is the wrong way around`, `Plus and minus are swapped at ${o.me}. This can break it.`, [o.id]);
     else if (top === undefined || !top) stop(`${cap0(o.me)} gets no power`, `Nothing brings power to ${legSay(`${o.id}.${n}`, 0)}.`, [o.id]);
+    else if (wrongSupply.has(o.id) && (top > hi || empty < lo)) continue;
     else if (top > hi) stop(`${cap0(o.me)} gets too much`, `It can get ${V(top)}, and it can take ${V(hi)}. More can break it.`, [o.id]);
     else if (!best.held(p)) stop(`${cap0(o.me)} gets its power through a resistor`, 'The resistor holds too much back, so the part does not work well.', [o.id]);
     else if (empty < lo) stop(`${cap0(o.me)} gets too little`, `It can get only ${V(empty)}, and it needs ${V(lo)}.`, [o.id]);
@@ -260,6 +262,9 @@ function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wi
     drivers.push(driver);
     const h = full.find(s => s.held(n))?.held(n);
     if (h) { stop(`${cap0(o.me)} pushes against ${h.kind == 'minus' ? 'ground' : h.me}`, `Leg ${l} sends a signal, and it goes straight to ${h.kind == 'minus' ? 'ground' : h.me}. This can break ${o.me}.`, [o.id]); continue; }
+    // An invalid supply is already a Stop. Never infer an output voltage
+    // from that supply. An explicit signal level is still checked.
+    if (wrongSupply.has(o.id) && o.f.sends === undefined) continue;
     const powV = o.f.gets?.[0] ? most(full, s => s.of(net(o, o.f.gets[0][0]))) : undefined;
     const sigV = typeof o.f.sends == 'number' ? o.f.sends : powV ?? o.f.needs ?? o.f.volts?.[1];
     if (sigV !== undefined) {
@@ -424,7 +429,7 @@ function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wi
 
 // The common checks need only connections and limits. Battery voltage, charging,
 // wire gauges and physical continuity stay with the assembly solver above.
-function fixedCircuit(brain, parts, net, legs, ground, program, battery) {
+function fixedCircuit(brain, parts, net, legs, ground, program, battery, supplyFaults) {
   const { pin, supply } = brain.f, record = FIT[brain.part], rails = new Map(), spare = {}, assigned = {};
   for (const [name, s] of Object.entries(supply)) {
     const rail = String(s.volts).replace('.', 'V') + (Number.isInteger(s.volts) ? 'V' : '');
@@ -443,5 +448,5 @@ function fixedCircuit(brain, parts, net, legs, ground, program, battery) {
     }
     cast[o.id] = { ...o, legs: wired, f };
   }
-  return circuit({ cast, main: { f: board }, data: { board: brain.part }, plan: { pin: assigned }, program, wires: () => [], battery });
+  return circuit({ cast, main: { f: board }, data: { board: brain.part }, plan: { pin: assigned }, program, wires: () => [], battery, supplyFaults });
 }

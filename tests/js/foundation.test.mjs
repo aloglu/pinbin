@@ -103,6 +103,7 @@ function compare(things, body, expected, pin = 'D1', checks = []) {
   for (const rows of [bread, solder]) {
     const errors = rows.filter(r => r[0] != 'none');
     for (const text of checks) assert.ok(errors.some(([level, title]) => level == 'check' && text.test(title)), JSON.stringify(rows));
+    if (expected?.source == 'does not fit 5 V') assert.equal(errors.filter(c => c[0] == 'stop').length, 1, JSON.stringify(errors));
     if (expected?.source == 'no resistor') assert.equal(errors.filter(c => expected.test(c[1])).length, 1);
     if (expected) assert.ok(errors.some(([level, title]) => level == 'stop' && expected.test(title)), JSON.stringify(rows));
     else assert.deepEqual(errors.filter(([level, title]) => level == 'stop' || !checks.some(re => re.test(title))), []);

@@ -364,7 +364,7 @@ test('external components (beside: true) plan, wire with contact types, check el
   // 2. 3.3 V external sensor powered from external Uno's 5 V -> Stop
   const overV = structuredClone(proj);
   overV.with.s33 = { part: 'sens33', beside: true, legs: { GND: 'GND', VCC: '5V', OUT: 'BTN' } };
-  assert.match(checkOne(overV, false).wrong.join('\n'), /Stop\. The low-volt sensor gets too much/);
+  assert.match(checkOne(overV, false).wrong.join('\n'), /Stop\. The low-volt sensor does not fit 5 V/);
   // 3. 3.3 V external sensor powered from a 3.3V pin but receiving 5 V signal from 5 V board -> Stop
   const overIo = structuredClone(proj);
   overIo.with.ctrl.part = 'ctrl-dual';

@@ -481,7 +481,11 @@ export function circuit(pr, bread = false) {
       for (const [n] of o.f.legs || []) if (!o.legs[n] && !o.f.free?.includes(n)) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where leg ${n} goes.`, [o.id]);
       if (o.f.needs && o.f.needs != V) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs} V.`, [o.id]);
       const gets = powLegsOf(o).map(l => o.legs[l]).filter(Boolean).map(n => { const v = railAt(n, baseFixed); return v > .01 ? v : outs.includes(n) ? V : 0; }).filter(v => v > 0);
-      if (o.f.volts) for (const v of new Set(gets)) if (v < o.f.volts[0] || v > o.f.volts[1]) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${v} V`, `It gets ${v} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
+      if (o.f.volts) for (const v of new Set(gets)) if (v < o.f.volts[0] || v > o.f.volts[1]) {
+        pr.supplyFaults?.add(o.id);
+        misfit.add(o.id);
+        stop(`${cap0(o.me)} does not fit ${v} V`, `It gets ${v} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
+      }
       if (bread && fullRun && !o.f.ways?.length && !o.f.gets) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
     }
     for (const n of nets) if (bread && !kindOf(n) && !pins.includes(n) && !isBus(n) && parts.filter(o => Object.values(o.legs).includes(n)).length < 2) { const o = parts.find(o => Object.values(o.legs).includes(n)); stop(`${cap0(o.me)} has a wire that goes nowhere`, `Nothing else uses the connection ${n}, and the program does not name it.`, [o.id]); }

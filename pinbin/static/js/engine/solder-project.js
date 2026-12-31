@@ -259,8 +259,14 @@ export function makeSolder(data, plan) {
   }
   const solderedOn = bid => all.filter(o => !o.off && o.boardId == bid && o.f.legs && !o.f.seat).map(o => o.id);
   const spot = k => { const bid = split(k)[0].boardId; return from(k, 1, solderedOn(bid), bid).say; };
-  const endSay = k => { const o = split(k)[0]; return o.off ? legSay(k, 0) : o.f.seat || o.f.row ? `${legSay(k, 1)} (${spot(k)})` : spot(k); }; // The end of a wire, seen from the back
-  const frontSay = k => { const o = split(k)[0], onB = multi && o.boardId ? ` on ${boardMap[o.boardId].name}` : ''; return o.off ? legSay(k, 0) : o.f.row ? legSay(k, 0) + onB : `${legSay(k, 0)}${onB} (${from(k, 0, solderedOn(o.boardId), o.boardId).say})`; };
+  function located(k, back) {
+    const o = split(k)[0], label = legSay(k, back);
+    if (o.off) return label;
+    const board = !back && multi ? ' on ' + boardMap[o.boardId].name : '';
+    const place = !back && o.f.row ? label : from(k, back, solderedOn(o.boardId), o.boardId).say;
+    return label + board + (place == label ? '' : ' (' + place + ')');
+  }
+  const endSay = k => located(k, 1), frontSay = k => located(k, 0);
   const show = k => { if (Array.isArray(k)) return ''; const [o, n] = split(k), tag = o.tag || o.f.tag, t = o.f.tags?.[n]; return tag ? tag + (t ? ' ' + t : '') : t || n; };
 
   // ---- Words with places in them
