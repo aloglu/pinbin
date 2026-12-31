@@ -32,6 +32,9 @@ test('planSolder plans a board with socket rows, edges, helps, variants, and leg
     { id: 'vmod', rev: 1, owned: 1, name: 'Vertical mod', type: 'Sensors', fit: { solder: { me: 'the vertical module', seat: true, z: 2, legs: [['VCC', 0, 0], ['GND', 0, 1], ['OUT', 0, 2]], gets: [['VCC', 2.5, 3.6]], ma: 5 } } },
     { id: 'tiny-pcb', rev: 1, owned: 1, name: 'Tiny board', type: 'Boards to build on', fit: { solder: { board: { cols: 2, rows: 2, size: [10, 10], most: 2, posts: [] } } } },
     { id: 'pad-s', rev: 1, owned: 1, name: 'Foam pad', type: 'Screws and covers', fit: { solder: { me: 'the pad', z: 5 } } },
+    { id: 'sledr', rev: 1, owned: 1, name: 'Red LED', type: 'Lights', shape: { ready: 'led', color: 'red' }, fit: { body: [{ a: [1.27, 0], b: [1.27, 0], r: 2.9 }], solder: { me: 'the red LED', legs: [['plus', 0, 0], ['minus', 1, 0]], say: { plus: 'long leg', minus: 'short leg' }, put: 'Long leg into {at plus}, short into {next plus minus}.', ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }] } } },
+    { id: 'sledg', rev: 1, owned: 1, name: 'Green LED', type: 'Lights', shape: { ready: 'led', color: 'green' }, fit: { like: 'sledr', me: 'the green LED', ways: [{ from: 'plus', to: 'minus', one: 1, v: 1.9, max: 20 }] } },
+    { id: 'snpn', rev: 1, owned: 1, name: 'Transistor', type: 'Small parts', shape: { ready: 'to-92', text: 'TEST', below: 'NPN' }, fit: { body: [{ x: 0, y: .65, w: 4.8, h: 3.6 }], flat: [0, -1], solder: { me: 'the transistor', legs: [['C', -1, 0], ['B', 0, 0], ['E', 1, 0]], put: 'Put C into {at C}, B into {at B}, E into {at E}.', ways: [{ from: 'B', to: 'E', gate: 1, one: 1, v: .7, gain: 40 }, { from: 'C', to: 'E', one: 1, press: 1, max: 500 }] } } },
   ];
   take({ draft: [], ...records, part: [...records.part, ...extra] }); takeFits();
 
@@ -114,4 +117,29 @@ test('planSolder plans a board with socket rows, edges, helps, variants, and leg
   // 4. Impossible board (part larger than 2x2 board) fails cleanly
   const tiny = { ...proj, board: 'tiny-pcb' };
   assert.match(planSolder(tiny).bad, /No place for/);
+
+  // 5. Ready-made LED (inherited via like) and TO-92 transistor plan, check, and draw cleanly on a solder board
+  const ledProj = {
+    id: 'ledp', name: 'LED switch', goal: 'Switches a green LED with a transistor.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3', P1: 'DRV' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      rb: { part: 'r100000', legs: { 1: 'DRV', 2: 'BASE' } },
+      rl: { part: 'r100000', legs: { 1: '3V3', 2: 'ANODE' } },
+      led: { part: 'sledg', legs: { plus: 'ANODE', minus: 'SINK' } },
+      q1: { part: 'snpn', legs: { B: 'BASE', C: 'SINK', E: 'GND' } },
+    },
+    nets: { '3V3': { job: 'power' } },
+    solder: [{ on: ['rb'], t: 'Base resistor' }, { on: ['rl'], t: 'LED resistor' }, { on: ['led'] }, { on: ['q1'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Check LED', b: 'Plug in USB.' }] }],
+  };
+  const lr = planSolder(ledProj, { ms: 8000 });
+  assert.equal(lr.bad, undefined, lr.bad);
+  const lpr = makeSolder(ledProj, lr.plan);
+  assert.deepEqual(lpr.wrong(), []);
+  assert.equal(lpr.checks().filter(c => c[0] == 'stop').length, 0);
+  const svg = lpr.flat([], []);
+  assert.ok(svg.includes('#35b757'), 'green LED dome drawn in flat solder view');
+  assert.ok(svg.includes('#26292c'), 'TO-92 transistor drawn in flat solder view');
 });

@@ -240,4 +240,12 @@ test('socket rows without custom step text get default title, endpoints, and slu
   assert.equal(sockWires.length, 2);
   assert.notEqual(sockWires[0].t, sockWires[1].t);
   assert.ok(sockWires.every(w => / [12]$/.test(w.t)), 'wires whose titles share a slug get numbered');
+  // Square and landscape boards adjust the orientation wording
+  const b0 = padsOf('pcb-a').board, saved = structuredClone(b0);
+  try {
+    b0.size = [50, 50];
+    assert.match(flat(made(() => {})).find(s => s.t == 'Hold the board upright').b, /Count the holes: 14 across and 20 down\. Make a small pen mark at the top edge\./);
+    b0.size = [60, 40]; b0.cols = 20; b0.rows = 14;
+    assert.match(flat(made(() => {})).find(s => s.t == 'Hold the board upright').b, /Count the holes: 20 along a long edge and 14 along a short edge\. Put a long edge at the top/);
+  } finally { Object.assign(b0, saved); }
 });

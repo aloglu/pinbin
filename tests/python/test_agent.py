@@ -714,8 +714,12 @@ def test_a_new_model_waits_and_the_person_keeps_it(web):
     def part():
         return next(p for p in web.get("/api/workshop").json()["part"] if p["id"] == "thing")
     assert part()["newshape"] == EVERY["newshape"] and "shape" not in part()
-    # The numbers are long, so an agent gets them only when it asks for them
-    assert f"A 3D model with {len(EVERY['newshape']['items'])} things" in good(web, "read", ids=["thing"]) and '"every"' not in good(web, "read", ids=["thing"]) and '"every"' in good(web, "read", ids=["thing"], shapes=True)
+    # The numbers are long, so an agent gets them only when it asks for them, while size and any 2.54 mm grid stay visible
+    read_short = good(web, "read", ids=["thing"])
+    assert f"A 3D model with {len(EVERY['newshape']['items'])} things, {EVERY['newshape']['size'][0]} × {EVERY['newshape']['size'][1]} mm" in read_short and '"every"' not in read_short and '"every"' in good(web, "read", ids=["thing"], shapes=True)
+    board_model = {"from": {"title": "Test", "text": "Test board."}, "size": [100, 50], "thick": 1.6, "items": [{"is": "plate", "at": [0, 0, 0], "size": [100, 50], "high": 1.6, "as": "board"}, {"is": "sheet", "at": [3, 3, 1.6], "grid": [38, 18, 2.54, 2.54], "r": 0.5, "as": "black"}]}
+    assert not change(web, {"do": "create", "kind": "part", "id": "gridboard", "data": {"name": "Grid board", "type": "Boards to build on", "newshape": board_model}})[1]
+    assert "100 × 50 mm, 38 × 18 grid (2.54 mm)" in good(web, "read", ids=["gridboard"])
     # Nobody can go around the person, and nothing else keeps it
     assert "Send it as newshape" in change(web, {"do": "edit", "id": "thing", "rev": 1, "set": {"shape": EVERY["newshape"]}})[0]
     assert "Send it as newshape" in change(web, {**make, "id": "other", "data": {"name": "Other", "type": "Tools", "shape": EVERY["newshape"]}})[0]

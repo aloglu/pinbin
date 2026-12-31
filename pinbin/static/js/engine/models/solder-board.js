@@ -2,13 +2,13 @@
 // y 0 is the side of the board with the parts. Each part is built around its first leg, and then turned to its place.
 import { PITCH } from '../drawing.js';
 import { BLACK } from '../core.js';
-import { legsAt } from '../fit.js';
+import { flatWay, inLed, inTo92, legsAt } from '../fit.js';
 import { standsAt } from '../solder-drawing.js';
 import { P3 } from './boards.js';
 import { M3 } from './index.js';
 
 export function SOLDER3(K) {
-  const { own, T, V, pi, std, phy, mask, alu, steel, solder, tin, mesh, group, round, plate, bx, cyl, lathe, many, tube, joint, ring, holeAt, lead, resBody, sockets } = K, P1 = PITCH, white = () => std('#f2f1ec', .42);
+  const { own, T, V, pi, std, phy, mask, alu, steel, solder, tin, mesh, group, round, plate, bx, cyl, lathe, many, tube, joint, ring, holeAt, lead, resBody, ledTop, npn, sockets } = K, P1 = PITCH, white = () => std('#f2f1ec', .42);
   let j0; const once = () => j0 ||= joint(.86), low = (g, x, z, d = 3) => mesh(g, new T.CylinderGeometry(.26, .26, d, 8), tin(), x, -d / 2 + .2, z), drop = (g, x, z) => { const m = mesh(g, once(), solder(), x, -1.6, z); m.rotation.x = pi; m.userData.drop = 1; return m; }; // drop: the solder at a leg, on the back
   const legs2 = (g, l, y = 1.2) => l.forEach(([x, z]) => { lead(g, [[x, -2.8, z], [x, y, z]], tin(), .27); drop(g, x, z); });
 
@@ -24,6 +24,8 @@ export function SOLDER3(K) {
   // How a part stands. l: its legs. pr: the project. far: another point, seen from this part. A ready-made model knows how it stands. Every other model says it, in its field stand.
   function standOf(o, l, pr, far) {
     const [is, d, ...more] = o.p.m3 || [], g = group(); if (o.f.corner) return posts(pr.board); if (o.f.row) return sock(l); if (is == 'res') return res(d, l); if (is == 'ely' && l.length == 2) return ely(l, ...more);
+    if (inLed(o)) { ledTop(g, d[0], P1 / 2, 5, 0); l.forEach(([x, z]) => { lead(g, [[x, -2.8, z], [x, 5.6, z]], tin(), .25); drop(g, x, z); }); return g; }
+    if (inTo92(o)) { const m = npn(-2.8, 3.6, flatWay(o), o.p.m3.slice(1)); m.position.set(o.f.legs[1][1] * P1, 0, o.f.legs[1][2] * P1); g.add(m); l.forEach(p => drop(g, ...p)); return g; }
     if (is == 'data' && d.stand) { const m = own.standing(d, d.stand.items); if (o.f.seat) m.position.y += 8.5; g.add(m); } else l.forEach(([x, z]) => low(g, x, z)); // Without a model, only its legs show
     if (!o.f.seat) l.forEach(p => drop(g, ...p)); if (o.plug && o.f.plug) plugIn(g, ['plus', 'minus'].map(n => far(`${o.plug}.${n}`)), o.f.plug.from, o.f.plug.via); return g;
   }

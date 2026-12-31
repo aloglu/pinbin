@@ -285,7 +285,7 @@ function refocus() {
 export function turnScene() {
   const pr = planNow();
   if (!is3()) { ST.side = +!ST.side; return showProject(pr, 'turn'); }
-  if (!M3.cur.moved) { ST.side = +!ST.side; M3.look(aim(pr), true); } else { M3.over2(); ST.side = +M3.under(); }
+  if (!M3.cur.moved) { ST.side = +!ST.side; M3.look(aim(pr), true); } else { M3.over2(true); ST.side = +M3.under(); }
 }
 export function sceneMode(m) {
   const pr = planNow();

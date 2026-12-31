@@ -61,7 +61,8 @@ test('a part for a board that the person solders', () => {
   for (const k of ['max', 'ma', 'watt', 'cap']) assert.match(wrong(put(SOLDER, 'solder.ways', [{ from: '1', to: '3', [k]: 0 }])), new RegExp(`ways: ${k} must be`), k);
   assert.match(wrong(put(SOLDER, 'solder.ma', 0)), /with ma/);
   assert.equal(wrong({ solder: { me: 'the holder', row: 10 } }), ''); assert.match(wrong({ solder: { me: 'the thing', legs: LEGS.slice(0, 2).concat([['3', 2, 0]]) } }), /put must say which leg/); assert.equal(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1 } }), '');
-  assert.equal(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, body: [{ x: 2, y: 0, w: 6, h: 3 }], turns: [0, 1], spans: [1, 2] } }), '');
+  assert.equal(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, body: [{ x: 2, y: 0, w: 6, h: 3 }], flat: [0, -1], turns: [0, 1], spans: [1, 2] } }), '');
+  for (const bad of [[1, 1], [1], [0, 1, 0], [.5, .5], 5]) assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, flat: bad } }), /solder: flat must be/);
   assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, body: [] } }), /solder: body must be/);
   assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, turns: [] } }), /solder: turns must be/);
   assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, turns: 5 } }), /solder: turns must be/);
@@ -69,13 +70,15 @@ test('a part for a board that the person solders', () => {
   assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 1, 0]], plain: 1, spans: [1, 2] } }), /solder: spans must be/);
   assert.match(wrong({ solder: { me: 'the pad', spans: [1] } }), /solder: spans must be/);
   assert.match(wrong({ solder: { me: 'the thing', legs: [['1', 0, 0], ['2', 'n', 0]], plain: 1, spans: [1, 0] } }), /solder: spans must be/);
-  // takeFits: solder.body overrides fit.body, plain parts inherit fit.body, main boards do not, and resistors get rod/turns/spans defaults
-  js(`P.sb1 = { id: 'sb1', fit: { body: [{ x: 0, y: 0, w: 4, h: 4 }], solder: { me: 'the a', plain: 1, legs: [['1', 0, 0], ['2', 1, 0]] } } };
+  // takeFits: solder.body overrides fit.body, plain parts inherit fit.body/flat, like inherits solder, main boards do not inherit body, and resistors get rod/turns/spans defaults
+  js(`P.sb1 = { id: 'sb1', fit: { me: 'the base a', body: [{ x: 0, y: 0, w: 4, h: 4 }], flat: [0, -1], solder: { plain: 1, legs: [['1', 0, 0], ['2', 1, 0]], ways: [{ from: '1', to: '2', one: 1, v: 2, max: 20 }] } } };
     P.sb2 = { id: 'sb2', fit: { body: [{ x: 0, y: 0, w: 4, h: 4 }], solder: { me: 'the b', plain: 1, legs: [['1', 0, 0], ['2', 1, 0]], body: [{ x: 1, y: 0, w: 8, h: 3 }] } } };
     P.sb3 = { id: 'sb3', fit: { board: { volts: 3.3 }, body: [{ x: 0, y: 0, w: 20, h: 10 }], solder: { me: 'the c', plain: 1, legs: [['1', 0, 0], ['2', 1, 0]] } } };
-    P.sb4 = { id: 'sb4', fit: { ohm: 1000 } }; takeFits();`);
-  assert.deepEqual(JSON.parse(js(`JSON.stringify([PADS.sb1.body, PADS.sb2.body, PADS.sb3.body ?? null, PADS.sb4.body, PADS.sb4.turns, PADS.sb4.spans])`)), [[{ x: 0, y: 0, w: 4, h: 4 }], [{ x: 1, y: 0, w: 8, h: 3 }], null, 'rod', [0, 1, 2, 3], [4, 5]]);
-  js(`delete P.sb1; delete P.sb2; delete P.sb3; delete P.sb4; takeFits();`);
+    P.sb4 = { id: 'sb4', fit: { ohm: 1000 } };
+    P.sb5 = { id: 'sb5', fit: { like: 'sb1', me: 'the green a', ways: [{ from: '1', to: '2', one: 1, v: 1.9, max: 20 }] } };
+    P.sb6 = { id: 'sb6', fit: { like: 'sb1' } }; takeFits();`);
+  assert.deepEqual(JSON.parse(js(`JSON.stringify([PADS.sb1.me, PADS.sb1.body, PADS.sb1.flat, PADS.sb2.body, PADS.sb3.body ?? null, PADS.sb4.body, PADS.sb4.turns, PADS.sb4.spans, PADS.sb5.me, PADS.sb5.legs.length, PADS.sb5.body, PADS.sb5.flat, PADS.sb5.ways[0].v, PADS.sb6.me, PADS.sb6.ways[0].v])`)), ['the base a', [{ x: 0, y: 0, w: 4, h: 4 }], [0, -1], [{ x: 1, y: 0, w: 8, h: 3 }], null, 'rod', [0, 1, 2, 3], [4, 5], 'the green a', 2, [{ x: 0, y: 0, w: 4, h: 4 }], [0, -1], 1.9, 'the base a', 2]);
+  js(`delete P.sb1; delete P.sb2; delete P.sb3; delete P.sb4; delete P.sb5; delete P.sb6; takeFits();`);
   assert.equal(wrong({ solder: { me: 'the battery', plug: { from: [[0, 1, 0], [2, 1, 0]], via: [[[5, 1, 5]], [[7, 1, 5]]] } } }, 'plug'), '');
   const POWER = { solder: { me: 'the battery', power: [3, 4.2] } }; each(POWER, 'thing', [true, [4.2, 3], [4.2, 4.2], [3], [.4, 4.2], [3, 30.1], 4.2].map(v => ['solder.power', v, /power must be the volts of the battery, \[empty, full\]/])); assert.equal(wrong(put(POWER, 'solder.power', [.5, 30])), '');
   const PERF = { solder: { board: { cols: 20, rows: 14, size: [60, 40], most: 3, posts: [[27, 17, 3]] } } }; each(PERF, 'thing', [['solder.board', {}, /board needs cols and rows/], ['solder.board.cols', 1, /board needs/], ['solder.board.most', 5, /board needs/], ['solder.board.posts', [[1, 2]], /board needs/], ['solder.board.pitch', 1, /board needs/]]);

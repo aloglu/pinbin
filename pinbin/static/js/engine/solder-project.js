@@ -123,7 +123,7 @@ export function makeSolder(data, plan) {
     return [
       ['Get ready', [
         battery ? act('Keep the battery and USB away', 'You solder everything without power. Put the battery somewhere safe. The steps say when it comes in.') : act('Keep USB away', 'You solder everything without power. The steps say when the cable comes in.'),
-        act('Hold the board upright', `Count the holes: ${cols} along a short edge and ${rows} along a long edge. Put a short edge at the top and make a small pen mark there. All steps use this direction. If you count something else, stop.`, [data.board]),
+        act('Hold the board upright', board.size[0] == board.size[1] ? `Count the holes: ${cols} across and ${rows} down. Make a small pen mark at the top edge. All steps use this direction. If you count something else, stop.` : (() => { const top = board.size[0] < board.size[1] ? 'short' : 'long', side = top == 'short' ? 'long' : 'short'; return `Count the holes: ${cols} along a ${top} edge and ${rows} along a ${side} edge. Put a ${top} edge at the top and make a small pen mark there. All steps use this direction. If you count something else, stop.`; })(), [data.board]),
         act('Solder safely', 'The tip of the iron burns you immediately. Keep it in its stand. Open a window and wear glasses. Wash your hands when you are finished.'),
         meterStep(), ...all.filter(o => o.f.test).map(o => act(o.f.test.t, o.test || o.f.test.b, [], { res: o.f.test.res })),
       ]],

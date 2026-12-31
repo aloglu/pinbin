@@ -48,7 +48,7 @@ TOOLS = [
          "missing": {"type": "string", "enum": list(MISSING), "description": "not-checked: nobody checked its details. no-model: it has no 3D model. new-model: a new 3D model waits until the person keeps or deletes it"}}, "additionalProperties": False}},
     {"name": "read", "title": "Read records", "description": "Complete records by id, 1 to 10. For a project you also get what the person sees: checks, wires, pins, every step and which ones are done. For an organizer you also get what is in each drawer. To see what is in a box, use look with its name.",
      "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": _ID, "minItems": 1, "maxItems": 10},
-         "shapes": {"type": "boolean", "description": "Also every number of the 3D models that came with the parts. They are long, so ask for them only to change a model"},
+         "shapes": {"type": "boolean", "description": "Also every number of the 3D models that came with the parts (including board sizes and hole grids). They are long, so ask for them when you need geometry or to change a model"},
          "pictures": {"type": "boolean", "description": "Also pictures of the 3D models of these parts from all sides, and what looks wrong in them. An answer has room for two. A model that waits comes instead of the one that the person kept"}}, "required": ["ids"], "additionalProperties": False}},
     {"name": "change", "title": "Change the workshop", "description": "One change with one or more actions. All of them are saved, or none. Every change stays in the history and can be undone. "
      "With draft: true, one project and what it needs wait in Pinbin. The person sees it with pictures and steps, and presses Keep or Delete, or tells you what to change. Send the complete change again to replace the draft. "
@@ -329,7 +329,12 @@ def _unstood(now, did):
 
 
 def _model(shape):
-    return f"The ready-made 3D model “{shape['ready']}”" if "ready" in shape else f"A 3D model with {_many(len(shape['items']), 'thing', 'things')}"
+    if "ready" in shape:
+        return f"The ready-made 3D model “{shape['ready']}”"
+    size = f", {shape['size'][0]} × {shape['size'][1]} mm" if isinstance(shape.get("size"), list) and len(shape["size"]) == 2 else ""
+    grids = [f"{i['grid'][0]} × {i['grid'][1]} grid (2.54 mm)" for i in shape.get("items", ()) if isinstance(i, dict) and isinstance(i.get("grid"), list) and len(i["grid"]) == 4 and i["grid"][2] == 2.54 and i["grid"][3] == 2.54 and i["grid"][0] >= 2 and i["grid"][1] >= 2]
+    grid = f", {grids[0]}" if grids else ""
+    return f"A 3D model with {_many(len(shape['items']), 'thing', 'things')}{size}{grid}"
 
 
 def _many(n, one, more):

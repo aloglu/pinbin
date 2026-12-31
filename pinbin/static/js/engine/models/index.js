@@ -191,11 +191,16 @@ export const models = T => {
   const middle = m => { const W = host.clientWidth, H = host.clientHeight; for (let i = 0; i < 3; i++) { place(); const [x1, x2, y1, y2] = reach(cur.pts, W, H); slide((x1 + x2) / 2 - (m[0] + (W - m[2])) / 2, (y1 + y2) / 2 - (m[1] + (H - m[3])) / 2); } }; // The same place on the screen from farther away
   // The view that Pinbin chooses. cur.want: { ps: the points to show, view: [turn, tilt], pad, min: the least height in millimeters that stays in view }
   let anim = null, shown0 = ''; const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function startGlide(from) {
+    anim = null; if (calm() || cur.w != host.clientWidth || cur.h != host.clientHeight) return;
+    const to = { ...eye, at: eye.at.clone() }, turn = Math.round((from.a - to.a) / 2 / pi) * 2 * pi; from.a -= turn;
+    if (Math.abs(from.a - to.a) + Math.abs(from.p - to.p) + Math.abs(Math.log(from.d / to.d)) + from.at.distanceTo(to.at) / to.d < .01) return;
+    anim = { from, to, t: performance.now() }; Object.assign(eye, from, { at: from.at.clone() });
+  }
   function settle(smooth) {
     const from = { ...eye, at: eye.at.clone() }, w = cur.want, sig = [host.clientWidth, host.clientHeight, cur.pad, cur.view, face].join(); if (!w?.ps || cur.dFor != sig) fit(); cur.dFor = sig; // With other points to show, only the distance of the whole thing counts here, and that stays the same
     if (w) { const o = [cur.pts, cur.box, cur.view, cur.d]; if (w.ps) { cur.pts = w.ps; cur.box = new T.Box3().setFromPoints(w.ps); } cur.view = w.view; fit(w.pad || cur.pad); const far = w.min / 2 / Math.tan(cam.fov * pi / 360); if (eye.d < far) { eye.d = far; middle(w.pad || cur.pad); } [cur.pts, cur.box, cur.view, cur.d] = o; }
-    anim = null; if (!smooth || calm() || cur.w != host.clientWidth || cur.h != host.clientHeight) return; const to = { ...eye, at: eye.at.clone() }, turn = Math.round((from.a - to.a) / 2 / pi) * 2 * pi; from.a -= turn;
-    if (Math.abs(from.a - to.a) + Math.abs(from.p - to.p) + Math.abs(Math.log(from.d / to.d)) + from.at.distanceTo(to.at) / to.d < .01) return; anim = { from, to, t: performance.now() }; Object.assign(eye, from, { at: from.at.clone() });
+    if (smooth) startGlide(from); else anim = null;
   }
   function glide() { const { from, to, t } = anim, k = Math.min(1, (performance.now() - t) / 420), e = k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; eye.a = from.a + (to.a - from.a) * e; eye.p = from.p + (to.p - from.p) * e; eye.d = from.d * (to.d / from.d) ** e; eye.at.lerpVectors(from.at, to.at, e); if (k < 1) draw3(); else anim = null; }
   const look = (w, smooth) => { cur.want = w; if (!cur.moved) settle(smooth); draw3(); };
@@ -260,7 +265,7 @@ export const models = T => {
   const plane = (x, y, h = TOP) => { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(x / host.clientWidth * 2 - 1, 1 - y / host.clientHeight * 2), cam); const p = r.ray.intersectPlane(new T.Plane(V(0, 1, 0), -h), V(0, 0, 0)); return p && [p.x, p.z]; };
   const near = (x, y, d) => { let n = -1; (cur.pins || []).forEach((p, i) => { const q = px(V(...p)), e = Math.hypot(q[0] - x, q[1] - y); if (e < d) { d = e; n = i; } }); return n; };
   // The same thing seen from the other side, turned over like a page. The far edge stays at the top.
-  const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = () => { anim = null; eye.p = pi - eye.p; eye.a = pi - eye.a; if (cur.moved == 1) return draw3(); cur.moved = 2; refit(); draw3(); }; // moved 2: turned over, but still the whole thing
+  const under = () => !!cur && (anim ? anim.to.p : eye.p) > pi / 2, over2 = smooth => { const from = { ...eye, at: eye.at.clone() }, base = anim ? anim.to : eye; anim = null; eye.p = pi - base.p; eye.a = pi - base.a; eye.d = base.d; eye.at.copy(base.at); if (cur.moved != 1) { cur.moved = 2; refit(); } if (smooth) startGlide(from); draw3(); }; // moved 2: turned over, but still the whole thing
   const sees = (ps, all) => { place(); const right = Math.max(16, cur.pad?.[2] || 0); return ps[all ? 'every' : 'some'](v => { const [x, y] = px(v); return x > 16 && x < host.clientWidth - right && y > 16 && y < host.clientHeight - 16; }); }; // Is one of these points on the screen?
   return { T, recolor, sees, dim, before, clearest, points, look, eye, under, over2, plane, TOP, near, show, draw: draw3, rest: () => { resting = true; }, zoom, turn, pan, reset, at, mid, pins: () => cur.pins?.map(p => V(...p)), V, get cur() { return cur; }, get camera() { return cam; }, render, make, has: k => !!store[k] };
 };

@@ -131,6 +131,8 @@ These numbers are for placement and for the checks of the electricity. Pinbin kn
 
 | Field | Meaning |
 |---|---|
+| `board` | For a perfboard itself (no other fields needed): `{"cols": 18, "rows": 24, "size": [50, 70], "most": 2, "posts": [[-23.2, -33.2, 2.3]]}`. `cols` and `rows`: holes at 2.54 mm spacing; `size`: `[width, depth]` in mm; `most`: max wires on one pad (1 to 4); `posts`: screw-hole keep-outs `[x, y, radius]` in mm from the board center |
+| `legs`, `row`, `seat`, `plain`, `bends`, `z` | `legs`: `[[name, x, y]]` in holes from the first leg (`"n"` for a bendable second leg); `row`: holes in a socket strip (no `legs`); `seat`: `true` for a part that plugs into sockets; `plain`: `true` for symmetric 2- or 3-leg parts; `bends`: `true` for long bendable wire legs; `z`: height layer from `0` to `9` |
 | `body`, `turns`, `spans` | Optional footprint (`body`, same format as on a breadboard; inherits `fit.body` or the 3D `stand` if omitted), allowed quarter turns (`turns`, default `[0, 1, 2, 3]`), and bendable leg hole counts (`spans`, e.g. `[1, 2]` for a small capacitor) |
 | `gets`, `ma` | Of a part that needs power: `[["VCC", 2.5, 3.5]]`, the leg, the least and the most volts, and how many mA it needs. It also needs a leg `GND` |
 | `over` | How many volts more than its own power its signal legs can take. A sheet often says VDD + 0.3 V, so `0.3`. Without it, nothing more is allowed |

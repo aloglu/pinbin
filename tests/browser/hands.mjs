@@ -38,6 +38,20 @@ export const hands = size => async t => {
     await drag([-80, 0]); assert.ok((await eye()).a > now.a + .4); await p.tap('#reset'); await p.is(`document.querySelector('#reset').ariaDisabled == 'true'`); await p.is(`Math.abs(M3.eye.a - ${was.a}) < .01 && Math.abs(M3.eye.p - ${was.p}) < .01`);
   });
 
+  await t.test('Turn glides smoothly on a part and after dragging a project', async () => {
+    for (const [page, move] of [['part-board-a', false], ['project-meter', true]]) {
+      await ready(page);
+      if (move) await drag([60, 20]);
+      const before = await eye(), goal = Math.PI - before.p;
+      await p.evaluate(`document.querySelector('#turn').click(); return 1`);
+      const mid = await p.evaluate(`return [M3.under(), M3.eye.p]`);
+      assert.equal(mid[0], true, `${page}: under flips immediately`);
+      assert.ok(Math.abs(mid[1] - before.p) < Math.abs(goal - before.p) * .5, `${page}: turn starts from the current angle instead of jumping`);
+      await p.is(`Math.abs(M3.eye.p - ${goal}) < .02`, `${page}: turn finishes on the other side`);
+      await p.tap('#reset'); await p.is(`document.querySelector('#reset').ariaDisabled == 'true'`);
+    }
+  });
+
   await t.test('a tap chooses what is under the finger', async () => {
     const find = js => p.evaluate(`const b = view.getBoundingClientRect(); for (let y = 30; y < b.height - 10; y += 6) for (let x = 20; x < b.width - room() - 20; x += 6) { const f = ${js}; if (f) return [[b.x + x, b.y + y], f]; }`);
     await ready('part-board-a'); const [at, pin] = await find(`(i => i >= 0 && 'pin,' + i)(M3.near(x, y, 4))`); await tapAt(at); await felt(() => p.is(`ST.sel?.join() == '${pin}'`), `a tap at ${at}`);

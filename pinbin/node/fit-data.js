@@ -114,7 +114,7 @@ function screen(ask, s) {
 }
 
 // ---- How it sits on a board that the person solders: the field solder
-const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'body', 'turns', 'spans', 'put', 'test', 'row', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'chargeMa', 'pin', 'seat', 'power', 'chargeMax', 'recharge', 'corner', 'top', 'plug'];
+const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'body', 'flat', 'turns', 'spans', 'put', 'test', 'row', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'chargeMa', 'pin', 'seat', 'power', 'chargeMax', 'recharge', 'corner', 'top', 'plug'];
 function wrongPads(ask, id, own) {
   const s = own.solder; if (!ask(isO(s), 'solder must be a set of named fields')) return; ask.only(s, SOLDER, 'solder: ');
   const at = 'solder: ', b = s.board, names = Array.isArray(s.legs) ? s.legs.map(l => l?.[0]) : [], q = kit(ask, id, names);
@@ -122,6 +122,7 @@ function wrongPads(ask, id, own) {
   ask(isT(s.me ?? own.me, 40) && (s.me ?? own.me).startsWith('the '), at + 'me must name it in a sentence, for example "the switch"');
   if (s.legs !== undefined && !legsOk(ask, s.legs, 'solder: legs', 1)) return;
   if (s.body !== undefined) bodyOk(ask, s.body, at + 'body');
+  ask(s.flat === undefined || Array.isArray(s.flat) && s.flat.length == 2 && s.flat.every(Number.isInteger) && Math.abs(s.flat[0]) + Math.abs(s.flat[1]) == 1, at + 'flat must be the direction of the flat side: [0, 1] is toward the person, and [0, -1] is away');
   ask(s.turns === undefined || Array.isArray(s.turns) && s.turns.length && s.turns.every(t => [0, 1, 2, 3].includes(t)), at + 'turns must be a list of quarter turns from 0 to 3');
   ask(s.spans === undefined || s.legs?.some(l => l[1] == 'n') && isL(s.spans, 6) && s.spans.every(v => Number.isInteger(v) && isN(v, 1, 10)), at + 'spans must be a list of 1 to 6 hole counts (1 to 10), only for a part with a bendable leg "n"');
   ask(s.row === undefined || !s.legs && Number.isInteger(s.row) && isN(s.row, 2, 80), at + 'row must be how many holes a new row of sockets has, and then it has no legs of its own');

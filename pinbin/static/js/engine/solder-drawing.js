@@ -1,9 +1,9 @@
 // Flat drawings of a board that you solder, from the plan of a project. Each part is drawn around its first leg, seen from above, and then turned to its place.
 import { C, L, PITCH, R, n2, seq } from './drawing.js';
 import { BLACK } from './core.js';
-import { QUARTER } from './fit.js';
+import { QUARTER, flatWay, inLed, inTo92 } from './fit.js';
 import { flatShape } from './own-shape.js';
-import { res5 } from './parts/families.js';
+import { LIGHTS, res5 } from './parts/families.js';
 import { padsOf } from './solder-fit.js';
 
 const LEGS = '#a9aeb3';
@@ -16,6 +16,8 @@ function topOf(o, at) {
   const [is, d, w] = o.p.m3 || [], r = w / 2; if (o.f.corner) return ''; // A post shows only from the back
   if (o.f.row) return R(-PITCH / 2, -PITCH / 2, o.n * PITCH, PITCH, '#17191b', .2, 'class="ol"') + seq(o.n, i => R(i * PITCH - .45, -.45, .9, .9, '#5b6064'));
   if (is == 'res') return resistorTop(d, at.span * PITCH);
+  if (inLed(o)) return C(PITCH / 2, 0, 2.5, LIGHTS[d][1], 'class="ol"') + C(PITCH / 2 - .5, -.5, .7, '#fff6');
+  if (inTo92(o)) return `<g transform="translate(${o.f.legs[1][1] * PITCH} ${o.f.legs[1][2] * PITCH}) rotate(${flatWay(o) < 0 ? 0 : 180})"><path d="M-2.2 -1.1H2.2A2.4 2.4 0 1 1 -2.2 -1.1Z" fill="#26292c" class="ol"/></g>`;
   if (is == 'ely' && o.f.legs?.length == 2) return `<g transform="translate(${n2(o.f.legs[1][1] * PITCH / 2)} 0)">${C(0, 0, r, '#232836', 'class="ol"')}${R(r - 1.07, -1.4, .7, 2.8, '#d8dce2', .2)}</g>`;
   if (is == 'data' && d.stand) return flatShape(d, d.stand.items);
   return (o.f.legs || []).map(([, x, y]) => C((x == 'n' ? at.span : x) * PITCH, y * PITCH, .5, LEGS)).join(''); // Without a model, only its legs show

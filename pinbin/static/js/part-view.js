@@ -258,4 +258,4 @@ export function setSide(s) {
   if (planNow()) sceneSide(s); else { Object.assign(VIEW, { face: s, x: 0, y: 0, k: 1, moved: false }); showPart(ST.shown); }
   $(`[data-side=${s}]`)?.focus({ preventScroll: true });
 }
-export function turnOver() { if (planNow()) return turnScene(); M3.over2(); VIEW.turned = M3.under(); tools(); }
+export function turnOver() { if (planNow()) return turnScene(); M3.over2(true); VIEW.turned = M3.under(); tools(); }
