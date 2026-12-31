@@ -1178,3 +1178,50 @@ def test_solder_external_parts_headers_firmware_and_coin_cell_via_mcp(web):
     assert not change(web, *parts, proj)[1]
     mf = now(web, "part", "mf")
     assert not change(web, {"do": "edit", "id": "mf", "rev": mf["rev"], "set": {"fit": {"amps": 0.5}}})[1]
+
+
+def test_multi_board_solder_project_via_mcp_share_and_delete_protection(web):
+    """End-to-end MCP creation of a two-perfboard project, share needs, delete protection, and wire re-check."""
+    from pinbin.share import needs as share_needs
+    parts = [
+        {"do": "create", "kind": "part", "id": "pcb-s", "data": {"name": "Small perfboard", "type": "Boards", "fit": {"solder": {"board": {"cols": 10, "rows": 8, "size": [34, 28], "most": 3, "posts": [[-13, -10, 2], [13, -10, 2], [-13, 10, 2], [13, 10, 2]]}}}}},
+        {"do": "create", "kind": "part", "id": "pin-row", "data": {"name": "Pin header, 40-pin", "type": "Wires and sockets", "fit": {"solder": {"me": "the pin header", "row": 40, "cutLoss": 0, "contact": "pin"}}}},
+        {"do": "create", "kind": "part", "id": "ff", "data": {"name": "Jumper wire, socket to socket", "type": "Wires and sockets", "fit": {"amps": 1}}},
+        {"do": "create", "kind": "part", "id": "pbtn", "data": {"name": "Push button, 6 mm", "type": "Buttons and knobs", "fit": {"solder": {"me": "the button", "plain": True, "legs": [["a", 0, 0], ["b", 2, 0]], "ways": [{"from": "a", "to": "b", "press": 1, "ohm": 0}]}}}},
+    ]
+    proj = {
+        "do": "create", "kind": "project", "id": "sign-two", "data": {
+            "name": "Sign lamp", "goal": "Two connected perfboards.", "board": "pcb-a",
+            "boards": {"front": {"part": "pcb-s", "name": "Front board"}, "back": {"part": "pcb-a", "name": "Back board"}},
+            "wire": "wire-a",
+            "with": {
+                "ctrl": {"part": "uno", "beside": True, "legs": {"GND": "GND", "5V": "5V", "2": "BTN"}},
+                "fbtn": {"part": "pbtn", "board": "front", "name": "Mode button", "legs": {"a": "BTN", "b": "GND"}},
+                "fhdr": {"part": "pin-row", "board": "front", "n": 2, "edge": "right", "me": "the front header", "legs": {"1": "GND", "2": "BTN"}},
+                "bhdr": {"part": "pin-row", "board": "back", "n": 2, "edge": "left", "me": "the back header", "legs": {"1": "GND", "2": "BTN"}},
+                "chdr": {"part": "pin-row", "board": "back", "n": 3, "edge": "bottom", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "BTN"}},
+            },
+            "nets": {"5V": {"job": "power"}},
+            "solder": [{"on": ["fbtn"]}, {"on": ["fhdr"]}, {"on": ["bhdr"]}, {"on": ["chdr"]}],
+            "code": "const byte BTN = 2;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); }\nvoid loop() {}",
+            "stages": [{"name": "Try on USB", "try": [{"t": "Send program", "b": "Upload it.", "copy": True}]}],
+        },
+    }
+    text, bad = change(web, *parts, proj)
+    assert not bad, text
+    assert "Two jumper wires share one contact" not in text, text
+    read_text = good(web, "read", ids=["sign-two"])
+    assert "Front board: solder the parts" in read_text and "Back board: solder the parts" in read_text and "Assembly ground wires" in read_text
+    assert "pcb-s: needs 1" in read_text and "pcb-a: needs 1" in read_text and "ff: needs 2" in read_text
+    # Cannot remove the second perfboard while the multi-board project uses it
+    pcb_s = now(web, "part", "pcb-s")
+    rm_text, rm_bad = change(web, {"do": "remove", "id": "pcb-s", "rev": pcb_s["rev"]})
+    assert rm_bad and "Sign lamp uses it" in rm_text
+    # Share needs include both perfboards and jumper wires
+    all_recs = web.app.state.store.all()
+    p_map = {p["id"]: p for p in all_recs["part"]}
+    shared = share_needs(now(web, "project", "sign-two"), p_map)
+    assert {"pcb-a", "pcb-s", "ff", "mf", "uno"}.issubset(set(shared)), shared
+    # Editing ff wire fit re-checks the multi-board project cleanly
+    ff = now(web, "part", "ff")
+    assert not change(web, {"do": "edit", "id": "ff", "rev": ff["rev"], "set": {"fit": {"amps": 0.8}}})[1]

@@ -31,7 +31,7 @@ export function SOLDER3(K) {
       else { const [w, h] = pr.plan.place[o.id]?.size || o.f.size || [20, 14]; bx(g, 0, -1.6, 0, w, 1.6, h, std('#3a3f44', .6)); }
       return g;
     }
-    if (o.f.corner) return posts(pr.board); if (o.f.row) return o.contact == 'pin' ? pinRow(l) : sock(l); if (is == 'res') return res(d, l); if (is == 'ely' && l.length == 2) return ely(l, ...more);
+    if (o.f.corner) return posts(pr.boards?.find(b => b.id == o.boardId)?.spec || pr.board); if (o.f.row) return o.contact == 'pin' ? pinRow(l) : sock(l); if (is == 'res') return res(d, l); if (is == 'ely' && l.length == 2) return ely(l, ...more);
     if (inLed(o)) { ledTop(g, d[0], P1 / 2, 5, 0); l.forEach(([x, z]) => { lead(g, [[x, -2.8, z], [x, 5.6, z]], tin(), .25); drop(g, x, z); }); return g; }
     if (inTo92(o)) { const m = npn(-2.8, 3.6, flatWay(o), o.p.m3.slice(1)); m.position.set(o.f.legs[1][1] * P1, 0, o.f.legs[1][2] * P1); g.add(m); l.forEach(p => drop(g, ...p)); return g; }
     if (is == 'data' && d.stand) { const m = own.standing(d, d.stand.items); if (o.f.seat) m.position.y += 8.5; g.add(m); } else l.forEach(([x, z]) => low(g, x, z)); // Without a model, only its legs show
@@ -56,18 +56,30 @@ export function SOLDER3(K) {
   // ---- A whole project, from its plan
   return function soldered(pr) {
     const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); };
+    const scope = pr.scope ? pr.scope() : (pr.boards ? 'all' : pr.base[0]), multi = !!pr.boards;
+    const boards = multi ? (scope == 'all' ? pr.boards : pr.boards.filter(b => b.id == scope)) : [{ id: pr.base[0], spec: pr.board, at: [0, 0] }];
+    const shown = !multi || scope == 'all' ? Object.values(pr.cast) : Object.values(pr.cast).filter(o => o.boardId == scope);
     const inPlace = id => { const o = M3?.cur?.it?.find(o => o.userData.id == id); return !(o && (!o.visible || o.position.y > 1)); }; // Is this row of sockets on the board at this moment?
     P3[pr.id] = k => {
       const [x, z] = pr.mm(k);
       if (!Array.isArray(k) && pr.OFF_PT?.[k]) { const o = pr.cast[k.split('.')[0]]; return [x, (o?.f.high?.[0] || 0) + (o?.f.high?.[1] || 0), z]; }
-      const h = String(Array.isArray(k) ? k : pr.AT[k]), row = pr.rowsOf.find(o => o.holes.some(q => String(q) == h)), own = !Array.isArray(k) && pr.cast[k.split('.')[0]];
+      const h = String(Array.isArray(k) ? k : pr.AT[k]), bid = !Array.isArray(k) ? pr.cast[k.split('.')[0]]?.boardId : (scope != 'all' ? scope : boards[0].id);
+      const row = pr.rowsOf.find(o => (!bid || o.boardId == bid) && o.holes.some(q => String(q) == h)), own = !Array.isArray(k) && pr.cast[k.split('.')[0]];
       return [x, M3?.under() ? -2.4 : row && inPlace(row.id) ? 8.6 : own?.f.row ? (own.contact == 'pin' ? 6 : 8.6) : .3, z];
     }; // A pin goes into its socket. Before the socket is on the board, the hole itself counts
-    put('obj', pr.base[0], board(pr.board));
-    for (const o of Object.values(pr.cast)) {
+    for (const b of boards) {
+      const m = board(b.spec), [dx, dz] = multi && scope == 'all' ? b.at : [0, 0];
+      m.position.set(dx, 0, dz); put('obj', b.id, m);
+    }
+    for (const o of shown) {
       const [x, z, turn] = standsAt(pr, o), a = -turn * pi / 2, at = pr.plan.place[o.id], q = group(g, x, 0, z), far = k => { const [u, v] = pr.mm(k), c = Math.cos(a), s = Math.sin(a); return [(u - x) * c - (v - z) * s, (u - x) * s + (v - z) * c]; };
       q.rotation.y = a; q.position.y = standsAt(pr, o)[3] || 0; q.add(standOf(o, !o.off && o.f.legs ? legsAt(o.f, { x: 0, y: 0, turn: 0, span: at.span }).map(([, u, v]) => [u * P1, v * P1]) : [], pr, far)); const holder = group(); holder.add(q); put('obj', o.id, holder); // The holder moves up and down when the picture lifts a part
     }
-    const laid = []; pr.wires().forEach(w => put('wire', w.id, w.off ? extWire3(pr, w, P3[pr.id](w.a), P3[pr.id](w.b)) : wire3(pr, w, laid))); return { g, it, fam: pr.id, max: 2.95, view: [-.38, .72] };
+    const laidByBoard = {};
+    pr.wires().filter(w => !multi || scope == 'all' || !w.off && w.board == scope).forEach(w => {
+      if (w.off) put('wire', w.id, extWire3(pr, w, P3[pr.id](w.a), P3[pr.id](w.b)));
+      else put('wire', w.id, wire3(pr, w, laidByBoard[w.board || 'one'] ||= []));
+    });
+    return { g, it, fam: pr.id, max: 2.95, view: [-.38, .72] };
   };
 }

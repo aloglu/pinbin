@@ -7,7 +7,7 @@ import { $, $$, small } from './dom.js';
 import { M3, stopModels } from './engine/models/index.js';
 import { FIND, FINDER, bandSay } from './resistor.js';
 import { boardOf, stripsFlat, stripsOver } from './breadboard.js';
-import { planNow, resetScene, sceneAtHome, sceneMode, sceneNames, sceneSide, turnScene } from './project-view.js';
+import { planNow, resetScene, sceneAtHome, sceneBoard, sceneMode, sceneNames, sceneSide, turnScene } from './project-view.js';
 import { hull, placeBeside, spread, together } from './place-names.js';
 import { ROOM, air, pinNow } from './details.js';
 
@@ -63,6 +63,7 @@ export function showPart(p, fresh) {
   img.hidden = mode != 'photo';
   if (mode == 'photo' && img.getAttribute('src') != photoOf(p)) { img.removeAttribute('src'); img.src = photoOf(p); } // First nothing, or the browser shows the last photo until the new one is here
   $('#flat').hidden = mode == 'photo' || !mode;
+  $('#boards').hidden = true;
   $('#sides').hidden = !d2 || ST.models == 'none';
   if (d2) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" data-bold="${cap0(s)}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');
   $('#undrawn').hidden = !(d2 && [p.undrawn].flat().includes(VIEW.face));
@@ -257,5 +258,10 @@ export function setMode(m) { if (planNow()) return sceneMode(m); Object.assign(V
 export function setSide(s) {
   if (planNow()) sceneSide(s); else { Object.assign(VIEW, { face: s, x: 0, y: 0, k: 1, moved: false }); showPart(ST.shown); }
   $(`[data-side=${s}]`)?.focus({ preventScroll: true });
+}
+export function setBoard(b) {
+  if (!planNow()) return;
+  sceneBoard(b);
+  $(`[data-board="${b}"]`)?.focus({ preventScroll: true });
 }
 export function turnOver() { if (planNow()) return turnScene(); M3.over2(true); VIEW.turned = M3.under(); tools(); }

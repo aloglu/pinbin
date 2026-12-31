@@ -66,6 +66,7 @@ Pinbin can plan a project whose `board` is a board for solder (a part whose `fit
 - **Seated modules:** put socket rows in `with` for every part that sits in sockets (`seat: true`), and set `"under": "main"` (or the id of the socketed part) so Pinbin aligns each socket row directly under its pins.
 - **Standalone header or socket rows:** omit `under` and add `"legs": {"1": "GND", "2": "5V", "3": "SIG"}` (and optional `"edge": "left"`). Pinbin places the strip on the perfboard and routes wires to each pin `1..n` so external parts can plug into the board.
 - **External parts off the board (`beside: true`):** any part that does not sit on the perfboard (such as an external main board, a screen, a clock module, or a panel-mounted button) can join the circuit with `"beside": true`. It does not need `fit.solder` if its part record already has a breadboard `fit` (`board`, `screen`, `beside`, or `legs`). Do not list `beside` parts in `solder`. Pinbin places them beside the perfboard, creates off-board jumper or soldered wire steps in safe order (`mm`, `mf`, `ff`, or your `wire`), counts them in Parts, and includes them in every electrical check.
+- **Multiple physical boards (`boards`):** when a project spans 2 to 4 perfboards, add `"boards": {"front": {"part": "pcb-s", "name": "Front board"}, "back": {"part": "pcb-a", "name": "Back board"}}` (with top-level `"board"` set to one of those perfboard part ids), and set `"board": "front"` or `"board": "back"` on each on-board thing in `with` (leave it out on `beside: true` parts and `in` batteries). Put all items of one `solder` step on the same board. Pinbin plans each board's hole grid and copper-side wires separately, generates inter-board cable steps from shared nets (preferring standalone header/socket rows), runs electrical checks across all boards together, counts every board once in Parts, and lets the person switch between `All` and each board in the picture.
 - **Batteries inside another part (`in`):** for a coin cell inside a module's battery holder, set `"in": "<module>"` instead of `"plug"`. Set `holder` on the module's record (`charge: false`, or its charging volts and `chargeMa`). Pinbin checks charging safety and voltage limits and keeps all batteries in the last stage.
 - **Multiple identical parts:** give each instance a clear `name` (such as `"Start button"` and `"Mode button"`). Pinbin disambiguates generated step and test titles automatically without modifying the shared part record.
 - **Firmware (`code`):** include `"code"` for the program, and set `"copy": true` on the upload step in `stages`. Pinbin shows the Program tab and checks that pin constants in `code` match `with.<main>.legs`.
@@ -104,5 +105,31 @@ Pinbin follows the electricity through the whole assembly, including external pa
     {"name": "First try on USB", "try": [{"t": "Send the program", "b": "Copy the program and upload it.", "copy": true}]},
     {"name": "Install the coin cell", "try": [{"t": "Insert the coin cell", "b": "Put the coin cell into the clock holder, plus side up.", "on": ["coin"]}]}
   ]
+}
+```
+
+## A multi-board solder example
+```json
+{
+  "name": "Sign lamp", "goal": "Two boards joined by a cable, with one shared program.",
+  "board": "pcb-a",
+  "boards": {
+    "front": {"part": "pcb-s", "name": "Front board"},
+    "back":  {"part": "pcb-a", "name": "Back board"}
+  },
+  "wire": "wire-a",
+  "with": {
+    "ctrl": {"part": "uno", "beside": true, "legs": {"GND": "GND", "5V": "5V", "2": "BTN", "3": "LAMP"}},
+    "fbtn": {"part": "btn-a", "board": "front", "name": "Mode button", "legs": {"1": "BTN", "2": "GND"}},
+    "fhdr": {"part": "pin-row", "board": "front", "n": 2, "edge": "right", "me": "the front header", "legs": {"1": "GND", "2": "BTN"}},
+    "bhdr": {"part": "pin-row", "board": "back", "n": 2, "edge": "left", "me": "the back header", "legs": {"1": "GND", "2": "BTN"}},
+    "chdr": {"part": "pin-row", "board": "back", "n": 4, "edge": "bottom", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "BTN", "4": "LAMP"}},
+    "r1":   {"part": "r220", "board": "back", "legs": {"1": "LAMP", "2": "ANODE"}},
+    "led":  {"part": "led-a", "board": "back", "legs": {"plus": "ANODE", "minus": "GND"}}
+  },
+  "nets": {"5V": {"job": "power"}},
+  "solder": [{"on": ["fbtn"]}, {"on": ["fhdr"]}, {"on": ["r1"]}, {"on": ["led"]}, {"on": ["bhdr"]}, {"on": ["chdr"]}],
+  "code": "const byte BTN = 2;\nconst byte LAMP = 3;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); pinMode(LAMP, OUTPUT); }\nvoid loop() {}",
+  "stages": [{"name": "Try on USB", "try": [{"t": "Send the program", "b": "Copy the program and upload it.", "copy": true}]}]
 }
 ```

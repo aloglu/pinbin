@@ -14,6 +14,8 @@ import { wrongSolder } from '../../pinbin/node/solder-data.js';
 import { load, sample } from './load.mjs';
 
 const INVENTED_PARTS = [
+  // Smaller second perfboard for multi-board solder tests
+  { id: 'pcb-s', rev: 1, owned: 2, name: 'Small solder board', type: 'Boards', fit: { solder: { board: { cols: 10, rows: 8, size: [34, 28], most: 3, posts: [[-13, -10, 2], [13, -10, 2], [-13, 10, 2], [13, 10, 2]] } } } },
   // Standalone male pin header strip (0 cut loss) and female socket strip (1 hole lost per cut)
   { id: 'pin-row', rev: 1, owned: 4, name: 'Pin header strip, 40-pin', type: 'Wires and sockets', fit: { solder: { me: 'the pin header', row: 40, cutLoss: 0, contact: 'pin' } } },
   { id: 'sock-cut', rev: 1, owned: 4, name: 'Socket strip, 40-pin', type: 'Wires and sockets', fit: { solder: { me: 'the socket strip', row: 40, cutLoss: 1, contact: 'socket' } } },
@@ -447,4 +449,123 @@ test('batteries inside holders catch charging hazards, voltage limits, unknown h
   assert.deepEqual(wrongSolder(twoBat), []);
   const r2b = checkOne(twoBat, false);
   assert.equal(r2b.wrong, undefined, JSON.stringify(r2b.wrong));
+});
+
+test('multi-board solder projects plan each board, link them, check cross-board electricity, count parts, and scope flat and 3D views', async () => {
+  setup();
+  const multi = {
+    id: 'sign2', name: 'Two-board sign', goal: 'Front button board and back LED board with one shared controller.',
+    board: 'pcb-a',
+    boards: {
+      front: { part: 'pcb-s', name: 'Front board' },
+      back: { part: 'pcb-a', name: 'Back board' },
+    },
+    wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V', 2: 'BTN', 3: 'LAMP' } },
+      fbtn: { part: 'pbtn', board: 'front', name: 'Mode button', legs: { a: 'BTN', b: 'GND' } },
+      fhdr: { part: 'pin-row', board: 'front', n: 2, edge: 'right', me: 'the front cable header', legs: { 1: 'GND', 2: 'BTN' } },
+      bhdr: { part: 'pin-row', board: 'back', n: 2, edge: 'left', me: 'the back cable header', legs: { 1: 'GND', 2: 'BTN' } },
+      chdr: { part: 'pin-row', board: 'back', n: 4, edge: 'bottom', me: 'the control header', legs: { 1: 'GND', 2: '5V', 3: 'BTN', 4: 'LAMP' } },
+      r1: { part: 'r220', board: 'back', legs: { 1: 'LAMP', 2: 'ANODE' } },
+      led: { part: 'sled', board: 'back', legs: { plus: 'ANODE', minus: 'GND' } },
+    },
+    nets: { '5V': { job: 'power' } },
+    solder: [{ on: ['fbtn'] }, { on: ['fhdr'] }, { on: ['r1'] }, { on: ['led'] }, { on: ['bhdr'] }, { on: ['chdr'] }],
+    code: 'const byte BTN = 2;\nconst byte LAMP = 3;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); pinMode(LAMP, OUTPUT); }\nvoid loop() {}',
+    stages: [{ name: 'Try on USB', try: [{ t: 'Send program', b: 'Copy and upload.', copy: true }] }],
+  };
+  assert.deepEqual(wrongSolder(multi), []);
+  const r = checkOne(multi, false);
+  assert.equal(r.wrong, undefined, JSON.stringify(r.wrong));
+  assert.ok(r.plan.boards.front?.at && r.plan.boards.back?.at && r.plan.boards.front.at[0] < r.plan.boards.back.at[0]);
+
+  const pr = makeSolder(multi, r.plan);
+  assert.deepEqual(pr.wrong(), []);
+  assert.equal(pr.checks().filter(c => c[0] == 'stop').length, 0);
+  // Safe order: Get ready -> Front board -> Back board -> External parts & assembly wires -> Check whole assembly -> USB
+  const groups = pr.steps().map(g => g[0]);
+  assert.ok(groups.includes('Front board: solder the parts') && groups.includes('Back board: solder the parts'), groups.join(' -> '));
+  assert.ok(groups.indexOf('Front board: ground wires, on the back') < groups.indexOf('Back board: solder the parts'), groups.join(' -> '));
+  assert.ok(groups.indexOf('Back board: signal wires') < groups.indexOf('Assembly ground wires'), groups.join(' -> '));
+  assert.ok(groups.indexOf('Assembly ground wires') < groups.indexOf('Assembly signal wires'), groups.join(' -> '));
+  assert.ok(groups.indexOf('Assembly signal wires') < groups.indexOf('Assembly power wires'), groups.join(' -> '));
+  assert.ok(groups.indexOf('Assembly power wires') < groups.indexOf('Check the whole assembly'), groups.join(' -> '));
+  assert.ok(groups.indexOf('Check the whole assembly') < groups.indexOf('Try on USB'), groups.join(' -> '));
+  // Inter-board cables use ff (pin header to pin header) and controller cables use mf (Uno socket to pin header)
+  const interW = pr.wires().filter(w => w.inter), extW = pr.wires().filter(w => w.off && !w.inter);
+  assert.equal(interW.length, 2, 'GND and BTN cross between Front board and Back board');
+  assert.ok(interW.every(w => w.k == 'ff' && w.board == 'all'));
+  assert.ok(extW.some(w => w.k == 'mf' && w.board == 'all'));
+  // Parts accounting: both perfboards counted once each, shared controller counted once, strip rows combined, jumper wires counted
+  const needs = Object.fromEntries(pr.needs);
+  assert.equal(needs['pcb-s'], 1); assert.equal(needs['pcb-a'], 1); assert.equal(needs.uno, 1); assert.equal(needs['pin-row'], 1);
+  assert.ok(needs.ff == 2 && needs.mf == 4, JSON.stringify(needs));
+  // Same perfboard part used on both boards counts as 2
+  const sameB = structuredClone(multi); sameB.boards.front.part = 'pcb-a';
+  const rSame = checkOne(sameB, false);
+  assert.equal(rSame.wrong, undefined, JSON.stringify(rSame.wrong));
+  assert.equal(Object.fromEntries(makeSolder(sameB, rSame.plan).needs)['pcb-a'], 2);
+
+  // Scope switching: 'all' shows both boards + labels + cables (two == false); 'front' zooms to Front board only (two == true)
+  ST.board[pr.id] = 'all';
+  assert.equal(pr.scope(), 'all'); assert.equal(pr.two, false); assert.equal(pr.seenFromBack(), false);
+  const allBox = pr.box, svgAll = pr.flat([], []);
+  assert.ok(svgAll.includes('data-i="front"') && svgAll.includes('data-i="back"') && svgAll.includes('Front board') && svgAll.includes('data-w="xg-'));
+  ST.board[pr.id] = 'front';
+  assert.equal(pr.scope(), 'front'); assert.equal(pr.two, true);
+  assert.ok(pr.box[2] < allBox[2], 'single board box is narrower than all-boards box');
+  const svgFront = pr.flat([], []);
+  assert.ok(svgFront.includes('data-i="front"') && !svgFront.includes('data-i="back"') && svgFront.includes('data-i="fbtn"') && !svgFront.includes('data-i="led"'));
+  ST.side = 1;
+  assert.equal(pr.seenFromBack(), true);
+  const svgFrontBack = pr.flat([], []);
+  assert.ok(svgFrontBack.includes('scale(-1 1)') && !svgFrontBack.includes('data-w="xg-'));
+  ST.side = 0;
+
+  // 3D scene builds cleanly in both 'all' and single-board scopes
+  const { Path2D, createCanvas } = await import('@napi-rs/canvas'), wasDoc = globalThis.document, wasPath = globalThis.Path2D;
+  globalThis.document = { createElement: () => createCanvas(1, 1) }; globalThis.Path2D = Path2D;
+  try {
+    const T = await import('../../pinbin/static/vendor/three.module.min.js'), { models } = await import('../../pinbin/static/js/engine/models/index.js');
+    PLAN[pr.id] = pr;
+    ST.board[pr.id] = 'all';
+    const mAll = models(T).make(pr.id);
+    assert.ok(mAll.it.some(o => o.userData.id == 'front') && mAll.it.some(o => o.userData.id == 'back') && mAll.it.some(o => o.userData.id == 'ctrl'));
+    ST.board[pr.id] = 'front';
+    const mFront = models(T).make(pr.id);
+    assert.ok(mFront.it.some(o => o.userData.id == 'front') && !mFront.it.some(o => o.userData.id == 'back') && !mFront.it.some(o => o.userData.id == 'ctrl'));
+  } finally {
+    delete PLAN[pr.id]; delete ST.board[pr.id];
+    if (wasDoc === undefined) delete globalThis.document; else globalThis.document = wasDoc;
+    if (wasPath === undefined) delete globalThis.Path2D; else globalThis.Path2D = wasPath;
+  }
+
+  // Cross-board electrical fault detection: LED on Front board without a resistor driven from Back board / controller -> STOP
+  const crossBad = structuredClone(multi);
+  crossBad.with.fled = { part: 'sled', board: 'front', legs: { plus: 'LAMP', minus: 'GND' } };
+  crossBad.with.fhdr.n = 3; crossBad.with.fhdr.legs['3'] = 'LAMP';
+  crossBad.with.bhdr.n = 3; crossBad.with.bhdr.legs['3'] = 'LAMP';
+  crossBad.solder.push({ on: ['fled'] });
+  assert.match(checkOne(crossBad, false).wrong.join('\n'), /Stop\. The red LED has no resistor/);
+
+  // Validation errors for malformed boards and with.<id>.board
+  const oneBoard = structuredClone(multi); delete oneBoard.boards.back;
+  assert.match(wrongSolder(oneBoard).join('\n'), /boards must name 2 to 4 boards/);
+  const dupName = structuredClone(multi); dupName.boards.back.name = 'Front board';
+  assert.match(wrongSolder(dupName).join('\n'), /two boards have the same name/);
+  const badPart = structuredClone(multi); badPart.boards.front.part = 'r220';
+  assert.match(wrongSolder(badPart).join('\n'), /part must be a board for solder/);
+  const mismatchTop = structuredClone(multi); mismatchTop.board = 'pcb-s'; mismatchTop.boards.front.part = 'pcb-a';
+  assert.match(wrongSolder(mismatchTop).join('\n'), /board must match the part of one of the boards/);
+  const noPartBoard = structuredClone(multi); delete noPartBoard.with.fbtn.board;
+  assert.match(wrongSolder(noPartBoard).join('\n'), /with\.fbtn: board must name one of: front, back/);
+  const besideBoard = structuredClone(multi); besideBoard.with.ctrl.board = 'back';
+  assert.match(wrongSolder(besideBoard).join('\n'), /beside parts sit off the boards/);
+  const mixedSolder = structuredClone(multi); mixedSolder.solder = [{ on: ['fbtn', 'r1'] }, { on: ['fhdr'] }, { on: ['led'] }, { on: ['bhdr'] }, { on: ['chdr'] }];
+  assert.match(wrongSolder(mixedSolder).join('\n'), /every thing in one solder step must sit on the same board/);
+  const emptyBoard = structuredClone(multi); emptyBoard.boards.extra = { part: 'pcb-s', name: 'Extra board' };
+  assert.match(wrongSolder(emptyBoard).join('\n'), /boards\.extra: put at least one part on this board/);
+  const singleWithBoard = { ...multi }; delete singleWithBoard.boards;
+  assert.match(wrongSolder(singleWithBoard).join('\n'), /board is only used when the project has boards/);
 });

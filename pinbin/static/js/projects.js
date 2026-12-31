@@ -33,10 +33,10 @@ function remake() { // After each change of the records. Only a project that is 
   for (const id in MADE) if (!PROJECT[id] && !DRAFTS[id]) { delete MADE[id]; delete PLAN[id]; }
   DESK.splice(0, DESK.length, ...Object.values(PROJECT).filter(d => d.trial).map(d => ({ name: d.trial.name, of: d.id, has: Object.entries(d.trial.has) })));
   for (const d of Object.values(PROJECT)) {
-    const sig = JSON.stringify([madeIn(d), P[d.board]?.rev, ...Object.values(d.with).flatMap(o => [o.part, P[o.part]?.rev, P[P[o.part]?.fit?.like]?.rev])]);
+    const sig = JSON.stringify([madeIn(d), P[d.board]?.rev, ...Object.values(d.boards || {}).map(b => P[b.part]?.rev), ...Object.values(d.with).flatMap(o => [o.part, P[o.part]?.rev, P[P[o.part]?.fit?.like]?.rev])]);
     if (!d.plan || MADE[d.id] == sig) continue;
     delete PLAN[d.id];
-    try { PLAN[d.id] = stateOfDone(planOf(d)); PLAN[d.id].key3 = () => `project ${d.id} ${sig} ${ST.v[d.id] || ''}`; } catch (e) { console.warn(e); } // It needs a part that has no record
+    try { PLAN[d.id] = stateOfDone(planOf(d)); PLAN[d.id].key3 = () => `project ${d.id} ${sig} ${ST.v[d.id] || ''} ${ST.board?.[d.id] || ''}`; } catch (e) { console.warn(e); } // It needs a part that has no record
     MADE[d.id] = sig;
   }
 }
@@ -51,7 +51,7 @@ function remakeDrafts() {
       for (const r of d.parts || []) { if (P[r.id] && !P[r.id].ghost) was[r.id] = P[r.id]; const p = new1(r); delete P[r.id]; P[r.id] = p; }
       takeFits();
       delete PLAN[d.id];
-      try { PLAN[d.id] = Object.assign(stateOfDone(planOf({ ...d.show, id: d.id })), { draft: d, key3: () => `project ${d.id} ${d.rev} ${ST.v[d.id] || ''}` }); } catch (e) { console.warn(e); }
+      try { PLAN[d.id] = Object.assign(stateOfDone(planOf({ ...d.show, id: d.id })), { draft: d, key3: () => `project ${d.id} ${d.rev} ${ST.v[d.id] || ''} ${ST.board?.[d.id] || ''}` }); } catch (e) { console.warn(e); }
       MADE[d.id] = sig;
       for (const r of d.parts || []) { delete P[r.id]; if (was[r.id]) P[r.id] = was[r.id]; }
       takeFits();

@@ -13,12 +13,51 @@ export const RECORDS = { part: M.parts.map(p => ({ ...p, type: 'Boards' })), pro
 
 RECORDS.part.push({ id: 'dark', rev: 1, owned: 1, type: 'Boards', name: 'Dark plate', shape: { from: { title: 'Invented', text: 'For a test.' }, size: [60, 40], thick: 1.6, stuff: { face: { coat: .33, rough: .44, color: '#111217' } }, items: [{ is: 'box', at: [0, 0, 0], size: [60, 40, 1.6], as: 'face' }] } });
 
+// Invented two-perfboard soldered project for the multi-board viewer UI tests
+const MULTI_PARTS = [
+  { id: 'pcb-s', rev: 1, owned: 2, name: 'Small solder board', type: 'Boards', fit: { solder: { board: { cols: 10, rows: 8, size: [34, 28], most: 3, posts: [[-13, -10, 2], [13, -10, 2], [-13, 10, 2], [13, 10, 2]] } } } },
+  { id: 'pin-row', rev: 1, owned: 4, name: 'Pin header strip, 40-pin', type: 'Wires and sockets', fit: { solder: { me: 'the pin header', row: 40, cutLoss: 0, contact: 'pin' } } },
+  { id: 'ff', rev: 1, owned: 20, name: 'Jumper wire, socket to socket', type: 'Wires and sockets', fit: { amps: 1 } },
+  { id: 'pbtn', rev: 1, owned: 6, name: 'Push button, 6 mm', type: 'Buttons and knobs', fit: { solder: { me: 'the button', plain: true, legs: [['a', 0, 0], ['b', 2, 0]], ways: [{ from: 'a', to: 'b', press: 1, ohm: 0 }] } } },
+  { id: 'sled', rev: 1, owned: 6, name: 'Red LED, 5 mm', type: 'Lights and sound', shape: { ready: 'led', color: 'red' }, fit: { solder: { me: 'the red LED', legs: [['plus', 0, 0], ['minus', 1, 0]], put: 'Long leg into {at plus}, short into {next plus minus}.', ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }] } } },
+];
+const MULTI_PROJECT = {
+  id: 'sign2', name: 'Sign lamp', goal: 'Two boards joined by a cable.',
+  board: 'pcb-a', boards: { front: { part: 'pcb-s', name: 'Front board' }, back: { part: 'pcb-a', name: 'Back board' } }, wire: 'wire-a',
+  with: {
+    ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V', 2: 'BTN', 3: 'LAMP' } },
+    fbtn: { part: 'pbtn', board: 'front', name: 'Mode button', legs: { a: 'BTN', b: 'GND' } },
+    fhdr: { part: 'pin-row', board: 'front', n: 2, edge: 'right', me: 'the front header', legs: { 1: 'GND', 2: 'BTN' } },
+    bhdr: { part: 'pin-row', board: 'back', n: 2, edge: 'left', me: 'the back header', legs: { 1: 'GND', 2: 'BTN' } },
+    chdr: { part: 'pin-row', board: 'back', n: 4, edge: 'bottom', me: 'the control header', legs: { 1: 'GND', 2: '5V', 3: 'BTN', 4: 'LAMP' } },
+    r1: { part: 'r220', board: 'back', legs: { 1: 'LAMP', 2: 'ANODE' } },
+    led: { part: 'sled', board: 'back', legs: { plus: 'ANODE', minus: 'GND' } },
+  },
+  nets: { '5V': { job: 'power' } },
+  solder: [{ on: ['fbtn'] }, { on: ['fhdr'] }, { on: ['r1'] }, { on: ['led'] }, { on: ['bhdr'] }, { on: ['chdr'] }],
+  code: 'const byte BTN = 2;\nconst byte LAMP = 3;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); pinMode(LAMP, OUTPUT); }\nvoid loop() {}',
+  stages: [{ name: 'Try on USB', try: [{ t: 'Send program', b: 'Copy and upload.', copy: true }] }],
+  plan: {
+    boards: { front: { at: [-29, 0] }, back: { at: [25, 0] } },
+    place: { fbtn: { x: 8, y: 3, turn: 0 }, fhdr: { x: 10, y: 5, turn: 2 }, bhdr: { x: 1, y: 18, turn: 1 }, chdr: { x: 4, y: 17, turn: 1 }, r1: { x: 6, y: 19, turn: 3, span: 4 }, led: { x: 4, y: 14, turn: 1 }, ctrl: { off: [-126.6, -26.7], size: [68.58, 53.34] } },
+    wires: { all: [
+      { net: 'GND', a: 'fbtn.b', b: 'fhdr.1', path: [[11.43, -3.81], [11.43, 1.27]] },
+      { net: 'BTN', a: 'fbtn.a', b: 'fhdr.2', path: [[6.35, -3.81], [8.89, 1.27]] },
+      { net: 'GND', a: 'bhdr.1', b: 'chdr.1', path: [[-16.51, 19.05], [-8.89, 16.51]] },
+      { net: 'GND', a: 'chdr.1', b: 'led.minus', path: [[-8.89, 16.51], [-8.89, 11.43]] },
+      { net: 'BTN', a: 'bhdr.2', b: 'chdr.3', path: [[-16.51, 21.59], [-8.89, 21.59]] },
+      { net: 'LAMP', a: 'chdr.4', b: 'r1.1', path: [[-8.89, 24.13], [-3.81, 21.59]] },
+      { net: 'ANODE', a: 'r1.2', b: 'led.plus', path: [[-3.81, 11.43], [-8.89, 8.89]] },
+    ] },
+  },
+};
+
 // A draft that brings its own main board: no other record knows this board yet
 { const fresh = v => JSON.parse(JSON.stringify(v).replaceAll('"slim"', '"fresh"')), show = fresh({ ...M.LIGHT, plan: PLANS['LIGHT slim'] }), { id, rev, owned, ...part } = { ...M.parts[0], id: 'fresh', name: 'Fresh board' }, { id: _id, plan: _plan, ...project } = show; delete show.id;
   RECORDS.draft = [{ id: 'draft-7', project: 'fresh-light', say: 'A light with a new board', show, parts: [{ ...part, id, rev, owned: 0 }], actions: [{ do: 'create', kind: 'part', id, data: part }, { do: 'create', kind: 'project', id: 'fresh-light', data: project }] }]; }
 const wideBoard = board => board == 'wide'; // USB-C. The slim one has Micro-USB
 export const boards = size => async t => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-boards-')), file = path.join(dir, 'boards.json'); writeFileSync(file, JSON.stringify(RECORDS)); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-boards-')), file = path.join(dir, 'boards.json'); writeFileSync(file, JSON.stringify({ ...RECORDS, part: [...RECORDS.part, ...MULTI_PARTS], project: [...RECORDS.project, MULTI_PROJECT] })); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const url = await server(t, file), p = await open(url, size == 'desktop' ? 'desktop' : 'mobile-portrait', true); t.after(async () => { await saveCoverage(p); await p.close(); });
   await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // The view is there at once
 
@@ -64,6 +103,46 @@ export const boards = size => async t => {
       return l`);
     assert.ok(Math.max(...l) < 120 && Math.min(...l) < 45, `how bright its middle is, from 0 to 255: ${l}`); // With all of the reflections it was 169
     quiet(p); await p.close();
+  });
+  await t.test('a solder project with two boards switches boards, keeps buttons still on press, and passes audit', async () => {
+    await p.go('project-sign2');
+    await p.evaluate(`setMode('3d'); return 1`);
+    await p.is(`!document.querySelector('#boards').hidden && document.querySelectorAll('#boards button').length == 3 && is3() && M3.cur?.ready`);
+    assert.deepEqual(await p.all('#boards button'), ['All', 'Front board', 'Back board']);
+    assert.equal(await p.evaluate(`return document.querySelector('#boards button[aria-pressed=true]').dataset.board`), 'all');
+    assert.equal(await p.evaluate(`return document.querySelector('#turn').hidden`), true, 'Turn is hidden in All view');
+    // Nothing moves on a press across the board scope buttons
+    const box = () => p.evaluate(`return [...document.querySelectorAll('#boards button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.top]; })`);
+    const b0 = await box();
+    for (const bid of ['front', 'back', 'all']) {
+      await p.tap(`#boards button[data-board="${bid}"]`);
+      const b1 = await box();
+      b1.forEach((r, i) => r.forEach((v, j) => assert.ok(Math.abs(v - b0[i][j]) < 0.6, `board button ${i} moved after pressing ${bid}: ${b0[i]} -> ${r}`)));
+      assert.equal(await p.evaluate(`return document.querySelector('#turn').hidden`), bid == 'all', `Turn visibility in 3D for ${bid}`);
+    }
+    // Step on Front board auto-switches to Front board and renders only Front board in flat view
+    await p.evaluate(`setMode('flat'); const S = flatSteps(planNow()); pick('step', S.findIndex(s => s.board == 'front' && s.lift)); return 1`);
+    await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'front'`);
+    assert.equal(await p.evaluate(`return !!document.querySelector('#flat [data-i=front]') && !document.querySelector('#flat [data-i=back]')`), true);
+    // Copper-side wire step on Back board auto-switches to Back board and flips to the back; Reset restores it after peeking at All
+    await p.evaluate(`const S = flatSteps(planNow()); pick('step', S.findIndex(s => s.board == 'back' && s.under && s.wire)); return 1`);
+    await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'back' && ST.side == 1`);
+    await p.tap('#boards button[data-board="all"]');
+    await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'all' && ST.side == 0`);
+    await p.tap('#reset');
+    await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'back' && ST.side == 1`);
+    // Inter-board wire step auto-switches back to All and shows both boards
+    await p.evaluate(`const S = flatSteps(planNow()); pick('step', S.findIndex(s => s.board == 'all' && s.wire)); return 1`);
+    await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'all'`);
+    assert.equal(await p.evaluate(`return !!document.querySelector('#flat [data-i=front]') && !!document.querySelector('#flat [data-i=back]')`), true);
+    // Program tab is shown and audit passes cleanly in flat and 3D
+    assert.ok((await p.all('#rows [data-tab]')).includes('Program'));
+    assert.deepEqual((await auditPage(p)).map(f => `${f.check}, ${f.where}, ${f.detail}`), []);
+    await p.evaluate(`setMode('3d'); return 1`); await p.is('is3() && M3.cur?.ready');
+    assert.deepEqual((await auditPage(p)).map(f => `${f.check}, ${f.where}, ${f.detail}`), []);
+    // Leaving for a part hides #boards again
+    await p.go('part-slim');
+    await p.is(`document.querySelector('#boards').hidden`);
   });
   quiet(p);
 };

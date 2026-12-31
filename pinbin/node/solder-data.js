@@ -1,17 +1,33 @@
 // Is the data of a project on a board for solder complete and plain? The layout has its own check, wrong() in solder-project.js.
 import { COLORS, P } from '../static/js/engine/core.js';
-import { offPadsOf, padsOf } from '../static/js/engine/solder-fit.js';
+import { isBoard, offPadsOf, padsOf } from '../static/js/engine/solder-fit.js';
 import { SRC } from '../static/js/engine/sources.js';
 import { KEY, NET, asker, isL, isN, isO, isT } from './asker.js';
 
-const THING = ['part', 'name', 'me', 'for', 'by', 'helps', 'tag', 'n', 'test', 'plug', 'in', 'on', 'under', 'edge', 'beside', 'legs'], POWER = /^\d+V\d*$/; // 5V and 3V3
+const THING = ['part', 'name', 'me', 'for', 'by', 'helps', 'tag', 'n', 'test', 'plug', 'in', 'on', 'under', 'edge', 'beside', 'board', 'legs'], POWER = /^\d+V\d*$/; // 5V and 3V3
 const fitFor = o => o.beside ? offPadsOf(o.part) : padsOf(o.part);
 const legNames = (o, f) => f.row ? (o.legs !== undefined && Number.isInteger(o.n) ? Array.from({ length: o.n }, (_, i) => String(i + 1)) : []) : (f.legs || []).map(l => l[0]);
 
 export function wrongSolder(d) {
   const ask = asker(d.name || d.id), t = d.with, texts = (o, l, at) => { for (const [k, n] of l) ask(o[k] === undefined || isT(o[k], n), `${at}${k} must be text with at most ${n} characters`); };
   ask(d.code === undefined || isT(d.code, 40000), 'code must be text');
+  const multi = d.boards !== undefined;
+  if (multi && ask(isO(d.boards) && Object.keys(d.boards).length >= 2 && Object.keys(d.boards).length <= 4, 'boards must name 2 to 4 boards for solder')) {
+    const bNames = [];
+    for (const [bid, b] of Object.entries(d.boards)) {
+      const at = `boards.${bid}: `;
+      ask(KEY.test(bid) && bid.length > 1 && bid != 'all' && !t[bid], at + 'use small letters and numbers for the name, from 2 to 12, and not "all" or a thing in with');
+      if (!ask(isO(b), at + 'must give part and name')) continue;
+      ask.only(b, ['part', 'name'], at);
+      ask(isBoard(b.part), at + `part must be a board for solder, not ${b.part}`);
+      ask(isT(b.name, 30), at + 'name must be text with at most 30 characters');
+      if (typeof b.name == 'string') bNames.push(b.name.toLowerCase());
+    }
+    ask(new Set(bNames).size == bNames.length, 'two boards have the same name');
+    ask(Object.values(d.boards).some(b => isO(b) && b.part == d.board), 'board must match the part of one of the boards in boards');
+  }
   if (!ask(Object.keys(t).length > 0 && Object.keys(t).length <= 40, 'with must hold 1 to 40 things')) return ask.bad;
+  const boardOf = o => !multi || o.beside || o.in ? null : o.board || (o.plug && t[o.plug]?.board) || null;
 
   // ---- The things and their legs
   const nets = {}; // The points of each connection
@@ -23,6 +39,11 @@ export function wrongSolder(d) {
     if (!ask(f && !f.board, `${at}Pinbin does not know how ${o.part} sits on a board for solder${!o.beside && !f && offPadsOf(o.part) ? '. Add beside: true if it sits off the board, or add fit.solder to its part record' : ''}`)) continue;
     texts(o, [['name', 30], ['me', 40], ['for', 60], ['by', 80], ['tag', 20], ['test', 330]], at);
     for (const k of ['helps', 'plug', 'in', 'on']) ask(o[k] === undefined || t[o[k]] && o[k] != id, `${at}${k} must name another thing`);
+    if (!multi) ask(o.board === undefined, at + 'board is only used when the project has boards');
+    else if (o.beside) ask(o.board === undefined, at + 'beside parts sit off the boards, so leave out board');
+    else if (o.in) ask(o.board === undefined, at + 'a battery inside another part has no board of its own');
+    else if (o.plug && o.board === undefined) ask(!!(t[o.plug] && d.boards?.[t[o.plug].board]), at + `board must name one of: ${Object.keys(d.boards || {}).join(', ')}`);
+    else ask(typeof o.board == 'string' && !!d.boards?.[o.board], at + `board must name one of: ${Object.keys(d.boards || {}).join(', ')}`);
     ask(!o.beside || o.under === undefined && o.edge === undefined && o.helps === undefined && o.on === undefined, at + 'beside parts sit off the board, so leave out under, edge, helps and on');
     ask(o.in === undefined || f.power, at + 'in is only for a battery that sits inside another part');
     ask(!(o.in && o.plug), at + 'use plug for a battery socket, or in for a part that holds the battery, not both');
@@ -44,6 +65,13 @@ export function wrongSolder(d) {
     }
   }
   if (ask.bad.length) return ask.bad;
+  if (multi) {
+    for (const [id, o] of Object.entries(t)) {
+      const b = boardOf(o);
+      for (const k of ['helps', 'under', 'on', 'plug']) if (o[k] && b && boardOf(t[o[k]]) != b) ask(false, `with.${id}: ${k} must name a thing on the same board (${b})`);
+    }
+    for (const bid of Object.keys(d.boards)) ask(Object.values(t).some(o => boardOf(o) == bid), `boards.${bid}: put at least one part on this board`);
+  }
   ask(nets.GND, 'something must go to GND'); ask(Object.values(t).filter(o => fitFor(o).supply).length < 2, 'only one main board fits');
   ask(Object.values(t).filter(o => fitFor(o).power && !o.in).length < 2, 'only one battery fits on a battery socket');
   const inHosts = Object.values(t).map(o => o.in).filter(Boolean); ask(new Set(inHosts).size == inHosts.length, 'two batteries cannot sit inside the same part');
@@ -53,7 +81,7 @@ export function wrongSolder(d) {
     ask(!o.plug || to?.includes('plus') && to.includes('minus'), `with.${id}: plug must name a socket with the legs plus and minus`);
   }
   ask(Object.values(t).filter(o => fitFor(o).ways?.some(w => w.at)).length <= 4, 'at most 4 switches fit'); // Each one doubles the ways to check, and more
-  const points = Object.keys(t).flatMap(id => legNames(t[id], fitFor(t[id])).map(l => `${id}.${l}`)), known = [...Object.keys(t), d.board], alone = Object.keys(nets).filter(n => nets[n].length < 2);
+  const points = Object.keys(t).flatMap(id => legNames(t[id], fitFor(t[id])).map(l => `${id}.${l}`)), known = [...Object.keys(t), d.board, ...Object.keys(d.boards || {})], alone = Object.keys(nets).filter(n => nets[n].length < 2);
   ask(!alone.length, `only one leg goes to ${alone.join(', ')}. A connection needs two`);
   const on = (l, at) => ask(l === undefined || Array.isArray(l) && l.every(x => known.includes(x) || points.includes(x)), `${at}on must be a list of things, such as knob, or their legs, such as knob.CLK`);
   const only = (v, at) => ask(v === undefined || (d.variants || []).some(x => x.id == v), `${at}only must be the id of a variant`), src = (v, at) => ask(v === undefined || typeof v == 'string' && v.split(' ').every(k => d.sources?.[k] || SRC[k]), `${at}src must be names from sources`);
@@ -80,7 +108,7 @@ export function wrongSolder(d) {
   if (ask(isL(d.solder, 40) && d.solder.every(isO), 'solder must be the list of parts in the order in which the person solders them')) {
     const l = d.solder.flatMap(s => Array.isArray(s.on) ? s.on : []);
     ask(must.every(id => l.includes(id)), `solder must also have: ${must.filter(id => !l.includes(id)).join(', ')}`); ask(new Set(l).size == l.length, 'solder has the same thing two times');
-    for (const s of d.solder) { const at = `solder ${[].concat(s.on || []).join(' and ')}: `; ask.only(s, ['on', 't', 'b', 'pts'], at); ask(isL(s.on, 6) && s.on.every(id => must.includes(id)), `${at}on must be a list of things that the person solders${later.length ? `. ${later.join(', ')} go into sockets later` : ''}${offIds.length ? `. ${offIds.join(', ')} sit off the board` : ''}`); texts(s, [['t', 50], ['b', 330]], at); ask(s.pts === undefined || isL(s.pts, 8) && s.pts.every(k => points.includes(k)), at + 'pts must be a list of legs'); }
+    for (const s of d.solder) { const at = `solder ${[].concat(s.on || []).join(' and ')}: `; ask.only(s, ['on', 't', 'b', 'pts'], at); ask(isL(s.on, 6) && s.on.every(id => must.includes(id)), `${at}on must be a list of things that the person solders${later.length ? `. ${later.join(', ')} go into sockets later` : ''}${offIds.length ? `. ${offIds.join(', ')} sit off the board` : ''}`); if (multi && Array.isArray(s.on) && s.on.every(id => t[id])) ask(new Set(s.on.map(id => boardOf(t[id]))).size == 1, at + 'every thing in one solder step must sit on the same board'); texts(s, [['t', 50], ['b', 330]], at); ask(s.pts === undefined || isL(s.pts, 8) && s.pts.every(k => points.includes(k)), at + 'pts must be a list of legs'); }
   }
   if (ask(d.tests === undefined || isL(d.tests, 12) && d.tests.every(isO), 'tests must be a list of beep tests')) for (const s of d.tests || []) {
     const at = `test ${s.t}: `; ask.only(s, ['t', 'a', 'b', 'say', 'only', 'res'], at); ask(isT(s.t, 40), at + 'it needs a title, t, with at most 40 characters'); ask(points.includes(s.a) && points.includes(s.b) && s.a != s.b, at + 'a and b must be two legs, such as knob.GND'); texts(s, [['say', 120]], at); only(s.only, at);

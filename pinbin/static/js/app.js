@@ -8,7 +8,7 @@ import { hooks } from './changes.js';
 import { forgetWants, saveWaiting } from './projects.js';
 import { entry, goBack, goTo, isList, itemOf, keepAt, key, keyOf, look0, onPage, pageOf, route, setQ, urlOf, went } from './router.js';
 import { planNow, stepNow } from './project-view.js';
-import { FLAT, is3, resetView, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
+import { FLAT, is3, resetView, setBoard, setMode, setSide, turnOver, view, zoomBy } from './part-view.js';
 import { chooseBackup, homeScreen, shareBackup } from './backup.js';
 import { setTo } from './settings.js';
 import { copyMcp, newPasskey, removeAgent, removePasskey, renamePasskey, signOut, takeKeys } from './keys.js';
@@ -100,6 +100,7 @@ document.addEventListener('click', e => {
   else if (d.nav) pick(ST.sel[0], ST.sel[1] + +d.nav);
   else if (d.tab) { ST.tab[key(ST.cur)] = d.tab; ST.sel = null; paint(); }
   else if (d.mode) setMode(d.mode);
+  else if (d.board) setBoard(d.board);
   else if (d.side) setSide(d.side);
   else if (d.z) zoomBy(+d.z);
   else if (b.id == 'turn') turnOver();

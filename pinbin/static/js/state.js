@@ -20,7 +20,7 @@ export const ST = {
   pend: null, // A count that is still changing: { f, id, base, now }
   // Projects
   pal: false, side: 0, // The colors of a wire are open, and the board is turned over
-  v: {}, wire: {}, at: {}, // The variant, the wire colors and the last step of each project
+  v: {}, wire: {}, at: {}, board: {}, // The variant, the wire colors, the last step and the shown board of each project
   // The list
   drawnRows: '', listTop: null, // The rows that are drawn, and where the list must stand after the next painting
   seeking: false, pageTop: 0, // The search is open, and how far the person had scrolled on a phone before the results took the place of the page

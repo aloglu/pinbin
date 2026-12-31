@@ -58,11 +58,32 @@ const sideNow = pr => { // Which side the chosen thing is on. null: it does not 
   const l = ['obj', 'chk', 'help', 'var'].includes(k) && litNow()[0];
   return l?.length ? l.every(id => pr.wires().find(x => x.id == id)?.under) : null;
 };
+const boardNow = pr => { // Which board the chosen thing belongs to, or 'all' for the whole assembly
+  if (!pr.boards) return null;
+  const [k, i] = ST.sel || [];
+  if (k == 'step') return flatSteps(pr)[i]?.board || 'all';
+  if (k == 'wire') return pr.wires()[i]?.board || 'all';
+  if (k == 'obj' && pr.boards.some(b => b.id == i)) return i;
+  const l = ['obj', 'chk', 'help', 'var'].includes(k) && litNow()[0];
+  if (!l?.length) return 'all';
+  const bs = new Set();
+  for (const id of l) {
+    if (pr.boards.some(b => b.id == id)) bs.add(id);
+    else if (pr.cast?.[id]) { if (pr.cast[id].boardId) bs.add(pr.cast[id].boardId); else return 'all'; }
+    else { const w = pr.wires().find(x => x.id == id); if (w) { if (w.board && w.board != 'all') bs.add(w.board); else return 'all'; } }
+  }
+  return bs.size == 1 ? [...bs][0] : 'all';
+};
+
+const inScope = (pr, k) => !pr.boards || pr.scope() == 'all' || Array.isArray(k) || pr.cast?.[k.slice(0, k.indexOf('.'))]?.boardId == pr.scope();
+const wireInScope = (pr, w) => !pr.boards || pr.scope() == 'all' || w.board == pr.scope();
+const idInScope = (pr, id) => !pr.boards || pr.scope() == 'all' || id == pr.scope() || pr.cast?.[id]?.boardId == pr.scope() || pr.wires().find(x => x.id == id)?.board == pr.scope();
 
 // ---- Where the view goes
 function nearNow(pr) { // The contacts and the things to look at
-  const w = wireNow(), s = stepNow(), l = litNow()[0] || [], few = (riseNow() ? [s.wire] : l).filter(id => !big(pr, id));
-  return { pts: w ? [w.a, w.b] : s?.pts || [], from: s?.path ? [s.path.from] : [], ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && [pr.main?.id, ...pr.base.slice(1)].includes(l[0]) ? l : [], plug: s && !riseNow() && pr.main?.f.seat && l.includes('usb') ? plugAt(pr.main.f, pr.usb) : null }; // plug: the end of the USB cable belongs to this step. The rest of the cable is too long
+  const w = wireNow(), s = stepNow(), l = (litNow()[0] || []).filter(id => idInScope(pr, id)), few = (riseNow() ? [s.wire] : l).filter(id => !big(pr, id));
+  const wOk = w && wireInScope(pr, w), pts = wOk ? [w.a, w.b] : (s?.pts || []).filter(k => inScope(pr, k)), from = s?.path && (!pr.boards || !s.board || s.board == pr.scope()) ? [s.path.from] : [];
+  return { pts, from, ids: few.length > 6 ? [] : few.length ? few : l.length == 1 && [pr.main?.id, ...pr.base.slice(1)].includes(l[0]) ? l : [], plug: s && !riseNow() && pr.main?.f.seat && l.includes('usb') ? plugAt(pr.main.f, pr.usb) : null }; // plug: the end of the USB cable belongs to this step. The rest of the cable is too long
 }
 const focusNow = pr => { const { pts, ids } = nearNow(pr); return pts.length ? pts.map(k => M3.V(...P3[pr.id](k))) : ids.map(M3.mid).filter(Boolean); };
 function aim(pr) {
@@ -113,17 +134,25 @@ function flatAim(pr) {
 // fresh: true for a new page, 'turn' when only the side changed, 'side' for another way of looking
 export function showProject(pr, fresh) {
   ST.shown = pr;
-  const flat = isFlat(), chosen = JSON.stringify([ST.cur, ST.sel, ST.v]), moved = chosen != chosen0, two = !!pr.two;
+  const flat = isFlat(), chosen = JSON.stringify([ST.cur, ST.sel, ST.v]), moved = chosen != chosen0;
   chosen0 = chosen;
+  if (pr.boards && (fresh === true || moved && fresh != 'board')) ST.board[pr.id] = boardNow(pr) || 'all';
+  const two = !!pr.two;
   if (fresh === true) { Object.assign(VIEW, { x: 0, y: 0, k: 1, moved: false, turned: false, face: 'top' }); ST.side = 0; }
+  if (!two) { ST.side = 0; if (VIEW.face == 'bottom') VIEW.face = 'top'; }
   if (moved && flat) { // A side view hides holes, so a new choice shows the top or the bottom again
     const s = sideNow(pr);
-    if (s !== null) VIEW.face = s ? 'bottom' : 'top'; else if (VIEW.face != 'bottom' || !two) VIEW.face = 'top';
+    if (s !== null && two) VIEW.face = s ? 'bottom' : 'top'; else if (VIEW.face != 'bottom' || !two) VIEW.face = 'top';
     ST.side = +(VIEW.face == 'bottom');
   }
   $$('#mode button').forEach(b => { b.hidden = b.dataset.mode == 'photo'; });
   $('#mode').hidden = ST.models == 'none'; $('#tool').hidden = false; $('#blank').hidden = $('#photo').hidden = $('#undrawn').hidden = true;
   $('#flat').hidden = false; view.classList.remove('ph');
+  $('#boards').hidden = !pr.boards;
+  if (pr.boards) {
+    const curB = pr.scope();
+    $('#boards').innerHTML = [{ id: 'all', name: 'All' }, ...pr.boards].map(b => `<button data-board="${esc(b.id)}" data-bold="${esc(b.name)}" aria-pressed="${curB == b.id}">${esc(b.name)}</button>`).join('');
+  }
   $('#sides').hidden = !flat || ST.models == 'none';
   if (flat) $('#sides').innerHTML = SIDES.map(s => `<button data-side="${s}" data-bold="${cap0(s)}" aria-pressed="${VIEW.face == s}">${cap0(s)}</button>`).join('');
   $('#turn').hidden = !two || flat && ST.models != 'none';
@@ -160,8 +189,8 @@ export function showProject(pr, fresh) {
     const f = focusNow(pr);
     if (moved && f.length && !M3.sees(f, 1)) c.moved = 0;
   }
-  const sig = JSON.stringify([chosen, ST.side, from, W, H]), w = aim(pr);
-  if (sig != aimed || !c.want) M3.look(w, !fresh || fresh == 'turn'); else c.want = w;
+  const sig = JSON.stringify([chosen, ST.side, ST.board?.[pr.id] || '', from, W, H]), w = aim(pr);
+  if (sig != aimed || !c.want) M3.look(w, !fresh || fresh == 'turn' || fresh == 'board'); else c.want = w;
   aimed = sig;
 }
 
@@ -176,7 +205,7 @@ function tags(l, px, legs, avoid) { // The names in their places. While somebody
   l.forEach((p, i) => { p.id = p.t + ' ' + l.slice(0, i).filter(q => q.t == p.t).length; }); // Both ends of a wire can have the same name
   const moved = px ? M3.cur.moved : VIEW.moved; if (moved) l = l.filter(({ at: [x, y] }) => x > LEFT0 && y > 0 && x < view.clientWidth - room() && y < view.clientHeight); // The name of a hole outside the picture would only be in the way
   if (!l.length) return '';
-  const sig = JSON.stringify([ST.cur, ST.sel, ST.v, !!px]), was = moved && last?.sig == sig ? last : null;
+  const sig = JSON.stringify([ST.cur, ST.sel, ST.v, ST.board?.[planNow()?.id] || '', !!px]), was = moved && last?.sig == sig ? last : null;
   const n = placeNames(l, [LEFT0, 4, view.clientWidth - 6 - room(), view.clientHeight - 4], { legs, avoid, was: was && l.map(p => was.off[p.id]) }), off = n.map(p => [p.b[0] - p.at[0], p.b[1] - p.at[1]]);
   const ease = was && !matchMedia('(prefers-reduced-motion: reduce)').matches, now = off.map((o, i) => o.map((v, j) => { const a = ease && was.now[n[i].id] ? was.now[n[i].id][j] : v; return Math.abs(v - a) < 1 ? v : a + (v - a) * .22; })), way = now.some((o, i) => o.some((v, j) => v != off[i][j]));
   const byId = a => Object.fromEntries(n.map((p, i) => [p.id, a[i]])), next = last = { sig, off: { ...was?.off, ...byId(off) }, now: byId(now) }; if (way) requestAnimationFrame(() => { if (last == next) px ? M3.draw() : sceneNames(); });
@@ -242,28 +271,31 @@ export function sceneNames(px) { // px: from a 3D point to pixels. Without it, t
     return line(way(Array.from({ length: 20 }, (_, i) => at(k, R * Math.cos(i * Math.PI / 10), R * Math.sin(i * Math.PI / 10)))) + 'Z', k[1] == '.' || pr.solder ? 'dk' : 'lt');
   };
   let out = '';
-  if (w) {
+  if (w && wireInScope(pr, w)) {
     const a = at(w.a), b = at(w.b), d = a[0] < b[0] ? -1 : 1, two = wireNames(pr, w), on = Math.abs(a[1] - b[1]) < 34 ? pairOn([a, b], two, i => i ? -d : d) : 0, r = w.k && w.k != 'link' ? 1.9 : 1.25;
     const flatEnd = k => k == w.a && k[1] == '.' && (pr.path(w) || sideDir((pr.cast[pr.loose[k[0]]] || pr.main)?.f, k.slice(2)));
     const rise = px && !isFlat() && riseNow(), dipOf = k => w.k == 'link' ? 3 : flatEnd(k) ? 1.24 : w.k == 'mf' && k[1] == '.' && pr.need?.wire(k) == 'mf' ? 0 : 6.5, hang = rise ? [w.a, w.b].map(k => [at(k, 0, 0, LIFT - dipOf(k)), at(k)]) : [], names = tags([nameTag(a[0], a[1], two[0], { dir: d, on, low: rise }), nameTag(b[0], b[1], two[1], { dir: -d, on, low: rise })], px, hang, rise && M3.points(w.id).map(px));
     out = `<g class="rg">${hang.map(l => line(way(l), 'th')).join('')}</g>` + names + `<g class="rg">${ring(w.a, r)}${ring(w.b, r)}</g>`;
   } else if (s?.pts) {
-    const up = !!s.lift, q = s.pts.map(k => at(k)), n = s.pts.map(k => endName(pr, k)), c = s.path, under = px ? M3.under() : ST.side;
-    const xs = q.map(p => p[0]), ys = q.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs), tall = Math.max(...ys) - Math.min(...ys), pair = q.length == 2;
-    const column = up && wide < 60 && wide < tall && (pair || wide < 30) && (tall < 90 || !pair), side = Math.max(...xs) > W - 190 || c?.dc < 0 ? -1 : 1;
-    const dir = i => !pair || !(wide < 130 || px && c?.dr < 0) ? 0 : q[i][0] < q[1 - i][0] || q[i][0] == q[1 - i][0] && i == 0 ? -1 : 1;
-    const legs = up && px ? s.pts.map(k => [at(k, 0, 0, LIFT - (s.dip || 3.2)), at(k)]) : [];
-    const names = tags(new Set(n).size < n.length ? [] : column ? nameTags(q, n, !px, side) : q.length > 2 ? nameTags(q, n, !px) : q.map((p, i) => nameTag(p[0], p[1], n[i], { low: up && (px || !(c?.dr < 0)), dir: dir(i), on: pair && pairOn(q, n, dir) })), px, legs);
-    let count = '', say = '';
-    if (c && !under) { // Count along the rows from a hole that is easy to find
-      const [fc, fr] = c.from, tr = c.to[1], holes = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [fc, fr + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [fc + (i + 1) * Math.sign(c.dc), tr])].map(h => at(h));
-      const words1 = [c.dr && `${Math.abs(c.dr)} ${c.dr < 0 ? 'up' : 'down'}`, c.dc && `${Math.abs(c.dc)} ${c.dc < 0 ? 'left' : 'right'}`].filter(Boolean).join(', '), p = holes[Math.round(Math.abs(c.dr || c.dc) / 2)];
-      const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, [x, y] = freePlace([p[0] + dx, p[1] + (c.dr ? -12 : names ? -38 : 14)], holes, tw, boxesOf(names), [...q, ...linesOf(names), ...legs.flatMap(([[a, b], [c, d]]) => [0, .3, .6].map(f => [a + (c - a) * f, b + (d - b) * f]))]); // Not on the legs that hang above the holes, and not on a line to a name
-      count = line(way(holes), 'th') + holes.slice(0, -1).map((h, i) => `<circle cx="${n2(h[0])}" cy="${n2(h[1])}" r="${i ? 3.2 : 5.5}"/>`).join('');
-      say = `<g class="tag"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(tw)}" height="24"/><text x="${n2(x + tw / 2)}" y="${n2(y + 17)}" text-anchor="middle">${words1}</text></g>`;
+    const pts = s.pts.filter(k => inScope(pr, k));
+    if (pts.length) {
+      const up = !!s.lift, q = pts.map(k => at(k)), n = pts.map(k => endName(pr, k)), c = (!pr.boards || !s.board || s.board == pr.scope()) ? s.path : null, under = px ? M3.under() : ST.side;
+      const xs = q.map(p => p[0]), ys = q.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs), tall = Math.max(...ys) - Math.min(...ys), pair = q.length == 2;
+      const column = up && wide < 60 && wide < tall && (pair || wide < 30) && (tall < 90 || !pair), side = Math.max(...xs) > W - 190 || c?.dc < 0 ? -1 : 1;
+      const dir = i => !pair || !(wide < 130 || px && c?.dr < 0) ? 0 : q[i][0] < q[1 - i][0] || q[i][0] == q[1 - i][0] && i == 0 ? -1 : 1;
+      const legs = up && px ? pts.map(k => [at(k, 0, 0, LIFT - (s.dip || 3.2)), at(k)]) : [];
+      const names = tags(new Set(n).size < n.length ? [] : column ? nameTags(q, n, !px, side) : q.length > 2 ? nameTags(q, n, !px) : q.map((p, i) => nameTag(p[0], p[1], n[i], { low: up && (px || !(c?.dr < 0)), dir: dir(i), on: pair && pairOn(q, n, dir) })), px, legs);
+      let count = '', say = '';
+      if (c && !under) { // Count along the rows from a hole that is easy to find
+        const [fc, fr] = c.from, tr = c.to[1], holes = [...Array.from({ length: Math.abs(c.dr) + 1 }, (_, i) => [fc, fr + i * Math.sign(c.dr)]), ...Array.from({ length: Math.abs(c.dc) }, (_, i) => [fc + (i + 1) * Math.sign(c.dc), tr])].map(h => at(h));
+        const words1 = [c.dr && `${Math.abs(c.dr)} ${c.dr < 0 ? 'up' : 'down'}`, c.dc && `${Math.abs(c.dc)} ${c.dc < 0 ? 'left' : 'right'}`].filter(Boolean).join(', '), p = holes[Math.round(Math.abs(c.dr || c.dc) / 2)];
+        const tw = words1.length * 8.2 + 12, dx = c.dr ? c.dc < 0 ? 12 : -tw - 12 : -tw / 2, [x, y] = freePlace([p[0] + dx, p[1] + (c.dr ? -12 : names ? -38 : 14)], holes, tw, boxesOf(names), [...q, ...linesOf(names), ...legs.flatMap(([[a, b], [c, d]]) => [0, .3, .6].map(f => [a + (c - a) * f, b + (d - b) * f]))]); // Not on the legs that hang above the holes, and not on a line to a name
+        count = line(way(holes), 'th') + holes.slice(0, -1).map((h, i) => `<circle cx="${n2(h[0])}" cy="${n2(h[1])}" r="${i ? 3.2 : 5.5}"/>`).join('');
+        say = `<g class="tag"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(tw)}" height="24"/><text x="${n2(x + tw / 2)}" y="${n2(y + 17)}" text-anchor="middle">${words1}</text></g>`;
+      }
+      count += legs.map(([a, b]) => line(way([a, b]), 'th') + `<circle cx="${n2(b[0])}" cy="${n2(b[1])}" r="2.6"/>`).join('');
+      out = names + `<g class="rg">${count}${pts.map(k => ring(k)).join('')}</g>` + say;
     }
-    count += legs.map(([a, b]) => line(way([a, b]), 'th') + `<circle cx="${n2(b[0])}" cy="${n2(b[1])}" r="2.6"/>`).join('');
-    out = names + `<g class="rg">${count}${s.pts.map(k => ring(k)).join('')}</g>` + say;
   }
   $('#over').innerHTML = out;
   tools();
@@ -271,16 +303,26 @@ export function sceneNames(px) { // px: from a 3D point to pixels. Without it, t
 
 // ---- Moving it, and going back
 const homeSide = () => { const pr = planNow(); return pr ? +(sideNow(pr) ?? 0) : 0; };
-export const sceneAtHome = () => { const pr = planNow(); return (isFlat() && !$('#sides').hidden ? VIEW.face == (homeSide() ? 'bottom' : 'top') : !pr.two || !!ST.side == !!homeSide()) && !(is3() ? M3.cur.moved : VIEW.moved); }; // Is this the view that Pinbin chose?
+const homeBoard = () => { const pr = planNow(); return pr?.boards ? (boardNow(pr) || 'all') : null; };
+export const sceneAtHome = () => { const pr = planNow(); return (!pr.boards || pr.scope() == homeBoard()) && (isFlat() && !$('#sides').hidden ? VIEW.face == (homeSide() && pr.two ? 'bottom' : 'top') : !pr.two || !!ST.side == !!homeSide()) && !(is3() ? M3.cur.moved : VIEW.moved); }; // Is this the view that Pinbin chose?
 // Reset goes back to the view that Pinbin chose for the open step or thing
 export function resetScene() { if (!sceneAtHome()) refocus(); }
 function refocus() {
   const pr = planNow();
-  ST.side = homeSide();
+  if (pr.boards) ST.board[pr.id] = homeBoard();
+  ST.side = pr.two ? homeSide() : 0;
   Object.assign(VIEW, { face: ST.side ? 'bottom' : 'top', moved: false });
-  if (isFlat()) showProject(pr, 'side');
-  if (!is3()) { Object.assign(VIEW, { x: 0, y: 0, k: 1 }); return showProject(pr, 'turn'); }
-  M3.cur.moved = 0; M3.look(aim(pr), true);
+  if (isFlat()) showProject(pr, 'board');
+  if (!is3()) { Object.assign(VIEW, { x: 0, y: 0, k: 1 }); return showProject(pr, 'board'); }
+  M3.cur.moved = 0; showProject(pr, 'board');
+}
+export function sceneBoard(b) {
+  const pr = planNow();
+  if (!pr?.boards) return;
+  ST.board[pr.id] = b;
+  if (b == 'all') ST.side = 0;
+  Object.assign(VIEW, { face: b == 'all' ? 'top' : (ST.side ? 'bottom' : 'top'), x: 0, y: 0, k: 1, moved: false });
+  showProject(pr, 'board');
 }
 export function turnScene() {
   const pr = planNow();

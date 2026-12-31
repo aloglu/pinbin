@@ -295,17 +295,11 @@ function placeBeside(beside, board) { // Place external parts neatly around the 
   return placed;
 }
 
-export function planSolder(data, { ms = 25000 } = {}) {
-  const board = padsOf(data.board).board, cast = Object.fromEntries(Object.entries(data.with).map(([id, o]) => {
-    const f0 = o.beside ? offPadsOf(o.part) : padsOf(o.part);
-    const f = f0.row && Object.keys(o.legs || {}).length ? { ...f0, legs: Array.from({ length: o.n }, (_, i) => [String(i + 1), i, 0]) } : f0;
-    return [id, { legs: {}, ...o, id, p: P[o.part], f }];
-  }));
-  const rows = matchRows(data, cast); if (rows.bad) return rows;
-  const beside = Object.values(cast).filter(o => o.beside);
-  const legged = Object.values(cast).filter(o => !o.beside && (o.f.legs && (!o.f.row || Object.keys(o.legs).length))), legless = Object.values(cast).filter(o => !o.beside && !o.in && !o.f.legs && !o.f.row && !o.f.corner && !o.on);
-  const variants = data.variants || [{ id: 'all' }], v0 = variants[0], brain = Object.values(cast).find(o => o.f.supply);
-  const jobOf = n => n == 'GND' || data.nets?.[n]?.job == 'ground' ? 'g' : data.nets?.[n]?.job == 'power' ? 'p' : 's';
+function planOneBoard(board, boardCast, data, brainId, variants, ms) {
+  const rows = matchRows(data, boardCast); if (rows.bad) return rows;
+  const legged = Object.values(boardCast).filter(o => !o.beside && (o.f.legs && (!o.f.row || Object.keys(o.legs).length)));
+  const legless = Object.values(boardCast).filter(o => !o.beside && !o.in && !o.f.legs && !o.f.row && !o.f.corner && !o.on);
+  const v0 = variants[0], jobOf = n => n == 'GND' || data.nets?.[n]?.job == 'ground' ? 'g' : data.nets?.[n]?.job == 'power' ? 'p' : 's';
   const netsFor = v => {
     const out = {};
     for (const o of legged) for (const [l] of o.f.legs) { const k = `${o.id}.${l}`, n = v.legs && k in v.legs ? v.legs[k] : o.legs[l]; if (n) (out[n] ||= []).push(k); }
@@ -313,9 +307,9 @@ export function planSolder(data, { ms = 25000 } = {}) {
   };
   const v0Nets = netsFor(v0), always = legged.flatMap(o => o.f.legs.map(([l]) => `${o.id}.${l}`));
   const together = [], near = [];
-  for (const o of legged) if (o.helps && cast[o.helps]?.f.legs && !cast[o.helps].beside) for (const [l] of o.f.legs) {
+  for (const o of legged) if (o.helps && boardCast[o.helps]?.f.legs && !boardCast[o.helps].beside) for (const [l] of o.f.legs) {
     const net = v0.legs && `${o.id}.${l}` in v0.legs ? v0.legs[`${o.id}.${l}`] : o.legs[l];
-    const target = net && cast[o.helps].f.legs.map(([q]) => `${o.helps}.${q}`).find(k => (v0.legs && k in v0.legs ? v0.legs[k] : cast[o.helps].legs[k.split('.')[1]]) == net);
+    const target = net && boardCast[o.helps].f.legs.map(([q]) => `${o.helps}.${q}`).find(k => (v0.legs && k in v0.legs ? v0.legs[k] : boardCast[o.helps].legs[k.split('.')[1]]) == net);
     if (target) { together.push([`${o.id}.${l}`, target]); near.push([`${o.id}.${l}`, target, 12]); }
   }
   const move = Object.fromEntries(legged.map(o => [o.id, {
@@ -326,7 +320,7 @@ export function planSolder(data, { ms = 25000 } = {}) {
   }]));
   const nets = Object.fromEntries(Object.entries(v0Nets).filter(([, l]) => l.length > 1).map(([n, pads]) => [n, { job: jobOf(n), pads }]));
   const baseNeed = { ...board, keep: [], at: {}, always, move, nets, together, near, gap: .4, variants: { [v0.id]: {} } };
-  const over = (a, b) => { const za = cast[a].f.z || 0, zb = cast[b].f.z || 0; return (cast[a].f.seat && za >= 4 && zb == 0) || (cast[b].f.seat && zb >= 4 && za == 0); };
+  const over = (a, b) => { const za = boardCast[a].f.z || 0, zb = boardCast[b].f.z || 0; return (boardCast[a].f.seat && za >= 4 && zb == 0) || (boardCast[b].f.seat && zb >= 4 && za == 0); };
   let S;
   try { S = solderer(baseNeed); } catch (e) { return { bad: e.message }; }
   const t0 = Date.now(); let best = null, lastErr = 'Parts do not fit together on this board';
@@ -337,12 +331,12 @@ export function planSolder(data, { ms = 25000 } = {}) {
       let found; try { found = S.search({ seed, steps: Math.min(80000, 15000 + legged.length * 4000), ms: Math.min(4000, Math.floor(left / 4)) }); } catch (e) { lastErr = e.message; continue; }
       const r = S.refine(found.s, v0.id, { seed, ms: Math.min(4000, Math.floor(left / 2)) });
       if (!r || r.J.bad.length) { lastErr = r ? r.J.bad.map(b => b.filter(Boolean).join(': ')).slice(0, 4).join('. ') : 'Wires could not be routed around all points'; continue; }
-      const wires = { [v0.id]: orderVariantWires(r.wires, v0Nets, jobOf, brain?.id, data.wiring) };
+      const wires = { [v0.id]: orderVariantWires(r.wires, v0Nets, jobOf, brainId, data.wiring) };
       let ok = true;
       for (const v of variants.slice(1)) {
         const vn = netsFor(v), vr = S.routeVariant(r.s, r.wires, vn);
         if (!vr || vr.J.bad.length) { ok = false; lastErr = `Variant ${v.id} could not be routed`; break; }
-        wires[v.id] = orderVariantWires(vr.wires, vn, jobOf, brain?.id, { ...data.wiring, ...v.wiring });
+        wires[v.id] = orderVariantWires(vr.wires, vn, jobOf, brainId, { ...data.wiring, ...v.wiring });
       }
       if (!ok) continue;
       const place = {}, boxes = [];
@@ -352,12 +346,41 @@ export function planSolder(data, { ms = 25000 } = {}) {
         boxes.push({ id: o.id, z: o.f.z || 0, bx: p.bx });
         for (const sr of rows.map[o.id] || []) { const [rx, ry] = QUARTER([sr.dx, sr.dy], p.t); place[sr.rowId] = { x: p.c + rx, y: p.r + ry, turn: (p.t + sr.dt) % 4 }; }
       }
-      Object.assign(place, placeLegless(legless, place, board, S.XY, boxes), placeBeside(beside, board));
-      const plan = { place, wires }, wrong = makeSolder(data, plan).wrong();
-      if (wrong.length) { lastErr = wrong.slice(0, 4).join('. '); continue; }
-      if (!best || r.J.score < best.score) best = { plan, score: r.J.score, crossings: r.J.crossings };
+      Object.assign(place, placeLegless(legless, place, board, S.XY, boxes));
+      if (!best || r.J.score < best.score) best = { place, wires, score: r.J.score, crossings: r.J.crossings };
       if (!r.J.crossings || seed >= 2) break;
     }
   }
-  return best ? { plan: best.plan } : { bad: lastErr };
+  return best ? best : { bad: lastErr };
+}
+
+export function planSolder(data, { ms = 25000 } = {}) {
+  const cast = Object.fromEntries(Object.entries(data.with).map(([id, o]) => {
+    const f0 = o.beside ? offPadsOf(o.part) : padsOf(o.part);
+    const f = f0.row && Object.keys(o.legs || {}).length ? { ...f0, legs: Array.from({ length: o.n }, (_, i) => [String(i + 1), i, 0]) } : f0;
+    return [id, { legs: {}, ...o, id, p: P[o.part], f }];
+  }));
+  const beside = Object.values(cast).filter(o => o.beside), variants = data.variants || [{ id: 'all' }], brain = Object.values(cast).find(o => o.f.supply);
+  if (!data.boards) {
+    const board = padsOf(data.board).board, r = planOneBoard(board, cast, data, brain?.id, variants, ms);
+    if (r.bad) return r;
+    const plan = { place: { ...r.place, ...placeBeside(beside, board) }, wires: r.wires }, wrong = makeSolder(data, plan).wrong();
+    return wrong.length ? { bad: wrong.slice(0, 4).join('. ') } : { plan };
+  }
+  const bEntries = Object.entries(data.boards), gap = 16, place = {}, wires = Object.fromEntries(variants.map(v => [v.id, []])), boardsAt = {};
+  const bSpecs = bEntries.map(([bid, b]) => [bid, b, padsOf(b.part).board]);
+  const totalW = bSpecs.reduce((s, [, , b]) => s + b.size[0], 0) + gap * (bSpecs.length - 1), maxH = Math.max(...bSpecs.map(([, , b]) => b.size[1]));
+  let bx = -totalW / 2;
+  for (const [bid, bSpec, board] of bSpecs) {
+    const bCast = Object.fromEntries(Object.entries(cast).filter(([, o]) => !o.beside && !o.in && (o.board || (o.plug && cast[o.plug]?.board)) == bid));
+    const r = planOneBoard(board, bCast, data, brain?.id, variants, Math.max(4000, Math.floor(ms / bSpecs.length)));
+    if (r.bad) return { bad: `${bSpec.name}: ${r.bad}` };
+    Object.assign(place, r.place);
+    for (const v of variants) wires[v.id].push(...r.wires[v.id]);
+    boardsAt[bid] = { at: [+(bx + board.size[0] / 2).toFixed(1), 0] };
+    bx += board.size[0] + gap;
+  }
+  Object.assign(place, placeBeside(beside, { size: [totalW, maxH] }));
+  const plan = { boards: boardsAt, place, wires }, wrong = makeSolder(data, plan).wrong();
+  return wrong.length ? { bad: wrong.slice(0, 4).join('. ') } : { plan };
 }

@@ -240,6 +240,7 @@ KINDS = {
         "checks": _tree(12000),
         "code": _text(40000),  # The program, if this project has one
         # Only for a board that you solder
+        "boards": _tree(4000),  # Named perfboards when the project spans 2 to 4 boards
         "solder": _tree(12000),  # The parts in the order in which the person solders them
         "wiring": _tree(12000),  # What each wire is for
         "tests": _tree(8000),  # Beep tests before power
@@ -247,7 +248,7 @@ KINDS = {
         "wire": _text(20),  # The part record of the wire
         "sources": _tree(4000),
         "trial": _tree(1000),  # An earlier try on the desk that still has some of the parts
-        "plan": _tree(60000),  # The layout. Only Pinbin writes it.
+        "plan": _tree(120000),  # The layout. Only Pinbin writes it.
         "archived": _yes_no,  # It stands in the archive, below the other projects
     },
     "draft": {  # A change that waits for the person. Only Pinbin writes it, and nothing in it counts until they keep it.

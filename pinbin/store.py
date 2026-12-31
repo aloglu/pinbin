@@ -676,6 +676,7 @@ class Store:
             def _uses_part(x):
                 wires = (x.get("plan") or {}).get("wires")
                 return (id in (x["board"], x.get("wire"), x.get("bread"))
+                        or any(isinstance(b, dict) and b.get("part") == id for b in (x.get("boards") or {}).values())
                         or any(o["part"] == id for o in x["with"].values())
                         or isinstance(wires, list) and any(isinstance(w, dict) and w.get("k") == id for w in wires)
                         or id in (x.get("trial") or {}).get("has", {}))

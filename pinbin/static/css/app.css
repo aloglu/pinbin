@@ -1639,8 +1639,9 @@ a.t {
   padding-block: 8px;
 }
 
-/* The buttons of the picture stand above it. The sides of the flat drawing have a row of their own. */
+/* The buttons of the picture stand above it. Board scope and sides of the flat drawing have rows of their own. */
 #tool,
+#boards,
 #sides {
   display: flex;
   flex: none;
@@ -1649,6 +1650,7 @@ a.t {
 #tool {
   height: var(--bar);
 }
+#boards,
 #sides {
   flex-wrap: wrap;
   margin-right: var(--room, 0);
@@ -1663,7 +1665,7 @@ a.t {
 #mode[hidden] + #zoom { /* With one picture only, + starts where the word 3D starts on other pages */
   margin-left: -6px;
 }
-:is(#tool, #sides) button {
+:is(#tool, #boards, #sides) button {
   min-width: 44px;
   height: 100%;
   padding: 0 10px;
@@ -1671,10 +1673,10 @@ a.t {
   font-size: 17px;
   text-align: center;
 }
-#sides button {
+:is(#boards, #sides) button {
   height: 44px;
 }
-:is(#tool, #sides) button[aria-pressed='true'] {
+:is(#tool, #boards, #sides) button[aria-pressed='true'] {
   color: var(--ink);
   font-weight: 700;
   box-shadow: inset 0 -3px var(--act);
@@ -2210,7 +2212,7 @@ a.t {
   #ls a.r .th {
     width: 52px;
   }
-  :is(#tool, #sides) button {
+  :is(#tool, #boards, #sides) button {
     min-width: 40px;
     padding: 0 7px;
     font-size: 16px;
@@ -2251,12 +2253,12 @@ a.t {
   .find {
     inset-inline: 6px;
   }
-  :is(#tool, #sides) {
+  :is(#tool, #boards, #sides) {
     height: 44px;
     margin: 0;
     padding: 0 6px;
   }
-  :is(#tool, #sides) button {
+  :is(#tool, #boards, #sides) button {
     height: 44px;
     padding: 0 8px;
     font-size: 16px;
