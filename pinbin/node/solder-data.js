@@ -1,3 +1,5 @@
+import { jobOf } from '../static/js/engine/project.js';
+import { FIT } from '../static/js/engine/fit.js';
 // Is the data of a project on a board for solder complete and plain? The layout has its own check, wrong() in solder-project.js.
 import { COLORS, P } from '../static/js/engine/core.js';
 import { isBoard, offPadsOf, padsOf } from '../static/js/engine/solder-fit.js';
@@ -159,6 +161,8 @@ export function wrongSolder(d) {
           const want = bf.pin?.num?.[pin] !== undefined ? String(bf.pin.num[pin]) : /^A?\d+$/.test(pin) ? pin : null;
           const m = new RegExp(`\\b${net}\\s*=\\s*(A?\\d+)\\s*[;,]|#define\\s+${net}\\s+(A?\\d+)\\b`).exec(prog);
           if (m) {
+            const job = jobOf(prog, net), capable = FIT[bo.part]?.can?.[job] ?? (job == 'measure' ? bf.pin?.measure : null);
+            if (capable && job != 'any') ask(capable.includes(pin), `${label}${bid}.${pin} cannot do the job ${job} for ${net}`);
             if (want !== null) ask((m[1] || m[2]) == want, `${label}code sets ${net} to ${m[1] || m[2]}, but ${bid}.${pin} is ${want}`);
             else ask(false, `${label}add pin.num.${pin} to ${bo.part} so Pinbin can check ${net} in code`);
           }
@@ -170,7 +174,9 @@ export function wrongSolder(d) {
         }
         for (const n of used) {
           const decl = new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\s*[;,]|#define\\s+${n}\\s+A?\\d+\\b`).test(prog);
-          if (decl && n != 'LED_BUILTIN') ask(activeNets.has(n), `${label}code uses the pin ${n}, but no leg of ${bid} goes to ${n}`);
+          if (n == 'LED_BUILTIN') continue;
+          if (!decl) ask(false, `${label}use the name of the connection for pin ${n} and give it its number once in code`);
+          else ask(activeNets.has(n), `${label}code uses the pin ${n}, but no leg of ${bid} goes to ${n}`);
         }
       };
       if (Array.isArray(d.variants) && d.variants.length && d.variants.every(isO)) {

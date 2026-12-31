@@ -5,7 +5,7 @@ import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, Y
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place, stepTitle } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
-import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
+import { applies, MILD, projectWarnings, ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
 import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
@@ -29,7 +29,7 @@ export function castOf(data) {
 // What a pin must be able to do follows from the program.
 export const says = (program, net, f) => new RegExp(`\\b${f}\\s*\\(\\s*(?:digitalPinToInterrupt\\s*\\(\\s*)?${net}\\b`).test(program);
 // The program without the words in comments and texts. Each sign keeps its place
-const bare = program => program.replace(/(\x22|\x27)(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+export const bare = program => program.replace(/(\x22|\x27)(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
 const isRes = o => hasBands(o.p.fit?.ohm);
 const isPin = (program, net) => new RegExp(`\\b${net}\\s*=\\s*A?\\d+\\s*[;,]`).test(bare(program));
 const pinModeOf = (prog, n, m) => new RegExp(`\\bpinMode\\s*\\(\\s*${n}\\s*,\\s*${m}\\b`).test(prog);
@@ -51,7 +51,7 @@ export function pinRole(program, n) {
     .replace(pinModeOf(prog, n, 'INPUT\\w*') ? new RegExp(`\\bdigitalWrite\\s*\\(\\s*${n}\\s*,\\s*(?:HIGH|LOW|1|0)\\s*\\)`, 'g') : /(?!)/, '');
   return id.test(cleaned) ? 'unknown' : 'in';
 }
-const jobOf = (program, net) => says(program, net, 'attachInterrupt') ? 'notice' : says(program, net, 'analogRead') ? 'measure' : says(program, net, 'analogWrite') ? 'dim' : 'any';
+export const jobOf = (program, net) => says(program, net, 'attachInterrupt') ? 'notice' : says(program, net, 'analogRead') ? 'measure' : says(program, net, 'analogWrite') ? 'dim' : 'any';
 
 // The supplies of a board, such as 3V3 and 5V. The one that its own pins work with comes first
 export const powersOf = B => Object.keys(B.hubs).filter(n => kindOf(n) == 'pow').sort((a, b) => (voltsOf(b) == B.volts) - (voltsOf(a) == B.volts));
@@ -215,12 +215,12 @@ export function make(data, plan, code = '') {
     checks() {
       const nameOf = id => pr.wires().find(w => w.id == id)?.t || (id == B.id ? cap0(B.me) : all[id].name), stop = clashes(pr).map(([a, k, b]) => k == 'over' ? ['stop', `${nameOf(a)} goes through ${nameOf(b)}`, `${nameOf(b)} is too high for a wire above it. Do not build this part. Tell your agent.`, [a, b]] : ['stop', `${nameOf(a)} is in the way of ${nameOf(b)}`, `Both need the place at ${k}. Do not build this part. Tell your agent.`, [a, b]]), E = electric(pr), L = [];
       const addPart = (k, t, b, on, src) => { const was = L.find(c => c[1] == t); if (was) { for (const id of on) if (!was[3].includes(id)) was[3].push(id); } else L.push(src !== undefined ? [k, t, b, on, src] : [k, t, b, on]); };
-      for (const o of [B, ...cast, { id: 'bread', f: BREAD }]) for (const [k, t, b, src] of o.f.checks || []) addPart(k, t, b, o.f.mark && o != B ? [o.id, ...wiresOf(o.id)] : [o.id], src);
+      for (const o of [B, ...cast, { id: 'bread', f: BREAD }]) for (const [k, t, b, src, when] of o.f.checks || []) if (applies(when, cast, code)) addPart(k, t, b, o.f.mark && o != B ? [o.id, ...wiresOf(o.id)] : [o.id], src);
       for (const o of [B, ...cast]) if (o.p?.fit) { // Its numbers come from an agent, and its record can say what is open
         if (o.p.unsure) addPart('check', `Nobody has checked your ${o.p.name.split(',')[0]}`, `Your agent has not compared your own part with the maker’s page. Read what is printed on it, and look at its legs. If anything differs from this plan, stop and tell your agent.`, [o.id]);
         for (const c of o.p.check || []) addPart('check', c.title, c.say, [o.id], src2([o]));
       }
-      const l = [...stop, ...E, ...L, ...(data.checks || []).map(([k, t, b, on, src]) => [k, fill(t), fill(b), on, src])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]); return colorChecks(pr, l.sort((a, b) => rank(a) - rank(b)));
+      const l = [...stop, ...E, ...projectWarnings([B, ...cast], code, B.id), ...L, ...(data.checks || []).map(([k, t, b, on, src]) => [k, fill(t), fill(b), on, src])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]); return colorChecks(pr, l.sort((a, b) => rank(a) - rank(b)));
     },
     help() { // First the boards that show whether it works at all, then this project, then its parts
       const l = [], mine = (data.help || []).map(([t, b, on]) => [fill(t), fill(b), on.flatMap(i => all[i] || i == B.id ? [i] : base.filter(w => w.net == i).map(w => w.id))]); for (const o of [...loose, 0, ...parts, B]) if (!o) l.push(...mine); else for (const [t, b, on] of o.f.help || []) { const n = fill(t, o), x = l.some(h => h[0] == n) ? `${n}: ${low0(o.name)}` : n; l.push([x, fill(b, o), on == 'usb' ? ['usb', o.id] : on == 'only' || o == B ? [o.id] : [o.id, ...wiresOf(o.id)]]); } return l; },
@@ -233,10 +233,15 @@ export function make(data, plan, code = '') {
 
 // ---- Electricity. Follow every way from plus or from a pin that gives power to minus, and add up what is in between. This does not use the planner.
 // A pin gives power after pinMode(…, OUTPUT). In an Arduino program, analogWrite and tone also do this, and so does a servo: servo.attach(pin).
-const MILD = .1; // W. Below this, Pinbin does not ask how much heat a resistor can take: resistors with wire legs usually take .125 W or more
 export function electric(pr) {
+  return circuit(pr, true);
+}
+
+// A circuit uses net names, actual pin assignments and part limits. Only a
+// breadboard has strips. Solder checks its routes separately, for each variant.
+export function circuit(pr, bread = false) {
   const { data, cast } = pr, program = bare(pr.program), B = pr.main?.f || FIT[data.board], V = B.volts, pow = n => kindOf(n) == 'pow', parts = Object.values(cast), ma = i => `${+i.toPrecision(2)} mA`, pinLabel = n => pr.plan.pin?.[n]?.slice(2) || n;
-  const nets = [...new Set(parts.flatMap(o => Object.values(o.legs)))], pins = nets.filter(n => !kindOf(n) && isPin(program, n)), roles = Object.fromEntries(pins.map(n => [n, pinRole(program, n)])), sureOuts = pins.filter(n => roles[n] == 'out'), sureIns = pins.filter(n => roles[n] == 'in'), maybeOuts = pins.filter(n => roles[n] == 'unknown');
+  const nets = [...new Set(parts.flatMap(o => Object.values(o.legs)))], pins = nets.filter(n => !kindOf(n) && (bread ? isPin(program, n) : pr.plan.pin[n] && (!B.bus?.[n] || isPin(program, n)))), roles = Object.fromEntries(pins.map(n => [n, pinRole(program, n)])), sureOuts = pins.filter(n => roles[n] == 'out'), sureIns = pins.filter(n => roles[n] == 'in'), maybeOuts = pins.filter(n => roles[n] == 'unknown');
   const dcWay = w => !(w.gate && !w.v) && !w.cap, bWay = w => !(w.gate && !w.v);
   const edges = parts.flatMap(o => (o.f.ways || []).filter(w => dcWay(w) && o.legs[w.from] && o.legs[w.to]).flatMap(w => [{ ...w, o, a: o.legs[w.from], b: o.legs[w.to] }, ...(w.one ? [] : [{ ...w, o, a: o.legs[w.to], b: o.legs[w.from] }])])), isBus = n => !kindOf(n) && (B.same.some(s => s[0] == n) || !!B.bus?.[n]);
   const bWays = parts.flatMap(o => (o.f.ways || []).filter(w => bWay(w) && o.legs[w.from] && o.legs[w.to]).map(w => ({ ...w, o, a: o.legs[w.from], b: o.legs[w.to] })));
@@ -245,7 +250,7 @@ export function electric(pr) {
 
   // A switch is in one position at a time, so its ways never add up. Each list: what can go through together
   const oneAt = l => { const at = new Map(); for (const f of l) for (const e of f.q) if (e.at) at.set(e.o, (at.get(e.o) || new Set()).add(e.at)); let ls = [l]; for (const [o, s] of at) if (s.size > 1 && ls.length * s.size <= 64) ls = ls.flatMap(x => [...s].map(p => x.filter(f => !f.q.some(e => e.o == o && e.at && e.at != p)))); return ls; };
-  const carries = carrier(pr);
+  const carries = bread && carrier(pr);
 
   function analyze(outs, fullRun) {
     const L = [], stop = (t, b, on) => L.push(['stop', t, b + ' Do not build this. Tell your agent.', on]), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
@@ -269,7 +274,7 @@ export function electric(pr) {
     const facts = ways.map(([src, q, end]) => { const ohm = q.reduce((s, e) => s + (e.ohm || 0), 0), left = (voltsOf(src) || V) - voltsOf(end) - q.reduce((s, e) => s + (e.v || 0), 0), own = q.filter(e => e.ma).map(e => e.ma); return { src, q, end, ohm, left, pin: !pow(src) || end != 'GND' && !pow(end), i: own.length ? Math.max(...own) : ohm ? Math.max(left, 0) / ohm * 1000 : Infinity, ids: [...new Set(q.map(e => e.o.id))] }; });
     // Solve each independent connected component separately (fixed nodes: GND, power rails, output pins)
     const partsNet = splitWays(runBWays, ['GND', ...powNets, ...outs]).map(g => {
-      const gOhms = g.filter(w => w.ohm !== undefined), gSoft = g.filter(w => (w.v || w.ma) && w.ohm === undefined).flatMap(w => w.v && !w.one ? [w, { ...w, a: w.b, b: w.a }] : [w]), gSw = g.filter(w => w.press || w.at), picked = choices(gSw);
+      const gOhms = g.filter(w => w.ohm !== undefined && !w.press && !w.at), gSoft = g.filter(w => (w.v || w.ma) && w.ohm === undefined).flatMap(w => w.v && !w.one ? [w, { ...w, a: w.b, b: w.a }] : [w]), gSw = g.filter(w => w.press || w.at), picked = choices(gSw);
       const gNets = new Set(g.flatMap(w => [w.a, w.b])), gOuts = outs.filter(s => gNets.has(s));
       const runG = extra => picked.map(c => lit(c, [], () => [...baseFixed, ...extra], gOhms, gSoft));
       const runs = gOuts.length ? [
@@ -349,12 +354,14 @@ export function electric(pr) {
             if (o.f.io !== undefined && vLeg > o.f.io * 1.001) {
               if ((outs.includes(net) || isBus(net)) && V > o.f.io && Math.abs(vLeg - V) < .05) once('io' + o.id, () => stop(`${cap0(B.me)} sends too much to ${o.me}`, `Its signal pins can take ${o.f.io} V, and ${B.me} sends ${V} V. It needs a part in between that lowers this.`, [o.id]));
               else stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${+vLeg.toFixed(1)} V, and it can take ${o.f.io} V. More can break it. It needs two resistors that lower the volts, or a part in between.`, [o.id]);
-            } else if (o.f.io === undefined && o.f.volts && pV > 0 && vLeg > pV + .301 && fullRun) {
+            } else if (o.f.over !== undefined && pV > 0 && vLeg > pV + o.f.over + 1e-9) {
+              stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can take only ${o.f.over} V more than its power supply.`, [o.id]);
+            } else if (o.f.io === undefined && o.f.over === undefined && o.f.volts && pV > 0 && vLeg > pV + .301 && fullRun) {
               L.push(['check', `Pinbin does not know what ${o.me} takes at ${q}`, `This leg can get ${+vLeg.toFixed(1)} V, and ${o.me} gets ${+pV.toFixed(1)} V. Its record has no io limit. ${ASK}`, [o.id]]);
             }
           }
         }
-        if (o.f.volts && powerOf(o) > V) { const mine = Object.entries(o.legs).filter(([, n]) => pins.includes(n) || isBus(n)); if (!mine.length) continue;
+        if (o.f.hears > V || o.f.volts && powerOf(o) > V) { const mine = Object.entries(o.legs).filter(([, n]) => pins.includes(n) || isBus(n)); if (!mine.length) continue;
           if (powerOf(o) > most && !o.f.gives && o.f.sends === undefined && !mine.some(([, n]) => isBus(n))) L.push(['check', `Which pins of ${o.me} send?`, `It gets ${powerOf(o)} V, and a pin of ${B.me} can take only ${most} V. Its record does not say which of its pins send something. Ask your agent before you connect it.`, [o.id]]);
           if (mine.some(([l, n]) => outs.includes(n) && !o.f.gives?.includes(l))) { if (o.f.hears === undefined) L.push(['check', `Does ${o.me} notice ${V} V?`, `It gets ${powerOf(o)} V, and ${B.me} sends only ${V} V. Nobody has entered how many volts it needs to notice a signal. It breaks nothing, but it can fail.`, [o.id]]); else if (o.f.hears > V) stop(`${cap0(o.me)} does not notice ${V} V`, `It needs ${o.f.hears} V to notice a signal, and ${B.me} sends ${V} V. It needs a part in between.`, [o.id]); }
         }
@@ -440,14 +447,20 @@ export function electric(pr) {
       const outOf = s => { const m = facts.filter(f => f.src == s && isFinite(f.i)); if (!m.length) return 0; const p = pinOutAt(s, V); return m.some(f => f.q.some(e => e.ma)) ? Math.max(p, together(m)) : p; };
       const inOf = s => { const m = facts.filter(f => f.end == s && isFinite(f.i)); if (!m.length) return 0; const p = pinOutAt(s, 0); return m.some(f => f.q.some(e => e.ma)) ? Math.max(p, together(m)) : p; };
       const from = l => sum(l.map(s => together(facts.filter(f => f.src == s)))), ownOut = sum(outs.map(outOf)), ownIn = sum(outs.map(inOf)), all = ownOut + from(powNets), on = idsOf(facts), most = 500 - (B.self ?? 100);
-      if (all > most + .01) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives ${most} mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
-      if (fullRun && B.self === undefined && all > 100) L.push(['check', `Pinbin does not know what ${B.me} needs for itself`, `The parts use about ${Math.round(all)} mA, and the record of ${B.me} does not say how much the board itself needs. ${ASK}`, on]);
+      if (!pr.battery && all > most + .01) stop('Everything together needs too much', `It is about ${Math.round(all)} mA, and the USB cable gives ${most} mA safely. It needs its own power, and Pinbin cannot plan that yet.`, on);
+      if (!pr.battery && fullRun && B.self === undefined && all > 100) L.push(['check', `Pinbin does not know what ${B.me} needs for itself`, `The parts use about ${Math.round(all)} mA, and the record of ${B.me} does not say how much the board itself needs. ${ASK}`, on]);
       { // Each kind of wire: the most that goes through one of them
         const kinds = {}; for (const w of pr.wires()) if (w.k) { const i = together(facts.filter(f => carries(w, f))), k = kinds[w.k] ||= { i: 0, on: [] }; if (i > k.i + .01) Object.assign(k, { i, on: [w.id] }); else if (i > k.i - .01) k.on.push(w.id); }
         for (const [k, { i, on }] of Object.entries(kinds)) { const l = wireFlow(P[k], i); if (l?.[0] == 'stop') stop(l[1], l[2], on); else if (l && fullRun) L.push([...l, on]); }
       }
       const allPows = [...new Set([...Object.keys(B.hubs || {}).filter(pow), ...powNets, ...Object.keys(B.spare || {})])];
-      for (const n of allPows) { const i = from([n]) + (voltsOf(n) == V ? ownOut : 0), spare = B.spare?.[n]; if (spare && i > spare + .01) stop(`The ${voltSay(n)} of ${B.me} is not enough`, `Everything on it together needs about ${Math.round(i)} mA, and ${B.me} can give ${spare} mA there.`, idsOf(facts.filter(f => f.src == n || voltsOf(n) == V && outs.includes(f.src)))); }
+      for (const n of allPows) {
+        const i = from([n]) + (voltsOf(n) == V ? ownOut : 0), spare = B.spare?.[n];
+        const ids = idsOf(facts.filter(f => f.src == n || voltsOf(n) == V && outs.includes(f.src)));
+        if (spare && i > spare + .01) stop(`The ${voltSay(n)} of ${B.me} is not enough`, `Everything on it together needs about ${Math.round(i)} mA, and ${B.me} can give ${spare} mA there.`, ids);
+        // The solder solver also counts battery and cable loads and reports its own total.
+        if (bread && fullRun && !spare && i > 1e-9) L.push(['check', `Pinbin does not know what the ${voltSay(n)} pin can give`, `The parts need about ${Math.ceil(i)} mA from it. The record of ${B.me} does not say how much it has left. ${ASK}`, ids]);
+      }
       const outIds = idsOf(facts.filter(f => outs.includes(f.src))), inIds = idsOf(facts.filter(f => outs.includes(f.end)));
       if (B.all && ownOut > B.all + .01) stop('The pins together give too much', `It is about ${Math.round(ownOut)} mA, and all pins of ${B.me} together can give ${B.all} mA.`, outIds.length ? outIds : on);
       if (B.all && ownIn > B.all + .01) stop('The pins together take too much', `It is about ${Math.round(ownIn)} mA, and all pins of ${B.me} together can take ${B.all} mA.`, inIds.length ? inIds : on);
@@ -462,13 +475,16 @@ export function electric(pr) {
     }
     const misfit = new Set();
     for (const o of parts) {
+      for (const w of o.f.ways || []) if (w.ma && o.f.volts && o.legs[w.from] != 'GND' && /^GND$/i.test(w.to) && o.legs[w.to] && o.legs[w.to] != 'GND') {
+        stop(cap0(o.me) + ' has no ground', 'Its ground leg must go to ground on the main board.', [o.id]);
+      }
       for (const [n] of o.f.legs || []) if (!o.legs[n] && !o.f.free?.includes(n)) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where leg ${n} goes.`, [o.id]);
       if (o.f.needs && o.f.needs != V) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${V} V`, `${cap0(B.me)} works with ${V} V, and ${o.me} is made for ${o.f.needs} V.`, [o.id]);
       const gets = powLegsOf(o).map(l => o.legs[l]).filter(Boolean).map(n => { const v = railAt(n, baseFixed); return v > .01 ? v : outs.includes(n) ? V : 0; }).filter(v => v > 0);
       if (o.f.volts) for (const v of new Set(gets)) if (v < o.f.volts[0] || v > o.f.volts[1]) misfit.add(o.id) && stop(`${cap0(o.me)} does not fit ${v} V`, `It gets ${v} V from ${B.me}, and it is made for ${o.f.volts[0] == o.f.volts[1] ? o.f.volts[0] : `${o.f.volts[0]} to ${o.f.volts[1]}`} V.`, [o.id]);
-      if (fullRun && !o.f.ways?.length) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
+      if (bread && fullRun && !o.f.ways?.length && !o.f.gets) L.push(['check', `Pinbin has no numbers for ${o.me}`, 'Nobody has entered how much electricity it needs, so no check covers it. Ask your agent for the maker’s sheet before you add power.', [o.id]]);
     }
-    for (const n of nets) if (!kindOf(n) && !pins.includes(n) && !isBus(n) && parts.filter(o => Object.values(o.legs).includes(n)).length < 2) { const o = parts.find(o => Object.values(o.legs).includes(n)); stop(`${cap0(o.me)} has a wire that goes nowhere`, `Nothing else uses the connection ${n}, and the program does not name it.`, [o.id]); }
+    for (const n of nets) if (bread && !kindOf(n) && !pins.includes(n) && !isBus(n) && parts.filter(o => Object.values(o.legs).includes(n)).length < 2) { const o = parts.find(o => Object.values(o.legs).includes(n)); stop(`${cap0(o.me)} has a wire that goes nowhere`, `Nothing else uses the connection ${n}, and the program does not name it.`, [o.id]); }
     // Two things that push against each other: gives leg on GND/power/output pin, or two gives legs together
     const readsToo = n => pinModeOf(program, n, 'INPUT\\w*') || says(program, n, '(?:digitalRead|analogRead|pulseIn(?:Long)?)');
     for (const o of parts) for (const l of o.f.gives || []) {
@@ -501,8 +517,8 @@ export function electric(pr) {
       }
     }
     tooHigh(misfit);
-    if (fullRun) L.push(...astray(pr));
-    if (fullRun && !L.some(l => l[0] == 'stop')) {
+    if (fullRun && bread) L.push(...astray(pr));
+    if (bread && fullRun && !L.some(l => l[0] == 'stop')) {
       L.push(...lowered);
       for (const f of facts) for (const e of f.q) {
         const wire = pr.wires().filter(w => w.net == f.src && !kindOf(w.net)).map(w => w.id), src = l => [...new Set(l.flatMap(srcKeys))].slice(0, 2).join(' ');

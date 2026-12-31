@@ -46,7 +46,7 @@ A project can use a part only if its record says where its legs are and how larg
 | `printed` | `false` if the names of its pins do not stand on the part, as on a button with four legs. Without this field, Pinbin takes it that a part with three or more legs and no `row` has them, and the texts say “VCC pin” |
 | `free` | Legs that stay without a wire |
 | `volts` | `[4.5, 5.5]`: the power that it takes |
-| `needs` | The volts of the main board that it needs, such as `5`. Pinbin gives a Stop with another main board |
+| `needs` | Use only if the maker requires this main board voltage. A part that needs a separate supply uses `volts`. Check `hears`, `io`, `gives` and `sends` separately |
 | `io` | The highest voltage that its signal pins take. Always set it for a 3.3 V module. |
 | `gives` | Legs that the module itself drives, such as `["Echo"]`. If none does, write `[]`. A part with 5 V can break a pin of a 3.3 V board, and Pinbin needs this list to see it |
 | `both` | Legs that both send and read on one shared wire, such as `["DATA"]` on a one-wire sensor. Bus lines (`SDA`, `SCL`) are always shared and do not need this |
@@ -57,7 +57,7 @@ A project can use a part only if its record says where its legs are and how larg
 | `put` | How to push it in. Name each pin with its hole: `VCC goes into {VCC}, …`. Leave it out for a simple module, and Pinbin writes this. |
 | `why` | For a leg, why its wire is there: `{"Trig": "…"}` |
 | `test` | A test without power: `{"t": "Test the button", "legs": ["r", "q"], "b": "Push a wire into {1} and one into {2}. …", "res": [["No beep", "", "…"], ["When pressed", "ok", "…"]]}` |
-| `checks` | `[["check", "Title", "Text"]]`. Use `check` for something to look at, and `none` for something that you confirmed. A fourth value is the row in `src` that proves it: `0` is the first row. |
+| `checks` | `[["check", "Title", "Text"]]`. Use `check` for something to look at, and `none` for something that you confirmed. The fourth value is the source row. Row numbers start at 0. Add a fifth value `"switch"` for a check that applies only to a switch, a button or a program with `INPUT_PULLDOWN`. Put ordinary work instructions in the steps. |
 | `contact` | Optional contact type for off-board wiring: `"pin"`, `"socket"`, `"pad"`, or `"lead"`. Pinbin picks the jumper wire type (`mm`, `mf`, `ff`) or soldered wire from both ends. |
 | `holder` | Optional onboard battery holder on a module: `{"volts": [2.0, 3.6], "charge": false, "src": 0}` if it does not charge, or `{"volts": [3.0, 4.2], "charge": 4.2, "chargeMa": 200, "src": 0}` if it charges. |
 | `help` | `[["What the person sees", "What to do"]]`. The first thing to do is always: unplug the USB cable. A third value `"usb"` shows the USB cable in the picture too. |
@@ -127,6 +127,10 @@ A motor with a plug, or a sensor that must lie somewhere else. It has `job`, `me
 `size` is its width and depth in mm. `pins` is the place of each pin in mm from its corner at the back left, the same place as in its 3D model. A name has only letters, numbers and _, so name a pin with the sign + `plus`, and write `"say": {"plus": "+ pin"}`. `high` is the top of the part above the table, and the end of a wire above that. `wire` is `mf` if the part has pins, or `mm` if it has a plug with holes. Leave out `at`, `room` and `slide`, and Pinbin finds the place. Up to three such things fit, and they must be there from the first stage. Put into `ways` how many mA the part needs, for a motor when something blocks it. If no maker says it, leave `ways` empty, and Pinbin asks about it.
 
 ### On a board for solder
+
+Use one set of facts for both drawings. Give both the same leg names and positions when seen from above. A leg that bends can use `"n"` for its span. Put the electrical paths in `fit.ways`. If the old solder drawing also has paths, compare them before you change either list. Check the supply leg, voltage range, current, pin numbers and limits against the maker’s sheet. Pinbin stops a new plan if the drawings disagree. Do not change one to match the other without evidence.
+
+For a main board, list pins that share ground in `fit.board.hubs.GND` or `fit.solder.gndPins`. Use only pins the maker connects together. A ground connection is necessary. Extra ground pins and unused power outputs can stay open. Keep separate returns separate. Use `free` only for other legs that can stay open.
 The field `solder` in `fit` says how the part sits on a board that the person solders. Pinbin uses it to place the part, route wires on the back, and check the electricity.
 
 These numbers are for placement and for the checks of the electricity. Pinbin knows none of the electrical limits by itself, and says so when one is missing. Take each one from the maker's sheet, and add the sheet to `src`. Never copy the numbers of this table.

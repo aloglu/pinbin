@@ -1,4 +1,4 @@
-"""The agent's side: the protocol, the five tools, and what Pinbin refuses."""
+"""The agent's side: the protocol, the six tools, and what Pinbin refuses."""
 
 import base64
 import copy
@@ -68,7 +68,7 @@ def test_the_protocol(web):
         assert r["id"] == 7 and r["result"]["protocolVersion"] == got and "tools" in r["result"]["capabilities"] and 'guide("safety")' in r["result"]["instructions"]
     assert ask(web, "ping").json() == {"jsonrpc": "2.0", "id": 7, "result": {}}
     listed = ask(web, "tools/list").json()["result"]["tools"]
-    assert [t["name"] for t in listed] == ["guide", "look", "read", "change", "history"]
+    assert [t["name"] for t in listed] == ["guide", "look", "read", "feasibility", "change", "history"]
     assert [t["name"] for t in listed if not t["annotations"]["readOnlyHint"]] == ["change"]
     r = web.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert r.status_code == 202 and r.content == b""
@@ -1130,7 +1130,7 @@ def test_solder_external_parts_headers_firmware_and_coin_cell_via_mcp(web):
     parts = [
         {"do": "create", "kind": "part", "id": "pin-row", "data": {"name": "Pin header, 40-pin", "type": "Wires and sockets", "fit": {"solder": {"me": "the pin header", "row": 40, "cutLoss": 0, "contact": "pin"}}}},
         {"do": "create", "kind": "part", "id": "ff", "data": {"name": "Jumper wire, socket to socket", "type": "Wires and sockets", "fit": {"amps": 1}}},
-        {"do": "create", "kind": "part", "id": "pbtn", "data": {"name": "Push button, 6 mm", "type": "Buttons and knobs", "fit": {"solder": {
+        {"do": "create", "kind": "part", "id": "pbtn", "data": {"name": "Push button, small", "type": "Buttons and knobs", "fit": {"solder": {
             "me": "the button", "plain": True, "legs": [["a", 0, 0], ["b", 2, 0]], "ways": [{"from": "a", "to": "b", "press": 1, "ohm": 0}],
             "test": {"t": "Test the button", "b": "Touch both legs of {me}.", "res": [["When pressed", "ok", "Works."]]},
         }}}},
@@ -1189,7 +1189,7 @@ def test_multi_board_solder_project_via_mcp_share_and_delete_protection(web):
         {"do": "create", "kind": "part", "id": "pcb-s", "data": {"name": "Small perfboard", "type": "Boards", "fit": {"solder": {"board": {"cols": 10, "rows": 8, "size": [34, 28], "most": 3, "posts": [[-13, -10, 2], [13, -10, 2], [-13, 10, 2], [13, 10, 2]]}}}}},
         {"do": "create", "kind": "part", "id": "pin-row", "data": {"name": "Pin header, 40-pin", "type": "Wires and sockets", "fit": {"solder": {"me": "the pin header", "row": 40, "cutLoss": 0, "contact": "pin"}}}},
         {"do": "create", "kind": "part", "id": "ff", "data": {"name": "Jumper wire, socket to socket", "type": "Wires and sockets", "fit": {"amps": 1}}},
-        {"do": "create", "kind": "part", "id": "pbtn", "data": {"name": "Push button, 6 mm", "type": "Buttons and knobs", "fit": {"solder": {"me": "the button", "plain": True, "legs": [["a", 0, 0], ["b", 2, 0]], "ways": [{"from": "a", "to": "b", "press": 1, "ohm": 0}]}}}},
+        {"do": "create", "kind": "part", "id": "pbtn", "data": {"name": "Push button, small", "type": "Buttons and knobs", "fit": {"solder": {"me": "the button", "plain": True, "legs": [["a", 0, 0], ["b", 2, 0]], "ways": [{"from": "a", "to": "b", "press": 1, "ohm": 0}]}}}},
     ]
     proj = {
         "do": "create", "kind": "project", "id": "sign-two", "data": {

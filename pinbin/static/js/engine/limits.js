@@ -68,3 +68,14 @@ export const mosNoVgs = me => [`Pinbin does not know what voltage turns ${me} on
 // The most that goes through one wire, against what its record says that it can take. Without that number, Pinbin asks above 500 mA: that is what a USB cable gives
 export const wireFlow = (wire, mA) => { const amps = wire?.fit?.amps, me = wire ? `“${wire.name}”` : 'its wire', flow = `Up to about ${Math.round(mA)} mA can go through one wire.`;
   return amps && mA > amps * 1000 + .01 ? ['stop', 'A wire is too thin', `${flow} ${cap0(me)} can take ${Math.round(amps * 1000)} mA at most. It can get very hot. Use a thicker wire.`] : !amps && mA > 500 + .01 ? ['check', 'Pinbin does not know what the wires can take', `${flow} The plan does not say how much ${me} can take. ${ASK}`] : null; };
+
+// For through-hole resistors only. Check every recorded rating, even below this threshold.
+export const MILD = .1;
+export const applies = (when, parts, code) => when != 'switch' || /\bINPUT_PULLDOWN\b/.test(code) ||
+  parts.some(o => o.f.ways?.some(w => w.at || w.press && !o.f.ways.some(x => x.gate)));
+
+export function projectWarnings(parts, code, board) {
+  const rows = parts.filter(o => o.f.conflict).map(o => ['stop', 'Check the record of ' + o.me, o.f.conflict, [o.id]]);
+  if (code) rows.push(['check', 'Check the program', 'Pinbin did not compile the program. Ask your agent to check this copy for your board and its libraries before you build.', [board]]);
+  return rows;
+}

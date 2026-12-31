@@ -1,4 +1,5 @@
 // Runs the modules of the page without a browser. Needs: node --experimental-vm-modules
+import { parser } from '@lezer/cpp';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -34,7 +35,9 @@ export async function load(workshop = {}, globals = {}, instead = {}) {
   let files;
   for (const file of [...SERVER, ...PAGE]) {
     const m = get(new URL('pinbin/' + file, ROOT).href);
-    if (m.status == 'unlinked') await m.link((name, from) => get(new URL(name, from.identifier).href));
+    if (m.status == 'unlinked') await m.link((name, from) => name == '@lezer/cpp'
+      ? new vm.SyntheticModule(['parser'], function () { this.setExport('parser', parser); }, { context })
+      : get(new URL(name, from.identifier).href));
     await m.evaluate();
     if (file == SERVER.at(-1)) files = [...modules.keys()]; // What the server needs
   }

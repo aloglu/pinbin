@@ -22,7 +22,7 @@ const MULTI_PARTS = [
   { id: 'ctrl-b', rev: 1, owned: 1, name: 'Controller board', type: 'Boards', fit: { job: 'Board', me: 'the controller', board: { at: [-80, 0], size: [68.58, 53.34], high: [5, 8], room: [10, 4, 4, 4], slide: [-10, 0, -20, 20], pins: { GND: [30, 50], '5V': [32.54, 50], 2: [40, 3], 3: [42.54, 3] }, hubs: { GND: ['GND'], '5V': ['5V'] }, volts: 5, pinMax: 20, all: 200, can: { any: ['2', '3'], notice: ['2', '3'], dim: ['3'], measure: [] }, usb: [0, 15, 5], again: 'Press reset.', start: [{ t: 'Send', b: 'Upload.', copy: true }] } } },
   { id: 'pin-row', rev: 1, owned: 4, name: 'Pin header strip, 40-pin', type: 'Wires and sockets', fit: { solder: { me: 'the pin header', row: 40, cutLoss: 0, contact: 'pin' } } },
   { id: 'ff', rev: 1, owned: 20, name: 'Jumper wire, socket to socket', type: 'Wires and sockets', fit: { amps: 1 } },
-  { id: 'pbtn', rev: 1, owned: 6, name: 'Push button, 6 mm', type: 'Buttons and knobs', fit: { solder: { me: 'the button', plain: true, legs: [['a', 0, 0], ['b', 2, 0]], ways: [{ from: 'a', to: 'b', press: 1, ohm: 0 }] } } },
+  { id: 'pbtn', rev: 1, owned: 6, name: 'Push button, small', type: 'Buttons and knobs', fit: { solder: { me: 'the button', plain: true, legs: [['a', 0, 0], ['b', 2, 0]], ways: [{ from: 'a', to: 'b', press: 1, ohm: 0 }] } } },
   { id: 'sled', rev: 1, owned: 6, name: 'Red LED, 5 mm', type: 'Lights and sound', shape: { ready: 'led', color: 'red' }, fit: { solder: { me: 'the red LED', legs: [['plus', 0, 0], ['minus', 1, 0]], put: 'Long leg into {at plus}, short into {next plus minus}.', ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }] } } },
 ];
 const MULTI_PROJECT = {

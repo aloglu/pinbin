@@ -75,7 +75,7 @@ test('a screen or a sensor with 5 V on SDA and SCL sends 5 V to these pins', () 
 });
 test('a part with 5 V whose record says too little gets a check', () => {
   other('far', { gives: undefined }, () => assert.ok(looks(made('FAR')).includes('Which pins of the distance sensor send?'))); other('far', { gives: [] }, () => assert.ok(!looks(made('FAR')).some(t => /send\?/.test(t))));
-  other('far', { hears: undefined }, () => assert.ok(looks(made('FAR')).includes('Does the distance sensor notice 3.3 V?'))); other('far', { hears: 3.5 }, () => assert.ok(stops(made('FAR')).includes('The distance sensor does not notice 3.3 V'))); assert.deepEqual(looks(made('FAR')), ['The long lines must not be cut']);
+  other('far', { hears: undefined }, () => assert.ok(looks(made('FAR')).includes('Does the distance sensor notice 3.3 V?'))); other('far', { hears: 3.5 }, () => assert.ok(stops(made('FAR')).includes('The distance sensor does not notice 3.3 V'))); assert.deepEqual(looks(made('FAR')), ['Pinbin does not know what the 5 V pin can give', 'Check the program', 'The long lines must not be cut']);
 });
 test('a part on the wrong power gets a Stop, and only one', () => {
   assert.deepEqual(el('FAR', d => { d.with.warm.legs.VCC = '5V'; }), ['The heat sensor does not fit 5 V']); assert.deepEqual(el('FAR', d => { d.with.far.legs.VCC = '3V3'; }), ['The distance sensor does not fit 3.3 V']);

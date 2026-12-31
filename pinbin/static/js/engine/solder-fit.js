@@ -75,9 +75,13 @@ function applySupply(out, f, names) {
     out.supply = supply; out.gndPins = f.hubs.GND || ['GND'];
     out.free = names.filter(n => n != out.gndPins[0]);
     out.pin = { volts: f.volts, ma: f.pinMax, ...(f.all && { all: f.all }), ...(f.groups && { groups: f.groups }), most: f.most ?? f.volts, measure: f.can?.measure || [], ...(f.num && { num: f.num }) };
-  } else if (!out.gets && f.volts && names.includes('GND')) {
-    const pLeg = POW_LEGS.find(n => names.includes(n)) || (f.ways || []).find(w => w.to == 'GND' && w.ma)?.from || (f.ways || []).find(w => w.from == 'GND' && w.ma)?.to;
-    const ma = (f.ways || []).filter(w => w.ma && [w.from, w.to].includes('GND')).reduce((a, w) => a + w.ma, 0);
+  } else if (!out.gets && f.volts) {
+    const feed = f.ways?.find(w => w.ma && /^GND$/i.test(w.to));
+    const back = feed?.to || 'GND';
+    if (!names.includes(back)) return;
+    out.returnLeg = back;
+    const pLeg = feed?.from || POW_LEGS.find(n => names.includes(n)) || (f.ways || []).find(w => w.to == 'GND' && w.ma)?.from || (f.ways || []).find(w => w.from == 'GND' && w.ma)?.to;
+    const ma = (f.ways || []).filter(w => w.ma && [w.from, w.to].includes(back)).reduce((a, w) => a + w.ma, 0);
     if (pLeg) { out.gets = [[pLeg, f.volts[0], f.volts[1]]]; if (ma > 0) out.ma = ma; }
   }
 }

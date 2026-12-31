@@ -6,6 +6,17 @@ This file holds the current direction, the look, the rules and the decisions. Th
 
 ## Current direction
 
+<a id="foundation-repair"></a>
+
+**Foundation repair, Dec 31, 2026.** The owner asked for reliable plans with or without solder, with problems and choices first. Implemented locally for review. This work has no release approval. It changes no workshop record, step title, saved position or page layout.
+
+- Start with the person’s goal. The read-only MCP tool `feasibility` shows available bases and main boards, parts already in builds, shortages, orders, missing limits and conflicting records. The agent chooses a list for each option. Repeat an id for each piece. Compare the results with the person before design. The tool cannot infer a complete parts list from a sentence. An inventory check cannot prove that the parts fit, that every wire is present or that the program works. Use a trial change to check the actual plan.
+- A part can have two mounting drawings. Resolve inherited values before comparing leg names, fixed positions, power paths, pin limits and numbers. A contradiction stops a new plan and appears in Checks on an existing plan. Keep the old record and build marks. Check the exact part and the source before a correction. A flexible leg can have a different span. Unused supply outputs can stay open. At least one of the pins that share ground must connect to ground.
+- Use the same circuit checks for a programmed main board. A breadboard assigns pins. A solder plan keeps the assigned pins and uses the actual connections of each variant. The solder checks also cover the battery, charger, external wires and separate boards. Without a program the solder checks still consider possible pin states. A supply rating alone says nothing about the voltage a signal needs. Keep a documented board requirement separate from the supply range. Ask about missing limits. A recorded heat limit always counts. For a resistor with leads and no rating, both methods ask above 0.1 W. This threshold does not establish the rating.
+- The server parses C++ text without executing a sketch. It checks the submitted program and the final version with the chosen pins. Checks shows **Check the program**. The agent must compile the final copy for the exact board and libraries or disclose the missing test. Library calls, macros, types and behavior on hardware still need review. The server does not run a compiler on workshop text.
+- Repeated parts in solder instructions use distinct names at wire ends. Existing step marks still use the same titles. A part can make a check specific to a switch. Existing unconditional checks stay visible until the source supports a record change.
+- The normal tests include paired MCP requests from an empty Projects page through a draft, Keep and a fresh read. They check actual connections, pin choices, rejected faults, checks and build order. The owner and an independent reviewer have yet to assess the repair. No hardware test or human safety review has taken place.
+
 **2026-12-22.** The owner handed over the rebuild and allowed any change, including a full restructuring.
 
 **What Pinbin is.** The workshop's lasting memory. The owner talks to an agent and builds. The agent researches, plans and records through MCP. Pinbin keeps the records, checks them independently and shows them well. A new agent can continue without the old conversation.
@@ -602,6 +613,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 
 | Date | Earlier decision | Now | Why | To reverse |
 | --- | --- | --- | --- | --- |
+| Dec 31, 2026 | Each drawing could supply different electrical facts. A project started with a general search. | [Foundation repair](#foundation-repair), local only. Compare the drawings and check candidate parts before planning. Show the remaining compiler check. | A successful layout could hide a different pin order, a missing limit or an invalid program. | Revert the repair commits together. Preserve the records and review any plan that used a disputed fact. |
 | 2026-12-22 | The owner approves each design and batch | The agent leads. The owner chooses the visual direction. Pushes, deployment, spending and live records still need permission | Owner's request | Restore the working rules from `30a8600` |
 | 2026-12-22 | Folio is the approved identity | [Plain](#plain-approved-22-december-2026), chosen by the owner | Folio never fully clicked with the owner | Use the Folio UI Kit |
 | 2026-12-22 | All changes go through the agent | Three direct edits allowed | A small correction should not need a conversation | Remove the direct edits |

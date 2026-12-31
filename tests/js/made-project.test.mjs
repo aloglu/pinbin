@@ -93,6 +93,7 @@ const STEPS = [ // Each group: its name, and its steps with title, text, what li
 ];
 const CHECKS = [
   ['check', 'The valve can get hot', 'Its base gets only about 4.3 mA, and the load needs about 10 mA to turn it all the way on. It can get hot. Ask your agent if the base resistor needs less Ω.', ['valve', 'r1k']],
+  ['check', 'Check the program', 'Pinbin did not compile the program. Ask your agent to check this copy for your board and its libraries before you build.', ['main']],
   ['check', 'Read the names on the pane', 'The order can differ.', ['pane', 'g-L.GND', 's-L.SDA', 'p-L.VCC', 'eye'], ''],
   ['check', 'The long lines must not be cut', 'On some breadboards, the long lines stop in the middle. Some parts would then have no ground. The beep test in Get ready finds this.', ['bread'], ''],
   ['check', 'The project asks this', 'Look at 4.', ['hold'], 'main/1'],
@@ -121,7 +122,7 @@ test('the steps stand in the safe order, with their texts, their results and wha
 });
 test('checks: Stop first, then what needs a look, then what is right. Each one shows its things and its source', () => {
   assert.deepEqual(clean(made().checks()), CHECKS);
-  const l = made((d, p) => { p.wires.find(w => w.slot == 'eye.1').b = 'tp19'; p.wires.find(w => w.slot == 'lamp.minus').b = 'tn17'; }).checks(), kinds = l.map(c => c[0]).join(' '); assert.match(kinds, /^stop( stop)*( check){4}( none){6}$/); // Two short wires that cross
+  const l = made((d, p) => { p.wires.find(w => w.slot == 'eye.1').b = 'tp19'; p.wires.find(w => w.slot == 'lamp.minus').b = 'tn17'; }).checks(), kinds = l.map(c => c[0]).join(' '); assert.match(kinds, /^stop( stop)*( check){5}( none){6}$/); // Two short wires that cross
   assert.ok(l.some(c => c[0] == 'stop' && / is in the way of /.test(c[1])));
 });
 test('two things at one place: the Stop names both, and says where', () => {

@@ -10,6 +10,7 @@ import { take } from '../../pinbin/static/js/records.js';
 import { parts } from './every-piece.mjs';
 
 take({ version: 1, part: parts, buy: [], project: [], build: [], draft: [] }); takeFits();
+FIT.main.spare['3V3'] = 500; // The extra supply in these circuits can give 500 mA.
 const other = (id, change, f) => { const was = FIT[id]; FIT[id] = { ...was, ...change }; try { return f(); } finally { FIT[id] = was; } }, out = (...n) => n.map((n, i) => `const byte ${n} = ${i + 2}; pinMode(${n}, OUTPUT);`).join('\n');
 const made = (list, f) => { for (const [id, fit] of Object.entries(list)) { FIT[id] = { me: `the ${id}`, legs: [...new Set(fit.ways?.flatMap(w => [w.from, w.to]))].map((n, i) => [n, i, 0]), ...fit }; P[id] = { id, name: id, fit: FIT[id] }; } try { return f(); } finally { for (const id of Object.keys(list)) { delete FIT[id]; delete P[id]; } } };
 const el = (things, program = '', more = {}) => { const data = { board: 'main', with: Object.fromEntries(Object.entries(things).map(([id, legs]) => [id, { part: id.split('_')[0], legs }])) }, pins = [...new Set([...program.matchAll(/(\w+) = /g)].map(m => m[1]))];

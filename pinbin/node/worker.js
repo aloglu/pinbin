@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { partOf, take } from '../static/js/records.js';
 import { sizeOf, tooLarge } from '../static/js/engine/size.js';
 import { checkAll, tell } from './agent.js';
+import { feasibility } from './feasibility.js';
 import { picture } from './picture.js';
 import { wrongShape } from './shape.js';
 import { plugged, standing } from './stand.js';
@@ -15,5 +16,5 @@ import { plugged, standing } from './stand.js';
 const EMPTY = { version: 1, part: [], buy: [], project: [], build: [] };
 const job = JSON.parse(readFileSync(0, 'utf8'));
 console.log = console.warn = console.error = () => {}; // Only the answer goes to standard output
-if (job.do == 'tell') take({ ...EMPTY, ...job.workshop });
-process.stdout.write(JSON.stringify(job.do == 'picture' ? await picture(job.shape).then(r => r && { ...r, hints: [...r.hints, ...standing(job.shape, job.fit), ...plugged(job.shape, job.fit)] }) : job.do == 'shapes' ? job.all.flatMap(a => wrongShape(...a)) : job.do == 'sizes' ? job.all.map(([r, drawer]) => { const { look } = partOf(r); return tooLarge(look, drawer) ? sizeOf(look) : null; }) : job.do == 'tell' ? tell(job.project) : checkAll(job.before, job.after, job.projects, job.fits, job.stay)));
+if (job.do == 'tell' || job.do == 'feasibility') take({ ...EMPTY, ...job.workshop });
+process.stdout.write(JSON.stringify(job.do == 'feasibility' ? feasibility(job.goal, job.ids, job.method) : job.do == 'picture' ? await picture(job.shape).then(r => r && { ...r, hints: [...r.hints, ...standing(job.shape, job.fit), ...plugged(job.shape, job.fit)] }) : job.do == 'shapes' ? job.all.flatMap(a => wrongShape(...a)) : job.do == 'sizes' ? job.all.map(([r, drawer]) => { const { look } = partOf(r); return tooLarge(look, drawer) ? sizeOf(look) : null; }) : job.do == 'tell' ? tell(job.project) : checkAll(job.before, job.after, job.projects, job.fits, job.stay)));

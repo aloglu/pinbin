@@ -1,0 +1,180 @@
+// A pin can supply 20 mA. The lamp drops 2 V, so at 3.3 V a 300 Ω
+// resistor passes 4.33 mA and dissipates less than 6 mW.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkOne } from '../../pinbin/node/agent.js';
+import { feasibility } from '../../pinbin/node/feasibility.js';
+import { DESK } from '../../pinbin/static/js/engine/core.js';
+import { parts, slim } from './more-boards.mjs';
+import { take } from '../../pinbin/static/js/records.js';
+import { FIT, PADS, takeFits } from '../../pinbin/static/js/engine/fit.js';
+import { castOf, electric } from '../../pinbin/static/js/engine/project.js';
+import { applies, projectWarnings } from '../../pinbin/static/js/engine/limits.js';
+import { offPadsOf } from '../../pinbin/static/js/engine/solder-fit.js';
+import { solderElectric } from '../../pinbin/static/js/engine/solder-electric.js';
+import { wrongFit } from '../../pinbin/node/fit-data.js';
+import { programError } from '../../pinbin/node/program.js';
+
+const board = slim();
+delete board.checks;
+board.solder = { legs: board.legs, supply: { '3V3': { volts: 3.3 }, '5V': { volts: 5 } },
+  pin: { volts: 3.3, most: 3.6, ma: 20, low: .8, high: 2, reads: 3.3, measure: ['A1', 'A0'] },
+  free: board.legs.map(l => l[0]).filter(n => !['GND', 'GND2', '3V3', '5V'].includes(n)) };
+const sensor = structuredClone(parts.find(p => p.id == 'warm').fit);
+sensor.solder = { legs: sensor.legs, gets: [['VCC', 3, 3.6]], ma: 2, put: 'Read the names.' };
+const item = (id, fit) => ({ id, rev: 1, type: 'Sensors', owned: 4, name: id, src: parts[0].src, fit });
+const eye = { ...parts.find(p => p.id == 'push').fit, ways: [{ from: 'x', to: 'y', ohm: 0, sense: 1 }] };
+const workshop = { version: 1, part: [...parts, item('slim', board), item('warm', sensor), item('eye', eye)], buy: [], project: [], build: [] };
+take(workshop); takeFits();
+
+test('two drawings must agree after inheritance, including limits and positions', () => {
+  const wrong = (id, f, changes) => wrongFit(id, { ...f, solder: { ...f.solder, ...changes } }).join();
+  assert.equal(wrong('warm', sensor, { legs: [...sensor.legs].reverse() }), '');
+  assert.equal(wrong('slim', board, {}), '');
+  assert.deepEqual(PADS.slim.gndPins, ['GND', 'GND2']);
+  assert.equal(PADS.slim.pin.all, 200);
+  assert.equal(PADS.slim.supply['3V3'].spare, 300);
+  assert.deepEqual(PADS.slim.pin.num, board.board.num);
+  assert.deepEqual(PADS.warm.gives, ['OUT']);
+  assert.equal(PADS.warm.io, 3.6);
+  assert.deepEqual(PADS.warm.ways, sensor.ways);
+  for (const [change, reason] of [
+    [{ ma: 4 }, /current/], [{ gets: [['VCC', 2, 3.6]] }, /volts at VCC/], [{ gets: [['OUT', 3, 3.6]] }, /power leg/],
+    [{ legs: [['VCC', 0, 0], ['GND', 1, 0], ['OUT', 2, 0]] }, /place of OUT/],
+    [{ legs: [['VCC', 0, 0], ['Q', 1, 0], ['GND', 2, 0]] }, /leg names/],
+    [{ ways: [{ ...sensor.ways[0], ma: 6 }] }, /ways/],
+  ]) assert.match(wrong('warm', sensor, change), reason);
+  assert.match(wrong('slim', board, { gndPins: ['GND'] }), /ground pins/);
+  assert.match(wrong('slim', board, { gndPins: ['GND', '5V'] }), /gndPins/);
+  for (const [k, v] of Object.entries({ ma: 23, all: 201, volts: 3.4, most: 4, num: { D1: 5 }, measure: ['A0'] }))
+    assert.match(wrong('slim', board, { pin: { ...board.solder.pin, [k]: v } }), /disagree/, k);
+  assert.match(wrong('slim', board, { supply: { '5V': { volts: 5 } } }), /power pins/);
+  assert.match(wrong('slim', board, { supply: { ...board.solder.supply, '3V3': { volts: 3.3, spare: 90 } } }), /current/);
+  assert.match(wrongFit('copy', { like: 'warm', ways: [{ ...sensor.ways[0], ma: 4 }] }).join(), /current/);
+  const changed = structuredClone(workshop);
+  changed.part.findLast(p => p.id == 'warm').fit.solder.ma = 4;
+  take(changed); takeFits();
+  for (const f of [FIT.warm, PADS.warm, offPadsOf('warm')]) {
+    const warning = projectWarnings([{ id: 'w', me: f.me, f }], '', 'main');
+    assert.equal(warning[0][0], 'stop'); assert.match(warning[0][2], /current/);
+  }
+  take(workshop); takeFits();
+});
+
+const code = body => 'const byte SIG = 1;\nvoid setup() { ' + body + ' }\nvoid loop() {}';
+test('read C++ before planning and show that compilation is still open', () => {
+  for (const body of ['int x = ;', 'this is broken(((', 'pinMode(SIG, OUTPUT)', 'if (true { }']) assert.match(programError(code(body)), /line [23]/);
+  for (const text of ['// void setup() {}\nvoid loop() {}', 'void loop(); void setup(){}', 'void setup(){} void loop(){} void loop(){}']) assert.match(programError(text), /setup and loop/);
+  const text = code('/* } */ Serial.print(")");');
+  assert.equal(programError(text), '');
+  assert.match(projectWarnings([], text, 'board')[0][2], /did not compile/);
+  assert.ok(applies('switch', [{ f: eye }], 'INPUT_PULLDOWN'));
+  assert.ok(applies('switch', [{ f: FIT.push }], ''));
+  assert.ok(!applies('switch', [{ f: eye }], ''));
+  assert.ok(applies(undefined, [], ''));
+});
+
+function compare(things, body, expected, pin = 'D1') {
+  const program = code(body), data = { board: 'slim', with: things };
+  const bread = electric({ data, cast: castOf(data), program, plan: { pin: { SIG: 'U.' + pin } }, wires: () => [], wiresOf: () => [], LEG: {}, loose: {} });
+  const legs = { GND2: 'GND', [pin]: 'SIG' };
+  for (const v of ['3V3', '5V']) if (Object.values(things).some(o => Object.values(o.legs).includes(v))) legs[v] = v;
+  const cast = Object.fromEntries(Object.entries({ ctrl: { part: 'slim', legs }, ...things }).map(([id, o]) => {
+    const f = PADS[o.part] || offPadsOf(o.part);
+    return [id, { ...o, id, f, me: f.me }];
+  }));
+  const solder = solderElectric({ all: Object.values(cast), cast, program, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => k });
+  for (const rows of [bread, solder]) {
+    const errors = rows.filter(r => r[0] != 'none');
+    if (expected?.source == 'no resistor') assert.equal(errors.filter(c => expected.test(c[1])).length, 1);
+    if (expected) assert.ok(errors.some(([level, title]) => level == 'stop' && expected.test(title)), JSON.stringify(rows));
+    else assert.deepEqual(errors, []);
+  }
+}
+
+test('the same circuits have the same verdict with fixed and chosen pins', () => {
+  const press = { part: 'push', legs: { x: 'SIG', y: 'GND' } }, lamp = { part: 'lamp', legs: { plus: 'L', minus: 'GND' } };
+  const out = 'pinMode(SIG, OUTPUT);', input = 'pinMode(SIG, INPUT);';
+  compare({ press }, out, /touch minus/);
+  compare({ press }, input, /nothing to rest/);
+  compare({ press }, 'pinMode(SIG, INPUT_PULLDOWN);', /never changes/);
+  compare({ press }, 'pinMode(SIG, INPUT_PULLUP); // pinMode(SIG, OUTPUT);\n');
+  compare({ lamp, r: { part: 'r300', legs: { 1: 'SIG', 2: 'L' } } }, out);
+  compare({ lamp: { ...lamp, legs: { plus: 'SIG', minus: 'GND' } } }, out, /no resistor/);
+  compare({ eye: { part: 'eye', legs: { x: 'SIG', y: '3V3' } }, r: { part: 'r1000', legs: { 1: 'SIG', 2: 'GND' } } }, 'analogRead(SIG);', null, 'A0');
+  const warm = { part: 'warm', legs: { VCC: '3V3', OUT: 'SIG', GND: 'GND' } };
+  compare({ warm }, input);
+  compare({ warm }, out, /push against/);
+  compare({ warm: { ...warm, legs: { ...warm.legs, VCC: '5V' } } }, input, /does not fit 5 V/);
+  compare({ warm: { ...warm, legs: { ...warm.legs, GND: 'missing' } } }, input, /no ground/);
+});
+
+test('an idea can use only free pieces and a compatible main board', () => {
+  const w = structuredClone(workshop);
+  w.part.push(item('hot', { ...sensor, needs: 5, volts: [5, 5], solder: undefined }),
+    item('nothing', undefined), item('cell', { solder: { me: 'the cell', power: [3, 4.2] } }),
+    item('blank', { ...eye, ways: [] }), { ...item('stock', undefined), count: true, unsure: true },
+    { ...item('conflict', sensor), fit: { ...sensor, solder: { ...sensor.solder, ma: 5 } } });
+  w.part.findLast(p => p.id == 'slim').check = [{ title: 'Check pins', say: 'Read the names.' }];
+  take(w);
+  DESK.push({ of: 'first', name: 'First build', has: [['warm', 3]] });
+  const report = (ids = [], method = 'both') => feasibility('Measure heat', ids, method);
+  const all = report();
+  for (const s of ['Goal: Measure heat', 'Inventory only', 'Check pins. Read the names.', 'needs a count', 'details to verify',
+    'has no circuit data', 'no electrical limits', 'needs a solder plan', 'drawings disagree about current', 'compile']) assert.ok(all.includes(s), s);
+  assert.doesNotMatch(all, /hot needs a 5 V main board/);
+  const chosen = report(['slim', 'hot', 'warm', 'warm', 'missing'], 'breadboard');
+  for (const s of ['hot needs a 5 V main board', 'needs a higher supply', 'missing has no record', 'warm is short by 1',
+    'warm | warm | need 2 | 1 free of 4 (in First build)', 'usbm', 'Choose a breadboard', 'Resolve these gaps']) assert.ok(chosen.includes(s), s);
+  assert.doesNotMatch(chosen, /Solder, permanent|nothing has no circuit|needs a count/);
+  assert.match(report(['warm'], 'breadboard'), /Choose a main board/);
+  assert.match(report(['slim', 'bread', 'warm'], 'breadboard'), /No known shortage/);
+  assert.match(report(['bread'], 'solder'), /bread has no solder fit/);
+  assert.match(report(['slim'], 'solder'), /No free board for solder/);
+  assert.doesNotMatch(report(['slim'], 'solder'), /Breadboard, USB/);
+  assert.match(checkOne({ id: 'test', name: 'Test', board: 'slim', stages: [{ name: 'Try' }], code: code('pinMode(SIG, INPUT);'),
+    with: { x: { part: 'hot', legs: { OUT: 'SIG', VCC: '5V', GND: 'GND' } } } }).wrong.join(), /requires a 5 V main board/);
+  take(workshop);
+});
+
+test('one supply fact works in either drawing and a solder-only part uses the same signal limits', () => {
+  const fresh = structuredClone(workshop);
+  const { legs, ways } = sensor;
+  const single = { solder: { ...sensor.solder, me: 'the probe' }, io: 3.6, gives: ['OUT'], needs: 3.3, hears: 2, sends: 3.2, both: [] };
+  assert.deepEqual(wrongFit('single', single), []);
+  fresh.part.push(item('single', single), item('supply', { ...sensor, solder: { legs } }), item('load', { ...sensor, volts: undefined, ways: undefined }),
+    item('alias', { like: 'warm' }), item('mixed', { ...sensor, ways: [{ ...ways[0], to: 'Gnd' }], legs: legs.map(l => l[0] == 'GND' ? ['Gnd', 2, 0] : l), solder: undefined }));
+  take(fresh);
+  for (const k of ['io', 'gives', 'needs', 'hears', 'sends', 'both']) assert.deepEqual(PADS.single[k], single[k]);
+  assert.equal(FIT.single, undefined);
+  assert.deepEqual(PADS.supply.gets, [['VCC', 3, 3.6]]);
+  assert.equal(PADS.supply.ma, 2);
+  assert.deepEqual(FIT.load.volts, [3, 3.6]);
+  assert.deepEqual(FIT.load.ways, ways);
+  assert.deepEqual(PADS.alias.gets, PADS.warm.gets);
+  assert.equal(offPadsOf('mixed').returnLeg, 'Gnd');
+  assert.equal(offPadsOf('mixed').ma, 2);
+  take(workshop);
+});
+
+test('record conflicts are specific to the part and stay visible next to the program', () => {
+  const f = structuredClone(board);
+  f.board.groups = [{ pins: ['D1', 'D2'], out: 25 }];
+  f.solder.pin.groups = [{ out: 25, pins: ['D2', 'D1'] }];
+  assert.deepEqual(wrongFit('slim', f), []);
+  f.solder.pin.groups[0].out = 30;
+  assert.match(wrongFit('slim', f).join(), /pin groups/);
+  const changed = { ...sensor, free: ['OUT'], solder: { ...sensor.solder, free: ['VCC'] } };
+  assert.match(wrongFit('warm', changed).join(), /free/);
+  const rows = projectWarnings([{ id: 'first', me: 'the probe', f: { conflict: 'Check its pins.' } },
+    { id: 'second', f: sensor }], 'void setup(){}', 'main');
+  assert.deepEqual(rows[0], ['stop', 'Check the record of the probe', 'Check its pins.', ['first']]);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[1][3], ['main']);
+  assert.deepEqual(projectWarnings([{ id: 'second', f: sensor }], '', 'main'), []);
+  for (const paths of [[{ press: 1 }, { gate: 1 }], [{ ma: 1 }], []]) assert.equal(applies('switch', [{ f: { ways: paths } }], ''), false);
+  for (const paths of [[{ ma: 2 }, { press: 1 }], [{ at: 'left' }]]) assert.equal(applies('switch', [{ f: {} }, { f: { ways: paths } }], ''), true);
+  assert.deepEqual(wrongFit('warm', { ...sensor, checks: [['check', 'A switch', 'Check its wires.', 0, 'switch']] }), []);
+  assert.match(wrongFit('warm', { ...sensor, checks: [['check', 'A switch', 'Check its wires.', 0, 'unknown']] }).join(), /checks must/);
+  take(workshop);
+});

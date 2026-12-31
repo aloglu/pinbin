@@ -23,7 +23,7 @@ const INVENTED_PARTS = [
   { id: 'sock-cut', rev: 1, owned: 4, name: 'Socket strip, 40-pin', type: 'Wires and sockets', fit: { solder: { me: 'the socket strip', row: 40, cutLoss: 1, contact: 'socket' } } },
   { id: 'ff', rev: 1, owned: 20, name: 'Jumper wire, socket to socket', type: 'Wires and sockets', fit: { amps: 1 } },
   // Identical push button with a pre-test on both breadboard and solder board
-  { id: 'pbtn', rev: 1, owned: 6, name: 'Push button, 6 mm', type: 'Buttons and knobs', fit: {
+  { id: 'pbtn', rev: 1, owned: 6, name: 'Push button, small', type: 'Buttons and knobs', fit: {
     job: 'Button', me: 'the button', legs: [['a', 0, 0], ['b', 2, 0]], body: [{ x: 2.54, y: 0, w: 6, h: 6 }],
     ways: [{ from: 'a', to: 'b', press: 1, ohm: 0 }],
     test: { t: 'Test the button', legs: ['a', 'b'], b: 'Touch {1} and {2} and press.', res: [['No beep', '', 'Press it.'], ['When pressed', 'ok', 'Works.']] },
@@ -159,6 +159,8 @@ test('multiple identical buttons get unique step and test titles on both breadbo
   const r = checkOne(sp, false);
   assert.equal(r.wrong, undefined, JSON.stringify(r.wrong));
   const pr = makeSolder(sp, r.plan), titles = pr.steps().flatMap(g => g[1]).map(s => s.t);
+  assert.match(pr.legSay('b1.a', 1), /Mode button/);
+  assert.match(pr.legSay('b2.a', 1), /Dim button/);
   assert.ok(titles.includes('Test the button: Mode button') && titles.includes('Test the button: Dim button'), titles.join(', '));
   assert.equal(new Set(titles.map(slug)).size, titles.length);
 
@@ -166,7 +168,10 @@ test('multiple identical buttons get unique step and test titles on both breadbo
   const spPlain = structuredClone(sp); delete spPlain.with.b1.name; delete spPlain.with.b2.name;
   const rPlain = checkOne(spPlain, false);
   assert.equal(rPlain.wrong, undefined, JSON.stringify(rPlain.wrong));
-  const tPlain = makeSolder(spPlain, rPlain.plan).steps().flatMap(g => g[1]).map(s => s.t);
+  const plain = makeSolder(spPlain, rPlain.plan);
+  assert.match(plain.legSay('b1.b', 1), /Push button 1/);
+  assert.match(plain.legSay('b2.b', 1), /Push button 2/);
+  const tPlain = plain.steps().flatMap(g => g[1]).map(s => s.t);
   assert.ok(tPlain.includes('Test the button 1') && tPlain.includes('Test the button 2'), tPlain.join(', '));
   assert.ok(tPlain.includes('Push button 1') && tPlain.includes('Push button 2'), tPlain.join(', '));
 
@@ -214,6 +219,8 @@ test('solder firmware exposes Program tab, copy button, and validates pin assign
   assert.equal(uploadStep.copy, true);
   assert.deepEqual(uploadStep.url, ['https://maker.example/ide', 'Open IDE']);
 
+  for (const name of ['2', 'UNKNOWN']) assert.match(wrongSolder({ ...base, code: base.code.replace('pinMode(BTN', 'pinMode(' + name) }).join(), /use the name of the connection/);
+  assert.match(wrongSolder({ ...base, code: base.code.replace('pinMode(BTN, INPUT_PULLUP)', 'analogRead(BTN)') }).join(), /cannot do the job measure/);
   // Wrong pin number in const byte or #define is rejected
   const badPin = { ...base, code: base.code.replace('BTN = 2', 'BTN = 9') };
   assert.match(wrongSolder(badPin).join('\n'), /code sets BTN to 9, but ctrl\.2 is 2/);
@@ -1113,7 +1120,7 @@ test('external outputs through closed contacts, with and without resistance', ()
   assert.ok(!hot.some(c => c[1].includes('pushes against')));
   assert.ok(!read('GND', 1000).some(c => c[0] == 'stop'));
   // At 5 V, a 2 V light and a closed 160-ohm contact pass 18.75 mA.
-  // At 5.25 V and 152 ohms, they pass 21.38 mA, above the 20 mA limit.
+  // At 5.25 volts and 152 ohms, they pass 21.38 mA, above the 20 mA limit.
   const light = part('light', { a: 'MID', b: 'GND' }, { ways: [{ from: 'a', to: 'b', one: 1, v: 2, max: 20 }] });
   const near = read('MID', 160, 'SIG', [light]);
   assert.ok(near.some(c => c[1] == 'The light is close to its limit'), JSON.stringify(near));

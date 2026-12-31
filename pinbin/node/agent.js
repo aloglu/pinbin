@@ -3,13 +3,14 @@
 import { KINDS, P, PLAN, RESULT, cap0, colorOf, needsOf, slug, takenSay } from '../static/js/engine/core.js';
 import { plain } from '../static/js/text.js';
 import { DOTS } from '../static/js/engine/dots.js';
-import { FIT, fitOf, kindOf, takeFits, wideSeats } from '../static/js/engine/fit.js';
-import { breadId, needOf, openOnly, powersOf, readyBread, withHello } from '../static/js/engine/project.js';
+import { FIT, PADS, fitOf, kindOf, takeFits, wideSeats } from '../static/js/engine/fit.js';
+import { bare as stripComments, breadId, needOf, openOnly, powersOf, readyBread, withHello } from '../static/js/engine/project.js';
 import { isBoard } from '../static/js/engine/solder-fit.js';
 import { take } from '../static/js/records.js';
 import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
 import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
+import { programError } from './program.js';
 import { planner } from './planner.js';
 import { planSolder } from './solder-planner.js';
 import { wrongSolder } from './solder-data.js';
@@ -52,10 +53,10 @@ export function wrongData(d) { // The data of a project, before the planner sees
   ask(d.trial === undefined || isO(d.trial) && isT(d.trial.name, 60) && isO(d.trial.has) && Object.entries(d.trial.has).every(([k, n]) => P[k] && Number.isInteger(n) && n > 0), 'trial must be { "name": "the desk test", "has": { part: number } }');
   if (!ask(typeof d.code == 'string' && /void\s+setup\s*\(/.test(d.code) && /void\s+loop\s*\(/.test(d.code), 'code must be a whole Arduino program with setup and loop')) return ask.bad;
   // Pinbin chooses the pins and writes their numbers into the program. A number anywhere else would then be wrong.
-  const bare = /\b(?:pinMode|digitalWrite|digitalRead|analogWrite|analogRead|attachInterrupt|tone|noTone|pulseIn|shiftOut|attach)\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)?A?\d+\b/.exec(d.code), define = [...nets].find(n => NET.test(n) && new RegExp(`#define\\s+${n}\\b`).test(d.code));
+  const source = stripComments(d.code), bare = /\b(?:pinMode|digitalWrite|digitalRead|analogWrite|analogRead|attachInterrupt|tone|noTone|pulseIn|shiftOut|attach)\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)?A?\d+\b/.exec(source), define = [...nets].find(n => NET.test(n) && new RegExp(`#define\\s+${n}\\b`).test(source));
   ask(!bare, `the program uses a pin number in “${bare?.[0]}”. Use the name of the connection, and give it its number once: const byte LIGHT = 9;`);
   ask(!define, `write “const byte ${define} = …;” in the program, and not #define. Pinbin corrects the number there`);
-  for (const [, n] of d.code.matchAll(/\bpinMode\s*\(\s*([A-Za-z_]\w*)\s*,/g)) ask(nets.has(n) || n == 'LED_BUILTIN' || !new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\s*;`).test(d.code), `the program uses the pin ${n}, but no leg in with goes to ${n}`);
+  for (const [, n] of source.matchAll(/\bpinMode\s*\(\s*([A-Za-z_]\w*)\s*,/g)) ask(nets.has(n) || n == 'LED_BUILTIN' || !new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\s*;`).test(source), `the program uses the pin ${n}, but no leg in with goes to ${n}`);
   return ask.bad;
 }
 
@@ -119,9 +120,22 @@ function eachVariant(pr, f) { // Everything of a project, once for each variant
 export function checkOne(d, stay) {
   const solder = isBoard(d.board), used = [d.board, ...Object.values(d.boards || {}).map(b => b?.part).filter(Boolean), ...Object.values(d.with).map(o => o.part)], fits = Object.values(P).filter(p => p.fit && (used.includes(p.id) || used.some(u => P[u]?.fit?.like == p.id))).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : solder ? wrongSolder(d) : wrongData(d);
   if (wrong.length) return { wrong };
+  // A layout failure must not hide a known conflict with the main board.
+  const main = solder ? Object.values(d.with).find(o => PADS[o.part]?.supply || FIT[o.part]?.mark == 'U')?.part : d.board;
+  const board = FIT[main] || PADS[main], volts = board?.volts ?? board?.pin?.volts;
+  for (const { part } of Object.values(d.with)) {
+    const f = FIT[part] || PADS[part];
+    if (volts && f?.needs && f.needs != volts) return { wrong: [`${d.name}: Stop. ${cap0(f.me || part)} does not fit ${volts} V. Its record requires a ${f.needs} V main board. Check the supply and the signal limits separately.`] };
+  }
+  const error = d.code && programError(d.code);
+  if (error) return { wrong: [d.name + ': ' + error] };
   try {
     const L = solder ? solderLayout(d, stay) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. ${L.only ? '' : `Use fewer or smaller parts, or change the connections${longer(d)}.`}`.trim()] };
     const pr = planOf(d, L.plan), none = [...new Set(eachVariant(pr, () => needsOf(pr).map(([k]) => k)).flat())].filter(k => !P[k]).map(k => `${k}${KINDS[k] ? ` (${k == 'link' ? 'short wire, bent' : `jumper wire, ${low0(KINDS[k])}`})` : ''}`); if (none.length) return { wrong: [`${d.name}: it needs a part record with the id ${none.join(' and ')}. Create it first, with the count that the person tells you`] };
+    if (pr.program && pr.program != d.code) {
+      const issue = programError(pr.program);
+      if (issue) return { wrong: [d.name + ': ' + issue] };
+    }
     const all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
     const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
     if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
@@ -149,6 +163,7 @@ export function tell(id) {
   const late = takenSay(pr); if (late) out.push(`Check first: ${late}`);
   out.push('', '## Checks', ...pr.checks().map(c => `- ${RESULT[c[0]]}: ${c[1]}${c[1].endsWith('?') ? '' : '.'} ${plain0(c[2])}`), '', '## Parts', ...needsOf(pr).map(([k, m]) => `- ${k}: needs ${m}. ${P[k].name}. ${P[k].count ? 'Owned, but not counted' : `Owned: ${P[k].own}`}${P[k].ord ? `, ordered: ${P[k].ord}` : ''}`));
   if (pr.plan?.pin) out.push('', '## Pins that Pinbin chose', Object.entries(pr.plan.pin).filter(([k]) => NET.test(k) && !/^(GND|\d+V\d*)/.test(k)).map(([k, p]) => `${k} = ${p.slice(2)}`).join(', '));
+  if (pr.program) out.push('', '## Program', programError(pr.program) || 'Pinbin did not compile this program. Check the exact board, libraries and pin numbers. Compile this final copy before building.', pr.program);
   out.push('', '## Wires: id, name, from, to, color', ...pr.wires().map(w => `- ${w.id}: ${w.t}. ${w.A} → ${w.B}. ${w.bare ? 'A cut-off leg' : cap0(colorOf(w.c)) + (w.c == w.plan ? '' : ', chosen by the person')}`), '', '## Steps: x is done. The word in brackets is the mark for the build record');
   let i = 0; for (const [g, l] of pr.steps()) { out.push(`### ${g}`); for (const s of l) out.push(`${++i}. [${isDone(id, s) ? 'x' : ' '}] ${s.t} (${slug(s.t)}): ${plain0(s.b)}${(s.res || []).map(r => ` ${r[0]}:${RES[r[1]]} ${r[2]}`).join('')}`); }
   out.push('', '## If something is wrong', ...pr.help().map(h => `- ${h[0]}: ${plain0(h[1])}`));

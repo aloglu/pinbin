@@ -4,7 +4,8 @@
 import { ST } from '../state.js';
 import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, KINDS, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug, wireKey } from './core.js';
 import { APART, act, meterStep, stepTitle } from './steps.js';
-import { legsAt } from './fit.js';
+import { FIT, legsAt } from './fit.js';
+import { applies, projectWarnings } from './limits.js';
 import { solderElectric } from './solder-electric.js';
 import { PLAIN, bodyBoxOf, canOverlap, hits, offPadsOf, padsOf, powerName, rowPins, spansOf } from './solder-fit.js';
 import { SRC, rowsOf as srcRows, srcKeys } from './sources.js';
@@ -208,13 +209,24 @@ export function makeSolder(data, plan) {
   };
   const first = (o, bk) => flipped(AT[`${o.id}.${o.f.legs[0][0]}`][0], bk, o.boardId);
   const about = (o, bk) => { const t = bk ? o.by : o.for; return t ? ' ' + t.replace(/\{side (\w+)\}/, (_, id) => first(o, bk) < first(cast[id], bk) ? 'left' : 'right') : ''; }; // While the parts go in, the job of a part says more than its place, because its neighbors are not there yet
-  function legSay(k, bk) {
-    const [o, n] = split(k);
-    if (o.off) return `${o.f.say?.[n] || n} of ${o.me}`;
-    if (o.f.row) return `${o.f.say?.[n] || (o.contact == 'socket' ? `hole ${n}` : `pin ${n}`)} of ${o.me}`;
+  // Match placement order, even when the order of the project fields differs.
+  // Keep titles and build marks independent of the text at a wire end.
+  const ordered = [...boardList.flatMap(b => (data.solder || []).filter(s => !s.t && s.on.length == 1).map(s => cast[s.on[0]]).filter(o => o?.boardId == b.id)), ...all.filter(o => o.off)];
+  const endNames = new Map();
+  for (const o of ordered) {
+    const peers = ordered.filter(q => q.me == o.me && q.part == o.part);
+    if (peers.length < 2 || o.by || o.for) continue;
+    const title = q => q.name || q.p.name.split(',')[0];
+    const same = peers.filter(q => slug(title(q)) == slug(title(o)));
+    endNames.set(o, title(o) + (same.length > 1 ? ' ' + (same.indexOf(o) + 1) : ''));
+  }
+  function legSay(k, bk, original = false) {
+    const [o, n] = split(k), who = original ? o.me : endNames.get(o) || o.me;
+    if (o.off) return `${o.f.say?.[n] || n} of ${who}`;
+    if (o.f.row) return `${o.f.say?.[n] || (o.contact == 'socket' ? `hole ${n}` : `pin ${n}`)} of ${who}`;
     const l = lineOf(o);
     if (l.length > 2) { const i = bk ? l.length - 1 - l.indexOf(k) : l.indexOf(k), j = Math.min(i, l.length - 1 - i), side = i == j ? 'left' : 'right'; return j ? `the ${ord(j)} resistor leg from the ${side}` : `the resistor leg at the ${side} end`; }
-    return o.f.plain ? `the ${placeSay(o, k, bk)} leg of ${o.me}${about(o, bk)}` : `${o.f.say?.[n] || n} of ${o.me}`;
+    return o.f.plain ? `the ${placeSay(o, k, bk)} leg of ${who}${about(o, bk)}` : `${o.f.say?.[n] || n} of ${who}`;
   }
   // Finding a hole without letters: from a known hole, a person counts to this one. have: the parts that are on this board already.
   function from(k, bk, have, bid = !Array.isArray(k) ? split(k)[0].boardId : boardList[0].id) {
@@ -400,7 +412,8 @@ export function makeSolder(data, plan) {
     const raw = all.filter(o => o.f.test).map(o => {
       const tLegs = o.f.test.legs || [], extra = tLegs.length >= 2 ? { 1: legSay(`${o.id}.${tLegs[0]}`, 0), 2: legSay(`${o.id}.${tLegs[1]}`, 0) } : {};
       const expand = t => fill(t, o, null, extra);
-      return { o, t: stepTitle(expand(o.f.test.t)), b: expand(o.test || o.f.test.b), res: o.f.test.res.map(([r, k, say]) => [expand(r), k, expand(say)]) };
+      const title = fill(o.f.test.t, o, null, tLegs.length < 2 ? {} : { 1: legSay(`${o.id}.${tLegs[0]}`, 0, true), 2: legSay(`${o.id}.${tLegs[1]}`, 0, true) });
+      return { o, t: stepTitle(title), b: expand(o.test || o.f.test.b), res: o.f.test.res.map(([r, k, say]) => [expand(r), k, expand(say)]) };
     });
     for (const x of raw) {
       const g = raw.filter(y => slug(y.t) == slug(x.t));
@@ -546,10 +559,10 @@ export function makeSolder(data, plan) {
     point: k => { const [x, y] = mm(k), b = pr.box; return [pr.seenFromBack() ? 2 * b[0] + b[2] - x : x, y]; },
     path: w => { if (w.off) return [mm(w.a), mm(w.b)]; const [dx, dy] = shiftOf(split(w.a)[0].boardId); return softPath(w.path).map(([x, y]) => [x + dx, y + dy]); }, // The way of a wire on the back, as points in millimeters. 3D and flat use the same one
     checks() {
-      const W = pr.wires(), J = judge(W), E = solderElectric({ all, cast, netOf: k => netOf(k), legSay, wire: P[data.wire], wires: W, wireParts: { mm: P.mm, mf: P.mf, ff: P.ff } }), kind = k => E.filter(c => c[0] == k).map(c => c.with(3, c[3].flatMap(q => q.includes('.') && !W.some(w => w.id == q) ? W.filter(w => [w.a, w.b].includes(q)).map(w => w.id) : [q]))), wrong = J.bad.length || kind('stop').length;
+      const W = pr.wires(), J = judge(W), E = [...projectWarnings(all, data.code, brain?.id || data.board), ...solderElectric({ all, cast, program: data.code, netOf: k => netOf(k), legSay, wire: P[data.wire], wires: W, wireParts: { mm: P.mm, mf: P.mf, ff: P.ff } })], kind = k => E.filter(c => c[0] == k).map(c => c.with(3, c[3].flatMap(q => q.includes('.') && !W.some(w => w.id == q) ? W.filter(w => [w.a, w.b].includes(q)).map(w => w.id) : [q]))), wrong = J.bad.length || kind('stop').length;
       const open = [], addOpen = (k, t, b, id, s) => { const was = open.find(c => c[1] == t); if (was) { if (!was[3].includes(id)) was[3].push(id); } else open.push(s !== undefined ? [k, t, b, [id], s] : [k, t, b, [id]]); };
       for (const o of [...all, ...boardList.map(b => ({ id: b.id, part: b.part, p: P[b.part] }))]) if (o.p) {
-        for (const [k, t, b, s] of o.p.fit?.checks || []) addOpen(k, t, b, o.id, typeof s == 'string' ? s : srcRows(o.part, s));
+        for (const [k, t, b, s, when] of FIT[o.part]?.checks || o.p.fit?.checks || []) if (applies(when, all, data.code)) addOpen(k, t, b, o.id, typeof s == 'string' ? s : srcRows(o.part, s));
         if (o.p.unsure) addOpen('check', `Nobody has checked your ${o.p.name.split(',')[0]}`, 'Your agent has not compared your own part with the maker’s page. Read what is printed on it, and look at its legs. If anything differs from this plan, stop and tell your agent.', o.id);
         for (const c of o.p.check || []) addOpen('check', c.title, c.say, o.id, c.src !== undefined ? srcRows(o.part, c.src) : [...new Set(srcKeys(o))].slice(0, 1).join(' '));
       }

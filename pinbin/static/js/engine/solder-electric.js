@@ -1,7 +1,9 @@
 // The electricity of a project on a board for solder: which voltage each point gets, for every position of a switch and with each button pressed. No project is named here.
 // The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
 import { and, cap0 } from './core.js';
-import { ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
+import { FIT, voltsOf } from './fit.js';
+import { circuit, pinRole } from './project.js';
+import { ASK, MILD, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
@@ -10,13 +12,31 @@ const V = v => `${+v.toFixed(1)} V`, ma = i => `${+i.toPrecision(2)} mA`, uniq =
 
 export const waysOf = o => o.f.ways || [];
 
-export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wireParts = {} }) { // wire: the record of the hookup wire; wires/wireParts: actual wires and jumper records
+// The assembly solver may find the same fault as the circuit check. Combine
+// matching explanations and keep every affected part, wire and source.
+export function solderElectric(project) {
+  const rows = assembly(project);
+  if (!project.program) return rows;
+  const seen = new Map();
+  for (const row of rows) {
+    const [level, title, body, on, source] = row;
+    const reason = body.replace(/ Do not build this\. Tell your agent\.$/, '').replace(NO, '');
+    const key = JSON.stringify([level, title, reason, source]);
+    const old = seen.get(key);
+    if (old) old[3] = uniq([...old[3], ...on]);
+    else seen.set(key, row);
+  }
+  return [...seen.values()];
+}
+
+function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wireParts = {} }) { // wire: the record of the hookup wire; wires/wireParts: actual wires and jumper records
   const L = [], stop = (t, b, on) => L.push(['stop', t, b + NO, on]), check = (t, b, on, src) => L.push(['check', t, b, on, src]), net = (o, n) => netOf(`${o.id}.${n}`), legs = o => o.f.legs.map(l => l[0]).filter(n => net(o, n)), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
-  const parts = all.filter(o => o.f.legs && !o.f.row), brain = all.find(o => o.f.supply), cell = all.find(o => o.f.power && !o.in), innerCells = all.filter(o => o.f.power && o.in), sock = o => o && cast[o.plug], pinName = n => `Pin ${n} of ${brain.me}`, supply = n => `the ${powerName(brain.f, n)} pin of ${brain.me}`, gives = Object.keys(brain?.f.supply || {}).filter(n => net(brain, n)), gndPins = brain?.f.gndPins || ['GND'], ask = ASK;
+  const parts = all.filter(o => o.f.legs && !o.f.row), brain = all.find(o => o.f.supply), cell = all.find(o => o.f.power && !o.in), innerCells = all.filter(o => o.f.power && o.in), sock = o => o && cast[o.plug], pinName = n => `Pin ${n} of ${brain.me}`, supply = n => `the ${powerName(brain.f, n)} pin of ${brain.me}`, gives = Object.keys(brain?.f.supply || {}).filter(n => net(brain, n)), gndPins = brain?.f.gndPins || FIT[brain?.part]?.hubs?.GND || ['GND'], ask = ASK;
 
   // ---- Legs that go nowhere
   for (const o of parts) {
-    const has = legs(o), lost = o.f.legs.map(l => l[0]).filter(n => !has.includes(n) && !o.f.free?.includes(n)), half = waysOf(o).filter(w => w.press).flatMap(w => has.includes(w.from) == has.includes(w.to) ? [] : [has.includes(w.from) ? w.to : w.from]);
+    const has = legs(o), lost = o.f.legs.map(l => l[0]).filter(n => !has.includes(n) && !o.f.free?.includes(n)
+      && !(o == brain && (o.f.supply[n] || gndPins.includes(n) && gndPins.some(p => net(o, p) == 'GND')))), half = waysOf(o).filter(w => w.press).flatMap(w => has.includes(w.from) == has.includes(w.to) ? [] : [has.includes(w.from) ? w.to : w.from]);
     for (const n of uniq([...lost, ...half])) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where ${legSay(`${o.id}.${n}`, 0)} goes.`, [o.id]);
     if (!lost.length && o != brain && has.length < 2) stop(`${cap0(o.me)} does nothing here`, 'Only one of its legs has a wire. Electricity needs a way in and a way out.', [o.id]);
     if (!waysOf(o).length && !o.f.ways && !o.f.gets && o != brain || o.f.gets && !(o.f.ma > 0) && o != brain) check(`Pinbin has no numbers for ${o.me}`, `Nobody has entered what this part can take, so no check covers it. ${ask}`, [o.id]);
@@ -78,6 +98,13 @@ export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wir
     });
   }
   if (L.some(l => l[0] == 'stop')) return L; // Without these, the voltages mean nothing
+  // Analyze the actual variant, including off-board components. Supply pin labels
+  // need not be voltage names. A voltage name alone never creates a source.
+  if (program && brain?.f.pin?.volts) {
+    const common = fixedCircuit(brain, parts, net, legs, gndPins, program, !!cell);
+    L.push(...common);
+  }
+
   if (cell && cell.f.recharge === false) stop(`${cap0(cell.me)} cannot be charged`, `${cap0(brain.me)} charges any battery on its battery input. A charger can make ${cell.me} leak, burst or start a fire.`, [cell.id, brain.id]);
   if (cell && cell.f.recharge !== false) {
     if (volts.length && brain.f.charge && brain.f.charge != volts[1]) stop(`${cap0(cell.me)} does not fit the battery input`, brain.f.charge > volts[1] ? `${cap0(brain.me)} charges a battery up to ${V(brain.f.charge)}, and this one is full at ${V(volts[1])}. Too much can start a fire.` : `A full one has ${V(volts[1])}, and the battery input of ${brain.me} can take ${V(brain.f.charge)}. More can break it.`, [cell.id, brain.id]);
@@ -127,7 +154,7 @@ export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wir
   // ---- What each part gets
   const low = run(volts[0]), most = (l, f) => l.reduce((m, s) => { const v = f(s); return v === undefined ? m : Math.max(m ?? -Infinity, v); }, undefined), good = [], fed = [], src = o => o.f.src;
   for (const o of parts) for (const [n, lo, hi] of o.f.gets || []) {
-    const [p, g] = [net(o, n), net(o, 'GND')], across = s => s.of(p) === undefined || s.of(g) === undefined ? undefined : s.of(p) - s.of(g), top = most(full, across), least = full.reduce((m, s) => { const v = across(s); return v === undefined ? m : Math.min(m ?? Infinity, v); }, undefined), empty = most(low, across), best = full.find(s => across(s) == top);
+    const [p, g] = [net(o, n), net(o, o.f.returnLeg || 'GND')], across = s => s.of(p) === undefined || s.of(g) === undefined ? undefined : s.of(p) - s.of(g), top = most(full, across), least = full.reduce((m, s) => { const v = across(s); return v === undefined ? m : Math.min(m ?? Infinity, v); }, undefined), empty = most(low, across), best = full.find(s => across(s) == top);
     if (full.every(s => s.root(g) != s.root('GND')) && !(least < -.01)) stop(`${cap0(o.me)} has no ground`, `${cap0(legSay(`${o.id}.GND`, 0))} does not go to ground, so the electricity has no way back.`, [o.id]);
     else if (least < -.01) stop(`${cap0(o.me)} is the wrong way around`, `Plus and minus are swapped at ${o.me}. This can break it.`, [o.id]);
     else if (top === undefined || !top) stop(`${cap0(o.me)} gets no power`, `Nothing brings power to ${legSay(`${o.id}.${n}`, 0)}.`, [o.id]);
@@ -143,14 +170,24 @@ export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wir
     const on = l.map(q => `${brain.id}.${q}`), top = most(full, s => s.of(n)), near = uniq(ohms.filter(w => w.a == n || w.b == n).map(w => w.o.id)), still = full[0];
     if (l.length > 1) check(`${and(l)} touch each other`, `These pins of ${brain.me} are on the same connection. If the program sends different signals on them, ${brain.me} can break.`, on);
     if (top > pin?.most) { stop(`${pinName(l[0])} gets too much`, `It can get ${V(top)}, and it can take ${V(pin.most)}. More can break it.`, [...on, ...near]); continue; }
+    const role = pinRole(program, n);
+    const short = full.find(s => s.held(n));
+    if (short && role == 'out') {
+      stop(pinName(l[0]) + ' sends into a power wire', 'The program can connect this pin straight to plus or ground. This can break the board.', [...on, ...short.closed.map(w => w.o.id)]);
+      continue;
+    }
+    if (role == 'in') {
+      if (canMeasure && top > pin.reads && pin.measure.includes(l[0])) check(pinName(l[0]) + ' cannot measure all of it', 'The voltage can go above ' + V(pin.reads) + '.', on);
+      continue;
+    }
     if (still.held(n)) { check(`${pinName(l[0])} is on ${still.held(n).kind == 'minus' ? 'ground' : 'plus'}`, 'The program must never send a signal on this pin. That can break it.', on); continue; }
     if (!sure) continue;
     const how = soft.length ? lit : solve, mine = l => l.filter(s => s.held(n).kind == 'pin'), sent = mine([0, pin.volts].flatMap(v => run(volts[1], [{ net: n, v, kind: 'pin' }], how))); seen.push(...sent);
     // A light or a motor can stand between two pins. So here all other pins give the opposite. Pinbin does not know which pins only listen, so this counts only for such a part
-    const two = soft.length ? mine([0, pin.volts].flatMap(v => run(volts[1], [{ net: n, v, kind: 'pin' }, ...Object.keys(by).filter(q => q != n).map(q => ({ net: q, v: pin.volts - v, kind: 'other pin' }))], lit))) : []; pairs.push(...two);
+    const two = soft.length ? mine([0, pin.volts].flatMap(v => run(volts[1], [{ net: n, v, kind: 'pin' }, ...Object.keys(by).filter(q => q != n && pinRole(program, q) != 'in').map(q => ({ net: q, v: pin.volts - v, kind: 'other pin' }))], lit))) : []; pairs.push(...two);
     const okRun = s => !soft.length || !wild(s), capSoft = s => Math.min(Math.abs(s.out(n)) * 1000, soft.reduce((a, w) => a + s.through(w), 0));
     const meas = canMeasure && top > pin.low && top < ON * pin.volts && !soft.some(w => sent.filter(okRun).some(s => s.through(w) > .01));
-    if (!meas) actNets.push(n);
+    if (!meas || role == 'out') actNets.push(n);
     const flows = [...sent.map(s => [Math.abs(s.out(n)) * 1000, s]), ...two.map(s => [capSoft(s), s])].filter(f => okRun(f[1])), [flow, worst] = flows.sort((a, b) => b[0] - a[0])[0] || [], load = flow > pin.ma && soft.find(w => w.ma && worst.through(w) * 2 > flow);
     if (load) stop(`${cap0(load.o.me)} needs more than a pin can give`, `It needs about ${Math.round(flow)} mA, and a pin of ${brain.me} can give about ${pin.ma} mA. It needs a transistor in between.`, [load.o.id, ...on]);
     else if (flow > pin.ma) stop(`${pinName(l[0])} must give too much`, `It can be about ${Math.round(flow)} mA, and a pin of ${brain.me} can give about ${pin.ma} mA. The resistor needs more Ω.`, [...on, ...near]);
@@ -199,9 +236,9 @@ export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wir
   for (const o of parts) if (okFed.has(o)) for (const [n] of o.f.gets || []) {
     const p = net(o, n), baseV = most(full, s => s.of(p));
     let askedHears = false, askedSends = false;
-    for (const q of legs(o)) if (q != n && q != 'GND') {
-      const lim = s => o.f.io !== undefined ? o.f.io : (s.of(p) ?? baseV ?? 0) + (o.f.over || 0);
-      if (every.some(s => s.of(net(o, q)) > lim(s) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(every, s => s.of(net(o, q))))}. ${o.f.io !== undefined ? `It can take ${V(o.f.io)} at most.` : o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);
+    for (const q of legs(o)) if (q != n && q != (o.f.returnLeg || 'GND')) {
+      const lim = s => Math.min(o.f.io ?? Infinity, o.f.io !== undefined && o.f.over === undefined ? Infinity : (s.of(p) ?? baseV ?? 0) + (o.f.over || 0));
+      if (every.some(s => s.of(net(o, q)) > lim(s) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(every, s => s.of(net(o, q))))}. ${o.f.io !== undefined && o.f.over === undefined ? `It can take ${V(o.f.io)} at most.` : o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);
       const qn = net(o, q);
       if (by[qn] && pin?.volts && !o.f.gives?.includes(q)) {
         if (o.f.hears !== undefined && o.f.hears > pin.volts + 1e-9 && !askedHears) { askedHears = true; stop(`${cap0(o.me)} does not notice ${V(pin.volts)}`, `It needs ${V(o.f.hears)} to notice a signal, and ${brain.me} sends ${V(pin.volts)}. It needs a part in between.`, [o.id]); }
@@ -267,7 +304,7 @@ export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wir
         const pv = hiV(pin.volts);
         for (const n of actNets) {
           allH.push(...[0, pv].flatMap(v => runH([{ net: n, v, kind: 'pin' }])).filter(s => s.held(n).kind == 'pin'));
-          allH.push(...[0, pv].flatMap(v => runH([{ net: n, v, kind: 'pin' }, ...Object.keys(by).filter(q => q != n).map(q => ({ net: q, v: pv - v, kind: 'other pin' }))])).filter(s => s.held(n).kind == 'pin'));
+          allH.push(...[0, pv].flatMap(v => runH([{ net: n, v, kind: 'pin' }, ...Object.keys(by).filter(q => q != n && pinRole(program, q) != 'in').map(q => ({ net: q, v: pv - v, kind: 'other pin' }))])).filter(s => s.held(n).kind == 'pin'));
         }
       }
       everyHi = allH.filter(s => !soft.some(x => x.v && s.through(x) > ENDLESS));
@@ -338,7 +375,7 @@ export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wir
     else if (w.watt && watt > w.watt / 2 + 1e-9) check(...warmHot(w.o.me, watt, w.watt), [w.o.id]);
     else if (watt && !w.watt) cold.push([w.o, watt]);
   }
-  if (cold.length) check(...howHot(and(uniq(cold.map(c => c[0].me))), Math.max(...cold.map(c => c[1])), cold.length > 1), uniq(cold.map(c => c[0].id)));
+  if (cold.some(([, watt]) => watt > MILD + 1e-9)) check(...howHot(and(uniq(cold.map(c => c[0].me))), Math.max(...cold.map(c => c[1])), cold.length > 1), uniq(cold.map(c => c[0].id)));
 
   // ---- All parts on one pin that gives power together
   const pinSupply = pin?.volts && (Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts && !brain.f.supply[n].usb) || Object.keys(brain?.f.supply || {}).find(n => brain.f.supply[n].volts == pin.volts));
@@ -383,4 +420,28 @@ export function solderElectric({ all, cast, netOf, legSay, wire, wires = [], wir
   }
   good.push(...strong, ...innerGood);
   return [...L, ...good.map(([t, b, on, s]) => ['none', t, b, on, s])];
+}
+
+// The common checks need only connections and limits. Battery voltage, charging,
+// wire gauges and physical continuity stay with the assembly solver above.
+function fixedCircuit(brain, parts, net, legs, ground, program, battery) {
+  const { pin, supply } = brain.f, record = FIT[brain.part], rails = new Map(), spare = {}, assigned = {};
+  for (const [name, s] of Object.entries(supply)) {
+    const rail = String(s.volts).replace('.', 'V') + (Number.isInteger(s.volts) ? 'V' : '');
+    if (s.volts && net(brain, name)) rails.set(net(brain, name), rail);
+    if (s.spare) spare[rail] = s.spare;
+  }
+  for (const n of legs(brain)) if (!ground.includes(n) && !supply[n]) assigned[net(brain, n)] = 'U.' + n;
+  const board = { ...record, same: record?.same || [], me: brain.me, volts: pin.volts, most: pin.most, pinMax: pin.ma, all: pin.all, groups: pin.groups, spare };
+  const cast = {};
+  for (const o of parts) if (o != brain) {
+    const f = { ...o.f }, wired = Object.fromEntries(legs(o).map(n => [n, rails.get(net(o, n)) || (voltsOf(net(o, n)) ? 'unfed_' + net(o, n) : net(o, n))]));
+    if (f.gets?.length == 1) {
+      const [from, lo, hi] = f.gets[0];
+      f.volts ??= [lo, hi];
+      if (!f.ways?.some(w => w.ma && w.from == from)) f.ways = [...f.ways || [], { from, to: f.returnLeg || 'GND', one: 1, ma: f.ma }];
+    }
+    cast[o.id] = { ...o, legs: wired, f };
+  }
+  return circuit({ cast, main: { f: board }, data: { board: brain.part }, plan: { pin: assigned }, program, wires: () => [], battery });
 }

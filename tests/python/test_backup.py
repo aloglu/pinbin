@@ -246,7 +246,7 @@ def test_two_presses_at_the_same_time(web, monkeypatch):
 
 def test_the_agent_has_no_tool_for_it(web):
     r = web.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers={"Accept": "application/json"})
-    assert "Restore from a file" not in json.dumps(r.json()) and {t["name"] for t in r.json()["result"]["tools"]} == {"guide", "look", "read", "change", "history"}
+    assert "Restore from a file" not in json.dumps(r.json()) and {t["name"] for t in r.json()["result"]["tools"]} == {"guide", "look", "read", "change", "history", "feasibility"}
 
 
 def test_the_last_five_copies_stay_by_their_time(web):

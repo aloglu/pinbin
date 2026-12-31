@@ -2,6 +2,7 @@
 // Legs count in holes from the first leg: x to the right, y toward you, with two empty rows for the middle gap. 'n' is the space between the legs of a resistor.
 // Bodies are in millimeters, seen from above: a box { x, y, w, h } around its middle, or a rod { a, b, r }. Turn 0 is as described here, and each turn is a quarter to the right.
 // In a text, {C} is the hole of leg C, {at C} the hole of its wire, {pin C} its socket on the board, {side A B} where these legs are, {me} the part.
+import { reconcile } from './facts.js';
 import { PITCH, ROWY, colMm } from './drawing.js';
 import { SLEEVE, TOUCH, awayFrom } from './clearance.js';
 import { P, val } from './core.js';
@@ -27,7 +28,7 @@ const loose = ({ pins, ...o }, mark) => ({ same: [], start: [], ...o, mark, pin:
 // What the record says, as the engine uses it. ohm: any resistor. like: the fit of another part in the workshop, and the other fields replace its fields.
 export function fitOf({ like, ohm, board, screen, beside: by, solder: _solder, ...own }, id = '') {
   const f = { ...(hasBands(ohm) ? resistorFit(ohm, own.watt) : like && P[like]?.fit && !P[like].fit.like ? fitOf(P[like].fit, like) : {}), ...own };
-  if (f.checks) f.checks = f.checks.map(([k, t, b, src]) => [k, t, b, typeof src == 'string' ? src : rowsOf(id, src)]);
+  if (f.checks) f.checks = f.checks.map(([k, t, b, src, ...when]) => [k, t, b, typeof src == 'string' ? src : rowsOf(id, src), ...when]);
   if (f.holder?.src !== undefined) f.holder = { ...f.holder, src: rowsOf(id, f.holder.src) };
   if (Array.isArray(f.legs)) f.turns ||= [0, 2];
   if (board && !f.legs) Object.assign(f, loose(board, 'U'));
@@ -85,18 +86,32 @@ export function takeFits() {
   for (const l of [FIT, PADS]) for (const id of Object.keys(l)) delete l[id];
   takeSources(Object.values(P));
   for (const { id, fit } of Object.values(P)) {
-    if (fit) { const f = fitOf(fit, id); if (f.legs || f.mark) FIT[id] = f; }
+    const f = fit && fitOf(fit, id);
+    if (f?.legs || f?.mark) FIT[id] = f;
     if (hasBands(fit?.ohm)) P[id].m3 ||= ['res', bandsFor(fit.ohm, 5)];
-    const base = fit?.like && P[fit.like]?.fit && !P[fit.like].fit.like ? P[fit.like].fit : null;
-    if (fit?.solder || base?.solder) {
-      const { board, pin, supply, ...o } = { ...base?.solder, ...fit.me && { me: fit.me }, ...fit.ways && { ways: fit.ways }, ...fit.solder }, sid = fit.solder ? id : fit.like;
-      const body = o.body ?? (Array.isArray(fit.body) && !fit.board ? fit.body : Array.isArray(base?.body) && !base.board ? base.body : undefined);
-      const flat = o.flat ?? fit.flat ?? base?.flat;
-      const pinOut = pin && { ...fit.board?.num && !pin.num && { num: fit.board.num }, ...pin, src: rowsOf(sid, pin.src) };
-      const holder = o.holder ?? fit.holder ?? base?.holder, holderOut = holder && { ...holder, ...(holder.src !== undefined && { src: rowsOf(sid, holder.src) }) };
-      PADS[id] = { me: fit.me ?? base?.me, ...o, ...body && { body }, ...flat && { flat }, ...holderOut && { holder: holderOut }, ...supply && { supply: supplyOf(sid, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pinOut && { pin: pinOut }, src: rowsOf(sid, o.src), like: rowsOf(sid, o.like) };
+    // takeFits also runs before validation of a proposed edit.
+    let pads;
+    try { pads = padsFor(id, fit, f); }
+    catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      if (f) f.conflict = 'Pinbin cannot read the other drawing. Check the part record.';
+      continue;
     }
+    if (pads) PADS[id] = pads;
     else { const ohm = hasBands(fit?.ohm) ? fit.ohm : P[id].m3?.[0] == 'res' ? bandOhm(P[id].m3[1]) : 0; if (ohm) PADS[id] = { ...RESISTOR, ways: [{ from: '1', to: '2', ohm, watt: fit?.watt }] }; }
+  }
+}
+export function padsFor(id, fit, f) {
+  const base = fit?.like && P[fit.like]?.fit && !P[fit.like].fit.like ? P[fit.like].fit : null;
+  if (fit?.solder || base?.solder) {
+    const { board, pin, supply, ...o } = { ...base?.solder, ...fit.me && { me: fit.me }, ...fit.ways && { ways: fit.ways }, ...fit.solder }, sid = fit.solder ? id : fit.like;
+    const body = o.body ?? (Array.isArray(fit.body) && !fit.board ? fit.body : Array.isArray(base?.body) && !base.board ? base.body : undefined);
+    const flat = o.flat ?? fit.flat ?? base?.flat;
+    const pinOut = pin && { ...pin, src: rowsOf(sid, pin.src) };
+    const holder = o.holder ?? fit.holder ?? base?.holder, holderOut = holder && { ...holder, ...(holder.src !== undefined && { src: rowsOf(sid, holder.src) }) };
+    const pads = { me: fit.me ?? base?.me, ...o, ...body && { body }, ...flat && { flat }, ...holderOut && { holder: holderOut }, ...supply && { supply: supplyOf(sid, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pinOut && { pin: pinOut }, src: rowsOf(sid, o.src), like: rowsOf(sid, o.like) };
+    reconcile(f, pads, voltsOf);
+    return pads;
   }
 }
 const supplyOf = (id, s) => Object.fromEntries(Array.isArray(s) ? s.map(n => [n, {}]) : Object.entries(s).map(([n, v]) => [n, { ...v, src: rowsOf(id, v.src) }])); // An older record has only a list of names. Then a check says that the numbers are missing

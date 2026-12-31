@@ -10,6 +10,7 @@ import { take } from '../../pinbin/static/js/records.js';
 import { parts } from './every-piece.mjs';
 
 take({ version: 1, part: parts, buy: [], project: [], build: [], draft: [] }); takeFits();
+FIT.main.spare['3V3'] = 500; // The extra supply in these circuits can give 500 mA.
 const other = (id, change, f) => { const was = FIT[id]; FIT[id] = { ...was, ...change }; try { return f(); } finally { FIT[id] = was; } }, ohm = (n, f, watt = 5) => other('r300', { ways: [{ from: '1', to: '2', ohm: n, watt }] }, f);
 const LEFT = 'Plus and minus do not touch', END = ' Do not build this. Tell your agent.', out = (...n) => n.map(n => `const byte ${n} = 2; pinMode(${n}, OUTPUT);`).join('\n'), reads = 'const byte IN = 2; pinMode(IN, INPUT);'; // Pins that give, and one that reads
 // The parts, by id and legs. lamp_1 and lamp_2 are two lamps. The result is without the last line, which is always the same
