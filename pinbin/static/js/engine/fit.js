@@ -28,6 +28,7 @@ const loose = ({ pins, ...o }, mark) => ({ same: [], start: [], ...o, mark, pin:
 export function fitOf({ like, ohm, board, screen, beside: by, solder: _solder, ...own }, id = '') {
   const f = { ...(hasBands(ohm) ? resistorFit(ohm, own.watt) : like && P[like]?.fit && !P[like].fit.like ? fitOf(P[like].fit, like) : {}), ...own };
   if (f.checks) f.checks = f.checks.map(([k, t, b, src]) => [k, t, b, typeof src == 'string' ? src : rowsOf(id, src)]);
+  if (f.holder?.src !== undefined) f.holder = { ...f.holder, src: rowsOf(id, f.holder.src) };
   if (Array.isArray(f.legs)) f.turns ||= [0, 2];
   if (board && !f.legs) Object.assign(f, loose(board, 'U'));
   if (board && Array.isArray(f.legs)) { Object.assign(f, { same: [], start: [], ...board, mark: 'U', seat: 1, spans: undefined }); if (Array.isArray(f.body) && Array.isArray(f.usb)) f.turns = [usbLeft(f)]; }
@@ -91,7 +92,9 @@ export function takeFits() {
       const { board, pin, supply, ...o } = { ...base?.solder, ...fit.me && { me: fit.me }, ...fit.ways && { ways: fit.ways }, ...fit.solder }, sid = fit.solder ? id : fit.like;
       const body = o.body ?? (Array.isArray(fit.body) && !fit.board ? fit.body : Array.isArray(base?.body) && !base.board ? base.body : undefined);
       const flat = o.flat ?? fit.flat ?? base?.flat;
-      PADS[id] = { me: fit.me ?? base?.me, ...o, ...body && { body }, ...flat && { flat }, ...supply && { supply: supplyOf(sid, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pin && { pin: { ...pin, src: rowsOf(sid, pin.src) } }, src: rowsOf(sid, o.src), like: rowsOf(sid, o.like) };
+      const pinOut = pin && { ...fit.board?.num && !pin.num && { num: fit.board.num }, ...pin, src: rowsOf(sid, pin.src) };
+      const holder = o.holder ?? fit.holder ?? base?.holder, holderOut = holder && { ...holder, ...(holder.src !== undefined && { src: rowsOf(sid, holder.src) }) };
+      PADS[id] = { me: fit.me ?? base?.me, ...o, ...body && { body }, ...flat && { flat }, ...holderOut && { holder: holderOut }, ...supply && { supply: supplyOf(sid, supply) }, ...board && { board: { ...board, pitch: PITCH } }, ...pinOut && { pin: pinOut }, src: rowsOf(sid, o.src), like: rowsOf(sid, o.like) };
     }
     else { const ohm = hasBands(fit?.ohm) ? fit.ohm : P[id].m3?.[0] == 'res' ? bandOhm(P[id].m3[1]) : 0; if (ohm) PADS[id] = { ...RESISTOR, ways: [{ from: '1', to: '2', ohm, watt: fit?.watt }] }; }
   }

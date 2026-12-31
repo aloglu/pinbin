@@ -6,7 +6,7 @@ import { P } from '../static/js/engine/core.js';
 import { QUARTER, bodyOf, legsAt } from '../static/js/engine/fit.js';
 import { footprint } from '../static/js/engine/own-shape.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
-import { padsOf } from '../static/js/engine/solder-fit.js';
+import { offPadsOf, padsOf } from '../static/js/engine/solder-fit.js';
 import { makeSolder } from '../static/js/engine/solder-project.js';
 
 const boxOf = p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of p) { if (q[0] < a) a = q[0]; if (q[1] < b) b = q[1]; if (q[0] > c) c = q[0]; if (q[1] > d) d = q[1]; } return [a, b, c, d]; }, apart2 = (a, b, e) => a[0] > b[2] + e || b[0] > a[2] + e || a[1] > b[3] + e || b[1] > a[3] + e;
@@ -211,8 +211,8 @@ function bodyBoxOf(o, turn, span) { // Axis-aligned [x0, y0, x1, y1] in mm aroun
   return [-4, -4, 4, 4];
 }
 
-function matchRows(data, cast) { // Pair every socket row with its pin line on a socketed part
-  const seats = Object.values(cast).filter(o => o.f.seat && o.f.legs), rows = Object.values(cast).filter(o => o.f.row);
+function matchRows(data, cast) { // Pair every seated socket row (without legs of its own) with its pin line on a socketed part
+  const seats = Object.values(cast).filter(o => !o.beside && o.f.seat && o.f.legs), rows = Object.values(cast).filter(o => !o.beside && o.f.row && !Object.keys(o.legs || {}).length);
   const lines = Object.fromEntries(seats.map(s => [s.id, pinLines(s.f.legs)])), map = Object.fromEntries(seats.map(s => [s.id, []])), taken = new Set();
   const ptsOf = id => (data.solder || []).find(s => s.on.includes(id))?.pts || [];
   for (const r of rows) {
@@ -276,11 +276,35 @@ function placeLegless(legless, place, board, XY, boxes) { // Place battery, tape
   return placed;
 }
 
+function placeBeside(beside, board) { // Place external parts neatly around the perfboard: main board on the left, others above (or to the right)
+  const [bw, bh] = board.size, placed = {}, gap = 12;
+  const main = beside.find(o => o.f.supply), others = beside.filter(o => o != main && !o.in);
+  if (main) {
+    const [w, h] = main.f.size || [60, 50];
+    placed[main.id] = { off: [+(-bw / 2 - gap - w).toFixed(1), +(-h / 2).toFixed(1)], size: [w, h] };
+  }
+  if (others.length) {
+    const totalW = others.reduce((s, o) => s + (o.f.size?.[0] || 20), 0) + gap * (others.length - 1);
+    let x = -totalW / 2;
+    for (const o of others) {
+      const [w, h] = o.f.size || [20, 14];
+      placed[o.id] = { off: [+x.toFixed(1), +(-bh / 2 - gap - h).toFixed(1)], size: [w, h] };
+      x += w + gap;
+    }
+  }
+  return placed;
+}
+
 export function planSolder(data, { ms = 25000 } = {}) {
-  const board = padsOf(data.board).board, cast = Object.fromEntries(Object.entries(data.with).map(([id, o]) => [id, { legs: {}, ...o, id, p: P[o.part], f: padsOf(o.part) }]));
+  const board = padsOf(data.board).board, cast = Object.fromEntries(Object.entries(data.with).map(([id, o]) => {
+    const f0 = o.beside ? offPadsOf(o.part) : padsOf(o.part);
+    const f = f0.row && Object.keys(o.legs || {}).length ? { ...f0, legs: Array.from({ length: o.n }, (_, i) => [String(i + 1), i, 0]) } : f0;
+    return [id, { legs: {}, ...o, id, p: P[o.part], f }];
+  }));
   const rows = matchRows(data, cast); if (rows.bad) return rows;
-  const legged = Object.values(cast).filter(o => o.f.legs && !o.f.row), legless = Object.values(cast).filter(o => !o.f.legs && !o.f.row && !o.f.corner && !o.on);
-  const variants = data.variants || [{ id: 'all' }], v0 = variants[0], brain = legged.find(o => o.f.supply);
+  const beside = Object.values(cast).filter(o => o.beside);
+  const legged = Object.values(cast).filter(o => !o.beside && (o.f.legs && (!o.f.row || Object.keys(o.legs).length))), legless = Object.values(cast).filter(o => !o.beside && !o.in && !o.f.legs && !o.f.row && !o.f.corner && !o.on);
+  const variants = data.variants || [{ id: 'all' }], v0 = variants[0], brain = Object.values(cast).find(o => o.f.supply);
   const jobOf = n => n == 'GND' || data.nets?.[n]?.job == 'ground' ? 'g' : data.nets?.[n]?.job == 'power' ? 'p' : 's';
   const netsFor = v => {
     const out = {};
@@ -289,7 +313,7 @@ export function planSolder(data, { ms = 25000 } = {}) {
   };
   const v0Nets = netsFor(v0), always = legged.flatMap(o => o.f.legs.map(([l]) => `${o.id}.${l}`));
   const together = [], near = [];
-  for (const o of legged) if (o.helps && cast[o.helps]?.f.legs) for (const [l] of o.f.legs) {
+  for (const o of legged) if (o.helps && cast[o.helps]?.f.legs && !cast[o.helps].beside) for (const [l] of o.f.legs) {
     const net = v0.legs && `${o.id}.${l}` in v0.legs ? v0.legs[`${o.id}.${l}`] : o.legs[l];
     const target = net && cast[o.helps].f.legs.map(([q]) => `${o.helps}.${q}`).find(k => (v0.legs && k in v0.legs ? v0.legs[k] : cast[o.helps].legs[k.split('.')[1]]) == net);
     if (target) { together.push([`${o.id}.${l}`, target]); near.push([`${o.id}.${l}`, target, 12]); }
@@ -298,7 +322,7 @@ export function planSolder(data, { ms = 25000 } = {}) {
     pads: Object.fromEntries(o.f.legs.map(([l, x, y]) => [`${o.id}.${l}`, [x, y]])),
     turns: o.f.turns || (o.f.plain && o.f.legs.length == 2 ? [0, 1] : [0, 1, 2, 3]),
     spans: o.f.legs.some(l => l[1] == 'n') ? (o.f.spans || (o.f.bends ? [4, 5] : [1, 2])) : [0],
-    box: (t, s) => bodyBoxOf(o, t, s), edge: o.edge,
+    box: (t, s) => o.f.row ? (() => { const cs = [[0, 0], [(o.n - 1) * PITCH, 0]].map(q => QUARTER(q, t)); return [Math.min(...cs.map(q => q[0])) - 1.27, Math.min(...cs.map(q => q[1])) - 1.27, Math.max(...cs.map(q => q[0])) + 1.27, Math.max(...cs.map(q => q[1])) + 1.27]; })() : bodyBoxOf(o, t, s), edge: o.edge,
   }]));
   const nets = Object.fromEntries(Object.entries(v0Nets).filter(([, l]) => l.length > 1).map(([n, pads]) => [n, { job: jobOf(n), pads }]));
   const baseNeed = { ...board, keep: [], at: {}, always, move, nets, together, near, gap: .4, variants: { [v0.id]: {} } };
@@ -328,7 +352,7 @@ export function planSolder(data, { ms = 25000 } = {}) {
         boxes.push({ id: o.id, z: o.f.z || 0, bx: p.bx });
         for (const sr of rows.map[o.id] || []) { const [rx, ry] = QUARTER([sr.dx, sr.dy], p.t); place[sr.rowId] = { x: p.c + rx, y: p.r + ry, turn: (p.t + sr.dt) % 4 }; }
       }
-      Object.assign(place, placeLegless(legless, place, board, S.XY, boxes));
+      Object.assign(place, placeLegless(legless, place, board, S.XY, boxes), placeBeside(beside, board));
       const plan = { place, wires }, wrong = makeSolder(data, plan).wrong();
       if (wrong.length) { lastErr = wrong.slice(0, 4).join('. '); continue; }
       if (!best || r.J.score < best.score) best = { plan, score: r.J.score, crossings: r.J.crossings };

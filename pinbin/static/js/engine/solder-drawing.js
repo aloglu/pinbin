@@ -13,8 +13,14 @@ const resistorTop = (bands, l) => L(`M0 0H${n2(l)}`, LEGS, .55) + `<g transform=
 
 // A ready-made model knows how it stands. Every other model says it, in its field stand.
 function topOf(o, at) {
-  const [is, d, w] = o.p.m3 || [], r = w / 2; if (o.f.corner) return ''; // A post shows only from the back
-  if (o.f.row) return R(-PITCH / 2, -PITCH / 2, o.n * PITCH, PITCH, '#17191b', .2, 'class="ol"') + seq(o.n, i => R(i * PITCH - .45, -.45, .9, .9, '#5b6064'));
+  const [is, d, w] = o.p.m3 || [], r = w / 2; if (o.f.corner || o.in) return ''; // A post shows only from the back, and an inner battery sits inside its host
+  if (o.off) {
+    const [bw, bh] = at.size || o.f.size || [20, 14];
+    const body = is == 'data' ? flatShape(d, d.stand?.items || [{ is: 'self' }]) : R(0, 0, bw, bh, '#3a3f44', .6, 'class="ol"');
+    const pins = Object.values(o.f.pins || {}).map(([px, py]) => C(px, py, .55, '#d5a849')).join('');
+    return body + pins;
+  }
+  if (o.f.row) return R(-PITCH / 2, -PITCH / 2, o.n * PITCH, PITCH, '#17191b', .2, 'class="ol"') + seq(o.n, i => o.contact == 'pin' ? C(i * PITCH, 0, .42, '#d5a849') : R(i * PITCH - .45, -.45, .9, .9, '#5b6064'));
   if (is == 'res') return resistorTop(d, at.span * PITCH);
   if (inLed(o)) return C(PITCH / 2, 0, 2.5, LIGHTS[d][1], 'class="ol"') + C(PITCH / 2 - .5, -.5, .7, '#fff6');
   if (inTo92(o)) return `<g transform="translate(${o.f.legs[1][1] * PITCH} ${o.f.legs[1][2] * PITCH}) rotate(${flatWay(o) < 0 ? 0 : 180})"><path d="M-2.2 -1.1H2.2A2.4 2.4 0 1 1 -2.2 -1.1Z" fill="#26292c" class="ol"/></g>`;
@@ -24,14 +30,20 @@ function topOf(o, at) {
 }
 // Where a part stands: [x, y] in millimeters, its quarter turns, and its height. A part without legs has its place in millimeters, or it sits on another part. top: where that one holds it
 export function standsAt(pr, o) {
+  if (o.in) return standsAt(pr, pr.cast[o.in]);
   if (o.on) { const k = pr.cast[o.on], at = pr.plan.place[k.id], [x, y] = pr.mm([at.x, at.y]), [u, v, high] = k.f.top || [0, 0, 0], [a, b] = QUARTER([u, v], at.turn || 0); return [x + a, y + b, 0, high]; }
-  const at = pr.plan.place[o.id]; return at?.mm ? [...at.mm, 0] : at ? [...pr.mm([at.x, at.y]), at.turn || 0] : [0, 0, 0];
+  const at = pr.plan.place[o.id];
+  if (at?.off) return [...at.off, 0, o.f.high?.[0] || 0];
+  return at?.mm ? [...at.mm, 0] : at ? [...pr.mm([at.x, at.y]), at.turn || 0] : [0, 0, 0];
 }
 
 export function flatBoard(pr, on, gone) {
   const lit = on ? new Set(on) : null, cl = id => gone.includes(id) ? 'gone' : lit && !lit.has(id) ? 'dim' : '', put = (id, s) => `<g class="${cl(id)}" data-k="obj" data-i="${id}">${s}</g>`, half = lit ? 'half' : '', base = boardTop(pr.board), all = Object.values(pr.cast);
-  if (!pr.seenFromBack()) return `<g class="${half}" data-k="obj" data-i="${pr.base[0]}">${base}</g>` + [...all].sort((a, b) => (padsOf(a.part).z || 0) - (padsOf(b.part).z || 0)).map(o => { const [x, y, t] = standsAt(pr, o); return put(o.id, `<g transform="translate(${n2(x)} ${n2(y)})${t ? ` rotate(${t * 90})` : ''}">${topOf(o, pr.plan.place[o.id] || {})}</g>`); }).join('');
-  const wires = pr.wires().map(w => { const d = 'M' + pr.path(w).map(p => p.map(n2).join(' ')).join('L'); return `<g class="wire ${cl(w.id)}" data-w="${w.id}">${w.bare ? '' : L(d, w.c == BLACK ? '#000' : '#0006', 1.4)}${L(d, w.c, w.bare ? .6 : 1.05)}${[w.a, w.b].map(k => C(...pr.mm(k), .95, '#d7dadd', 'class="ol"')).join('')}<path d="${d}" class="hit"/></g>`; }).join('');
+  if (!pr.seenFromBack()) {
+    const ext = pr.wires().filter(w => w.off).map(w => { const [a, b] = [pr.mm(w.a), pr.mm(w.b)], d = `M${n2(a[0])} ${n2(a[1])}L${n2(b[0])} ${n2(b[1])}`; return `<g class="wire ${cl(w.id)}" data-w="${w.id}">${L(d, w.c == BLACK ? '#000' : '#0006', 1.6)}${L(d, w.c, 1.15)}${C(a[0], a[1], .95, w.c, 'class="ol"')}${C(b[0], b[1], .95, w.c, 'class="ol"')}<path d="${d}" class="hit"/></g>`; }).join('');
+    return `<g class="${half}" data-k="obj" data-i="${pr.base[0]}">${base}</g>` + [...all].sort((a, b) => ((padsOf(a.part)?.z || 0) - (padsOf(b.part)?.z || 0))).map(o => { const [x, y, t] = standsAt(pr, o); return put(o.id, `<g transform="translate(${n2(x)} ${n2(y)})${t ? ` rotate(${t * 90})` : ''}">${topOf(o, pr.plan.place[o.id] || {})}</g>`); }).join('') + ext;
+  }
+  const wires = pr.wires().filter(w => !w.off).map(w => { const d = 'M' + pr.path(w).map(p => p.map(n2).join(' ')).join('L'); return `<g class="wire ${cl(w.id)}" data-w="${w.id}">${w.bare ? '' : L(d, w.c == BLACK ? '#000' : '#0006', 1.4)}${L(d, w.c, w.bare ? .6 : 1.05)}${[w.a, w.b].map(k => C(...pr.mm(k), .95, '#d7dadd', 'class="ol"')).join('')}<path d="${d}" class="hit"/></g>`; }).join('');
   const posts = all.filter(o => o.f.corner).map(o => put(o.id, pr.board.posts.map(p => C(p[0], p[1], 1.9, '#c8a248', 'class="ol"')).join(''))).join('');
   return `<g transform="translate(${n2(2 * pr.box[0] + pr.box[2])} 0) scale(-1 1)"><g class="${half}">${base}</g>${wires}${posts}</g>`;
 }

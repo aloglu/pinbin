@@ -1123,3 +1123,58 @@ def test_draft_rejects_existing_organizer_edit_and_build_actions(web):
     assert bad and "build cannot wait in a draft" in text
     text, bad = change(web, {"do": "edit", "id": "night", "rev": night["rev"], "set": {"about": "Changed."}}, {"do": "edit", "id": "build-live", "rev": 1, "set": {"state": "built"}}, draft=True)
     assert bad and "build cannot wait in a draft" in text
+
+
+def test_solder_external_parts_headers_firmware_and_coin_cell_via_mcp(web):
+    """End-to-end MCP draft of a solder project with off-board controller, standalone header, repeated buttons, firmware, and coin cell."""
+    parts = [
+        {"do": "create", "kind": "part", "id": "pin-row", "data": {"name": "Pin header, 40-pin", "type": "Wires and sockets", "fit": {"solder": {"me": "the pin header", "row": 40, "cutLoss": 0, "contact": "pin"}}}},
+        {"do": "create", "kind": "part", "id": "ff", "data": {"name": "Jumper wire, socket to socket", "type": "Wires and sockets", "fit": {"amps": 1}}},
+        {"do": "create", "kind": "part", "id": "pbtn", "data": {"name": "Push button, 6 mm", "type": "Buttons and knobs", "fit": {"solder": {
+            "me": "the button", "plain": True, "legs": [["a", 0, 0], ["b", 2, 0]], "ways": [{"from": "a", "to": "b", "press": 1, "ohm": 0}],
+            "test": {"t": "Test the button", "b": "Touch both legs of {me}.", "res": [["When pressed", "ok", "Works."]]},
+        }}}},
+        {"do": "create", "kind": "part", "id": "clk-safe", "data": {"name": "Clock module, safe", "type": "Sensors", "src": [{"name": "Sheet", "url": "https://maker.example/clk", "say": "Holder"}], "fit": {
+            "job": "Clock", "me": "the clock module", "volts": [3.3, 5.5], "io": 5.5, "ways": [{"from": "VCC", "to": "GND", "one": 1, "ma": 2}],
+            "holder": {"volts": [2, 3.6], "charge": False, "src": 0},
+            "beside": {"size": [22, 18], "pins": {"GND": [4, 18], "VCC": [6.54, 18], "SDA": [9.08, 18], "SCL": [11.62, 18]}, "high": [1.6, 0], "wire": "mf"},
+        }}},
+        {"do": "create", "kind": "part", "id": "coin-nr", "data": {"name": "Coin cell, 3 V", "type": "Power", "fit": {"solder": {"me": "the coin cell", "power": [2, 3], "recharge": False}}}},
+    ]
+    proj = {
+        "do": "create", "kind": "project", "id": "ext-sign", "data": {
+            "name": "Desk sign", "goal": "External controller with perfboard buttons and clock.", "board": "pcb-a", "wire": "wire-a",
+            "with": {
+                "ctrl": {"part": "uno", "beside": True, "legs": {"GND": "GND", "5V": "5V", "2": "B1", "3": "B2", "SDA": "SDA", "SCL": "SCL"}},
+                "clk": {"part": "clk-safe", "beside": True, "legs": {"GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL"}},
+                "coin": {"part": "coin-nr", "in": "clk"},
+                "hdr": {"part": "pin-row", "n": 4, "edge": "left", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "B1", "4": "B2"}},
+                "hdr2": {"part": "pin-row", "n": 4, "edge": "right", "me": "the clock header", "legs": {"1": "GND", "2": "5V", "3": "SDA", "4": "SCL"}},
+                "b1": {"part": "pbtn", "name": "Mode button", "legs": {"a": "B1", "b": "GND"}},
+                "b2": {"part": "pbtn", "name": "Dim button", "legs": {"a": "B2", "b": "GND"}},
+            },
+            "nets": {"5V": {"job": "power"}},
+            "solder": [{"on": ["b1"]}, {"on": ["b2"]}, {"on": ["hdr"]}, {"on": ["hdr2"]}],
+            "code": "const byte B1 = 2;\nconst byte B2 = 3;\nvoid setup() { pinMode(B1, INPUT_PULLUP); pinMode(B2, INPUT_PULLUP); }\nvoid loop() {}",
+            "stages": [
+                {"name": "First try on USB", "try": [{"t": "Send program", "b": "Copy and upload.", "copy": True}]},
+                {"name": "Install coin cell", "try": [{"t": "Put coin cell in", "b": "Insert the coin cell.", "on": ["coin"]}]},
+            ],
+        },
+    }
+    text, bad = change(web, *parts, proj, draft=True)
+    assert not bad, text
+    assert "Test the button: Mode button" in text and "Test the button: Dim button" in text and "External ground wires" in text
+    assert "coin-nr: needs 1" in text and "uno: needs 1" in text and "mf: needs" in text and "ff: needs" in text
+    # Changing holder to active charger rejects the draft with Stop for non-rechargeable coin cell
+    chg_clk = {**parts[3], "data": {**parts[3]["data"], "fit": {**parts[3]["data"]["fit"], "holder": {"volts": [3, 4.2], "charge": 4.2, "chargeMa": 10, "src": 0}}}}
+    text2, bad2 = change(web, *parts[:3], chg_clk, parts[4], proj, draft=True)
+    assert bad2 and "cannot be charged" in text2
+    # Mismatched firmware pin constant is rejected through MCP
+    bad_fw = {**proj, "data": {**proj["data"], "code": proj["data"]["code"].replace("B1 = 2", "B1 = 9")}}
+    text3, bad3 = change(web, *parts, bad_fw, draft=True)
+    assert bad3 and "code sets B1 to 9, but ctrl.2 is 2" in text3
+    # Keeping the project and editing mf wire's fit re-checks the solder project with beside parts
+    assert not change(web, *parts, proj)[1]
+    mf = now(web, "part", "mf")
+    assert not change(web, {"do": "edit", "id": "mf", "rev": mf["rev"], "set": {"fit": {"amps": 0.5}}})[1]

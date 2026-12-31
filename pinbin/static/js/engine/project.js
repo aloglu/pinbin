@@ -1,7 +1,7 @@
 // From a project's data to everything on its page: wires, steps, checks, help, drawings and the program. No project is named here.
 // The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records, as fit.js reads them.
 import { BREADS, RIGHT, ROWY, TWO, breadWith, hole as holeOn, onRight } from './drawing.js';
-import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, val } from './core.js';
+import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, slug, val } from './core.js';
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
@@ -162,7 +162,15 @@ export function make(data, plan, code = '') {
   const testRails = () => { const side = ['t', 'b'].find(s => rails.has(s + 'n') && rails.has(s + 'p')); if (side) { const c = cols.find(c => openRail(side + 'p', c) && openRail(side + 'n', c)); if (c) return [`${side}p${c}`, `${side}n${c}`]; } return ['p', 'n'].map(q => { const r = ['t', 'b'].find(s => rails.has(s + q)) + q; return r + cols.find(c => openRail(r, c)); }); };
   // ---- Steps, always in the safe order: power off, parts, ground, signals, power wires, checks, power last
   const wireStep = w => act(w.t, `Connect ${w.A}${w.A.includes(',') ? ',' : ''} to ${w.B}. ${w.why}`.trim(), [w.id], { wire: w.id, c: w.c, why: w.why });
-  const putStep = o => [place(o.name, fill(o.f.put || (printed(o) ? `First read the names on it. ${listOf(o.f.legs.map(([n]) => `${n} goes into {${n}}`))}.` : `Its legs go into ${listOf(Object.keys(o.legs).map(n => `{${n}}`))}.`), o), o.id, legsOf(o).map(l => l[1]), o.f.more), ...(o.f.test ? [(() => { const h = o.f.test.legs.map(n => testHole(o, n)), v = { 1: named2(h[0]), 2: named2(h[1]) }, no = / \d+$/.exec(o.name)?.[0] || ''; return act(o.f.test.t + no, fill(o.f.test.b, o, v), [o.id], { pts: h, ohms: o.f.test.ohms, res: o.f.test.res.map(r => [r[0], r[1], fill(r[2], o, v)]) }); })()] : [])];
+  const testTitle = o => {
+    const base = fill(o.f.test.t, o), no = / \d+$/.exec(o.name)?.[0] || '', group = cast.filter(q => q.f.test && slug(fill(q.f.test.t, q)) == slug(base));
+    if (group.length == 1) return base + no;
+    const nums = group.map(q => base + (/ \d+$/.exec(q.name)?.[0] || ''));
+    if (new Set(nums.map(slug)).size == group.length) return nums[group.indexOf(o)];
+    if (new Set(group.map(q => slug(q.name))).size == group.length) return `${base}: ${o.name}`;
+    return `${base} ${group.indexOf(o) + 1}`;
+  };
+  const putStep = o => [place(o.name, fill(o.f.put || (printed(o) ? `First read the names on it. ${listOf(o.f.legs.map(([n]) => `${n} goes into {${n}}`))}.` : `Its legs go into ${listOf(Object.keys(o.legs).map(n => `{${n}}`))}.`), o), o.id, legsOf(o).map(l => l[1]), o.f.more), ...(o.f.test ? [(() => { const h = o.f.test.legs.map(n => testHole(o, n)), v = { 1: named2(h[0]), 2: named2(h[1]) }; return act(testTitle(o), fill(o.f.test.b, o, v), [o.id], { pts: h, ohms: o.f.test.ohms, res: o.f.test.res.map(r => [r[0], r[1], fill(r[2], o, v)]) }); })()] : [])];
   const cornersOf = () => ['hi', 'lo'].flatMap(h => { const l = legsOf(B).filter(q => stripOf(q[1]).startsWith(h)).sort((a, b) => a[1].slice(1) - b[1].slice(1)); return [l[0], l.at(-1)]; }), nm = q => show('U.' + q[0]), hn = q => named2(q[1]);
   const seatStep = () => { const [a, b, c, d] = cornersOf(); return place(B.p.name.split(',')[0], `${B.f.put ? fill(B.f.put, B) + ' ' : ''}Its USB socket looks to the left. At the back, ${nm(a)} goes into ${hn(a)} and ${nm(b)} into ${hn(b)}. At the front, ${nm(c)} goes into ${hn(c)} and ${nm(d)} into ${hn(d)}. Push both sides down slowly, until it stands flat.`, B.id, [a, b, c, d].map(q => q[1])); };
   const breads = grid.two ? ['bread', 'bread2'] : ['bread'];

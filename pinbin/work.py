@@ -197,7 +197,7 @@ class Work:
         plans = {e["id"] for e in did if e["kind"] == "project" and set(e.get("set", {"plan": 1})) != {"archived"}}  # The archive changes nothing on the desk
         long = _models(effects)  # Another model can make a breadboard shorter
         wires = {e["id"] for e in did if e["kind"] == "part" and "fit" in e.get("set", {"fit": 1})}  # What a wire can take. The layout names the wires of a breadboard
-        return [p["id"] for p in after["project"] if p["id"] in plans or "solder" not in p and (p.get("bread", "bread") in long or wires & {w["k"] for w in p.get("plan", {}).get("wires", [])}) or p["id"] in Work._users(after, parts)]
+        return [p["id"] for p in after["project"] if p["id"] in plans or "solder" not in p and (p.get("bread", "bread") in long or wires & {w["k"] for w in p.get("plan", {}).get("wires", [])}) or "solder" in p and wires & {"mm", "mf", "ff"} and any(o.get("beside") for o in p["with"].values()) or p["id"] in Work._users(after, parts)]
 
     @staticmethod
     def _users(after, parts):

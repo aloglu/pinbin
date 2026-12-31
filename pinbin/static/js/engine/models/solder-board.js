@@ -8,7 +8,7 @@ import { P3 } from './boards.js';
 import { M3 } from './index.js';
 
 export function SOLDER3(K) {
-  const { own, T, V, pi, std, phy, mask, alu, steel, solder, tin, mesh, group, round, plate, bx, cyl, lathe, many, tube, joint, ring, holeAt, lead, resBody, ledTop, npn, sockets } = K, P1 = PITCH, white = () => std('#f2f1ec', .42);
+  const { own, T, V, pi, std, phy, mask, alu, steel, gold, black, solder, tin, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, joint, ring, holeAt, lead, resBody, ledTop, npn, sockets } = K, P1 = PITCH, white = () => std('#f2f1ec', .42);
   let j0; const once = () => j0 ||= joint(.86), low = (g, x, z, d = 3) => mesh(g, new T.CylinderGeometry(.26, .26, d, 8), tin(), x, -d / 2 + .2, z), drop = (g, x, z) => { const m = mesh(g, once(), solder(), x, -1.6, z); m.rotation.x = pi; m.userData.drop = 1; return m; }; // drop: the solder at a leg, on the back
   const legs2 = (g, l, y = 1.2) => l.forEach(([x, z]) => { lead(g, [[x, -2.8, z], [x, y, z]], tin(), .27); drop(g, x, z); });
 
@@ -20,10 +20,18 @@ export function SOLDER3(K) {
     const x = (p[0] + m[0]) / 2, z = (p[1] + m[1]) / 2, l = Math.hypot(m[0] - p[0], m[1] - p[1]), u = [(m[0] - p[0]) / l, (m[1] - p[1]) / l], o = group(g, x, 0, z); o.rotation.y = Math.atan2(u[0], u[1]); bx(o, -1.5, 2.9, -2.3, 3, 5.4, 4.6, white(), .2, .12);
     from.forEach((q, i) => { const s = i ? 1 : -1, a = x + s * u[0], b = z + s * u[1]; tube(g, [q, ...bends[i], [a, 10.6, b], [a, 8, b]], .5, phy(i ? '#17181a' : '#b81410', .42), 1.6, 12); }); };
   const sock = l => { const g = group(); sockets(g, l, .1); l.forEach(([x, z]) => { low(g, x, z); drop(g, x, z); }); return g; };
+  const pinRow = l => { const g = group(), [x0, z0] = l[0]; bx(g, x0 - 1.27, 0, z0 - 1.27, l.length * 2.54, 2.5, 2.54, black(), .1, .05); l.forEach(([x, z]) => { bx(g, x - .32, 0, z - .32, .64, 8.5, .64, gold()); low(g, x, z); drop(g, x, z); }); return g; };
   const posts = b => { const g = group(), [w, h] = b.size, c = b.posts.map(q => q.slice(0, 2)), s = round(-w / 2, -h / 2, w, h, 2.5); c.forEach(p => { holeAt(s, ...p, 1.1); cyl(g, p[0], -9.6, p[1], 1.95, 8, std('#c8a248', .3, .9), 1.95, 6); cyl(g, p[0], -11.9, p[1], 1.75, .8, steel()); cyl(g, p[0], .05, p[1], 1.75, .8, steel()); }); const m = mesh(g, plate(s, 1.5), std('#1b1f26', .2, 0, { transparent: true, opacity: .5, depthWrite: false }), 0, -11.1, 0); m.castShadow = false; m.renderOrder = 4; return g; };
   // How a part stands. l: its legs. pr: the project. far: another point, seen from this part. A ready-made model knows how it stands. Every other model says it, in its field stand.
   function standOf(o, l, pr, far) {
-    const [is, d, ...more] = o.p.m3 || [], g = group(); if (o.f.corner) return posts(pr.board); if (o.f.row) return sock(l); if (is == 'res') return res(d, l); if (is == 'ely' && l.length == 2) return ely(l, ...more);
+    const [is, d, ...more] = o.p.m3 || [], g = group();
+    if (o.in) return g;
+    if (o.off) {
+      if (is == 'data' && d.items) g.add(own.standing(d, d.stand?.items || [{ is: 'self' }]));
+      else { const [w, h] = pr.plan.place[o.id]?.size || o.f.size || [20, 14]; bx(g, 0, -1.6, 0, w, 1.6, h, std('#3a3f44', .6)); }
+      return g;
+    }
+    if (o.f.corner) return posts(pr.board); if (o.f.row) return o.contact == 'pin' ? pinRow(l) : sock(l); if (is == 'res') return res(d, l); if (is == 'ely' && l.length == 2) return ely(l, ...more);
     if (inLed(o)) { ledTop(g, d[0], P1 / 2, 5, 0); l.forEach(([x, z]) => { lead(g, [[x, -2.8, z], [x, 5.6, z]], tin(), .25); drop(g, x, z); }); return g; }
     if (inTo92(o)) { const m = npn(-2.8, 3.6, flatWay(o), o.p.m3.slice(1)); m.position.set(o.f.legs[1][1] * P1, 0, o.f.legs[1][2] * P1); g.add(m); l.forEach(p => drop(g, ...p)); return g; }
     if (is == 'data' && d.stand) { const m = own.standing(d, d.stand.items); if (o.f.seat) m.position.y += 8.5; g.add(m); } else l.forEach(([x, z]) => low(g, x, z)); // Without a model, only its legs show
@@ -31,6 +39,14 @@ export function SOLDER3(K) {
   }
   // Each wire takes the first height that stays clear of the wires before it
   const thinCoat = c => phy(c == BLACK ? '#17181a' : c, .42, { clearcoat: .3 });
+  function extWire3(pr, w, a, b) {
+    const g = group(), m = thinCoat(w.c), d = Math.hypot(b[0] - a[0], b[2] - a[2]), top = Math.max(a[1], b[1]) + 10 + d * .14;
+    g.userData.paint = thinCoat;
+    if (w.k != 'wire') for (const p of [a, b]) bx(g, p[0] - 1.24, p[1], p[2] - 1.24, 2.48, 9, 2.48, black(), .15, .1);
+    const dy = w.k != 'wire' ? 8.5 : 0;
+    cable(g, [[a[0], a[1] + dy, a[2]], [a[0], a[1] + dy + 4, a[2]], [(a[0] + b[0]) / 2, top + dy, (a[2] + b[2]) / 2], [b[0], b[1] + dy + 4, b[2]], [b[0], b[1] + dy, b[2]]], .65, m);
+    return g;
+  }
   function wire3(pr, w, laid) {
     const g = group(), p = pr.path(w), n = p.length - 1, len = p.reduce((a, q, i) => i ? a + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0), y0 = -2.4, e = Math.min(.45, 1.6 / len), at3 = d => p.map((q, i) => { const t = i / n, k = Math.min(1, Math.min(t, 1 - t) / e); return [q[0], y0 + (d - y0) * k * k * (3 - 2 * k), q[1]]; });
     let best = null; for (let i = 0; i < 25; i++) { const c = at3(-2.75 - i * .25); let m = 9; for (const o of laid) for (const a of c) { if (Math.min(Math.hypot(a[0] - c[0][0], a[2] - c[0][2]), Math.hypot(a[0] - c[n][0], a[2] - c[n][2])) < 1.3) continue; for (const b of o) m = Math.min(m, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); } if (!best || m > best[0]) best = [m, c]; if (m > 1.02) break; }
@@ -41,12 +57,17 @@ export function SOLDER3(K) {
   return function soldered(pr) {
     const g = group(), it = [], put = (k, id, o) => { o.userData = { ...o.userData, k, id }; g.add(o); it.push(o); };
     const inPlace = id => { const o = M3?.cur?.it?.find(o => o.userData.id == id); return !(o && (!o.visible || o.position.y > 1)); }; // Is this row of sockets on the board at this moment?
-    P3[pr.id] = k => { const [x, z] = pr.mm(k), h = String(Array.isArray(k) ? k : pr.AT[k]), row = pr.rowsOf.find(o => o.holes.some(q => String(q) == h)); return [x, M3?.under() ? -2.4 : row && inPlace(row.id) ? 8.6 : .3, z]; }; // A pin goes into its socket. Before the socket is on the board, the hole itself counts
+    P3[pr.id] = k => {
+      const [x, z] = pr.mm(k);
+      if (!Array.isArray(k) && pr.OFF_PT?.[k]) { const o = pr.cast[k.split('.')[0]]; return [x, (o?.f.high?.[0] || 0) + (o?.f.high?.[1] || 0), z]; }
+      const h = String(Array.isArray(k) ? k : pr.AT[k]), row = pr.rowsOf.find(o => o.holes.some(q => String(q) == h)), own = !Array.isArray(k) && pr.cast[k.split('.')[0]];
+      return [x, M3?.under() ? -2.4 : row && inPlace(row.id) ? 8.6 : own?.f.row ? (own.contact == 'pin' ? 6 : 8.6) : .3, z];
+    }; // A pin goes into its socket. Before the socket is on the board, the hole itself counts
     put('obj', pr.base[0], board(pr.board));
     for (const o of Object.values(pr.cast)) {
       const [x, z, turn] = standsAt(pr, o), a = -turn * pi / 2, at = pr.plan.place[o.id], q = group(g, x, 0, z), far = k => { const [u, v] = pr.mm(k), c = Math.cos(a), s = Math.sin(a); return [(u - x) * c - (v - z) * s, (u - x) * s + (v - z) * c]; };
-      q.rotation.y = a; q.position.y = standsAt(pr, o)[3] || 0; q.add(standOf(o, o.f.legs ? legsAt(o.f, { x: 0, y: 0, turn: 0, span: at.span }).map(([, u, v]) => [u * P1, v * P1]) : [], pr, far)); const holder = group(); holder.add(q); put('obj', o.id, holder); // The holder moves up and down when the picture lifts a part
+      q.rotation.y = a; q.position.y = standsAt(pr, o)[3] || 0; q.add(standOf(o, !o.off && o.f.legs ? legsAt(o.f, { x: 0, y: 0, turn: 0, span: at.span }).map(([, u, v]) => [u * P1, v * P1]) : [], pr, far)); const holder = group(); holder.add(q); put('obj', o.id, holder); // The holder moves up and down when the picture lifts a part
     }
-    const laid = []; pr.wires().forEach(w => put('wire', w.id, wire3(pr, w, laid))); return { g, it, fam: pr.id, max: 2.95, view: [-.38, .72] };
+    const laid = []; pr.wires().forEach(w => put('wire', w.id, w.off ? extWire3(pr, w, P3[pr.id](w.a), P3[pr.id](w.b)) : wire3(pr, w, laid))); return { g, it, fam: pr.id, max: 2.95, view: [-.38, .72] };
   };
 }

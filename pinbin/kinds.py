@@ -238,7 +238,7 @@ KINDS = {
         "stages": _tree(20000),
         "help": _tree(12000),
         "checks": _tree(12000),
-        "code": _text(40000),  # Not for a board that you solder: its program can be somewhere else
+        "code": _text(40000),  # The program, if this project has one
         # Only for a board that you solder
         "solder": _tree(12000),  # The parts in the order in which the person solders them
         "wiring": _tree(12000),  # What each wire is for

@@ -190,4 +190,24 @@ test('more wrong things that an agent could send: each one is named, and nothing
   const S = slim(); assert.match(wrong(put(S, 'legs', S.legs.map(([n, x, y]) => [n, x, y && Math.sign(y) * 2])), 'board'), /cannot stand in a breadboard/); const named = n => { const c = JSON.parse(J(S).replaceAll('"D20"', J(n))); delete c.board.num[n]; return wrong(c, 'board'); };
   for (const n of ['12', 'A11', 'A12']) assert.equal(named(n), '', `${n} says its number`); for (const n of ['B12', '1X', 'A1B']) assert.match(named(n), new RegExp(`the number in the program for ${n}$`, 'm'));
   assert.equal(wrong(put(put(SCREEN, 'screen.shows.size', [2 + 15 * 3.6 + 2.95, 2 + 6 + 5.55]), 'screen.shows.glow', ['#3f6bff']), 'screen'), '', 'the last letter ends just at the edge');
+  // contact, cutLoss, holder, and solder.pin.num validation
+  assert.equal(wrong(put(PLAIN, 'contact', 'pin')), '');
+  assert.match(wrong(put(PLAIN, 'contact', 'plug')), /contact must be one of: pin, socket, pad, lead/);
+  assert.equal(wrong(put(PLAIN, 'holder', { volts: [2, 3.6], charge: false })), '');
+  assert.equal(wrong(put(PLAIN, 'holder', { charge: false })), '');
+  assert.equal(wrong(put(PLAIN, 'holder', { volts: [3, 3] })), '');
+  assert.equal(wrong(put(PLAIN, 'holder', { volts: [3, 4.2], charge: 4.2, chargeMa: 20 })), '');
+  assert.match(wrong(put(PLAIN, 'holder', 'bad')), /holder: must be a set of named fields/);
+  assert.match(wrong(put(PLAIN, 'holder', { charge: 'yes' })), /charge must be false/);
+  assert.match(wrong(put(PLAIN, 'holder', { charge: false, chargeMa: 10 })), /chargeMa must be/);
+  assert.match(wrong(put(PLAIN, 'holder', { volts: [5, 2] })), /volts must be/);
+  assert.equal(wrong({ solder: { me: 'the header', row: 40, cutLoss: 0, contact: 'pin' } }), '');
+  assert.equal(wrong({ solder: { me: 'the header', row: 40, cutLoss: 1, contact: 'socket' } }), '');
+  assert.match(wrong({ solder: { me: 'the header', row: 40, contact: 'plug' } }), /solder: contact must be one of/);
+  assert.match(wrong({ solder: { me: 'the header', row: 40, cutLoss: 2 } }), /cutLoss must be 0 or 1/);
+  assert.match(wrong(put(SOLDER, 'solder.cutLoss', 1)), /cutLoss must be 0 or 1/);
+  assert.equal(wrong(put(SOLDER, 'solder.holder', { volts: [2, 3.6], charge: false })), '');
+  assert.match(wrong(put(SOLDER, 'solder.holder', { charge: 'yes' })), /solder: holder: charge must be/);
+  assert.equal(wrong(put(MAIN, 'solder.pin.num', { D1: 11 })), '');
+  assert.match(wrong(put(MAIN, 'solder.pin.num', { D9: 11 })), /pin: num must be/);
 });

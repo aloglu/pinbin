@@ -12,7 +12,7 @@ export const waysOf = o => o.f.ways || [];
 
 export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: the record of the wire that the plan uses
   const L = [], stop = (t, b, on) => L.push(['stop', t, b + NO, on]), check = (t, b, on, src) => L.push(['check', t, b, on, src]), net = (o, n) => netOf(`${o.id}.${n}`), legs = o => o.f.legs.map(l => l[0]).filter(n => net(o, n)), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
-  const parts = all.filter(o => o.f.legs && !o.f.row), brain = all.find(o => o.f.supply), cell = all.find(o => o.f.power), sock = o => o && cast[o.plug], pinName = n => `Pin ${n} of ${brain.me}`, supply = n => `the ${powerName(brain.f, n)} pin of ${brain.me}`, gives = Object.keys(brain?.f.supply || {}).filter(n => net(brain, n)), ask = ASK;
+  const parts = all.filter(o => o.f.legs && !o.f.row), brain = all.find(o => o.f.supply), cell = all.find(o => o.f.power && !o.in), innerCells = all.filter(o => o.f.power && o.in), sock = o => o && cast[o.plug], pinName = n => `Pin ${n} of ${brain.me}`, supply = n => `the ${powerName(brain.f, n)} pin of ${brain.me}`, gives = Object.keys(brain?.f.supply || {}).filter(n => net(brain, n)), gndPins = brain?.f.gndPins || ['GND'], ask = ASK;
 
   // ---- Legs that go nowhere
   for (const o of parts) {
@@ -73,6 +73,34 @@ export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: th
       if (cell.f.recharge !== undefined && !cell.f.chargeMax) check(`Pinbin does not know how fast ${cell.me} can charge`, `Its record does not say how many mA it can take while it charges. Too much can start a fire. ${ask}`, [cell.id, brain.id]);
     }
   }
+  // ---- Batteries installed inside another component (e.g. a coin cell inside a clock module)
+  const innerGood = [];
+  for (const c of innerCells) {
+    const host = cast[c.in], h = host?.f.holder, ch = h?.charge !== undefined ? h.charge : host?.f.charge, chMa = h?.chargeMa ?? host?.f.chargeMa, cVolts = Array.isArray(c.f.power) ? c.f.power : [];
+    const on = [c.id, host.id];
+    if (ch === undefined) {
+      check(`Pinbin does not know if ${host.me} charges ${c.me}`, `The record of ${host.me} does not say if its battery holder charges the battery. A charger on a non-rechargeable battery can start a fire. ${ask}`, on);
+    } else if (typeof ch == 'number') {
+      if (c.f.recharge === false) stop(`${cap0(c.me)} cannot be charged`, `${cap0(host.me)} charges any battery in its holder. A charger can make ${c.me} leak, burst or start a fire.`, on);
+      else {
+        if (cVolts.length && ch != cVolts[1]) stop(`${cap0(c.me)} does not fit ${host.me}`, ch > cVolts[1] ? `${cap0(host.me)} charges a battery up to ${V(ch)}, and this one is full at ${V(cVolts[1])}. Too much can start a fire.` : `A full one has ${V(cVolts[1])}, and ${host.me} charges up to ${V(ch)}. More can break it.`, on);
+        if (chMa && c.f.chargeMax && chMa > c.f.chargeMax) stop(`${cap0(host.me)} charges ${c.me} too fast`, `${cap0(host.me)} charges with ${chMa} mA, and ${c.me} can take ${c.f.chargeMax} mA at most. Too much can start a fire.`, on);
+        if (c.f.recharge === undefined) check(`Pinbin does not know if ${c.me} can be charged`, `Its record does not say if it can be charged. A charger on the wrong battery can start a fire. ${ask}`, on);
+        if (!chMa && !c.f.chargeMax && c.f.recharge !== undefined) check('Pinbin does not know the charge current', `Neither record says how many mA ${host.me} charges with or how much ${c.me} can take. Too much can start a fire. ${ask}`, on);
+        else {
+          if (!chMa) check(`Pinbin does not know how fast ${host.me} charges`, `Its record does not say how many mA it charges with. Too much for ${c.me} can start a fire. ${ask}`, on);
+          if (c.f.recharge !== undefined && !c.f.chargeMax) check(`Pinbin does not know how fast ${c.me} can charge`, `Its record does not say how many mA it can take while it charges. Too much can start a fire. ${ask}`, on);
+        }
+      }
+    }
+    if (h?.volts && cVolts.length) {
+      if (cVolts[1] > h.volts[1] + 1e-9) stop(`${cap0(c.me)} gives too much for ${host.me}`, `A full one has ${V(cVolts[1])}, and ${host.me} takes ${V(h.volts[1])} at most.`, on);
+      else if (cVolts[1] < h.volts[0] - 1e-9) stop(`${cap0(c.me)} gives too little for ${host.me}`, `A full one has ${V(cVolts[1])}, and ${host.me} needs at least ${V(h.volts[0])}.`, on);
+    }
+    if (h?.charge === false && !L.some(x => x[0] == 'stop' && x[3]?.includes(c.id))) {
+      innerGood.push([`${cap0(c.me)} fits ${host.me}`, `${cap0(host.me)} does not charge ${c.me}${cVolts.length ? `, and ${V(cVolts[1])} fits its holder` : ''}.`, on, h.src || '']);
+    }
+  }
   const mute = [...gives.some(n => !brain.f.supply[n].volts) ? [brain] : [], ...inPlus && !volts[1] ? [cell || brain] : []]; // No number, no check: say so, and do not guess
   if (mute.length) { check(`Pinbin does not know the voltage of ${and(uniq(mute.map(o => o.me)))}`, `${mute.length > 1 ? 'Their records do' : 'Its record does'} not say how many volts ${mute.length > 1 ? 'they give' : 'it gives'}. So no check covers the voltages of this project. ${ask}`, uniq(mute.map(o => o.id))); return L; }
 
@@ -90,7 +118,7 @@ export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: th
   }
 
   // ---- The pins of the main board
-  const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => n != 'GND' && !brain.f.supply[n]) : [], sure = pin && ['ma', 'reads', 'volts', 'most', 'low', 'high'].every(k => pin[k]) && pin.measure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS), actNets = []; for (const n of pins) (by[net(brain, n)] ||= []).push(n);
+  const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => !gndPins.includes(n) && !brain.f.supply[n]) : [], canDrive = !!(pin && ['ma', 'volts', 'most'].every(k => pin[k])), canMeasure = !!(canDrive && ['reads', 'low', 'high'].every(k => pin[k]) && pin.measure), sure = brain?.off && pin?.low === undefined ? canDrive : canMeasure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS), actNets = []; for (const n of pins) (by[net(brain, n)] ||= []).push(n);
   for (const [n, l] of Object.entries(by)) {
     const on = l.map(q => `${brain.id}.${q}`), top = most(full, s => s.of(n)), near = uniq(ohms.filter(w => w.a == n || w.b == n).map(w => w.o.id)), still = full[0];
     if (l.length > 1) check(`${and(l)} touch each other`, `These pins of ${brain.me} are on the same connection. If the program sends different signals on them, ${brain.me} can break.`, on);
@@ -101,19 +129,19 @@ export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: th
     // A light or a motor can stand between two pins. So here all other pins give the opposite. Pinbin does not know which pins only listen, so this counts only for such a part
     const two = soft.length ? mine([0, pin.volts].flatMap(v => run(volts[1], [{ net: n, v, kind: 'pin' }, ...Object.keys(by).filter(q => q != n).map(q => ({ net: q, v: pin.volts - v, kind: 'other pin' }))], lit))) : []; pairs.push(...two);
     const okRun = s => !soft.length || !wild(s), capSoft = s => Math.min(Math.abs(s.out(n)) * 1000, soft.reduce((a, w) => a + s.through(w), 0));
-    const meas = top > pin.low && top < ON * pin.volts && !soft.some(w => sent.filter(okRun).some(s => s.through(w) > .01));
+    const meas = canMeasure && top > pin.low && top < ON * pin.volts && !soft.some(w => sent.filter(okRun).some(s => s.through(w) > .01));
     if (!meas) actNets.push(n);
     const flows = [...sent.map(s => [Math.abs(s.out(n)) * 1000, s]), ...two.map(s => [capSoft(s), s])].filter(f => okRun(f[1])), [flow, worst] = flows.sort((a, b) => b[0] - a[0])[0] || [], load = flow > pin.ma && soft.find(w => w.ma && worst.through(w) * 2 > flow);
     if (load) stop(`${cap0(load.o.me)} needs more than a pin can give`, `It needs about ${Math.round(flow)} mA, and a pin of ${brain.me} can give about ${pin.ma} mA. It needs a transistor in between.`, [load.o.id, ...on]);
     else if (flow > pin.ma) stop(`${pinName(l[0])} must give too much`, `It can be about ${Math.round(flow)} mA, and a pin of ${brain.me} can give about ${pin.ma} mA. The resistor needs more Ω.`, [...on, ...near]);
-    else if (top > pin.low && top < ON * pin.volts) { // Resistors make a voltage in between, so the program must measure it
+    else if (canMeasure && top > pin.low && top < ON * pin.volts) { // Resistors make a voltage in between, so the program must measure it
       if (!pin.measure.includes(l[0])) top < pin.high && check(`${pinName(l[0])} cannot measure`, `It gets a voltage between plus and minus here. This pin only knows on and off. Use ${and(pin.measure.slice(0, 3))} or another pin that can measure.`, on, brain.part);
       else if (top > pin.reads) check(`${pinName(l[0])} cannot measure all of it`, `It can get ${V(top)}. Above ${V(pin.reads)}, the number stays the same.`, on, pin.src);
       else good.push([`${pinName(l[0])} gets ${V(top)} at most`, `The resistors lower the voltage first. This pin can measure up to ${V(pin.reads)}, and more than ${V(pin.most)} can break it.`, [...on, ...near], pin.src]);
     }
   }
 
-  if (pins.length && !sure) check(`Pinbin has no numbers for the pins of ${brain.me}`, `Its record does not say all that they can give and take, so no check covers them. ${ask}`, [brain.id]);
+  if (pins.length && (!canDrive || (pin && !brain.off && !canMeasure))) check(`Pinbin has no numbers for the pins of ${brain.me}`, `Its record does not say all that they can give and take, so no check covers them. ${ask}`, [brain.id]);
   const howAll = soft.length ? lit : solve, okAll = s => !soft.length || !wild(s);
   const allHi = sure && actNets.length ? run(volts[1], actNets.map(n => ({ net: n, v: pin.volts, kind: 'pin' })), howAll).filter(okAll) : [];
   const allLo = sure && actNets.length ? run(volts[1], actNets.map(n => ({ net: n, v: 0, kind: 'pin' })), howAll).filter(okAll) : [];
@@ -150,7 +178,10 @@ export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: th
   good.unshift(...capGood);
   for (const o of parts) if (okFed.has(o)) for (const [n] of o.f.gets || []) {
     const p = net(o, n), baseV = most(full, s => s.of(p));
-    for (const q of legs(o)) if (q != n && q != 'GND' && every.some(s => s.of(net(o, q)) > (s.of(p) ?? baseV ?? 0) + (o.f.over || 0) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(every, s => s.of(net(o, q))))}. ${o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);
+    for (const q of legs(o)) if (q != n && q != 'GND') {
+      const lim = s => o.f.io !== undefined ? o.f.io : (s.of(p) ?? baseV ?? 0) + (o.f.over || 0);
+      if (every.some(s => s.of(net(o, q)) > lim(s) + 1e-9)) stop(`${cap0(o.me)} gets too much at ${q}`, `This leg can get ${V(most(every, s => s.of(net(o, q))))}. ${o.f.io !== undefined ? `It can take ${V(o.f.io)} at most.` : o.f.over ? `It can take only ${o.f.over} V more than ${o.me} gets.` : `That is more than ${o.me} gets, and its record does not say that it can take more.`}`, [`${o.id}.${q}`, o.id]);
+    }
   }
   const hiV = v => Math.abs(v - 5) < .01 ? v * 1.05 : v;
   let everyHi = null;
@@ -256,6 +287,6 @@ export function solderElectric({ all, cast, netOf, legSay, wire }) { // wire: th
     const g = {}; for (const [o, s, top, empty] of fed) (g[top == empty ? V(top) : `${+empty.toFixed(1)} to ${V(top)}`] ||= []).push([o.me, s]);
     good.unshift(['No part gets too much voltage', `${Object.entries(g).map(([v, l]) => `${cap0(and(l.map(x => x[0])))} ${l.length > 1 ? 'get' : 'gets'} ${v}.`).join(' ')} ${fed.length > 1 ? 'Each of them' : 'It'} can take that.`, fed.map(f => f[0].id), uniq(fed.map(f => src(f[0])).filter(Boolean)).join(' ')]);
   }
-  good.push(...strong);
+  good.push(...strong, ...innerGood);
   return [...L, ...good.map(([t, b, on, s]) => ['none', t, b, on, s])];
 }

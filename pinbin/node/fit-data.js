@@ -3,7 +3,8 @@ import { P } from '../static/js/engine/core.js';
 import { FIT, PLUGS, fitOf, kindOf, voltsOf, seatsOf } from '../static/js/engine/fit.js';
 import { LEG, NET, asker, isL, isN, isO, isT } from './asker.js';
 
-const FIELDS = ['amps', 'like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'both', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'beside', 'solder'];
+const FIELDS = ['amps', 'like', 'ohm', 'watt', 'job', 'me', 'legs', 'row', 'free', 'say', 'body', 'tall', 'flat', 'turns', 'hand', 'finger', 'clear', 'hello', 'printed', 'volts', 'needs', 'io', 'hears', 'sends', 'gives', 'both', 'ways', 'put', 'test', 'why', 'checks', 'help', 'open', 'board', 'screen', 'beside', 'contact', 'holder', 'solder'];
+const CONTACTS = ['pin', 'socket', 'pad', 'lead'];
 const PIN = /^[\w.~+-]{1,10}$/, nums = (l, n, a = -300, b = 300) => Array.isArray(l) && l.length == n && l.every(v => isN(v, a, b)), one = v => [undefined, 1, true].includes(v);
 const LOOSE = ['at', 'size', 'pins', 'high', 'room', 'slide'];
 
@@ -65,6 +66,8 @@ export function wrongFit(id, own) {
   q.ways(f.ways, ['cap']); q.test(f.test, 1);
   if (ask(own.checks === undefined || Array.isArray(own.checks) && own.checks.every(c => Array.isArray(c) && ['check', 'none'].includes(c[0]) && isT(c[1], 60) && isT(c[2]) && c.length < 5), 'checks must be a list of ["check" or "none", title, text, row in src]')) for (const c of own.checks || []) q.src(c[3], `checks, “${c[1]}”: the last value`);
   ask(f.help === undefined || Array.isArray(f.help) && f.help.every(h => Array.isArray(h) && isT(h[0], 70) && isT(h[1], 420) && (h.length < 3 || ['usb', 'only'].includes(h[2]))), 'help must be a list of [problem, what to do]. A third value "usb" shows the USB cable too, and "only" leaves out the wires');
+  ask(own.contact === undefined || CONTACTS.includes(own.contact), `contact must be one of: ${CONTACTS.join(', ')}`);
+  if (own.holder !== undefined) holderOk(ask, own.holder, q, 'holder: ');
   if (own.solder !== undefined) wrongPads(ask, id, own);
   if (!ask.bad.length && (f.legs || f.mark)) FIT[id] = f;
   return ask.bad;
@@ -113,8 +116,17 @@ function screen(ask, s) {
   return !ask.bad.length;
 }
 
+function holderOk(ask, h, q, at) {
+  if (!ask(isO(h), at + 'must be a set of named fields')) return;
+  ask.only(h, ['volts', 'charge', 'chargeMa', 'src'], at);
+  ask(h.volts === undefined || nums(h.volts, 2, .5, 30) && h.volts[0] <= h.volts[1], at + 'volts must be [lowest, highest], from the maker’s sheet');
+  ask(h.charge === undefined || h.charge === false || isN(h.charge, 1, 30), at + 'charge must be false if it does not charge, or the volts where charging stops');
+  ask(h.chargeMa === undefined || typeof h.charge == 'number' && isN(h.chargeMa, 1, 5000), at + 'chargeMa must be how many mA it charges with, from 1 to 5000, and goes with a charging voltage');
+  q.src(h.src, at + 'src');
+}
+
 // ---- How it sits on a board that the person solders: the field solder
-const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'body', 'flat', 'turns', 'spans', 'put', 'test', 'row', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'chargeMa', 'pin', 'seat', 'power', 'chargeMax', 'recharge', 'corner', 'top', 'plug'];
+const SOLDER = ['me', 'board', 'tag', 'tags', 'say', 'plain', 'bends', 'ways', 'free', 'legs', 'body', 'flat', 'turns', 'spans', 'put', 'test', 'row', 'cutLoss', 'contact', 'holder', 'z', 'gets', 'over', 'ma', 'src', 'like', 'supply', 'charge', 'chargeMa', 'pin', 'seat', 'power', 'chargeMax', 'recharge', 'corner', 'top', 'plug'];
 function wrongPads(ask, id, own) {
   const s = own.solder; if (!ask(isO(s), 'solder must be a set of named fields')) return; ask.only(s, SOLDER, 'solder: ');
   const at = 'solder: ', b = s.board, names = Array.isArray(s.legs) ? s.legs.map(l => l?.[0]) : [], q = kit(ask, id, names);
@@ -126,6 +138,9 @@ function wrongPads(ask, id, own) {
   ask(s.turns === undefined || Array.isArray(s.turns) && s.turns.length && s.turns.every(t => [0, 1, 2, 3].includes(t)), at + 'turns must be a list of quarter turns from 0 to 3');
   ask(s.spans === undefined || s.legs?.some(l => l[1] == 'n') && isL(s.spans, 6) && s.spans.every(v => Number.isInteger(v) && isN(v, 1, 10)), at + 'spans must be a list of 1 to 6 hole counts (1 to 10), only for a part with a bendable leg "n"');
   ask(s.row === undefined || !s.legs && Number.isInteger(s.row) && isN(s.row, 2, 80), at + 'row must be how many holes a new row of sockets has, and then it has no legs of its own');
+  ask(s.cutLoss === undefined || s.row && (s.cutLoss === 0 || s.cutLoss === 1), at + 'cutLoss must be 0 or 1, and only goes with row');
+  ask(s.contact === undefined || CONTACTS.includes(s.contact), `${at}contact must be one of: ${CONTACTS.join(', ')}`);
+  if (s.holder !== undefined) holderOk(ask, s.holder, q, at + 'holder: ');
   ask(s.tag === undefined || isT(s.tag, 20), at + 'tag must be its short name in the picture'); q.say(s.tags, at + 'tags'); q.say(s.say, at + 'say'); q.list(s.free, at + 'free');
   for (const k of ['plain', 'bends', 'seat', 'corner']) ask(one(s[k]), `${at}${k} must be true, or not there`); ask(!s.plain || names.length < 4, at + 'plain is only for a part with two or three legs'); ask(!s.legs || s.plain || s.seat || s.put || names.length > 3, at + 'put must say which leg goes into {at plus}, because its legs are not the same');
   ask(s.put === undefined || isT(s.put), at + 'put must be text with at most 330 characters'); q.ways(s.ways, ['cap', 'at'], at + 'ways'); q.test(s.test, 0, at + 'test'); ask(s.z === undefined || isN(s.z, 0, 9), at + 'z must be 0 to 9. A higher part covers a lower one in the picture');
@@ -147,7 +162,8 @@ function mainPads(ask, s, q, at) { // The numbers of a main board. The checks of
   }
   ask(s.charge === undefined || isN(s.charge, 1, 30), at + 'charge must be at how many volts the board stops to charge a battery, from the maker’s sheet'); ask(s.chargeMa === undefined || isN(s.chargeMa, 1, 5000), at + 'chargeMa must be how many mA the board charges a battery with, from 1 to 5000'); const p = s.pin;
   if (ask(isO(p), at + 'a main board needs pin, the numbers of its signal pins: { "volts": 3.3, "ma": 20, "most": 3.6, "low": 0.8, "high": 2.5, "reads": 2.9, "measure": ["A0"], "src": 0 }')) {
-    ask.only(p, ['volts', 'ma', 'all', 'groups', 'most', 'low', 'high', 'reads', 'measure', 'src'], at + 'pin: '); q.src(p.src, at + 'pin: src'); ask(isN(p.ma, .1, 500), at + 'pin: ma must be how many mA one pin can give for a long time');
+    ask.only(p, ['volts', 'ma', 'all', 'groups', 'most', 'low', 'high', 'reads', 'measure', 'num', 'src'], at + 'pin: '); q.src(p.src, at + 'pin: src'); ask(isN(p.ma, .1, 500), at + 'pin: ma must be how many mA one pin can give for a long time');
+    ask(p.num === undefined || isO(p.num) && Object.entries(p.num).every(([k, n]) => q.leg(k) && Number.isInteger(n) && isN(n, 0, 200)), at + 'pin: num must be the number of a pin in the program: { "D21": 21 }');
     ask(p.all === undefined || isN(p.all, 1, 5000), at + 'pin: all must be how many mA all pins together can give or take');
     ask(p.groups === undefined || isL(p.groups, 20) && p.groups.every(g => isO(g) && Object.keys(g).every(k => ['pins', 'out', 'in'].includes(k)) && isL(g.pins, 40) && g.pins.every(q.leg) && (g.out !== undefined || g.in !== undefined) && (g.out === undefined || isN(g.out, 1, 5000)) && (g.in === undefined || isN(g.in, 1, 5000))), at + 'pin: groups must be a list of { "pins": […], "out": mA, "in": mA } with valid pin names and at least out or in');
     ask(isN(p.volts, .5, 30) && isN(p.most, p.volts, 60), at + 'pin: volts must be what a pin gives when it is on, and most must be the most volts that it can take, from the sheet of the chip'); ask(isN(p.low, .01, p.high) && p.low < p.high && isN(p.high, .01, p.volts), at + 'pin: low and high must be volts: a pin counts as off below low, and as on above high. Take them from the sheet of the chip');

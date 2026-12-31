@@ -63,15 +63,46 @@ In `help`, `checks`, `t` and `b`, name a place as `{led.plus}`, `{at led.minus}`
 ## A project on a board for solder
 Pinbin can plan a project whose `board` is a board for solder (a part whose `fit.solder` has `board`). It chooses where each part stands and routes every wire on the back without covering any hole that you still need. On a solder board, Pinbin keeps the pin assignments you write in `with.<main>.legs` so the wiring always matches your firmware.
 
-- Put socket rows in `with` for every part that sits in sockets (`seat: true`), and set `"under": "main"` (or the id of the socketed part) so Pinbin aligns each socket row directly under its pins.
-- Set `"edge": "left"` (or `"right"`, `"top"`, `"bottom"`) on any part that should sit on a board edge, such as a slide switch or power socket.
+- **Seated modules:** put socket rows in `with` for every part that sits in sockets (`seat: true`), and set `"under": "main"` (or the id of the socketed part) so Pinbin aligns each socket row directly under its pins.
+- **Standalone header or socket rows:** omit `under` and add `"legs": {"1": "GND", "2": "5V", "3": "SIG"}` (and optional `"edge": "left"`). Pinbin places the strip on the perfboard and routes wires to each pin `1..n` so external parts can plug into the board.
+- **External parts off the board (`beside: true`):** any part that does not sit on the perfboard (such as an external main board, a screen, a clock module, or a panel-mounted button) can join the circuit with `"beside": true`. It does not need `fit.solder` if its part record already has a breadboard `fit` (`board`, `screen`, `beside`, or `legs`). Do not list `beside` parts in `solder`. Pinbin places them beside the perfboard, creates off-board jumper or soldered wire steps in safe order (`mm`, `mf`, `ff`, or your `wire`), counts them in Parts, and includes them in every electrical check.
+- **Batteries inside another part (`in`):** for a coin cell inside a module's battery holder, set `"in": "<module>"` instead of `"plug"`. Set `holder` on the module's record (`charge: false`, or its charging volts and `chargeMa`). Pinbin checks charging safety and voltage limits and keeps all batteries in the last stage.
+- **Multiple identical parts:** give each instance a clear `name` (such as `"Start button"` and `"Mode button"`). Pinbin disambiguates generated step and test titles automatically without modifying the shared part record.
+- **Firmware (`code`):** include `"code"` for the program, and set `"copy": true` on the upload step in `stages`. Pinbin shows the Program tab and checks that pin constants in `code` match `with.<main>.legs`.
+- Set `"edge": "left"` (or `"right"`, `"top"`, `"bottom"`) on any on-board part or standalone header that should sit on a board edge.
 - Set `"helps": "sensor"` on a decoupling capacitor so Pinbin keeps it close and wires it directly to that part.
-- `solder` is the order of the parts (low ones first), and `wiring` says what each wire is for. `tests` are beep tests before power, and `stages` say what comes after that. The battery always comes in the last stage. In a text, use `{at slide.1}` for a hole, `{pin KNOB_CLK}` for a pin and `{way c47.plus c47.minus}` for the way from one leg to the other. Never write a hole or a pin yourself.
+- `solder` is the order of the on-board parts (low ones first), and `wiring` says what each wire is for. `tests` are beep tests before power, and `stages` say what comes after that. Any battery always comes in the last stage. In a text, use `{at slide.1}` for a hole, `{pin KNOB_CLK}` for a pin, `{me}` for the part, and `{way c47.plus c47.minus}` for the way from one leg to the other. Never write a hole or a pin yourself.
 - While a build is in progress or finished on the desk, Pinbin refuses any change that needs another layout. Ask the person first.
 
-Pinbin follows the electricity through such a project, for every variant, every position of a switch and each button. It gives a Stop for a shortcut, a battery the wrong way around, too much voltage at a part or a pin, too much current from a pin or from a pin that gives power, a battery that does not fit the charger, and a leg without a wire. All limits come from the records of the parts. If a number is missing, a check says which one. It does not know the program, the plug of a real battery, or how the person soldered. Say so.
+Pinbin follows the electricity through the whole assembly, including external parts, standalone headers, and batteries inside holders, for every variant, every position of a switch and each button. It gives a Stop for a shortcut, a battery the wrong way around, a charger on a non-rechargeable battery, too much voltage at a part or a pin, too much current from a pin or from a pin that gives power, a battery that does not fit the charger, and a leg without a wire. All limits come from the records of the parts. If a number is missing, a check says which one. It does not know how the person soldered or the plug of a real battery. Say so.
 
 ## A complete example
 ```json
 {EXAMPLE}
+```
+
+## A solder example with external parts, a header, and a coin cell
+```json
+{
+  "name": "Desk sign", "goal": "Shows a message and changes it with a button.",
+  "board": "pcb-a", "wire": "wire-a",
+  "with": {
+    "ctrl": {"part": "uno", "beside": true, "legs": {"GND": "GND", "5V": "5V", "2": "BTN", "3": "LAMP", "SDA": "SDA", "SCL": "SCL"}},
+    "disp": {"part": "lcd", "beside": true, "legs": {"GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL"}},
+    "hdr":  {"part": "pin-row", "n": 4, "edge": "left", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "BTN", "4": "LAMP"}},
+    "b1":   {"part": "btn-a", "name": "Mode button", "legs": {"1": "BTN", "2": "GND"}},
+    "b2":   {"part": "btn-a", "name": "Dim button", "legs": {"1": "BTN", "2": "GND"}},
+    "r1":   {"part": "r220", "legs": {"1": "LAMP", "2": "ANODE"}},
+    "led":  {"part": "led-a", "legs": {"plus": "ANODE", "minus": "GND"}},
+    "clk":  {"part": "clock-a", "beside": true, "legs": {"GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL"}},
+    "coin": {"part": "coin-a", "in": "clk"}
+  },
+  "nets": {"5V": {"job": "power"}},
+  "solder": [{"on": ["r1"]}, {"on": ["led"]}, {"on": ["b1"]}, {"on": ["b2"]}, {"on": ["hdr"]}],
+  "code": "const byte BTN = 2;\nconst byte LAMP = 3;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); pinMode(LAMP, OUTPUT); }\nvoid loop() {}",
+  "stages": [
+    {"name": "First try on USB", "try": [{"t": "Send the program", "b": "Copy the program and upload it.", "copy": true}]},
+    {"name": "Install the coin cell", "try": [{"t": "Insert the coin cell", "b": "Put the coin cell into the clock holder, plus side up.", "on": ["coin"]}]}
+  ]
+}
 ```
