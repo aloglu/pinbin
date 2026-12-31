@@ -108,7 +108,15 @@ def test_call_light(bench, method):
 
 def test_before_design(web):
     before = web.get("/api/workshop").json()
-    assert use(web, "feasibility", goal=" ")[1]
+    for goal in (" ", "x" * 501):
+        message, bad = use(web, "feasibility", goal=goal)
+        assert bad and "Give a goal in 1 to 500 characters." in message
+    inventory = good(web, "feasibility", goal="x" * 500)
+    assert "Goal: " + "x" * 500 in inventory and "Inventory only" in inventory
+    assert "Breadboard, USB" in inventory and "Solder, permanent" in inventory
+    chosen = good(web, "feasibility", goal="Count lamps", ids=["ledy"], method="solder")
+    assert "Solder, permanent" in chosen and "Breadboard, USB" not in chosen
+    assert "no solder fit" not in good(web, "feasibility", goal="Choose parts", ids=["bread"])
     text = good(web, "feasibility", goal="Use two sensors", ids=["sensor-a", "sensor-a", "charger", "ledy", "absent"])
     for phrase in ("short by 2", "ordered 1", "needs a count", "charger has no circuit data", "absent has no record", "details to verify"):
         assert phrase in text, text

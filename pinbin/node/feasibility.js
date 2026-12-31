@@ -20,15 +20,39 @@ export function feasibility(goal, ids, method) {
   const list = a => a.join(', ') || 'none found';
   if (method != 'solder') choices.push('Breadboard, USB power. Change wires easily. Bases: ' + list(bread) + '. Main boards: ' + list(boards.filter(id => FIT[id]?.mark == 'U')));
   if (method != 'breadboard') choices.push('Solder, permanent joints. Bases: ' + list(perf) + '. Main boards on the base: ' + list(boards.filter(id => PADS[id]?.supply)) + '. A board with contacts can also sit beside it.');
-  {
-    if (method != 'solder' && !bread.length) questions.push('No free breadboard found.');
-    if (method != 'breadboard' && !perf.length) questions.push('No free board for solder found.');
-    for (const id of [...needed.keys()]) if (FIT[id]?.mark == 'U') {
-      const cable = cableOf(FIT[id]);
-      if (!needed.has(cable)) needed.set(cable, 1);
+  if (method != 'solder' && !bread.length) questions.push('No free breadboard found.');
+  if (method != 'breadboard' && !perf.length) questions.push('No free board for solder found.');
+  const usb = new Set(inventory.filter(id => FIT[id]?.mark == 'U').map(id => cableOf(FIT[id])));
+  const lead = id => ['mm', 'mf', 'ff', 'link', 'usbb'].includes(id) || usb.has(id);
+  // The solder planner accepts a wire record without a component drawing.
+  // A socket still needs its own drawing to be used as a component.
+  const material = id => P[id].type == 'Wires and sockets' && !PADS[id] && !FIT[id] && !lead(id);
+  if (!ids.length) {
+    const groups = new Map();
+    for (const id of inventory) {
+      const { type, name } = P[id], f = FIT[id], s = PADS[id];
+      if (['Tools', 'Screws and covers'].includes(type)) continue;
+      const left = available(id);
+      if (left !== null && left < 1) continue;
+      const label = id + (name == id ? '' : ' (' + name.split(',')[0] + ')') + (left === null ? '?' : '');
+      if (f?.conflict || s?.conflict) gaps.push(id + ' — ' + (f || s).conflict);
+      else if (material(id)) {
+        if (method != 'breadboard') add('Wire or socket, verify use', label);
+      } else if (!f && !s && !bread.includes(id) && !lead(id)) add('No circuit data', label);
+      else if (method == 'solder' ? !bread.includes(id) : method != 'breadboard' || !s || f) add(type, label);
     }
+    function add(type, label) {
+      if (!groups.has(type)) groups.set(type, []);
+      groups.get(type).push(label);
+    }
+    for (const [type, labels] of groups) (type == 'No circuit data' ? gaps : stock).push(type + ': ' + labels.join(', '));
+    questions.push('A question mark means the count is unknown. Check the selected records for ratings and warnings.');
   }
-  const selected = needed.size ? [...needed.keys()] : inventory;
+  for (const id of ids) if (FIT[id]?.mark == 'U') {
+    const cable = cableOf(FIT[id]);
+    if (!needed.has(cable)) needed.set(cable, 1);
+  }
+  const selected = [...needed.keys()];
   const parts = selected.map(id => ({ f: FIT[id] || PADS[id] })).filter(o => o.f);
   if (needed.size && method == 'breadboard' && !parts.some(o => o.f.mark == 'U')) gaps.push('Choose a main board for the breadboard.');
   if (needed.size && method != 'solder' && !selected.some(id => bread.includes(id))) questions.push('Choose a breadboard and check its size.');
@@ -47,15 +71,20 @@ export function feasibility(goal, ids, method) {
     for (const c of p.fit?.checks || []) if (c[0] == 'check' && applies(c[4], parts, '')) questions.push(id + ' — ' + c[1] + '. ' + c[2]);
     const errors = p.fit ? wrongFit(id, p.fit) : [];
     if (errors.length) gaps.push(...errors);
-    const base = readyBread(p) || id == 'bread', cable = p.fit?.amps || ['mm', 'mf', 'ff', 'link', 'usbb'].includes(id) || inventory.some(b => FIT[b]?.mark == 'U' && cableOf(FIT[b]) == id);
+    const base = readyBread(p) || id == 'bread', cable = lead(id) || p.fit?.amps;
+    if (material(id)) {
+      options.push('solder as hookup wire only');
+      questions.push(id + ' — Confirm that this is hookup wire.' + (p.fit?.amps ? '' : ' Its current rating is unknown.') + ' A socket needs circuit data.');
+    }
     if (base || f || cable && !s && !p.fit?.amps) options.push('breadboard');
-    if (s || cable) options.push('solder');
+    if (s || cable && !material(id)) options.push('solder');
     else if (f) options.push('solder beside the board');
     if (!options.length) gaps.push(id + ' has no circuit data. Read its sheet and add fit before planning with it.');
     else if (method != 'both' && !options.some(o => o.startsWith(method))) gaps.push(id + ' has no ' + method + ' fit.');
     if (s?.power && method != 'solder') questions.push(id + ' needs a solder plan with a checked battery path. Breadboards use USB.');
     if ((f?.legs || s?.legs) && !f?.board && f?.mark != 'U' && !s?.supply && !s?.gets && !(f?.ways || s?.ways)?.length) questions.push(id + ' has legs but no electrical limits.');
     const limit = f || s;
+    if (limit?.limitCheck) questions.push(id + ' — ' + limit.limitCheck);
     if (volts && limit?.needs && limit.needs != volts) gaps.push(id + ' needs a ' + limit.needs + ' V main board. ' + main + ' uses ' + volts + ' V signals.');
     if (volts && (Array.isArray(limit?.volts) && limit.volts[0] > volts || s?.gets?.some(g => g[1] > volts))) questions.push(id + ' needs a higher supply. Check both signal directions and the voltage at every pin.');
     stock.push(id + ' | ' + p.name + (want ? ' | need ' + want : '') + ' | ' + left +

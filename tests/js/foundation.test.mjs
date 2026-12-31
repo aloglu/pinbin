@@ -128,6 +128,8 @@ test('the same circuits have the same verdict with fixed and chosen pins', () =>
 test('an idea can use only free pieces and a compatible main board', () => {
   const w = structuredClone(workshop);
   w.part.push(item('hot', { ...sensor, needs: 5, volts: [5, 5], solder: undefined }),
+    { ...item('brush'), type: 'Tools' }, { ...item('screw'), type: 'Screws and covers' },
+    { ...item('spool'), type: 'Wires and sockets' }, item('ratings', { ...sensor, solder: { ...sensor.solder, ma: 4 } }),
     item('nothing', undefined), item('cell', { solder: { me: 'the cell', power: [3, 4.2] } }),
     item('blank', { ...eye, ways: [] }), { ...item('stock', undefined), count: true, unsure: true },
     { ...item('conflict', sensor), fit: { ...sensor, solder: { ...sensor.solder, gets: [['VCC', 5, 5]] } } });
@@ -136,9 +138,14 @@ test('an idea can use only free pieces and a compatible main board', () => {
   DESK.push({ of: 'first', name: 'First build', has: [['warm', 3]] });
   const report = (ids = [], method = 'both') => feasibility('Measure heat', ids, method);
   const all = report();
-  for (const s of ['Goal: Measure heat', 'Inventory only', 'Check pins. Read the names.', 'needs a count', 'details to verify',
-    'has no circuit data', 'no electrical limits', 'needs a solder plan', 'drawings disagree about volts', 'compile']) assert.ok(all.includes(s), s);
-  assert.doesNotMatch(all, /hot needs a 5 V main board/);
+  for (const s of ['Goal: Measure heat', 'Inventory only', 'No circuit data:', 'nothing', 'stock?', 'spool', 'drawings disagree about volts', 'compile']) assert.ok(all.includes(s), s);
+  assert.doesNotMatch(all, /hot needs a 5 V main board|Check pins|brush|screw|has no circuit data/);
+  const details = report(['slim', 'stock', 'nothing', 'blank', 'cell', 'ratings']);
+  for (const s of ['Check pins. Read the names.', 'needs a count', 'details to verify', 'has no circuit data', 'no electrical limits', 'needs a solder plan', '2 mA in one drawing and 4 mA']) assert.ok(details.includes(s), s);
+  const wires = report(['spool'], 'solder');
+  assert.match(wires, /No known shortage/);
+  assert.match(wires, /hookup wire.*current rating is unknown/);
+  assert.match(report(['spool'], 'breadboard'), /no breadboard fit/);
   const chosen = report(['slim', 'hot', 'warm', 'warm', 'missing'], 'breadboard');
   for (const s of ['hot needs a 5 V main board', 'needs a higher supply', 'missing has no record', 'warm is short by 1',
     'warm | warm | need 2 | 1 free of 4 (in First build)', 'usbm', 'Choose a breadboard', 'Resolve these gaps']) assert.ok(chosen.includes(s), s);
