@@ -39,7 +39,7 @@ function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wi
       && !(o == brain && (o.f.supply[n] || gndPins.includes(n) && gndPins.some(p => net(o, p) == 'GND')))), half = waysOf(o).filter(w => w.press).flatMap(w => has.includes(w.from) == has.includes(w.to) ? [] : [has.includes(w.from) ? w.to : w.from]);
     for (const n of uniq([...lost, ...half])) stop(`${cap0(o.me)} has a leg without a wire`, `The plan does not say where ${legSay(`${o.id}.${n}`, 0)} goes.`, [o.id]);
     if (!lost.length && o != brain && has.length < 2) stop(`${cap0(o.me)} does nothing here`, 'Only one of its legs has a wire. Electricity needs a way in and a way out.', [o.id]);
-    if (!waysOf(o).length && !o.f.ways && !o.f.gets && o != brain || o.f.gets && !(o.f.ma > 0) && o != brain) check(`Pinbin has no numbers for ${o.me}`, `Nobody has entered what this part can take, so no check covers it. ${ask}`, [o.id]);
+    if (o != brain && (o.f.gets ? !(o.f.ma > 0) : !waysOf(o).length && (!o.f.ways || o.f.volts || o.f.needs || FIT[o.part]))) check(`Pinbin has no numbers for ${o.me}`, `Nobody has entered what this part can take, so no check covers it. ${ask}`, [o.id]);
   }
   const ways = parts.flatMap(o => waysOf(o).map(w => ({ ...w, o, a: net(o, w.from), b: net(o, w.to) }))).filter(w => w.a && w.b);
   for (const w of ways) if (w.a == w.b && !w.at) once(w.o.id, () => stop(`${cap0(w.o.me)} does nothing here`, `${cap0(legSay(`${w.o.id}.${w.from}`, 0))} and ${legSay(`${w.o.id}.${w.to}`, 0)} go to the same connection.`, [w.o.id]));

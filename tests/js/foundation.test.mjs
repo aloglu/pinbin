@@ -90,7 +90,7 @@ test('read C++ before planning and show that compilation is still open', () => {
   assert.ok(applies(undefined, [], ''));
 });
 
-function compare(things, body, expected, pin = 'D1') {
+function compare(things, body, expected, pin = 'D1', checks = []) {
   const program = code(body), data = { board: 'slim', with: things };
   const bread = electric({ data, cast: castOf(data), program, plan: { pin: { SIG: 'U.' + pin } }, wires: () => [], wiresOf: () => [], LEG: {}, loose: {} });
   const legs = { GND2: 'GND', [pin]: 'SIG' };
@@ -102,9 +102,10 @@ function compare(things, body, expected, pin = 'D1') {
   const solder = solderElectric({ all: Object.values(cast), cast, program, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => k });
   for (const rows of [bread, solder]) {
     const errors = rows.filter(r => r[0] != 'none');
+    for (const text of checks) assert.ok(errors.some(([level, title]) => level == 'check' && text.test(title)), JSON.stringify(rows));
     if (expected?.source == 'no resistor') assert.equal(errors.filter(c => expected.test(c[1])).length, 1);
     if (expected) assert.ok(errors.some(([level, title]) => level == 'stop' && expected.test(title)), JSON.stringify(rows));
-    else assert.deepEqual(errors, []);
+    else assert.deepEqual(errors.filter(([level, title]) => level == 'stop' || !checks.some(re => re.test(title))), []);
   }
 }
 
@@ -123,6 +124,15 @@ test('the same circuits have the same verdict with fixed and chosen pins', () =>
   compare({ warm }, out, /push against/);
   compare({ warm: { ...warm, legs: { ...warm.legs, VCC: '5V' } } }, input, /does not fit 5 V/);
   compare({ warm: { ...warm, legs: { ...warm.legs, GND: 'missing' } } }, input, /no ground/);
+});
+
+test('a blank path list and an unknown supply rating need checks on either board', () => {
+  const w = structuredClone(workshop);
+  w.part.push(item('blank', { ...eye, ways: [] }));
+  take(w);
+  compare({ probe: { part: 'blank', legs: { x: 'SIG', y: 'GND' } },
+    r: { part: 'r1000', legs: { 1: 'SIG', 2: '5V' } }, base: { part: 'r1800', legs: { 1: 'SIG', 2: 'GND' } } }, 'analogRead(SIG);', null, 'A0', [/no numbers/, /pin can give/]);
+  take(workshop);
 });
 
 test('an idea can use only free pieces and a compatible main board', () => {
