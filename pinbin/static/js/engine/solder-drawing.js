@@ -15,8 +15,12 @@ const resistorTop = (bands, l) => L(`M0 0H${n2(l)}`, LEGS, .55) + `<g transform=
 function topOf(o, at) {
   const [is, d, w] = o.p.m3 || [], r = w / 2; if (o.f.corner || o.in) return ''; // A post shows only from the back, and an inner battery sits inside its host
   if (o.off) {
+    if (o.f.row) {
+      const [x0, y0] = o.f.pins?.['1'] || [3, 4];
+      return R(x0 - PITCH / 2, y0 - PITCH / 2, o.n * PITCH, PITCH, '#17191b', .2, 'class="ol"') + seq(o.n, i => o.contact == 'pin' ? C(x0 + i * PITCH, y0, .42, '#d5a849') : R(x0 + i * PITCH - .45, y0 - .45, .9, .9, '#5b6064'));
+    }
     const [bw, bh] = at.size || o.f.size || [20, 14];
-    const body = is == 'data' ? flatShape(d, d.stand?.items || [{ is: 'self' }]) : R(0, 0, bw, bh, '#3a3f44', .6, 'class="ol"');
+    const body = is == 'data' ? flatShape(d, o.f.offBox ? (d.stand?.items || [{ is: 'self' }]) : [{ is: 'self' }]) : R(0, 0, bw, bh, '#3a3f44', .6, 'class="ol"');
     const pins = Object.values(o.f.pins || {}).map(([px, py]) => C(px, py, .55, '#d5a849')).join('');
     return body + pins;
   }

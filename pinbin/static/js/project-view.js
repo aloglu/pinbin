@@ -139,7 +139,7 @@ export function showProject(pr, fresh) {
   if (pr.boards && (fresh === true || moved && fresh != 'board')) ST.board[pr.id] = boardNow(pr) || 'all';
   const two = !!pr.two;
   if (fresh === true) { Object.assign(VIEW, { x: 0, y: 0, k: 1, moved: false, turned: false, face: 'top' }); ST.side = 0; }
-  if (!two) { ST.side = 0; if (VIEW.face == 'bottom') VIEW.face = 'top'; }
+  if (!two) ST.side = 0;
   if (moved && flat) { // A side view hides holes, so a new choice shows the top or the bottom again
     const s = sideNow(pr);
     if (s !== null && two) VIEW.face = s ? 'bottom' : 'top'; else if (VIEW.face != 'bottom' || !two) VIEW.face = 'top';
@@ -336,7 +336,7 @@ export function sceneMode(m) {
   if (isFlat()) VIEW.face = pr.two && ST.side ? 'bottom' : 'top';
   showProject(pr, 'side');
 }
-export function sceneSide(s) { VIEW.face = s; ST.side = +(s == 'bottom'); VIEW.moved = false; showProject(planNow(), 'turn'); }
+export function sceneSide(s) { const pr = planNow(); VIEW.face = s; ST.side = pr?.two && s == 'bottom' ? 1 : 0; VIEW.moved = false; showProject(pr, 'turn'); }
 export function tapScene(k, id) {
   const pr = planNow();
   if (k == 'wire') return pick('wire', pr.wires().findIndex(w => w.id == id));

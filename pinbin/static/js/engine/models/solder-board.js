@@ -27,7 +27,8 @@ export function SOLDER3(K) {
     const [is, d, ...more] = o.p.m3 || [], g = group();
     if (o.in) return g;
     if (o.off) {
-      if (is == 'data' && d.items) g.add(own.standing(d, d.stand?.items || [{ is: 'self' }]));
+      if (is == 'data' && d.items) g.add(own.standing(d, o.f.offBox ? (d.stand?.items || [{ is: 'self' }]) : [{ is: 'self' }]));
+      else if (o.f.row) { const l = (o.f.legs || []).map(([n]) => o.f.pins?.[n] || [0, 0]); return o.contact == 'pin' ? pinRow(l) : sock(l); }
       else { const [w, h] = pr.plan.place[o.id]?.size || o.f.size || [20, 14]; bx(g, 0, -1.6, 0, w, 1.6, h, std('#3a3f44', .6)); }
       return g;
     }
@@ -41,9 +42,10 @@ export function SOLDER3(K) {
   const thinCoat = c => phy(c == BLACK ? '#17181a' : c, .42, { clearcoat: .3 });
   function extWire3(pr, w, a, b) {
     const g = group(), m = thinCoat(w.c), d = Math.hypot(b[0] - a[0], b[2] - a[2]), top = Math.max(a[1], b[1]) + 10 + d * .14;
+    const plug = !!w.k && w.k != 'wire';
     g.userData.paint = thinCoat;
-    if (w.k != 'wire') for (const p of [a, b]) bx(g, p[0] - 1.24, p[1], p[2] - 1.24, 2.48, 9, 2.48, black(), .15, .1);
-    const dy = w.k != 'wire' ? 8.5 : 0;
+    if (plug) for (const p of [a, b]) bx(g, p[0] - 1.24, p[1], p[2] - 1.24, 2.48, 9, 2.48, black(), .15, .1);
+    const dy = plug ? 8.5 : 0;
     cable(g, [[a[0], a[1] + dy, a[2]], [a[0], a[1] + dy + 4, a[2]], [(a[0] + b[0]) / 2, top + dy, (a[2] + b[2]) / 2], [b[0], b[1] + dy + 4, b[2]], [b[0], b[1] + dy, b[2]]], .65, m);
     return g;
   }
@@ -60,6 +62,14 @@ export function SOLDER3(K) {
     const boards = multi ? (scope == 'all' ? pr.boards : pr.boards.filter(b => b.id == scope)) : [{ id: pr.base[0], spec: pr.board, at: [0, 0] }];
     const shown = !multi || scope == 'all' ? Object.values(pr.cast) : Object.values(pr.cast).filter(o => o.boardId == scope);
     const inPlace = id => { const o = M3?.cur?.it?.find(o => o.userData.id == id); return !(o && (!o.visible || o.position.y > 1)); }; // Is this row of sockets on the board at this moment?
+    // Top-side physical contact for permanent 3D cable geometry (independent of camera flip or previous scene state)
+    const contact3 = k => {
+      const [x, z] = pr.mm(k);
+      if (!Array.isArray(k) && pr.OFF_PT?.[k]) { const o = pr.cast[k.split('.')[0]]; return [x, (o?.f.high?.[0] || 0) + (o?.f.high?.[1] || 0), z]; }
+      const h = String(Array.isArray(k) ? k : pr.AT[k]), bid = !Array.isArray(k) ? pr.cast[k.split('.')[0]]?.boardId : (scope != 'all' ? scope : boards[0].id);
+      const row = pr.rowsOf.find(o => (!bid || o.boardId == bid) && o.holes.some(q => String(q) == h)), own = !Array.isArray(k) && pr.cast[k.split('.')[0]];
+      return [x, row ? 8.6 : own?.f?.row ? (own.contact == 'pin' ? 6 : 8.6) : .3, z];
+    };
     P3[pr.id] = k => {
       const [x, z] = pr.mm(k);
       if (!Array.isArray(k) && pr.OFF_PT?.[k]) { const o = pr.cast[k.split('.')[0]]; return [x, (o?.f.high?.[0] || 0) + (o?.f.high?.[1] || 0), z]; }
@@ -77,7 +87,7 @@ export function SOLDER3(K) {
     }
     const laidByBoard = {};
     pr.wires().filter(w => !multi || scope == 'all' || !w.off && w.board == scope).forEach(w => {
-      if (w.off) put('wire', w.id, extWire3(pr, w, P3[pr.id](w.a), P3[pr.id](w.b)));
+      if (w.off) put('wire', w.id, extWire3(pr, w, contact3(w.a), contact3(w.b)));
       else put('wire', w.id, wire3(pr, w, laidByBoard[w.board || 'one'] ||= []));
     });
     return { g, it, fam: pr.id, max: 2.95, view: [-.38, .72] };

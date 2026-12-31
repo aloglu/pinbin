@@ -40,7 +40,7 @@ const MULTI_PROJECT = {
   nets: { '5V': { job: 'power' } },
   solder: [{ on: ['fbtn'] }, { on: ['fhdr'] }, { on: ['r1'] }, { on: ['led'] }, { on: ['bhdr'] }, { on: ['chdr'] }],
   code: 'const byte BTN = 2;\nconst byte LAMP = 3;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); pinMode(LAMP, OUTPUT); }\nvoid loop() {}',
-  stages: [{ name: 'Try on USB', try: [{ t: 'Send program', b: 'Copy and upload.', copy: true }] }],
+  stages: [{ name: 'Try on USB', try: [{ t: 'Send program', b: 'Copy and upload.', copy: true, url: ['https://maker.example/upload', 'Upload guide'] }] }],
   plan: {
     boards: { front: { at: [-29, 0] }, back: { at: [25, 0] } },
     place: { fbtn: { x: 8, y: 3, turn: 0 }, fhdr: { x: 10, y: 5, turn: 2 }, bhdr: { x: 1, y: 18, turn: 1 }, chdr: { x: 4, y: 17, turn: 1 }, r1: { x: 6, y: 19, turn: 3, span: 4 }, led: { x: 4, y: 14, turn: 1 }, ctrl: { off: [-126.6, -26.7], size: [68.58, 53.34] } },
@@ -52,6 +52,14 @@ const MULTI_PROJECT = {
       { net: 'BTN', a: 'bhdr.2', b: 'chdr.3', path: [[-16.51, 21.59], [-8.89, 21.59]] },
       { net: 'LAMP', a: 'chdr.4', b: 'r1.1', path: [[-8.89, 24.13], [-3.81, 21.59]] },
       { net: 'ANODE', a: 'r1.2', b: 'led.plus', path: [[-3.81, 11.43], [-8.89, 8.89]] },
+    ] },
+    cables: { all: [
+      { net: 'GND', a: 'ctrl.GND', b: 'chdr.1', k: 'mf' },
+      { net: 'GND', a: 'bhdr.1', b: 'fhdr.1', k: 'ff', inter: 1 },
+      { net: 'BTN', a: 'ctrl.2', b: 'chdr.3', k: 'mf' },
+      { net: 'BTN', a: 'bhdr.2', b: 'fhdr.2', k: 'ff', inter: 1 },
+      { net: 'LAMP', a: 'ctrl.3', b: 'chdr.4', k: 'mf' },
+      { net: '5V', a: 'ctrl.5V', b: 'chdr.2', k: 'mf' },
     ] },
   },
 };
@@ -135,15 +143,28 @@ export const boards = size => async t => {
     await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'all' && ST.side == 0`);
     await p.tap('#reset');
     await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'back' && ST.side == 1`);
-    // Inter-board wire step auto-switches back to All and shows both boards
+    // Inter-board wire step auto-switches back to All and shows both boards; Bottom in Flat All renders cleanly and presses
     await p.evaluate(`const S = flatSteps(planNow()); pick('step', S.findIndex(s => s.board == 'all' && s.wire)); return 1`);
     await p.is(`document.querySelector('#boards button[aria-pressed=true]').dataset.board == 'all'`);
     assert.equal(await p.evaluate(`return !!document.querySelector('#flat [data-i=front]') && !!document.querySelector('#flat [data-i=back]')`), true);
+    await p.tap('#sides button[data-side="bottom"]');
+    await p.is(`document.querySelector('#sides button[data-side="bottom"]')?.getAttribute('aria-pressed') == 'true' && is3()`);
+    await p.tap('#sides button[data-side="top"]');
+    await p.is(`document.querySelector('#sides button[data-side="top"]')?.getAttribute('aria-pressed') == 'true'`);
+    // Step with both copy and url renders both buttons together
+    await p.evaluate(`const S = flatSteps(planNow()); pick('step', S.findIndex(s => s.t == 'Send program')); return 1`);
+    await p.is(`!!document.querySelector('[data-copy]') && !!document.querySelector('a[href="https://maker.example/upload"]')`);
     // Closing the step shows the tabs (including Program), and audit passes cleanly in flat and 3D
     await p.evaluate(`ST.sel = null; paint(); return 1`);
     assert.ok((await p.all('#rows [data-tab]')).includes('Program'));
     assert.deepEqual((await auditPage(p)).map(f => `${f.check}, ${f.where}, ${f.detail}`), []);
+    // Turning Back board over in 3D then opening All keeps 3D cables anchored above the board (y > 0)
     await p.evaluate(`setMode('3d'); return 1`); await p.is('is3() && M3.cur?.ready');
+    await p.tap('#boards button[data-board="back"]'); await p.is('is3() && M3.cur?.ready');
+    await p.tap('#turn'); await p.is('M3.under()');
+    await p.tap('#boards button[data-board="all"]'); await p.is('is3() && M3.cur?.ready');
+    const cableMinY = await p.evaluate(`const w = M3.cur.it.find(o => o.userData.k == 'wire' && /^x/.test(o.userData.id)); const b = new THREE.Box3().setFromObject(w); return b.min.y`);
+    assert.ok(cableMinY > 0, `expected top-side external cable above board after flipping another board, got minY=${cableMinY}`);
     assert.deepEqual((await auditPage(p)).map(f => `${f.check}, ${f.where}, ${f.detail}`), []);
     // Leaving for a part hides #boards again
     await p.go('part-slim');

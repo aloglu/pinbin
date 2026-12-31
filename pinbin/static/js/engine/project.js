@@ -166,8 +166,8 @@ export function make(data, plan, code = '') {
     const base = fill(o.f.test.t, o), no = / \d+$/.exec(o.name)?.[0] || '', group = cast.filter(q => q.f.test && slug(fill(q.f.test.t, q)) == slug(base));
     if (group.length == 1) return base + no;
     const nums = group.map(q => base + (/ \d+$/.exec(q.name)?.[0] || ''));
-    if (new Set(nums.map(slug)).size == group.length) return nums[group.indexOf(o)];
-    if (new Set(group.map(q => slug(q.name))).size == group.length) return `${base}: ${o.name}`;
+    if (new Set(nums.map(slug)).size == group.length && nums.every(t => slug(t).length <= 80)) return nums[group.indexOf(o)];
+    if (new Set(group.map(q => slug(q.name))).size == group.length && group.every(q => slug(`${base}: ${q.name}`).length <= 80)) return `${base}: ${o.name}`;
     return `${base} ${group.indexOf(o) + 1}`;
   };
   const putStep = o => [place(o.name, fill(o.f.put || (printed(o) ? `First read the names on it. ${listOf(o.f.legs.map(([n]) => `${n} goes into {${n}}`))}.` : `Its legs go into ${listOf(Object.keys(o.legs).map(n => `{${n}}`))}.`), o), o.id, legsOf(o).map(l => l[1]), o.f.more), ...(o.f.test ? [(() => { const h = o.f.test.legs.map(n => testHole(o, n)), v = { 1: named2(h[0]), 2: named2(h[1]) }; return act(testTitle(o), fill(o.f.test.b, o, v), [o.id], { pts: h, ohms: o.f.test.ohms, res: o.f.test.res.map(r => [r[0], r[1], fill(r[2], o, v)]) }); })()] : [])];

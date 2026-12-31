@@ -1,6 +1,8 @@
 // How each part sits on a board that you solder: its legs, and the words for them. It comes from fit.solder of a part record. fit.js reads the records. No part and no project is named here.
 // Legs count in holes from the first leg, as in fit.js: x to the right, y toward you, for turn 0. 'n' is the space between two legs that can bend.
+import { P } from './core.js';
 import { FIT, PADS, voltsOf } from './fit.js';
+import { footprint, moved } from './own-shape.js';
 
 // board: what you solder on: { cols, rows, size, posts }. posts: the holes in its corners, and how much room a post needs. most: how many wires a point can have.
 // me: how a sentence names it. tag: its short name in the picture, and tags: the names of its legs there. say: a leg that has a better name than its own.
@@ -20,23 +22,49 @@ export const isBoard = part => !!PADS[part]?.board;
 export const powerName = (f, n) => f.supply[n].volts ? `${f.supply[n].volts} V` : n; // How a text names a pin that gives power
 
 const POW_LEGS = ['VCC', 'VIN', 'VDD', '5V', '3V3', 'plus'];
+// Derive physical pin coordinates and bounding box from a custom 3D model's stand transform when available
+function modelOffOf(part) {
+  const m3 = P[part]?.m3;
+  if (m3?.[0] != 'data') return null;
+  const d = m3[1], items = d.stand?.items || [{ is: 'self' }], fp = footprint(d, items);
+  const selfItem = items.find(i => i.is == 'self');
+  if (!fp || !selfItem || !Array.isArray(d.pins) || !d.pins.length) return fp ? { offBox: fp, size: [+(fp[1] - fp[0]).toFixed(1), +(fp[3] - fp[2]).toFixed(1)] } : null;
+  const base = { x: selfItem.at?.[0] || 0, y: selfItem.at?.[1] || 0, z: selfItem.at?.[2] || 0, a: selfItem.turn || 0 };
+  const pins = {};
+  for (const p of d.pins) if (p?.name && Array.isArray(p.at) && !pins[p.name]) {
+    const [x, y] = moved(base, [p.at[0] || 0, p.at[1] || 0, p.at[2] || 0]);
+    pins[p.name] = [+x.toFixed(2), +y.toFixed(2)];
+  }
+  return { offBox: fp, size: [+(fp[1] - fp[0]).toFixed(1), +(fp[3] - fp[2]).toFixed(1)], pins };
+}
 // How a part participates when it sits off a board for solder (beside: true). Uses fit.solder if present, or adapts its breadboard fit.
 export function offPadsOf(part) {
-  const s = PADS[part], f = FIT[part];
+  const s = PADS[part], f = FIT[part], mod = modelOffOf(part);
   if (s && !s.board) {
     const contact = s.contact || f?.contact || (s.row ? 'socket' : s.plain || s.bends ? 'lead' : 'pin');
-    const size = f?.size || sizeFrom(s.body, s.legs), pins = f?.pin || pinsFrom(s.legs, size);
-    return { ...s, contact, holder: s.holder ?? f?.holder, size, pins, high: f?.high || [1.6, 0] };
+    const useMod = !!(mod?.offBox && !f?.size), origin = useMod ? [mod.offBox[0], mod.offBox[2]] : [0, 0];
+    const size = f?.size || mod?.size || sizeFrom(s.body, s.legs);
+    const pins = f?.pin || (useMod && mod.pins && (!s.legs || s.legs.every(([n]) => mod.pins[n])) ? mod.pins : pinsFrom(s.legs, size, origin));
+    return { ...s, contact, holder: s.holder ?? f?.holder, size, pins, ...(useMod && { offBox: mod.offBox }), high: f?.high || [1.6, 0] };
   }
   if (!f) return null;
   const legs = Array.isArray(f.legs) ? f.legs : Object.keys(f.pin || {}).map(n => [n, 0, 0]);
-  const names = legs.map(l => l[0]), size = f.size || sizeFrom(f.body, legs), pins = f.pin || pinsFrom(legs, size);
+  const names = legs.map(l => l[0]), useMod = !!(mod?.offBox && !f.size), origin = useMod ? [mod.offBox[0], mod.offBox[2]] : [0, 0];
+  const size = f.size || mod?.size || sizeFrom(f.body, legs);
+  const pins = f.pin || (useMod && mod.pins && names.every(n => mod.pins[n]) ? mod.pins : pinsFrom(legs, size, origin));
   const contact = f.contact || (f.mark == 'U' && !f.seat ? 'socket' : f.wire == 'mm' ? 'socket' : f.wire == 'mf' ? 'pin' : f.bends || f.row ? 'lead' : 'pin');
-  const out = { me: f.me, legs, ways: f.ways, free: f.free, say: f.say, put: f.put, test: f.test, holder: f.holder, contact, size, pins, high: f.high || [1.6, 0], src: f.src, ...(f.io !== undefined && { io: f.io }) };
+  // Do not copy breadboard-only `put` (it uses breadboard hole placeholders like {plus}/{1}); keep breadboard `test` with its legs metadata
+  const out = {
+    me: f.me, legs, ways: f.ways, free: f.free, say: f.say, test: f.test, holder: f.holder, contact, size, pins,
+    ...(useMod && { offBox: mod.offBox }), high: f.high || [1.6, 0], src: f.src,
+    ...(f.io !== undefined && { io: f.io }), ...(f.gives && { gives: f.gives }), ...(f.sends !== undefined && { sends: f.sends }),
+    ...(f.hears !== undefined && { hears: f.hears }), ...(f.needs !== undefined && { needs: f.needs }),
+    ...(f.both && { both: f.both }), ...(f.same && { same: f.same }), ...(f.volts && { volts: f.volts }),
+  };
   if (f.mark == 'U' && f.hubs) {
     const supply = {};
     for (const [k, ps] of Object.entries(f.hubs)) if (k != 'GND') for (const p of ps) {
-      const v = voltsOf(k), sp = f.spare?.[k] ?? (v == 5 ? Math.max(0, 500 - (f.self || 100)) : undefined);
+      const v = voltsOf(k), sp = f.spare?.[k];
       supply[p] = { volts: v, net: k, ...(sp !== undefined && { spare: sp }) };
     }
     out.supply = supply; out.gndPins = f.hubs.GND || ['GND'];
@@ -45,9 +73,13 @@ export function offPadsOf(part) {
   } else if (f.volts && names.includes('GND')) {
     const pLeg = POW_LEGS.find(n => names.includes(n)) || (f.ways || []).find(w => w.to == 'GND' && w.ma)?.from || (f.ways || []).find(w => w.from == 'GND' && w.ma)?.to;
     const ma = (f.ways || []).filter(w => w.ma && [w.from, w.to].includes('GND')).reduce((a, w) => a + w.ma, 0);
-    if (pLeg && ma > 0) { out.gets = [[pLeg, f.volts[0], f.volts[1]]]; out.ma = ma; }
+    if (pLeg) { out.gets = [[pLeg, f.volts[0], f.volts[1]]]; if (ma > 0) out.ma = ma; }
   }
   return out;
+}
+export function rowPins(n) { // Physical pin positions for a standalone off-board header/socket row
+  const w = Math.max(10, +((n - 1) * 2.54 + 6).toFixed(1)), h = 8;
+  return { size: [w, h], pins: Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i + 1), [+(3 + i * 2.54).toFixed(2), 4]])) };
 }
 function sizeFrom(body, legs) {
   if (Array.isArray(body) && body.length) {
@@ -61,9 +93,9 @@ function sizeFrom(body, legs) {
   }
   return [18, 12];
 }
-function pinsFrom(legs, [w, h]) {
+function pinsFrom(legs, [w, h], [ox, oy] = [0, 0]) {
   if (!Array.isArray(legs) || !legs.length) return {};
   const xs = legs.map(l => typeof l[1] == 'number' ? l[1] : 4), ys = legs.map(l => typeof l[2] == 'number' ? l[2] : 0);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), spanX = (Math.max(...xs) - x0) * 2.54, spanY = (Math.max(...ys) - y0) * 2.54;
-  return Object.fromEntries(legs.map((l, i) => [l[0], [+((w - spanX) / 2 + (xs[i] - x0) * 2.54).toFixed(2), +((h - spanY) / 2 + (ys[i] - y0) * 2.54).toFixed(2)]]));
+  return Object.fromEntries(legs.map((l, i) => [l[0], [+(ox + (w - spanX) / 2 + (xs[i] - x0) * 2.54).toFixed(2), +(oy + (h - spanY) / 2 + (ys[i] - y0) * 2.54).toFixed(2)]]));
 }

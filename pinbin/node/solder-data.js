@@ -45,9 +45,10 @@ export function wrongSolder(d) {
     else if (o.plug && o.board === undefined) ask(!!(t[o.plug] && d.boards?.[t[o.plug].board]), at + `board must name one of: ${Object.keys(d.boards || {}).join(', ')}`);
     else ask(typeof o.board == 'string' && !!d.boards?.[o.board], at + `board must name one of: ${Object.keys(d.boards || {}).join(', ')}`);
     ask(!o.beside || o.under === undefined && o.edge === undefined && o.helps === undefined && o.on === undefined, at + 'beside parts sit off the board, so leave out under, edge, helps and on');
-    ask(o.in === undefined || f.power, at + 'in is only for a battery that sits inside another part');
+    ask(o.in === undefined || f.power && t[o.in] && !fitFor(t[o.in])?.power, at + 'in is only for a battery that sits inside a non-battery part');
     ask(!(o.in && o.plug), at + 'use plug for a battery socket, or in for a part that holds the battery, not both');
-    ask(o.under === undefined || f.row && o.legs === undefined && t[o.under] && padsOf(t[o.under].part)?.seat, at + 'under is only for a row of sockets, and must name a part that sits in sockets');
+    ask(!(f.row && o.legs === undefined && f.contact == 'pin'), at + 'a pin header cannot act as a socket row. Add legs to connect its pins, or use a socket strip');
+    ask(o.under === undefined || f.row && f.contact != 'pin' && o.legs === undefined && t[o.under] && padsOf(t[o.under].part)?.seat, at + 'under is only for a row of sockets, and must name a part that sits in sockets');
     ask(o.edge === undefined || (f.legs || f.row && o.legs !== undefined) && !o.beside && ['left', 'right', 'top', 'bottom'].includes(o.edge), at + 'edge must be left, right, top or bottom');
     ask(f.row ? Number.isInteger(o.n) && isN(o.n, 2, f.row) : o.n === undefined || !f.legs && Number.isInteger(o.n) && isN(o.n, 1, 20), at + (f.row ? `n must say how many holes the row has, from 2 to ${f.row}` : 'n is only for a thing without legs, from 1 to 20'));
     if (f.row && o.legs === undefined) continue;
@@ -98,6 +99,16 @@ export function wrongSolder(d) {
       const at = `variant ${i}: `; ask.only(v, ['id', 'name', 'title', 'about', 'say', 'on', 'legs', 'wiring'], at); ask(typeof v.id == 'string' && KEY.test(v.id), at + 'id must be small letters and numbers');
       ask(isT(v.name, 30) && isT(v.title, 60) && isT(v.say), at + 'it needs a name, a title and a text, say'); texts(v, [['about', 120]], at); on(v.on, at); words(v.wiring, at + 'wiring');
       ask(v.legs === undefined || isO(v.legs) && Object.entries(v.legs).every(([k, n]) => points.includes(k) && (n === null || nets[n])), `${at}legs must send a leg to another connection, or to null: { "board.D0": null }`);
+      if (isO(v.legs)) {
+        const brain = Object.entries(t).find(([, o]) => fitFor(o)?.supply);
+        if (brain) {
+          const [bid, bo] = brain, bf = fitFor(bo), gnds = bf.gndPins || ['GND'];
+          const eff = { ...(bo.legs || {}) };
+          for (const [k, n] of Object.entries(v.legs)) if (k.startsWith(bid + '.')) { const pin = k.slice(bid.length + 1); if (n === null) delete eff[pin]; else eff[pin] = n; }
+          ask(gnds.some(g => eff[g] == 'GND') && gnds.every(g => !eff[g] || eff[g] == 'GND'), `${at}with.${bid}: GND must go to GND`);
+          for (const [l, sv] of Object.entries(bf.supply)) { const want = sv.net || l; ask(!eff[l] || eff[l] == want, `${at}with.${bid}: ${l} must go to a connection with the name ${want}`); }
+        }
+      }
     });
   }
 
@@ -135,31 +146,35 @@ export function wrongSolder(d) {
   ask(d.sources === undefined || isO(d.sources) && Object.values(d.sources).every(s => isL(s, 3, 3) && isT(s[0], 80) && (s[1] === '' || /^https?:\/\/\S+$/.test(s[1])) && typeof s[2] == 'string' && s[2].length <= 160), 'sources must be { "name": [title, address or "", what it is] }');
   ask(d.trial === undefined || isO(d.trial) && isT(d.trial.name, 60) && isO(d.trial.has) && Object.entries(d.trial.has).every(([k, n]) => P[k] && Number.isInteger(n) && n > 0), 'trial must be { "name": "the desk test", "has": { part: number } }');
   for (const k of ['apart', 'screen']) ask(d[k] === undefined, `${k} is only for a breadboard`);
-  // ---- Firmware pin check: on a solder board, pins are fixed by with.<main>.legs, so code must agree with them
+  // ---- Firmware pin check: on a solder board, pins are fixed by with.<main>.legs, so code must agree with every variant
   if (d.code && isT(d.code, 40000)) {
     const brain = Object.entries(t).find(([, o]) => fitFor(o)?.supply);
     if (brain) {
       const [bid, bo] = brain, bf = fitFor(bo), gnds = bf.gndPins || ['GND'], prog = d.code.replace(/(\x22|\x27)(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
-      const allMainNets = new Set();
-      const checkLegs = (legsMap) => {
+      const checkVariant = (legsMap, label) => {
+        const activeNets = new Set();
         for (const [pin, net] of Object.entries(legsMap || {})) {
           if (!net || gnds.includes(pin) || bf.supply?.[pin] || POWER.test(net)) continue;
-          allMainNets.add(net);
+          activeNets.add(net);
           const want = bf.pin?.num?.[pin] !== undefined ? String(bf.pin.num[pin]) : /^A?\d+$/.test(pin) ? pin : null;
           const m = new RegExp(`\\b${net}\\s*=\\s*(A?\\d+)\\s*[;,]|#define\\s+${net}\\s+(A?\\d+)\\b`).exec(prog);
-          if (m && want !== null) ask((m[1] || m[2]) == want, `code sets ${net} to ${m[1] || m[2]}, but ${bid}.${pin} is ${want}`);
+          if (m) {
+            if (want !== null) ask((m[1] || m[2]) == want, `${label}code sets ${net} to ${m[1] || m[2]}, but ${bid}.${pin} is ${want}`);
+            else ask(false, `${label}add pin.num.${pin} to ${bo.part} so Pinbin can check ${net} in code`);
+          }
+        }
+        for (const [, n] of prog.matchAll(/\bpinMode\s*\(\s*([A-Za-z_]\w*)\s*,/g)) {
+          const decl = new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\s*[;,]|#define\\s+${n}\\s+A?\\d+\\b`).test(prog);
+          if (decl && n != 'LED_BUILTIN') ask(activeNets.has(n), `${label}code uses the pin ${n}, but no leg of ${bid} goes to ${n}`);
         }
       };
-      checkLegs(bo.legs);
-      for (const v of d.variants || []) {
-        const vLegs = {};
-        for (const [k, n] of Object.entries(v.legs || {})) if (k.startsWith(bid + '.') && n) vLegs[k.slice(bid.length + 1)] = n;
-        checkLegs(vLegs);
-      }
-      for (const [, n] of prog.matchAll(/\bpinMode\s*\(\s*([A-Za-z_]\w*)\s*,/g)) {
-        const decl = new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\s*[;,]|#define\\s+${n}\\s+A?\\d+\\b`).test(prog);
-        if (decl && n != 'LED_BUILTIN') ask(allMainNets.has(n), `code uses the pin ${n}, but no leg of ${bid} goes to ${n}`);
-      }
+      if (d.variants?.length) {
+        for (const v of d.variants) {
+          const eff = { ...(bo.legs || {}) };
+          for (const [k, n] of Object.entries(v.legs || {})) if (k.startsWith(bid + '.')) { const p = k.slice(bid.length + 1); if (n === null) delete eff[p]; else eff[p] = n; }
+          checkVariant(eff, `variant ${v.id}: `);
+        }
+      } else checkVariant(bo.legs, '');
     }
   }
   return ask.bad;

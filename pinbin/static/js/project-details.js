@@ -32,7 +32,7 @@ export const leftOver = pr => { // Wires of another variant that are already on 
 
 // ---- Words
 export const haveSay = (p, n) => ST.guest ? n : p.count ? `${n}, not counted` : p.own ? `${n} of ${p.own}` : p.ord ? `${p.ord} ordered` : 'None'; // 2 of 5: the project needs 2, and there are 5
-const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k ? KINDS[w.k] : 'Thin wire'}, ${colorOf(w.c)}`;
+const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k && KINDS[w.k] || 'Thin wire'}, ${colorOf(w.c)}`;
 // Where a wire ends: the short name, and a sentence that says where to find it
 function endSay(w, k, pr) {
   const s = w[k == 'a' ? 'A' : 'B'], bare = x => x.replace(/^(hole|the) /, '').replace(/^[a-z]{3}/, cap0), m = /^(.*?) \((.*)\)$/.exec(s) || !pr.solder && /^(.*?), (.*)$/.exec(s);
@@ -64,7 +64,11 @@ export function readProject(pr, k, i) {
   const n = NOW[pr.id];
   if (k == 'step') {
     const S = flatSteps(pr), s = S[i], w = s.wire && wireNow(), title = `${i + 1}. ${esc(units(s.t)).replace('+ to −', '+\u00a0to\u00a0−')}`;
-    const more = s.copy ? '<button class="b k" data-copy>Copy program</button>' : s.url ? `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>` : /^look-size-/.test(s.go?.[0]) && !ST.guest ? `<button class="b" data-go="${s.go[0].replace('look-size', 'find-resistor')}">See its stripes</button>` : '';
+    const more = [
+      s.copy && '<button class="b k" data-copy>Copy program</button>',
+      s.url && `<a class="b" href="${esc(s.url[0])}" target="_blank" rel="noopener">${esc(s.url[1])}</a>`,
+      /^look-size-/.test(s.go?.[0]) && !ST.guest && `<button class="b" data-go="${s.go[0].replace('look-size', 'find-resistor')}">See its stripes</button>`,
+    ].filter(Boolean).join('');
     return { title, ...w ? wireSay(pr, w, s.why, ST.pal) : { text: `<p>${txt(s.b)}</p>${resultRows(s)}${refLine(s.src)}` }, does: more };
   }
   if (k == 'wire') { const W = pr.wires(), w = W[i]; return { title: esc(units(w.t)), ...wireSay(pr, w, w.why, ST.pal) }; }

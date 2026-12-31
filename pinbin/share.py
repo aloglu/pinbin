@@ -15,7 +15,7 @@ from .store import Missing
 ALL = "*"  # In place of a record: the link that shows all parts and projects. No id looks like this
 PART = ("id", "name", "type", "model", "what", "care", "check", "unsure", "facts", "pins", "src", "shape", "fit")
 IN_PROJECT = ("id", "name", "type", "model", "what", "check", "unsure", "src", "shape", "fit")  # A part of a shared project: only what its picture, steps and checks need. Its sources too, because the checks name them
-PROJECT = ("id", "name", "goal", "about", "board", "bread", "breads", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
+PROJECT = ("id", "name", "goal", "about", "board", "boards", "bread", "breads", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
            "solder", "wiring", "tests", "variants", "wire", "sources", "plan")
 
 
@@ -73,7 +73,9 @@ def needs(project, parts):
         board = {**parts.get(board.get("like"), {}).get("fit", {}), **board}.get("board", {})
         l += [project.get("bread", "bread"), board.get("cable", "usbb"), *(w["k"] for w in project.get("plan", {}).get("wires", []))]
     elif project.get("boards") or any(o.get("beside") for o in project["with"].values()):
-        l += [k for k in ("mm", "mf", "ff") if k in parts]
+        cables = (project.get("plan") or {}).get("cables")
+        kinds = [w["k"] for rows in cables.values() if isinstance(rows, list) for w in rows if isinstance(w, dict) and isinstance(w.get("k"), str)] if isinstance(cables, dict) else []
+        l += kinds if kinds else [k for k in ("mm", "mf", "ff") if k in parts]
     return list(dict.fromkeys(l + [parts[i]["fit"]["like"] for i in l if parts.get(i, {}).get("fit", {}).get("like") in parts]))
 
 

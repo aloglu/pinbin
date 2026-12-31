@@ -197,11 +197,11 @@ class Work:
         plans = {e["id"] for e in did if e["kind"] == "project" and set(e.get("set", {"plan": 1})) != {"archived"}}  # The archive changes nothing on the desk
         long = _models(effects)  # Another model can make a breadboard shorter
         wires = {e["id"] for e in did if e["kind"] == "part" and "fit" in e.get("set", {"fit": 1})}  # What a wire can take. The layout names the wires of a breadboard
-        return [p["id"] for p in after["project"] if p["id"] in plans or "solder" not in p and (p.get("bread", "bread") in long or wires & {w["k"] for w in p.get("plan", {}).get("wires", [])}) or "solder" in p and wires & {"mm", "mf", "ff"} and (bool(p.get("boards")) or any(o.get("beside") for o in p["with"].values())) or p["id"] in Work._users(after, parts)]
+        return [p["id"] for p in after["project"] if p["id"] in plans or "solder" not in p and (p.get("bread", "bread") in long or wires & {w["k"] for w in p.get("plan", {}).get("wires", [])}) or "solder" in p and bool(wires & (_cables(p) or ({"mm", "mf", "ff"} if (bool(p.get("boards")) or any(o.get("beside") for o in p["with"].values())) else set()))) or p["id"] in Work._users(after, parts)]
 
     @staticmethod
     def _users(after, parts):
-        return [p["id"] for p in after["project"] if parts & {p["board"], p.get("wire"), *(b["part"] for b in (p.get("boards") or {}).values() if isinstance(b, dict) and "part" in b), *(o["part"] for o in p["with"].values())}]
+        return [p["id"] for p in after["project"] if parts & {p["board"], p.get("wire"), *(b["part"] for b in (p.get("boards") if isinstance(p.get("boards"), dict) else {}).values() if isinstance(b, dict) and "part" in b), *(o["part"] for o in p["with"].values())}]
 
     @staticmethod
     def _keep_the_desk(after, project, new):
@@ -252,9 +252,15 @@ def _models(effects):
     return {e["id"] for e in effects if e["kind"] == "part" and set(MODELS) & set(e.get("set", {}))}
 
 
+def _cables(project):
+    """The jumper wire part ids referenced in a solder layout's cables."""
+    cables = (project.get("plan") or {}).get("cables")
+    return {w["k"] for rows in cables.values() if isinstance(rows, list) for w in rows if isinstance(w, dict) and isinstance(w.get("k"), str)} if isinstance(cables, dict) else set()
+
+
 def _small(workshop, ids):
     """Only what the engine needs. The same question then has the same answer, also after a count changed. It needs a model only for a part of these projects, and for each breadboard."""
     show = [{k: v for k, v in p.items() if k != "path"} | {"rev": 1} for p in workshop["project"] if p["id"] in ids]
-    high = {i for p in show for i in (p["board"], *(b["part"] for b in (p.get("boards") or {}).values() if isinstance(b, dict) and "part" in b), *(o["part"] for o in p["with"].values()))}
+    high = {i for p in show for i in (p["board"], *(b["part"] for b in (p.get("boards") if isinstance(p.get("boards"), dict) else {}).values() if isinstance(b, dict) and "part" in b), *(o["part"] for o in p["with"].values()))}
     keep = lambda p, k: k not in NOT_FOR_PLANS or k in MODELS and (p["id"] in high or p[k].get("ready") == "breadboard")
     return {"part": [{k: v for k, v in p.items() if keep(p, k)} | {"rev": 1, "owned": 0} for p in workshop["part"]], "project": show}

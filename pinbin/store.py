@@ -674,11 +674,13 @@ class Store:
             if uses:
                 raise Conflict(f"It is on the To Buy list. Remove {', '.join(uses)} first.")
             def _uses_part(x):
-                wires = (x.get("plan") or {}).get("wires")
+                plan = x.get("plan") or {}
+                wires, cables = plan.get("wires"), plan.get("cables")
                 return (id in (x["board"], x.get("wire"), x.get("bread"))
                         or any(isinstance(b, dict) and b.get("part") == id for b in (x.get("boards") or {}).values())
                         or any(o["part"] == id for o in x["with"].values())
                         or isinstance(wires, list) and any(isinstance(w, dict) and w.get("k") == id for w in wires)
+                        or isinstance(cables, dict) and any(isinstance(w, dict) and w.get("k") == id for rows in cables.values() if isinstance(rows, list) for w in rows)
                         or id in (x.get("trial") or {}).get("has", {}))
             uses = [x["name"] for x in now["project"] if _uses_part(x)]
             uses += [x["name"] for x in now["part"] if x["id"] != id and (x.get("fit") or {}).get("like") == id]

@@ -14,6 +14,7 @@ import { wrongSolder } from '../../pinbin/node/solder-data.js';
 import { load, sample } from './load.mjs';
 
 const INVENTED_PARTS = [
+  { id: 'r10k', rev: 1, owned: 10, name: 'Resistor, 10 kΩ', type: 'Small parts', fit: { ohm: 10000, watt: 0.25 } },
   // Smaller second perfboard for multi-board solder tests
   { id: 'pcb-s', rev: 1, owned: 2, name: 'Small solder board', type: 'Boards', fit: { solder: { board: { cols: 10, rows: 8, size: [34, 28], most: 3, posts: [[-13, -10, 2], [13, -10, 2], [-13, 10, 2], [13, 10, 2]] } } } },
   // Standalone male pin header strip (0 cut loss) and female socket strip (1 hole lost per cut)
@@ -98,9 +99,10 @@ const INVENTED_PARTS = [
   { id: 'coin-lo', rev: 1, owned: 4, name: 'Low cell, 1.5 V', type: 'Power', fit: { solder: { me: 'the low cell', power: [1, 1.5], recharge: false } } },
 ];
 
-function setup() {
+const baseParts = () => [...sample().part, ...INVENTED_PARTS];
+function setup(more = []) {
   const rec = sample();
-  take({ draft: [], ...rec, part: [...rec.part, ...INVENTED_PARTS] });
+  take({ draft: [], ...rec, part: [...rec.part, ...INVENTED_PARTS, ...more] });
   takeFits();
   return rec;
 }
@@ -568,4 +570,415 @@ test('multi-board solder projects plan each board, link them, check cross-board 
   assert.match(wrongSolder(emptyBoard).join('\n'), /boards\.extra: put at least one part on this board/);
   const singleWithBoard = { ...multi }; delete singleWithBoard.boards;
   assert.match(wrongSolder(singleWithBoard).join('\n'), /board is only used when the project has boards/);
+});
+
+test('audit fixes: external electrical limits, same-pin shorts, jumper ampacity, and button release state (C1, C2, C3, H6)', () => {
+  setup();
+  // Add an external 5 V sensor that drives a 5 V signal (gives/sends), an external load with volts but no ma, and a 5 V-threshold input
+  const addPart = p => { take({ version: 1, part: [...baseParts(), ...extraParts(), p], project: [], buy: [], build: [] }); takeFits(); };
+  const extraParts = () => [
+    { id: 'sens5', rev: 1, owned: 1, name: '5 V sensor', type: 'Sensors', fit: {
+      job: 'Sensor', me: 'the 5 V sensor', volts: [4.5, 5.5], gives: ['OUT'], sends: 5, ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }],
+      beside: { size: [20, 14], pins: { GND: [4, 12], VCC: [7, 12], OUT: [10, 12] }, high: [1.6, 0], wire: 'mf' },
+    } },
+    { id: 'load-noma', rev: 1, owned: 1, name: 'Mystery module', type: 'Sensors', fit: {
+      job: 'Module', me: 'the mystery module', volts: [4.5, 5.5], ways: [],
+      beside: { size: [20, 14], pins: { GND: [4, 12], VCC: [7, 12] }, high: [1.6, 0], wire: 'mf' },
+    } },
+    { id: 'in5', rev: 1, owned: 1, name: '5 V input module', type: 'Sensors', fit: {
+      job: 'Input', me: 'the 5 V input', volts: [3, 5.5], hears: 3.8, ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 2 }],
+      beside: { size: [20, 14], pins: { GND: [4, 12], VCC: [7, 12], IN: [10, 12] }, high: [1.6, 0], wire: 'mf' },
+    } },
+  ];
+  addPart({ id: 'dummy-p', rev: 1, owned: 1, name: 'Dummy', type: 'Small parts', fit: { ohm: 1000, watt: 0.25 } });
+
+  // C1: 5 V external sensor driving 3.3 V on-board controller (board-a has pin.most 3.6 V) -> Stop
+  const overIo = {
+    id: 'over-io', name: 'Over IO', goal: '5 V sensor into 3.3 V pin.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3', '5V': '5V', P1: 'SIG' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      hdr: { part: 'pin-row', n: 3, edge: 'left', me: 'the sensor header', legs: { 1: 'GND', 2: '5V', 3: 'SIG' } },
+      s5: { part: 'sens5', beside: true, legs: { GND: 'GND', VCC: '5V', OUT: 'SIG' } },
+      r3: { part: 'r10k', legs: { 1: '3V3', 2: 'GND' } },
+    },
+    nets: { '5V': { job: 'power' }, '3V3': { job: 'power' } },
+    solder: [{ on: ['r3'] }, { on: ['hdr'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Check', b: 'Power on.' }] }],
+  };
+  assert.match(checkOne(overIo, false).wrong.join('\n'), /Stop\. Pin P1 of the main board gets too much/);
+
+  // C1: external part with volts [4.5, 5.5] and ways: [] gets under-voltage Stop at 3.3 V and missing-ma Check first at 5 V
+  const underV = {
+    id: 'under-v', name: 'Under V', goal: 'Under-powered mystery module.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3', '5V': '5V' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      hdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '3V3' } },
+      mod: { part: 'load-noma', beside: true, legs: { GND: 'GND', VCC: '3V3' } },
+      r5: { part: 'r10k', legs: { 1: '5V', 2: 'GND' } },
+    },
+    nets: { '3V3': { job: 'power' }, '5V': { job: 'power' } },
+    solder: [{ on: ['r5'] }, { on: ['hdr'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Check', b: 'Power on.' }] }],
+  };
+  assert.match(checkOne(underV, false).wrong.join('\n'), /Stop\. The mystery module gets too little/);
+  const okV = structuredClone(underV);
+  okV.with.hdr.legs['2'] = '5V'; okV.with.mod.legs.VCC = '5V'; okV.with.r5.legs['1'] = '3V3';
+  const okVr = checkOne(okV, false);
+  assert.equal(okVr.wrong, undefined, JSON.stringify(okVr.wrong));
+  assert.ok(okVr.check.some(c => /Pinbin has no numbers for the mystery module/i.test(c)), okVr.check.join(', '));
+
+  // C1: 3.3 V controller driving 5 V-threshold external input (hears: 3.8) -> Stop: does not notice 3.3 V
+  const lowSig = structuredClone(overIo);
+  lowSig.with.s5 = { part: 'in5', beside: true, legs: { GND: 'GND', VCC: '5V', IN: 'SIG' } };
+  assert.match(checkOne(lowSig, false).wrong.join('\n'), /Stop\. The 5 V input does not notice 3\.3 V/);
+
+  // C2: external controller internal `same` pins (uno ties SDA and A4 together) shorted to 5V and GND -> Stop
+  const sameShort = {
+    id: 'same-short', name: 'Same short', goal: 'Short via same pin group.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V', SDA: '5V', A4: 'GND' } },
+      hdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '5V' } },
+    },
+    nets: { '5V': { job: 'power' } },
+    solder: [{ on: ['hdr'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Check', b: 'Power on.' }] }],
+  };
+  assert.match(checkOne(sameShort, false).wrong.join('\n'), /Stop\. Plus can touch minus/);
+
+  // C3: Jumper cable ampacity check + no undocumented 400 mA 5V spare fallback
+  const ledProj = {
+    id: 'cable-amps', name: 'Cable amps', goal: 'LED powered via jumper cable.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V' } },
+      hdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '5V' } },
+      r1: { part: 'r220', legs: { 1: '5V', 2: 'A' } },
+      led: { part: 'sled', legs: { plus: 'A', minus: 'GND' } },
+    },
+    nets: { '5V': { job: 'power' } },
+    solder: [{ on: ['r1'] }, { on: ['led'] }, { on: ['hdr'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Check', b: 'Power on.' }] }],
+  };
+  const noSpareR = checkOne(ledProj, false);
+  assert.equal(noSpareR.wrong, undefined, JSON.stringify(noSpareR.wrong));
+  assert.ok(noSpareR.check.some(c => /does not know what the 5 V pin can give/i.test(c)), noSpareR.check.join(', '));
+  // Drop mf amps below ~13.6 mA LED current -> Stop: A wire is too thin
+  const thinMf = baseParts().map(p => p.id == 'mf' ? { ...p, fit: { amps: 0.005 } } : p);
+  take({ version: 1, part: thinMf, project: [], buy: [], build: [] }); takeFits();
+  assert.match(checkOne(ledProj, false).wrong.join('\n'), /Stop\. A wire is too thin/);
+  setup();
+
+  // H6: Released button ({ press: 1, ohm: 0 }) on signal pin is NOT permanently shorted to ground
+  const btnProj = {
+    id: 'btn-rel', name: 'Button release', goal: 'Button on pin 2.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', 2: 'BTN' } },
+      hdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: 'BTN' } },
+      b1: { part: 'pbtn', name: 'Mode button', legs: { a: 'BTN', b: 'GND' } },
+    },
+    solder: [{ on: ['b1'] }, { on: ['hdr'] }],
+    code: 'const byte BTN = 2;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); }\nvoid loop() {}',
+    stages: [{ name: 'Try', try: [{ t: 'Check', b: 'Press the button.' }] }],
+  };
+  const btnR = checkOne(btnProj, false);
+  assert.equal(btnR.wrong, undefined, JSON.stringify(btnR.wrong));
+  assert.equal(btnR.check.some(c => /is on ground/i.test(c)), false, `released button should not be flagged as permanently on ground: ${btnR.check}`);
+});
+
+test('audit fixes: holder without volts, pre-power test ordering, safe defaultPut, cables persistence & stay (C4, C5, C6, C7)', () => {
+  setup();
+  const extra = [
+    { id: 'clk-novolts', rev: 1, owned: 1, name: 'No-volts clock', type: 'Sensors', fit: {
+      job: 'Clock', me: 'the no-volts clock', volts: [2.5, 5.5], ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 2 }],
+      holder: { charge: false },
+      beside: { size: [22, 18], pins: { GND: [4, 18], VCC: [7, 18] }, high: [1.6, 0], wire: 'mf' },
+    } },
+    { id: 'dir4', rev: 1, owned: 1, name: 'Four-pin sensor', type: 'Sensors', fit: {
+      solder: { me: 'the sensor', put: 'VCC into {at VCC}.', legs: [['VCC', 0, 0], ['GND', 1, 0], ['SDA', 2, 0], ['SCL', 3, 0]], gets: [['VCC', 3, 5.5]], ma: 2 },
+    } },
+  ];
+  take({ version: 1, part: [...baseParts(), ...extra], project: [], buy: [], build: [] }); takeFits();
+
+  // C4: holder: { charge: false } without volts -> Check first, and NEVER "fits"
+  const noVolts = {
+    id: 'nv-clk', name: 'No volts', goal: 'Holder without volts.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      hdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '3V3' } },
+      clk: { part: 'clk-novolts', beside: true, legs: { GND: 'GND', VCC: '3V3' } },
+      coin: { part: 'coin-nr', in: 'clk' },
+    },
+    nets: { '3V3': { job: 'power' } },
+    solder: [{ on: ['hdr'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [
+      { name: 'USB', try: [{ t: 'Check USB', b: 'Plug in USB.' }] },
+      { name: 'Coin', try: [{ t: 'Insert coin', b: 'Put in coin.', on: ['coin'] }] },
+    ],
+  };
+  const nvR = checkOne(noVolts, false);
+  assert.equal(nvR.wrong, undefined, JSON.stringify(nvR.wrong));
+  assert.ok(nvR.check.some(c => /does not know what voltage the no-volts clock takes/i.test(c)), nvR.check.join(', '));
+  const nvPr = makeSolder(noVolts, nvR.plan);
+  assert.equal(nvPr.checks().some(c => c[0] == 'none' && /fits/i.test(c[1])), false, 'must not emit fits when holder volts is missing');
+
+  // C4: host.f.charge (main board's Li-Po charger 4.2 V) does not leak into empty holder: {} on the same board
+  const leakP = structuredClone(noVolts);
+  delete leakP.with.clk; delete leakP.with.hdr;
+  leakP.with.r3 = { part: 'r10k', legs: { 1: '3V3', 2: 'GND' } };
+  leakP.solder = [{ on: ['r3'] }, { on: ['rtop'] }, { on: ['rbot'] }];
+  leakP.with.coin = { part: 'coin-nr', in: 'main' };
+  const leakR = checkOne(leakP, false);
+  assert.equal(leakR.wrong, undefined, JSON.stringify(leakR.wrong));
+  assert.ok(leakR.check.some(c => /does not know if the main board charges/i.test(c)), leakR.check.join(', '));
+
+  // C5: single-board on-board controller + external power wires gets Check the whole assembly, and external data.tests run after external wires
+  const c5P = structuredClone(noVolts);
+  c5P.tests = [{ t: 'Check clock power', a: 'clk.VCC', b: 'clk.GND', say: 'Touch clock power pins.', res: 'apart' }];
+  const c5R = checkOne(c5P, false);
+  assert.equal(c5R.wrong, undefined, JSON.stringify(c5R.wrong));
+  const c5Steps = makeSolder(c5P, c5R.plan).steps();
+  const c5Groups = c5Steps.map(g => g[0]);
+  assert.ok(c5Groups.includes('Check the whole assembly'), c5Groups.join(' -> '));
+  assert.ok(c5Groups.indexOf('External power wires') < c5Groups.indexOf('Check the whole assembly'));
+  const wholeTitles = c5Steps.find(g => g[0] == 'Check the whole assembly')[1].map(s => s.t);
+  assert.ok(wholeTitles.some(t => /Assembly: 3\.3 V and ground/.test(t)) && wholeTitles.includes('Check clock power'), wholeTitles.join(', '));
+
+  // C5: Dual battery where `in` coin cell precedes `plug` battery in `with` STILL emits `Battery plus and minus`
+  const twoBatOrder = {
+    id: 'bat-ord', name: 'Battery order', goal: 'Coin listed before plug battery.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      coin: { part: 'coin-nr', in: 'clk' },
+      clk: { part: 'clk-novolts', beside: true, legs: { GND: 'GND', VCC: '3V3' } },
+      main: { part: 'board-a', plug: 'msock', legs: { GND: 'GND', '3V3': '3V3' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      bsock: { part: 'socket-a', me: 'the battery socket', legs: { plus: 'BATP', minus: 'BATN' } },
+      msock: { part: 'socket-a', me: 'the board socket', legs: { plus: 'BATP', minus: 'BATN' } },
+      hdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '3V3' } },
+      bat: { part: 'battery-a', plug: 'bsock' },
+    },
+    nets: { BATN: { job: 'ground' }, BATP: { job: 'power' }, '3V3': { job: 'power' } },
+    solder: [{ on: ['bsock'] }, { on: ['msock'] }, { on: ['hdr'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [
+      { name: 'USB', try: [{ t: 'Check USB', b: 'Plug in USB.' }] },
+      { name: 'Batteries', try: [{ t: 'Install batteries', b: 'Put in both.', on: ['bat', 'coin'] }] },
+    ],
+  };
+  const tboR = checkOne(twoBatOrder, false);
+  assert.equal(tboR.wrong, undefined, JSON.stringify(tboR.wrong));
+  const tboAllSteps = makeSolder(twoBatOrder, tboR.plan).steps().flatMap(g => g[1]).map(s => s.t);
+  assert.ok(tboAllSteps.includes('Battery plus and minus'), tboAllSteps.join(', '));
+
+  // C6: 4-pin directional part without `put` lists legs explicitly, NEVER "Either way around works."
+  const dirP = {
+    id: 'dir-put', name: 'Directional put', goal: 'Safe default placement text.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3', P1: 'SDA', P2: 'SCL' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      s4: { part: 'dir4', legs: { VCC: '3V3', GND: 'GND', SDA: 'SDA', SCL: 'SCL' } },
+    },
+    nets: { '3V3': { job: 'power' } },
+    solder: [{ on: ['s4'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Power on.' }] }],
+  };
+  const dirR = checkOne(dirP, false);
+  assert.equal(dirR.wrong, undefined, JSON.stringify(dirR.wrong));
+  // Strip put from the part record to verify defaultPut fallback never claims "Either way around works."
+  delete P.dir4.fit.solder.put; takeFits();
+  const s4Step = makeSolder(dirP, dirR.plan).steps().flatMap(g => g[1]).find(s => s.on.includes('s4'));
+  assert.ok(s4Step && !/Either way around works/i.test(s4Step.b), s4Step?.b);
+  assert.match(s4Step.b, /VCC goes into.*GND goes into.*SDA goes into.*SCL goes into/);
+
+  // C7: plan.cables is persisted; tampering fails wrong(); changing external wire net triggers moved under stay: true
+  assert.ok(Array.isArray(nvR.plan.cables?.all) && nvR.plan.cables.all.length == 2);
+  const badCables = structuredClone(nvR.plan); badCables.cables.all.pop();
+  assert.ok(makeSolder(noVolts, badCables).wrong().length > 0, 'missing cable must fail wrong()');
+  const rewired = structuredClone(noVolts);
+  rewired.with.hdr.legs['2'] = '5V'; rewired.with.main.legs['5V'] = '5V'; rewired.with.clk.legs.VCC = '5V';
+  rewired.nets['5V'] = { job: 'power' }; delete rewired.with.main.legs['3V3']; delete rewired.nets['3V3'];
+  rewired.plan = nvR.plan;
+  assert.equal(checkOne(rewired, true).moved, 1, 'external cable net change must be blocked when stay is true');
+});
+
+test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-board geometry, bin-packing, and ordinals (H1, H4, H5, H7, H8, H9, M1-M3, M5, M7)', () => {
+  setup();
+  const extra = [
+    { id: 'dual-gnd', rev: 1, owned: 1, name: 'Dual ground module', type: 'Sensors', fit: {
+      solder: { me: 'the dual ground module', put: 'GND goes into {at GND}.', contact: 'pin', legs: [['GND', 0, 0], ['GND2', 1, 0], ['VCC', 2, 0]], gets: [['VCC', 3, 5.5]], ma: 2 },
+    } },
+    { id: 'sock-row', rev: 1, owned: 4, name: 'Socket header, 40-pin', type: 'Wires and sockets', fit: {
+      solder: { me: 'the socket header', row: 40, cutLoss: 0, contact: 'socket' },
+    } },
+    { id: 'bb-btn', rev: 1, owned: 4, name: 'Breadboard button', type: 'Buttons and knobs', fit: {
+      job: 'Button', me: 'the breadboard button', contact: 'lead', put: 'Push into {1} and {2} on the breadboard.',
+      legs: [['1', 0, 0], ['2', 2, 0]], body: [{ x: 2.54, y: 0, w: 6, h: 6 }], ways: [{ from: '1', to: '2', press: 1, ohm: 0 }],
+      test: { t: 'Test breadboard button', legs: ['1', '2'], b: 'Touch {1} and {2}.', res: [['No beep', '', 'Press it.'], ['When pressed', 'ok', 'Works.']] },
+    } },
+    { id: 'long-btn', rev: 1, owned: 4, name: 'Long tactile push button', type: 'Buttons and knobs', fit: {
+      solder: { me: 'the very long tactile momentary button', plain: true, legs: [['a', 0, 0], ['b', 2, 0]], ways: [{ from: 'a', to: 'b', press: 1, ohm: 0 }],
+        test: { t: 'Test {me} before you solder', b: 'Touch both legs of {me}.', res: [['No beep', '', 'Press it.'], ['When pressed', 'ok', 'Works.']] } },
+    } },
+  ];
+  take({ version: 1, part: [...baseParts(), ...extra], project: [], buy: [], build: [] }); takeFits();
+
+  // H1: two independent GND legs on an external part BOTH get wired (and dropping one fails wrong())
+  const h1P = {
+    id: 'h1-two-gnd', name: 'Dual GND', goal: 'Two independent GND pins.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      hdr: { part: 'pin-row', n: 3, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: 'GND', 3: '3V3' } },
+      mod: { part: 'dual-gnd', beside: true, legs: { GND: 'GND', GND2: 'GND', VCC: '3V3' } },
+    },
+    nets: { '3V3': { job: 'power' } },
+    solder: [{ on: ['hdr'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Power on.' }] }],
+  };
+  const h1R = checkOne(h1P, false);
+  assert.equal(h1R.wrong, undefined, JSON.stringify(h1R.wrong));
+  const gndCables = h1R.plan.cables.all.filter(c => c.net == 'GND');
+  assert.equal(gndCables.length, 2, 'both independent GND legs must be wired');
+  assert.ok(gndCables.some(c => c.a == 'mod.GND' || c.b == 'mod.GND') && gndCables.some(c => c.a == 'mod.GND2' || c.b == 'mod.GND2'));
+
+  // H4: variants switching jumper kind (mm vs ff) count BOTH in pr.needs
+  const h4P = {
+    id: 'h4-vars', name: 'Variant jumpers', goal: 'Different jumper kind per variant.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      phdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the pin header', legs: { 1: 'GND', 2: '3V3' } },
+      shdr: { part: 'sock-row', n: 2, edge: 'right', me: 'the socket header', legs: { 1: 'GND', 2: '3V3' } },
+      extp: { part: 'pin-row', beside: true, n: 2, me: 'the external pins', legs: { 1: 'GND', 2: '3V3' } },
+      exts: { part: 'sock-row', beside: true, n: 2, me: 'the external sockets', legs: { 1: 'GND', 2: '3V3' } },
+    },
+    nets: { '3V3': { job: 'power' } },
+    variants: [
+      { id: 'vpin', name: 'Pin path', title: 'Pin path', about: 'Uses ff.', say: 'Uses pin headers.', on: ['phdr', 'extp'], legs: { 'shdr.1': null, 'shdr.2': null, 'exts.1': null, 'exts.2': null } },
+      { id: 'vsock', name: 'Socket path', title: 'Socket path', about: 'Uses mm.', say: 'Uses socket headers.', on: ['shdr', 'exts'], legs: { 'phdr.1': null, 'phdr.2': null, 'extp.1': null, 'extp.2': null } },
+    ],
+    solder: [{ on: ['phdr'] }, { on: ['shdr'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Power on.' }] }],
+  };
+  const h4R = checkOne(h4P, false);
+  assert.equal(h4R.wrong, undefined, JSON.stringify(h4R.wrong));
+  const h4Needs = Object.fromEntries(makeSolder(h4P, h4R.plan).needs);
+  assert.ok(h4Needs.ff == 2 && h4Needs.mm == 2, `both variant jumper kinds must be counted: ${JSON.stringify(h4Needs)}`);
+
+  // H5: variant moving GND or disconnecting firmware pin rejected; non-numeric pin without pin.num rejected
+  const h5BadGnd = structuredClone(h4P);
+  h5BadGnd.variants[0].legs['main.GND'] = null;
+  assert.match(wrongSolder(h5BadGnd).join('\n'), /GND must go to GND/);
+  const h5NoNum = {
+    id: 'h5-num', name: 'No pin num', goal: 'Non-numeric pin in code.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', P1: 'SIG' } },
+      rtop: { part: 'row-a', n: 6, under: 'main', me: 'the upper row' },
+      rbot: { part: 'row-a', n: 6, under: 'main', me: 'the lower row' },
+      b1: { part: 'pbtn', legs: { a: 'SIG', b: 'GND' } },
+    },
+    solder: [{ on: ['b1'] }, { on: ['rtop'] }, { on: ['rbot'] }],
+    code: 'const byte SIG = 1;\nvoid setup() { pinMode(SIG, INPUT_PULLUP); }\nvoid loop() {}',
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Press.' }] }],
+  };
+  assert.match(wrongSolder(h5NoNum).join('\n'), /pin\.num/);
+
+  // H7: changing o.edge invalidates saved layout in wrong()
+  const h7P = structuredClone(h1P); h7P.with.hdr.edge = 'right';
+  assert.ok(makeSolder(h7P, h1R.plan).wrong().some(e => /edge/.test(e)), 'changed edge must invalidate saved layout');
+
+  // H8: contact: "pin" row cannot act as a socket row (under)
+  const h8P = structuredClone(h1P); h8P.with.rtop.part = 'pin-row';
+  assert.match(wrongSolder(h8P).join('\n'), /pin header cannot act as a socket row/);
+
+  // H9: off-board custom 3D model with stand has distinct stand-transformed pins; off-board row has distinct pin coords
+  const offBoardA = offPadsOf('board-a');
+  assert.ok(offBoardA.pins.GND[0] != offBoardA.pins['3V3'][0] || offBoardA.pins.GND[1] != offBoardA.pins['3V3'][1], `board-a pins should not collapse: ${JSON.stringify(offBoardA.pins)}`);
+  const h4Pr = makeSolder(h4P, h4R.plan);
+  assert.notDeepEqual(h4Pr.OFF_PT['extp.1'], h4Pr.OFF_PT['extp.2'], 'off-board row pins must have distinct coordinates');
+  assert.ok(h4Pr.flat([], []).includes('data-i="extp"'));
+
+  // M1: bin-packing stripsNeeded when cutLoss: 0 (three 21-pin rows from 40-pin stock need 3 strips, not 2)
+  const m1P = {
+    id: 'm1-pack', name: 'Strip pack', goal: 'Three 21-pin headers.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', 2: 'S1' } },
+      h1: { part: 'pin-row', beside: true, n: 21, me: 'header 1', legs: { 1: 'GND', 2: 'S1' } },
+      h2: { part: 'pin-row', beside: true, n: 21, me: 'header 2', legs: { 1: 'GND', 2: 'S1' } },
+      h3: { part: 'pin-row', beside: true, n: 21, me: 'header 3', legs: { 1: 'GND', 2: 'S1' } },
+      r1: { part: 'r10k', legs: { 1: 'S1', 2: 'GND' } },
+    },
+    solder: [{ on: ['r1'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Power on.' }] }],
+  };
+  const m1R = checkOne(m1P, false);
+  assert.equal(m1R.wrong, undefined, JSON.stringify(m1R.wrong));
+  assert.equal(Object.fromEntries(makeSolder(m1P, m1R.plan).needs)['pin-row'], 3, 'three 21-pin cuts from 40-pin strips need 3 strips');
+
+  // M2: vertical header uses top/bottom and ordinals > 10 work cleanly
+  const bigBoard = { id: 'pcb-tall', rev: 1, owned: 1, name: 'Tall solder board', type: 'Boards', fit: { solder: { board: { cols: 10, rows: 26, most: 2, size: [34, 74], posts: [[-13, -33, 2], [13, -33, 2], [-13, 33, 2], [13, 33, 2]] } } } };
+  take({ version: 1, part: [...baseParts(), ...extra, bigBoard], project: [], buy: [], build: [] }); takeFits();
+  const m2P = {
+    id: 'm2-vert', name: 'Vertical header', goal: '24-pin vertical header.', board: 'pcb-tall', wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', 2: 'S1' } },
+      vh: { part: 'pin-row', n: 24, edge: 'left', me: 'the vertical header', legs: { 1: 'GND', 12: 'S1' } },
+      b1: { part: 'pbtn', legs: { a: 'S1', b: 'GND' } },
+    },
+    solder: [{ on: ['b1'] }, { on: ['vh'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Power on.' }] }],
+  };
+  const m2R = checkOne(m2P, false);
+  assert.equal(m2R.wrong, undefined, JSON.stringify(m2R.wrong));
+  const m2Pr = makeSolder(m2P, m2R.plan);
+  assert.match(m2Pr.from('vh.12', false, ['vh']).say, /12th hole from the (top|bottom)/);
+
+  // M3: breadboard button with {1}/{2} test placeholders works as beside: true without breadboard put crash
+  const m3P = {
+    id: 'm3-bb', name: 'External bb btn', goal: 'Breadboard button beside perfboard.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', 2: 'BTN' } },
+      btn: { part: 'bb-btn', beside: true, legs: { 1: 'BTN', 2: 'GND' } },
+      r1: { part: 'r10k', legs: { 1: 'BTN', 2: 'GND' } },
+    },
+    solder: [{ on: ['r1'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Press.' }] }],
+  };
+  const m3R = checkOne(m3P, false);
+  assert.equal(m3R.wrong, undefined, JSON.stringify(m3R.wrong));
+  const m3Pr = makeSolder(m3P, m3R.plan);
+  const m3Step = m3Pr.steps().flatMap(g => g[1]).find(s => s.t == 'Test breadboard button');
+  assert.ok(m3Step && !/\{[12]\}/.test(m3Step.b), m3Step?.b);
+  // M7: bare-lead external button uses hookup wire with undefined k (never 'wire')
+  const leadW = m3Pr.wires().find(w => w.off && (w.a.startsWith('btn.') || w.b.startsWith('btn.')));
+  assert.ok(leadW && leadW.k === undefined, `expected undefined k for bare-lead wire, got ${leadW?.k}`);
+
+  // M5: circular `in` pointing to a battery is rejected
+  const m5P = structuredClone(h1P);
+  m5P.with.bat1 = { part: 'battery-a', in: 'bat2' };
+  m5P.with.bat2 = { part: 'battery-a', in: 'bat1' };
+  assert.match(wrongSolder(m5P).join('\n'), /in is only for a battery that sits inside a non-battery part/);
+
+  // 80-char step mark guard for long repeated part names
+  const slugP = {
+    id: 'slug80', name: 'Long marks', goal: 'Repeated parts with long names.', board: 'pcb-a', wire: 'wire-a',
+    with: {
+      ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', 2: 'B1', 3: 'B2' } },
+      hdr: { part: 'pin-row', n: 3, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: 'B1', 3: 'B2' } },
+      b1: { part: 'long-btn', name: 'Upper panel momentary switch', legs: { a: 'B1', b: 'GND' } },
+      b2: { part: 'long-btn', name: 'Lower panel momentary switch', legs: { a: 'B2', b: 'GND' } },
+    },
+    solder: [{ on: ['b1'] }, { on: ['b2'] }, { on: ['hdr'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Press.' }] }],
+  };
+  const slugR = checkOne(slugP, false);
+  assert.equal(slugR.wrong, undefined, JSON.stringify(slugR.wrong));
+  assert.ok(slugR.steps.every(s => s.length <= 80), `all step marks must fit 80 chars: ${slugR.steps.filter(s => s.length > 80)}`);
 });

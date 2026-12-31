@@ -1135,7 +1135,7 @@ def test_solder_external_parts_headers_firmware_and_coin_cell_via_mcp(web):
             "test": {"t": "Test the button", "b": "Touch both legs of {me}.", "res": [["When pressed", "ok", "Works."]]},
         }}}},
         {"do": "create", "kind": "part", "id": "clk-safe", "data": {"name": "Clock module, safe", "type": "Sensors", "src": [{"name": "Sheet", "url": "https://maker.example/clk", "say": "Holder"}], "fit": {
-            "job": "Clock", "me": "the clock module", "volts": [3.3, 5.5], "io": 5.5, "ways": [{"from": "VCC", "to": "GND", "one": 1, "ma": 2}],
+            "job": "Clock", "me": "the clock module", "volts": [3.3, 5.5], "io": 5.5, "ways": [{"from": "VCC", "to": "GND", "one": 1, "ma": 20}],
             "holder": {"volts": [2, 3.6], "charge": False, "src": 0},
             "beside": {"size": [22, 18], "pins": {"GND": [4, 18], "VCC": [6.54, 18], "SDA": [9.08, 18], "SCL": [11.62, 18]}, "high": [1.6, 0], "wire": "mf"},
         }}},
@@ -1174,9 +1174,11 @@ def test_solder_external_parts_headers_firmware_and_coin_cell_via_mcp(web):
     bad_fw = {**proj, "data": {**proj["data"], "code": proj["data"]["code"].replace("B1 = 2", "B1 = 9")}}
     text3, bad3 = change(web, *parts, bad_fw, draft=True)
     assert bad3 and "code sets B1 to 9, but ctrl.2 is 2" in text3
-    # Keeping the project and editing mf wire's fit re-checks the solder project with beside parts
+    # Keeping the project and editing mf wire's fit re-checks the solder project with beside parts (C3)
     assert not change(web, *parts, proj)[1]
     mf = now(web, "part", "mf")
+    thin_text, thin_bad = change(web, {"do": "edit", "id": "mf", "rev": mf["rev"], "set": {"fit": {"amps": 0.01}}})
+    assert thin_bad and "A wire is too thin" in thin_text
     assert not change(web, {"do": "edit", "id": "mf", "rev": mf["rev"], "set": {"fit": {"amps": 0.5}}})[1]
 
 
@@ -1217,11 +1219,31 @@ def test_multi_board_solder_project_via_mcp_share_and_delete_protection(web):
     pcb_s = now(web, "part", "pcb-s")
     rm_text, rm_bad = change(web, {"do": "remove", "id": "pcb-s", "rev": pcb_s["rev"]})
     assert rm_bad and "Sign lamp uses it" in rm_text
-    # Share needs include both perfboards and jumper wires
+    # Share needs include both perfboards and jumper wires, and shown() preserves boards (H2)
+    from pinbin.share import shown as share_shown
     all_recs = web.app.state.store.all()
     p_map = {p["id"]: p for p in all_recs["part"]}
     shared = share_needs(now(web, "project", "sign-two"), p_map)
     assert {"pcb-a", "pcb-s", "ff", "mf", "uno"}.issubset(set(shared)), shared
+    kind, payload = share_shown(all_recs, "sign-two")
+    assert kind == "project" and payload["project"][0]["boards"] == proj["data"]["boards"]
+    assert {"pcb-a", "pcb-s", "ff", "mf", "uno"}.issubset({p["id"] for p in payload["part"]})
+    # Cannot remove jumper wire parts (ff, mf) while the solder project uses them in plan.cables (H3)
+    for jid in ("ff", "mf"):
+        jp = now(web, "part", jid)
+        jrm_text, jrm_bad = change(web, {"do": "remove", "id": jid, "rev": jp["rev"]})
+        assert jrm_bad and "Sign lamp uses it" in jrm_text
+    # Malformed non-dict boards field returns a clean validation error, not an unhandled exception (M4)
+    bad_boards = {**proj, "id": "bad-boards", "data": {**proj["data"], "boards": ["front", "back"]}}
+    bb_text, bb_bad = change(web, bad_boards)
+    assert bb_bad and "boards must name each board" in bb_text
+    # Active build on the desk blocks rewiring an external cable pin on ctrl (C7 stay protection)
+    assert not change(web, {"do": "create", "kind": "build", "id": "build-sign", "data": {"project": "sign-two", "state": "building", "done": ["keep-usb-away"]}})[1]
+    sign_now = now(web, "project", "sign-two")
+    rewired_with = copy.deepcopy(sign_now["with"])
+    rewired_with["ctrl"]["legs"]["3"] = rewired_with["ctrl"]["legs"].pop("2")
+    stay_text, stay_bad = change(web, {"do": "edit", "id": "sign-two", "rev": sign_now["rev"], "set": {"with": rewired_with, "code": sign_now["code"].replace("BTN = 2", "BTN = 3")}})
+    assert stay_bad and "another layout" in stay_text
     # Editing ff wire fit re-checks the multi-board project cleanly
     ff = now(web, "part", "ff")
     assert not change(web, {"do": "edit", "id": "ff", "rev": ff["rev"], "set": {"fit": {"amps": 0.8}}})[1]

@@ -135,6 +135,13 @@ def _tree(most, deepest=8):
     return rule
 
 
+def _boards(v):
+    v = _tree(4000)(v)
+    if not isinstance(v, dict):
+        raise Invalid('must name each board with its part, for example {"front": {"part": "pcb-a", "name": "Front board"}}')
+    return v
+
+
 def _with(v):
     v = _tree(24000)(v)
     if not isinstance(v, dict) or not all(isinstance(o, dict) and isinstance(o.get("part"), str) for o in v.values()):
@@ -240,7 +247,7 @@ KINDS = {
         "checks": _tree(12000),
         "code": _text(40000),  # The program, if this project has one
         # Only for a board that you solder
-        "boards": _tree(4000),  # Named perfboards when the project spans 2 to 4 boards
+        "boards": _boards,  # Named perfboards when the project spans 2 to 4 boards
         "solder": _tree(12000),  # The parts in the order in which the person solders them
         "wiring": _tree(12000),  # What each wire is for
         "tests": _tree(8000),  # Beep tests before power
