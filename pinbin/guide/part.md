@@ -128,7 +128,7 @@ A motor with a plug, or a sensor that must lie somewhere else. It has `job`, `me
 
 ### On a board for solder
 
-Use one set of facts for both drawings. Give both the same leg names and positions when seen from above. A leg that bends can use `"n"` for its span. Put the electrical paths in `fit.ways`. If the old solder drawing also has paths, compare them before you change either list. Check the supply leg, voltage range, current, pin numbers and limits against the maker’s sheet. Pinbin stops a new plan if the drawings disagree. Do not change one to match the other without evidence.
+Use one set of facts for both drawings. Give both the same leg names and positions when seen from above. A leg that bends can use `"n"` for its span. Put the electrical paths in `fit.ways`. If the old solder drawing also has paths, compare them before you change either list. Check the supply leg, voltage range, current, pin numbers and limits against the maker’s sheet. A different connection or operating voltage stops the plan. For the same load, Pinbin uses the larger current. For a supply or pin limit, it uses the smaller rating. It shows both numbers. Check each difference before you add power. Do not change one to match the other without evidence.
 
 For a main board, list pins that share ground in `fit.board.hubs.GND` or `fit.solder.gndPins`. Use only pins the maker connects together. A ground connection is necessary. Extra ground pins and unused power outputs can stay open. Keep separate returns separate. Use `free` only for other legs that can stay open.
 The field `solder` in `fit` says how the part sits on a board that the person solders. Pinbin uses it to place the part, route wires on the back, and check the electricity.

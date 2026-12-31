@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reconcile } from '../../pinbin/static/js/engine/facts.js';
-import { checkOne } from '../../pinbin/node/agent.js';
+import { wrongSolder } from '../../pinbin/node/solder-data.js';
+import { checkOne, wrongData } from '../../pinbin/node/agent.js';
 import { feasibility } from '../../pinbin/node/feasibility.js';
 import { DESK } from '../../pinbin/static/js/engine/core.js';
 import { parts, slim } from './more-boards.mjs';
@@ -287,5 +288,30 @@ test('an explicit signal limit still applies when the supply is wrong', () => {
   assert.equal(rows.filter(r => r[0] == 'stop').length, 2);
   assert.ok(rows.some(r => r[1].includes('does not fit 5 V')));
   assert.ok(rows.some(r => r[1].includes('D1') && r[3].includes('ctrl.D1')));
+  take(workshop);
+});
+
+test('pin declarations, comments and measuring pins are checked before layout', () => {
+  const fresh = structuredClone(workshop);
+  fresh.part.push(item('plate', { solder: { board: { cols: 18, rows: 14, size: [52, 42], posts: [], most: 3 } } }));
+  take(fresh);
+  const probe = { part: 'warm', legs: { VCC: '3V3', GND: 'GND', OUT: 'SIG' } };
+  const bread = body => wrongData({ board: 'slim', name: 'Probe', stages: [{ name: 'Read' }], with: { probe }, code: code(body) });
+  const solder = (body, pin = 'D1', program = code(body)) => wrongSolder({ board: 'plate', name: 'Probe',
+    with: { probe, main: { part: 'slim', legs: { GND: 'GND', '3V3': '3V3', [pin]: 'SIG' } } },
+    nets: { '3V3': { job: 'power' } }, stages: [{ name: 'Read', try: [{ t: 'Try', b: 'Read it.' }] }],
+    solder: [{ on: ['main'] }, { on: ['probe'] }], code: program });
+  for (const check of [bread, solder]) {
+    assert.deepEqual(check('pinMode(SIG, INPUT); /* analogRead(2); */'), []);
+    assert.deepEqual(check('pinMode(LED_BUILTIN, OUTPUT);'), []);
+    assert.match(check('const byte LOST = 3; pinMode(LOST, INPUT);').join(), /no leg/);
+  }
+  for (const op of ['analogRead', 'digitalRead', 'noTone', 'tone', 'pulseIn', 'shiftOut', 'attach', 'analogWrite', 'digitalWrite', 'pinMode', 'attachInterrupt'])
+    assert.match(bread(op + ' ( 2 );').join(), /pin number/);
+  assert.match(bread('analogRead(A1);').join(), /pin number/);
+  assert.match(solder('analogRead(SIG);').join(), /D1 cannot do the job measure/);
+  assert.deepEqual(solder('', 'A0', code('analogRead(SIG);').replace('= 1;', '= A0;')), []);
+  assert.match(solder('pinMode(SIG, INPUT);', 'D3').join(), /code sets SIG to 1/);
+  assert.match(solder('digitalRead(MISSING);').join(), /use the name/);
   take(workshop);
 });
