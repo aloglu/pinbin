@@ -15,7 +15,11 @@ RECORDS.part.push({ id: 'dark', rev: 1, owned: 1, type: 'Boards', name: 'Dark pl
 
 // Invented two-perfboard soldered project for the multi-board viewer UI tests
 const MULTI_PARTS = [
+  { id: 'pcb-a', rev: 1, owned: 2, name: 'Solder board, 14 × 20', type: 'Boards', fit: { solder: { board: { cols: 14, rows: 20, most: 2, size: [42, 60], posts: [[-18.2, -27.2, 2], [18.2, -27.2, 2], [-18.2, 27.2, 2], [18.2, 27.2, 2]] } } } },
   { id: 'pcb-s', rev: 1, owned: 2, name: 'Small solder board', type: 'Boards', fit: { solder: { board: { cols: 10, rows: 8, size: [34, 28], most: 3, posts: [[-13, -10, 2], [13, -10, 2], [-13, 10, 2], [13, 10, 2]] } } } },
+  { id: 'wire-a', rev: 1, owned: 1, name: 'Thin hookup wire', type: 'Wires and sockets', fit: { amps: 1 } },
+  { id: 'r220', rev: 1, owned: 10, name: 'Resistor, 220 Ω', type: 'Small parts', fit: { ohm: 220, watt: .25 } },
+  { id: 'ctrl-b', rev: 1, owned: 1, name: 'Controller board', type: 'Boards', fit: { job: 'Board', me: 'the controller', board: { at: [-80, 0], size: [68.58, 53.34], high: [5, 8], room: [10, 4, 4, 4], slide: [-10, 0, -20, 20], pins: { GND: [30, 50], '5V': [32.54, 50], 2: [40, 3], 3: [42.54, 3] }, hubs: { GND: ['GND'], '5V': ['5V'] }, volts: 5, pinMax: 20, all: 200, can: { any: ['2', '3'], notice: ['2', '3'], dim: ['3'], measure: [] }, usb: [0, 15, 5], again: 'Press reset.', start: [{ t: 'Send', b: 'Upload.', copy: true }] } } },
   { id: 'pin-row', rev: 1, owned: 4, name: 'Pin header strip, 40-pin', type: 'Wires and sockets', fit: { solder: { me: 'the pin header', row: 40, cutLoss: 0, contact: 'pin' } } },
   { id: 'ff', rev: 1, owned: 20, name: 'Jumper wire, socket to socket', type: 'Wires and sockets', fit: { amps: 1 } },
   { id: 'pbtn', rev: 1, owned: 6, name: 'Push button, 6 mm', type: 'Buttons and knobs', fit: { solder: { me: 'the button', plain: true, legs: [['a', 0, 0], ['b', 2, 0]], ways: [{ from: 'a', to: 'b', press: 1, ohm: 0 }] } } },
@@ -25,7 +29,7 @@ const MULTI_PROJECT = {
   id: 'sign2', name: 'Sign lamp', goal: 'Two boards joined by a cable.',
   board: 'pcb-a', boards: { front: { part: 'pcb-s', name: 'Front board' }, back: { part: 'pcb-a', name: 'Back board' } }, wire: 'wire-a',
   with: {
-    ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V', 2: 'BTN', 3: 'LAMP' } },
+    ctrl: { part: 'ctrl-b', beside: true, legs: { GND: 'GND', '5V': '5V', 2: 'BTN', 3: 'LAMP' } },
     fbtn: { part: 'pbtn', board: 'front', name: 'Mode button', legs: { a: 'BTN', b: 'GND' } },
     fhdr: { part: 'pin-row', board: 'front', n: 2, edge: 'right', me: 'the front header', legs: { 1: 'GND', 2: 'BTN' } },
     bhdr: { part: 'pin-row', board: 'back', n: 2, edge: 'left', me: 'the back header', legs: { 1: 'GND', 2: 'BTN' } },

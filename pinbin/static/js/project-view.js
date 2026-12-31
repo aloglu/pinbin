@@ -190,7 +190,7 @@ export function showProject(pr, fresh) {
     if (moved && f.length && !M3.sees(f, 1)) c.moved = 0;
   }
   const sig = JSON.stringify([chosen, ST.side, ST.board?.[pr.id] || '', from, W, H]), w = aim(pr);
-  if (sig != aimed || !c.want) M3.look(w, !fresh || fresh == 'turn' || fresh == 'board'); else c.want = w;
+  if (sig != aimed || !c.want || fresh == 'reset') M3.look(w, !fresh || fresh == 'turn' || fresh == 'board' || fresh == 'reset'); else c.want = w;
   aimed = sig;
 }
 
@@ -312,9 +312,9 @@ function refocus() {
   if (pr.boards) ST.board[pr.id] = homeBoard();
   ST.side = pr.two ? homeSide() : 0;
   Object.assign(VIEW, { face: ST.side ? 'bottom' : 'top', moved: false });
-  if (isFlat()) showProject(pr, 'board');
-  if (!is3()) { Object.assign(VIEW, { x: 0, y: 0, k: 1 }); return showProject(pr, 'board'); }
-  M3.cur.moved = 0; showProject(pr, 'board');
+  if (isFlat()) return showProject(pr, 'reset');
+  if (!is3()) { Object.assign(VIEW, { x: 0, y: 0, k: 1 }); return showProject(pr, 'reset'); }
+  M3.cur.moved = 0; showProject(pr, 'reset');
 }
 export function sceneBoard(b) {
   const pr = planNow();

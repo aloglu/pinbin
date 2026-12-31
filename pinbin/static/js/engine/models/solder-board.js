@@ -65,7 +65,7 @@ export function SOLDER3(K) {
       if (!Array.isArray(k) && pr.OFF_PT?.[k]) { const o = pr.cast[k.split('.')[0]]; return [x, (o?.f.high?.[0] || 0) + (o?.f.high?.[1] || 0), z]; }
       const h = String(Array.isArray(k) ? k : pr.AT[k]), bid = !Array.isArray(k) ? pr.cast[k.split('.')[0]]?.boardId : (scope != 'all' ? scope : boards[0].id);
       const row = pr.rowsOf.find(o => (!bid || o.boardId == bid) && o.holes.some(q => String(q) == h)), own = !Array.isArray(k) && pr.cast[k.split('.')[0]];
-      return [x, M3?.under() ? -2.4 : row && inPlace(row.id) ? 8.6 : own?.f.row ? (own.contact == 'pin' ? 6 : 8.6) : .3, z];
+      return [x, M3?.under() ? -2.4 : row && inPlace(row.id) ? 8.6 : own?.f?.row ? (own.contact == 'pin' ? 6 : 8.6) : .3, z];
     }; // A pin goes into its socket. Before the socket is on the board, the hole itself counts
     for (const b of boards) {
       const m = board(b.spec), [dx, dz] = multi && scope == 'all' ? b.at : [0, 0];
