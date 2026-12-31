@@ -160,9 +160,9 @@ export function showProject(pr, fresh) {
   if (!W || !H) return;
 
   const from = flat && !(VIEW.face == 'top' || VIEW.face == 'bottom' && two) ? VIEW.face : null;
-  if (ST.models == 'coming' && (!flat || from)) { chosen0 = ''; return empty(); }
+  if (ST.models == 'coming' && (!flat || from)) return empty();
   let d3 = !!M3 && (!flat || !!from);
-  if (d3 && soon(pr, pr.key3?.() || pr.id, () => showProject(pr, fresh || !VIEW.moved))) { chosen0 = ''; return; }
+  if (d3 && soon(pr, pr.key3?.() || pr.id, () => showProject(pr, fresh || !VIEW.moved))) return;
   if (d3) {
     let [on, gone] = litNow();
     if (pr.screen) { const l = screensOf(pr); if (!screenOn()) gone = [...gone, ...l.map(i => i + ':on')]; if (on) on = [...on, ...l.filter(i => on.includes(i)).map(i => i + ':on')]; }

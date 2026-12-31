@@ -1,6 +1,6 @@
 // The words of a project: its steps, wires, parts, checks and program, and its rows in the lists.
 import { ST } from './state.js';
-import { BLACK, COLORS, KINDS, P, PLAN, WHITE, and, cap0, colorOf, cut, holders, inkOn, misled, needsOf, slug, taken, takenSay } from './engine/core.js';
+import { BLACK, COLORS, KINDS, P, PLAN, WHITE, and, cap0, colorOf, cut, holders, inkOn, misled, needsOf, slug, taken, takenSay, wireKey } from './engine/core.js';
 import { SRC } from './engine/sources.js';
 import { FIELD, PROJECT, byName, search, waiting } from './records.js';
 import { I, esc, lab, txt, units } from './text.js';
@@ -24,10 +24,14 @@ export function alsoSay(d) {
   return say.length ? ` Keep also ${and(say)}.` : '';
 }
 export const leftOver = pr => { // Wires of another variant that are already on the real board
-  const now = ST.v[pr.id], all = {};
-  for (const v of pr.variants) { ST.v[pr.id] = v.id; all[v.id] = pr.wires().map(w => w.t); }
-  ST.v[pr.id] = now;
-  return [...new Set(Object.values(all).flat())].filter(t => !all[now].includes(t) && NOW[pr.id].done.has(slug(t)));
+  const now = ST.v[pr.id], current = new Set(pr.wires().map(wireKey)), old = new Set();
+  try {
+    for (const v of pr.variants) if (v.id != now) {
+      ST.v[pr.id] = v.id;
+      for (const w of pr.wires()) if (!current.has(wireKey(w)) && NOW[pr.id].done.has(slug(w.t))) old.add(w.t);
+    }
+  } finally { ST.v[pr.id] = now; }
+  return [...old];
 };
 
 // ---- Words

@@ -37,9 +37,9 @@ export function standsAt(pr, o) {
   if (o.in) return standsAt(pr, pr.cast[o.in]);
   if (o.on) { const k = pr.cast[o.on], at = pr.plan.place[k.id], [x, y] = pr.mm([at.x, at.y], k.boardId), [u, v, high] = k.f.top || [0, 0, 0], [a, b] = QUARTER([u, v], at.turn || 0); return [x + a, y + b, 0, high]; }
   const at = pr.plan.place[o.id];
-  if (at?.off) return [...at.off, 0, o.f.high?.[0] || 0];
+  if (at?.off) return [...at.off, 0, o.f.row ? 0 : o.f.high?.[0] || 0];
   if (at?.mm) { const [dx, dy] = pr.shiftOf ? pr.shiftOf(o.boardId) : [0, 0]; return [at.mm[0] + dx, at.mm[1] + dy, 0]; }
-  return at ? [...pr.mm([at.x, at.y], o.boardId), at.turn || 0] : [...(pr.shiftOf ? pr.shiftOf(o.boardId) : [0, 0]), 0];
+  return at?.x !== undefined ? [...pr.mm([at.x, at.y], o.boardId), at.turn || 0] : [...(pr.shiftOf ? pr.shiftOf(o.boardId) : [0, 0]), 0];
 }
 
 export function flatBoard(pr, on, gone) {

@@ -135,9 +135,21 @@ def _tree(most, deepest=8):
     return rule
 
 
+def cable_kinds(project):
+    """Jumper records used by any variant. Older plans chose the cables only when opened."""
+    plan = project.get("plan") or {}
+    if "cables" not in plan:
+        return ("mm", "mf", "ff") if project.get("boards") or any(o.get("beside") for o in project["with"].values()) else ()
+    cables = plan["cables"]
+    if not isinstance(cables, dict):
+        return ()
+    return tuple(dict.fromkeys(w["k"] for rows in cables.values() if isinstance(rows, list)
+                               for w in rows if isinstance(w, dict) and isinstance(w.get("k"), str)))
+
+
 def _boards(v):
     v = _tree(4000)(v)
-    if not isinstance(v, dict):
+    if not isinstance(v, dict) or not all(isinstance(b, dict) and isinstance(b.get("part"), str) for b in v.values()):
         raise Invalid('must name each board with its part, for example {"front": {"part": "pcb-a", "name": "Front board"}}')
     return v
 

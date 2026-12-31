@@ -9,7 +9,7 @@ from .log import access_db
 import threading
 from datetime import datetime, timezone
 
-from .kinds import KINDS
+from .kinds import KINDS, cable_kinds
 from .store import Missing
 
 ALL = "*"  # In place of a record: the link that shows all parts and projects. No id looks like this
@@ -72,10 +72,8 @@ def needs(project, parts):
         board = parts.get(project["board"], {}).get("fit", {})
         board = {**parts.get(board.get("like"), {}).get("fit", {}), **board}.get("board", {})
         l += [project.get("bread", "bread"), board.get("cable", "usbb"), *(w["k"] for w in project.get("plan", {}).get("wires", []))]
-    elif project.get("boards") or any(o.get("beside") for o in project["with"].values()):
-        cables = (project.get("plan") or {}).get("cables")
-        kinds = [w["k"] for rows in cables.values() if isinstance(rows, list) for w in rows if isinstance(w, dict) and isinstance(w.get("k"), str)] if isinstance(cables, dict) else []
-        l += kinds if kinds else [k for k in ("mm", "mf", "ff") if k in parts]
+    else:
+        l += [k for k in cable_kinds(project) if k in parts]
     return list(dict.fromkeys(l + [parts[i]["fit"]["like"] for i in l if parts.get(i, {}).get("fit", {}).get("like") in parts]))
 
 

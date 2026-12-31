@@ -21,6 +21,7 @@ const wires = p => p.m3?.[0] == 'wires' ? (p.m3[1] == 'bent' ? 'short' : p.m3[1]
 export function takenSay(pr) { const cut0 = n => (/^[A-Z][a-z]+\b(?! [A-Z][a-z])/.test(n) ? n[0].toLowerCase() + n.slice(1) : n).split(',')[0], l = taken(pr), g = {}; for (const x of l) (g[and(x.by)] ||= []).push(x); if (!l.length) return '';
   return Object.entries(g).map(([who, xs]) => `${cap0(who)} ${xs[0].by.length > 1 ? 'have' : 'has'} ${and(xs.map(x => `${x.used < x.own ? `${x.used} of your ${x.own}` : x.own > 1 ? `all your` : 'your only'} ${x.own > 1 ? wires(P[x.id]) || many(cut0(P[x.id].name)) : cut0(P[x.id].name).replace(/s$/, '')}`))}.`).join(' ') + ' Take a build apart before you start, or get more of these parts.'; }
 export const P = {}, PINS = {}, PLAN = {}; // The parts, the pins of each drawing, and the projects
+export const wireKey = w => JSON.stringify([w.board, w.k, !!w.off, ...[w.a, w.b].sort()]);
 export const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const val = (v, u) => v >= 1e6 ? +(v / 1e6).toFixed(2) + '\u00a0M' + u : v >= 1e3 ? +(v / 1e3).toFixed(2) + '\u00a0k' + u : v + '\u00a0' + u;
 const tidy = t => t.toLowerCase().replace(/\u00a0/g, ' ').replace(/µ/g, 'u').replace(/ω/g, 'ohm').replace(/(\d)k(\d)/g, '$1.$2k').replace(/(\d) (?=(p|n|u|k|m)?(f|v|a|ohm|h|w|k|m|cm|mm)\b)/g, '$1');

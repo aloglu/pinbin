@@ -6,7 +6,8 @@ import { ST } from '../../pinbin/static/js/state.js';
 import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { offPadsOf } from '../../pinbin/static/js/engine/solder-fit.js';
 import { make } from '../../pinbin/static/js/engine/project.js';
-import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
+import { solderElectric } from '../../pinbin/static/js/engine/solder-electric.js';
+import { makeSolder, stripsNeeded } from '../../pinbin/static/js/engine/solder-project.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { checkOne } from '../../pinbin/node/agent.js';
 import { planSolder } from '../../pinbin/node/solder-planner.js';
@@ -130,6 +131,16 @@ test('multiple identical buttons get unique step and test titles on both breadbo
   const sameSteps = make(bbSame, bbRes.plan, bbSame.code).steps().flatMap(g => g[1]).map(s => s.t);
   assert.ok(sameSteps.includes('Test the button 1') && sameSteps.includes('Test the button 2'), sameSteps.join(', '));
 
+  const long = 'Test ' + 'the switch '.repeat(7) + '{me}';
+  const btn = P.pbtn.fit, old = btn.test.t;
+  btn.test.t = long; takeFits();
+  for (const d of [bb, bbSame]) {
+    const steps = make(d, bbRes.plan, d.code).steps().flatMap(g => g[1]).filter(s => s.t.startsWith('Test the switch'));
+    assert.equal(new Set(steps.map(s => slug(s.t))).size, 2);
+    assert.ok(steps.every(s => slug(s.t).length <= 80));
+  }
+  btn.test.t = old; takeFits();
+
   // Solder board: two identical buttons (with custom names, without custom names, and with {me} in test.t)
   const sp = {
     id: 'twobtn', name: 'Two buttons', goal: 'Two identical buttons.', board: 'pcb-a', wire: 'wire-a',
@@ -167,6 +178,15 @@ test('multiple identical buttons get unique step and test titles on both breadbo
   assert.equal(rMe.wrong, undefined, JSON.stringify(rMe.wrong));
   const tMe = makeSolder(spMe, rMe.plan).steps().flatMap(g => g[1]).map(s => s.t);
   assert.ok(tMe.includes('Test the start button') && tMe.includes('Test the stop button'), tMe.join(', '));
+  const test = P['pbtn-me'].fit.solder.test, original = test.t;
+  test.t = long; takeFits();
+  for (const me of ['the stop button', 'the start button']) {
+    spMe.with.b2.me = me;
+    const steps = makeSolder(spMe, rMe.plan).steps().flatMap(g => g[1]).filter(s => s.t.startsWith('Test the switch'));
+    assert.equal(new Set(steps.map(s => slug(s.t))).size, 2);
+    assert.ok(steps.every(s => slug(s.t).length <= 80));
+  }
+  test.t = original; takeFits();
 });
 
 test('solder firmware exposes Program tab, copy button, and validates pin assignments', () => {
@@ -202,6 +222,12 @@ test('solder firmware exposes Program tab, copy button, and validates pin assign
   // pinMode on an unconnected declared pin is rejected
   const extraPin = { ...base, code: base.code.replace('void setup() {', 'const byte GHOST = 7;\nvoid setup() { pinMode(GHOST, OUTPUT);') };
   assert.match(wrongSolder(extraPin).join('\n'), /code uses the pin GHOST, but no leg of ctrl goes to GHOST/);
+  for (const call of ['pinMode(LAMP, OUTPUT)', 'digitalRead(LAMP)', 'digitalWrite(LAMP, HIGH)', 'analogRead(LAMP)', 'analogWrite(LAMP, 1)', 'attachInterrupt(digitalPinToInterrupt(LAMP), f, RISING)', 'tone(LAMP, 440)', 'noTone(LAMP)', 'pulseIn(LAMP, HIGH)', 'shiftOut(LAMP, BTN, 0, 0)', 'shiftOut(BTN, LAMP, 0, 0)']) {
+    const variant = { id: 'off', name: 'Off', about: 'Disconnect the lamp.', legs: { 'ctrl.3': null } };
+    const code = 'const byte LAMP = 3;\nvoid setup() { ' + call + '; }\nvoid loop() {}';
+    assert.match(wrongSolder({ ...base, code, variants: [variant] }).join(), /code uses the pin LAMP/, call);
+    assert.doesNotMatch(wrongSolder({ ...base, code }).join(), /code uses the pin LAMP/, call);
+  }
   // copy: true without code is rejected
   const noCode = structuredClone(base); delete noCode.code;
   assert.match(wrongSolder(noCode).join('\n'), /copy needs a program in code/);
@@ -356,6 +382,8 @@ test('off-board physical checks flag mixed plug/bare wires and shared jumper con
     solder: [{ on: ['r1'] }, { on: ['led'] }],
     stages: [{ name: 'USB', try: [{ t: 'Test', b: 'Plug in USB.' }] }],
   };
+  assert.match(checkOne(mix, false).wrong.join(), /too many wires/);
+  P['pcb-a'].fit.solder.board.most = 4; takeFits();
   const r = checkOne(mix, false);
   assert.equal(r.wrong, undefined, JSON.stringify(r.wrong));
   assert.ok(r.check.includes('Wire mixes a plug and a bare end'), r.check.join(', '));
@@ -485,6 +513,16 @@ test('multi-board solder projects plan each board, link them, check cross-board 
   const pr = makeSolder(multi, r.plan);
   assert.deepEqual(pr.wrong(), []);
   assert.equal(pr.checks().filter(c => c[0] == 'stop').length, 0);
+  assert.equal(r.plan.place.fbtn.board, 'front');
+  const moved = structuredClone(r.plan);
+  moved.place.fbtn.board = 'back';
+  assert.match(makeSolder(multi, moved).wrong().join(), /another board/);
+  const spread = structuredClone(r.plan);
+  spread.place.r1.span = 3;
+  assert.match(makeSolder(multi, spread).wrong().join(), /invalid leg spacing/);
+  const clash = structuredClone(r.plan);
+  Object.assign(clash.place.led, clash.place.r1);
+  assert.match(makeSolder(multi, clash).wrong().join(), /overlaps/);
   // Safe order: Get ready -> Front board -> Back board -> External parts & assembly wires -> Check whole assembly -> USB
   const groups = pr.steps().map(g => g[0]);
   assert.ok(groups.includes('Front board: solder the parts') && groups.includes('Back board: solder the parts'), groups.join(' -> '));
@@ -578,6 +616,7 @@ test('audit fixes: external electrical limits, same-pin shorts, jumper ampacity,
   const addPart = p => { take({ version: 1, part: [...baseParts(), ...extraParts(), p], project: [], buy: [], build: [] }); takeFits(); };
   const extraParts = () => [
     { id: 'sens5', rev: 1, owned: 1, name: '5 V sensor', type: 'Sensors', fit: {
+      solder: { me: 'the 5 V sensor', put: 'GND goes into {at GND}.', legs: [['GND', 0, 0], ['VCC', 1, 0], ['OUT', 2, 0]] },
       job: 'Sensor', me: 'the 5 V sensor', volts: [4.5, 5.5], gives: ['OUT'], sends: 5, ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }],
       beside: { size: [20, 14], pins: { GND: [4, 12], VCC: [7, 12], OUT: [10, 12] }, high: [1.6, 0], wire: 'mf' },
     } },
@@ -774,6 +813,14 @@ test('audit fixes: holder without volts, pre-power test ordering, safe defaultPu
   const tboAllSteps = makeSolder(twoBatOrder, tboR.plan).steps().flatMap(g => g[1]).map(s => s.t);
   assert.ok(tboAllSteps.includes('Battery plus and minus'), tboAllSteps.join(', '));
 
+  const split = structuredClone(twoBatOrder);
+  split.boards = { front: { part: 'pcb-a', name: 'Main board' }, back: { part: 'pcb-a', name: 'Battery board' } };
+  for (const [id, o] of Object.entries(split.with)) if (!o.beside && !o.in && !o.plug || id == 'main') o.board = id == 'bsock' ? 'back' : 'front';
+  const batPlan = checkOne(split, false);
+  assert.equal(batPlan.wrong, undefined, JSON.stringify(batPlan.wrong));
+  const tests = makeSolder(split, batPlan.plan).steps().find(([name]) => name == 'Check the whole assembly')[1];
+  assert.ok(tests.some(s => s.t == 'Assembly: battery plus and minus' && s.board == 'all' && s.pts.join() == 'bsock.plus,bsock.minus'));
+
   // C6: 4-pin directional part without `put` lists legs explicitly, NEVER "Either way around works."
   const dirP = {
     id: 'dir-put', name: 'Directional put', goal: 'Safe default placement text.', board: 'pcb-a', wire: 'wire-a',
@@ -806,7 +853,7 @@ test('audit fixes: holder without volts, pre-power test ordering, safe defaultPu
   assert.equal(checkOne(rewired, true).moved, 1, 'external cable net change must be blocked when stay is true');
 });
 
-test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-board geometry, bin-packing, and ordinals (H1, H4, H5, H7, H8, H9, M1-M3, M5, M7)', () => {
+test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-board geometry, bin-packing, and ordinals (H1, H4, H5, H7, H8, H9, M1-M3, M5, M7)', async () => {
   setup();
   const extra = [
     { id: 'dual-gnd', rev: 1, owned: 1, name: 'Dual ground module', type: 'Sensors', fit: {
@@ -818,7 +865,7 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
     { id: 'bb-btn', rev: 1, owned: 4, name: 'Breadboard button', type: 'Buttons and knobs', fit: {
       job: 'Button', me: 'the breadboard button', contact: 'lead', put: 'Push into {1} and {2} on the breadboard.',
       legs: [['1', 0, 0], ['2', 2, 0]], body: [{ x: 2.54, y: 0, w: 6, h: 6 }], ways: [{ from: '1', to: '2', press: 1, ohm: 0 }],
-      test: { t: 'Test breadboard button', legs: ['1', '2'], b: 'Touch {1} and {2}.', res: [['No beep', '', 'Press it.'], ['When pressed', 'ok', 'Works.']] },
+      test: { t: 'Test breadboard button', legs: ['1', '2'], b: 'Touch {1} and {2}.', res: [['No beep', '', 'Press {me}. Touch {1} and {2}.'], ['When pressed', 'ok', 'Works.']] },
     } },
     { id: 'long-btn', rev: 1, owned: 4, name: 'Long tactile push button', type: 'Buttons and knobs', fit: {
       solder: { me: 'the very long tactile momentary button', plain: true, legs: [['a', 0, 0], ['b', 2, 0]], ways: [{ from: 'a', to: 'b', press: 1, ohm: 0 }],
@@ -847,7 +894,7 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
   assert.equal(gndCables.length, 2, 'both independent GND legs must be wired');
   assert.ok(gndCables.some(c => c.a == 'mod.GND' || c.b == 'mod.GND') && gndCables.some(c => c.a == 'mod.GND2' || c.b == 'mod.GND2'));
 
-  // H4: variants switching jumper kind (mm vs ff) count BOTH in pr.needs
+  // H4: count the active variant, but require records for both.
   const h4P = {
     id: 'h4-vars', name: 'Variant jumpers', goal: 'Different jumper kind per variant.', board: 'pcb-a', wire: 'wire-a',
     with: {
@@ -869,8 +916,28 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
   };
   const h4R = checkOne(h4P, false);
   assert.equal(h4R.wrong, undefined, JSON.stringify(h4R.wrong));
-  const h4Needs = Object.fromEntries(makeSolder(h4P, h4R.plan).needs);
-  assert.ok(h4Needs.ff == 2 && h4Needs.mm == 2, `both variant jumper kinds must be counted: ${JSON.stringify(h4Needs)}`);
+  const sameTitle = structuredClone(h4P);
+  for (const v of sameTitle.variants) {
+    const cable = h4R.plan.cables[v.id].find(w => w.net == 'GND');
+    v.wiring = { [cable.b]: ['Ground cable', 'Connect the two headers.'] };
+  }
+  const both = makeSolder(sameTitle, h4R.plan), marks = new Set();
+  for (const v of sameTitle.variants) {
+    ST.v[h4P.id] = v.id;
+    marks.add(slug(both.wires().find(w => w.off && w.net == 'GND').t));
+  }
+  assert.equal(marks.size, 2, 'two different cables need separate build marks');
+  const selected = makeSolder(h4P, h4R.plan);
+  for (const [variant, used, unused] of [['vpin', 'ff', 'mm'], ['vsock', 'mm', 'ff']]) {
+    ST.v[h4P.id] = variant;
+    const needs = Object.fromEntries(selected.needs);
+    assert.equal(needs[used], 2);
+    assert.equal(needs[unused], undefined);
+  }
+  delete ST.v[h4P.id];
+  const mm = P.mm; delete P.mm;
+  try { assert.match(checkOne({ ...h4P, plan: h4R.plan }, true).wrong.join(), /id mm/); }
+  finally { P.mm = mm; }
 
   // H5: variant moving GND or disconnecting firmware pin rejected; non-numeric pin without pin.num rejected
   const h5BadGnd = structuredClone(h4P);
@@ -896,7 +963,14 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
 
   // H8: contact: "pin" row cannot act as a socket row (under)
   const h8P = structuredClone(h1P); h8P.with.rtop.part = 'pin-row';
-  assert.match(wrongSolder(h8P).join('\n'), /pin header cannot act as a socket row/);
+  assert.match(wrongSolder(h8P).join('\n'), /only a socket row/);
+
+  for (const contact of ['lead', 'pad']) {
+    P['pin-row'].fit.solder.contact = contact;
+    takeFits();
+    assert.match(wrongSolder(h8P).join(), /only a socket row/);
+  }
+  P['pin-row'].fit.solder.contact = 'pin'; takeFits();
 
   // H9: off-board custom 3D model with stand has distinct stand-transformed pins; off-board row has distinct pin coords
   const offBoardA = offPadsOf('board-a');
@@ -905,7 +979,34 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
   assert.notDeepEqual(h4Pr.OFF_PT['extp.1'], h4Pr.OFF_PT['extp.2'], 'off-board row pins must have distinct coordinates');
   assert.ok(h4Pr.flat([], []).includes('data-i="extp"'));
 
+  const { Path2D, createCanvas } = await import('@napi-rs/canvas'), doc = globalThis.document, path = globalThis.Path2D;
+  globalThis.document = { createElement: () => createCanvas(1, 1) }; globalThis.Path2D = Path2D;
+  try {
+    const T = await import('../../pinbin/static/vendor/three.module.min.js'), { models } = await import('../../pinbin/static/js/engine/models/index.js');
+    PLAN[h4Pr.id] = h4Pr;
+    for (const [variant, pin, y] of [['vpin', 'extp.1', 6], ['vsock', 'exts.1', 8.6]]) {
+      ST.v[h4Pr.id] = variant;
+      const scene = models(T).make(h4Pr.id), w = h4Pr.wires().find(w => [w.a, w.b].includes(pin));
+      scene.g.updateMatrixWorld(true);
+      const sleeve = scene.it.find(o => o.userData.id == w.id).children[+(w.b == pin)];
+      const box = new T.Box3().setFromObject(sleeve), center = box.getCenter(new T.Vector3()), [x, z] = h4Pr.mm(pin);
+      assert.ok(Math.hypot(center.x - x, center.z - z, box.min.y - y) < .01, JSON.stringify({ center, min: box.min, x, y, z }));
+    }
+  } finally {
+    delete ST.v[h4Pr.id]; delete PLAN[h4Pr.id];
+    if (doc === undefined) delete globalThis.document; else globalThis.document = doc;
+    if (path === undefined) delete globalThis.Path2D; else globalThis.Path2D = path;
+  }
+  assert.ok(Math.hypot(...offBoardA.pins.P1.slice(0, 2)) < .001);
+  assert.equal(offBoardA.pins.P1[2], 3.54);
+  const model = P['board-a'].m3[1], stand = model.stand.items;
+  model.stand.items = [{ is: 'self', at: [1, 2, 20], roll: 90, tilt: 90 }];
+  try { assert.deepEqual(offPadsOf('board-a').pins.P1, [1.04, -12.85, 18]); }
+  finally { model.stand.items = stand; }
+
   // M1: bin-packing stripsNeeded when cutLoss: 0 (three 21-pin rows from 40-pin stock need 3 strips, not 2)
+  assert.equal(stripsNeeded([6, 5, 3, 2, 2, 2], 10), 2);
+  assert.equal(stripsNeeded([6, 5, 3, 2, 2, 2], 10, 1), 3);
   const m1P = {
     id: 'm1-pack', name: 'Strip pack', goal: 'Three 21-pin headers.', board: 'pcb-a', wire: 'wire-a',
     with: {
@@ -918,6 +1019,7 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
     solder: [{ on: ['r1'] }],
     stages: [{ name: 'Try', try: [{ t: 'Test', b: 'Power on.' }] }],
   };
+  P['pcb-a'].fit.solder.board.most = 4; takeFits(); // Four external wires on each resistor leg.
   const m1R = checkOne(m1P, false);
   assert.equal(m1R.wrong, undefined, JSON.stringify(m1R.wrong));
   assert.equal(Object.fromEntries(makeSolder(m1P, m1R.plan).needs)['pin-row'], 3, 'three 21-pin cuts from 40-pin strips need 3 strips');
@@ -956,6 +1058,9 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
   const m3Pr = makeSolder(m3P, m3R.plan);
   const m3Step = m3Pr.steps().flatMap(g => g[1]).find(s => s.t == 'Test breadboard button');
   assert.ok(m3Step && !/\{[12]\}/.test(m3Step.b), m3Step?.b);
+  assert.match(m3Step.res[0][2], /Press the breadboard button/);
+  assert.doesNotMatch(JSON.stringify(m3Step.res), /[{}]/);
+  assert.match(makeSolder(h1P, h1R.plan).steps().flatMap(g => g[1]).find(s => s.on.includes('mod')).b, /beside the board/);
   // M7: bare-lead external button uses hookup wire with undefined k (never 'wire')
   const leadW = m3Pr.wires().find(w => w.off && (w.a.startsWith('btn.') || w.b.startsWith('btn.')));
   assert.ok(leadW && leadW.k === undefined, `expected undefined k for bare-lead wire, got ${leadW?.k}`);
@@ -981,4 +1086,36 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
   const slugR = checkOne(slugP, false);
   assert.equal(slugR.wrong, undefined, JSON.stringify(slugR.wrong));
   assert.ok(slugR.steps.every(s => s.length <= 80), `all step marks must fit 80 chars: ${slugR.steps.filter(s => s.length > 80)}`);
+});
+
+test('external outputs through closed contacts, with and without resistance', () => {
+  const part = (id, legs, f) => ({ id, me: 'the ' + id, legs, f: { legs: Object.keys(legs).map(n => [n]), ...f } });
+  const a = part('sender', { OUT: 'SIG', GND: 'GND' }, { gives: ['OUT'], sends: 5 });
+  const b = part('other', { OUT: 'SIG2', GND: 'GND' }, { gives: ['OUT'], sends: 5 });
+  const supply = part('main', { GND: 'GND', V: 'V' }, { supply: { V: { volts: 5, spare: 500 } } });
+  const read = (to, ohm = 0, from = 'SIG', extra = []) => {
+    const button = part('button', { a: from, b: to }, { ways: [{ from: 'a', to: 'b', press: 1, ohm, watt: .1 }] });
+    const all = [a, b, button, supply, ...extra], cast = Object.fromEntries(all.map(o => [o.id, o]));
+    return solderElectric({ all, cast, legSay: k => k, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]],
+      wires: [{ id: 'lead', off: 1, k: 'ff', net: 'SIG' }], wireParts: { ff: { name: 'Test wire', fit: { amps: .04 } } } });
+  };
+  const short = read('GND', 0, 'V').find(c => c[1] == 'Plus can touch minus');
+  assert.match(short[2], /When you use the button/);
+  assert.ok(short[3].includes('button'));
+  const load = part('load', { a: 'SIG', b: 'GND' }, { ways: [{ from: 'a', to: 'b', ohm: 100, watt: .1 }] });
+  assert.ok(read('GND', 1000, 'SIG', [load]).some(c => c[1] == 'The load gets too hot'));
+  for (const end of ['GND', 'V']) assert.ok(read(end).some(([k, t]) => k == 'stop' && t.includes('pushes against')));
+  assert.ok(read('SIG2').some(c => c[1] == 'Two parts send on the same wire'));
+  // 5 V across 100 ohms gives 50 mA and 0.25 W while the button is down.
+  const hot = read('GND', 100);
+  assert.ok(hot.some(c => c[0] == 'stop' && c[1] == 'The button gets too hot'), JSON.stringify(hot));
+  assert.ok(hot.some(c => c[1] == 'A wire is too thin' && c[2].includes('50 mA') && c[3].includes('lead')));
+  assert.ok(!hot.some(c => c[1].includes('pushes against')));
+  assert.ok(!read('GND', 1000).some(c => c[0] == 'stop'));
+  // At 5 V, a 2 V light and a closed 160-ohm contact pass 18.75 mA.
+  // At 5.25 V and 152 ohms, they pass 21.38 mA, above the 20 mA limit.
+  const light = part('light', { a: 'MID', b: 'GND' }, { ways: [{ from: 'a', to: 'b', one: 1, v: 2, max: 20 }] });
+  const near = read('MID', 160, 'SIG', [light]);
+  assert.ok(near.some(c => c[1] == 'The light is close to its limit'), JSON.stringify(near));
+  assert.ok(!read('MID', 220, 'SIG', [light]).some(c => c[1].includes('close to its limit')));
 });

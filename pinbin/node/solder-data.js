@@ -47,8 +47,8 @@ export function wrongSolder(d) {
     ask(!o.beside || o.under === undefined && o.edge === undefined && o.helps === undefined && o.on === undefined, at + 'beside parts sit off the board, so leave out under, edge, helps and on');
     ask(o.in === undefined || f.power && t[o.in] && !fitFor(t[o.in])?.power, at + 'in is only for a battery that sits inside a non-battery part');
     ask(!(o.in && o.plug), at + 'use plug for a battery socket, or in for a part that holds the battery, not both');
-    ask(!(f.row && o.legs === undefined && f.contact == 'pin'), at + 'a pin header cannot act as a socket row. Add legs to connect its pins, or use a socket strip');
-    ask(o.under === undefined || f.row && f.contact != 'pin' && o.legs === undefined && t[o.under] && padsOf(t[o.under].part)?.seat, at + 'under is only for a row of sockets, and must name a part that sits in sockets');
+    ask(!(f.row && o.legs === undefined && (f.contact || 'socket') != 'socket'), at + 'only a socket row can hold a part. Add legs to connect this row, or use a socket strip');
+    ask(o.under === undefined || f.row && (f.contact || 'socket') == 'socket' && o.legs === undefined && t[o.under] && padsOf(t[o.under].part)?.seat, at + 'under is only for a row of sockets, and must name a part that sits in sockets');
     ask(o.edge === undefined || (f.legs || f.row && o.legs !== undefined) && !o.beside && ['left', 'right', 'top', 'bottom'].includes(o.edge), at + 'edge must be left, right, top or bottom');
     ask(f.row ? Number.isInteger(o.n) && isN(o.n, 2, f.row) : o.n === undefined || !f.legs && Number.isInteger(o.n) && isN(o.n, 1, 20), at + (f.row ? `n must say how many holes the row has, from 2 to ${f.row}` : 'n is only for a thing without legs, from 1 to 20'));
     if (f.row && o.legs === undefined) continue;
@@ -163,12 +163,17 @@ export function wrongSolder(d) {
             else ask(false, `${label}add pin.num.${pin} to ${bo.part} so Pinbin can check ${net} in code`);
           }
         }
-        for (const [, n] of prog.matchAll(/\bpinMode\s*\(\s*([A-Za-z_]\w*)\s*,/g)) {
+        const used = new Set();
+        for (const [, op, first, second] of prog.matchAll(/\b(pinMode|digitalRead|digitalWrite|analogRead|analogWrite|attachInterrupt|tone|noTone|pulseIn|shiftOut)\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)?([A-Za-z_]\w*|\d+)\s*(?:,\s*([A-Za-z_]\w*))?/g)) {
+          used.add(first);
+          if (op == 'shiftOut' && second) used.add(second);
+        }
+        for (const n of used) {
           const decl = new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\s*[;,]|#define\\s+${n}\\s+A?\\d+\\b`).test(prog);
           if (decl && n != 'LED_BUILTIN') ask(activeNets.has(n), `${label}code uses the pin ${n}, but no leg of ${bid} goes to ${n}`);
         }
       };
-      if (d.variants?.length) {
+      if (Array.isArray(d.variants) && d.variants.length && d.variants.every(isO)) {
         for (const v of d.variants) {
           const eff = { ...(bo.legs || {}) };
           for (const [k, n] of Object.entries(v.legs || {})) if (k.startsWith(bid + '.')) { const p = k.slice(bid.length + 1); if (n === null) delete eff[p]; else eff[p] = n; }

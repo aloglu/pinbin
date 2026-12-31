@@ -311,6 +311,25 @@ NIGHT = {"name": "Night light", "goal": "A light for the night.", "board": "uno"
 PROJECT = {"do": "create", "kind": "project", "id": "night", "data": NIGHT}
 
 
+def test_solder_boards_need_a_part_id():
+    boards = {"front": {"part": "board", "name": "Front"}}
+    assert check("project", {**NIGHT, "boards": boards})["boards"] == boards
+    too_long = {"front": {"part": "board", "name": ""}}
+    too_long["front"]["name"] = "x" * (4001 - len(json.dumps(too_long)))
+    with pytest.raises(Invalid, match="at most 4000 characters"):
+        check("project", {**NIGHT, "boards": too_long})
+    for wrong in (["front"], {"front": []}, {"front": {}}, {"front": {"part": 1}}):
+        with pytest.raises(Invalid, match="boards must name each board.*Front board"):
+            check("project", {**NIGHT, "boards": wrong})
+
+
+def test_legacy_solder_projects_hold_jumper_records(s):
+    data = {**NIGHT, "solder": [{"on": ["led"]}], "with": {"led": {"part": "lamp", "beside": True}}}
+    do(s, LAMP, {**LAMP, "id": "ff", "data": {"name": "Jumper", "type": "Wires and sockets"}}, {**PROJECT, "data": data})
+    with pytest.raises(Conflict, match="Night light uses it"):
+        do(s, {"do": "remove", "id": "ff", "rev": 1})
+
+
 def test_a_project_holds_on_to_its_parts(s):
     do(s, LAMP)
     for bad in ({**NIGHT, "with": {"led": {"part": "none"}}}, {k: v for k, v in NIGHT.items() if k != "stages"}, {**NIGHT, "with": {}}, {**NIGHT, "with": ["lamp"]},

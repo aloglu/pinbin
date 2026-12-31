@@ -43,7 +43,7 @@ const MULTI_PROJECT = {
   stages: [{ name: 'Try on USB', try: [{ t: 'Send program', b: 'Copy and upload.', copy: true, url: ['https://maker.example/upload', 'Upload guide'] }] }],
   plan: {
     boards: { front: { at: [-29, 0] }, back: { at: [25, 0] } },
-    place: { fbtn: { x: 8, y: 3, turn: 0 }, fhdr: { x: 10, y: 5, turn: 2 }, bhdr: { x: 1, y: 18, turn: 1 }, chdr: { x: 4, y: 17, turn: 1 }, r1: { x: 6, y: 19, turn: 3, span: 4 }, led: { x: 4, y: 14, turn: 1 }, ctrl: { off: [-126.6, -26.7], size: [68.58, 53.34] } },
+    place: { fbtn: { board: 'front', x: 8, y: 3, turn: 0 }, fhdr: { board: 'front', x: 10, y: 5, turn: 2 }, bhdr: { board: 'back', x: 1, y: 18, turn: 1 }, chdr: { board: 'back', x: 4, y: 17, turn: 1 }, r1: { board: 'back', x: 6, y: 19, turn: 3, span: 4 }, led: { board: 'back', x: 4, y: 14, turn: 1 }, ctrl: { off: [-126.6, -26.7], size: [68.58, 53.34] } },
     wires: { all: [
       { net: 'GND', a: 'fbtn.b', b: 'fhdr.1', path: [[11.43, -3.81], [11.43, 1.27]] },
       { net: 'BTN', a: 'fbtn.a', b: 'fhdr.2', path: [[6.35, -3.81], [8.89, 1.27]] },
@@ -117,7 +117,12 @@ export const boards = size => async t => {
     quiet(p); await p.close();
   });
   await t.test('a solder project with two boards switches boards, keeps buttons still on press, and passes audit', async () => {
-    await p.go('project-sign2');
+    await p.evaluate("setMode('flat'); goTo('project-sign2'); return 1");
+    await p.is("ST.painted == 'project-sign2' && isFlat() && !M3.has(planNow().key3())");
+    assert.deepEqual(await p.evaluate("const pr = planNow(); return { wrong: pr.wrong(), stops: pr.checks().filter(c => c[0] == 'stop') }"), { wrong: [], stops: [] });
+    await p.tap('#sides button[data-side="bottom"]');
+    await p.is("is3() && M3.cur?.ready && VIEW.face == 'bottom'");
+    await p.tap('#sides button[data-side="top"]');
     await p.evaluate(`setMode('3d'); return 1`);
     await p.is(`!document.querySelector('#boards').hidden && document.querySelectorAll('#boards button').length == 3 && is3() && M3.cur?.ready`);
     assert.deepEqual(await p.all('#boards button'), ['All', 'Front board', 'Back board']);

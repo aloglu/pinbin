@@ -121,7 +121,7 @@ export function checkOne(d, stay) {
   if (wrong.length) return { wrong };
   try {
     const L = solder ? solderLayout(d, stay) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. ${L.only ? '' : `Use fewer or smaller parts, or change the connections${longer(d)}.`}`.trim()] };
-    const pr = planOf(d, L.plan), none = (pr.needs || []).filter(([k]) => !P[k]).map(([k]) => `${k}${KINDS[k] ? ` (${k == 'link' ? 'short wire, bent' : `jumper wire, ${low0(KINDS[k])}`})` : ''}`); if (none.length) return { wrong: [`${d.name}: it needs a part record with the id ${none.join(' and ')}. Create it first, with the count that the person tells you`] };
+    const pr = planOf(d, L.plan), none = [...new Set(eachVariant(pr, () => needsOf(pr).map(([k]) => k)).flat())].filter(k => !P[k]).map(k => `${k}${KINDS[k] ? ` (${k == 'link' ? 'short wire, bent' : `jumper wire, ${low0(KINDS[k])}`})` : ''}`); if (none.length) return { wrong: [`${d.name}: it needs a part record with the id ${none.join(' and ')}. Create it first, with the count that the person tells you`] };
     const all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
     const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
     if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };

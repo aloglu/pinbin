@@ -12,7 +12,7 @@ import re
 import threading
 
 from .engine import Engine, Trouble
-from .kinds import Invalid
+from .kinds import Invalid, cable_kinds
 from .pieces import with_pieces
 from .store import Conflict, Missing
 
@@ -197,7 +197,7 @@ class Work:
         plans = {e["id"] for e in did if e["kind"] == "project" and set(e.get("set", {"plan": 1})) != {"archived"}}  # The archive changes nothing on the desk
         long = _models(effects)  # Another model can make a breadboard shorter
         wires = {e["id"] for e in did if e["kind"] == "part" and "fit" in e.get("set", {"fit": 1})}  # What a wire can take. The layout names the wires of a breadboard
-        return [p["id"] for p in after["project"] if p["id"] in plans or "solder" not in p and (p.get("bread", "bread") in long or wires & {w["k"] for w in p.get("plan", {}).get("wires", [])}) or "solder" in p and bool(wires & (_cables(p) or ({"mm", "mf", "ff"} if (bool(p.get("boards")) or any(o.get("beside") for o in p["with"].values())) else set()))) or p["id"] in Work._users(after, parts)]
+        return [p["id"] for p in after["project"] if p["id"] in plans or "solder" not in p and (p.get("bread", "bread") in long or wires & {w["k"] for w in p.get("plan", {}).get("wires", [])}) or "solder" in p and not wires.isdisjoint(cable_kinds(p)) or p["id"] in Work._users(after, parts)]
 
     @staticmethod
     def _users(after, parts):
@@ -250,12 +250,6 @@ def _on_the_desk(build):
 def _models(effects):
     """The parts that get another 3D model, or lose one."""
     return {e["id"] for e in effects if e["kind"] == "part" and set(MODELS) & set(e.get("set", {}))}
-
-
-def _cables(project):
-    """The jumper wire part ids referenced in a solder layout's cables."""
-    cables = (project.get("plan") or {}).get("cables")
-    return {w["k"] for rows in cables.values() if isinstance(rows, list) for w in rows if isinstance(w, dict) and isinstance(w.get("k"), str)} if isinstance(cables, dict) else set()
 
 
 def _small(workshop, ids):

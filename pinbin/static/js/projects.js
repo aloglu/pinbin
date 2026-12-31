@@ -84,7 +84,11 @@ export function syncBuilds() {
     const { id } = pr, b = buildOf(id), w = WANT[id] || {}, was = b?.variant || pr.variants?.[0].id, variant = w.variant || was;
     ST.v[id] = variant;
     ST.wire[id] = Object.fromEntries(Object.entries({ ...b?.wires, ...w.wires }).filter(x => x[1]));
-    const all = flatSteps(pr).map(s => slug(s.t)), done = new Set(b?.done);
+    const steps = flatSteps(pr), all = steps.map(s => slug(s.t)), done = new Set(b?.done);
+    for (const s of steps) if (s.legacy && done.has(s.legacy) && !all.includes(s.legacy) && steps.filter(q => q.legacy == s.legacy).length == 1) {
+      done.delete(s.legacy);
+      done.add(slug(s.t));
+    }
     if (b?.state == 'built' && variant == was) all.forEach(s => done.add(s)); // A finished build stays finished when the words of a step change
     for (const [s, yes] of Object.entries(w.done || {})) if (yes) done.add(s); else done.delete(s);
     NOW[id] = { variant, done, count: all.filter(s => done.has(s)).length, of: all.length, next: all.findIndex(s => !done.has(s)) };

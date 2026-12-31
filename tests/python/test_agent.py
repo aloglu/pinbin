@@ -1228,15 +1228,19 @@ def test_multi_board_solder_project_via_mcp_share_and_delete_protection(web):
     kind, payload = share_shown(all_recs, "sign-two")
     assert kind == "project" and payload["project"][0]["boards"] == proj["data"]["boards"]
     assert {"pcb-a", "pcb-s", "ff", "mf", "uno"}.issubset({p["id"] for p in payload["part"]})
+    bare = {**now(web, "project", "sign-two"), "plan": {"cables": {"all": [{"a": "x.1", "b": "y.1"}]}}}
+    assert not {"mm", "mf", "ff"}.intersection(share_needs(bare, p_map))
+    assert {"mf", "ff"}.issubset(share_needs({**bare, "plan": {}}, p_map))
     # Cannot remove jumper wire parts (ff, mf) while the solder project uses them in plan.cables (H3)
     for jid in ("ff", "mf"):
         jp = now(web, "part", jid)
         jrm_text, jrm_bad = change(web, {"do": "remove", "id": jid, "rev": jp["rev"]})
         assert jrm_bad and "Sign lamp uses it" in jrm_text
     # Malformed non-dict boards field returns a clean validation error, not an unhandled exception (M4)
-    bad_boards = {**proj, "id": "bad-boards", "data": {**proj["data"], "boards": ["front", "back"]}}
-    bb_text, bb_bad = change(web, bad_boards)
-    assert bb_bad and "boards must name each board" in bb_text
+    for boards in (["front", "back"], {"front": None}, {"front": {}}, {"front": {"part": []}}):
+        bad_boards = {**proj, "id": "bad-boards", "data": {**proj["data"], "boards": boards}}
+        bb_text, bb_bad = change(web, bad_boards)
+        assert bb_bad and "boards must name each board" in bb_text
     # Active build on the desk blocks rewiring an external cable pin on ctrl (C7 stay protection)
     assert not change(web, {"do": "create", "kind": "build", "id": "build-sign", "data": {"project": "sign-two", "state": "building", "done": ["keep-usb-away"]}})[1]
     sign_now = now(web, "project", "sign-two")

@@ -1,8 +1,9 @@
 // How each part sits on a board that you solder: its legs, and the words for them. It comes from fit.solder of a part record. fit.js reads the records. No part and no project is named here.
 // Legs count in holes from the first leg, as in fit.js: x to the right, y toward you, for turn 0. 'n' is the space between two legs that can bend.
 import { P } from './core.js';
-import { FIT, PADS, voltsOf } from './fit.js';
-import { footprint, moved } from './own-shape.js';
+import { PITCH } from './drawing.js';
+import { FIT, PADS, QUARTER, bodyOf, legsAt, voltsOf } from './fit.js';
+import { footprint, laid, moved } from './own-shape.js';
 
 // board: what you solder on: { cols, rows, size, posts }. posts: the holes in its corners, and how much room a post needs. most: how many wires a point can have.
 // me: how a sentence names it. tag: its short name in the picture, and tags: the names of its legs there. say: a leg that has a better name than its own.
@@ -27,25 +28,27 @@ function modelOffOf(part) {
   const m3 = P[part]?.m3;
   if (m3?.[0] != 'data') return null;
   const d = m3[1], items = d.stand?.items || [{ is: 'self' }], fp = footprint(d, items);
-  const selfItem = items.find(i => i.is == 'self');
-  if (!fp || !selfItem || !Array.isArray(d.pins) || !d.pins.length) return fp ? { offBox: fp, size: [+(fp[1] - fp[0]).toFixed(1), +(fp[3] - fp[2]).toFixed(1)] } : null;
-  const base = { x: selfItem.at?.[0] || 0, y: selfItem.at?.[1] || 0, z: selfItem.at?.[2] || 0, a: selfItem.turn || 0 };
+  // A marker at the model origin follows the same nested groups and rotations as its body.
+  const marker = {}, base = laid({ ...d, items: [marker] }, items).find(x => x.i === marker)?.at[0];
+  if (!fp || !base || !Array.isArray(d.pins) || !d.pins.length) return fp ? { offBox: fp, size: [+(fp[1] - fp[0]).toFixed(1), +(fp[3] - fp[2]).toFixed(1)] } : null;
   const pins = {};
   for (const p of d.pins) if (p?.name && Array.isArray(p.at) && !pins[p.name]) {
-    const [x, y] = moved(base, [p.at[0] || 0, p.at[1] || 0, p.at[2] || 0]);
-    pins[p.name] = [+x.toFixed(2), +y.toFixed(2)];
+    pins[p.name] = moved(base, [p.at[0], p.at[1], p.at[2] || 0]).map(v => +v.toFixed(2));
   }
   return { offBox: fp, size: [+(fp[1] - fp[0]).toFixed(1), +(fp[3] - fp[2]).toFixed(1)], pins };
 }
 // How a part participates when it sits off a board for solder (beside: true). Uses fit.solder if present, or adapts its breadboard fit.
 export function offPadsOf(part) {
   const s = PADS[part], f = FIT[part], mod = modelOffOf(part);
+  const limits = Object.fromEntries(['gives', 'sends', 'hears', 'needs', 'both', 'same', 'io', 'volts'].filter(k => f?.[k] !== undefined).map(k => [k, f[k]]));
   if (s && !s.board) {
     const contact = s.contact || f?.contact || (s.row ? 'socket' : s.plain || s.bends ? 'lead' : 'pin');
     const useMod = !!(mod?.offBox && !f?.size), origin = useMod ? [mod.offBox[0], mod.offBox[2]] : [0, 0];
     const size = f?.size || mod?.size || sizeFrom(s.body, s.legs);
     const pins = f?.pin || (useMod && mod.pins && (!s.legs || s.legs.every(([n]) => mod.pins[n])) ? mod.pins : pinsFrom(s.legs, size, origin));
-    return { ...s, contact, holder: s.holder ?? f?.holder, size, pins, ...(useMod && { offBox: mod.offBox }), high: f?.high || [1.6, 0] };
+    const out = { ...limits, ...s, contact, holder: s.holder ?? f?.holder, size, pins, ...(useMod && { offBox: mod.offBox }), high: f?.high || [1.6, 0] };
+    if (f && !s.supply && s.legs) applySupply(out, f, s.legs.map(([n]) => n));
+    return out;
   }
   if (!f) return null;
   const legs = Array.isArray(f.legs) ? f.legs : Object.keys(f.pin || {}).map(n => [n, 0, 0]);
@@ -57,10 +60,12 @@ export function offPadsOf(part) {
   const out = {
     me: f.me, legs, ways: f.ways, free: f.free, say: f.say, test: f.test, holder: f.holder, contact, size, pins,
     ...(useMod && { offBox: mod.offBox }), high: f.high || [1.6, 0], src: f.src,
-    ...(f.io !== undefined && { io: f.io }), ...(f.gives && { gives: f.gives }), ...(f.sends !== undefined && { sends: f.sends }),
-    ...(f.hears !== undefined && { hears: f.hears }), ...(f.needs !== undefined && { needs: f.needs }),
-    ...(f.both && { both: f.both }), ...(f.same && { same: f.same }), ...(f.volts && { volts: f.volts }),
+    ...limits,
   };
+  applySupply(out, f, names);
+  return out;
+}
+function applySupply(out, f, names) {
   if (f.mark == 'U' && f.hubs) {
     const supply = {};
     for (const [k, ps] of Object.entries(f.hubs)) if (k != 'GND') for (const p of ps) {
@@ -70,12 +75,11 @@ export function offPadsOf(part) {
     out.supply = supply; out.gndPins = f.hubs.GND || ['GND'];
     out.free = names.filter(n => n != out.gndPins[0]);
     out.pin = { volts: f.volts, ma: f.pinMax, ...(f.all && { all: f.all }), ...(f.groups && { groups: f.groups }), most: f.most ?? f.volts, measure: f.can?.measure || [], ...(f.num && { num: f.num }) };
-  } else if (f.volts && names.includes('GND')) {
+  } else if (!out.gets && f.volts && names.includes('GND')) {
     const pLeg = POW_LEGS.find(n => names.includes(n)) || (f.ways || []).find(w => w.to == 'GND' && w.ma)?.from || (f.ways || []).find(w => w.from == 'GND' && w.ma)?.to;
     const ma = (f.ways || []).filter(w => w.ma && [w.from, w.to].includes('GND')).reduce((a, w) => a + w.ma, 0);
     if (pLeg) { out.gets = [[pLeg, f.volts[0], f.volts[1]]]; if (ma > 0) out.ma = ma; }
   }
-  return out;
 }
 export function rowPins(n) { // Physical pin positions for a standalone off-board header/socket row
   const w = Math.max(10, +((n - 1) * 2.54 + 6).toFixed(1)), h = 8;
@@ -98,4 +102,31 @@ function pinsFrom(legs, [w, h], [ox, oy] = [0, 0]) {
   const xs = legs.map(l => typeof l[1] == 'number' ? l[1] : 4), ys = legs.map(l => typeof l[2] == 'number' ? l[2] : 0);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), spanX = (Math.max(...xs) - x0) * 2.54, spanY = (Math.max(...ys) - y0) * 2.54;
   return Object.fromEntries(legs.map((l, i) => [l[0], [+(ox + (w - spanX) / 2 + (xs[i] - x0) * 2.54).toFixed(2), +(oy + (h - spanY) / 2 + (ys[i] - y0) * 2.54).toFixed(2)]]));
+}
+
+// The planner and the saved layout check use the same physical limits.
+export const spansOf = f => f.legs.some(l => l[1] == 'n') ? (f.spans || (f.bends ? [4, 5] : [1, 2])) : [0];
+export const canOverlap = (a, b) => (a.seat && a.z >= 4 && !b.z) || (b.seat && b.z >= 4 && !a.z);
+export const hits = (a, b, pad = 0) => a[0] < b[2] + pad - 1e-6 && b[0] < a[2] + pad - 1e-6 && a[1] < b[3] + pad - 1e-6 && b[1] < a[3] + pad - 1e-6;
+export function bodyBoxOf(o, turn, span) { // Axis-aligned [x0, y0, x1, y1] in mm around the first leg
+  const f = o.f, [is, d] = o.p?.m3 || [];
+  if (f.row) {
+    const [x, y] = QUARTER([(o.n - 1) * PITCH, 0], turn);
+    return [Math.min(0, x) - 1.27, Math.min(0, y) - 1.27, Math.max(0, x) + 1.27, Math.max(0, y) + 1.27];
+  }
+  if (f.body == 'rod' || Array.isArray(f.body)) {
+    const xs = [], ys = [];
+    for (const s of bodyOf(f, span)) {
+      if (s.w) { const [x, y] = QUARTER([s.x, s.y], turn), hw = (turn % 2 ? s.h : s.w) / 2, hh = (turn % 2 ? s.w : s.h) / 2; xs.push(x - hw, x + hw); ys.push(y - hh, y + hh); }
+      else { const a = QUARTER(s.a, turn), b = QUARTER(s.b, turn); xs.push(a[0] - s.r, a[0] + s.r, b[0] - s.r, b[0] + s.r); ys.push(a[1] - s.r, a[1] + s.r, b[1] - s.r, b[1] + s.r); }
+    }
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
+  if (is == 'data' && d.stand) {
+    const fp = footprint(d, d.stand.items);
+    if (fp) { const cs = [[fp[0], fp[2]], [fp[1], fp[2]], [fp[0], fp[3]], [fp[1], fp[3]]].map(q => QUARTER(q, turn)); return [Math.min(...cs.map(q => q[0])), Math.min(...cs.map(q => q[1])), Math.max(...cs.map(q => q[0])), Math.max(...cs.map(q => q[1]))]; }
+  }
+  if (is == 'ely' && f.legs?.length == 2) { const r = o.p.m3[1] / 2, [x, y] = QUARTER([f.legs[1][1] * PITCH / 2, 0], turn); return [x - r, y - r, x + r, y + r]; }
+  if (f.legs) { const l = legsAt(f, { x: 0, y: 0, turn, span }).map(([, x, y]) => [x * PITCH, y * PITCH]); return [Math.min(...l.map(q => q[0])) - 1.3, Math.min(...l.map(q => q[1])) - 1.3, Math.max(...l.map(q => q[0])) + 1.3, Math.max(...l.map(q => q[1])) + 1.3]; }
+  return [-4, -4, 4, 4];
 }

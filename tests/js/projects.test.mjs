@@ -137,6 +137,23 @@ test('the other variant keeps the steps that both have, and names the wires that
   assert.deepEqual([...d.js('leftOver(PLAN.meter)')], [only[0]]);
 });
 
+test('the same title cannot hide a different soldered wire', async () => {
+  const d = await device(server([{ id: 'b', project: 'meter', state: 'building', variant: 'b', done: ['signal'] }]));
+  const check = (a, b) => d.js("leftOver({ id: 'meter', variants: PLAN.meter.variants, wires: () => ST.v.meter == 'a' ? [{ t: 'Signal', a: 'x.1', b: 'y.1' }] : [{ t: 'Signal', a: '" + a + "', b: '" + b + "' }] })");
+  assert.deepEqual([...check('x.1', 'z.1')], ['Signal']);
+  assert.deepEqual([...check('y.1', 'x.1')], []);
+  assert.equal(d.js('ST.v.meter'), 'b');
+});
+
+test('old marks for a test with a part name still count after expansion', async () => {
+  const s = server([{ id: 'b', project: 'meter', state: 'building', variant: 'a', done: ['check-me'] }]);
+  s.part = structuredClone(s.part);
+  s.part.find(p => p.id == 'switch-a').fit.solder.test.t = 'Check {me}';
+  const d = await device(s);
+  assert.equal(d.js("isDone('meter', flatSteps(PLAN.meter).find(s => s.legacy == 'check-me'))"), true);
+  assert.equal(d.js('NOW.meter.count'), 1);
+});
+
 test('a project that is built has its parts, and another project says so', async () => {
   const s = server([{ id: 'build-night-1', rev: 1, at: {}, project: 'night', state: 'built' }]), d = await device(s);
   assert.match(d.js('takenSay(PLAN.timer)'), /Night light has/);

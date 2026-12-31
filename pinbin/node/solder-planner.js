@@ -1,16 +1,12 @@
 // The route planner for a board that you solder. It knows no project. The data says which points there are, what connects to what,
 // which parts may move and which pins may swap. The planner chooses their places, the order of the points in each connection, and the
 // way of every wire on the back. It works in millimeters from the middle of the board, seen from the side with the parts.
-import { PITCH } from '../static/js/engine/drawing.js';
-import { P } from '../static/js/engine/core.js';
-import { QUARTER, bodyOf, legsAt } from '../static/js/engine/fit.js';
-import { footprint } from '../static/js/engine/own-shape.js';
+import { QUARTER } from '../static/js/engine/fit.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
-import { offPadsOf, padsOf } from '../static/js/engine/solder-fit.js';
+import { bodyBoxOf, canOverlap, hits, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
 import { makeSolder, planCables, solderCast } from '../static/js/engine/solder-project.js';
 
 const boxOf = p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of p) { if (q[0] < a) a = q[0]; if (q[1] < b) b = q[1]; if (q[0] > c) c = q[0]; if (q[1] > d) d = q[1]; } return [a, b, c, d]; }, apart2 = (a, b, e) => a[0] > b[2] + e || b[0] > a[2] + e || a[1] > b[3] + e || b[1] > a[3] + e;
-const hits = (a, b, pad = 0) => a[0] < b[2] + pad - 1e-6 && b[0] < a[2] + pad - 1e-6 && a[1] < b[3] + pad - 1e-6 && b[1] < a[3] + pad - 1e-6;
 const postBox = ([x, y, r]) => [x - r, y - r, x + r, y + r];
 
 export function solderer(need) {
@@ -192,27 +188,8 @@ function pinLines(legs) { // Split a socketed part's legs into straight consecut
   by(2, 1); by(1, 2); return out;
 }
 
-function bodyBoxOf(o, turn, span) { // Axis-aligned [x0, y0, x1, y1] in mm around the first leg
-  const f = o.f, [is, d] = o.p?.m3 || [];
-  if (f.body == 'rod' || Array.isArray(f.body)) {
-    const xs = [], ys = [];
-    for (const s of bodyOf(f, span)) {
-      if (s.w) { const [x, y] = QUARTER([s.x, s.y], turn), hw = (turn % 2 ? s.h : s.w) / 2, hh = (turn % 2 ? s.w : s.h) / 2; xs.push(x - hw, x + hw); ys.push(y - hh, y + hh); }
-      else { const a = QUARTER(s.a, turn), b = QUARTER(s.b, turn); xs.push(a[0] - s.r, a[0] + s.r, b[0] - s.r, b[0] + s.r); ys.push(a[1] - s.r, a[1] + s.r, b[1] - s.r, b[1] + s.r); }
-    }
-    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-  }
-  if (is == 'data' && d.stand) {
-    const fp = footprint(d, d.stand.items);
-    if (fp) { const cs = [[fp[0], fp[2]], [fp[1], fp[2]], [fp[0], fp[3]], [fp[1], fp[3]]].map(q => QUARTER(q, turn)); return [Math.min(...cs.map(q => q[0])), Math.min(...cs.map(q => q[1])), Math.max(...cs.map(q => q[0])), Math.max(...cs.map(q => q[1]))]; }
-  }
-  if (is == 'ely' && f.legs?.length == 2) { const r = o.p.m3[1] / 2, [x, y] = QUARTER([f.legs[1][1] * PITCH / 2, 0], turn); return [x - r, y - r, x + r, y + r]; }
-  if (f.legs) { const l = legsAt(f, { x: 0, y: 0, turn, span }).map(([, x, y]) => [x * PITCH, y * PITCH]); return [Math.min(...l.map(q => q[0])) - 1.3, Math.min(...l.map(q => q[1])) - 1.3, Math.max(...l.map(q => q[0])) + 1.3, Math.max(...l.map(q => q[1])) + 1.3]; }
-  return [-4, -4, 4, 4];
-}
-
 function matchRows(data, cast) { // Pair every seated socket row (without legs of its own, and not a pin header) with its pin line on a socketed part
-  const seats = Object.values(cast).filter(o => !o.beside && o.f.seat && o.f.legs), rows = Object.values(cast).filter(o => !o.beside && o.f.row && o.f.contact != 'pin' && !Object.keys(o.legs || {}).length);
+  const seats = Object.values(cast).filter(o => !o.beside && o.f.seat && o.f.legs), rows = Object.values(cast).filter(o => !o.beside && o.f.row && (o.f.contact || 'socket') == 'socket' && !Object.keys(o.legs || {}).length);
   const lines = Object.fromEntries(seats.map(s => [s.id, pinLines(s.f.legs)])), map = Object.fromEntries(seats.map(s => [s.id, []])), taken = new Set();
   const ptsOf = id => (data.solder || []).find(s => s.on.includes(id))?.pts || [];
   for (const r of rows) {
@@ -316,12 +293,12 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms) {
   const move = Object.fromEntries(legged.map(o => [o.id, {
     pads: Object.fromEntries(o.f.legs.map(([l, x, y]) => [`${o.id}.${l}`, [x, y]])),
     turns: o.f.turns || (o.f.plain && o.f.legs.length == 2 ? [0, 1] : [0, 1, 2, 3]),
-    spans: o.f.legs.some(l => l[1] == 'n') ? (o.f.spans || (o.f.bends ? [4, 5] : [1, 2])) : [0],
-    box: (t, s) => o.f.row ? (() => { const cs = [[0, 0], [(o.n - 1) * PITCH, 0]].map(q => QUARTER(q, t)); return [Math.min(...cs.map(q => q[0])) - 1.27, Math.min(...cs.map(q => q[1])) - 1.27, Math.max(...cs.map(q => q[0])) + 1.27, Math.max(...cs.map(q => q[1])) + 1.27]; })() : bodyBoxOf(o, t, s), edge: o.edge,
+    spans: spansOf(o.f),
+    box: (t, s) => bodyBoxOf(o, t, s), edge: o.edge,
   }]));
   const nets = Object.fromEntries(Object.entries(v0Nets).filter(([, l]) => l.length > 1).map(([n, pads]) => [n, { job: jobOf(n), pads }]));
   const baseNeed = { ...board, keep: [], at: {}, always, move, nets, together, near, gap: .4, variants: { [v0.id]: {} } };
-  const over = (a, b) => { const za = boardCast[a].f.z || 0, zb = boardCast[b].f.z || 0; return (boardCast[a].f.seat && za >= 4 && zb == 0) || (boardCast[b].f.seat && zb >= 4 && za == 0); };
+  const over = (a, b) => canOverlap(boardCast[a].f, boardCast[b].f);
   let S;
   try { S = solderer(baseNeed); } catch (e) { return { bad: e.message }; }
   const t0 = Date.now(); let best = null, lastErr = 'Parts do not fit together on this board';
@@ -376,7 +353,7 @@ export function planSolder(data, { ms = 25000 } = {}) {
     const bCast = Object.fromEntries(Object.entries(cast).filter(([, o]) => !o.beside && !o.in && (o.board || (o.plug && cast[o.plug]?.board)) == bid));
     const r = planOneBoard(board, bCast, data, brain?.id, variants, Math.max(4000, Math.floor(ms / bSpecs.length)));
     if (r.bad) return { bad: `${bSpec.name}: ${r.bad}` };
-    Object.assign(place, r.place);
+    for (const id of Object.keys(bCast)) place[id] = { ...r.place[id], board: bid };
     for (const v of variants) wires[v.id].push(...r.wires[v.id]);
     boardsAt[bid] = { at: [+(bx + board.size[0] / 2).toFixed(1), 0] };
     bx += board.size[0] + gap;

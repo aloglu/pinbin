@@ -12,7 +12,7 @@ export function solderCheck(need) {
   const parted = W => (need.together || []).filter(([a, b]) => !W.some(w => w.a == a && w.b == b || w.a == b && w.b == a)); // Points that need a wire of their own between them, such as a capacitor and the part that it helps
   // Everything that is wrong with the wires of a board, also with wires that a person planned. It does not use the search.
   function judge(W, at, nets) { // nets: what must be joined, by name. Without it, only the ways of the wires are checked.
-    const P = Object.fromEntries(Object.entries(at).map(([k, h]) => [k, XY(h)])), used = [...new Set([...W.flatMap(w => [w.a, w.b]), ...(need.always || [])])], bad = [], cross = []; const n = {};
+    const P = Object.fromEntries(Object.entries(at).map(([k, h]) => [k, XY(h)])), used = [...new Set([...W.flatMap(w => [w.a, w.b]), ...(need.always || [])])], bad = [], cross = []; const n = { ...need.ends };
     for (const w of W) { const p = w.path; for (const [q, k] of [[p[0], w.a], [p.at(-1), w.b]]) if (Math.hypot(q[0] - P[k][0], q[1] - P[k][1]) > .02) bad.push(['misses', k, w.a + '-' + w.b]); for (const k of [w.a, w.b]) n[k] = (n[k] || 0) + 1;
       for (const k of used) if (k != w.a && k != w.b && p.some((b, i) => i && segDist(P[k], p[i - 1], b) < SOLDER.clear - .05)) bad.push(['covers', k, w.a + '-' + w.b]); if (p.some(q => Math.abs(q[0]) > half[0] - SOLDER.edge + .3 || Math.abs(q[1]) > half[1] - SOLDER.edge + .3) || need.posts.some(q => p.some((b, i) => i && segDist(q, p[i - 1], b) < q[2] + SOLDER.wire - .05))) bad.push(['off the board', '', w.a + '-' + w.b]); }
     for (const [a, b] of parted(W)) bad.push(['not direct', a, b]);

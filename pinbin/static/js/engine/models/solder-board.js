@@ -63,16 +63,21 @@ export function SOLDER3(K) {
     const shown = !multi || scope == 'all' ? Object.values(pr.cast) : Object.values(pr.cast).filter(o => o.boardId == scope);
     const inPlace = id => { const o = M3?.cur?.it?.find(o => o.userData.id == id); return !(o && (!o.visible || o.position.y > 1)); }; // Is this row of sockets on the board at this moment?
     // Top-side physical contact for permanent 3D cable geometry (independent of camera flip or previous scene state)
+    const offHeight = k => {
+      const [id, pin] = k.split('.'), o = pr.cast[id];
+      if (o.f.row) return o.contact == 'pin' ? 6 : 8.6;
+      return (o.f.high?.[0] || 0) + (o.f.pins?.[pin]?.[2] ?? o.f.high?.[1] ?? 0);
+    };
     const contact3 = k => {
       const [x, z] = pr.mm(k);
-      if (!Array.isArray(k) && pr.OFF_PT?.[k]) { const o = pr.cast[k.split('.')[0]]; return [x, (o?.f.high?.[0] || 0) + (o?.f.high?.[1] || 0), z]; }
+      if (!Array.isArray(k) && pr.OFF_PT?.[k]) return [x, offHeight(k), z];
       const h = String(Array.isArray(k) ? k : pr.AT[k]), bid = !Array.isArray(k) ? pr.cast[k.split('.')[0]]?.boardId : (scope != 'all' ? scope : boards[0].id);
       const row = pr.rowsOf.find(o => (!bid || o.boardId == bid) && o.holes.some(q => String(q) == h)), own = !Array.isArray(k) && pr.cast[k.split('.')[0]];
       return [x, row ? 8.6 : own?.f?.row ? (own.contact == 'pin' ? 6 : 8.6) : .3, z];
     };
     P3[pr.id] = k => {
       const [x, z] = pr.mm(k);
-      if (!Array.isArray(k) && pr.OFF_PT?.[k]) { const o = pr.cast[k.split('.')[0]]; return [x, (o?.f.high?.[0] || 0) + (o?.f.high?.[1] || 0), z]; }
+      if (!Array.isArray(k) && pr.OFF_PT?.[k]) return [x, offHeight(k), z];
       const h = String(Array.isArray(k) ? k : pr.AT[k]), bid = !Array.isArray(k) ? pr.cast[k.split('.')[0]]?.boardId : (scope != 'all' ? scope : boards[0].id);
       const row = pr.rowsOf.find(o => (!bid || o.boardId == bid) && o.holes.some(q => String(q) == h)), own = !Array.isArray(k) && pr.cast[k.split('.')[0]];
       return [x, M3?.under() ? -2.4 : row && inPlace(row.id) ? 8.6 : own?.f?.row ? (own.contact == 'pin' ? 6 : 8.6) : .3, z];
