@@ -74,7 +74,7 @@ export function MORE3(K) {
     const [x, y, w, h] = pr.box; return { g, it, fam: pr.id, max: 1.5, view: [-.13, .56], focus: [x + 1, 0, y + 4, x + w - 1, 24, y + h + 2] };
   }
   const slab = f => { const g = group(); bx(g, 0, -1.6, 0, f.size[0], 1.6, f.size[1], std('#3a3f44', .6)); return g; }; // A board without a model
-  const soldered = SOLDER3({ ...K, own, sockets });
+  const soldered = SOLDER3({ ...K, own, sockets, npn });
   return {
     data: own.data, family: FAM3({ ...K, sockets, npn, plug, link }),
     project: k => { const id = /^project (\S+)/.exec(k)?.[1] || k, pr = PLAN[id]; return pr?.solder ? soldered(pr) : pr?.made ? desk(pr) : null; }, // The key of a project names its version too, so a new layout gets a new model

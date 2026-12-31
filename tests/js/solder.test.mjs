@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { netsOf, planSolder, solderer, wireOrder } from '../../pinbin/node/solder-planner.js';
-import { P } from '../../pinbin/static/js/engine/core.js';
+import { P, PLAN } from '../../pinbin/static/js/engine/core.js';
 import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { softPath } from '../../pinbin/static/js/engine/solder.js';
 import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
@@ -23,7 +23,7 @@ test('a small board: the planner goes around points, picks a free pin and keeps 
 test('a wire between two rows of points bends around them', () => { const row = Object.fromEntries(Array.from({ length: 6 }, (_, i) => ['w' + i, [i + 3, 5]])), n = { cols: 10, rows: 10, pitch: 2.54, size: [30, 30], most: 2, posts: [], keep: [], at: { A: [5, 2], B: [5, 8], ...row }, always: Object.keys(row), move: {}, nets: { x: { job: 's', pads: ['A', 'B'] } }, variants: { v: {} } }, S = solderer(n), r = S.route({ place: {}, pin: {}, order: { v: { x: ['A', 'B'] } } }, 'v'); assert.deepEqual(r.J.bad, []); assert.ok(r.wires[0].path.length > 2 && r.J.len > 15.3 && r.J.len < 24, r.J.len); });
 test('round bends start and end on the same points', () => { const p = [[0, 0], [10, 0], [10, 10]], q = softPath(p); assert.deepEqual(q[0], p[0]); assert.deepEqual(q.at(-1), p[2]); assert.ok(Math.min(...q.map(a => Math.hypot(a[0] - 10, a[1]))) > .2, 'round'); assert.ok(q.every(a => a[1] < .01 || a[0] > 8.9), 'close to the plan'); assert.deepEqual(softPath([[0, 0], [2, 0]]).length, 7); });
 
-test('planSolder plans a board with socket rows, edges, helps, variants, and legless parts', () => {
+test('planSolder plans a board with socket rows, edges, helps, variants, and legless parts', async () => {
   const records = sample(); take({ draft: [], ...records }); takeFits();
   // Add a custom part with explicit solder.body (box + round), a vertical socketed part, and a bare part without body/stand
   const extra = [
@@ -142,4 +142,18 @@ test('planSolder plans a board with socket rows, edges, helps, variants, and leg
   const svg = lpr.flat([], []);
   assert.ok(svg.includes('#35b757'), 'green LED dome drawn in flat solder view');
   assert.ok(svg.includes('#26292c'), 'TO-92 transistor drawn in flat solder view');
+  // The 3D model of a solder board with a ready-made LED and TO-92 transistor also builds cleanly
+  const { Path2D, createCanvas } = await import('@napi-rs/canvas'), wasDoc = globalThis.document, wasPath = globalThis.Path2D;
+  globalThis.document = { createElement: () => createCanvas(1, 1) }; globalThis.Path2D = Path2D;
+  try {
+    const T = await import('../../pinbin/static/vendor/three.module.min.js'), { models } = await import('../../pinbin/static/js/engine/models/index.js');
+    PLAN[lpr.id] = lpr;
+    const m = models(T).make(lpr.id);
+    assert.ok(m?.g && m.it.length >= Object.keys(lpr.cast).length + lpr.wires().length + 1);
+    assert.ok(m.it.some(o => o.userData.id == 'q1') && m.it.some(o => o.userData.id == 'led'));
+  } finally {
+    delete PLAN[lpr.id];
+    if (wasDoc === undefined) delete globalThis.document; else globalThis.document = wasDoc;
+    if (wasPath === undefined) delete globalThis.Path2D; else globalThis.Path2D = wasPath;
+  }
 });
