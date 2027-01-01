@@ -193,11 +193,12 @@ test('which pins give power, read for sure, or are not known (1d)', () => {
     'const byte A = 2; gpio_set_direction(A, GPIO_MODE_OUTPUT);',
     'const byte X = 1, A = 2; pinMode(A, OUTPUT);',
   ]) assert.ok(el(bare, p).some(c => c[0] == 'stop' && /has no resistor/.test(c[1])), p);
-  // Not known: array, helper, library -> Check first if dangerous, silent if safe either way
+  // Lists and helper parameters resolve to the same output.
   for (const p of [
     'const byte A = 2; const byte ALL[] = { A }; for (byte p : ALL) pinMode(p, OUTPUT);',
     'const byte A = 2; void on(byte p) { pinMode(p, OUTPUT); } void setup() { on(A); }',
-    'const byte A = 2; Light x(A);',
+  ]) assert.ok(el(bare, p).some(c => c[0] == 'stop' && /has no resistor/.test(c[1])), p);
+  for (const p of ['const byte A = 2; Light x(A);',
   ]) {
     const bad = el(bare, p); assert.equal(bad.filter(c => c[0] == 'stop').length, 0, p);
     assert.ok(bad.some(c => c[0] == 'check' && /cannot read from the program what pin 2 does/.test(c[1]) && /has no resistor/.test(c[2])), p);

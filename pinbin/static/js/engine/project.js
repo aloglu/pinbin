@@ -1,3 +1,4 @@
+import { assignPins, bare, programPins } from './pins.js';
 // From a project's data to everything on its page: wires, steps, checks, help, drawings and the program. No project is named here.
 // The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records, as fit.js reads them.
 import { BREADS, RIGHT, ROWY, TWO, breadWith, hole as holeOn, onRight } from './drawing.js';
@@ -51,19 +52,20 @@ export function castOf(data) {
 }
 // What a pin must be able to do follows from the program.
 export const says = (program, net, f) => new RegExp(`\\b${f}\\s*\\(\\s*(?:digitalPinToInterrupt\\s*\\(\\s*)?${net}\\b`).test(program);
-// The program without the words in comments and texts. Each sign keeps its place
-export const bare = program => program.replace(/(\x22|\x27)(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+export { bare };
 const isRes = o => hasBands(o.p.fit?.ohm);
-const isPin = (program, net) => new RegExp(`\\b${net}\\s*=\\s*A?\\d+\\s*[;,]`).test(bare(program));
+const isPin = (program, net) => programPins(program).numbers.has(net);
 const pinModeOf = (prog, n, m) => new RegExp(`\\bpinMode\\s*\\(\\s*${n}\\s*,\\s*${m}\\b`).test(prog);
 export function pinRole(program, n) {
-  const prog = bare(program);
+  const info = programPins(program), prog = bare(program) + '\n' + info.calls;
   if (pinModeOf(prog, n, '(?:OUTPUT|1)')
     || says(prog, n, '(?:analogWrite|tone|ledcAttach(?:Pin|Channel)?)')
     || new RegExp(`\\bshiftOut\\s*\\(\\s*(?:[^,)]+,\\s*)?${n}\\b`).test(prog)
     || /\bServo\b/.test(prog) && says(prog, n, 'attach') && !pinModeOf(prog, n, 'INPUT\\w*')
     || says(prog, n, 'digitalWrite') && !pinModeOf(prog, n, 'INPUT\\w*')
     || new RegExp(`\\bgpio_set_direction\\s*\\(\\s*(?:\\(\\s*gpio_num_t\\s*\\)\\s*)?${n}\\s*,\\s*GPIO_MODE_(?:INPUT_)?OUTPUT\\w*`).test(prog)) return 'out';
+  if (says(prog, n, 'attach')) return 'unknown';
+  if (pinModeOf(info.calls, n, 'INPUT\\w*') || says(info.calls, n, '(?:digitalRead|analogRead|pulseIn(?:Long)?)')) return 'in';
   const withoutDecl = prog.replace(new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\b`, 'g'), ''), id = new RegExp(`\\b${n}\\b`);
   if (!id.test(withoutDecl)) return 'unused';
   const cleaned = withoutDecl
@@ -74,7 +76,10 @@ export function pinRole(program, n) {
     .replace(pinModeOf(prog, n, 'INPUT\\w*') ? new RegExp(`\\bdigitalWrite\\s*\\(\\s*${n}\\s*,\\s*(?:HIGH|LOW|1|0)\\s*\\)`, 'g') : /(?!)/, '');
   return id.test(cleaned) ? 'unknown' : 'in';
 }
-export const jobOf = (program, net) => says(program, net, 'attachInterrupt') ? 'notice' : says(program, net, 'analogRead') ? 'measure' : says(program, net, 'analogWrite') ? 'dim' : 'any';
+export const jobOf = (source, net) => {
+  const program = bare(source) + '\n' + programPins(source).calls;
+  return says(program, net, 'attachInterrupt') ? 'notice' : says(program, net, 'analogRead') ? 'measure' : says(program, net, 'analogWrite') ? 'dim' : 'any';
+};
 
 // The supplies of a board, such as 3V3 and 5V. The one that its own pins work with comes first
 export const powersOf = B => Object.keys(B.hubs).filter(n => kindOf(n) == 'pow').sort((a, b) => (voltsOf(b) == B.volts) - (voltsOf(a) == B.volts));
@@ -115,7 +120,7 @@ export function openOnly(f, seat) {
 // ---- The light test. Pinbin adds it to every program with an LED: two blinks when the program starts. Then a broken or turned LED does not look like another mistake.
 export function glowsOf(data, program) { // Which pin lights each LED, and whether that pin must be HIGH for it. Only resistors may be in between, and only pins that give power for sure.
   const cast = Object.values(castOf(data)), over = n => { const s = [n]; for (const x of s) for (const o of cast) for (const w of o.f.ways || []) if (w.ohm && !w.sense) for (const [a, b] of [[w.from, w.to], [w.to, w.from]]) if (o.legs[a] == x && !kindOf(x) && !s.includes(o.legs[b])) s.push(o.legs[b]); return s; };
-  return cast.filter(o => o.f.hello).map(o => { const a = over(o.legs.plus), b = over(o.legs.minus), pin = l => l.find(n => !kindOf(n) && isPin(program, n) && pinRole(program, n) == 'out'); return { o, pin: b.includes('GND') ? pin(a) : a.some(n => kindOf(n) == 'pow') ? pin(b) : undefined, high: b.includes('GND') }; });
+  return cast.filter(o => o.f.hello).map(o => { const a = over(o.legs.plus), b = over(o.legs.minus), pin = l => l.find(n => !kindOf(n) && programPins(program).edits.some(e => e.name == n && e.global) && pinRole(program, n) == 'out'); return { o, pin: b.includes('GND') ? pin(a) : a.some(n => kindOf(n) == 'pow') ? pin(b) : undefined, high: b.includes('GND') }; });
 }
 export function withHello(data, program) {
   const l = [...new Map(glowsOf(data, program).filter(g => g.pin).map(g => [g.pin, g])).values()], at = /(void\s+setup\s*\(\s*(?:void)?\s*\)\s*\{)([^\n]*)\n/.exec(bare(program)); if (!l.length || !at) return { program, glows: [] };
@@ -235,7 +240,7 @@ export function make(data, plan, code = '') {
   // ---- Checks: what is wrong stands first, then what needs a look, then what is right and why
   const pr = {
     made: 1, id: data.id, name: data.name, goal: data.goal, saved: data.about || '', screen: data.screen, data, plan, need, cast: all, loose: Object.fromEntries(Object.values(boards).map(o => [o.f.mark, o.id])),
-    program: code.replace(/\b(\w+)(\s*=\s*)(A?\d+)(\s*[;,])/g, (t, n, a, v, z) => plan.pin?.[n] ? n + a + numOf(n) + z : t), wires, steps, point, seats: Object.entries(LEG).map(([l, k]) => [l.split('.')[0], k]), LEG, wiresOf, moved, main: B, grid, pinAt, screens: loose.map(o => o.id),
+    program: assignPins(code, plan.pin, numOf), wires, steps, point, seats: Object.entries(LEG).map(([l, k]) => [l.split('.')[0], k]), LEG, wiresOf, moved, main: B, grid, pinAt, screens: loose.map(o => o.id),
     usb: B.seat ? (([x, y], t) => { const [u, v] = QUARTER(B.usb, t), [a, b] = hole(ROW_AT[y] + x); const [is, d] = P[B.id].m3 || []; return [a + u, b + v, faceOf(is == 'data' && d, B) + B.usb[2]]; })([placeOf(B).x, placeOf(B).y], placeOf(B).turn) : (([x, y]) => [x + B.usb[0], y + B.usb[1], B.high[0] + B.usb[2]])(moved(B)),
     show: k => k[1] == '.' ? show(k) : grid.two && /^[a-j]\d/.test(k) ? named2(k) : '', base: [...breads, ...B.seat ? [] : [B.id], ...loose.map(o => o.id)], part: { usb: cableOf(B), bread: breadId(data), ...grid.two && { bread2: breadId(data) }, ...Object.fromEntries(cast.map(o => [o.id, o.part])) },
     bodies: () => [...shapes.map(([o, s]) => ({ id: o.id, high: highOf(o), ...s.w ? { p: [s.x, s.y], w: s.w, h: s.h } : { a: s.a, b: s.b, r: s.r } })), ...pr.wires().filter(w => w.k == 'link').map(w => ({ id: w.id, wire: 1, a: hole(w.a), b: hole(w.b), r: .62 }))],
@@ -267,7 +272,7 @@ export function electric(pr) {
 // A circuit uses net names, actual pin assignments and part limits. Only a
 // breadboard has strips. Solder checks its routes separately, for each variant.
 export function circuit(pr, bread = false) {
-  const { data, cast } = pr, program = bare(pr.program), B = pr.main?.f || FIT[data.board], V = B.volts, pow = n => kindOf(n) == 'pow', parts = Object.values(cast), ma = i => `${+i.toPrecision(2)} mA`, pinLabel = n => pr.plan.pin?.[n]?.slice(2) || n;
+  const { data, cast } = pr, program = bare(pr.program) + '\n' + programPins(pr.program).calls, B = pr.main?.f || FIT[data.board], V = B.volts, pow = n => kindOf(n) == 'pow', parts = Object.values(cast), ma = i => `${+i.toPrecision(2)} mA`, pinLabel = n => pr.plan.pin?.[n]?.slice(2) || n;
   const nets = [...new Set(parts.flatMap(o => Object.values(o.legs)))], pins = nets.filter(n => !kindOf(n) && (bread ? isPin(program, n) : pr.plan.pin[n] && (!B.bus?.[n] || isPin(program, n)))), roles = Object.fromEntries(pins.map(n => [n, pinRole(program, n)])), sureOuts = pins.filter(n => roles[n] == 'out'), sureIns = pins.filter(n => roles[n] == 'in'), maybeOuts = pins.filter(n => roles[n] == 'unknown');
   const dcWay = w => !(w.gate && !w.v) && !w.cap, bWay = w => !(w.gate && !w.v);
   const edges = parts.flatMap(o => (o.f.ways || []).filter(w => dcWay(w) && o.legs[w.from] && o.legs[w.to]).flatMap(w => [{ ...w, o, a: o.legs[w.from], b: o.legs[w.to] }, ...(w.one ? [] : [{ ...w, o, a: o.legs[w.to], b: o.legs[w.from] }])])), isBus = n => !kindOf(n) && (B.same.some(s => s[0] == n) || !!B.bus?.[n]);

@@ -30,7 +30,7 @@ test('data of a project: each mistake is named', () => {
     ['stages.0.name', '', /needs a name/], ['stages.0.wait', 5, /wait must be text/], ['stages.0.last2', 'x', /last2 is not a field/], ['stages.0.on', ['nobody'], /on must be a list of/], ['stages.0.try', 'x', /try must be a list/], ['stages.0.try.0.t', 'x'.repeat(41), /at most 40/],
     ['stages.0.try.0.b', 'x'.repeat(331), /at most 330/], ['stages.0.try.0.on', ['nobody'], /on must be a list of/], ['stages.0.try.0.res', [['Works', 'yes', 'Good']], /res must be a list/], ['stages.1', { name: 'More' }, /last must say/],
     ['help', [['a', 'b', ['nobody']]], /help must be/], ['checks', [['maybe', 'a', 'b', []]], /checks must be/], ['code', 'int a;', /setup and loop/], ['code', undefined, /setup and loop/],
-    ['code', night.code.replace('LIGHT, glow', '9, glow'), /uses a pin number in “analogWrite\(9”/], ['code', night.code.replace(/const (byte|int) LIGHT\s*=\s*\d+;/, '#define LIGHT 9'), /not #define/],
+    ['code', night.code.replace('LIGHT, glow', '9, glow'), /uses a pin number in “analogWrite\(9”/], ['code', night.code.replace(/const (byte|int) LIGHT\s*=\s*\d+;/, '#define LIGHT 9'), null],
     ['code', night.code.replace('void setup', 'const byte FAN = 4;\nvoid setup').replace('pinMode(', 'pinMode(FAN, OUTPUT); pinMode('), /uses the pin FAN, but no leg/],
   ]) if (expect) assert.match(about(path, v), expect, path); else assert.equal(about(path, v), '', path); // A screen can have any name
   assert.match(about('with.other', timer.with.lcd, timer), /only one screen fits/); assert.match(about('with.led.part', 'uno'), /is a main board\. Name it in board/);

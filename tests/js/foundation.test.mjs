@@ -313,7 +313,13 @@ test('pin declarations, comments and measuring pins are checked before layout', 
   assert.match(solder('analogRead(SIG);').join(), /D1 cannot do the job measure/);
   assert.deepEqual(solder('', 'A0', code('analogRead(SIG);').replace('= 1;', '= A0;')), []);
   assert.match(solder('pinMode(SIG, INPUT);', 'D3').join(), /code sets SIG to 1/);
-  assert.match(solder('digitalRead(MISSING);').join(), /use the name/);
+  assert.deepEqual(solder('digitalRead(findPin());'), []);
+  for (const check of [bread, solder]) {
+    assert.match(check('const byte EXTRA{7}; const byte list[] = {SIG, EXTRA}; for (byte p : list) digitalRead(p);').join(), /no leg.*EXTRA/);
+    assert.deepEqual(check('const int list[] = {SIG}; for (int i = 0; i < 1; ++i) digitalRead(list[i]);'), []);
+  }
+  for (const decl of ['enum Pins { SIG = 8 };', 'constexpr byte SIG{8};', 'const byte SIG = 0x08;'])
+    assert.match(solder('', 'D1', decl + ' void setup() { digitalRead(SIG); } void loop() {}').join(), /code sets SIG to 8/);
   take(workshop);
 });
 
@@ -327,7 +333,7 @@ test('bus checks use the physical endpoints, variant and program, not a label al
   assert.deepEqual(check({ SDA: 'MOSI', SCL: 'SCK', CS: 'SELECT' }), []);
   const sw = { SDA: 'SCK', SCL: 'MOSI', CS: 'SELECT' };
   assert.deepEqual(check(sw).map(r => r[0]), ['check', 'check']);
-  assert.deepEqual(check(sw, 'const int MOSI = 1, SCK = 2;').map(r => r[0]), ['stop', 'stop']);
+  assert.deepEqual(check(sw, 'const int MOSI = 1, SCK = 2; pinMode(MOSI, OUTPUT); pinMode(SCK, OUTPUT);').map(r => r[0]), ['stop', 'stop']);
   const parts = [{ id: 'main', legs: { D1: 'SDA', D2: 'SCL' } }, { id: 'unit', legs: { SCL: 'SCL', SDA: 'SDA', CS: 'KEY' } }];
   const board = { id: 'main', bus: { MOSI: 'D1', SCK: 'D2' } };
   assert.deepEqual(busFaults(parts, undefined, board), []);

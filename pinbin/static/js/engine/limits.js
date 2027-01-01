@@ -1,3 +1,4 @@
+import { programPins } from './pins.js';
 // What the checks for a breadboard and the checks for a board for solder share. No part is named here, and each number of a part comes from its record.
 import { cap0 } from './core.js';
 
@@ -77,6 +78,7 @@ export const applies = (when, parts, code) => when != 'switch' || /\bINPUT_PULLD
 export function projectWarnings(parts, code, board) {
   const rows = parts.filter(o => o.f.conflict).map(o => ['stop', 'Check the record of ' + o.me, o.f.conflict, [o.id]]);
   for (const o of parts) if (o.f.limitCheck) rows.push(['check', 'Check the limits of ' + o.me, o.f.limitCheck, [o.id]]);
+  if (code && programPins(code).unresolved.size) rows.push(['check', 'Check the program pins', 'Pinbin cannot follow every pin in the program. Compare the pins used by ' + [...programPins(code).unresolved].join(', ') + ' with the wiring before you build.', [board]]);
   if (code) rows.push(['check', 'Check the program', 'Pinbin did not compile the program. Ask your agent to check this copy for your board and its libraries before you build.', [board]]);
   return rows;
 }
@@ -128,7 +130,7 @@ export function busFaults(parts, netOf = (o, leg) => o.legs[leg], board = {}, pr
       const conflict = other && other.role != role;
       // A software bus can use ordinary pins. A reciprocal swap on two
       // declared program pins is stronger evidence than a single label.
-      const declared = n => new RegExp('\\b' + n + '\\s*(?:=|\\{)\\s*A?\\d+\\b').test(program);
+      const declared = n => programPins(program).uses.has(n);
       const reversed = !other && label && label != role && declared(net) &&
         ends.some(e => e.role == label && roleOf(e.net) == role && declared(e.net));
       if (conflict || reversed) {

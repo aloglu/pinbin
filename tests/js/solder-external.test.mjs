@@ -227,7 +227,9 @@ test('solder firmware exposes Program tab, copy button, and validates pin assign
   assert.equal(uploadStep.copy, true);
   assert.deepEqual(uploadStep.url, ['https://maker.example/ide', 'Open IDE']);
 
-  for (const name of ['2', 'UNKNOWN']) assert.match(wrongSolder({ ...base, code: base.code.replace('pinMode(BTN', 'pinMode(' + name) }).join(), /use the name of the connection/);
+  assert.deepEqual(wrongSolder({ ...base, code: base.code.replace('pinMode(BTN', 'pinMode(2') }), []);
+  assert.match(wrongSolder({ ...base, code: base.code.replace('pinMode(BTN', 'pinMode(9') }).join(), /no leg/);
+  assert.ok(checkOne({ ...base, plan: r.plan, code: base.code.replace('pinMode(BTN', 'pinMode(findPin()') }).check.includes('Check the program pins'));
   assert.match(wrongSolder({ ...base, code: base.code.replace('pinMode(BTN, INPUT_PULLUP)', 'analogRead(BTN)') }).join(), /cannot do the job measure/);
   // Wrong pin number in const byte or #define is rejected
   const badPin = { ...base, code: base.code.replace('BTN = 2', 'BTN = 9') };
