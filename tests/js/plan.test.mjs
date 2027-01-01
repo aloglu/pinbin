@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { planner } from '../../pinbin/node/planner.js';
+import { betterLayout, planner } from '../../pinbin/node/planner.js';
 import { clashes } from '../../pinbin/static/js/engine/clearance.js';
 import { P as PARTS, PLAN } from '../../pinbin/static/js/engine/core.js';
 import { FIT, takeFits } from '../../pinbin/static/js/engine/fit.js';
@@ -97,4 +97,12 @@ test('a third project, with two of the same part and a part that is only sizes',
 test('a part that cannot fit anywhere stops cleanly instead of hanging', () => {
   const N = { ...need, parts: { ...need.parts, led: { ...need.parts.led, legs: [['plus', 0, 0], ['minus', 40, 0]] } } };
   assert.equal(planner(N).search({ seed: 1, runs: 1, steps: 10 }), null);
+});
+
+test('a layout with a blocked hole cannot displace a valid one, even with fewer crossings', () => {
+  const blocked = { bad: [['covers', 'a', 'b']], score: 400 }, valid = { bad: [], score: 500 };
+  assert.equal(betterLayout(blocked, valid), false);
+  assert.equal(betterLayout(valid, blocked), true);
+  assert.equal(betterLayout({ bad: [], score: 300 }, valid), true);
+  assert.equal(betterLayout(valid, valid), false);
 });

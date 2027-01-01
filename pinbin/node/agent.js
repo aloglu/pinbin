@@ -12,7 +12,7 @@ import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, sy
 import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
 import { programError } from './program.js';
-import { planner } from './planner.js';
+import { betterLayout, planner } from './planner.js';
 import { planSolder } from './solder-planner.js';
 import { wrongSolder } from './solder-data.js';
 import { wrongFit } from './fit-data.js';
@@ -102,7 +102,7 @@ function layoutAs(d, start, stay, seat, ms = 30000) { // ms: after this time it 
     const left = Math.max(1000, ms - (Date.now() - t));
     const b = most ? (seed == 1 ? near.search({ seed, runs: 1, steps: size, ms: Math.min(5000, Math.floor(left / 3)) }) : S.search({ seed, runs: 1, steps: size * 3, ms: Math.min(8000, Math.floor(left / 2)) })) : S.search({ seed, runs: hard ? 2 : 1, steps: hard ? size * 2 : size, ms: Math.floor(left / (hard ? 4 : 2)) });
     if (!b) continue;
-    if (!best || b.judge.score < best.judge.score) best = b;
+    if (betterLayout(b.judge, best?.judge)) best = b;
     if (need.grid.two && seed == 1 && !b.judge.bad.length) break; // Everything fits on one breadboard, so nobody needs the second one
   }
   if (!best) return { bad: 'A part does not fit on this breadboard' };

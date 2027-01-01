@@ -5,6 +5,9 @@ import { BREADS, PITCH, RIGHT, colsOf, hole, onRight } from '../static/js/engine
 import { AIR, SLEEVE, TOUCH } from '../static/js/engine/clearance.js';
 import { ROW_AT, legsAt, seatX, shapesAt } from '../static/js/engine/fit.js';
 
+// A neater route can never compensate for a blocked hole or a short.
+export const betterLayout = (a, b) => !b || (!a.bad.length != !b.bad.length ? !a.bad.length : a.score < b.score);
+
 const HOLE = hole, PLAN_R = { link: .62, sleeve: SLEEVE, lead: .4, leg: .3 }; // Half widths: a short bent wire, the black end of a jumper wire, a bare end, a leg
 const seg2Sq = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0, u = px - ax - t * dx, v = py - ay - t * dy; return u * u + v * v; };
 const seg2 = (p, a, b) => Math.sqrt(seg2Sq(p[0], p[1], a[0], a[1], b[0], b[1]));
@@ -279,7 +282,7 @@ export function planner(need) {
       const taken = new Set(); let s = { place: {}, pin: {}, c: {}, side: 0, end: 0, desk: {} }; for (const id of ids) { const p = moves ? spot(id) : { ...need.start[id] }; if (!p) return null; s.place[id] = p; }
       for (const n of pinNets) { const l = need.nets[n].pins.filter(p => !taken.has(p)); taken.add(s.pin[n] = moves ? any(l.length ? l : need.nets[n].pins) : l[0]); } /* If the others took all of its pins, two share one now, and the search parts them */ for (const n of hubs) need.nets[n].pins.forEach((p, i) => { s.pin[n + i] = p; });
       if (last && best) s = copy(best.state); let L = lay(s), J = judge(L), late = 0;
-      if (!best) best = { ...L, judge: J, run, state: copy(s) };
+      if (betterLayout(J, best?.judge)) best = { ...L, judge: J, run, state: copy(s) };
       const t0 = Date.now(); for (let t = 0; t < steps && late < 1; t++) { if (ms < Infinity && t % 64 == 63) late = (Date.now() - t0) / ms;
         const T = hot * (1.2 / hot) ** Math.max(t / steps, late), m = R(); let z;
         if (m < .05 && deskKeys.length && moves) { const k = any(deskKeys), [x0, x1, y0, y1] = need.desk[k], o = s.desk[k] || [0, 0], g = (v, a, b) => Math.max(a, Math.min(b, v + 5 * (I(7) - 3))); z = { ...s, desk: { ...s.desk, [k]: [g(o[0], x0, x1), g(o[1], y0, y1)] } }; }
@@ -290,7 +293,8 @@ export function planner(need) {
         else if (m < .68) z = { ...s, side: s.side ^ 1 };
         else if (m < .69) z = { ...s, end: s.end + 1 };
         else { const ck = Object.keys(s.c), k = any(ck); if (!k) continue; const v = s.c[k], c = { r: v.r, d: v.d, j: v.j, x: v.x, ...v.f !== undefined && { f: v.f } }, w = R(); if (main && k.startsWith('U ') && w < .15) c.f ^= 1; else if (w < .35) c.r = I(5); else if (w < .55) c.d = I(5) - 2; else if (w < .65) c.j ^= 1; else c.x = R() < .5 ? any(COLS) : sameSide(c.x, I(7) - 3); z = { ...s, c: { ...s.c, [k]: c } }; }
-        const M = lay(z), K = judge(M); if (K.score <= J.score || R() < Math.exp((J.score - K.score) / T)) { s = z; L = M; J = K; if (!best || J.score < best.judge.score) best = { ...L, judge: J, run, state: copy(s) }; } }
+        const M = lay(z), K = judge(M); if (betterLayout(K, best.judge)) best = { ...M, judge: K, run, state: copy(z) };
+        if (K.score <= J.score || R() < Math.exp((J.score - K.score) / T)) { s = z; L = M; J = K; } }
       log?.(run, J.score, J.bad.length, J.crossings); }
     return best;
   }
