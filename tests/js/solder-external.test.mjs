@@ -1174,3 +1174,18 @@ test('a cable uses a free pad when the nearest one already has three soldered wi
   assert.equal(pick(wires.slice(0, 2)), 'near.minus');
   assert.equal(pick(wires), 'far.minus');
 });
+
+test('solder wire reasons use this design and never copy a breadboard reason', () => {
+  setup();
+  P.pbtn.fit.why = { a: 'This feeds a lamp.', b: 'This connects the long line.' };
+  takeFits();
+  const data = { id: 'reason', board: 'pcb-s', with: {
+    pins: { part: 'pin-row', n: 2, legs: { 1: 'GND', 2: 'KEY' } },
+    key: { part: 'pbtn', legs: { a: 'KEY', b: 'GND' } }
+  }, solder: [{ on: ['pins'] }, { on: ['key'] }], nets: { KEY: { why: 'This carries the button signal.' } } };
+  const { plan } = planSolder(data);
+  const wires = makeSolder(data, plan).wires();
+  assert.equal(wires.find(w => w.net == 'KEY').why, 'This carries the button signal.');
+  assert.match(wires.find(w => w.net == 'GND').why, /^It joins /);
+  for (const w of wires) assert.doesNotMatch(w.why, /lamp|long line/);
+});

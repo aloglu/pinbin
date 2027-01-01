@@ -317,11 +317,10 @@ export function makeSolder(data, plan) {
   // ---- Wires. The layout says which points they join. The data can say what a wire is for: at its end, between two parts, or for the whole connection.
   const isBare = w => !w.off && (() => { const [d, e] = delta(w.a, w.b); return Math.abs(d) + Math.abs(e) == 1 && [w.a, w.b].every(k => split(k)[0].f.bends); })(); // Two long legs side by side: bend one over
   function purpose(w, a, b) {
-    const [part, leg] = split(w.b), [other, from] = split(w.a);
-    const why = FIT[part.part]?.why?.[leg] || FIT[other.part]?.why?.[from];
-    if (why && !why.includes('{')) return why;
+    // The breadboard drawing can describe a rail or a particular load.
+    // Only project wiring and net notes describe this soldered connection.
     const r = resistor(a) || resistor(b);
-    if (r) return w.net == 'GND' ? `This connects ${r.me} to ground.` : `The resistor limits how much electricity can go through this wire.`;
+    if (r) return w.net == 'GND' ? `This connects ${r.me} to ground.` : `The resistor limits the current through its two legs.`;
     return `It joins ${legSay(w.a, w.off ? 0 : 1)} and ${legSay(w.b, w.off ? 0 : 1)}.`;
   }
   const wordsOf = (w, v) => { const a = split(w.a)[0], b = split(w.b)[0], own = v.wiring || {}, l = data.wiring || {}, n = data.nets?.[w.net]; return own[w.b] || l[`${a.id} ${b.id}`] || l[`${b.id} ${a.id}`] || l[w.b] || [n?.name || cap0((plan.namedWires ? named(b) : b.me).replace(/^the /, '')) + (b.f.plain ? '' : `, ${show(w.b)}`), n?.why || purpose(w, a, b), n?.color || n?.colour]; };
