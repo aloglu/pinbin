@@ -49,7 +49,7 @@ test('a servo makes its pin give power, if the program has one', () => {
   assert.equal(servo('Servo s; s.attach(A);').filter(c => c[0] == 'stop').length, 2);
   assert.equal(servo('Servo s; s.attach(A, 500, 2400);').filter(c => c[0] == 'stop').length, 2);
   for (const t of ['tool.attach(A);', 'Servo s; s.write(A);', 'Servo s; s.attach(A); pinMode(A, INPUT);']) {
-    const l = servo(t); assert.equal(l.filter(c => c[0] == 'stop').length, 0, t); assert.ok(l.some(c => c[0] == 'check' && /cannot read from the program/.test(c[1])), t);
+    const l = servo(t); assert.ok(l.some(c => c[0] == 'stop' && /cannot read from the program/.test(c[1])), t);
   }
 });
 test('several things on one pin add up, also behind a button or inside one part', () => {
@@ -200,14 +200,14 @@ test('which pins give power, read for sure, or are not known (1d)', () => {
   ]) assert.ok(el(bare, p).some(c => c[0] == 'stop' && /has no resistor/.test(c[1])), p);
   for (const p of ['const byte A = 2; Light x(A);',
   ]) {
-    const bad = el(bare, p); assert.equal(bad.filter(c => c[0] == 'stop').length, 0, p);
-    assert.ok(bad.some(c => c[0] == 'check' && /cannot read from the program what pin 2 does/.test(c[1]) && /has no resistor/.test(c[2])), p);
+    const bad = el(bare, p);
+    assert.ok(bad.some(c => c[0] == 'stop' && /cannot read from the program what pin 2 does/.test(c[1]) && /has no resistor/.test(c[2])), p);
     const safe = el(lamp('', 'A'), p); assert.deepEqual(safe.filter(c => c[0] != 'none'), [], 'safe either way: ' + p);
   }
   // Right circuit: button with a library gets no Stop (no false "nothing to rest on")
   const btnLib = el({ push: { x: 'A', y: 'GND' } }, 'const byte A = 2; Bounce b(A, 10);');
   assert.equal(btnLib.filter(c => c[0] == 'stop').length, 0);
-  // B1b & B1c: NeoPixel / SoftwareSerial -> no false "nothing to rest on", Check first for hears / io
+  // B1b & B1c: NeoPixel / SoftwareSerial -> no false "nothing to rest on", Check first for hears, Stop for overvoltage
   FIT.strip = { me: 'the strip', legs: [['VCC', 0, 0], ['GND', 1, 0], ['IN', 2, 0]], volts: [4.5, 5.5], hears: 3.5, ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 20 }] }; P.strip = { id: 'strip', name: 'strip', fit: FIT.strip };
   FIT.mod33 = { me: 'the module', legs: [['VCC', 0, 0], ['GND', 1, 0], ['RX', 2, 0]], volts: [3, 3.6], io: 3.3, ways: [{ from: 'VCC', to: 'GND', one: 1, ma: 5 }] }; P.mod33 = { id: 'mod33', name: 'mod33', fit: FIT.mod33 };
   try {
@@ -217,8 +217,7 @@ test('which pins give power, read for sure, or are not known (1d)', () => {
       assert.ok(neo.some(c => c[0] == 'check' && /does not notice 3\.3 V/.test(c[2])));
     });
     const ser = el({ mod33: { VCC: '3V3', GND: 'GND', RX: 'A' } }, 'const byte A = 2; SoftwareSerial ss(3, A);');
-    assert.equal(ser.filter(c => c[0] == 'stop').length, 0);
-    assert.ok(ser.some(c => c[0] == 'check' && /sends too much/.test(c[2])));
+    assert.ok(ser.some(c => c[0] == 'stop' && /sends too much/.test(c[2])));
   } finally { delete FIT.strip; delete P.strip; delete FIT.mod33; delete P.mod33; }
   // INPUT_PULLDOWN / INPUT_PULLUP rules and LED is not a pull resistor
   assert.deepEqual(el({ push: { x: '5V', y: 'IN' } }, 'const byte IN = 2; pinMode(IN, INPUT_PULLDOWN);').filter(c => c[0] == 'stop'), []);
@@ -233,8 +232,8 @@ test('which pins give power, read for sure, or are not known (1d)', () => {
   assert.equal(libBtn.filter(c => c[0] == 'none').length, 0, 'no calming row beside a Check first about the same subject');
   other('horn', { hand: true, ways: [{ from: 'plus', to: 'minus', ma: 100, coil: 1 }] }, () => {
     const arr = el({ horn: { plus: 'M', minus: 'GND' } }, 'const byte M = 2; const byte P[] = { M };');
-    const ch = arr.filter(c => c[0] == 'check');
-    assert.equal(ch.length, 1, 'one Check first row per unknown pin, not three');
+    const ch = arr.filter(c => c[0] == 'stop');
+    assert.equal(ch.length, 1, 'one Stop per unknown pin, not three');
     assert.match(ch[0][1], /^Pinbin cannot read from the program what pin 2 does$/);
     assert.match(ch[0][2], /needs more than a pin can give/);
     assert.match(ch[0][2], /has no diode/);

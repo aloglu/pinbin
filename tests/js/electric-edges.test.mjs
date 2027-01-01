@@ -126,7 +126,7 @@ test('a pin that reads: what keeps it still', () => {
 
 test('pins that Pinbin cannot read from the program: alone, and only together', () => {
   const code = 'const byte A = 2; const byte B = 3; Thing t(A, B);', lamps = n => made({ r: res(500) }, () => loud(el(Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F'].slice(0, n).flatMap((p, i) => [[`r_${i}`, { 1: p, 2: 'x' + i }], [`lamp_${i}`, { plus: 'x' + i, minus: 'GND' }]])), 'A B C D E F'.split(' ').slice(0, n).map((p, i) => `const byte ${p} = ${i + 2};`).join(' ') + ` Thing t(${'A B C D E F'.split(' ').slice(0, n)});`))); // 3 V / 500 Ω = 6 mA each
-  assert.deepEqual(lamps(5), [], '30 mA, and all pins give 30 mA'); assert.deepEqual(lamps(6).map(c => [c[0], c[1]]), [['check', 'Pinbin cannot read from the program what these pins do']]);
+  assert.deepEqual(lamps(5), [], '30 mA, and all pins give 30 mA'); assert.deepEqual(lamps(6).map(c => [c[0], c[1]]), [['stop', 'Pinbin cannot read from the program what these pins do']]);
   const l = loud(el({ lamp_1: { plus: 'A', minus: 'GND' }, lamp_2: { plus: 'B', minus: 'GND' } }, code)); assert.deepEqual(l.map(c => c[1]), ['Pinbin cannot read from the program what pin 2 does', 'Pinbin cannot read from the program what pin 3 does'], 'what is said for one pin is not said again for both');
   assert.deepEqual(l.map(c => c[2]), [['lamp_1'], ['lamp_2']]);
 });

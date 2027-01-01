@@ -507,3 +507,17 @@ test('a supply on a signal needs a known current within the pin limit', () => {
     compare({ load: load(undefined, '3V3') }, drive, null, 'D1', [/no numbers/]);
   } finally { take(workshop); }
 });
+
+test('10 Ω passes 130 mA through a 2 V light on 3.3 V, even through a list or unknown call', () => {
+  const w = structuredClone(workshop);
+  w.part.push(item('ten', { ohm: 10 }));
+  take(w);
+  try {
+    const circuit = part => ({ lamp: { part: 'lamp', legs: { plus: 'L', minus: 'GND' } },
+      r: { part, legs: { 1: 'SIG', 2: 'L' } } });
+    for (const body of ['pinMode(SIG, OUTPUT);', 'const byte P[] = { SIG }; for (auto p : P) pinMode(p, OUTPUT);'])
+      compare(circuit('ten'), body, /Too much goes through/);
+    compare(circuit('ten'), 'library.use(SIG);', /cannot read from the program/);
+    compare(circuit('r300'), 'library.use(SIG);');
+  } finally { take(workshop); }
+});
