@@ -5,7 +5,7 @@ import { partOrder } from '../static/js/engine/project.js';
 import { QUARTER } from '../static/js/engine/fit.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
 import { bodyBoxOf, canOverlap, hits, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
-import { makeSolder, planCables, solderCast } from '../static/js/engine/solder-project.js';
+import { makeSolder, planCables, solderCast, wireFault } from '../static/js/engine/solder-project.js';
 
 class NoLayout extends Error {}
 
@@ -311,12 +311,12 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms) {
       const left = Math.max(800, ms - (Date.now() - t0));
       let found; try { found = S.search({ seed, steps: Math.min(80000, 15000 + legged.length * 4000), ms: Math.min(4000, Math.floor(left / 4)) }); } catch (e) { if (!(e instanceof NoLayout)) throw e; lastErr = e.message; continue; }
       const r = S.refine(found.s, v0.id, { seed, ms: Math.min(4000, Math.floor(left / 2)) });
-      if (!r || r.J.bad.length) { lastErr = r ? r.J.bad.map(b => b.filter(Boolean).join(': ')).slice(0, 4).join('. ') : 'Wires could not be routed around all points'; continue; }
+      if (!r || r.J.bad.length) { lastErr = r ? r.J.bad.map(b => wireFault(b, boardCast, v0)).slice(0, 4).join('. ') : 'Wires could not be routed around all points'; continue; }
       const wires = { [v0.id]: orderVariantWires(r.wires, v0Nets, jobOf, brainId, data.wiring) };
       let ok = true;
       for (const v of variants.slice(1)) {
         const vn = netsFor(v), vr = S.routeVariant(r.s, r.wires, vn);
-        if (!vr || vr.J.bad.length) { ok = false; lastErr = `Variant ${v.id} could not be routed`; break; }
+        if (!vr || vr.J.bad.length) { ok = false; lastErr = `Variant ${v.id} could not be routed` + (vr ? '. ' + vr.J.bad.map(b => wireFault(b, boardCast, v)).slice(0, 4).join('. ') : ''); break; }
         wires[v.id] = orderVariantWires(vr.wires, vn, jobOf, brainId, { ...data.wiring, ...v.wiring });
       }
       if (!ok) continue;
@@ -345,7 +345,7 @@ export function planSolder(data, { ms = 25000 } = {}) {
     const board = padsOf(data.board).board, r = planOneBoard(board, cast, data, brain?.id, variants, ms);
     if (r.bad) return r;
     const place = { ...r.place, ...placeBeside(beside, board) };
-    const cables = beside.length ? Object.fromEntries(variants.map(v => [v.id, planCables(data, cast, place, null, v)])) : undefined;
+    const cables = beside.length ? Object.fromEntries(variants.map(v => [v.id, planCables(data, cast, place, null, v, r.wires[v.id])])) : undefined;
     const plan = { place, wires: r.wires, ...(cables && { cables }) }, wrong = makeSolder(data, plan).wrong();
     return wrong.length ? { bad: wrong.slice(0, 4).join('. ') } : { plan };
   }
@@ -365,7 +365,7 @@ export function planSolder(data, { ms = 25000 } = {}) {
     bx += board.size[0] + gap;
   }
   Object.assign(place, placeBeside(beside, { size: [totalW, maxH] }));
-  const cables = Object.fromEntries(variants.map(v => [v.id, planCables(data, cast, place, boardsAt, v)]));
+  const cables = Object.fromEntries(variants.map(v => [v.id, planCables(data, cast, place, boardsAt, v, wires[v.id])]));
   const plan = { boards: boardsAt, place, wires, cables }, wrong = makeSolder(data, plan).wrong();
   return wrong.length ? { bad: wrong.slice(0, 4).join('. ') } : { plan };
 }

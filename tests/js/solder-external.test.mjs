@@ -7,7 +7,7 @@ import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { offPadsOf } from '../../pinbin/static/js/engine/solder-fit.js';
 import { make } from '../../pinbin/static/js/engine/project.js';
 import { solderElectric } from '../../pinbin/static/js/engine/solder-electric.js';
-import { makeSolder, stripsNeeded } from '../../pinbin/static/js/engine/solder-project.js';
+import { makeSolder, stripsNeeded, wireFault, planCables, solderCast } from '../../pinbin/static/js/engine/solder-project.js';
 import { take } from '../../pinbin/static/js/records.js';
 import { checkOne } from '../../pinbin/node/agent.js';
 import { planSolder } from '../../pinbin/node/solder-planner.js';
@@ -397,7 +397,9 @@ test('off-board physical checks flag mixed plug/bare wires and shared jumper con
     solder: [{ on: ['r1'] }, { on: ['led'] }],
     stages: [{ name: 'USB', try: [{ t: 'Test', b: 'Plug in USB.' }] }],
   };
-  assert.match(checkOne(mix, false).wrong.join(), /too many wires/);
+  const refusal = checkOne(mix, false).wrong.join();
+  assert.match(refusal, /too many wires.*Split the wires/);
+  assert.doesNotMatch(refusal, /larger board/);
   P['pcb-a'].fit.solder.board.most = 4; takeFits();
   const r = checkOne(mix, false);
   assert.equal(r.wrong, undefined, JSON.stringify(r.wrong));
@@ -1149,4 +1151,26 @@ test('the solder planner connects the same parts after a change of names and ord
       assert.deepEqual(new Set([wire.a, wire.b]), new Set(ends));
     }
   }
+});
+
+test('a crowded ground names only unused ground pins in this variant', () => {
+  const cast = { unit: { id: 'unit', legs: { G: 'GND', B: 'GND' }, f: { supply: {}, gndPins: ['G', 'A', 'B', 'C'] } } };
+  const advice = (legs, wire = '') => wireFault(['too many wires', 'unit.G', wire], cast, { legs });
+  assert.match(advice({}), /unit.G.*Add unit.A and unit.C to GND/);
+  assert.match(advice({ 'unit.A': 'GND' }), /Add unit.C to GND/);
+  assert.doesNotMatch(advice({ 'unit.A': 'GND', 'unit.C': 'GND' }), /Add unit/);
+  assert.doesNotMatch(advice({}, 'unit.G-unit.B'), /Add unit/);
+});
+
+test('a cable uses a free pad when the nearest one already has three soldered wires', () => {
+  setup();
+  const data = { board: 'pcb-s', with: {
+    near: { part: 'sled', legs: { minus: 'GND' } }, far: { part: 'sled', legs: { minus: 'GND' } },
+    tip: { part: 'panel-btn', beside: true, legs: { b: 'GND' } }
+  } };
+  const cast = solderCast(data), place = { near: { x: 2, y: 4 }, far: { x: 7, y: 4 }, tip: { off: [-30, 0] } };
+  const pick = wires => planCables(data, cast, place, null, { id: 'all' }, wires)[0].a;
+  const wires = ['far.minus', 'left.minus', 'right.minus'].map(b => ({ a: 'near.minus', b }));
+  assert.equal(pick(wires.slice(0, 2)), 'near.minus');
+  assert.equal(pick(wires), 'far.minus');
 });

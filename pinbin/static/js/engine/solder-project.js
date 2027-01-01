@@ -48,7 +48,7 @@ const wireKindOf = (ca, cb) => {
 };
 
 // Build deterministic front-side cables between physical units (boards and independent external contacts) for one variant
-export function planCables(data, cast, place, boardsAt, v = (data.variants || [{ id: 'all' }])[0]) {
+export function planCables(data, cast, place, boardsAt, v = (data.variants || [{ id: 'all' }])[0], wires = []) {
   const multi = !!data.boards, all = Object.values(cast), offParts = all.filter(o => o.off);
   if (!offParts.length && !multi) return [];
   const boardList = multi
@@ -87,12 +87,16 @@ export function planCables(data, cast, place, boardsAt, v = (data.variants || [{
   const isMainGroup = u => brain && (brain.off ? u.startsWith(`p:${brain.id}:`) : u == `b:${brain.boardId}`);
   const rankPt = k => { const o = split(k)[0]; return o.f.row ? 0 : PLUGGABLE.has(o.contact) ? 1 : 2; };
   const groupRank = u => isMainGroup(u) ? 0 : u.startsWith('b:') ? 1 : 2;
-  const out = [], used = {};
+  const out = [], used = {}, soldered = {};
+  const count = k => { soldered[k] = (soldered[k] || 0) + 1; };
+  for (const w of wires) { count(w.a); count(w.b); }
+  const full = k => AT[k] && soldered[k] >= boardMap[split(k)[0].boardId].spec.most;
+  const crowded = (a, b) => !wireKindOf(split(a)[0].contact, split(b)[0].contact) && (full(a) || full(b));
   const freePins = pts => pts.filter(k => rankPt(k) < 2 && !(used[k] || 0)).length;
   const pickPair = (ptsA, ptsB) => {
     let best = null;
     for (const a of ptsA) for (const b of ptsB) {
-      const score = (rankPt(a) + rankPt(b)) * 1e5 + ((used[a] || 0) + (used[b] || 0)) * 1e4 + Math.hypot(deskMm(a)[0] - deskMm(b)[0], deskMm(a)[1] - deskMm(b)[1]);
+      const score = (crowded(a, b) ? 1e8 : 0) + (rankPt(a) + rankPt(b)) * 1e5 + ((used[a] || 0) + (used[b] || 0)) * 1e4 + Math.hypot(deskMm(a)[0] - deskMm(b)[0], deskMm(a)[1] - deskMm(b)[1]);
       if (!best || score < best[0]) best = [score, a, b];
     }
     return [best[1], best[2]];
@@ -112,13 +116,14 @@ export function planCables(data, cast, place, boardsAt, v = (data.variants || [{
       let best = null;
       for (const uA of poolA) {
         const [a, b] = pickPair(byGrp[uA], byGrp[uB]);
-        const d = Math.hypot(deskMm(a)[0] - deskMm(b)[0], deskMm(a)[1] - deskMm(b)[1]) + (isMainGroup(uA) ? -1 : 0);
+        const d = (crowded(a, b) ? 1e8 : 0) + Math.hypot(deskMm(a)[0] - deskMm(b)[0], deskMm(a)[1] - deskMm(b)[1]) + (isMainGroup(uA) ? -1 : 0);
         if (!best || d < best[0]) best = [d, a, b];
       }
       const [, pA, pB] = best;
       used[pA] = (used[pA] || 0) + 1; used[pB] = (used[pB] || 0) + 1;
       const [a, b] = split(pB)[0] == brain ? [pB, pA] : [pA, pB];
       const k = wireKindOf(split(a)[0].contact, split(b)[0].contact);
+      if (!k) { count(a); count(b); }
       out.push({ net, a, b, ...(k && { k }), ...(!OFF_PT[a] && !OFF_PT[b] && { inter: 1 }) });
       joined.push(uB);
     }
@@ -139,6 +144,22 @@ export function solderCast(data) {
     const boardId = o.beside || o.in ? null : (multi ? o.board || (o.plug && data.with[o.plug]?.board) : data.board);
     return [id, { legs: {}, ...o, id, p, f, off: !!o.beside, seatRow, contact, boardId, me: o.me || f.me }];
   }));
+}
+
+// An extra wire at a pad and a redundant loop have different remedies.
+export function wireFault([kind, point, wire], cast, variant) {
+  if (kind != 'too many wires' || wire) return `${kind}: ${[point, wire].filter(Boolean).join(', ')}`;
+  const net = k => {
+    const [id, leg] = k.split('.');
+    return variant.legs && k in variant.legs ? variant.legs[k] : cast[id].legs[leg];
+  };
+  const main = Object.values(cast).find(o => o.f.supply);
+  if (net(point) == 'GND' && main) {
+    const spare = (main.f.gndPins || FIT[main.part]?.hubs?.GND || [])
+      .map(pin => main.id + '.' + pin).filter(k => !net(k));
+    if (spare.length) return `too many wires at ${point}. Add ${spare.join(' and ')} to GND in the design. Plan again to split the ground wires between the pins`;
+  }
+  return `too many wires at ${point}. Split the wires between more solder points on the same connection`;
 }
 
 export function makeSolder(data, plan) {
@@ -396,7 +417,7 @@ export function makeSolder(data, plan) {
     for (const k of seats()) l.push(`${name(k)} has no socket under it`);
     for (const v of variants) {
       if (!plan.wires[v.id]) { l.push(`the layout has no wires for ${v.id}`); continue; }
-      for (const [kind, k, w] of judge(plan.wires[v.id], v).bad) l.push(`${kind}: ${[k, w].filter(Boolean).join(', ')}`);
+      for (const fault of judge(plan.wires[v.id], v).bad) l.push(wireFault(fault, cast, v));
       if (multi || offParts.length) {
         const cs = plan.cables?.[v.id];
         if (!Array.isArray(cs)) { l.push(`the layout has no cables for ${v.id}`); continue; }

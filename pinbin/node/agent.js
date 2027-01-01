@@ -120,7 +120,7 @@ function solderLayout(d, stay) {
   if (stay) return { moved: 1 };
   const r = planSolder(d);
   if (r.plan) r.plan.namedWires = true; // Saved plans keep their step titles and marks.
-  return r.bad ? { wrong: [`${d.name}: Pinbin found no layout. ${r.bad}. Use a larger board, fewer parts, or change the connections.`] } : { plan: r.plan };
+  return r.bad ? { wrong: [`${d.name}: Pinbin found no layout. ${r.bad}.`] } : { plan: r.plan };
 }
 const stepsOf = pr => pr.steps().flatMap(g => g[1]);
 function eachVariant(pr, f) { // Everything of a project, once for each variant
