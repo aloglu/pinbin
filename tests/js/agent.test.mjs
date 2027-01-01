@@ -5,6 +5,8 @@ import { load, sample, text } from './load.mjs';
 
 const { part, project } = sample();
 const page = (more = [], instead) => load({ part: [...part, ...more], project }, { console: { log() {}, warn() {} } }, instead);
+// Replace the search only. The agent still uses the real layout ranking.
+const stubPlanner = fn => ({ 'node/planner.js': text('node/planner.js') + '\nplanner = ' + fn });
 const js = await page(), night = project.find(p => p.id == 'night'), timer = project.find(p => p.id == 'timer'), meter = project.find(p => p.id == 'meter'), J = JSON.stringify, say = l => [...l].join('\n');
 // A change of the project night, at a path such as with.led.part
 const put = (o, path, v) => { const c = structuredClone(o), keys = path.split('.'), at = keys.slice(0, -1).reduce((x, k) => x[k], c); if (v === undefined) delete at[keys.at(-1)]; else at[keys.at(-1)] = v; return c; };
@@ -196,9 +198,9 @@ test('a Stop, two equal titles and a missing layout are refused', async () => {
   const same = structuredClone(night); same.stages[0].try[1].t = same.stages[0].try[0].t;
   assert.match(say(js(`checkOne(${J(same)}, false)`).wrong), /two steps have the same title: cover-the-sensor/);
   const full = structuredClone(night); delete full.plan;
-  const none = await page([], { 'node/planner.js': `export const planner = () => ({ search: () => ({ judge: { score: 9, bad: [['joins', 'x', 'A', 'B']] } }) });` });
+  const none = await page([], stubPlanner(`() => ({ search: () => ({ judge: { score: 9, bad: [['joins', 'x', 'A', 'B']] } }) });`));
   assert.match(say(none(`checkOne(${J(full)}, false)`).wrong), /found no layout\. A and B touch\./);
-  const nope = await page([], { 'node/planner.js': `export const planner = () => ({ search: () => null });` });
+  const nope = await page([], stubPlanner(`() => ({ search: () => null });`));
   assert.match(say(nope(`checkOne(${J(full)}, false)`).wrong), /found no layout\. A part does not fit on this breadboard\./);
 });
 
@@ -239,8 +241,8 @@ test('breadboard project accepts up to 40 parts and falls back to all columns on
   assert.equal(Object.keys(forty.with).length, 40);
   assert.equal(say(js(`wrongData(${J(forty)})`)), '');
   const fullBoard = { id: 'long', rev: 1, owned: 1, name: 'Full breadboard', type: 'Boards to build on', shape: { ready: 'breadboard', size: 'full' } };
-  const stub = `export const planner = need => ({ search: o => { globalThis.__calls.push([need.most || 0, o.seed, o.ms]); if (need.most) return { judge: { score: 900, bad: [['too close', 'a', 'b']], crossings: 0, order: [] }, place: {}, desk: {}, wires: [], pin: {} }; return { judge: { score: 10, bad: [], crossings: 0, order: [] }, place: {}, desk: {}, wires: [], pin: {} }; } });`;
-  const m = await page([fullBoard], { 'node/planner.js': stub });
+  const stub = `need => ({ search: o => { globalThis.__calls.push([need.most || 0, o.seed, o.ms]); if (need.most) return { judge: { score: 5, bad: [['too close', 'a', 'b']], crossings: 0, order: [] }, place: {}, desk: {}, wires: [], pin: {} }; return { judge: { score: 10, bad: [], crossings: 0, order: [] }, place: {}, desk: {}, wires: [], pin: {} }; } });`;
+  const m = await page([fullBoard], stubPlanner(stub));
   m('globalThis.__calls = []');
   const d = structuredClone(night); delete d.plan; d.bread = 'long';
   const r = m(`layoutOf(${J(d)})`);

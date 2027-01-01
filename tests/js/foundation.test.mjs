@@ -7,10 +7,11 @@ import { wrongSolder } from '../../pinbin/node/solder-data.js';
 import { checkOne, wrongData } from '../../pinbin/node/agent.js';
 import { feasibility } from '../../pinbin/node/feasibility.js';
 import { DESK } from '../../pinbin/static/js/engine/core.js';
-import { parts, slim } from './more-boards.mjs';
+import { readFileSync } from 'node:fs';
+import { LIGHT, parts, slim } from './more-boards.mjs';
 import { take } from '../../pinbin/static/js/records.js';
 import { FIT, PADS, takeFits } from '../../pinbin/static/js/engine/fit.js';
-import { castOf, electric } from '../../pinbin/static/js/engine/project.js';
+import { castOf, electric, make } from '../../pinbin/static/js/engine/project.js';
 import { applies, busFaults, projectWarnings } from '../../pinbin/static/js/engine/limits.js';
 import { offPadsOf } from '../../pinbin/static/js/engine/solder-fit.js';
 import { solderElectric } from '../../pinbin/static/js/engine/solder-electric.js';
@@ -340,4 +341,136 @@ test('a ground leg on power and an internal failure give different refusals', ()
   const fault = checkOne({ ...d, get board() { throw Error('private detail'); } }).wrong.join();
   assert.match(fault, /internal error.*no verdict.*Do not build/);
   assert.doesNotMatch(fault, /private detail|Stop|layout/);
+});
+
+test('one drawing cannot lose a group limit, change board type or hide ambiguous current paths', () => {
+  const groups = [{ pins: ['D1', 'D2'], out: 12 }];
+  for (const fromBoard of [false, true]) {
+    const f = structuredClone(FIT.slim), s = structuredClone(board.solder);
+    delete f.groups;
+    (fromBoard ? f : s.pin).groups = groups;
+    reconcile(f, s, n => n == '3V3' ? 3.3 : 5);
+    assert.deepEqual(f.groups, groups);
+    assert.deepEqual(s.pin.groups, groups);
+    assert.equal(f.conflict, undefined);
+  }
+  const legs = sensor.legs, v = { from: 'VCC', to: 'GND', ma: 2 }, other = { from: 'OUT', to: 'GND', ma: 3 };
+  const conflict = (a, b) => {
+    const f = { legs, ...a }, s = { legs, ...b };
+    reconcile(f, s);
+    assert.equal(f.conflict, s.conflict);
+    return f.conflict;
+  };
+  assert.match(conflict({ mark: 'U' }, {}), /main board/);
+  assert.match(conflict({}, { supply: { VCC: {} } }), /main board/);
+  assert.match(conflict({ ways: [v, v] }, { ways: [v, { ...v, ma: 3 }] }), /ways/);
+  assert.match(conflict({ ways: [v, other] }, { ways: [v, { from: 'OUT', to: 'GND' }] }), /ways/);
+  assert.match(conflict({ ways: [v] }, { gets: [['VCC', 3, 4], ['OUT', 3, 4]], ma: 2 }), /power legs/);
+  const f = { legs, ways: [v, other] }, s = { legs, ways: [{ ...other, ma: 7 }, { ...v, ma: 4 }] };
+  reconcile(f, s);
+  assert.equal(f.conflict, undefined);
+  assert.deepEqual(f.ways.map(w => w.ma), [4, 7]);
+  assert.deepEqual(s.ways, f.ways);
+  assert.equal(s.gets, undefined);
+});
+
+test('a signal can be below its absolute limit but too high for the actual supply', () => {
+  const w = structuredClone(workshop);
+  // With 3.3 V on VCC and 0.2 V headroom, 3.5 V is the limit even though the input can take 5 V.
+  w.part.push(item('receive', { ...sensor, io: 5, gives: [], solder: { ...sensor.solder, over: .2 } }));
+  take(w);
+  try {
+    const probe = n => ({ part: 'receive', legs: { VCC: '3V3', OUT: n, GND: 'GND' } });
+    compare({ probe: probe('5V') }, '', /gets too much at OUT/);
+    compare({ probe: probe('SIG') }, 'pinMode(SIG, OUTPUT);');
+  } finally { take(workshop); }
+});
+
+test('the names and directions of current paths must agree even with missing limits', () => {
+  const legs = sensor.legs, path = { from: 'VCC', to: 'GND', ma: 2 };
+  const f = { pin: { VCC: [], GND: [] } };
+  reconcile(f, { legs });
+  assert.match(f.conflict, /leg names/);
+  for (const to of ['GND2', 'AGND']) {
+    const s = { legs };
+    reconcile({ legs, volts: [3, 4], ways: [{ ...path, to }] }, s);
+    assert.equal(s.gets, undefined);
+  }
+  const mixed = { legs, volts: [3, 4], ways: [path, { ...path, from: 'OUT' }] }, s = { legs };
+  reconcile(mixed, s);
+  assert.equal(s.gets, undefined);
+  const a = { legs, ways: [path, { from: 'OUT', to: 'GND', ohm: 330 }] };
+  reconcile(a, { legs, ways: [{ ...path, ma: 4 }, a.ways[1]] });
+  assert.equal(a.conflict, undefined);
+  assert.equal(a.ways[0].ma, 4);
+  const b = { legs, ways: [path, { from: 'OUT', to: 'GND' }] };
+  reconcile(b, { legs, ways: [path, { from: 'OUT', to: 'GND', ma: 3 }] });
+  assert.match(b.conflict, /ways/);
+  const main = structuredClone(FIT.slim), second = structuredClone(board.solder);
+  delete main.pinMax;
+  reconcile(main, second, n => n == '3V3' ? 3.3 : 5);
+  assert.equal(main.pinMax, 20);
+});
+
+test('a solder-only load counts toward USB and supply limits without counting its current twice', () => {
+  const main = { id: 'ctrl', part: 'slim', me: 'the board', f: PADS.slim, legs: { GND: 'GND', '3V3': 'POWER' } };
+  const run = (ma, ways) => {
+    const load = { id: 'load', me: 'the load', f: { legs: [['VCC'], ['GND']], gets: [['VCC', 3, 3.6]], ma, ways },
+      legs: { VCC: 'POWER', GND: 'GND' } };
+    const cast = { ctrl: main, load };
+    return solderElectric({ all: Object.values(cast), cast, program: code(''), netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => k })
+      .filter(c => c[0] == 'stop').map(c => c[1]);
+  };
+  // The board takes 100 mA of 500 mA USB and can give 300 mA at 3.3 V.
+  assert.ok(run(401).includes('Everything together needs too much'));
+  assert.ok(run(301).some(t => t.includes('is not enough')));
+  assert.deepEqual(run(250, [{ from: 'VCC', to: 'GND', one: 1, ma: 250 }]), []);
+});
+
+test('a device that needs a higher input level stops even at its rated supply', () => {
+  const w = structuredClone(workshop);
+  w.part.push(item('deaf', { ...sensor, hears: 3.5, gives: [] }));
+  take(w);
+  try {
+    compare({ probe: { part: 'deaf', legs: { VCC: '3V3', OUT: 'SIG', GND: 'GND' } } }, 'pinMode(SIG, OUTPUT);', /does not notice 3.3 V/);
+  } finally { take(workshop); }
+});
+
+test('saved plans retain both the project Stop and a new record conflict before ordinary checks', () => {
+  const plan = JSON.parse(readFileSync(new URL('./more-boards.plans.json', import.meta.url)))['LIGHT slim'];
+  const data = { ...LIGHT, checks: [['stop', 'Check the plug', 'This plug has the wrong contacts.', ['push']]] };
+  const w = structuredClone(workshop);
+  const main = w.part.findLast(p => p.id == 'slim');
+  main.fit.solder.pin.volts = 5;
+  take(w);
+  try {
+    const rows = make(data, plan, data.code).checks();
+    assert.deepEqual(rows.slice(0, 2).map(c => c[0]), ['stop', 'stop']);
+    assert.ok(rows.some(c => c[0] == 'stop' && c[2].includes('pin volts')));
+    assert.ok(rows.some(c => c[0] == 'stop' && c[1] == 'Check the plug'));
+    assert.ok(rows.some(c => c[0] == 'check' && c[1] == 'Check the program'));
+  } finally { take(workshop); }
+});
+
+test('a holder that charges a disposable cell always stops, including without a program', () => {
+  const host = { id: 'host', me: 'the holder', f: { holder: { charge: 3 } } };
+  const cell = { id: 'cell', in: 'host', me: 'the cell', f: { power: [2.5, 3], recharge: false } };
+  const rows = solderElectric({ all: [host, cell], cast: { host, cell } });
+  assert.ok(rows.some(c => c[0] == 'stop' && c[1] == 'The cell cannot be charged'));
+});
+
+test('the solder check uses the actual bus pin, ground and required legs, even on an old board', () => {
+  const read = (legs, extra = {}, program = '', f = PADS.slim) => {
+    const ctrl = { id: 'ctrl', part: 'slim', me: 'the board', f, legs };
+    const cast = { ctrl, ...extra };
+    return solderElectric({ all: Object.values(cast), cast, program, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => k })
+      .filter(c => c[0] == 'stop').map(c => c[1] + ' ' + c[2]).join(' ');
+  };
+  assert.match(read({ D20: 'SCL', GND: 'GND' }), /ctrl.D20 is on SCL/);
+  assert.match(read({ D20: 'SDA' }), /leg without a wire.*ctrl.GND/);
+  assert.match(read({ GND2: 'GND' }, {}, '', { ...PADS.slim, free: [] }), /leg without a wire.*ctrl.D1/);
+  const press = { id: 'key', f: offPadsOf('push'), me: 'the key', legs: { x: 'SIG', y: 'GND' } };
+  assert.match(read({ D1: 'SIG', GND2: 'GND' }, { key: press }, code('pinMode(SIG, OUTPUT);'), { ...PADS.slim, pin: undefined }), /sends into a power wire/);
+  const load = { id: 'unit', me: 'the reader', f: { ...PADS.warm, io: 5, over: .2, gives: [] }, legs: { VCC: 'SUPPLY', GND: 'GND', OUT: 'HIGH' } };
+  assert.match(read({ '3V3': 'SUPPLY', '5V': 'HIGH', GND: 'GND' }, { unit: load }), /gets too much at OUT/);
 });
