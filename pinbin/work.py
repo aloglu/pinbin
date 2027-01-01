@@ -21,6 +21,44 @@ MODELS = ("shape", "newshape")  # A model says how high a part is, and how long 
 NOT_FOR_PLANS = ("note", "place", "suggest", "photo", *MODELS, "owned", "count", "path")
 
 
+def _layout_note(project, old, parts):
+    """Compare with the saved layout, also when the person keeps a draft."""
+    new = project["plan"]
+    if not old or "solder" not in project or old == new:
+        return ""
+    before, after = old.get("place", {}), new["place"]
+    if not isinstance(old.get("wires"), dict):
+        return ""
+    names = {p["id"]: p["name"] for p in parts}
+    moved = []
+    for id, item in project["with"].items():
+        if before.get(id) != after.get(id):
+            name = item.get("name") or item.get("me") or names[item["part"]]
+            moved.append(f"{name} ({id})")
+    warning = " Read each project instruction that names a side, row or column. Correct it before you build."
+    if moved and len(moved) == len(after):
+        return "All parts have new places." + warning
+    if moved:
+        return "These parts moved. Check the positions of " + ", ".join(moved) + "." + warning
+    if old.get("boards") != new.get("boards"):
+        return "The boards changed position." + warning
+
+    def wires(plan, variant):
+        items = plan["wires"].get(variant, []) + plan.get("cables", {}).get(variant, [])
+        return {f"{w['net']} from {w['a']} to {w['b']}": w for w in items}
+
+    changes = []
+    for v in dict.fromkeys([*old["wires"], *new["wires"]]):
+        a, b = wires(old, v), wires(new, v)
+        labels = ["remove " + key for key in a if key not in b]
+        labels += [("new path for " if key in a else "add ") + key for key in b if b[key] != a.get(key)]
+        if labels:
+            changes.append(f"{v}: " + ", ".join(labels))
+    if changes:
+        return "The parts stay in place. Check these changed wires in each version. " + ". ".join(changes) + "."
+    return "The parts and wire paths stay in place."
+
+
 class Work:
     def __init__(self, store, engine=None):
         self.store, self.engine = store, engine or Engine()
@@ -159,6 +197,9 @@ class Work:
             if p["plan"] != saved[id]:
                 more.append({"do": "edit", "id": id, "rev": p["rev"], "set": {"plan": p["plan"]}})
             told[id] = {"layout": "new" if "plan" in new else "kept", "steps": len(new["steps"]), "check": new["check"]}
+            note = _layout_note(p, was.get(id), after["part"])
+            if note:
+                told[id]["note"] = note
         also, them = self._higher(before, after, higher)
         return after, more + also, {**told, **them}
 

@@ -205,13 +205,14 @@ class Agent:
             path = next((d["path"] for d in now["draft"] if d["id"] == id), None)
             if not path:  # The answer to the first request got lost, and the person was faster than the second one
                 return f"This was saved before, as change {done['change']}. The person has kept or deleted {id} since then."
-            return (f"Draft {id} waits for the person. Nothing else has changed. Give them this link: {site}/drafts/{path}\n"
+            notes = "".join(f"{key}: {t['note']}\n" for key, t in done["projects"].items() if "note" in t)
+            return (f"{notes}Draft {id} waits for the person. Nothing else has changed. Give them this link: {site}/drafts/{path}\n"
                     f"They press Keep or Delete there, or they tell you what to change.\n\n{self._tell(now, id)}{tail}")
         if dry:
             after, did, told = self.work.dry(actor, message, actions)
             out = ["Nothing is saved. This is what would happen.", *(_did(e) for e in did[:60]), *_homeless(after, did), *self._large(after, did), *_nameless(after, did), *_unstood(after, did)]
             for id, t in told.items():
-                out += ["", f"Layout: {'a new one' if t['layout'] == 'new' else 'it stays as it is'}.", self._tell(after, id)]
+                out += ["", t.get("note") or f"Layout: {'a new one' if t['layout'] == 'new' else 'it stays as it is'}.", self._tell(after, id)]
             says, images = self._drawn(_new_models(after, did))
             return "\n".join([*out, *says]) + tail, images
         self.before_change()
@@ -228,7 +229,8 @@ class Agent:
         out += [f"The new 3D model of {p['name']} waits. The person sees it on this page, and presses Keep or Delete: {site}/{PLACES['part']}/{p['path']}" for p in now["part"] if "newshape" in p and p["id"] in new]
         out += self._drawn(_new_models(now, did), False)[0]
         for id, t in done["projects"].items():
-            out.append(f"{id}: {t['steps']} steps. {'Pinbin made a new layout' if t['layout'] == 'new' else 'The layout stays'}. "
+            layout = t.get("note") or ("Pinbin made a new layout." if t["layout"] == "new" else "The layout stays.")
+            out.append(f"{id}: {t['steps']} steps. {layout} "
                        + (f"Tell the person what to check first: {'; '.join(t['check'])}." if t["check"] else "No check is open."))
         return "\n".join(out) + tail
 

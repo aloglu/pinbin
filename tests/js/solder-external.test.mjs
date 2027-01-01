@@ -546,6 +546,14 @@ test('multi-board solder projects plan each board, link them, check cross-board 
   const spread = structuredClone(r.plan);
   spread.place.r1.span = 3;
   assert.match(makeSolder(multi, spread).wrong().join(), /invalid leg spacing/);
+  assert.equal(checkOne({ ...multi, plan: spread }, true).moved, 1);
+  const fixed = checkOne({ ...multi, plan: spread }, false).plan;
+  assert.deepEqual(makeSolder(multi, fixed).wrong(), []);
+  assert.deepEqual(fixed.boards, r.plan.boards);
+  assert.deepEqual(fixed.place, { ...r.plan.place, r1: fixed.place.r1 });
+  assert.deepEqual(fixed.cables, r.plan.cables);
+  const front = plan => plan.wires.all.filter(w => w.a.startsWith('f'));
+  assert.deepEqual(front(fixed), front(r.plan));
   const clash = structuredClone(r.plan);
   Object.assign(clash.place.led, clash.place.r1);
   assert.match(makeSolder(multi, clash).wrong().join(), /overlaps/);

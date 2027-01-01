@@ -251,6 +251,19 @@ def test_a_project_on_a_board_for_solder(web):
     assert not bad and "mini" in text and "new layout" in text
     saved = now(web, "project", "mini")
     assert saved["plan"]["place"]["plug"]["x"] <= 2 and len(saved["plan"]["wires"]["all"]) == 3
+    swapped = copy.deepcopy(small["with"])
+    swapped["cap"]["legs"] = {"1": "GND", "2": "OUT"}
+    edit = {"do": "edit", "id": "mini", "rev": saved["rev"], "set": {"with": swapped}}
+    for options in ({"try": True}, {"draft": True}, {}):
+        text, bad = change(web, edit, **options)
+        assert not bad and "parts stay in place" in text and "cap.1" in text and "cap.2" in text, text
+        assert "new layout" not in text
+    current = now(web, "project", "mini")
+    assert current["plan"]["place"] == saved["plan"]["place"]
+    swapped["plug"]["edge"] = "right"
+    text, bad = change(web, {**edit, "rev": current["rev"]})
+    assert not bad and "(plug)" in text and "side, row or column" in text, text
+    assert "(res)" not in text and "(cap)" not in text
     # While a build is in progress on the desk, a change that needs another layout is refused
     text, bad = change(web, {"do": "create", "kind": "build", "id": "build-meter", "data": {"project": "meter", "state": "building", "done": ["hold-the-board-upright"]}})
     assert not bad

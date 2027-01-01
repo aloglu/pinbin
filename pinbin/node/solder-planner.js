@@ -2,7 +2,7 @@
 // which parts may move and which pins may swap. The planner chooses their places, the order of the points in each connection, and the
 // way of every wire on the back. It works in millimeters from the middle of the board, seen from the side with the parts.
 import { partOrder } from '../static/js/engine/project.js';
-import { QUARTER } from '../static/js/engine/fit.js';
+import { QUARTER, legsAt } from '../static/js/engine/fit.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
 import { bodyBoxOf, canOverlap, hits, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
 import { makeSolder, planCables, solderCast, wireFault } from '../static/js/engine/solder-project.js';
@@ -27,8 +27,11 @@ export function solderer(need) {
         let bx;
         if (rel) { const [ox, oy] = XY([c, r]); bx = [ox + rel[0], oy + rel[1], ox + rel[2], oy + rel[3]]; }
         else { const q = p.map(XY), mid = [0, 1].map(i => (Math.min(...q.map(v => v[i])) + Math.max(...q.map(v => v[i]))) / 2), [w, h] = t % 2 ? [m.body[1], m.body[0]] : m.body, wide = s ? s * pitch / 2 + .4 : 0; bx = [mid[0] - Math.max(w, t % 2 ? 0 : wide), mid[1] - Math.max(h, t % 2 ? wide : 0), mid[0] + Math.max(w, t % 2 ? 0 : wide), mid[1] + Math.max(h, t % 2 ? wide : 0)]; }
-        if (need.keep.some(k => hits(bx, k)) || (m.box && (bx[0] < -half[0] - 1.5 || bx[2] > half[0] + 1.5 || bx[1] < -half[1] - 1.5 || bx[3] > half[1] + 1.5))) continue;
-        if ((need.posts || []).some((q, i) => hits(bx, postBoxes[i]) || p.some(v => { const u = XY(v); return Math.hypot(u[0] - q[0], u[1] - q[1]) < q[2] + SOLDER.pad; }))) continue;
+        // A hand layout may overhang the edge. Keep it if the saved-plan
+        // checks allow it. New locations still use the normal search limits.
+        const keep = m.saved?.x == c && m.saved.y == r && (m.saved.turn || 0) == t && (!s || m.saved.span == s);
+        if (!keep && (need.keep.some(k => hits(bx, k)) || (m.box && (bx[0] < -half[0] - 1.5 || bx[2] > half[0] + 1.5 || bx[1] < -half[1] - 1.5 || bx[3] > half[1] + 1.5)))) continue;
+        if ((need.posts || []).some((q, i) => !keep && hits(bx, postBoxes[i]) || p.some(v => { const u = XY(v); return Math.hypot(u[0] - q[0], u[1] - q[1]) < q[2] + SOLDER.pad - (keep ? .05 : 0); }))) continue;
         if ((m.near || []).every(([a, b, d]) => !need.at[b] || Math.hypot(...XY(pads[a]).map((v, i) => v - XY(need.at[b])[i])) <= d)) l.push({ c, r, t, s, pads, bx, holes: p.map(v => v[0] * 128 + v[1]) });
       }
     }
@@ -104,8 +107,8 @@ export function solderer(need) {
 
   // The real ways. A wire never lies on a solder point of another wire. It goes around, and it may lie over another wire only when there is no better way.
   const nx = Math.floor((2 * half[0] - 2 * SOLDER.edge) / SOLDER.step) + 1, ny = Math.floor((2 * half[1] - 2 * SOLDER.edge) / SOLDER.step) + 1, gx = i => (i - (nx - 1) / 2) * SOLDER.step, gy = j => (j - (ny - 1) / 2) * SOLDER.step, DIR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-  function router(s, v, { cross = 34, turn = 1.6, ways = {} } = {}) {
-    const at = padsOf(s); let W = wiresOf(s, v); const used = [...new Set([...W.flatMap(w => [w.a, w.b]), ...(need.always || [])])], P = Object.fromEntries(used.map(k => [k, XY(at[k])])), N = nx * ny, near = Array.from({ length: N }, () => null), G = new Float64Array(N * 9), seen = new Int32Array(N * 9), from = new Int32Array(N * 9); let stamp = 0;
+  function router(s, v, { cross = 34, turn = 1.6, ways = {}, wires } = {}) {
+    const at = padsOf(s); let W = wires || wiresOf(s, v); const used = [...new Set([...W.flatMap(w => [w.a, w.b]), ...(need.always || [])])], P = Object.fromEntries(used.map(k => [k, XY(at[k])])), N = nx * ny, near = Array.from({ length: N }, () => null), G = new Float64Array(N * 9), seen = new Int32Array(N * 9), from = new Int32Array(N * 9); let stamp = 0;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const p = [gx(i), gy(j)], l = used.filter(k => Math.hypot(p[0] - P[k][0], p[1] - P[k][1]) < SOLDER.clear); near[j * nx + i] = l.length ? l.map(k => used.indexOf(k)) : need.posts.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < q[2] + SOLDER.wire) ? [-1] : null; }
     const cells = p => { const l = new Set(); for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], [x0, x1] = [a[0], b[0]].sort((c, d) => c - d), [y0, y1] = [a[1], b[1]].sort((c, d) => c - d), g = (v, n) => v / SOLDER.step + (n - 1) / 2, e = SOLDER.beside; for (let j = Math.max(0, Math.floor(g(y0 - e, ny))); j <= Math.min(ny - 1, Math.ceil(g(y1 + e, ny))); j++) for (let i = Math.max(0, Math.floor(g(x0 - e, nx))); i <= Math.min(nx - 1, Math.ceil(g(x1 + e, nx))); i++) if (segDist([gx(i), gy(j)], a, b) < e - .01) l.add(j * nx + i); } return l; };
     let eager = 1.7, paths = W.map(() => null), on = W.map(() => null); const busy = new Float32Array(N);
@@ -164,7 +167,7 @@ export function solderer(need) {
     if (!fresh.length) return G.result();
     return G.again(fresh) < 0 ? G.all(8) : G.result();
   }
-  return { search, route, refine, variant, routeVariant, judge, padsOf, wiresOf, guess, XY, SPOT };
+  return { router, search, route, refine, variant, routeVariant, judge, padsOf, wiresOf, guess, XY, SPOT };
 }
 
 // ---- From a plan to wires that a person can follow. A plan holds the places (at), the pins (pin) and the wires of each variant.
@@ -276,7 +279,69 @@ function placeBeside(beside, board) { // Place external parts neatly around the 
   return placed;
 }
 
-function planOneBoard(board, boardCast, data, brainId, variants, ms) {
+// Reconnect a saved tree before trying a new order. Keep each existing branch
+// whose endpoints still belong to this net, including a renamed leg.
+function repairWires(S, state, v, nets, previous, board, brainId, jobOf, wiring, blocked) {
+  const at = S.padsOf(state), old = [], fresh = [], degree = new Map();
+  const root = new Map(Object.keys(at).map(k => [k, k]));
+  const count = k => degree.get(k) || 0;
+  const join = (a, b) => {
+    const x = root.get(a), y = root.get(b);
+    if (x == y || count(a) >= board.most || count(b) >= board.most) return false;
+    for (const [k, r] of root) if (r == y) root.set(k, x);
+    for (const k of [a, b]) degree.set(k, count(k) + 1);
+    return true;
+  };
+  for (const w of previous) {
+    const pins = nets[w.net];
+    if (!Array.isArray(pins)) continue;
+    const end = k => {
+      if (pins.includes(k)) return k;
+      const same = pins.filter(q => q.split('.')[0] == k.split('.')[0]);
+      if (same.length == 1) return same[0];
+    };
+    const a = end(w.a), b = end(w.b);
+    if (a && b && join(a, b)) old.push({ ...w, a, b });
+  }
+  for (const [net, pins] of Object.entries(nets)) {
+    // Join disconnected groups at the closest pair of available pads.
+    const pairs = [];
+    for (const [i, a] of pins.entries()) for (const b of pins.slice(i + 1)) {
+      const d = Math.hypot(at[a][0] - at[b][0], at[a][1] - at[b][1]);
+      pairs.push({ a, b, d });
+    }
+    for (const { a, b } of pairs.sort((x, y) => x.d - y.d)) if (join(a, b)) fresh.push({ net, a, b });
+  }
+  const wires = [...old, ...fresh];
+  const check = solderCheck({ ...board, always: Object.keys(at) });
+  const ways = {};
+  for (const w of old) if (w.path?.length >= 2 && !check.judge([w], at).bad.length) ways[[w.a, w.b].join()] = w.path;
+  const missing = wires.flatMap((w, i) => ways[[w.a, w.b].join()] ? [] : [i]);
+  if (missing.length) {
+    const G = S.router(state, v.id, { wires, ways });
+    G.exact();
+    for (const i of missing) if (G.again([i]) < 0) {
+      blocked?.push(wires[i].b.split('.')[0], wires[i].a.split('.')[0]);
+      return null;
+    }
+    const result = G.result();
+    for (const i of missing) wires[i] = result.wires[i];
+  }
+  if (!fresh.length) return wires;
+  // Only rebuild the order of trees with new branches. Other trees may
+  // have hand-picked starting points and directions.
+  const changed = new Set(fresh.map(w => w.net));
+  const ordered = orderVariantWires(wires, nets, jobOf, brainId, wiring);
+  const out = wires.filter(w => !changed.has(w.net));
+  for (const job of ['g', 's', 'p']) {
+    const additions = ordered.filter(w => changed.has(w.net) && jobOf(w.net) == job);
+    const next = out.findIndex(w => 'gsp'.indexOf(jobOf(w.net)) > 'gsp'.indexOf(job));
+    out.splice(next < 0 ? out.length : next, 0, ...additions);
+  }
+  return out;
+}
+
+function planOneBoard(board, boardCast, data, brainId, variants, ms, saved, local, blocked) {
   const rows = matchRows(data, boardCast); if (rows.bad) return rows;
   const legged = Object.values(boardCast).filter(o => !o.beside && (o.f.legs && (!o.f.row || Object.keys(o.legs).length)));
   const legless = Object.values(boardCast).filter(o => !o.beside && !o.in && !o.f.legs && !o.f.row && !o.f.corner && !o.on);
@@ -295,7 +360,8 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms) {
   }
   const move = Object.fromEntries(legged.map(o => [o.id, {
     pads: Object.fromEntries(o.f.legs.map(([l, x, y]) => [`${o.id}.${l}`, [x, y]])),
-    turns: o.f.turns || (o.f.plain && o.f.legs.length == 2 ? [0, 1] : [0, 1, 2, 3]),
+    saved: saved?.place[o.id],
+    turns: o.f.turns || (!saved && o.f.plain && o.f.legs.length == 2 ? [0, 1] : [0, 1, 2, 3]),
     spans: spansOf(o.f),
     box: (t, s) => bodyBoxOf(o, t, s), edge: o.edge,
   }]));
@@ -304,6 +370,54 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms) {
   const over = (a, b) => canOverlap(boardCast[a].f, boardCast[b].f);
   let S;
   try { S = solderer(baseNeed); } catch (e) { if (!(e instanceof NoLayout)) throw e; return { bad: e.message }; }
+  if (saved) {
+    const place = {};
+    for (const o of Object.values(boardCast)) {
+      const p = saved.place[o.id];
+      if (p) place[o.id] = p;
+      if (!p && o.seatRow && !local) return null;
+      if (!p && !o.in && !o.on && !o.f.corner && !o.f.legs) return null;
+    }
+    if (local) {
+      // Reserve compatible parts first. Try a nearby spot for a missing or
+      // conflicting part. Socket rows move with the part that sits in them.
+      const spots = {}, loose = [];
+      const fits = (id, p) => Object.entries(spots).every(([k, q]) =>
+        !p.holes.some(h => q.holes.includes(h)) && (over(id, k) || !hits(p.bx, q.bx)));
+      for (const { id } of [...legged].sort((a, b) => Number(!!b.f.seat) - Number(!!a.f.seat) || S.SPOT[a.id].length - S.SPOT[b.id].length)) {
+        const a = place[id], p = a && S.SPOT[id].find(p => p.c == a.x && p.r == a.y && p.t == (a.turn || 0) && (!p.s || p.s == a.span));
+        if (p && id !== local && fits(id, p)) spots[id] = p;
+        else loose.push(id);
+      }
+
+      for (const id of loose) {
+        const a = place[id];
+        const distance = p => a ? Math.hypot(p.c - a.x, p.r - a.y) + Number(p.t != a.turn) : 0;
+        const p = S.SPOT[id].sort((x, y) => distance(x) - distance(y)).find(p => fits(id, p) && (id !== local || distance(p) > 0));
+        if (!p) return null;
+        spots[id] = p;
+        place[id] = { x: p.c, y: p.r, turn: p.t, ...(p.s && { span: p.s }) };
+      }
+      for (const [id, list] of Object.entries(rows.map)) for (const sr of list) {
+        const p = place[id], turn = p.turn || 0, [dx, dy] = QUARTER([sr.dx, sr.dy], turn);
+        const r = place[sr.rowId];
+        const next = { x: p.x + dx, y: p.y + dy, turn: (turn + sr.dt) % 4 };
+        const holes = at => legsAt(boardCast[sr.rowId].f, at).map(([, x, y]) => [x, y].join()).sort().join(' ');
+        if (!r || holes(r) != holes(next)) place[sr.rowId] = next;
+      }
+    }
+    const state = { place: {} }, wires = {};
+    for (const o of legged) {
+      const p = place[o.id];
+      if (!p || !Number.isInteger(p.x) || !Number.isInteger(p.y) || !spansOf(o.f).includes(p.span || 0)) return null;
+      state.place[o.id] = { pads: Object.fromEntries(legsAt(o.f, p).map(([n, x, y]) => [o.id + '.' + n, [x, y]])) };
+    }
+    for (const v of variants) {
+      wires[v.id] = repairWires(S, state, v, netsFor(v), saved.wires[v.id] || [], board, brainId, jobOf, { ...data.wiring, ...v.wiring }, blocked);
+      if (!wires[v.id]) return null;
+    }
+    return { place, wires };
+  }
   const t0 = Date.now(); let best = null, lastErr = 'Parts do not fit together on this board';
   for (let pass = 0; pass < 2 && !best; pass++) {
     if (pass) { if (!legged.some(o => o.f.seat && (o.f.z || 0) >= 4)) break; S = solderer({ ...baseNeed, over }); }
@@ -335,19 +449,52 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms) {
   return best ? best : { bad: lastErr };
 }
 
-export function planSolder(data, { ms = 25000 } = {}) {
+export function repairSolder(data) {
+  const saved = data.plan;
+  if (!saved?.place || !saved.wires || !!data.boards != !!saved.boards) return null;
+  // First keep all positions, then release only conflicts. If a path is
+  // blocked, try moving either of its ends before the full search.
+  const blocked = [];
+  for (const local of [false, true]) {
+    const r = planSolder(data, { saved, local, blocked });
+    if (r.plan) return r;
+  }
+  for (const local of new Set(blocked)) {
+    const r = planSolder(data, { saved, local });
+    if (r.plan) return r;
+  }
+  return null;
+}
+
+export function planSolder(data, { ms = 25000, saved, local, blocked } = {}) {
   // Keep the authored solder sequence for the steps. Placement and
   // cable choices must not depend on instance names or insertion order.
   const parts = solderCast(data);
   const cast = Object.fromEntries(partOrder(data).map(id => [id, parts[id]]));
   const beside = Object.values(cast).filter(o => o.beside), variants = data.variants || [{ id: 'all' }], brain = Object.values(cast).find(o => o.f.supply);
-  if (!data.boards) {
-    const board = padsOf(data.board).board, r = planOneBoard(board, cast, data, brain?.id, variants, ms);
-    if (r.bad) return r;
-    const place = { ...r.place, ...placeBeside(beside, board) };
-    const cables = beside.length ? Object.fromEntries(variants.map(v => [v.id, planCables(data, cast, place, null, v, r.wires[v.id])])) : undefined;
-    const plan = { place, wires: r.wires, ...(cables && { cables }) }, wrong = makeSolder(data, plan).wrong();
+  const external = board => {
+    const out = placeBeside(beside, board);
+    for (const o of beside) if (saved?.place[o.id]?.off) out[o.id] = saved.place[o.id];
+    return out;
+  };
+  const validate = plan => {
+    if (saved) {
+      for (const flag of ['namedWires', 'individualMounts']) if (saved[flag]) plan[flag] = true;
+      if (saved.cables && plan.cables) {
+        const keep = { ...plan, cables: saved.cables };
+        if (variants.every(v => saved.cables[v.id]?.every(w => cast[w.a.split('.')[0]] && cast[w.b.split('.')[0]])) && !makeSolder(data, keep).wrong().length) return { plan: keep };
+      }
+    }
+    const wrong = makeSolder(data, plan).wrong();
     return wrong.length ? { bad: wrong.slice(0, 4).join('. ') } : { plan };
+  };
+  if (!data.boards) {
+    const board = padsOf(data.board).board, r = planOneBoard(board, cast, data, brain?.id, variants, ms, saved, local, blocked);
+    if (!r) return { bad: true };
+    if (r.bad) return r;
+    const place = { ...r.place, ...external(board) };
+    const cables = beside.length ? Object.fromEntries(variants.map(v => [v.id, planCables(data, cast, place, null, v, r.wires[v.id])])) : undefined;
+    return validate({ place, wires: r.wires, ...(cables && { cables }) });
   }
   const firstBoard = bid => { const i = (data.solder || []).findIndex(s => s.on.some(id => cast[id]?.board == bid)); return i < 0 ? 99 : i; };
   const bEntries = Object.entries(data.boards).sort(([a], [b]) => firstBoard(a) - firstBoard(b));
@@ -357,15 +504,15 @@ export function planSolder(data, { ms = 25000 } = {}) {
   let bx = -totalW / 2;
   for (const [bid, bSpec, board] of bSpecs) {
     const bCast = Object.fromEntries(Object.entries(cast).filter(([, o]) => !o.beside && !o.in && (o.board || (o.plug && cast[o.plug]?.board)) == bid));
-    const r = planOneBoard(board, bCast, data, brain?.id, variants, Math.max(4000, Math.floor(ms / bSpecs.length)));
+    const r = planOneBoard(board, bCast, data, brain?.id, variants, Math.max(4000, Math.floor(ms / bSpecs.length)), saved, local, blocked);
+    if (!r) return { bad: true };
     if (r.bad) return { bad: `${bSpec.name}: ${r.bad}` };
     for (const id of Object.keys(bCast)) place[id] = { ...r.place[id], board: bid };
     for (const v of variants) wires[v.id].push(...r.wires[v.id]);
-    boardsAt[bid] = { at: [+(bx + board.size[0] / 2).toFixed(1), 0] };
+    boardsAt[bid] = saved?.boards[bid] || { at: [+(bx + board.size[0] / 2).toFixed(1), 0] };
     bx += board.size[0] + gap;
   }
-  Object.assign(place, placeBeside(beside, { size: [totalW, maxH] }));
+  Object.assign(place, external({ size: [totalW, maxH] }));
   const cables = Object.fromEntries(variants.map(v => [v.id, planCables(data, cast, place, boardsAt, v, wires[v.id])]));
-  const plan = { boards: boardsAt, place, wires, cables }, wrong = makeSolder(data, plan).wrong();
-  return wrong.length ? { bad: wrong.slice(0, 4).join('. ') } : { plan };
+  return validate({ boards: boardsAt, place, wires, cables });
 }

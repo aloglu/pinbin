@@ -14,7 +14,7 @@ import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
 import { programCheck } from './program.js';
 import { betterLayout, planner } from './planner.js';
-import { planSolder } from './solder-planner.js';
+import { planSolder, repairSolder } from './solder-planner.js';
 import { wrongSolder } from './solder-data.js';
 import { wrongFit } from './fit-data.js';
 
@@ -123,6 +123,8 @@ function solderLayout(d, stay) {
     if (!planOf(d, d.plan).wrong().length) return { plan: d.plan, kept: true };
   } catch { /* A part or place that the old layout needs is gone */ }
   if (stay) return { moved: 1 };
+  const repaired = repairSolder(d);
+  if (repaired) return repaired;
   const r = planSolder(d);
   if (r.plan && d.solder.some(s => s.on.length > 1 && !s.t && !s.b && !s.pts)) r.plan.individualMounts = true;
   if (r.plan) r.plan.namedWires = true; // Saved plans keep their step titles and marks.

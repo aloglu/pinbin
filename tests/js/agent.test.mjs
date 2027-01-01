@@ -93,6 +93,14 @@ test('a board for solder keeps its layout when right, blocks re-layout when stay
   const other = structuredClone(meter); Object.assign(other.with.main.legs, { P8: 'TURN_B', P9: 'TURN_A' }); assert.equal(one(other, true).moved, 1, 'a layout-changing edit on the desk is refused');
   const small = { id: 'mini', name: 'Mini filter', goal: 'A small filter.', board: 'pcb-a', with: { res: { part: 'r100000', legs: { 1: 'IN', 2: 'OUT' } }, cap: { part: 'c104', legs: { 1: 'OUT', 2: 'GND' } }, plug: { part: 'socket-a', edge: 'left', legs: { plus: 'IN', minus: 'GND' } } }, nets: { IN: { job: 'power' } }, solder: [{ on: ['res'], t: 'Place resistor' }, { on: ['cap'], t: 'Place capacitor' }, { on: ['plug'], t: 'Place socket' }], stages: [{ name: 'Look', try: [{ t: 'Look at it', b: 'Check the back.', side: 'back' }] }] };
   const planned = one(small); assert.equal(planned.wrong, undefined, J(planned.wrong)); assert.ok(planned.plan?.place?.plug && planned.plan?.wires?.all?.length == 3); assert.ok(planned.plan.place.plug.x <= 2);
+  // A change from several boards to one cannot reuse the old board coordinates.
+  const retired = structuredClone(planned.plan);
+  retired.boards = { former: { at: [0, 0] } };
+  for (const p of Object.values(retired.place)) Object.assign(p, { board: 'former', x: 100 });
+  const replaced = one({ ...small, plan: retired });
+  assert.equal(replaced.wrong, undefined);
+  assert.equal(replaced.plan.boards, undefined);
+  for (const id of Object.keys(small.with)) assert.ok(replaced.plan.place[id].x < 100 && !replaced.plan.place[id].board);
   const grouped = structuredClone(small);
   grouped.solder = [{ on: ['res', 'cap'] }, { on: ['plug'] }];
   grouped.with.res.name = 'First filter';
