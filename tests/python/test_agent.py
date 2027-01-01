@@ -1148,7 +1148,7 @@ def test_solder_external_parts_headers_firmware_and_coin_cell_via_mcp(web):
                 "ctrl": {"part": "uno", "beside": True, "legs": {"GND": "GND", "5V": "5V", "2": "B1", "3": "B2", "SDA": "SDA", "SCL": "SCL"}},
                 "clk": {"part": "clk-safe", "beside": True, "legs": {"GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL"}},
                 "coin": {"part": "coin-nr", "in": "clk"},
-                "hdr": {"part": "pin-row", "n": 4, "edge": "left", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "B1", "4": "B2"}},
+                "hdr": {"part": "pin-row", "n": 6, "edge": "left", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "B1", "4": "B2", "5": "SDA", "6": "SCL"}},
                 "hdr2": {"part": "pin-row", "n": 4, "edge": "right", "me": "the clock header", "legs": {"1": "GND", "2": "5V", "3": "SDA", "4": "SCL"}},
                 "b1": {"part": "pbtn", "name": "Mode button", "legs": {"a": "B1", "b": "GND"}},
                 "b2": {"part": "pbtn", "name": "Dim button", "legs": {"a": "B2", "b": "GND"}},

@@ -20,6 +20,7 @@ const create = (contact = 'socket', reverse = false, extra = false, seat = false
       supply: { V: { volts: 3 } }, pin: { volts: 3, ma: 20 } }),
     part('reader', { contact: 'pad', me: 'the reader', legs: legs('P', 'OUT', 'GND'), gets: [['P', 2, 4]], ma: 2, seat }),
     part('pins', { contact: 'pin', me: 'the sensor', legs: legs('P', 'OUT', 'GND'), gets: [['P', 2, 4]], ma: 2 }),
+    { id: 'mf', rev: 1, name: 'Pin and socket', type: 'Wires and sockets', owned: 4, fit: { amps: 1 } },
     { id: 'ff', rev: 1, name: 'Two sockets', type: 'Wires and sockets', owned: 4, fit: { amps: 1 } },
     part('row', { me: 'the short row', row: 6, contact: 'socket' }),
   ], buy: [], project: [], build: [], draft: [] });
@@ -80,7 +81,10 @@ for (const [contact, end, prep] of [['pin', 'socket', 'onto'], ['socket', 'pin',
 test('one plug cannot hold two wires and two bare ends both need solder', () => {
   const saved = create('pin', false, true), list = steps(saved).filter(s => s.wire);
   assert.match(saved.wrong().join(), /main.RT on GND.*one plug.*header row/);
-  assert.ok(saved.checks().some(c => c[0] == 'stop' && c[1] == 'Two jumper wires share one contact'));
+  const shared = saved.checks().filter(c => c[1] == 'Two jumper wires share one contact');
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0][0], 'stop');
+  assert.match(shared[0][2], /RT of the control on GND has room for only one plug.*Join those pins on the board\.$/);
   assert.equal(list.filter(s => s.b.startsWith('Keep power off. See Checks') && s.why == s.b && /RT of the control/.test(s.b)).length, 2);
   for (const s of steps(create('lead')).filter(s => s.wire)) {
     assert.match(s.b, /Solder one bare end to .*control\. Solder the other to .*reader/);
@@ -464,4 +468,91 @@ test('a used row pin cannot take a second plug when a free joint is on the same 
     { net: 'RUN', a: 'main.D1', b: 'strip.1', k: 'mf' },
     { net: 'RUN', a: 'input.P', b: 'second.P' },
   ]);
+});
+
+test('three cables fit the mounted joint, a fourth needs another point', () => {
+  const { data, plan } = create('pin');
+  data.with.main = { part: 'control', legs: { V: 'BUS' } };
+  data.solder = [{ on: ['main'] }];
+  plan.place.main = at(2, 2);
+  const add = (id, x) => {
+    data.with[id] = { part: 'pins', beside: true, legs: { P: 'BUS' } };
+    plan.place[id] = { off: [x, 1] };
+  };
+  for (const [i, id] of ['input', 'two', 'three'].entries()) add(id, 40 + 30 * i);
+  const route = () => {
+    plan.cables.all = planCables(data, solderCast(data), plan.place);
+    return makeSolder(data, plan);
+  };
+  const full = route();
+  assert.deepEqual(full.wrong(), []);
+  assert.deepEqual(full.wires().map(w => w.a), ['main.V', 'main.V', 'main.V']);
+  assert.ok(full.wires().every(w => w.plug == w.b && !w.k));
+  assert.ok(full.checks().every(c => c[1] != 'Two jumper wires share one contact'));
+  add('four', 130);
+  const over = route();
+  assert.match(over.wrong().join(), /too many wires at main.V/);
+  assert.ok(over.checks().some(c => c[0] == 'stop' && c[1] == 'A wire of this plan is wrong'));
+});
+
+test('a board with one spare plug cannot pass a cable on to the next board', () => {
+  const { data, plan } = create('pin');
+  data.boards = { first: { part: 'base', name: 'First board' }, next: { part: 'base', name: 'Next board' } };
+  data.with.main.legs = { D1: 'RUN' };
+  data.with.input = { part: 'row', n: 2, board: 'first', legs: { 1: 'RUN' } };
+  data.with.second = { part: 'pins', board: 'next', legs: { P: 'RUN' } };
+  data.solder.push({ on: ['second'] });
+  plan.place.input = { ...at(3, 4), board: 'first' };
+  plan.place.second = { ...at(3, 4), board: 'next' };
+  plan.boards = { first: { at: [-22, 0] }, next: { at: [22, 0] } };
+  plan.cables.all = planCables(data, solderCast(data), plan.place, plan.boards);
+  assert.deepEqual(plan.cables.all, [
+    { net: 'RUN', a: 'main.D1', b: 'second.P' },
+    { net: 'RUN', a: 'second.P', b: 'input.1', inter: 1 },
+  ]);
+  assert.deepEqual(makeSolder(data, plan).wrong(), []);
+});
+
+test('choose a free point before a closer joint that has reached its limit', () => {
+  const { data, plan } = create('pin');
+  data.with = {
+    left: { part: 'pins', legs: { P: 'BUS' } },
+    right: { part: 'pins', legs: { P: 'BUS' } },
+    other: { part: 'pins', beside: true, legs: { P: 'BUS' } },
+  };
+  data.solder = [{ on: ['left'] }, { on: ['right'] }];
+  const cast = solderCast(data);
+  const place = { left: at(2, 3), right: at(11, 3), other: { off: [-50, 0] } };
+  const wires = ['right.P', 'one.P', 'two.P'].map(b => ({ a: 'left.P', b }));
+  const pick = n => planCables(data, cast, place, null, { id: 'all' }, wires.slice(0, n))[0];
+  assert.equal(pick(2).a, 'left.P');
+  assert.equal(pick(3).a, 'right.P');
+  place.other.off[0] = 50;
+  assert.equal(pick(1).a, 'right.P');
+  // Plans made before the cable list was stored can still be read.
+  const old = makeSolder(data, { place, wires: plan.wires });
+  assert.equal(old.wires()[0].a, 'right.P');
+  assert.equal(old.wires()[0].plugEnd, 'socket');
+});
+
+test('one plug on the front and three soldered wires on the back of a row are independent', () => {
+  const { data, plan } = create('pin');
+  data.with.input = { part: 'row', n: 2, legs: { 1: 'RUN' } };
+  data.with.main.legs = { D1: 'RUN' };
+  plan.cables.all = [{ net: 'RUN', a: 'input.1', b: 'main.D1', k: 'mf' }];
+  for (let i = 0; i < 3; i++) {
+    const id = 'sensor' + i;
+    data.with[id] = { part: 'pins', legs: { P: 'RUN' } };
+    data.solder.push({ on: [id] });
+    plan.place[id] = at(7, 1 + 3 * i);
+  }
+  plan.place.input = at(7, 4);
+  plan.place.sensor1 = { ...at(3, 4), turn: 2 };
+  const mm = ([x, y]) => [(x - 6.5) * 2.54, (y - 5) * 2.54];
+  plan.wires.all = [[7, 1], [3, 4], [7, 7]].map((end, i) =>
+    ({ net: 'RUN', a: 'input.1', b: 'sensor' + i + '.P', path: [mm([7, 4]), mm(end)] }));
+  const pr = makeSolder(data, plan);
+  assert.deepEqual(pr.wrong(), []);
+  assert.ok(!pr.checks().some(c => c[1] == 'Two jumper wires share one contact'));
+  assert.equal(pr.wires().find(w => w.off).k, 'mf');
 });
