@@ -13,6 +13,7 @@ export const signingIn = size => async t => {
   t.after(async () => { await saveCoverage(p); await p.close(); });
   const seen = sel => p.evaluate(`return [...document.querySelectorAll('${sel}')].filter(e => e.checkVisibility()).map(e => e.innerText.trim())`);
   const door = async (what = '#in') => { await p.is(`document.readyState == 'complete' && document.querySelector('.door ${what}')?.checkVisibility()`, 'the page for the sign-in'); await wait(100); };
+  const asked = () => p.is(`document.readyState == 'complete' && document.querySelector('#yes')`, 'the question about the agent'); // The buttons stand there before their code does
   const visit = async at => { await saveCoverage(p); await p.send('Page.navigate', { url: url + at }); };
   const inside = async at => { await p.is(PAGE_READY, 'Pinbin'); assert.equal(await p.evaluate('return location.pathname'), at); };
   const window1 = `document.querySelector('#ask').open`, said = () => p.text('#said');
@@ -82,7 +83,7 @@ export const signingIn = size => async t => {
     await p.go('/settings/agents'); await p.is(`document.querySelector('[data-copy-mcp]')`); await p.evaluate(`window.COPIED = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async x => { COPIED.push(x); } }, configurable: true }); return 1`);
     await p.tap('[data-copy-mcp]'); await p.is(`document.querySelector('[data-copy-mcp]').innerText == 'Copied'`); assert.deepEqual(await p.evaluate('return COPIED'), [url + '/mcp']);
     await p.go('/settings/sign-in'); await p.is(`document.querySelector('.key')`); await p.tap('[data-sign-out]'); await p.is(window1); await p.tap('#ask .b', 'Sign out'); await door();
-    await visit('/oauth/allow?' + await question()); await door(); await p.tap('#in'); await p.is(`document.querySelector('#yes')`);
+    await visit('/oauth/allow?' + await question()); await door(); await p.tap('#in'); await asked();
     assert.match(await p.text('main'), /Test agent wants to open your Pinbin\. The answer goes to a program on this device\./); assert.equal(came.length, 0);
     await saveCoverage(p); await p.tap('.door .b', 'Allow'); await p.is(`document.querySelector('h1')?.innerText == 'Back in the agent'`);
     assert.equal(came[0].get('state'), 'xyz'); const got = await send('/oauth/token', { grant_type: 'authorization_code', client_id: client, code: came[0].get('code'), redirect_uri: back, code_verifier: proof }, true);
@@ -92,9 +93,9 @@ export const signingIn = size => async t => {
   });
 
   await t.test('the person says no, or signs out in another window first', async () => {
-    came.length = 0; await visit('/oauth/allow?' + await question()); await p.is(`document.querySelector('#no')`); await p.tap('.door .b', 'Do not allow'); await p.is(`document.querySelector('h1')?.innerText == 'Back in the agent'`);
+    came.length = 0; await visit('/oauth/allow?' + await question()); await asked(); await p.tap('.door .b', 'Do not allow'); await p.is(`document.querySelector('h1')?.innerText == 'Back in the agent'`);
     assert.equal(came[0].get('error'), 'access_denied'); assert.equal(came[0].get('code'), null);
-    await visit('/oauth/allow?' + await question()); await p.is(`document.querySelector('#yes')`); await p.evaluate(`return fetch('/api/sign-out', { method: 'POST' }).then(r => r.status)`); await p.tap('.door .b', 'Allow'); await door(); await p.tap('#in'); await p.is(`document.querySelector('#yes')`);
+    await visit('/oauth/allow?' + await question()); await asked(); await p.evaluate(`return fetch('/api/sign-out', { method: 'POST' }).then(r => r.status)`); await p.tap('.door .b', 'Allow'); await door(); await p.tap('#in'); await asked();
     await p.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }); await p.tap('.door .b', 'Allow'); await p.is(`/does not answer/.test(document.querySelector('#said').innerText) && !document.querySelector('#yes').disabled`); await p.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   });
 
@@ -111,7 +112,7 @@ export const signingIn = size => async t => {
     await p.tap('[data-sign-out]'); await p.is(window1); await p.tap('#ask .b', 'Sign out'); await door(); await look('the sign-in');
     await p.tap('#lost'); await door('#code'); await p.write('#code', '1'); await p.key('Enter'); await p.is(`document.querySelector('#said').innerText`); await look('the code');
     await visit('/settings/sign-in'); await door(); await p.tap('#in'); await inside('/settings/sign-in');
-    await visit('/oauth/allow?' + await question()); await p.is(`document.querySelector('#yes')`); await look('an agent asks'); await visit('/oauth/allow?x=1'); await p.is(`/This page is old/.test(document.body?.innerText)`); await look('a wrong question');
+    await visit('/oauth/allow?' + await question()); await asked(); await look('an agent asks'); await visit('/oauth/allow?x=1'); await p.is(`/This page is old/.test(document.body?.innerText)`); await look('a wrong question');
     assert.deepEqual(found, []);
   });
 
