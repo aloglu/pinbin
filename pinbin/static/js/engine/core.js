@@ -39,3 +39,6 @@ export const WORDS = {
   'Signal': 'A message sent through a wire. The electricity in the wire goes on and off, and the part at the other end understands that. A button press is a simple example.',
 };
 export const RESULT = { stop: 'Stop', check: 'Check first', none: 'No problem found' };
+
+// Only deliberate refusals can carry input details back to the agent.
+export class DesignError extends Error {}

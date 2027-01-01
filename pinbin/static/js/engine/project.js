@@ -1,7 +1,7 @@
 // From a project's data to everything on its page: wires, steps, checks, help, drawings and the program. No project is named here.
 // The agent sends the parts, what connects to what, a program and a few words. The planner or a person adds a layout. The rest follows from the part records, as fit.js reads them.
 import { BREADS, RIGHT, ROWY, TWO, breadWith, hole as holeOn, onRight } from './drawing.js';
-import { BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, slug, val } from './core.js';
+import { DesignError, BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, slug, val } from './core.js';
 import { srcKeys } from './sources.js';
 import { APART, OFF, act, meterStep, place, stepTitle } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
@@ -174,16 +174,19 @@ export function make(data, plan, code = '') {
       if (s == 'flat') return { back: 'away from you', front: 'toward you', left: 'to the left', right: 'to the right' }[way(QUARTER(o.f.flat, placeOf(o).turn))];
       if (op == 'side') { const c = shapes.find(q => q[0] == o)[1], m = a.map(n => hole(LEG[o.id + '.' + n])), x = m.reduce((v, p) => v + p[0], 0) / m.length - (c.x ?? c.a[0]), y = m.reduce((v, p) => v + p[1], 0) / m.length - (c.y ?? c.a[1]); return 'to the ' + way([x, y]); }
       if (op == 'pin') return pinOf(netOf(a[0])); if (op == 'color' || op == 'colour') return colorOf(wires().find(w => w.net == netOf(a[0]) && (w.b[1] == '.' || w.pin)).c);
-      if (op == 'at') { const [q, n] = ref(a[0]); if (q?.f.mark) { const k = `${q.f.mark}.${n}`, w = base.find(w => [w.a, w.b].includes(k)), end = w && (w.a == k ? w.b : w.a); if (!end) throw Error(`${data.id}: no wire goes to ${s.slice(3)}`); return show(end) || named2(end); } // A screen has no hole of its own, so this is the other end of its wire
-        const k = q ? LEG[q.id + '.' + n] : null, w = base.find(w => q ? stripOf(w.a) == stripOf(k) || stripOf(w.b) == stripOf(k) : w.net == n && w.a[1] != '.'); if (!w && !k) throw Error(`${data.id}: no hole for ${s}, because its wire goes from one board to another`); return named2(!w ? k : !q || stripOf(w.a) == stripOf(k) ? w.a : w.b); }
-      const [q, n] = ref(s), k = q && LEG[q.id + '.' + n]; if (!k) throw Error(`${data.id}: nothing is called ${s}`); return named2(k);
+      if (op == 'at') { const [q, n] = ref(a[0]); if (q?.f.mark) { const k = `${q.f.mark}.${n}`, w = base.find(w => [w.a, w.b].includes(k)), end = w && (w.a == k ? w.b : w.a); if (!end) throw new DesignError(`${data.id}: no wire goes to ${s.slice(3)}`); return show(end) || named2(end); } // A screen has no hole of its own, so this is the other end of its wire
+        const k = q ? LEG[q.id + '.' + n] : null, w = base.find(w => q ? stripOf(w.a) == stripOf(k) || stripOf(w.b) == stripOf(k) : w.net == n && w.a[1] != '.'); if (!w && !k) throw new DesignError(`${data.id}: no hole for ${s}, because its wire goes from one board to another`); return named2(!w ? k : !q || stripOf(w.a) == stripOf(k) ? w.a : w.b); }
+      const [q, n] = ref(s), k = q && LEG[q.id + '.' + n]; if (!k) throw new DesignError(`${data.id}: nothing is called ${s}`); return named2(k);
     });
   }
   // ---- Free holes for a test. A test wire goes into a hole that a wire uses later, if its black end has room there.
   const gapTo = (s, [x, y]) => awayFrom(s.w ? { p: [s.x, s.y], w: s.w, h: s.h } : s, [x, y]), roomy = k => shapes.every(([o, s]) => gapTo(s, hole(k)) >= SLEEVE - (o == B ? TOUCH : 0)), taken = new Set([...Object.values(LEG), ...base.flatMap(w => [w.a, w.b])]);
   const testHole = (o, n) => { const s = stripOf(LEG[o.id + '.' + n]), l = [...(s.startsWith('hi') ? 'jihgf' : 'abcde')].map(r => r + s.slice(2)), later = base.flatMap(w => [w.a, w.b]).find(k => stripOf(k) == s && roomy(k)); return later || l.find(k => !taken.has(k) && roomy(k)) || l.find(k => !taken.has(k)); };
   const rails = new Set(base.flatMap(w => [w.a, w.b]).filter(k => /^[tb][np]/.test(k)).map(stripOf)), flatWires = base.filter(w => w.k == 'link'), cols = Array.from({ length: grid.n }, (_, i) => grid.n - i).filter(c => grid.has(c)), openRail = (r, c) => !taken.has(r + c) && roomy(r + c) && flatWires.every(w => awayFrom({ a: hole(w.a), b: hole(w.b), r: .62 }, hole(r + c)) >= 1.24);
-  const testRails = () => { const side = ['t', 'b'].find(s => rails.has(s + 'n') && rails.has(s + 'p')); if (side) { const c = cols.find(c => openRail(side + 'p', c) && openRail(side + 'n', c)); if (c) return [`${side}p${c}`, `${side}n${c}`]; } return ['p', 'n'].map(q => { const r = ['t', 'b'].find(s => rails.has(s + q)) + q; return r + cols.find(c => openRail(r, c)); }); };
+  const testRails = () => { const side = ['t', 'b'].find(s => rails.has(s + 'n') && rails.has(s + 'p')); if (side) { const c = cols.find(c => openRail(side + 'p', c) && openRail(side + 'n', c)); if (c) return [`${side}p${c}`, `${side}n${c}`]; } return ['p', 'n'].map(q => { const side = ['t', 'b'].find(s => rails.has(s + q));
+    if (!side) return null;
+    const col = cols.find(c => openRail(side + q, c));
+    return col ? side + q + col : null; }); };
   // ---- Steps, always in the safe order: power off, parts, ground, signals, power wires, checks, power last
   const wireStep = w => act(w.t, `Connect ${w.A}${w.A.includes(',') ? ',' : ''} to ${w.B}. ${w.why}`.trim(), [w.id], { wire: w.id, c: w.c, why: w.why });
   const testTitle = o => {
@@ -211,7 +214,7 @@ export function make(data, plan, code = '') {
     }
     if (B.seat && ![...rails].some(r => r[1] == 'p')) { const pow = need.powers.map(n => B.hubs[n][0]).find(Boolean); if (!pow || !B.hubs.GND.length) return []; /* No wire can reach the power pins of this board, so nothing can touch them */ const v = testHole(B, pow), g = testHole(B, B.hubs.GND.find(n => shapes.length && !taken.has(testHole(B, n))) || B.hubs.GND[0]); return v && g ? act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }) : []; }
     if (![...rails].some(r => r[1] == 'p')) { const g = B.f.hubs.GND.map(p => `${B.mark}.${p}`).find(k => !taken.has(k)) || (B.f.hubs.GND[0] && `${B.mark}.${B.f.hubs.GND[0]}`), p0 = need.powers[0] && B.f.hubs[need.powers[0]]?.[0], v = p0 && `${B.mark}.${p0}`; if (!g || !v) return []; return act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }); } // No + line in this plan
-    const h = testRails(); if (!h[0] || !h[1] || /undefined/.test(h.join())) return []; return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}${grid.two ? ' of the left breadboard' : ''}. Touch both wires with the meter. Then pull them out.`, ['bread'], { pts: h, res: APART(1) }); };
+    const h = testRails(); if (!h[0] || !h[1]) return []; return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}${grid.two ? ' of the left breadboard' : ''}. Touch both wires with the meter. Then pull them out.`, ['bread'], { pts: h, res: APART(1) }); };
   const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], s.res ? { res: s.res } : {})), glow = loose.filter(o => o.f.shows && !o.stage);
   const steps = () => {
     const W = wires(), of = (st, j) => W.filter(w => w.st == st && w.job == j).map(wireStep), S0 = data.stages[0], group = (t, l) => l.length ? [[t, l]] : [];

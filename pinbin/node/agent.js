@@ -1,6 +1,6 @@
 // What the server asks about a project, for the agent. The browser never loads this file.
 // First: is the data complete and plain? Every message says what to change.
-import { KINDS, P, PLAN, RESULT, cap0, colorOf, needsOf, slug, takenSay } from '../static/js/engine/core.js';
+import { DesignError, KINDS, P, PLAN, RESULT, cap0, colorOf, needsOf, slug, takenSay } from '../static/js/engine/core.js';
 import { plain } from '../static/js/text.js';
 import { DOTS } from '../static/js/engine/dots.js';
 import { FIT, PADS, fitOf, kindOf, takeFits, wideSeats } from '../static/js/engine/fit.js';
@@ -124,14 +124,29 @@ function solderLayout(d, stay) {
 }
 const stepsOf = pr => pr.steps().flatMap(g => g[1]);
 function eachVariant(pr, f) { // Everything of a project, once for each variant
-  const was = ST.v[pr.id], out = (pr.variants || [{}]).map(v => { ST.v[pr.id] = v.id; return f(); });
-  if (was === undefined) delete ST.v[pr.id]; else ST.v[pr.id] = was;
-  return out;
+  const was = ST.v[pr.id];
+  try {
+    return (pr.variants || [{}]).map(v => { ST.v[pr.id] = v.id; return f(); });
+  } finally {
+    if (was === undefined) delete ST.v[pr.id]; else ST.v[pr.id] = was;
+  }
 }
 
 export function checkOne(d, stay) {
+  try {
+    return checked(d, stay);
+  } catch (e) {
+    if (e instanceof DesignError) return { wrong: [d.name + ': ' + e.message] };
+    return { wrong: ['Pinbin could not finish the check because of an internal error. There is no verdict. Do not build. Report this error to the Pinbin team.'] };
+  }
+}
+function checked(d, stay) {
   const solder = isBoard(d.board), used = [d.board, ...Object.values(d.boards || {}).map(b => b?.part).filter(Boolean), ...Object.values(d.with).map(o => o.part)], fits = Object.values(P).filter(p => p.fit && (used.includes(p.id) || used.some(u => P[u]?.fit?.like == p.id))).flatMap(p => wrongFit(p.id, p.fit)), wrong = fits.length ? fits : solder ? wrongSolder(d) : wrongData(d);
   if (wrong.length) return { wrong };
+  if (!solder && !Object.values(d.with).some(o => Object.values(o.legs).includes('GND'))) {
+    const ground = Object.entries(d.with).find(([, o]) => o.legs.GND);
+    if (ground) return { wrong: [`${d.name}: Stop. No part connects to ground. ${ground[0]}.GND goes to ${ground[1].legs.GND}. Connect it to GND on the main board.`] };
+  }
   // A layout failure must not hide a known conflict with the main board.
   const main = solder ? Object.values(d.with).find(o => PADS[o.part]?.supply || FIT[o.part]?.mark == 'U')?.part : d.board;
   const board = FIT[main] || PADS[main], volts = board?.volts ?? board?.pin?.volts;
@@ -147,19 +162,17 @@ export function checkOne(d, stay) {
   }
   const error = d.code && programError(d.code);
   if (error) return { wrong: [d.name + ': ' + error] };
-  try {
-    const L = solder ? solderLayout(d, stay) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. ${L.only ? '' : `Use fewer or smaller parts, or change the connections${longer(d)}.`}`.trim()] };
-    const pr = planOf(d, L.plan), none = [...new Set(eachVariant(pr, () => needsOf(pr).map(([k]) => k)).flat())].filter(k => !P[k]).map(k => `${k}${KINDS[k] ? ` (${k == 'link' ? 'short wire, bent' : `jumper wire, ${low0(KINDS[k])}`})` : ''}`); if (none.length) return { wrong: [`${d.name}: it needs a part record with the id ${none.join(' and ')}. Create it first, with the count that the person tells you`] };
-    if (pr.program && pr.program != d.code) {
-      const issue = programError(pr.program);
-      if (issue) return { wrong: [d.name + ': ' + issue] };
-    }
-    const all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
-    const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
-    if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
-    if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(/ Do not (build this\. Tell your agent|solder\. Your agent must correct the plan first)\.$/, '')}`)) };
-    return { steps: titles(all.flatMap(v => v.steps)), check: titles(checks.filter(c => c[0] == 'check').map(c => c[1])), ...L.kept ? {} : { plan: L.plan } };
-  } catch (e) { return { wrong: [`${d.name}: ${e.message}`] }; }
+  const L = solder ? solderLayout(d, stay) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. ${L.only ? '' : `Use fewer or smaller parts, or change the connections${longer(d)}.`}`.trim()] };
+  const pr = planOf(d, L.plan), none = [...new Set(eachVariant(pr, () => needsOf(pr).map(([k]) => k)).flat())].filter(k => !P[k]).map(k => `${k}${KINDS[k] ? ` (${k == 'link' ? 'short wire, bent' : `jumper wire, ${low0(KINDS[k])}`})` : ''}`); if (none.length) return { wrong: [`${d.name}: it needs a part record with the id ${none.join(' and ')}. Create it first, with the count that the person tells you`] };
+  if (pr.program && pr.program != d.code) {
+    const issue = programError(pr.program);
+    if (issue) return { wrong: [d.name + ': ' + issue] };
+  }
+  const all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
+  const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
+  if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
+  if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(/ Do not (build this\. Tell your agent|solder\. Your agent must correct the plan first)\.$/, '')}`)) };
+  return { steps: titles(all.flatMap(v => v.steps)), check: titles(checks.filter(c => c[0] == 'check').map(c => c[1])), ...L.kept ? {} : { plan: L.plan } };
 }
 function titlesOf(d) { // The steps of a project as it is now, with the parts of now
   try { const pr = d && planOf(d, d.plan); return pr ? [...new Set(eachVariant(pr, () => stepsOf(pr).map(s => slug(s.t))).flat())] : []; } catch { return []; } // It has no steps

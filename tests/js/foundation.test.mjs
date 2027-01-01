@@ -332,3 +332,12 @@ test('bus roles follow the effective connections, including SPI aliases and vari
   assert.equal(busFaults(parts, () => 'SDA')[0][0], 'stop');
   assert.equal(check({ SDA: 'BUS', SCL: 'BUS' })[0][0], 'stop');
 });
+
+test('a ground leg on power and an internal failure give different refusals', () => {
+  const d = { id: 'test', board: 'slim', name: 'Probe', stages: [{ name: 'Read' }],
+    with: { probe: { part: 'warm', legs: { VCC: '3V3', GND: '3V3', OUT: 'SIG' } } }, code: code('pinMode(SIG, INPUT);') };
+  assert.match(checkOne(d).wrong.join(), /Stop.*No part connects to ground.*probe.GND goes to 3V3/);
+  const fault = checkOne({ ...d, get board() { throw Error('private detail'); } }).wrong.join();
+  assert.match(fault, /internal error.*no verdict.*Do not build/);
+  assert.doesNotMatch(fault, /private detail|Stop|layout/);
+});

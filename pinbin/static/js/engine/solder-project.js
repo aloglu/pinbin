@@ -2,7 +2,7 @@
 // The data says which parts there are, what connects to what, and what the person does after soldering. The layout says where each part stands and which way each wire takes on the back.
 // A hole is [column, row], seen from the side with the parts. A point is a part and its leg, such as screen.VCC. The middle of the board is 0, 0, in millimeters.
 import { ST } from '../state.js';
-import { BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, KINDS, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug, wireKey } from './core.js';
+import { DesignError, BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, KINDS, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug, wireKey } from './core.js';
 import { APART, act, meterStep, stepTitle } from './steps.js';
 import { FIT, legsAt, stripes } from './fit.js';
 import { applies, projectWarnings } from './limits.js';
@@ -272,13 +272,13 @@ export function makeSolder(data, plan) {
   // ---- Words with places in them
   const delta = (a, b) => [AT[b][0] - AT[a][0], AT[b][1] - AT[a][1]];
   function fill(t, o, at, extra = {}) { // o: the part whose legs need no name in front. at: how to find a hole at this moment
-    const full = k => { const q = k.includes('.') ? k : `${o?.id}.${k}`; if (!AT[q] && !OFF_PT[q]) throw Error(`${data.id}: nothing is called ${k}`); return q; };
+    const full = k => { const q = k.includes('.') ? k : `${o?.id}.${k}`; if (!AT[q] && !OFF_PT[q]) throw new DesignError(`${data.id}: nothing is called ${k}`); return q; };
     return t.replace(/\{([^{}]+)\}/g, (_, s) => {
       if (s in extra) return extra[s];
       if (s == 'me' && o) return o.me; if (s == 'Me' && o) return cap0(o.me);
-      const [op, ...a] = s.split(' '); if (s == 'variant') return fill(now().about || ''); if (op == 'pin') { const p = pinOf(a[0]); if (!p) throw Error(`${data.id}: no pin is connected to ${a[0]}`); return p; }
+      const [op, ...a] = s.split(' '); if (s == 'variant') return fill(now().about || ''); if (op == 'pin') { const p = pinOf(a[0]); if (!p) throw new DesignError(`${data.id}: no pin is connected to ${a[0]}`); return p; }
       if (op == 'at') { const q = full(a[0]); return OFF_PT[q] ? frontSay(q) : (at || spot)(q); } if (op == 'end') return endSay(full(a[0]));
-      if (op != 'way' && op != 'next') throw Error(`${data.id}: nothing is called ${s}`);
+      if (op != 'way' && op != 'next') throw new DesignError(`${data.id}: nothing is called ${s}`);
       const [dc, dr] = delta(full(a[0]), full(a[1])); if (op == 'next') return Math.abs(dc) + Math.abs(dr) == 1 ? `the hole ${dc ? `to the ${dc < 0 ? 'left' : 'right'} of` : dr < 0 ? 'above' : 'below'} it` : `the hole ${dc ? holes(Math.abs(dc), `to the ${dc < 0 ? 'left' : 'right'}`) : holes(Math.abs(dr), dr < 0 ? 'up' : 'down')}`;
       return dc ? holes(Math.abs(dc), `to the ${dc < 0 ? 'left' : 'right'}`) : holes(Math.abs(dr), dr < 0 ? 'up' : 'down');
     });

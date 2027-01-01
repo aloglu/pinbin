@@ -7,6 +7,8 @@ import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../s
 import { bodyBoxOf, canOverlap, hits, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
 import { makeSolder, planCables, solderCast } from '../static/js/engine/solder-project.js';
 
+class NoLayout extends Error {}
+
 const boxOf = p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of p) { if (q[0] < a) a = q[0]; if (q[1] < b) b = q[1]; if (q[0] > c) c = q[0]; if (q[1] > d) d = q[1]; } return [a, b, c, d]; }, apart2 = (a, b, e) => a[0] > b[2] + e || b[0] > a[2] + e || a[1] > b[3] + e || b[1] > a[3] + e;
 const postBox = ([x, y, r]) => [x - r, y - r, x + r, y + r];
 
@@ -30,7 +32,7 @@ export function solderer(need) {
         if ((m.near || []).every(([a, b, d]) => !need.at[b] || Math.hypot(...XY(pads[a]).map((v, i) => v - XY(need.at[b])[i])) <= d)) l.push({ c, r, t, s, pads, bx, holes: p.map(v => v[0] * 128 + v[1]) });
       }
     }
-    if (!l.length) throw Error('No place for ' + id);
+    if (!l.length) throw new NoLayout('No place for ' + id);
     return l;
   };
   const ids = Object.keys(need.move), SPOT = Object.fromEntries(ids.map(id => [id, spotsOf(id)])), free = Object.keys(need.nets).filter(n => need.nets[n].pins?.length > 1);
@@ -67,12 +69,12 @@ export function solderer(need) {
       }
       if (ok) return place;
     }
-    throw Error('Parts do not fit together on this board');
+    throw new NoLayout('Parts do not fit together on this board');
   }
   function search({ seed = 1, steps = 200000, hot = 60, ms = Infinity } = {}) {
     let q = seed * 7919 + 17; const R = () => (q = Math.imul(q ^ q >>> 15, 1 | q), q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q, ((q ^ q >>> 14) >>> 0) / 4294967296), I = n => Math.floor(R() * n), any = l => l[I(l.length)];
     let s = { place: initial(I), pin: {}, order: {} };
-    const taken = new Set(Object.values(need.nets).filter(n => n.pins?.length == 1).map(n => n.pins[0])); const give = l => { if (!l.length) return true; const n = l[0]; for (const p of need.nets[n].pins) if (!taken.has(p)) { taken.add(p); s.pin[n] = p; if (give(l.slice(1))) return true; taken.delete(p); } return false; }; if (!give([...free].sort((a, b) => need.nets[a].pins.length - need.nets[b].pins.length))) throw Error('Not enough pins');
+    const taken = new Set(Object.values(need.nets).filter(n => n.pins?.length == 1).map(n => n.pins[0])); const give = l => { if (!l.length) return true; const n = l[0]; for (const p of need.nets[n].pins) if (!taken.has(p)) { taken.add(p); s.pin[n] = p; if (give(l.slice(1))) return true; taken.delete(p); } return false; }; if (!give([...free].sort((a, b) => need.nets[a].pins.length - need.nets[b].pins.length))) throw new NoLayout('Not enough pins');
     for (const n in need.nets) if (need.nets[n].pins?.length == 1) s.pin[n] = need.nets[n].pins[0];
     for (const v of kinds) s.order[v] = Object.fromEntries(Object.entries(need.nets).map(([n, o]) => [n, [...(o.pins ? ['*'] : []), ...o.pads]]));
     let g = guess(s), best = s, bg = g; const long = kinds.flatMap(v => Object.keys(s.order[v]).filter(n => s.order[v][n].length > 2).map(n => [v, n]));
@@ -301,13 +303,13 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms) {
   const baseNeed = { ...board, keep: [], at: {}, always, move, nets, together, near, gap: .4, variants: { [v0.id]: {} } };
   const over = (a, b) => canOverlap(boardCast[a].f, boardCast[b].f);
   let S;
-  try { S = solderer(baseNeed); } catch (e) { return { bad: e.message }; }
+  try { S = solderer(baseNeed); } catch (e) { if (!(e instanceof NoLayout)) throw e; return { bad: e.message }; }
   const t0 = Date.now(); let best = null, lastErr = 'Parts do not fit together on this board';
   for (let pass = 0; pass < 2 && !best; pass++) {
     if (pass) { if (!legged.some(o => o.f.seat && (o.f.z || 0) >= 4)) break; S = solderer({ ...baseNeed, over }); }
     for (let seed = 1; seed <= 3 && Date.now() - t0 < ms; seed++) {
       const left = Math.max(800, ms - (Date.now() - t0));
-      let found; try { found = S.search({ seed, steps: Math.min(80000, 15000 + legged.length * 4000), ms: Math.min(4000, Math.floor(left / 4)) }); } catch (e) { lastErr = e.message; continue; }
+      let found; try { found = S.search({ seed, steps: Math.min(80000, 15000 + legged.length * 4000), ms: Math.min(4000, Math.floor(left / 4)) }); } catch (e) { if (!(e instanceof NoLayout)) throw e; lastErr = e.message; continue; }
       const r = S.refine(found.s, v0.id, { seed, ms: Math.min(4000, Math.floor(left / 2)) });
       if (!r || r.J.bad.length) { lastErr = r ? r.J.bad.map(b => b.filter(Boolean).join(': ')).slice(0, 4).join('. ') : 'Wires could not be routed around all points'; continue; }
       const wires = { [v0.id]: orderVariantWires(r.wires, v0Nets, jobOf, brainId, data.wiring) };
