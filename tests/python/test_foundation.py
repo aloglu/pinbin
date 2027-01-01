@@ -20,7 +20,7 @@ def bench(tmp_path, monkeypatch):
         chosen = {p["id"]: p for p in parts if p["id"] in ("slim", "push", "lamp", "r300", "bread", "usbm", "mm", "mf", "link", "r1000", "r1800", "far")}
         for k in ("push", "lamp"):
             f = chosen[k]["fit"]
-            f["solder"] = {"legs": f["legs"], "put": "The long leg goes into {at plus}. The short leg goes into {at minus}." if k == "lamp" else "Put one leg into {at x} and the other into {at y}."}
+            f["solder"] = {"legs": f["legs"], "put": "Put its plus leg into {at plus} and its minus leg into {at minus}." if k == "lamp" else "Put one leg into {at x} and the other into {at y}."}
         chosen["second"] = {**chosen["lamp"], "name": "Second lamp"}
         chosen["ff"] = {"name": "Two sockets", "type": "Wires and sockets"}
         chosen["plate"] = {"name": "Test base", "type": "Boards to build on", "fit": {"solder": {"board": {
