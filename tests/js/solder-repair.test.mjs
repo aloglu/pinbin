@@ -181,3 +181,62 @@ test('a new plan keeps every part out of the socket rows, and a high part out fr
   for (const row of ['rowup', 'rowlow', 'rowscreen']) for (const id in box) if (!['main', 'screen', row].includes(id)) assert.ok(room(box[row], box[id]) < .1, `${id} is inside ${row}`);
   assert.ok(room(box.big, box.screen) < 0, 'the high capacitor is below the screen');
 });
+
+// The first hole of the module and of its two rows, by hand: the rows are 5 holes apart and 6 holes long
+test('the socket rows turn together with their module', () => {
+  for (const [turn, main, rowlow] of [[1, [13, 14], [8, 14]], [2, [13, 19], [13, 14]], [3, [8, 19], [13, 19]]]) {
+    const data = sample();
+    data.part.find(p => p.id == 'board-a').fit.solder.turns = [turn];
+    take({ draft: [], ...data });
+    takeFits();
+    const d = data.project.find(o => o.id == 'meter'), { plan } = repairSolder(d), at = ([x, y]) => ({ x, y, turn });
+    assert.deepEqual(makeSolder(d, plan).wrong(), []);
+    assert.deepEqual(plan.place, { ...d.plan.place, main: at(main), rowup: at(main), rowlow: at(rowlow) });
+  }
+});
+
+test('a part without a correct place gets one, and the others stay', () => {
+  for (const bad of [undefined, { x: 2.5, y: 12, turn: 0, span: 4 }, { x: 2, y: 12.5, turn: 0, span: 4 }]) {
+    const d = meter();
+    if (bad) d.plan.place.r1 = bad; else delete d.plan.place.r1;
+    const { plan } = repairSolder(d), { r1, ...others } = plan.place, { r1: _, ...before } = d.plan.place;
+    assert.deepEqual(makeSolder(d, plan).wrong(), []);
+    assert.ok(Number.isInteger(r1.x) && Number.isInteger(r1.y));
+    assert.deepEqual(others, before);
+  }
+});
+
+test('a part that fits nowhere gives no repaired plan', () => {
+  for (const far of [[['VIN', 0, 0], ['GND', 30, 0], ['OUT', 30, 1]], [['VIN', 0, 0], ['GND', 13, 0], ['OUT', 13, 9]]]) { // Longer than the board, and a place for it alone but not beside the others
+    const data = sample();
+    data.part.find(p => p.id == 'sensor-a').fit.solder.legs = far;
+    take({ draft: [], ...data });
+    takeFits();
+    assert.ok(!repairSolder(data.project.find(o => o.id == 'meter'))?.plan);
+  }
+});
+
+// The board has 14 columns and 20 rows. The knob reaches one hole to each side of its first hole and 5 holes down.
+test('a part with an edge must touch that edge of the board', () => {
+  const places = { left: [2, 8], right: [13, 8], top: [7, 1], bottom: [7, 15] };
+  for (const edge in places) for (const k in places) {
+    const d = meter(), [x, y] = places[k];
+    d.with.knob.edge = edge;
+    Object.assign(d.plan.place.knob, { x, y });
+    assert.deepEqual(makeSolder(d, d.plan).wrong().filter(t => /edge/.test(t)), edge == k ? [] : [`the knob is not on the ${edge} edge`]);
+  }
+});
+
+test('two bodies in one place are a mistake, also when their legs use different holes', () => {
+  const d = meter(), bodies = () => makeSolder(d, d.plan).wrong().filter(t => / overlaps /.test(t));
+  assert.deepEqual(bodies(), []);
+  Object.assign(d.plan.place.caphalf, { x: 5, y: 12 }); // Both legs now stand between the two legs of the resistor
+  assert.equal(bodies().length, 1);
+  assert.match(bodies()[0], /capacitor.* overlaps .*resistor|resistor.* overlaps .*capacitor/);
+});
+
+test('the lowest height layer that leaves room below is 4, and a part without a model keeps its room', () => {
+  const low = { f: { legs: [['1', 0, 0], ['2', 2, 0]] }, p: {} };
+  assert.equal(canOverlap(low, { f: { seat: true, z: 4 }, p: {} }), true);
+  assert.deepEqual(bodyBoxOf(low, 0).map(v => +v.toFixed(2)), [-1.3, -1.3, 6.38, 1.3]);
+});
