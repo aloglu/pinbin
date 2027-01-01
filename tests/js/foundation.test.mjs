@@ -325,6 +325,10 @@ test('pin declarations, comments and measuring pins are checked before layout', 
   for (const check of [bread, solder]) {
     assert.match(check('const byte EXTRA{7}; const byte list[] = {SIG, EXTRA}; for (byte p : list) digitalRead(p);').join(), /no leg.*EXTRA/);
     assert.deepEqual(check('const int list[] = {SIG}; for (int i = 0; i < 1; ++i) digitalRead(list[i]);'), []);
+    const grid = 'const byte LOST = 8; const byte GRID[][2] = {{LOST, SIG}, {SIG, SIG}};';
+    assert.deepEqual(check(grid + ' digitalRead(GRID[0][1]);'), []);
+    assert.match(check(grid + ' digitalRead(GRID[0][0]);').join(), /no leg.*LOST/);
+    assert.match(check(grid + ' for (byte i = 0; i < 2; i++) digitalRead(GRID[i][0]);').join(), /no leg.*LOST/);
   }
   for (const decl of ['enum Pins { SIG = 8 };', 'constexpr byte SIG{8};', 'const byte SIG = 0x08;'])
     assert.match(solder('', 'D1', decl + ' void setup() { digitalRead(SIG); } void loop() {}').join(), /code sets SIG to 8/);

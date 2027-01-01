@@ -81,7 +81,10 @@ export function programPins(source = '') {
       for (const [key, ...rest] of split(line.slice(start))) {
         if (!key) continue;
         const name = key.value, list = rest[0]?.value == '[';
-        const expr = rest.slice(list ? 1 : 0);
+        // All dimensions precede the initializer. No bound is a pin.
+        let startValue = 0;
+        while (rest[startValue]?.value == '[') startValue++;
+        const expr = rest.slice(startValue);
         if (expr[0]?.value == '=') expr.shift();
         const group = expr[0]?.items;
         if (fields.has(type) && group) {
@@ -128,10 +131,21 @@ export function programPins(source = '') {
     if (second && second.value != '[') return [null];
     const values = env.get(name);
     if (values) {
-      const index = second?.items;
-      if (index?.length == 1 && /^\d/.test(index[0].value) && numeric.test(index[0].value)) return follow(values[+numberOf(index[0].value)] || []);
-      if (budget < values.length) { budget = -1; return [null]; }
-      return values.flatMap(follow);
+      // A fixed index selects one item. For a variable index, follow
+      // every possible item in that dimension, including nested rows.
+      const select = (items, level) => {
+        if (level > 12 || budget < items.length) { budget = -1; return [null]; }
+        if (level == expr.length) return items.flatMap(follow);
+        const subscript = expr[level], index = subscript.items;
+        if (subscript.value != '[') return [null];
+        budget -= items.length;
+        if (index?.length == 1 && /^\d/.test(index[0].value) && numeric.test(index[0].value))
+          items = [items[+numberOf(index[0].value)] || []];
+        return items.flatMap(row => row.length == 1 && row[0].value == '{'
+          ? select(split(row[0].items), level + 1)
+          : level + 1 == expr.length ? follow(row) : [null]);
+      };
+      return select(values, 1);
     }
     if (numbers.has(name) || name == 'LED_BUILTIN' || modes.has(name)) return [name];
     if (numeric.test(name)) return [numberOf(name)];

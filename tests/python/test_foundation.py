@@ -348,3 +348,21 @@ def test_switched_battery(bench):
             assert {w[k] for w in wires if w["net"] == net for k in ("a", "b")} == ends
     assert steps.index("Keep the battery") < steps.index("Ground wires") < steps.index("Power wires") < steps.index("Check before")
     assert steps.index("Check before") < steps.index("Unplug USB, then the screen") < steps.index("Check the battery plug") < steps.index("Battery in")
+
+
+@pytest.mark.parametrize("solder", [False, True])
+def test_program_line_in_trial_and_draft(bench, solder):
+    request = idea(solder)
+    data = request["data"]
+    data["code"] = data["code"].replace("void setup() {", "void setup() {\n  int bits = 1; bits = ~bits;\n")
+    data["code"] = data["code"].replace("digitalWrite(LIGHT,", "const byte grid[2][2] = {{KEY, LIGHT}, {LIGHT, KEY}}; digitalWrite(grid[0][1],")
+    trial, bad = change(bench, request, **{"try": True})
+    # The breadboard adds a lamp test. The warning must point into the final program.
+    assert not bad, trial
+    program = trial.split("## Program\n", 1)[1].split("\n", 1)[1].split("\n## ", 1)[0]
+    line = next(i for i, text in enumerate(program.splitlines(), 1) if "bits = ~bits;" in text)
+    warning = f"Check first: Check the program near line {line}."
+    assert warning in trial, trial
+    report, bad = change(bench, request, draft=True)
+    assert not bad and warning in report, report
+    assert "bits = ~bits;" in report and "grid[0][1]" in report and "did not compile" in report

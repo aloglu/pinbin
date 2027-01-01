@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { assignPins, programPins } from '../../pinbin/static/js/engine/pins.js';
 import { pinRole, jobOf } from '../../pinbin/static/js/engine/project.js';
 import { projectWarnings } from '../../pinbin/static/js/engine/limits.js';
-import { programError } from '../../pinbin/node/program.js';
+import { programCheck, programError } from '../../pinbin/node/program.js';
 
 const sketch = (decl, body) => `const byte LEFT = 4, RIGHT{5};\n${decl}\nvoid setup() { ${body} }\nvoid loop() {}`;
 test('read pin uses through lists, parameters, structures, objects and conditional expressions', () => {
@@ -79,4 +79,75 @@ test('the condition in a pin expression is not the receiving pin', () => {
   assert.equal(jobOf(code, 'MODE'), 'any');
   assert.equal(pinRole(code, 'MODE'), 'in');
   for (const n of ['LEFT', 'RIGHT']) assert.equal(jobOf(code, n), 'dim');
+});
+
+test('array dimensions are not pins and each subscript selects from the previous row', () => {
+  const list = 'const byte GRID[2][2] = {{LEFT, RIGHT}, {RIGHT, LEFT}};';
+  const pins = index => [...programPins(sketch(list, 'digitalWrite(GRID' + index + ', HIGH);')).uses];
+  assert.deepEqual(pins('[0][1]'), ['RIGHT']);
+  assert.deepEqual(pins('[1][1]'), ['LEFT']);
+  assert.deepEqual(pins('[i][1]'), ['RIGHT', 'LEFT']);
+  assert.deepEqual(pins('[0][j]'), ['LEFT', 'RIGHT']);
+  assert.deepEqual(pins('[i][j]'), ['LEFT', 'RIGHT']);
+  assert.deepEqual(pins('[2][0]'), []);
+});
+
+test('ordinary C++ syntax and compiler extensions do not hide a real error', () => {
+  const wrap = body => 'void setup() {\n  ' + body + '\n}\nvoid loop() {}';
+  for (const body of ['value = ~value;', 'port.write(~value);', 'print("%" PRIu32 " ticks", value);',
+    'if (not a and b or c) act();', 'if IS_READY(key) act();']) {
+    assert.equal(programError(wrap(body)), '', body);
+    assert.match(programError(wrap(body + '\nint missing = ;')), /syntax/, body);
+  }
+  for (const body of ['port.write(~value)', 'value = ~;', 'print("%" PRIu32 " ticks", value)', 'if (true { tick(); }', 'value = ~value; {'])
+    assert.match(programError(wrap(body)), /syntax/, body);
+  for (const decl of ['struct Packet { int n; } __attribute__((packed));',
+    'struct Packet { int n; } __attribute__((aligned(4)));', 'class Light { public: void start() {}; void end() {}; };',
+    '#include "port.h"\r\n#include "log.h"\r\n'])
+    assert.equal(programError(decl + '\n' + wrap('')), '', decl);
+  const example = wrap('value = ~value;').replaceAll('\n', '\r\n');
+  assert.match(programCheck(example).check, /line 2\..*Compile/);
+  assert.deepEqual(programCheck(wrap('value = !value;')), {});
+});
+
+test('different conditional builds can supply the entry points or open one shared block', () => {
+  const defs = 'void setup() {}\nvoid loop() {}';
+  const choice = '#if FIRST\n' + defs + '\n#elif SECOND\n' + defs + '\n#else\n' + defs + '\n#endif\n';
+  assert.match(programCheck(choice).check, /line 2/);
+  assert.equal(programError('#ifndef ALT\n#if FAST\n' + defs + '\n#else\n' + defs + '\n#endif\n#else\n' + defs + '\n#endif'), '');
+  for (const bad of [defs + '\nvoid loop() {}', '#ifdef READY\n' + defs + '\n' + defs + '\n#endif',
+    '#if ACTIVE\nvoid setup() {}\n#endif', 'void loop() {}\n// void setup() {}'])
+    assert.match(programError(bad), /setup and loop/);
+  const shared = 'void setup() {\n#if MODE\nif (a) {\n#else\nif (b) {\n#endif\nwork();\n}\n}\nvoid loop() {}';
+  assert.match(programCheck(shared).check, /line 4/);
+  assert.match(programError(shared.replace('work();', 'work()')), /syntax/);
+  assert.match(programError(shared.replace('if (b)', 'if (b')), /syntax/);
+});
+
+test('preserve diagnostic lines and distinguish directives from the rest of a sketch', () => {
+  const defs = 'void setup ( void ) { }\nvoid loop ( ) { }';
+  assert.deepEqual(programCheck('  # ifdef OPTIONAL\nint x;\n # endif\n' + defs), {});
+  const both = '  # ifdef BOARD\n' + defs + '\n # else\n' + defs + '\n # endif';
+  assert.match(programCheck(both).check, /line [24]/);
+  const prefix = 'struct Point { int x; } __attribute__((\npacked\n));\n';
+  assert.match(programError(prefix + 'void setup() {\nint x = ;\n}\nvoid loop() {}'), /line 5/);
+  const extra = 'struct Lamp { ~Lamp() {} };\nvoid setup(){\n x = ~x;\n if  IS_HIGH(3)   f();\n print("%"   PRIu32  " ticks", x);\n}\nvoid loop(){}';
+  assert.match(programCheck(extra.replaceAll('\n', '\r')).check, /line 3/);
+  assert.match(programError(extra.replace('~x;', '~x')), /syntax/);
+});
+
+test('unreadable or deeply nested indexes cannot supply a pin number', () => {
+  const grid = 'const byte GRID[2][2] = {{LEFT, RIGHT}, {RIGHT, LEFT}};';
+  const read = index => programPins(sketch(grid, 'digitalRead(GRID' + index + ');'));
+  assert.deepEqual([...read('[0][1 - i]').uses], ['LEFT', 'RIGHT']);
+  for (const index of ['[0][1][0]', '[0][0] + n', '[0][20]']) {
+    assert.deepEqual([...read(index).uses], []);
+    assert.deepEqual([...read(index).unresolved], ['digitalRead']);
+  }
+  for (const count of [12, 13]) {
+    const nested = 'const byte P' + '[1]'.repeat(count) + ' = ' + '{'.repeat(count) + 'LEFT' + '}'.repeat(count) + ';';
+    const info = programPins(sketch(nested, 'digitalRead(P' + '[0]'.repeat(count) + ');'));
+    assert.deepEqual([...info.uses], count == 12 ? ['LEFT'] : []);
+    assert.equal(info.unresolved.has('digitalRead'), count == 13);
+  }
 });

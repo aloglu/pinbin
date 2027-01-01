@@ -12,7 +12,7 @@ import { take } from '../static/js/records.js';
 import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
 import { ST } from '../static/js/state.js';
 import { KEY, LEG, NET, asker, isN, isO, isT } from './asker.js';
-import { programError } from './program.js';
+import { programCheck } from './program.js';
 import { betterLayout, planner } from './planner.js';
 import { planSolder } from './solder-planner.js';
 import { wrongSolder } from './solder-data.js';
@@ -164,15 +164,17 @@ function checked(d, stay) {
     const crossed = busFaults(parts, (o, k) => v.legs?.[o.id + '.' + k] ?? o.legs?.[k], { id: brain?.id, bus: board?.bus, same: board?.same, power: Object.keys(d.nets || {}).filter(n => ['power', 'ground'].includes(d.nets[n].job)) }, stripComments(d.code || '')).filter(c => c[0] == 'stop');
     if (crossed.length) return { wrong: crossed.map(c => `${d.name}: Stop. ${c[1]}. ${c[2]}`) };
   }
-  const error = d.code && programError(d.code);
+  let { error, check } = d.code ? programCheck(d.code) : {};
   if (error) return { wrong: [d.name + ': ' + error] };
   const L = solder ? solderLayout(d, stay) : layoutOf(d, d.plan, stay); if (L.wrong) return L; if (L.moved) return { moved: 1 }; if (L.bad) return { wrong: [`${d.name}: Pinbin found no layout. ${L.bad}. ${L.only ? '' : `Use fewer or smaller parts, or change the connections${longer(d)}.`}`.trim()] };
   const pr = planOf(d, L.plan), none = [...new Set(eachVariant(pr, () => needsOf(pr).map(([k]) => k)).flat())].filter(k => !P[k]).map(k => `${k}${KINDS[k] ? ` (${k == 'link' ? 'short wire, bent' : `jumper wire, ${low0(KINDS[k])}`})` : ''}`); if (none.length) return { wrong: [`${d.name}: it needs a part record with the id ${none.join(' and ')}. Create it first, with the count that the person tells you`] };
   if (pr.program && pr.program != d.code) {
-    const issue = programError(pr.program);
-    if (issue) return { wrong: [d.name + ': ' + issue] };
+    const final = programCheck(pr.program);
+    if (final.error) return { wrong: [d.name + ': ' + final.error] };
+    check = final.check || check;
   }
   const all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
+  if (check) checks.push(['check', check]);
   const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
   if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
   if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(/ Do not (build this\. Tell your agent|solder\. Your agent must correct the plan first)\.$/, '')}`)) };
@@ -196,9 +198,10 @@ export function tell(id) {
   const plain0 = t => plain(t).replace(/\u00a0/g, ' '), n = NOW[id], b = buildOf(id), out = [`# ${pr.name} (${id})`, pr.goal, pr.saved, `State: ${stateOf(pr)[1]}.${isArchived(pr) ? ' It is in the archive.' : ''}${b ? ` Build record: ${b.id}, rev ${b.rev}.` : ''}`], RES = { ok: ' Good.', stop: ' Stop.', '': '' };
   if (pr.variants) out.push(`Variants: ${pr.variants.map(v => `${v.id} (${v.name})${v.id == n.variant ? ', chosen' : ''}`).join('; ')}. The text below is for the chosen one.`);
   const late = takenSay(pr); if (late) out.push(`Check first: ${late}`);
-  out.push('', '## Checks', ...pr.checks().map(c => `- ${RESULT[c[0]]}: ${c[1]}${c[1].endsWith('?') ? '' : '.'} ${plain0(c[2])}`), '', '## Parts', ...needsOf(pr).map(([k, m]) => `- ${k}: needs ${m}. ${P[k].name}. ${P[k].count ? 'Owned, but not counted' : `Owned: ${P[k].own}`}${P[k].ord ? `, ordered: ${P[k].ord}` : ''}`));
+  const syntax = pr.program ? programCheck(pr.program) : {};
+  out.push('', '## Checks', ...syntax.check ? ['- Check first: ' + syntax.check] : [], ...pr.checks().map(c => `- ${RESULT[c[0]]}: ${c[1]}${c[1].endsWith('?') ? '' : '.'} ${plain0(c[2])}`), '', '## Parts', ...needsOf(pr).map(([k, m]) => `- ${k}: needs ${m}. ${P[k].name}. ${P[k].count ? 'Owned, but not counted' : `Owned: ${P[k].own}`}${P[k].ord ? `, ordered: ${P[k].ord}` : ''}`));
   if (pr.plan?.pin) out.push('', '## Pins that Pinbin chose', Object.entries(pr.plan.pin).filter(([k]) => NET.test(k) && !/^(GND|\d+V\d*)/.test(k)).map(([k, p]) => `${k} = ${p.slice(2)}`).join(', '));
-  if (pr.program) out.push('', '## Program', programError(pr.program) || 'Pinbin did not compile this program. Check the exact board, libraries and pin numbers. Compile this final copy before building.', pr.program);
+  if (pr.program) out.push('', '## Program', syntax.error || 'Pinbin did not compile this program. Check the exact board, libraries and pin numbers. Compile this final copy before building.', pr.program);
   out.push('', '## Wires: id, name, from, to, color', ...pr.wires().map(w => `- ${w.id}: ${w.t}. ${w.A} → ${w.B}. ${w.bare ? 'A cut-off leg' : cap0(colorOf(w.c)) + (w.c == w.plan ? '' : ', chosen by the person')}`), '', '## Steps: x is done. The word in brackets is the mark for the build record');
   let i = 0; for (const [g, l] of pr.steps()) { out.push(`### ${g}`); for (const s of l) out.push(`${++i}. [${isDone(id, s) ? 'x' : ' '}] ${s.t} (${slug(s.t)}): ${plain0(s.b)}${(s.res || []).map(r => ` ${r[0]}:${RES[r[1]]} ${r[2]}`).join('')}`); }
   out.push('', '## If something is wrong', ...pr.help().map(h => `- ${h[0]}: ${plain0(h[1])}`));
