@@ -86,3 +86,18 @@ test('a pin-to-socket wire in 3D puts a metal pin only on its pin end, and lies 
   assert.ok(pr.wires().some(w => w.k == 'mf') && pr.wires().some(w => w.k == 'mm'));
   delete PLAN.dip3d;
 });
+
+test('external parts keep their places across permutations, renaming and a store round trip', () => {
+  const screen = E.data.with.pane, probe = { part: 'dip', legs: { GND: 'GND', VCC: '5V', S: 'WET' } };
+  const code = 'const byte WET = A0;\nvoid setup() {}\nvoid loop() { analogRead(WET); }';
+  for (const [a, b, reverse] of [['screen', 'probe', false], ['zz', 'aa', true], ['xx', 'yy', true]]) {
+    const d = { ...base, code, with: reverse ? { [b]: probe, [a]: screen } : { [a]: screen, [b]: probe } };
+    const pr = plan(d);
+    assert.equal(pr.cast[a].f.mark, 'L');
+    assert.equal(pr.cast[b].f.mark, 'M');
+    assert.ok(pr.plan.wires.some(w => w.a == 'M.S' && w.b == 'U.A0'));
+    assert.ok(pr.plan.wires.some(w => w.a == 'L.SDA' && ['U.SDA', 'U.A1'].includes(w.b)));
+    const saved = { ...d, plan: pr.plan, with: { [b]: probe, [a]: screen } };
+    assert.deepEqual(checkOne(saved, true).steps, checkOne({ ...d, plan: pr.plan }, true).steps);
+  }
+});

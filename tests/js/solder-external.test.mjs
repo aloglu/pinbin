@@ -1134,3 +1134,19 @@ test('external outputs through closed contacts, with and without resistance', ()
   assert.ok(near.some(c => c[1] == 'The light is close to its limit'), JSON.stringify(near));
   assert.ok(!read('MID', 220, 'SIG', [light]).some(c => c[1].includes('close to its limit')));
 });
+
+test('the solder planner connects the same parts after a change of names and order', () => {
+  setup();
+  for (const [a, b, flip] of [['one', 'two', false], ['zz', 'aa', true], ['ll', 'rr', true]]) {
+    const left = { part: 'pin-row', n: 2, legs: { 1: 'GND', 2: 'KEY' } };
+    const right = { part: 'pbtn', legs: { a: 'KEY', b: 'GND' } };
+    const data = { id: 'order', name: 'Order', board: 'pcb-s', with: flip ? { [b]: right, [a]: left } : { [a]: left, [b]: right },
+      solder: [{ on: [a] }, { on: [b] }], stages: [{ name: 'Try', try: [{ t: 'Press', b: 'Test the button.' }] }] };
+    const { plan, wrong } = checkOne(data);
+    assert.equal(wrong, undefined, String(wrong));
+    for (const [n, ends] of [['KEY', [a + '.2', b + '.a']], ['GND', [a + '.1', b + '.b']]]) {
+      const wire = plan.wires.all.find(w => w.net == n);
+      assert.deepEqual(new Set([wire.a, wire.b]), new Set(ends));
+    }
+  }
+});

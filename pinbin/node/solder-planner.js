@@ -1,6 +1,7 @@
 // The route planner for a board that you solder. It knows no project. The data says which points there are, what connects to what,
 // which parts may move and which pins may swap. The planner chooses their places, the order of the points in each connection, and the
 // way of every wire on the back. It works in millimeters from the middle of the board, seen from the side with the parts.
+import { partOrder } from '../static/js/engine/project.js';
 import { QUARTER } from '../static/js/engine/fit.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
 import { bodyBoxOf, canOverlap, hits, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
@@ -333,7 +334,10 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms) {
 }
 
 export function planSolder(data, { ms = 25000 } = {}) {
-  const cast = solderCast(data);
+  // Keep the authored solder sequence for the steps. Placement and
+  // cable choices must not depend on instance names or insertion order.
+  const parts = solderCast(data);
+  const cast = Object.fromEntries(partOrder(data).map(id => [id, parts[id]]));
   const beside = Object.values(cast).filter(o => o.beside), variants = data.variants || [{ id: 'all' }], brain = Object.values(cast).find(o => o.f.supply);
   if (!data.boards) {
     const board = padsOf(data.board).board, r = planOneBoard(board, cast, data, brain?.id, variants, ms);

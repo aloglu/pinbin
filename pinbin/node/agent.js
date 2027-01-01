@@ -4,7 +4,7 @@ import { KINDS, P, PLAN, RESULT, cap0, colorOf, needsOf, slug, takenSay } from '
 import { plain } from '../static/js/text.js';
 import { DOTS } from '../static/js/engine/dots.js';
 import { FIT, PADS, fitOf, kindOf, takeFits, wideSeats } from '../static/js/engine/fit.js';
-import { bare as stripComments, breadId, needOf, openOnly, powersOf, readyBread, withHello } from '../static/js/engine/project.js';
+import { bare as stripComments, breadId, inOrder, partOrder, needOf, openOnly, powersOf, readyBread, withHello } from '../static/js/engine/project.js';
 import { isBoard } from '../static/js/engine/solder-fit.js';
 import { take } from '../static/js/records.js';
 import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
@@ -65,6 +65,16 @@ export const BAD = { 'no pin': (a, n) => `${a}: no pin of the main board can do 
 export const badSay = l => [...new Set(l.map(b => BAD[b[0]](...b.slice(1))))].slice(0, 6).join('. ');
 
 export function layoutOf(d, start, stay) { // The old layout if it is still right, or a new one. stay: the person built with the old one, so do not look for another
+  if (start) {
+    const old = layoutInOrder(inOrder(d, start.partOrder), start, true);
+    if (old.kept || stay) return old;
+  }
+  if (stay) return { moved: 1 };
+  const order = partOrder(d), result = layoutInOrder(inOrder(d, order), null, false);
+  if (result.plan) result.plan.partOrder = order;
+  return result;
+}
+function layoutInOrder(d, start, stay) {
   const f = FIT[d.board], wide = f.seat && wideSeats(f); if (!wide) return layoutAs(d, start, stay);
   // A wide main board leaves free holes for only some of its pins, and the row where it stands says for which ones
   const kept = start?.place?.[d.board]; if (kept) { const l = layoutAs(d, start, 1, kept.y); if (!l.moved || stay) return l; }

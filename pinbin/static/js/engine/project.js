@@ -14,6 +14,23 @@ const stripOf = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) + (on
 const unionOf = () => { const up = {}, f = x => up[x] === undefined || up[x] === x ? x : f(up[x]); return { join: (a, b) => { up[f(a)] = f(b); }, root: f }; };
 const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GRAY], low0 = t => t[0].toLowerCase() + t.slice(1), listOf = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
 
+// Use the circuit to seed the search. A part with a fixed position on
+// the desk needs its space before we arrange the movable parts beside it.
+export function partOrder(data) {
+  const key = o => JSON.stringify([FIT[o.part]?.auto ? 1 : 0, o.stage || 0, o.part,
+    Object.entries(o.legs || {}).sort(([a], [b]) => a.localeCompare(b)), o.n, o.edge, o.board]);
+  return Object.entries(data.with).map(([id, o]) => [id, key(o)])
+    .sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0).map(([id]) => id);
+}
+
+// The position of an external part determines its letter in the plan.
+// Never reorder a saved plan by a later version of the part records.
+export function inOrder(data, order) {
+  if (!order) return data;
+  const ids = new Set([...order, ...Object.keys(data.with)]);
+  return { ...data, with: Object.fromEntries([...ids].filter(id => Object.hasOwn(data.with, id)).map(id => [id, data.with[id]])) };
+}
+
 // The parts of a project, with their records. Two of the same part get a number.
 export function castOf(data) {
   const l = Object.entries(data.with).map(([id, o]) => ({ stage: 0, ...o, id, f: FIT[o.part] || {} })), same = o => l.filter(q => q.part == o.part), no = o => same(o).length > 1 ? ' ' + (same(o).indexOf(o) + 1) : '';
@@ -110,6 +127,7 @@ export function withHello(data, program) {
 // Every breadboard can have this, so it does not depend on a record
 const BREAD = { checks: [['check', 'The long lines must not be cut', 'On some breadboards, the long lines stop in the middle. Some parts would then have no ground. The beep test in Get ready finds this.', '']] };
 export function make(data, plan, code = '') {
+  data = inOrder(data, plan.partOrder);
   const hello = withHello(data, code); code = hello.program;
   const all = castOf(data), cast = Object.values(all), seat = FIT[data.board].seat ? plan.place[data.board].y : undefined, F = openOnly(FIT[data.board], seat), grid = gridOf({ ...data, breads: plan.wires.some(w => onRight(w.a) || onRight(w.b)) || Object.values(plan.place).some(p => p.x > RIGHT) ? data.breads : 1 }), hole = k => holeOn(k, grid), B = { id: data.board, part: data.board, f: F, ...F, p: P[data.board], stage: 0 }, need = needOf(data, code, {}, seat, grid), two = need.pows.length > 1, parts = cast.filter(o => !o.f.mark), loose = cast.filter(o => o.f.mark), boards = Object.fromEntries([...B.seat ? [] : [B], ...loose].map(o => [o.f.mark, o])), stood = [...B.seat ? [B] : [], ...parts];
   const placeOf = o => plan.place[o.id], legsOf = o => legsAt(o.f, placeOf(o)).map(([n, x, y]) => [n, ROW_AT[y] + x]), LEG = {}; for (const o of stood) for (const [n, k] of legsOf(o)) LEG[o.id + '.' + n] = k;
