@@ -15,6 +15,7 @@
     "pinbin/static/js/engine/clearance.js",
     "pinbin/static/js/engine/fit.js",
     "pinbin/static/js/engine/limits.js",
+    "pinbin/static/js/engine/pins.js",
     "pinbin/static/js/engine/project.js",
     "pinbin/static/js/engine/solder-electric.js",
     "pinbin/static/js/engine/solder-project.js",

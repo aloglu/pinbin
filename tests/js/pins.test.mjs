@@ -37,3 +37,16 @@ test('rewrite only the pin declarations, even for the last enum member and a lon
     assert.equal(programError(code), '');
   }
 });
+
+test('follow aliases, modes, casts and numeric bases without guessing at an expression', () => {
+  const source = sketch('const byte ALIAS = LEFT; void mode(byte n, byte kind) { pinMode(n, kind); }',
+    'mode(ALIAS, INPUT_PULLUP); mode((byte) RIGHT, OUTPUT);');
+  assert.equal(pinRole(source, 'LEFT'), 'in');
+  assert.equal(pinRole(source, 'RIGHT'), 'out');
+  assert.equal(programPins(source).unresolved.size, 0);
+  assert.deepEqual([...programPins(sketch('', 'digitalRead(0x04); digitalRead(0b101u);')).uses], ['4', '5']);
+  const calc = 'enum Pins { LIGHT = 1 + 2 }; void setup() { digitalWrite(LIGHT, HIGH); } void loop() {}';
+  assert.deepEqual([...programPins(calc).unresolved], ['digitalWrite']);
+  assert.equal(assignPins(calc, { LIGHT: true }, () => 8), calc);
+  assert.equal(pinRole(sketch('', 'digitalWrite(pickPin(), HIGH);'), 'LEFT'), 'unknown');
+});

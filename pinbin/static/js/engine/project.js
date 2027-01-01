@@ -67,7 +67,7 @@ export function pinRole(program, n) {
   if (says(prog, n, 'attach')) return 'unknown';
   if (pinModeOf(info.calls, n, 'INPUT\\w*') || says(info.calls, n, '(?:digitalRead|analogRead|pulseIn(?:Long)?)')) return 'in';
   const withoutDecl = prog.replace(new RegExp(`\\b${n}\\s*=\\s*A?\\d+\\b`, 'g'), ''), id = new RegExp(`\\b${n}\\b`);
-  if (!id.test(withoutDecl)) return 'unused';
+  if (!id.test(withoutDecl)) return info.unresolved.size ? 'unknown' : 'unused';
   const cleaned = withoutDecl
     .replace(new RegExp(`\\bpinMode\\s*\\(\\s*${n}\\s*,\\s*(?:INPUT(?:_PULL(?:UP|DOWN))?|0)\\s*\\)`, 'g'), '')
     .replace(new RegExp(`\\bgpio_set_direction\\s*\\(\\s*(?:\\(\\s*gpio_num_t\\s*\\)\\s*)?${n}\\s*,\\s*GPIO_MODE_INPUT\\s*\\)`, 'g'), '')

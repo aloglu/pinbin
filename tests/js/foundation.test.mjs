@@ -518,6 +518,7 @@ test('10 Ω passes 130 mA through a 2 V light on 3.3 V, even through a list or u
     for (const body of ['pinMode(SIG, OUTPUT);', 'const byte P[] = { SIG }; for (auto p : P) pinMode(p, OUTPUT);'])
       compare(circuit('ten'), body, /Too much goes through/);
     compare(circuit('ten'), 'library.use(SIG);', /cannot read from the program/);
+    compare(circuit('ten'), 'digitalWrite(pickPin(), HIGH);', /cannot read from the program/);
     compare(circuit('r300'), 'library.use(SIG);');
   } finally { take(workshop); }
 });

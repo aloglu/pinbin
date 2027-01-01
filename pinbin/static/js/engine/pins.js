@@ -4,6 +4,7 @@
 export const bare = program => program.replace(/(\x22|\x27)(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
 const numeric = /^(?:A?\d+|0[xX][\da-fA-F]+|0[bB][01]+)[uUlL]*$/;
 const numberOf = v => v.startsWith('A') ? v : String(Number(v.replace(/[uUlL]+$/, '')));
+const modes = new Set(['INPUT', 'INPUT_PULLUP', 'INPUT_PULLDOWN', 'OUTPUT']);
 const operations = new Set('pinMode digitalRead digitalWrite analogRead analogWrite attachInterrupt detachInterrupt tone noTone pulseIn pulseInLong shiftOut shiftIn ledcAttach ledcAttachPin'.split(' '));
 const groups = { '(': ')', '[': ']', '{': '}' };
 const split = (tokens, separator = ',') => {
@@ -51,8 +52,8 @@ export function programPins(source = '') {
       const type = line[0].value;
       if (type == 'enum') {
         const body = line.find(t => t.value == '{');
-        for (const [key, eq, val] of split(body?.items || []))
-          if (eq?.value == '=' && numeric.test(val?.value)) define(key.value, val, global && line[1]?.value != 'class');
+        for (const [key, eq, val, more] of split(body?.items || []))
+          if (!more && eq?.value == '=' && numeric.test(val?.value)) define(key.value, val, global && line[1]?.value != 'class');
         continue;
       }
       if (['struct', 'class'].includes(type) && line[2]?.items) {
@@ -116,6 +117,7 @@ export function programPins(source = '') {
     const follow = v => resolve(v, env, depth + 1);
     const q = expr.findIndex(t => t.value == '?'), colon = expr.findIndex(t => t.value == ':');
     if (q >= 0 && colon > q) return [...follow(expr.slice(q + 1, colon)), ...follow(expr.slice(colon + 1))];
+    if (first.value == '(' && expr.length == 2 && /^(byte|int|uint\d+_t)$/.test(first.items?.[0]?.value)) return follow([second]);
     if (expr.length == 1 && first.value == '(') return follow(first.items || []);
     if (second?.value == '(' && /^(digitalPinToInterrupt|byte|int|uint\d+_t)$/.test(name)) return follow(second.items || []);
     if (second?.value == '::' && third) return follow(expr.slice(2));
@@ -131,7 +133,8 @@ export function programPins(source = '') {
       if (budget < values.length) { budget = -1; return [null]; }
       return values.flatMap(follow);
     }
-    if (numbers.has(name) || name == 'LED_BUILTIN' || numeric.test(name)) return [name];
+    if (numbers.has(name) || name == 'LED_BUILTIN' || modes.has(name)) return [name];
+    if (numeric.test(name)) return [numberOf(name)];
     return [null];
   }
   function visit(tokens, env, depth) {
@@ -171,7 +174,12 @@ export function programPins(source = '') {
             if (!name) { unresolved.add(op); continue; }
             if (name == 'LED_BUILTIN') continue;
             uses.add(name);
-            calls.add(op + '(' + name + (op == 'pinMode' ? ', ' + args[1]?.[0]?.value : '') + ');');
+            if (op == 'pinMode') {
+              for (const mode of resolve(args[1] || [], env)) {
+                if (!modes.has(mode) && mode != '1' && mode != '0') unresolved.add(op);
+                calls.add('pinMode(' + name + ', ' + (mode || '?') + ');');
+              }
+            } else calls.add(op + '(' + name + ');');
           }
         }
       } else if (functions.has(op)) {
