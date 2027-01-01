@@ -4,7 +4,7 @@ import { assignPins, bare, programPins } from './pins.js';
 import { BREADS, RIGHT, ROWY, TWO, breadWith, hole as holeOn, onRight } from './drawing.js';
 import { DesignError, BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, slug, val } from './core.js';
 import { srcKeys } from './sources.js';
-import { APART, OFF, act, feedNets, meterStep, place, stepTitle, withExtraSteps } from './steps.js';
+import { APART, OFF, act, projectStep, feedNets, meterStep, place, stepTitle, withExtraSteps } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
 import { applies, busFaults, POW_LEG, supplyFaults, MILD, projectWarnings, ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
@@ -164,7 +164,12 @@ export function make(data, plan, code = '') {
     else if (off) { t = job == 'sig' ? `${off.job}, ${off.f.say?.[n] || n}` : `${off.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = off.f.why?.[n] || ''; }
     else if (job != 'sig') { const o = all[i]; t = `${o.job} ${job == 'gnd' ? 'ground' : 'power'}`; why = o.why?.[n] || own(i, n) || (job == 'gnd' ? `It is the way back for the electricity that goes through ${o.me}.` : `${cap0(o.me)} gets its power from here.`); }
     else if (/<$/.test(w.slot)) { const e = [w.a, w.b].map(k => all[Object.entries(LEG).find(l => stripOf(l[1]) == stripOf(k))[0].split('.')[0]].job); t = `${e[0]} to ${low0(e[1])}`; why = 'It connects two parts that do not sit next to each other.'; }
-    else { const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]], out = new RegExp(`\\bpinMode\\s*\\(\\s*${w.net}\\s*,\\s*OUTPUT`).test(code); t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`); why = named(w.net, 'why') || own(...leg) || (out ? `${cap0(B.me)} turns ${o.me} on through this wire.` : `${cap0(B.me)} notices ${o.me} through this wire.`); }
+    else {
+      const leg = Object.keys(LEG).find(l => stripOf(LEG[l]) == stripOf(w.a))?.split('.') || [], o = drives(w.net) || all[leg[0]];
+      const role = pinRole(code, w.net);
+      t = named(w.net, 'name') || (printed(o) && Object.keys(o.legs).some(l => o.legs[l] == w.net) ? `${o.job}, ${Object.keys(o.legs).find(l => o.legs[l] == w.net)}` : `${o.job} signal`);
+      why = named(w.net, 'why') || own(...leg) || (role == 'out' ? `${cap0(B.me)} turns ${o.me} on through this wire.` : role == 'in' ? `${cap0(B.me)} notices ${o.me} through this wire.` : `This wire connects ${B.me} to ${o.me}.`);
+    }
     return { ...w, id: w.id || `${job[0]}-${w.slot.replace(/ /g, '_')}`, st, job, c: kindOf(w.net) ? w.net == 'GND' ? BLACK : two && w.net == low ? ORANGE : RED : colors[w.net], t, why };
   });
   for (const w of base) { const l = base.filter(v => v.t == w.t); if (l.length > 1) l.forEach((v, i) => { v.t += ' ' + (i + 1); }); Object.assign(w, { A: say(w.a, w.slot), B: say(w.b, w.slot), pins: [pinBy(w.a, w.slot), pinBy(w.b, w.slot)] }); }
@@ -259,7 +264,7 @@ export function make(data, plan, code = '') {
       return act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) });
     }
     const h = testRails(); if (!h[0] || !h[1]) return []; return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}${grid.two ? ' of the left breadboard' : ''}. Touch both wires with the meter. Then pull them out.`, ['bread'], { pts: h, res: APART(1) }); };
-  const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], s.res ? { res: s.res } : {})), glow = loose.filter(o => o.f.shows && !o.stage);
+  const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => projectStep(act(fill(s.t), fill(s.b), s.on || [], s.res ? { res: s.res } : {}))), glow = loose.filter(o => o.f.shows && !o.stage);
   const steps = () => {
     const added = [];
     const pinTests = st => {

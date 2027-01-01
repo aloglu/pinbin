@@ -29,10 +29,33 @@ export function feedNets(parts, net) {
   return feeds;
 }
 
-// A saved build uses the title as its key. Only new steps can take a suffix.
+// The project supplies explicit titles in solder, tests and stages[].try.
+// Keep this information out of the plan and the step data sent to the page.
+const explicit = new WeakSet();
+export function projectStep(step) {
+  explicit.add(step);
+  return step;
+}
+
+// Reserve every existing mark before numbering a new step or fixing a collision.
 export function withExtraSteps(groups, added) {
-  const used = new Set(groups.flatMap(([, steps]) => steps.filter(s => !added.includes(s)).map(s => slug(s.t))));
-  for (const s of added) {
+  const claimed = new Set();
+  const steps = groups.flatMap(([, list]) => list).filter(s => !added.includes(s));
+  const used = new Set(steps.map(s => slug(s.t)));
+  const conflicts = [];
+  // Leave two explicit titles for the agent to correct. Give a wire priority
+  // over other generated titles so its mark stays with the same connection.
+  for (const s of steps.filter(s => explicit.has(s))) claimed.add(slug(s.t));
+  for (const s of steps.filter(s => !explicit.has(s)).sort((a, b) => Number(!!b.wire) - Number(!!a.wire))) {
+    const key = slug(s.t);
+    if (claimed.has(key)) conflicts.push(s);
+    claimed.add(key);
+  }
+  for (const s of conflicts) {
+    if (s.lift) s.t = stepTitle(s.t + ' in place');
+    else if (s.wire) s.t = stepTitle(s.t + ' wire');
+  }
+  for (const s of [...conflicts, ...added]) {
     const base = s.t;
     let i = 1;
     while (used.has(slug(s.t))) s.t = stepTitle(base + ' ' + ++i);

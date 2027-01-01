@@ -357,3 +357,13 @@ test('the picture is as large as all boards, and a wire of a screen follows its 
   const pr = made(), w = wire(pr, 'g-L.GND'), a = pr.point('L.GND'), b = pr.point('tn5'); assert.deepEqual(a, [-19.4, -73]); const own = FIT.pane.path([.6000000000000014, -48], [b[0] + 20, b[1] + 25]); assert.deepEqual(pr.path(w), own.map(([x, y]) => [x - 20, y - 25])); assert.ok(own.length > 1); assert.equal(pr.path(wire(pr, 's-BUTTON')), null); assert.equal(pr.path(wire(pr, 'g-in_tn')), null);
   const bare = make(copy(data), { ...copy(plan), desk: undefined }, code); assert.deepEqual(bare.path(wire(bare, 'g-L.GND')), FIT.pane.path(bare.point('L.GND'), b));
 });
+
+test('wire reasons follow the output through a list or a helper and ignore comments', () => {
+  const reason = body => wire(made(d => delete d.nets.HORN, 'const byte HORN = 3;\n' + body), 's-HORN').why;
+  const out = 'The tiny board turns the valve on through this wire.';
+  assert.equal(reason('const byte pins[] = {HORN}; void setup(){ pinMode(pins[0], OUTPUT); }'), out);
+  assert.equal(reason('void drive(byte p){ pinMode(p, OUTPUT); } void setup(){ drive(HORN); }'), out);
+  assert.equal(reason('// pinMode(HORN, OUTPUT)\nvoid loop(){digitalRead(HORN);}'), 'The tiny board notices the valve through this wire.');
+  assert.equal(reason('void setup(){ configure(HORN); }'), 'This wire connects the tiny board to the valve.');
+  assert.equal(reason(''), 'This wire connects the tiny board to the valve.');
+});

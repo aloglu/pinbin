@@ -93,11 +93,20 @@ test('a board for solder keeps its layout when right, blocks re-layout when stay
   const other = structuredClone(meter); Object.assign(other.with.main.legs, { P8: 'TURN_B', P9: 'TURN_A' }); assert.equal(one(other, true).moved, 1, 'a layout-changing edit on the desk is refused');
   const small = { id: 'mini', name: 'Mini filter', goal: 'A small filter.', board: 'pcb-a', with: { res: { part: 'r100000', legs: { 1: 'IN', 2: 'OUT' } }, cap: { part: 'c104', legs: { 1: 'OUT', 2: 'GND' } }, plug: { part: 'socket-a', edge: 'left', legs: { plus: 'IN', minus: 'GND' } } }, nets: { IN: { job: 'power' } }, solder: [{ on: ['res'], t: 'Place resistor' }, { on: ['cap'], t: 'Place capacitor' }, { on: ['plug'], t: 'Place socket' }], stages: [{ name: 'Look', try: [{ t: 'Look at it', b: 'Check the back.', side: 'back' }] }] };
   const planned = one(small); assert.equal(planned.wrong, undefined, J(planned.wrong)); assert.ok(planned.plan?.place?.plug && planned.plan?.wires?.all?.length == 3); assert.ok(planned.plan.place.plug.x <= 2);
+  const grouped = structuredClone(small);
+  grouped.solder = [{ on: ['res', 'cap'] }, { on: ['plug'] }];
+  grouped.with.res.name = 'First filter';
+  grouped.with.cap.name = 'Second filter';
+  const group = one(grouped);
+  assert.equal(group.wrong, undefined, J(group.wrong));
+  assert.equal(group.plan.individualMounts, true);
+  assert.ok(group.steps.includes('first-filter') && group.steps.includes('second-filter'));
+  assert.deepEqual([...one({ ...grouped, plan: group.plan }).steps], [...group.steps]);
   const kept = one({ ...small, plan: planned.plan }); assert.equal(kept.wrong, undefined); assert.equal(kept.plan, undefined, 'saved solder plan is kept');
   const broken = structuredClone(small); broken.with.row1 = { part: 'row-a', n: 5 }; broken.solder.push({ on: ['row1'], t: 'Place row' });
   assert.match(say(one(broken).wrong), /Pinbin found no layout\. row1 has no matching row/);
   assert.match(say(one(put(meter, 'about', 'Look at {at nobody.1}.')).wrong), /nothing is called nobody\.1/); assert.match(say(one(put(meter, 'variants.1.about', '{pin NOTHING}')).wrong), /no pin is connected to NOTHING/, 'also in a variant that nobody looks at');
-  assert.match(say(one(put(meter, 'solder.1.t', 'Two 100 kΩ resistors')).wrong), /two steps have the same title: two-100-k-resistors/); assert.match(say(one(put(meter, 'checks.0.0', 'stop')).wrong), /Stop\. The plug of a battery/);
+  assert.match(say(one(put(meter, 'solder.1.t', 'Two 100 kΩ resistors')).wrong), /two steps have the same title: two-100-k-resistors.*solder\[\]/); assert.match(say(one(put(meter, 'checks.0.0', 'stop')).wrong), /Stop\. The plug of a battery/);
   assert.match(say(one(put(meter, 'with.rowup.n', undefined)).wrong), /n must say/);
   assert.equal(say(js(`wrongSolder(${J(put(put(meter, 'with.rowup.under', 'main'), 'with.switch.edge', 'left'))})`)), '');
 });
@@ -195,8 +204,12 @@ test('a layout stays only if it is still right', () => {
 test('a Stop, two equal titles and a missing layout are refused', async () => {
   const m = await page([{ id: 'r50', rev: 1, owned: 1, name: 'Resistor, 50 Ω', type: 'Small parts', fit: { ohm: 50 } }]), weak = structuredClone(night); weak.with.r220.part = 'r50';
   assert.match(say(m(`checkOne(${J(weak)}, false)`).wrong), /Stop\. Too much goes through the LED/);
+  const shared = put(night, 'nets.BUTTON.name', 'Button');
+  const r = js(`checkOne(${J(shared)}, false)`);
+  assert.equal(r.wrong, undefined, J(r.wrong));
+  assert.ok(r.steps.includes('button') && r.steps.includes('button-in-place'));
   const same = structuredClone(night); same.stages[0].try[1].t = same.stages[0].try[0].t;
-  assert.match(say(js(`checkOne(${J(same)}, false)`).wrong), /two steps have the same title: cover-the-sensor/);
+  assert.match(say(js(`checkOne(${J(same)}, false)`).wrong), /two steps have the same title: cover-the-sensor.*stages\[\]\.try\[\]/);
   const full = structuredClone(night); delete full.plan;
   const none = await page([], stubPlanner(`() => ({ search: () => ({ judge: { score: 9, bad: [['joins', 'x', 'A', 'B']] } }) });`));
   assert.match(say(none(`checkOne(${J(full)}, false)`).wrong), /found no layout\. A and B touch\./);

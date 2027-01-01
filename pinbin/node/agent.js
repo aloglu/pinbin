@@ -123,6 +123,7 @@ function solderLayout(d, stay) {
   } catch { /* A part or place that the old layout needs is gone */ }
   if (stay) return { moved: 1 };
   const r = planSolder(d);
+  if (r.plan && d.solder.some(s => s.on.length > 1 && !s.t && !s.b && !s.pts)) r.plan.individualMounts = true;
   if (r.plan) r.plan.namedWires = true; // Saved plans keep their step titles and marks.
   return r.bad ? { wrong: [`${d.name}: Pinbin found no layout. ${r.bad}.`] } : { plan: r.plan };
 }
@@ -176,7 +177,7 @@ function checked(d, stay) {
   const all = eachVariant(pr, () => { void pr.saved; pr.help(); return { steps: stepsOf(pr).map(s => slug(s.t)), checks: pr.checks() }; }), checks = all.flatMap(v => v.checks);
   if (check) checks.push(['check', check]);
   const twice = all.flatMap(({ steps }) => steps.filter((n, i) => steps.indexOf(n) < i)), stop = checks.filter(c => c[0] == 'stop'), titles = l => [...new Set(l)];
-  if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Give the things different names.`] };
+  if (twice.length) return { wrong: [`${d.name}: two steps have the same title: ${titles(twice).join(', ')}. Change one of the matching t fields in stages[].try[]${solder ? ', solder[] or tests[]' : ''}.`] };
   if (stop.length) return { wrong: titles(stop.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(/ Do not (build this\. Tell your agent|solder\. Your agent must correct the plan first)\.$/, '')}`)) };
   return { steps: titles(all.flatMap(v => v.steps)), check: titles(checks.filter(c => c[0] == 'check').map(c => c[1])), ...L.kept ? {} : { plan: L.plan } };
 }

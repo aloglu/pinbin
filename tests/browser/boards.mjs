@@ -187,6 +187,10 @@ export const boards = size => async t => {
   });
   await t.test('the cable step shows which end to solder before inserting the pin', async () => {
     await p.go('project-mixed');
+    await p.evaluate("setMode('flat'); ST.sel = null; pick('step', flatSteps(planNow()).findIndex(s => s.t == 'How to solder each part')); return 1");
+    await p.is("document.body.innerText.includes('Tape the part in place')");
+    assert.match(await p.evaluate("return document.body.innerText"), /Tape the part.*Turn the board over.*Solder each leg.*Leave room.*cool.*remove the tape.*Do not cut legs/);
+    assert.deepEqual((await auditPage(p)).map(f => f.detail), []);
     await p.evaluate("setMode('flat'); ST.sel = null; pick('step', flatSteps(planNow()).findIndex(s => s.wire)); return 1");
     await p.is("document.querySelector('.why')?.textContent.includes('Solder the bare end')");
     assert.match(await p.evaluate("return document.querySelector('.why').textContent"), /Solder the bare end to .*right leg of the button.*Let the joint cool.*Push the pin end into the socket for GND of the controller/);

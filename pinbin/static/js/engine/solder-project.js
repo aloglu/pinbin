@@ -3,7 +3,7 @@
 // A hole is [column, row], seen from the side with the parts. A point is a part and its leg, such as screen.VCC. The middle of the board is 0, 0, in millimeters.
 import { ST } from '../state.js';
 import { DesignError, BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, KINDS, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug, wireKey } from './core.js';
-import { APART, act, feedNets, meterStep, stepTitle, withExtraSteps } from './steps.js';
+import { APART, act, projectStep, feedNets, meterStep, stepTitle, withExtraSteps } from './steps.js';
 import { FIT, legsAt, stripes } from './fit.js';
 import { applies, projectWarnings } from './limits.js';
 import { solderElectric } from './solder-electric.js';
@@ -256,7 +256,7 @@ export function makeSolder(data, plan) {
     if (o.by && o.for) continue; // Both sides already have a description.
     const put = puts.find(s => s.on.includes(o.id));
     // A single authored step can describe a whole line by position.
-    if (put?.on.length > 1 && peers.every(q => put.on.includes(q.id))) continue;
+    if ((!plan.individualMounts || put?.b) && put?.on.length > 1 && peers.every(q => put.on.includes(q.id))) continue;
     const same = peers.filter(q => slug(title(q)) == slug(title(o)));
     const label = title(o) + (same.length > 1 ? ' ' + (same.indexOf(o) + 1) : '');
     endNames.set(o, r ? (peers.length > 1 || o.name ? `${label} (${r.me})` : r.me) : label);
@@ -537,10 +537,34 @@ export function makeSolder(data, plan) {
       : o.f.plain && o.f.legs?.length == 2 ? `One leg goes into {at ${o.f.legs[0][0]}}. The other goes {way ${o.f.legs[0][0]} ${o.f.legs[1][0]}}. Either way around works.` : o.f.legs?.length ? `First read the names on it. ${o.f.legs.map(([n]) => `${n} goes into {at ${n}}`).join('. ')}.` : PLAIN;
     const putsFor = bid => {
       const have = [], list = multi ? data.solder.filter(s => cast[s.on[0]].boardId == bid) : data.solder;
-      return list.map(s => {
-        let path = null; const o = cast[s.on[0]], at = k => { const q = from(k, 0, have, bid); path ||= q.from && q; return q.say; }, b = !s.b && o.f.row ? `Solder ${named(o)} (${o.n} holes) from ${at(o.holes[0])} to ${at(o.holes.at(-1))}.` : fill(s.b || o.f.put || defaultPut(o), o, at, { me: named(o), Me: cap0(named(o)) }); have.push(...s.on);
-        const title = s.t || (() => { const t = o.name || (o.f.row || o.me != o.f.me ? cap0(o.me.replace(/^the /, '')) : o.p.name.split(',')[0]); return W.some(w => slug(w.t) == slug(t)) ? `${t} in place` : t; })();
-        return Object.assign(act(title, b, s.on, { pts: s.pts || s.on.flatMap(i => cast[i].f.row ? [pinAt(cast[i].holes[0], bid), pinAt(cast[i].holes.at(-1), bid)] : cast[i].f.legs.map(([n]) => `${i}.${n}`)), lift: s.on, path, under: false, ...(multi && { board: bid }) }), !s.t ? { _auto: 1 } : {});
+      // New groups get one picture per part. A saved group keeps its single mark.
+      const entries = list.flatMap(s => plan.individualMounts && s.on.length > 1 && !s.t && !s.b && !s.pts
+        ? s.on.map(id => ({ on: [id], grouped: true })) : [s]);
+      return entries.map(s => {
+        let path = null;
+        const at = k => { const q = from(k, 0, have, bid); path ||= q.from && q; return q.say; };
+        const put = o => {
+          const label = s.on.length > 1 ? o.name || named(o) : named(o);
+          if (o.f.row) return `Solder ${label} (${o.n} holes) from ${at(o.holes[0])} to ${at(o.holes.at(-1))}.`;
+          // A record can explain the orientation without specifying a hole.
+          // Track the locations expanded for this part, not the words in its text.
+          const names = { me: named(o), Me: cap0(named(o)) };
+          let located = false;
+          let text = fill(o.f.put || defaultPut(o), o, k => {
+            if (split(k)[0] == o) located = true;
+            return at(k);
+          }, names);
+          if (!located && (s.grouped || s.on.length > 1)) text += ' ' + fill(defaultPut(o), o, at, names);
+          return s.on.length > 1 && !resistor(o) ? cap0(label) + '. ' + text : text;
+        };
+        const o = cast[s.on[0]];
+        const b = s.b ? fill(s.b, o, at, { me: named(o), Me: cap0(named(o)) }) : s.on.map(id => put(cast[id])).join('\n\n');
+        have.push(...s.on);
+        const t = o.name || (o.f.row || o.me != o.f.me ? cap0(o.me.replace(/^the /, '')) : o.p.name.split(',')[0]);
+        const title = s.t || (W.some(w => slug(w.t) == slug(t)) ? `${t} in place` : t);
+        const pts = s.pts || s.on.flatMap(i => cast[i].f.row ? [pinAt(cast[i].holes[0], bid), pinAt(cast[i].holes.at(-1), bid)] : cast[i].f.legs.map(([n]) => `${i}.${n}`));
+        const step = act(title, b, s.on, { pts, lift: s.on, path, under: false, ...(multi && { board: bid }) });
+        return s.t ? projectStep(step) : Object.assign(step, { _auto: 1 });
       });
     };
     const putsByBoard = Object.fromEntries(boardList.map(b => [b.id, putsFor(b.id)]));
@@ -565,7 +589,7 @@ export function makeSolder(data, plan) {
     const pinTests = switched.map(n => assemblyTest(n, `Switched power at ${n} and ground`));
     // A project can give its own insertion step, for example after testing
     // the empty sockets. Supply one only when this variant has none.
-    const stages = data.stages.map(s => [s.name, s.try.filter(x => here(x.only)).map(given)]);
+    const stages = data.stages.map(s => [s.name, s.try.filter(x => here(x.only)).map(x => projectStep(given(x)))]);
     const inserts = all.filter(o => !o.off && o.f.seat && !stages.some(([, steps]) => steps.some(s => s.lift?.includes(o.id)))).map(o => {
       const pins = o.f.legs.map(([n]) => o.id + '.' + n), ends = [...new Set([pins[0], pins.at(-1)])];
       const align = ends.map(k => `Line up ${legSay(k, 0)} with ${from(k, 0, solderedOn(o.boardId), o.boardId).say}.`).join(' ');
@@ -574,7 +598,7 @@ export function makeSolder(data, plan) {
     });
     const tests = (data.tests || []).filter(s => here(s.only));
     const localTest = (s, bid) => !OFF_PT[s.a] && !OFF_PT[s.b] && split(s.a)[0].boardId == bid && split(s.b)[0].boardId == bid;
-    const crossTests = tests.filter(s => OFF_PT[s.a] || OFF_PT[s.b] || split(s.a)[0].boardId != split(s.b)[0].boardId).map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, false, multi ? 'all' : undefined));
+    const crossTests = tests.filter(s => OFF_PT[s.a] || OFF_PT[s.b] || split(s.a)[0].boardId != split(s.b)[0].boardId).map(s => projectStep(beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, false, multi ? 'all' : undefined)));
     const batPair = plugBat?.plug && [`${plugBat.plug}.plus`, `${plugBat.plug}.minus`], batBoard = plugBat?.plug && cast[plugBat.plug].boardId;
     if (batPair && extW.some(w => batPair.some(k => netOf(k) == w.net))) {
       crossTests.push(beep('Assembly: battery plus and minus', ...batPair, '', APART(), false, multi ? 'all' : undefined));
@@ -596,7 +620,7 @@ export function makeSolder(data, plan) {
         ['Ground wires, on the back', backWires('g', boardList[0])],
         ['Signal wires', backWires('s', boardList[0])], ['Power wires', backWires('p', boardList[0])],
         ['Check before you add power', [
-          ...supplyOn(bid), ...batBeep, ...bTests.map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, true)),
+          ...supplyOn(bid), ...batBeep, ...bTests.map(s => projectStep(beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, true))),
           ...(rowsOf.length ? [act('Pins next to each other', 'Touch each socket pin and the pin next to it with the meter.', rowsOf.map(o => o.id), { under: true, res: [['No beep', 'ok', 'The two pins do not touch.'], ['Keeps beeping', '', 'Fine if a wire joins them. If not, remove the solder.'], ['On and off', 'stop', 'Something is loose. Find it.']] })] : []),
         ]],
       ];
@@ -610,11 +634,18 @@ export function makeSolder(data, plan) {
         [`${b.name}: signal wires`, backWires('s', b)],
         [`${b.name}: power wires`, backWires('p', b)],
         [`${b.name}: check before you add power`, [
-          ...supplyOn(b.id), ...batBeep, ...bTests.map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, true, b.id)),
+          ...supplyOn(b.id), ...batBeep, ...bTests.map(s => projectStep(beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, true, b.id))),
           ...(bRows.length ? [act(`${b.name}: pins next to each other`, 'Touch each socket pin and the pin next to it with the meter.', bRows.map(o => o.id), { under: true, board: b.id, res: [['No beep', 'ok', 'The two pins do not touch.'], ['Keeps beeping', '', 'Fine if a wire joins them. If not, remove the solder.'], ['On and off', 'stop', 'Something is loose. Find it.']] })] : []),
         ]],
       ];
     });
+    const mounting = [];
+    const first = boardList.find(b => putsByBoard[b.id].length);
+    if (first) {
+      const how = act('How to solder each part', 'For each part below, put the legs through the holes from the front. Tape the part in place. Turn the board over. Solder each leg to its own metal ring. Leave room for wires at each joint. Let the joints cool. Turn the board back and remove the tape. Do not cut legs that you bend or use as wires later.', [], multi ? { board: first.id } : {});
+      putsByBoard[first.id].unshift(how);
+      mounting.push(how);
+    }
     const extNames = multi ? (offParts.length ? ['Assembly ground wires', 'Assembly signal wires', 'Assembly power wires'] : ['Ground wires between boards', 'Signal wires between boards', 'Power wires between boards']) : ['External ground wires', 'External signal wires', 'External power wires'];
     return withExtraSteps([
       ['Get ready', [
@@ -634,7 +665,7 @@ export function makeSolder(data, plan) {
       ['Parts in sockets', inserts],
       ['Check before power', pinTests],
       ...stages,
-    ].filter(g => g[1].length), [...inserts, ...pinTests]);
+    ].filter(g => g[1].length), [...inserts, ...pinTests, ...mounting]);
   }
 
   // ---- What it needs, and where each part is in the picture

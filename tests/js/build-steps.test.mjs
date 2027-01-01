@@ -6,7 +6,7 @@ import { take } from '../../pinbin/static/js/records.js';
 import { takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { makeSolder, planCables, solderCast } from '../../pinbin/static/js/engine/solder-project.js';
 import { make } from '../../pinbin/static/js/engine/project.js';
-import { feedNets, withExtraSteps } from '../../pinbin/static/js/engine/steps.js';
+import { feedNets, projectStep, withExtraSteps } from '../../pinbin/static/js/engine/steps.js';
 import { parts, HEAT } from './more-boards.mjs';
 
 const steps = pr => pr.steps().flatMap(([, list]) => list);
@@ -555,4 +555,120 @@ test('one plug on the front and three soldered wires on the back of a row are in
   assert.deepEqual(pr.wrong(), []);
   assert.ok(!pr.checks().some(c => c[1] == 'Two jumper wires share one contact'));
   assert.equal(pr.wires().find(w => w.off).k, 'mf');
+});
+
+test('one solder lesson precedes the first mount and leaves project text intact', () => {
+  const pr = create('socket', false, true);
+  pr.data.solder[0].b = 'Solder the first pin. Check the angle. Solder the other pins.';
+  const list = steps(pr), how = list.filter(s => s.t == 'How to solder each part');
+  assert.equal(how.length, 1);
+  assert.match(how[0].b, /front.*Tape.*Turn the board over.*Solder each leg.*Leave room.*cool.*Turn the board back.*remove the tape.*Do not cut legs.*bend.*wires/);
+  assert.equal(list[list.indexOf(how[0]) + 1].b, pr.data.solder[0].b);
+  assert.deepEqual(list.filter(s => s.lift).map(s => s.lift), [['input'], ['second']]);
+  const seated = steps(create('socket', false, false, true));
+  assert.deepEqual(seated.filter(s => s.t == 'How to solder each part').map(s => seated[seated.indexOf(s) + 1].lift), [['strip']]);
+});
+
+for (const multi of [false, true]) test('grouped rows and two-leg parts have their own holes on ' + (multi ? 'two boards' : 'one board'), () => {
+  const { data, plan } = create();
+  const pair = part('pair', { me: 'the pair', legs: legs('A', 'B'), put: 'Put A into {at A} and B into {at B}.' });
+  take({ version: 1, part: [pair, part('row', { me: 'the row', row: 6, contact: 'socket' }),
+    part('base', { board: { cols: 12, rows: 9, size: [36, 28], most: 3, posts: [] } })], buy: [], project: [], build: [], draft: [] });
+  takeFits();
+  data.with = {}; plan.place = {}; plan.cables.all = [];
+  if (multi) {
+    delete data.board;
+    data.boards = { first: { part: 'base', name: 'First board' }, next: { part: 'base', name: 'Next board' } };
+    plan.boards = { first: { at: [-22, 0] }, next: { at: [22, 0] } };
+  }
+  for (const [i, id] of ['north', 'south', 'east', 'west'].entries()) {
+    const board = multi ? { board: i < 2 ? 'first' : 'next' } : {};
+    data.with[id] = { ...board, name: id.toUpperCase(), legs: {}, ...i < 2 ? { part: 'row', n: 2 } : { part: 'pair' } };
+    plan.place[id] = { ...board, ...at(i % 2 ? 10 : 2, i < 2 ? 2 : 8) };
+  }
+  data.solder = (multi ? [['north','south'], ['east','west']] : [['north','south','east','west']]).map(on => ({ on }));
+  plan.individualMounts = true;
+  const list = steps(makeSolder(data, plan)), mounts = list.filter(s => s.lift);
+  assert.equal(list.filter(s => s.t == 'How to solder each part').length, 1);
+  assert.equal(list.find(s => s.t == 'How to solder each part').board, multi ? 'first' : undefined);
+  assert.deepEqual(mounts.map(s => s.t), ['NORTH', 'SOUTH', 'EAST', 'WEST']);
+  for (const [i, s] of mounts.entries()) {
+    const id = s.t.toLowerCase();
+    assert.deepEqual(s.on, [id]); assert.deepEqual(s.lift, [id]);
+    assert.deepEqual(s.pts, i < 2 ? i ? [[10, 2], [11, 2]] : [[2, 2], [3, 2]] : [id + '.A', id + '.B']);
+    assert.deepEqual(s.path.to, [i % 2 ? 10 : 2, i < 2 ? 2 : 8]);
+    assert.equal(s.board, data.with[id].board);
+    assert.match(s.b, i < 2 ? /from the hole .* to the hole / : /Put A into the hole .* and B into the hole /);
+    assert.doesNotMatch(s.b, /[{}]|undefined|First read the names/);
+  }
+  const orientation = makeSolder(data, plan);
+  const fit = orientation.cast.east.f;
+  const original = fit.put;
+  fit.put = 'Keep the mark up.';
+  for (const s of steps(orientation).filter(s => ['east', 'west'].includes(s.lift?.[0]))) {
+    assert.match(s.b, /^Keep the mark up\. First read the names on it\. A goes into the hole .* B goes into the hole /);
+    assert.deepEqual(s.path.to, s.lift[0] == 'east' ? [2, 8] : [10, 8]);
+  }
+  // One part with its own instructions keeps them even if another group splits.
+  const single = { ...data, solder: [{ on: ['north', 'south'] }, { on: ['east'] }, { on: ['west'] }] };
+  const east = pr => steps(pr).find(s => s.lift?.includes('east'));
+  assert.equal(east(makeSolder(single, plan)).b, 'Keep the mark up.');
+  delete plan.individualMounts;
+  fit.put = 'Look at {at west.B}.';
+  const together = east(makeSolder(data, plan)).b.split('\n\n');
+  assert.match(together.at(-2), /EAST\. Look at .*First read the names/);
+  assert.doesNotMatch(together.at(-1), /First read the names/);
+  fit.put = original;
+  const old = steps(makeSolder(data, plan)).filter(s => s.lift);
+  assert.equal(old.length, data.solder.length);
+  assert.equal(old[0].t, 'NORTH');
+  for (const s of old) {
+    assert.deepEqual(s.pts, mounts.filter(q => s.lift.includes(q.on[0])).flatMap(q => q.pts));
+    const lines = s.b.split('\n\n');
+    assert.equal(lines.length, s.lift.length);
+    s.lift.forEach((id, i) => assert.ok(lines[i].includes(id.toUpperCase())));
+    if (s.lift.includes('east')) assert.match(s.b, /EAST\. Put A into/);
+  }
+});
+
+test('only generated step titles change when two build marks would be the same', () => {
+  const parts = [{ t: 'Capacitor 1', lift: ['a'] }, { t: 'Capacitor 2', lift: ['b'] }];
+  const wires = [{ t: 'Capacitor 1', wire: 'a1' }, { t: 'Capacitor 2', wire: 'b1' }];
+  const keep = [projectStep({ t: 'Look' }), projectStep({ t: 'LOOK' }), projectStep({ t: 'Last' })];
+  const list = [...parts, ...wires, { t: 'Look', wire: 'c1' }, { t: 'Last' }, ...keep, { t: 'Last 2' }];
+  withExtraSteps([['All', list]], []);
+  assert.deepEqual(list.map(s => s.t), ['Capacitor 1 in place', 'Capacitor 2 in place', 'Capacitor 1', 'Capacitor 2', 'Look wire', 'Last 3', 'Look', 'LOOK', 'Last', 'Last 2']);
+  const pr = create();
+  pr.data.solder[0].t = 'How to solder each part';
+  const titles = steps(pr).filter(s => s.t.startsWith('How to solder')).map(s => s.t);
+  assert.deepEqual(titles, ['How to solder each part 2', 'How to solder each part']);
+});
+
+test('a saved placement keeps its name when the solder lesson has the same title', () => {
+  const { data, plan } = create();
+  data.with.input.name = 'How to solder each part';
+  const list = steps(makeSolder(data, plan));
+  assert.equal(list.find(s => s.lift)?.t, 'How to solder each part');
+  assert.ok(list.some(s => s.t == 'How to solder each part 2' && !s.lift));
+});
+
+test('old part numbers and names still identify rows, parts and wires', () => {
+  const { data, plan } = create('socket', false, true);
+  data.with.input.name = data.with.second.name = 'Probe';
+  const mounts = () => steps(makeSolder(data, plan)).filter(s => s.lift);
+  assert.deepEqual(mounts().map(s => s.t), ['Probe 1', 'Probe 2']);
+  data.solder[1].b = 'Use {me}.';
+  const pr = makeSolder(data, plan);
+  pr.cast.input.f.put = 'Fit {me}.';
+  assert.deepEqual(steps(pr).filter(s => s.lift).map(s => s.b), ['Fit Probe 1.', 'Use Probe 2.']);
+  data.with.input.name = 'Channel';
+  data.nets = { DATA: { name: 'Channel' } };
+  assert.equal(mounts()[0].t, 'Channel in place');
+  data.with.second.name = 'Channel in place';
+  assert.deepEqual(mounts().map(s => s.t), ['Channel in place 1', 'Channel in place 2']);
+  const seated = create('socket', false, false, true);
+  seated.data.with.strip.name = 'Upper row';
+  const row = steps(makeSolder(seated.data, seated.plan)).find(s => s.lift);
+  assert.equal(row.t, 'Upper row');
+  assert.match(row.b, /^Solder the short row /);
 });
