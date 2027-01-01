@@ -261,7 +261,7 @@ export function make(data, plan, code = '') {
 // ---- Electricity. Follow every way from plus or from a pin that gives power to minus, and add up what is in between. This does not use the planner.
 // A pin gives power after pinMode(…, OUTPUT). In an Arduino program, analogWrite and tone also do this, and so does a servo: servo.attach(pin).
 export function electric(pr) {
-  return [...busFaults(Object.values(pr.cast)), ...circuit(pr, true)];
+  return [...busFaults(Object.values(pr.cast), undefined, pr.main?.f || FIT[pr.data.board], bare(pr.program)), ...circuit(pr, true)];
 }
 
 // A circuit uses net names, actual pin assignments and part limits. Only a

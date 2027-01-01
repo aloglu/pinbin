@@ -2,7 +2,7 @@
 // The numbers of the parts come from their records. See solder-fit.js. This uses only the connections. If the wires really make these connections is another check, judge() in solder.js.
 import { and, cap0 } from './core.js';
 import { FIT, voltsOf } from './fit.js';
-import { circuit, pinRole } from './project.js';
+import { bare, circuit, pinRole } from './project.js';
 import { busFaults, ASK, MILD, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
@@ -29,7 +29,7 @@ export function solderElectric(project) {
   return [...seen.values()];
 }
 
-function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wireParts = {} }) { // wire: the record of the hookup wire; wires/wireParts: actual wires and jumper records
+function assembly({ all, cast, netOf, power, legSay, program = '', wire, wires = [], wireParts = {} }) { // wire: the record of the hookup wire; wires/wireParts: actual wires and jumper records
   // Match a fault by part or pin. Keep the common explanation and add
   // the assembly contacts. Separate faults on the same net must stay visible.
   const faults = new Map();
@@ -40,7 +40,7 @@ function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wi
   }, check = (t, b, on, src) => L.push(['check', t, b, on, src]), net = (o, n) => netOf(`${o.id}.${n}`), legs = o => o.f.legs.map(l => l[0]).filter(n => net(o, n)), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
   const parts = all.filter(o => o.f.legs && !o.f.row), brain = all.find(o => o.f.supply), cell = all.find(o => o.f.power && !o.in), innerCells = all.filter(o => o.f.power && o.in), sock = o => o && cast[o.plug], pinName = n => `Pin ${n} of ${brain.me}`, supply = n => `the ${powerName(brain.f, n)} pin of ${brain.me}`, gives = Object.keys(brain?.f.supply || {}).filter(n => net(brain, n)), gndPins = brain?.f.gndPins || FIT[brain?.part]?.hubs?.GND || ['GND'], ask = ASK;
 
-  L.push(...busFaults(parts, net, { id: brain?.id, bus: FIT[brain?.part]?.bus }));
+  L.push(...busFaults(parts, net, { id: brain?.id, bus: FIT[brain?.part]?.bus, same: FIT[brain?.part]?.same, power }, bare(program)));
 
   // ---- Legs that go nowhere
   for (const o of parts) {

@@ -81,37 +81,63 @@ export function projectWarnings(parts, code, board) {
   return rows;
 }
 
-// Compare signal roles, not arbitrary signal names. Pins used for a software
-// bus need no special name. Some SPI devices label data and clock SDA and SCL.
+// A connection name is a label. Compare what the two endpoints do.
+// A device may mark SPI clock and data SCL and SDA. With a separate
+// data input the SDA label is ambiguous and may even mean chip select.
 const roles = new Map([
-  ['SDA', 'SDA'], ['SCL', 'SCL'], ['SCK', 'SCK'], ['SCLK', 'SCK'],
-  ['MOSI', 'MOSI'], ['COPI', 'MOSI'], ['MISO', 'MISO'], ['CIPO', 'MISO'],
-  ['SS', 'CS'], ['CS', 'CS']
+  ['SDA', 'data'], ['SCL', 'clock'], ['SCK', 'clock'], ['SCLK', 'clock'],
+  ['MOSI', 'data'], ['COPI', 'data'], ['MISO', 'return data'], ['CIPO', 'return data'],
+  ['SS', 'select'], ['CS', 'select']
 ]);
 const roleOf = name => roles.get(name?.toUpperCase());
-export function busFaults(parts, netOf = (o, leg) => o.legs[leg], board) {
-  const rows = [], signals = new Map();
+export function busFaults(parts, netOf = (o, leg) => o.legs[leg], board = {}, program = '') {
+  const rows = [], signals = new Map(), pins = new Map();
+  for (const [name, pin] of Object.entries(board.bus || {})) pins.set(pin, name);
+  for (const group of board.same || []) if (roleOf(group[0])) for (const pin of group) pins.set(pin, group[0]);
+  const main = parts.find(o => o.id == board.id);
+  const fixed = new Set(['GND', ...board.power || []]);
+  if (main) for (const pin of [...Object.keys(main.f?.supply || {}), ...main.f?.gndPins || []]) fixed.add(netOf(main, pin));
+  const signal = n => n && !fixed.has(n) && !/^\d+V\d*$/.test(n);
+  // Breadboard bus connections select a specific pin in needOf. Solder
+  // connections instead name the physical pin in the project or variant.
+  for (const [pin, name] of pins) {
+    const n = main ? netOf(main, pin) : name;
+    if (signal(n) && roleOf(name)) signals.set(n, { role: roleOf(name), at: pin });
+  }
   for (const o of parts) {
+    if (o == main) continue;
     const legs = o.f?.legs?.map(([leg]) => leg) || Object.keys(o.legs || {});
-    const spi = legs.some(k => roleOf(k) == 'SCK') || legs.some(k => roleOf(k) == 'CS') &&
-      legs.some(k => roleOf(k) == 'SCL' && roleOf(netOf(o, k)) == 'SCK');
+    const hasData = legs.some(k => /^(MOSI|COPI|DIN|SDI)$/i.test(k));
+    const spi = legs.some(k => /^(SCK|SCLK|CS|SS)$/i.test(k));
+    const ends = [];
     for (const leg of legs) {
       const net = netOf(o, leg);
-      if (!net) continue;
-      const expected = roleOf(net) || signals.get(net);
-      // A programmable pin can do other jobs. Check its fixed assignment
-      // only when the design actually calls for a named bus signal.
-      const bus = o.id == board?.id && expected && Object.entries(board.bus || {}).find(([, pin]) => pin == leg);
-      let role = roleOf(leg) || (bus && roleOf(bus[0]));
-      if (spi && /^(SDI|DIN)$/i.test(leg)) role = 'MOSI';
-      if (spi && /^(SDO|DOUT)$/i.test(leg)) role = 'MISO';
-      if (!role) continue;
-      if (spi && role == 'SDA') role = 'MOSI';
-      if (spi && role == 'SCL') role = 'SCK';
-      if (expected && expected != role) {
-        rows.push(['stop', 'The bus wires do not match', `${o.id}.${leg} is on ${net}. This connection carries ${expected}. Connect ${leg} to ${role}.`, [o.id]]);
+      if (!signal(net)) continue;
+      const at = o.id + '.' + leg;
+      if (/^SDA$/i.test(leg) && hasData) {
+        rows.push(['check', 'Check the role of ' + at, 'The part has a separate data input. Check what this leg does in the selected mode before you connect it.', [o.id]]);
+        continue;
       }
-      signals.set(net, role);
+      let role = roleOf(leg);
+      if (spi && /^(SDI|DIN)$/i.test(leg)) role = 'data';
+      if (spi && /^(SDO|DOUT)$/i.test(leg)) role = 'return data';
+      if (role) ends.push({ role, net, at });
+    }
+    for (const { role, net, at } of ends) {
+      const other = signals.get(net), label = roleOf(net);
+      const conflict = other && other.role != role;
+      // A software bus can use ordinary pins. A reciprocal swap on two
+      // declared program pins is stronger evidence than a single label.
+      const declared = n => new RegExp('\\b' + n + '\\s*(?:=|\\{)\\s*A?\\d+\\b').test(program);
+      const reversed = !other && label && label != role && declared(net) &&
+        ends.some(e => e.role == label && roleOf(e.net) == role && declared(e.net));
+      if (conflict || reversed) {
+        const why = conflict ? `${other.at} is a ${other.role} pin.` : 'The program pins for these two signals are reversed.';
+        rows.push(['stop', 'The bus wires do not match', `${at} is on ${net}. ${why} Check the ${role} connection.`, [o.id]]);
+      } else if (!other && label && label != role) {
+        rows.push(['check', 'Check the signal at ' + at, `The connection is called ${net}. Check the pin function in the program and the part sheet.`, [o.id]]);
+      }
+      if (!other) signals.set(net, { role, at });
     }
   }
   return rows;

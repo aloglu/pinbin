@@ -317,20 +317,27 @@ test('pin declarations, comments and measuring pins are checked before layout', 
   take(workshop);
 });
 
-test('bus roles follow the effective connections, including SPI aliases and variants', () => {
-  const check = legs => busFaults([{ id: 'unit', legs }]);
+test('bus checks use the physical endpoints, variant and program, not a label alone', () => {
+  const check = (legs, program) => busFaults([{ id: 'unit', legs }], undefined, {}, program);
   for (const [leg, net] of [['SDA', 'SCL'], ['SCK', 'MOSI'], ['MOSI', 'MISO'], ['CS', 'SCLK'], ['CIPO', 'SDA']]) {
-    const [row] = check({ [leg]: net });
-    assert.equal(row[0], 'stop');
-    assert.ok(row[2].includes(`unit.${leg} is on ${net}`));
+    assert.equal(check({ [leg]: net })[0][0], 'check');
+    assert.equal(busFaults([{ id: 'a', legs: { [leg]: 'JOIN' } }, { id: 'b', legs: { [net]: 'JOIN' } }])[0][0], 'stop');
   }
   assert.deepEqual(check({ SCK: 'SCLK', SDI: 'MOSI', SDO: 'MISO' }), []);
-  assert.equal(check({ SCK: 'SCLK', DIN: 'MISO', DOUT: 'MOSI' }).length, 2);
   assert.deepEqual(check({ SDA: 'MOSI', SCL: 'SCK', CS: 'SELECT' }), []);
-  assert.deepEqual(check({ SCLK: 'SCK', MISO: 'CIPO', MOSI: 'COPI', CS: 'SS', SDA: 'DATA' }), []);
-  const parts = [{ id: 'main', legs: { D1: 'SDA' } }, { id: 'unit', legs: { SCL: 'SCL' } }];
-  assert.equal(busFaults(parts, undefined, { id: 'main', bus: { SCL: 'D1' } })[0][0], 'stop');
-  assert.equal(busFaults(parts, () => 'SDA')[0][0], 'stop');
+  const sw = { SDA: 'SCK', SCL: 'MOSI', CS: 'SELECT' };
+  assert.deepEqual(check(sw).map(r => r[0]), ['check', 'check']);
+  assert.deepEqual(check(sw, 'const int MOSI = 1, SCK = 2;').map(r => r[0]), ['stop', 'stop']);
+  const parts = [{ id: 'main', legs: { D1: 'SDA', D2: 'SCL' } }, { id: 'unit', legs: { SCL: 'SCL', SDA: 'SDA', CS: 'KEY' } }];
+  const board = { id: 'main', bus: { MOSI: 'D1', SCK: 'D2' } };
+  assert.deepEqual(busFaults(parts, undefined, board), []);
+  assert.equal(busFaults(parts, (o, k) => k == 'D1' ? 'SCL' : k == 'D2' ? 'SDA' : o.legs[k], board)[0][0], 'stop');
+  for (const data of ['MOSI', 'DIN', 'SDI']) for (const name of ['CS', 'SS', 'SDA', 'GO']) {
+    const [row] = check({ SDA: name, [data]: 'MOSI', SCK: 'SCK', MISO: 'MISO' });
+    assert.equal(row[0], 'check');
+    assert.doesNotMatch(row[2], /Connect SDA/);
+  }
+  for (const n of ['GND', '3V3', '5V']) assert.deepEqual(check({ SCK: n, CS: n }), []);
   assert.equal(check({ SDA: 'BUS', SCL: 'BUS' })[0][0], 'stop');
 });
 
@@ -466,7 +473,8 @@ test('the solder check uses the actual bus pin, ground and required legs, even o
     return solderElectric({ all: Object.values(cast), cast, program, netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => k })
       .filter(c => c[0] == 'stop').map(c => c[1] + ' ' + c[2]).join(' ');
   };
-  assert.match(read({ D20: 'SCL', GND: 'GND' }), /ctrl.D20 is on SCL/);
+  const reader = { id: 'reader', me: 'the reader', f: { legs: [['SCL'], ['GND']] }, legs: { SCL: 'BUS', GND: 'GND' } };
+  assert.match(read({ D20: 'BUS', GND: 'GND' }, { reader }), /reader.SCL is on BUS/);
   assert.match(read({ D20: 'SDA' }), /leg without a wire.*ctrl.GND/);
   assert.match(read({ GND2: 'GND' }, {}, '', { ...PADS.slim, free: [] }), /leg without a wire.*ctrl.D1/);
   const press = { id: 'key', f: offPadsOf('push'), me: 'the key', legs: { x: 'SIG', y: 'GND' } };

@@ -157,7 +157,7 @@ function checked(d, stay) {
   const parts = Object.entries(d.with).map(([id, o]) => ({ ...o, id, f: FIT[o.part] || PADS[o.part] }));
   const brain = parts.find(o => o.part == main);
   for (const v of d.variants || [{}]) {
-    const crossed = busFaults(parts, (o, k) => v.legs?.[o.id + '.' + k] ?? o.legs?.[k], { id: brain?.id, bus: board?.bus });
+    const crossed = busFaults(parts, (o, k) => v.legs?.[o.id + '.' + k] ?? o.legs?.[k], { id: brain?.id, bus: board?.bus, same: board?.same, power: Object.keys(d.nets || {}).filter(n => ['power', 'ground'].includes(d.nets[n].job)) }, stripComments(d.code || '')).filter(c => c[0] == 'stop');
     if (crossed.length) return { wrong: crossed.map(c => `${d.name}: Stop. ${c[1]}. ${c[2]}`) };
   }
   const error = d.code && programError(d.code);
