@@ -3,7 +3,7 @@
 import { and, cap0 } from './core.js';
 import { FIT, voltsOf } from './fit.js';
 import { circuit, pinRole } from './project.js';
-import { ASK, MILD, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
+import { busFaults, ASK, MILD, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
@@ -39,6 +39,8 @@ function assembly({ all, cast, netOf, legSay, program = '', wire, wires = [], wi
     else L.push(['stop', t, b + NO, on]);
   }, check = (t, b, on, src) => L.push(['check', t, b, on, src]), net = (o, n) => netOf(`${o.id}.${n}`), legs = o => o.f.legs.map(l => l[0]).filter(n => net(o, n)), said = new Set(), once = (k, f) => { if (!said.has(k)) { said.add(k); f(); } };
   const parts = all.filter(o => o.f.legs && !o.f.row), brain = all.find(o => o.f.supply), cell = all.find(o => o.f.power && !o.in), innerCells = all.filter(o => o.f.power && o.in), sock = o => o && cast[o.plug], pinName = n => `Pin ${n} of ${brain.me}`, supply = n => `the ${powerName(brain.f, n)} pin of ${brain.me}`, gives = Object.keys(brain?.f.supply || {}).filter(n => net(brain, n)), gndPins = brain?.f.gndPins || FIT[brain?.part]?.hubs?.GND || ['GND'], ask = ASK;
+
+  L.push(...busFaults(parts, net, { id: brain?.id, bus: FIT[brain?.part]?.bus }));
 
   // ---- Legs that go nowhere
   for (const o of parts) {

@@ -275,6 +275,12 @@ void loop() {
         data.update(board="base", wire="wire", solder=[{"on": [k]} for k, o in parts.items() if not o.get("beside")],
                     nets={n: {"job": "power"} for n in ("3V3", "5V") if n in pins})
         data["stages"][0]["try"].insert(0, {"t": "Plug in USB", "b": "Connect USB. Send the program.", "copy": True})
+    if request_id == "pair":
+        wrong = copy.deepcopy(data)
+        wrong["with"]["left"]["legs"].update(SDA="SCL", SCL="SDA")
+        text, bad = change(c, {"do": "create", "kind": "project", "id": "trial", "data": wrong}, draft=True)
+        assert bad and "Stop." in text and "left.SDA is on SCL" in text and "left.SCL is on SDA" in text, text
+        assert not c.get("/api/workshop").json()["draft"]
     if request_id == "distance":
         wrong = copy.deepcopy(data)
         for key in ("top", "low"):

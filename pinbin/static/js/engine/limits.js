@@ -80,3 +80,39 @@ export function projectWarnings(parts, code, board) {
   if (code) rows.push(['check', 'Check the program', 'Pinbin did not compile the program. Ask your agent to check this copy for your board and its libraries before you build.', [board]]);
   return rows;
 }
+
+// Compare signal roles, not arbitrary signal names. Pins used for a software
+// bus need no special name. Some SPI devices label data and clock SDA and SCL.
+const roles = new Map([
+  ['SDA', 'SDA'], ['SCL', 'SCL'], ['SCK', 'SCK'], ['SCLK', 'SCK'],
+  ['MOSI', 'MOSI'], ['COPI', 'MOSI'], ['MISO', 'MISO'], ['CIPO', 'MISO'],
+  ['SS', 'CS'], ['CS', 'CS']
+]);
+const roleOf = name => roles.get(name?.toUpperCase());
+export function busFaults(parts, netOf = (o, leg) => o.legs[leg], board) {
+  const rows = [], signals = new Map();
+  for (const o of parts) {
+    const legs = o.f?.legs?.map(([leg]) => leg) || Object.keys(o.legs || {});
+    const spi = legs.some(k => roleOf(k) == 'SCK') || legs.some(k => roleOf(k) == 'CS') &&
+      legs.some(k => roleOf(k) == 'SCL' && roleOf(netOf(o, k)) == 'SCK');
+    for (const leg of legs) {
+      const net = netOf(o, leg);
+      if (!net) continue;
+      const expected = roleOf(net) || signals.get(net);
+      // A programmable pin can do other jobs. Check its fixed assignment
+      // only when the design actually calls for a named bus signal.
+      const bus = o.id == board?.id && expected && Object.entries(board.bus || {}).find(([, pin]) => pin == leg);
+      let role = roleOf(leg) || (bus && roleOf(bus[0]));
+      if (spi && /^(SDI|DIN)$/i.test(leg)) role = 'MOSI';
+      if (spi && /^(SDO|DOUT)$/i.test(leg)) role = 'MISO';
+      if (!role) continue;
+      if (spi && role == 'SDA') role = 'MOSI';
+      if (spi && role == 'SCL') role = 'SCK';
+      if (expected && expected != role) {
+        rows.push(['stop', 'The bus wires do not match', `${o.id}.${leg} is on ${net}. This connection carries ${expected}. Connect ${leg} to ${role}.`, [o.id]]);
+      }
+      signals.set(net, role);
+    }
+  }
+  return rows;
+}

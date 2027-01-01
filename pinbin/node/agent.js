@@ -5,6 +5,7 @@ import { plain } from '../static/js/text.js';
 import { DOTS } from '../static/js/engine/dots.js';
 import { FIT, PADS, fitOf, kindOf, takeFits, wideSeats } from '../static/js/engine/fit.js';
 import { bare as stripComments, breadId, inOrder, partOrder, needOf, openOnly, powersOf, readyBread, withHello } from '../static/js/engine/project.js';
+import { busFaults } from '../static/js/engine/limits.js';
 import { isBoard } from '../static/js/engine/solder-fit.js';
 import { take } from '../static/js/records.js';
 import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
@@ -137,6 +138,12 @@ export function checkOne(d, stay) {
   for (const { part } of Object.values(d.with)) {
     const f = FIT[part] || PADS[part];
     if (volts && f?.needs && f.needs != volts) return { wrong: [`${d.name}: Stop. ${cap0(f.me || part)} does not fit ${volts} V. Its record requires a ${f.needs} V main board. Check the supply and the signal limits separately.`] };
+  }
+  const parts = Object.entries(d.with).map(([id, o]) => ({ ...o, id, f: FIT[o.part] || PADS[o.part] }));
+  const brain = parts.find(o => o.part == main);
+  for (const v of d.variants || [{}]) {
+    const crossed = busFaults(parts, (o, k) => v.legs?.[o.id + '.' + k] ?? o.legs?.[k], { id: brain?.id, bus: board?.bus });
+    if (crossed.length) return { wrong: crossed.map(c => `${d.name}: Stop. ${c[1]}. ${c[2]}`) };
   }
   const error = d.code && programError(d.code);
   if (error) return { wrong: [d.name + ': ' + error] };

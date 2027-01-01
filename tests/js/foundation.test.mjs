@@ -11,7 +11,7 @@ import { parts, slim } from './more-boards.mjs';
 import { take } from '../../pinbin/static/js/records.js';
 import { FIT, PADS, takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { castOf, electric } from '../../pinbin/static/js/engine/project.js';
-import { applies, projectWarnings } from '../../pinbin/static/js/engine/limits.js';
+import { applies, busFaults, projectWarnings } from '../../pinbin/static/js/engine/limits.js';
 import { offPadsOf } from '../../pinbin/static/js/engine/solder-fit.js';
 import { solderElectric } from '../../pinbin/static/js/engine/solder-electric.js';
 import { wrongFit } from '../../pinbin/node/fit-data.js';
@@ -314,4 +314,21 @@ test('pin declarations, comments and measuring pins are checked before layout', 
   assert.match(solder('pinMode(SIG, INPUT);', 'D3').join(), /code sets SIG to 1/);
   assert.match(solder('digitalRead(MISSING);').join(), /use the name/);
   take(workshop);
+});
+
+test('bus roles follow the effective connections, including SPI aliases and variants', () => {
+  const check = legs => busFaults([{ id: 'unit', legs }]);
+  for (const [leg, net] of [['SDA', 'SCL'], ['SCK', 'MOSI'], ['MOSI', 'MISO'], ['CS', 'SCLK'], ['CIPO', 'SDA']]) {
+    const [row] = check({ [leg]: net });
+    assert.equal(row[0], 'stop');
+    assert.ok(row[2].includes(`unit.${leg} is on ${net}`));
+  }
+  assert.deepEqual(check({ SCK: 'SCLK', SDI: 'MOSI', SDO: 'MISO' }), []);
+  assert.equal(check({ SCK: 'SCLK', DIN: 'MISO', DOUT: 'MOSI' }).length, 2);
+  assert.deepEqual(check({ SDA: 'MOSI', SCL: 'SCK', CS: 'SELECT' }), []);
+  assert.deepEqual(check({ SCLK: 'SCK', MISO: 'CIPO', MOSI: 'COPI', CS: 'SS', SDA: 'DATA' }), []);
+  const parts = [{ id: 'main', legs: { D1: 'SDA' } }, { id: 'unit', legs: { SCL: 'SCL' } }];
+  assert.equal(busFaults(parts, undefined, { id: 'main', bus: { SCL: 'D1' } })[0][0], 'stop');
+  assert.equal(busFaults(parts, () => 'SDA')[0][0], 'stop');
+  assert.equal(check({ SDA: 'BUS', SCL: 'BUS' })[0][0], 'stop');
 });
