@@ -3,7 +3,7 @@
 // A hole is [column, row], seen from the side with the parts. A point is a part and its leg, such as screen.VCC. The middle of the board is 0, 0, in millimeters.
 import { ST } from '../state.js';
 import { DesignError, BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, KINDS, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug, wireKey } from './core.js';
-import { APART, act, meterStep, stepTitle } from './steps.js';
+import { APART, act, feedNets, meterStep, stepTitle, withExtraSteps } from './steps.js';
 import { FIT, legsAt, stripes } from './fit.js';
 import { applies, projectWarnings } from './limits.js';
 import { solderElectric } from './solder-electric.js';
@@ -354,10 +354,10 @@ export function makeSolder(data, plan) {
     const allRaw = (lists ||= wireLists())[now().id];
     const nets = [...new Set(allRaw.map(x => x.w.net))].filter(n => jobOf(n) == 's'), seenId = {};
     const mk = ({ w, t, why, color: c }) => {
-      const job = jobOf(w.net), bare = isBare(w), baseId = `${w.off ? 'x' : ''}${job}-${w.b}`;
+      const job = jobOf(w.net), bare = isBare(w), plug = w.off && mixed(w), baseId = `${w.off ? 'x' : ''}${job}-${w.b}`;
       seenId[baseId] = (seenId[baseId] || 0) + 1; const id = seenId[baseId] > 1 ? `${baseId}-${seenId[baseId]}` : baseId;
       const bId = w.off ? 'all' : split(w.a)[0].boardId;
-      return { ...w, id, job, ...(multi && { board: bId }), t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' + (plan.namedWires ? ' ' + fill(why) : '') : fill(why)) + careful(w), under: !w.off, c: bare ? '#c3c7ca' : COLORS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: w.off ? frontSay(w.a) : endSay(w.a), B: w.off ? frontSay(w.b) : endSay(w.b) };
+      return { ...w, id, job, ...(plug && { plug, plugEnd: plugType(plug) }), ...(multi && { board: bId }), t, why: (bare ? 'Use a piece that you cut off a resistor leg. The holes are next to each other.' + (plan.namedWires ? ' ' + fill(why) : '') : fill(why)) + careful(w), under: !w.off, c: bare ? '#c3c7ca' : COLORS[c] || (job == 'g' ? BLACK : job == 'p' ? RED : SIGNAL[nets.indexOf(w.net) % SIGNAL.length]), ...(bare && { bare: 1 }), A: w.off ? frontSay(w.a) : endSay(w.a), B: w.off ? frontSay(w.b) : endSay(w.b) };
     };
     return allRaw.map(mk);
   };
@@ -472,10 +472,43 @@ export function makeSolder(data, plan) {
     const body = size[0] == size[1] ? `Count the holes: ${cols} across and ${rows} down. Make a small pen mark at the top edge. All steps use this direction. If you count something else, stop.` : `Count the holes: ${cols} along a ${top} edge and ${rows} along a ${side} edge. Put a ${top} edge at the top and make a small pen mark there. All steps use this direction. If you count something else, stop.`;
     return act(multi ? `Hold ${b.name} upright` : 'Hold the board upright', body, [b.id], { ...(multi && { board: b.id, under: false }) });
   };
+  // The contact is on the part. The cable needs the opposite end.
+  const plugs = k => PLUGGABLE.has(contactOf(k));
+  const plugType = k => contactOf(k) == 'socket' ? 'pin' : 'socket';
+  const plugAt = k => contactOf(k) == 'socket' ? `Push the pin end into the socket for ${frontSay(k)}.` : `Push the socket end onto ${frontSay(k)}.`;
+  const solderAt = k => split(k)[0].off ? frontSay(k) : `the joint behind ${frontSay(k)} as seen from the front`;
+  const mixed = w => plugs(w.a) != plugs(w.b) && (plugs(w.a) ? w.a : w.b);
+  const plugUses = wires => {
+    const hits = {};
+    for (const w of wires) if (w.off) for (const k of [w.a, w.b]) if (plugs(k)) (hits[k] ||= []).push(w.id);
+    return hits;
+  };
+  const cableStep = w => {
+    const { plug } = w;
+    if (plug) {
+      const bare = plug == w.a ? w.b : w.a;
+      return `Keep all power unplugged. Take a wire with a ${w.plugEnd} at one end and a bare end. Solder the bare end to ${solderAt(bare)}. Let the joint cool. ${plugAt(plug)}`;
+    }
+    if (!w.k) return `Keep all power unplugged. Solder one bare end to ${solderAt(w.a)}. Solder the other to ${solderAt(w.b)}.`;
+    return `Take a ${KINDS[w.k].toLowerCase()} wire. Connect ${w.A} to ${w.B}.`;
+  };
   function steps() {
-    const W = pr.wires(), boardW = W.filter(w => !w.off), extW = W.filter(w => w.off);
-    const of = (j, bid = null) => boardW.filter(w => w.job == j && (!bid || w.board == bid)).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: true, ...(bid && { board: bid }) }));
-    const ofExt = j => extW.filter(w => w.job == j).map(w => act(w.t, `${!w.k ? `Solder one end to ${w.A}. Connect the other end to ${w.B}.` : `Take a ${KINDS[w.k].toLowerCase()} wire. Connect ${w.A} to ${w.B}.`} ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: false, ...(multi && { board: 'all' }) }));
+    const W = pr.wires(), boardW = W.filter(w => !w.off), extW = W.filter(w => w.off), hits = plugUses(extW);
+    const feeds = feedNets(all.filter(o => o != brain), (o, leg) => netOf(o.id + '.' + leg));
+    const source = n => brain && `${brain.id}.${n}`;
+    const supplies = Object.keys(brain?.f.supply || {});
+    const switched = brain ? brain.f.legs.map(([n]) => n).filter(n => !supplies.includes(n) && feeds.has(netOf(source(n)))) : [];
+    const power = new Set([...supplies, ...switched].map(n => netOf(source(n))).filter(Boolean));
+    const job = w => power.has(w.net) && w.job != 'g' ? 'p' : w.job;
+    const of = (j, bid = null) => boardW.filter(w => job(w) == j && (!bid || w.board == bid)).map(w => act(w.t, `Solder one end to ${w.A}. The other goes to ${w.B}. ${w.why}`, [w.id], { wire: w.id, c: w.c, why: w.why, under: true, ...(bid && { board: bid }) }));
+    const ofExt = j => extW.filter(w => job(w) == j).map(w => {
+      // The page shows why beside the endpoints. The agent reads the body.
+      const shared = [w.a, w.b].find(k => hits[k]?.length > 1);
+      const instruction = shared ? `Stop. ${frontSay(shared)} has room for only one plug. Keep power off. Ask your agent to change the plan.` : cableStep(w);
+      const b = shared ? instruction : instruction + ' ' + w.why;
+      const why = shared || !w.k ? b : w.why;
+      return act(w.t, b, [w.id], { wire: w.id, c: w.c, why, under: false, ...(multi && { board: 'all' }) });
+    });
     const pinAt = (h, bid) => Object.keys(AT).find(k => split(k)[0].boardId == bid && String(AT[k]) == String(h)) || h;
     const defaultPut = o => resistor(o)
       ? `Use ${named(o)}. ${stripes(o.p.fit.ohm)} ${PLAIN}`
@@ -498,9 +531,25 @@ export function makeSolder(data, plan) {
       return act(t, o.f.put && !/\{(?:at|next|way) /.test(o.f.put) ? fill(o.f.put, o, null, { me: named(o), Me: cap0(named(o)) }) : `Place ${named(o)} beside the board, with all power unplugged.`, [o.id], { under: false, ...(multi && { board: 'all' }) });
     });
     for (const s of offSteps) { const g = offSteps.filter(q => slug(q.t) == slug(s.t)); if (g.length > 1) g.forEach((q, i) => { q.t = stepTitle(q.t + ' ' + (i + 1)); }); }
-    const brainGnd = brain && `${brain.id}.${(brain.f.gndPins || ['GND']).find(g => netOf(`${brain.id}.${g}`)) || 'GND'}`;
+    const brainGnd = brain && source((brain.f.gndPins || ['GND']).find(g => netOf(source(g)) == 'GND') ||
+      brain.f.legs.find(([n]) => netOf(source(n)) == 'GND')?.[0] || 'GND');
     const supplyOn = bid => brain && !brain.off && brain.boardId == bid ? Object.keys(brain.f.supply).filter(n => AT[`${brain.id}.${n}`]).map(n => { const k = `${brain.id}.${n}`; return beep(`${powerName(brain.f, n)} and ground`, k, brainGnd, '', APART(netOf(k) && ALL_KEYS.some(q => q != k && netOf(q) == netOf(k))), true, multi ? bid : undefined); }) : [];
-    const extSupply = brain && (brain.off || extW.some(w => w.job == 'p')) ? Object.keys(brain.f.supply).filter(n => netOf(`${brain.id}.${n}`)).map(n => { const k = `${brain.id}.${n}`; const t = !brain.off ? `Assembly: ${powerName(brain.f, n)} and ground` : `${powerName(brain.f, n)} and ground`; return beep(t, k, brainGnd, '', APART(ALL_KEYS.some(q => q != k && netOf(q) == netOf(k))), false, multi ? 'all' : undefined); }) : [];
+    const assemblyTest = (n, title) => {
+      const k = source(n), say = brain.off ? 'Keep power off. Leave the plugs in place. Use the metal joints on the back of the main board. Stop if you cannot reach them.' : '';
+      return beep(title, k, brainGnd, say, APART(ALL_KEYS.some(q => q != k && netOf(q) == netOf(k))), !brain.off, multi ? 'all' : undefined);
+    };
+    const extSupply = brain && (brain.off || extW.some(w => job(w) == 'p')) ? supplies.filter(n => netOf(source(n))).map(n =>
+      assemblyTest(n, `${brain.off ? '' : 'Assembly: '}${powerName(brain.f, n)} and ground`)) : [];
+    const pinTests = switched.map(n => assemblyTest(n, `Switched power at ${n} and ground`));
+    // A project can give its own insertion step, for example after testing
+    // the empty sockets. Supply one only when this variant has none.
+    const stages = data.stages.map(s => [s.name, s.try.filter(x => here(x.only)).map(given)]);
+    const inserts = all.filter(o => !o.off && o.f.seat && !stages.some(([, steps]) => steps.some(s => s.lift?.includes(o.id)))).map(o => {
+      const pins = o.f.legs.map(([n]) => o.id + '.' + n), ends = [...new Set([pins[0], pins.at(-1)])];
+      const align = ends.map(k => `Line up ${legSay(k, 0)} with ${from(k, 0, solderedOn(o.boardId), o.boardId).say}.`).join(' ');
+      return act(`Insert ${named(o)}`, `Keep all power unplugged. Turn the board to the front. ${align} Check every pin against the picture. Push the pins straight into the sockets. Stop if a pin does not fit.`, [o.id],
+        { pts: ends, lift: [o.id], dip: 7.4, under: false, ...(multi && { board: o.boardId }) });
+    });
     const tests = (data.tests || []).filter(s => here(s.only));
     const localTest = (s, bid) => !OFF_PT[s.a] && !OFF_PT[s.b] && split(s.a)[0].boardId == bid && split(s.b)[0].boardId == bid;
     const crossTests = tests.filter(s => OFF_PT[s.a] || OFF_PT[s.b] || split(s.a)[0].boardId != split(s.b)[0].boardId).map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, false, multi ? 'all' : undefined));
@@ -508,14 +557,22 @@ export function makeSolder(data, plan) {
     if (batPair && extW.some(w => batPair.some(k => netOf(k) == w.net))) {
       crossTests.push(beep('Assembly: battery plus and minus', ...batPair, '', APART(), false, multi ? 'all' : undefined));
     }
-    const turnNote = (list, label) => list.map((s, i) => i ? s : { ...s, b: `Turn ${label} over like a page. ` + s.b, why: `First turn ${label} over like a page. Bend each wire as in the picture, so that it covers no point that you still need. ` + s.why });
-
+    const turned = new Set();
+    const backWires = (job, board) => {
+      const list = of(job, multi ? board.id : null);
+      if (!list.length || turned.has(board.id)) return list;
+      turned.add(board.id);
+      const label = multi ? board.name : 'the board';
+      list[0].b = `Turn ${label} over like a page. ` + list[0].b;
+      list[0].why = `First turn ${label} over like a page. Bend each wire as in the picture, so that it covers no point that you still need. ` + list[0].why;
+      return list;
+    };
     const boardSections = !multi ? (() => {
       const bid = data.board, bTests = tests.filter(s => localTest(s, bid)), batBeep = batBoard == bid && !bTests.some(s => batPair.includes(s.a) && batPair.includes(s.b)) ? [beep('Battery plus and minus', batPair[0], batPair[1], '', APART())] : [];
       return [
         ['Solder the parts, low ones first', putsByBoard[bid]],
-        ['Ground wires, on the back', turnNote(of('g'), 'the board')],
-        ['Signal wires', of('s')], ['Power wires', of('p')],
+        ['Ground wires, on the back', backWires('g', boardList[0])],
+        ['Signal wires', backWires('s', boardList[0])], ['Power wires', backWires('p', boardList[0])],
         ['Check before you add power', [
           ...supplyOn(bid), ...batBeep, ...bTests.map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, true)),
           ...(rowsOf.length ? [act('Pins next to each other', 'Touch each socket pin and the pin next to it with the meter.', rowsOf.map(o => o.id), { under: true, res: [['No beep', 'ok', 'The two pins do not touch.'], ['Keeps beeping', '', 'Fine if a wire joins them. If not, remove the solder.'], ['On and off', 'stop', 'Something is loose. Find it.']] })] : []),
@@ -527,9 +584,9 @@ export function makeSolder(data, plan) {
       const batBeep = batBoard == b.id && !bTests.some(s => batPair.includes(s.a) && batPair.includes(s.b)) ? [beep('Battery plus and minus', batPair[0], batPair[1], '', APART(), true, b.id)] : [];
       return [
         [`${b.name}: solder the parts`, putsByBoard[b.id]],
-        [`${b.name}: ground wires, on the back`, turnNote(of('g', b.id), b.name)],
-        [`${b.name}: signal wires`, of('s', b.id)],
-        [`${b.name}: power wires`, of('p', b.id)],
+        [`${b.name}: ground wires, on the back`, backWires('g', b)],
+        [`${b.name}: signal wires`, backWires('s', b)],
+        [`${b.name}: power wires`, backWires('p', b)],
         [`${b.name}: check before you add power`, [
           ...supplyOn(b.id), ...batBeep, ...bTests.map(s => beep(s.t, s.a, s.b, s.say, s.res == 'apart' ? APART() : s.res, true, b.id)),
           ...(bRows.length ? [act(`${b.name}: pins next to each other`, 'Touch each socket pin and the pin next to it with the meter.', bRows.map(o => o.id), { under: true, board: b.id, res: [['No beep', 'ok', 'The two pins do not touch.'], ['Keeps beeping', '', 'Fine if a wire joins them. If not, remove the solder.'], ['On and off', 'stop', 'Something is loose. Find it.']] })] : []),
@@ -537,7 +594,7 @@ export function makeSolder(data, plan) {
       ];
     });
     const extNames = multi ? (offParts.length ? ['Assembly ground wires', 'Assembly signal wires', 'Assembly power wires'] : ['Ground wires between boards', 'Signal wires between boards', 'Power wires between boards']) : ['External ground wires', 'External signal wires', 'External power wires'];
-    return [
+    return withExtraSteps([
       ['Get ready', [
         hasBat ? act('Keep the battery and USB away', 'You solder everything without power. Put the battery somewhere safe. The steps say when it comes in.') : act('Keep USB away', 'You solder everything without power. The steps say when the cable comes in.'),
         ...boardList.map(holdBoardStep),
@@ -552,8 +609,10 @@ export function makeSolder(data, plan) {
         [extNames[2], ofExt('p')],
         ...(extSupply.length || crossTests.length ? [['Check the whole assembly', [...extSupply, ...crossTests]]] : []),
       ] : []),
-      ...data.stages.map(s => [s.name, s.try.filter(x => here(x.only)).map(given)]),
-    ].filter(g => g[1].length);
+      ['Parts in sockets', inserts],
+      ['Check before power', pinTests],
+      ...stages,
+    ].filter(g => g[1].length), [...inserts, ...pinTests]);
   }
 
   // ---- What it needs, and where each part is in the picture
@@ -611,11 +670,10 @@ export function makeSolder(data, plan) {
         for (const c of o.p.check || []) addOpen('check', c.title, c.say, o.id, c.src !== undefined ? srcRows(o.part, c.src) : [...new Set(srcKeys(o))].slice(0, 1).join(' '));
       }
       // Physical contact checks for off-board and inter-board wires
-      const extChecks = [], jumperHits = {};
+      const extChecks = [], jumperHits = plugUses(W);
       for (const w of W.filter(x => x.off)) {
-        const ca = contactOf(w.a), cb = contactOf(w.b);
-        if (PLUGGABLE.has(ca) != PLUGGABLE.has(cb)) extChecks.push(['check', 'Wire mixes a plug and a bare end', `One end of ${w.t} is a plug contact and the other is bare. Add a header or socket on the board, or strip and solder one end.`, [w.id]]);
-        for (const end of [w.a, w.b]) if (PLUGGABLE.has(contactOf(end))) (jumperHits[end] ||= []).push(w.id);
+        const { plug } = w;
+        if (plug) extChecks.push(['check', 'Wire mixes a plug and a bare end', `For ${w.t}, get one wire with a ${w.plugEnd} end for ${frontSay(plug)} and a bare end for solder. Parts does not count this special wire. Check its current limit. Solder the bare end before you connect the plug.`, [w.id]]);
       }
       for (const [end, ids] of Object.entries(jumperHits)) if (ids.length > 1) extChecks.push(['check', 'Two jumper wires share one contact', `${cap0(frontSay(end))} has ${ids.length} jumper wires. One pin or socket holds one jumper wire. Add another header pin, or join these wires on the board.`, ids]);
       const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...extChecks, ...open.filter(c => c[0] == 'check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong ? [] : [

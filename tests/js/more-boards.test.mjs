@@ -53,7 +53,10 @@ test('two supplies: each has its own color, its own + line and its own beep test
 });
 test('without power for a part, the beep test uses the pins of the board', () => {
   const s = step(made('LIGHT'), 'Beep test from + to −'), pr = made('LIGHT'), strip = k => (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1); assert.equal(strip(s.pts[0]), strip(pr.LEG['slim.3V3'])); assert.ok(['GND', 'GND2'].some(n => strip(pr.LEG['slim.' + n]) == strip(s.pts[1])));
-  const w = made('LIGHT', 'wide'), p = step(w, 'Beep test from + to −').pts; assert.equal(strip(p[0]), strip(w.LEG['wide.3V3'])); assert.equal(strip(p[1]), strip(w.LEG['wide.GND']));
+  const w = made('LIGHT', 'wide'), p = step(w, 'Beep test from + to −').pts; assert.equal(strip(p[0]), strip(w.LEG['wide.3V3'])); // The only open row at GND holds the link to the back ground line.
+  assert.ok(w.wires().some(x => x.a == 'j2' && x.b == 'tn2' && x.net == 'GND'));
+  assert.match(p[1], /^tn/);
+  assert.ok(p.every(k => !w.wires().some(x => x.a == k || x.b == k)), 'use a free hole, never the occupied j2');
 });
 test('a board without a light for its power says so', () => {
   const s = p => steps(p).find(x => /^Plug in the USB cable/.test(x.t)); assert.match(s(made('LIGHT')).b, /has no light for its power/); other('slim', { light: 'PWR' }, () => assert.match(JSON.stringify(s(made('LIGHT'))), /PWR/));

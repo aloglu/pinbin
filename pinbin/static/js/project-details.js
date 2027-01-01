@@ -36,7 +36,7 @@ export const leftOver = pr => { // Wires of another variant that are already on 
 
 // ---- Words
 export const haveSay = (p, n) => ST.guest ? n : p.count ? `${n}, not counted` : p.own ? `${n} of ${p.own}` : p.ord ? `${p.ord} ordered` : 'None'; // 2 of 5: the project needs 2, and there are 5
-const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.k && KINDS[w.k] || 'Thin wire'}, ${colorOf(w.c)}`;
+const kindSay = w => w.bare ? 'Cut-off resistor leg' : `${w.plugEnd ? cap0(w.plugEnd) + ' to bare wire' : w.k && KINDS[w.k] || 'Thin wire'}, ${colorOf(w.c)}`;
 // Where a wire ends: the short name, and a sentence that says where to find it
 function endSay(w, k, pr) {
   const s = w[k == 'a' ? 'A' : 'B'], bare = x => x.replace(/^(hole|the) /, '').replace(/^[a-z]{3}/, cap0), m = /^(.*?) \((.*)\)$/.exec(s) || !pr.solder && /^(.*?), (.*)$/.exec(s);
@@ -55,7 +55,12 @@ function wireSay(pr, w, why, open) {
   const colors = `<span class="pal cs" role="group" aria-label="Color of your wire">${Object.entries(COLORS).map(([n, c]) => `<button data-c="${n}" aria-pressed="${c == w.c}"><i style="${block(c)}"></i>${n}</button>`).join('')}</span>`;
   const take = w.bare || pr.draft || ST.guest ? `<i style="background:${w.c}"></i><span>${kindSay(w)}</span>` : `<button data-pal="${esc(w.id)}" title="Change color" aria-label="${kindSay(w)}. Change color" aria-expanded="${open}"><i style="${block(w.c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></i><span>${kindSay(w)}</span></button>${open ? colors : ''}`;
   const reason = `${find ? `<p class="find0">${esc(units(find))}</p>` : ''}<p class="why">${warn ? `${lab('check')}${cap0(colorOf(w.c))} usually means ${warn}. ` : ''}${txt(why)}</p>`;
-  return { take, text: `<p class="ends"><b>${wireRing(pr, w.a)}${esc(units(E[0][0]))}</b><b>${wireRing(pr, w.b)}${esc(units(E[1][0]))}</b></p>${reason}` };
+  const ends = [w.a, w.b].map((k, i) => {
+    const label = !w.plug ? '' : k == w.plug ? cap0(w.plugEnd) + ' end · ' : 'Bare end · ';
+    return `<b>${wireRing(pr, k)}${esc(label)}${esc(units(E[i][0]))}</b>`;
+  });
+  if (w.plug == w.a) ends.reverse();
+  return { take, text: `<p class="ends">${ends.join('')}</p>${reason}` };
 }
 export function recolor(pr, w, name) {
   want(pr.id, { wires: { [w.id]: COLORS[name] == w.plan ? null : name } }, `Wire color: ${w.t}`);

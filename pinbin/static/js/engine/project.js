@@ -4,7 +4,7 @@ import { assignPins, bare, programPins } from './pins.js';
 import { BREADS, RIGHT, ROWY, TWO, breadWith, hole as holeOn, onRight } from './drawing.js';
 import { DesignError, BLACK, BLUE, BROWN, GREEN, GRAY, ORANGE, P, PLAN, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, colorOf, slug, val } from './core.js';
 import { srcKeys } from './sources.js';
-import { APART, OFF, act, meterStep, place, stepTitle } from './steps.js';
+import { APART, OFF, act, feedNets, meterStep, place, stepTitle, withExtraSteps } from './steps.js';
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
 import { applies, busFaults, POW_LEG, supplyFaults, MILD, projectWarnings, ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
@@ -202,7 +202,7 @@ export function make(data, plan, code = '') {
     if (new Set(group.map(q => slug(q.name))).size == group.length && group.every(q => slug(`${base}: ${q.name}`).length <= 80)) return `${base}: ${o.name}`;
     return `${base} ${group.indexOf(o) + 1}`;
   };
-  const putStep = o => [place(o.name, fill(o.f.put || (printed(o) ? `First read the names on it. ${listOf(o.f.legs.map(([n]) => `${n} goes into {${n}}`))}.` : `Its legs go into ${listOf(Object.keys(o.legs).map(n => `{${n}}`))}.`), o), o.id, legsOf(o).map(l => l[1]), o.f.more), ...(o.f.test ? [(() => { const h = o.f.test.legs.map(n => testHole(o, n)), v = { 1: named2(h[0]), 2: named2(h[1]) }; return act(testTitle(o), fill(o.f.test.b, o, v), [o.id], { pts: h, ...(o.f.test.t.includes('{') && { legacy: slug(o.f.test.t + (/ \d+$/.exec(o.name)?.[0] || '')) }), ohms: o.f.test.ohms, res: o.f.test.res.map(r => [r[0], r[1], fill(r[2], o, v)]) }); })()] : [])];
+  const putStep = o => [place(o.name, fill(o.f.put || (printed(o) ? `First read the names on it. ${listOf(o.f.legs.map(([n]) => `${n} goes into {${n}}`))}.` : `Its legs go into ${listOf(Object.keys(o.legs).map(n => `{${n}}`))}.`), o), o.id, legsOf(o).map(l => l[1]), o.f.more), ...(o.f.test ? [(() => { const h = o.f.test.legs.map(n => testHole(o, n)), v = { 1: named2(h[0]), 2: named2(h[1]) }; return act(testTitle(o), fill(o.f.test.b, o, v) + (o.f.test.ohms ? ' Then turn the meter back to the sound symbol.' : ''), [o.id], { pts: h, ...(o.f.test.t.includes('{') && { legacy: slug(o.f.test.t + (/ \d+$/.exec(o.name)?.[0] || '')) }), ohms: o.f.test.ohms, res: o.f.test.res.map(r => [r[0], r[1], fill(r[2], o, v)]) }); })()] : [])];
   const cornersOf = () => ['hi', 'lo'].flatMap(h => { const l = legsOf(B).filter(q => stripOf(q[1]).startsWith(h)).sort((a, b) => a[1].slice(1) - b[1].slice(1)); return [l[0], l.at(-1)]; }), nm = q => show('U.' + q[0]), hn = q => named2(q[1]);
   const seatStep = () => { const [a, b, c, d] = cornersOf(); return place(B.p.name.split(',')[0], `${B.f.put ? fill(B.f.put, B) + ' ' : ''}Its USB socket looks to the left. At the back, ${nm(a)} goes into ${hn(a)} and ${nm(b)} into ${hn(b)}. At the front, ${nm(c)} goes into ${hn(c)} and ${nm(d)} into ${hn(d)}. Push both sides down slowly, until it stands flat.`, B.id, [a, b, c, d].map(q => q[1])); };
   const breads = grid.two ? ['bread', 'bread2'] : ['bread'];
@@ -211,20 +211,66 @@ export function make(data, plan, code = '') {
     const at = r => r[0] == 't' ? 'back' : 'front', one = l.every(r => r[0] == l[0][0]), nm = r => `the ${r[1] == 'n' ? '−' : '+'} line`, by = r => grid.two ? ` of the ${r[2] ? 'right' : 'left'} breadboard` : '', end = (r, c) => r.slice(0, 2) + (r[2] ? RIGHT + c : c);
     return act(l.length < 2 ? 'Test the long line' : l.length > 2 ? 'Test the long lines' : 'Test the two long lines', `Push a wire into the first and the last hole of ${nm(l[0])} at the ${at(l[0])}${by(l[0])}. Touch both wires with the meter.${l.length < 2 ? '' : ` Then do the same with ${listOf(l.slice(1).map(r => nm(r) + (one ? '' : ` at the ${at(r)}`) + by(r)))}.`} Then pull them out.`, breads, { pts: [end(l[0], cols.at(-1)), end(l[0], cols[0])], res: [['No beep', 'stop', 'It is cut. Tell your agent.'], ['Keeps beeping', 'ok', 'The line is not cut.'], ['On and off', '', 'A wire is loose. Push it in again.']] });
   };
+  // After wiring, a hole used by a test before wiring can be occupied.
+  // Look on the same strip, then on the same connected ground line.
+  const freeAt = k => {
+    if (!k || !/^[a-j]\d+$/.test(k)) return;
+    return [...(k[0] > 'e' ? 'jihgf' : 'abcde')].map(r => r + k.slice(1)).find(q => !taken.has(q) && roomy(q));
+  };
+  const groundPoint = () => {
+    const terminals = B.hubs.GND.map(n => pinAt('U.' + n));
+    const ground = B.seat ? terminals.map(freeAt).find(Boolean) : terminals.find(k => !taken.has(k));
+    if (ground) return ground;
+    for (const r of ['tn', 'bn']) if (rails.has(r)) {
+      const c = cols.find(c => openRail(r, c));
+      if (c) return r + c;
+    }
+  };
+  const feeds = feedNets(cast, (o, leg) => o.legs[leg]);
+  const switched = [...feeds].filter(n => !kindOf(n) && plan.pin?.[n]);
+  const probePair = (title, pin, v, g, note) => {
+    const tip = (k, leg, which) => {
+      if (k) return `Push a test wire into ${say(k)}. Touch its free end with ${which} meter tip.`;
+      const name = B.seat ? `${show(leg)} on ${B.me}` : say(leg);
+      return `Leave the wire in place. Touch the metal joint for ${name} with ${which} meter tip. Stop if you cannot reach it.`;
+    };
+    const ground = 'U.' + B.hubs.GND[0];
+    const remove = v && g ? ' Remove both test wires.' : v || g ? ' Remove the test wire.' : '';
+    return act(title, `Keep power off. ${note}${tip(v, pin, 'one')} ${tip(g, ground, 'the other')} Do not touch nearby pins.${remove}`,
+      [B.id], { pts: [v || pinAt(pin), g || pinAt(ground)], res: APART(1) });
+  };
+  const pinTest = (net, st) => {
+    const pin = plan.pin[net], name = show(pin);
+    const v = freeAt(pinAt(pin)) || base.filter(w => w.net == net && w.st <= st).flatMap(w => [w.a, w.b]).map(freeAt).find(Boolean);
+    return probePair(`Beep test at ${name} and ground${st ? ' again' : ''}`, pin, v, groundPoint(), `Pin ${name} supplies power. `);
+  };
   const beep = t => {
     if (two) { // Each supply against ground, and then the two against each other
       const free = r => { const c = cols.find(c => openRail(r, c)); return c !== undefined ? r + c : ''; }, g = free(rails.has('tn') ? 'tn' : 'bn'), [p, q] = [free('tp'), free('bp')], names = [...need.pows.map(voltSay), 'the two + lines'];
       if (!g || !p || !q) return [];
       return [[p, g], [q, g], [p, q]].map((pts, i) => act(`${t}, ${names[i]}`, `Push a wire into ${say(pts[0])} and one into ${say(pts[1])}. Touch both wires with the meter. Then pull them out.`, ['bread'], { pts, res: APART(1) }));
     }
-    if (B.seat && ![...rails].some(r => r[1] == 'p')) { const pow = need.powers.map(n => B.hubs[n][0]).find(Boolean); if (!pow || !B.hubs.GND.length) return []; /* No wire can reach the power pins of this board, so nothing can touch them */ const v = testHole(B, pow), g = testHole(B, B.hubs.GND.find(n => shapes.length && !taken.has(testHole(B, n))) || B.hubs.GND[0]); return v && g ? act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }) : []; }
-    if (![...rails].some(r => r[1] == 'p')) { const g = B.f.hubs.GND.map(p => `${B.mark}.${p}`).find(k => !taken.has(k)) || (B.f.hubs.GND[0] && `${B.mark}.${B.f.hubs.GND[0]}`), p0 = need.powers[0] && B.f.hubs[need.powers[0]]?.[0], v = p0 && `${B.mark}.${p0}`; if (!g || !v) return []; return act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) }); } // No + line in this plan
+    if (![...rails].some(r => r[1] == 'p')) {
+      const pins = need.powers.flatMap(n => B.hubs[n]);
+      if (!pins.length || !B.hubs.GND.length) return [];
+      const terminals = pins.map(n => pinAt('U.' + n));
+      const v = B.seat ? terminals.map(freeAt).find(Boolean) : terminals.find(k => !taken.has(k)), g = groundPoint();
+      if (!v || !g) return probePair(t, 'U.' + pins[0], v, g, '');
+      return act(t, `Push a wire into ${say(v)}. Push another one into ${say(g)}. Touch both wires with the meter. Then pull them out.`, [B.id], { pts: [v, g], res: APART(1) });
+    }
     const h = testRails(); if (!h[0] || !h[1]) return []; return act(t, `Push a wire into the + line${h[0][0] != h[1][0] ? ` at the ${h[0][0] == 't' ? 'back' : 'front'}` : ''} and one into the − line at the ${h[1][0] == 't' ? 'back' : 'front'}${grid.two ? ' of the left breadboard' : ''}. Touch both wires with the meter. Then pull them out.`, ['bread'], { pts: h, res: APART(1) }); };
   const helloStep = st => hello.glows.filter(g => g.o.stage == st).map(({ o, pin }) => act(`Test ${o.me}`, `${B.f.again} Look at ${o.me}. It must blink two times when the program starts.`, [o.id, B.id, ...base.filter(w => w.net == pin).map(w => w.id)], { res: [['Two blinks', 'ok', 'The LED and its wires work.'], ['Stays dark', '', 'Unplug. Turn the LED around, or try another one.'], ['Always on', '', `Check the wire at pin ${pinOf(pin)}. Send the program again.`]] })), extra = l => (l || []).map(s => act(fill(s.t), fill(s.b), s.on || [], s.res ? { res: s.res } : {})), glow = loose.filter(o => o.f.shows && !o.stage);
   const steps = () => {
-    const W = wires(), of = (st, j) => W.filter(w => w.st == st && w.job == j).map(wireStep), S0 = data.stages[0], group = (t, l) => l.length ? [[t, l]] : [];
+    const added = [];
+    const pinTests = st => {
+      const tests = switched.filter(n => cast.some(o => o.stage <= st && Object.values(o.legs).includes(n)) &&
+        (!base.some(w => w.net == n) || base.some(w => w.net == n && w.st <= st))).map(n => pinTest(n, st));
+      added.push(...tests);
+      return tests;
+    };
+    const W = wires(), of = (st, j) => W.filter(w => w.st == st && (switched.includes(w.net) ? 'pow' : w.job) == j).map(wireStep), S0 = data.stages[0], group = (t, l) => l.length ? [[t, l]] : [];
     const plug = !B.f.light ? act('Plug in the USB cable', `Connect ${B.me} to your computer. ${cap0(B.me)} has no light for its power${glow.length ? `, so look at ${listOf(glow.map(o => o.me))}` : ''}. ${S0.wait || ''}`.trim(), ['usb', B.id, ...glow.map(o => o.id)], { res: [['Heat or a smell', 'stop', OFF], ...glow.length ? [['It lights up', 'ok', 'Go on.'], ['It stays dark', 'stop', 'Unplug. See Checks for help.']] : [['Nothing happens', 'ok', 'Go on. The next steps show if it works.']]] }) : act('Plug in the USB cable', `Connect ${B.me} to your computer. Look at its ${B.f.light} light${glow.length ? ' and at ' + listOf(glow.map(o => o.me)) : ''}. ${S0.wait || ''}`.trim(), ['usb', B.id, ...glow.map(o => o.id)], { res: glow.length ? [['Heat or a smell', 'stop', OFF], ['Both light up', 'ok', 'Go on.'], [`Only ${B.f.light}`, 'stop', 'Unplug. See Checks for help.'], [`${B.f.light} stays dark`, 'stop', 'Unplug. Repeat the beep test.']] : [['Heat or a smell', 'stop', OFF], [`${B.f.light} lights up`, 'ok', 'Go on.'], [`${B.f.light} stays dark`, 'stop', 'Unplug. Repeat the beep test.']] });
-    return [
+    return withExtraSteps([
       ['Get ready', [
         act('Unplug everything', `Pull out the USB cable. ${B.f.off ? B.f.off + ' ' : ''}Without power, a wrong wire cannot break anything while you build.`),
         ...grid.two ? [act('Put the breadboards side by side', 'They must touch, one on the left and one on the right. Put them in front of you with the letter a on your side and the letter j at the back. On both of them, number 1 is then on the left. A hole such as a5 (right) is on the right one. If the + and − lines on your boards are in another order, follow the signs on your boards, not the picture.', breads)] : [act('Turn the breadboard', 'Put it in front of you with the letter a on your side and the letter j at the back. Number 1 is then on the left. The picture uses the same letters and numbers. If the + and − lines on your board are in another order, follow the signs on your board, not the picture.', ['bread'])],
@@ -232,10 +278,10 @@ export function make(data, plan, code = '') {
       ]],
       ['Push in the parts', [...B.seat ? [seatStep()] : [], ...parts.filter(o => !o.stage).flatMap(putStep), ...loose.filter(o => o.f.put).map(o => place(o.name, fill(o.f.put, o), o.id, [], o.f.more))]],
       ...group('Ground wires', of(0, 'gnd')), ...group('Signal wires', of(0, 'sig')), ...group('Power wires', of(0, 'pow')),
-      ['Check before you add power', [act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', W.filter(w => !w.st).map(w => w.id)), beep(two ? 'Beep test' : 'Beep test from + to −')].flat()],
+      ['Check before you add power', [act('Compare every wire', 'Go through the ground, signal and power wires once more. Look at the picture, then at your board. Bare metal must not touch other bare metal.', W.filter(w => !w.st).map(w => w.id)), beep(two ? 'Beep test' : 'Beep test from + to −'), ...pinTests(0)].flat()],
       [S0.name || 'First try', [plug, ...B.f.start.map(({ t, b, ...o }) => act(t, b, ['usb', B.id], o)), ...helloStep(0), ...extra(S0.try)]],
-      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', `${B.f.off ? B.f.off + ' ' : ''}Never add parts while the power is on.`), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), ...[beep('Beep test again')].flat(), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !isRes(o)).map(o => o.id), ...(s.on || [])], { res: [['Heat or a smell', 'stop', OFF], ['It works', 'ok', 'Go on.'], ['Nothing happens', '', 'Unplug. See Checks for help.']] }), ...helloStep(i + 1), ...extra(s.try)]]),
-    ];
+      ...data.stages.slice(1).map((s, i) => [s.name, [act('Unplug the USB cable again', `${B.f.off ? B.f.off + ' ' : ''}Never add parts while the power is on.`), ...parts.filter(o => o.stage == i + 1).flatMap(putStep), ...['gnd', 'sig', 'pow'].flatMap(j => of(i + 1, j)), ...[beep('Beep test again')].flat(), ...pinTests(i + 1), act('Plug in the USB cable last', s.last, ['usb', ...parts.filter(o => o.stage == i + 1 && !isRes(o)).map(o => o.id), ...(s.on || [])], { res: [['Heat or a smell', 'stop', OFF], ['It works', 'ok', 'Go on.'], ['Nothing happens', '', 'Unplug. See Checks for help.']] }), ...helloStep(i + 1), ...extra(s.try)]]),
+    ], added);
   };
   // ---- Checks: what is wrong stands first, then what needs a look, then what is right and why
   const pr = {

@@ -37,6 +37,12 @@ This file holds the current direction, the look, the rules and the decisions. Th
 
 **Fourth local review, Jan 1, 2027.** The server checks the program again if the C++ reader rejects a known form. It uses a temporary copy with simpler tokens. The original program stays intact. Separate branches can each define the entry points. When the reader needs this fallback or cannot choose the active definition, the agent gets **Check first** with a line number. Use the final program because the breadboard can add a light test. A missing entry point or an error that remains after the check still stops the plan. The pin check follows each list index in order. An unknown index can select any item in that dimension.
 
+**Fifth local review, Jan 1, 2027.** Only the instructions changed. The page and the agent name each end of a cable that has one plug. Solder the bare end with power off. Let the joint cool before you connect the plug. **Check first** names the special wire because **Parts** does not count it. If two plugs need one contact, the steps tell the person to stop and ask for another plan.
+
+- Use the power input of the receiving part to find a supply from a signal pin. Connect its wire after the ground and data wires. Check that pin against ground before power. Keep the saved wire IDs and titles. Give only new steps a different title if two marks would be the same.
+- Use a free hole on the same connection for a meter test. If there is none, use a metal joint and stop if you cannot reach it. Return the meter to the sound setting after a resistance test.
+- Turn each board over at the first wire on the back. If the project has no step to insert a part in sockets, add it after the socket checks and before the first power step. The routing and the records stay as they were. These changes await review and a physical test.
+
 **2026-12-22.** The owner handed over the rebuild and allowed any change, including a full restructuring.
 
 **What Pinbin is.** The workshop's lasting memory. The owner talks to an agent and builds. The agent researches, plans and records through MCP. Pinbin keeps the records, checks them independently and shows them well. A new agent can continue without the old conversation.
@@ -633,6 +639,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 
 | Date | Earlier decision | Now | Why | To reverse |
 | --- | --- | --- | --- | --- |
+| Jan 1, 2027 | A wire step could tell a person to solder a plug. A signal pin that supplied power had no beep test. | [Fifth local review](#foundation-repair). Use the contact at each end and the power input on the other part. | The stored wire order and names also identify work already done. | Keep the tests for both ends, power order and old marks if you replace the step generator. |
 | Jan 1, 2027 | One parser error stopped a plan. A second list dimension could become a pin. | [Fourth local review](#foundation-repair). Check known C++ forms on a copy. Read the list entries after all dimensions. | Correct programs failed before layout. | Keep the valid and broken program tests when replacing the reader. |
 | Jan 1, 2027 | The checks treated a parameter as a pin and a label as a bus function. An unclear program could hide an overload. | [Third local review](#foundation-repair). Follow constants and actual contacts. Check possible outputs against the limits. Require a current rating for power from a signal pin. | Valid plans stopped and excessive current could pass. | Replace the analysis only after the paired tests show correct pin numbers, connections and electrical results on both boards. |
 | Jan 1, 2027 | A change of names could lose a plan. Crossed signals passed. Some refusals and wire notes gave wrong advice. | [Second local review](#foundation-repair). Keep the search order with the plan. Check roles, cable capacity and the source of wire notes. | Layout quality matters only after all the connections fit. The agent must know if a check failed. | Keep the reader for saved orders. Revert the search and its ranking together. Review all affected plans before use. |

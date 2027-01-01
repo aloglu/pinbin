@@ -64,12 +64,22 @@ const MULTI_PROJECT = {
   },
 };
 
+// Each lead at the button takes a bare wire. The other end plugs into a socket.
+const MIXED = {
+  id: 'mixed', name: 'Remote button', goal: 'Read a button.', board: 'pcb-s', wire: 'wire-a',
+  with: { ctrl: { part: 'ctrl-b', beside: true, legs: { GND: 'GND', 2: 'BTN' } },
+    key: { part: 'pbtn', legs: { a: 'BTN', b: 'GND' } } },
+  solder: [{ on: ['key'] }], stages: [{ name: 'Test', try: [{ t: 'Try it', b: 'Press the button.' }] }],
+  plan: { place: { key: { x: 3, y: 3, turn: 0 }, ctrl: { off: [-110, -25], size: [68.58, 53.34] } },
+    wires: { all: [] }, cables: { all: [{ net: 'GND', a: 'ctrl.GND', b: 'key.b' }, { net: 'BTN', a: 'ctrl.2', b: 'key.a' }] } },
+};
+
 // A draft that brings its own main board: no other record knows this board yet
 { const fresh = v => JSON.parse(JSON.stringify(v).replaceAll('"slim"', '"fresh"')), show = fresh({ ...M.LIGHT, plan: PLANS['LIGHT slim'] }), { id, rev, owned, ...part } = { ...M.parts[0], id: 'fresh', name: 'Fresh board' }, { id: _id, plan: _plan, ...project } = show; delete show.id;
   RECORDS.draft = [{ id: 'draft-7', project: 'fresh-light', say: 'A light with a new board', show, parts: [{ ...part, id, rev, owned: 0 }], actions: [{ do: 'create', kind: 'part', id, data: part }, { do: 'create', kind: 'project', id: 'fresh-light', data: project }] }]; }
 const wideBoard = board => board == 'wide'; // USB-C. The slim one has Micro-USB
 export const boards = size => async t => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-boards-')), file = path.join(dir, 'boards.json'); writeFileSync(file, JSON.stringify({ ...RECORDS, part: [...RECORDS.part, ...MULTI_PARTS], project: [...RECORDS.project, MULTI_PROJECT] })); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = mkdtempSync(path.join(tmpdir(), 'pinbin-boards-')), file = path.join(dir, 'boards.json'); writeFileSync(file, JSON.stringify({ ...RECORDS, part: [...RECORDS.part, ...MULTI_PARTS], project: [...RECORDS.project, MULTI_PROJECT, MIXED] })); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const url = await server(t, file), p = await open(url, size == 'desktop' ? 'desktop' : 'mobile-portrait', true); t.after(async () => { await saveCoverage(p); await p.close(); });
   await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // The view is there at once
 
@@ -174,6 +184,15 @@ export const boards = size => async t => {
     // Leaving for a part hides #boards again
     await p.go('part-slim');
     await p.is(`document.querySelector('#boards').hidden`);
+  });
+  await t.test('the cable step shows which end to solder before inserting the pin', async () => {
+    await p.go('project-mixed');
+    await p.evaluate("setMode('flat'); ST.sel = null; pick('step', flatSteps(planNow()).findIndex(s => s.wire)); return 1");
+    await p.is("document.querySelector('.why')?.textContent.includes('Solder the bare end')");
+    assert.match(await p.evaluate("return document.querySelector('.why').textContent"), /Solder the bare end to .*right leg of the button.*Let the joint cool.*Push the pin end into the socket for GND of the controller/);
+    assert.match(await p.evaluate("return document.querySelector('[data-pal]').textContent"), /Pin to bare wire/);
+    assert.deepEqual(await p.all('.ends b'), ['Bare end · Right leg of the button', 'Pin end · GND of the controller']);
+    assert.deepEqual((await auditPage(p)).map(f => f.detail), []);
   });
   quiet(p);
 };

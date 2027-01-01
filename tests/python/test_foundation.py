@@ -316,7 +316,8 @@ void loop() {
     if request_id == "distance":
         assert "1 kΩ" in steps and "1.8 kΩ" in steps and "5 V pin can give" in report
         if solder:
-            assert "D1 of the slim board. Connect the other end to Trig of the distance sensor" in steps
+            assert "Solder the bare end to the joint behind D1 of the slim board as seen from the front." in steps
+            assert "Let the joint cool. Push the socket end onto Trig of the distance sensor." in steps
             assert "D1 of the slim board (D1" not in steps
 
 
@@ -366,3 +367,46 @@ def test_program_line_in_trial_and_draft(bench, solder):
     report, bad = change(bench, request, draft=True)
     assert not bad and warning in report, report
     assert "bits = ~bits;" in report and "grid[0][1]" in report and "did not compile" in report
+
+
+@pytest.mark.parametrize("method", ["breadboard", "solder"])
+def test_power_a_probe_from_an_output(lab, method):
+    """The invented probe needs 2 mA at 3 to 3.6 V. One output can give 20 mA at 3.3 V."""
+    goal = "Turn on the sensor only while I take a reading."
+    solder = method == "solder"
+    ids = ["probe", "dual"] + (["base", "wire"] if solder else ["bread"])
+    assert "No known shortage" in good(lab, "feasibility", goal=goal, ids=ids, method=method)
+    data = {"name": "Short reading", "goal": goal, "board": "dual",
+            "with": {"sensor": {"part": "probe", "legs": {"VCC": "ENABLE", "GND": "GND", "OUT": "HEAT"}}},
+            "code": """const byte ENABLE = 1;
+const byte HEAT = A0;
+void setup() { pinMode(ENABLE, OUTPUT); Serial.begin(9600); }
+void loop() {
+  digitalWrite(ENABLE, HIGH);
+  delay(100);
+  Serial.println(analogRead(HEAT));
+  digitalWrite(ENABLE, LOW);
+  delay(900);
+}""",
+            "stages": [{"name": "First try", "try": [{"t": "Read it", "b": "Open the serial monitor.",
+                        "res": [["Numbers", "ok", "Check the reading."], ["Nothing", "stop", "Unplug USB."]]}]}]}
+    if solder:
+        data["with"]["main"] = {"part": "dual", "legs": {"GND2": "GND", "D1": "ENABLE", "A0": "HEAT"}}
+        data.update(board="base", wire="wire", solder=[{"on": ["main"]}, {"on": ["sensor"]}])
+        data["stages"][0]["try"].insert(0, {"t": "Plug in USB", "b": "Connect USB. Send the program.", "copy": True})
+    plan, report, steps = finish(lab, data)
+    if solder:
+        wires, = plan["wires"].values()
+        assert {w["net"]: {w["a"], w["b"]} for w in wires} == {
+            "GND": {"main.GND2", "sensor.GND"}, "ENABLE": {"main.D1", "sensor.VCC"}, "HEAT": {"main.A0", "sensor.OUT"}}
+        pin = "D1"
+        assert "Put the other on GND2" in steps
+    else:
+        pin = plan["pin"]["ENABLE"].removeprefix("U.")
+        assert {"ENABLE", "GND", "HEAT"} <= {w["net"] for w in plan["wires"]}
+        assert f"Pin {pin} supplies power" in steps
+    ground, signal, power = [steps.index("### " + label + " wires") for label in ("Ground", "Signal", "Power")]
+    meter = steps.index(f"at {pin} and ground")
+    assert ground < signal < power < meter < steps.index("Plug in") < steps.index("Read it")
+    assert "OUT" in steps[signal:power] and "VCC" in steps[power:meter]
+    assert "Keeps beeping: Stop." in steps[meter:steps.index("Plug in")]
