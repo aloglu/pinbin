@@ -260,6 +260,7 @@ KINDS = {
         "code": _text(40000),  # The program, if this project has one
         # Only for a board that you solder
         "boards": _boards,  # Named perfboards when the project spans 2 to 4 boards
+        "worn": _yes_no,
         "solder": _tree(12000),  # The parts in the order in which the person solders them
         "wiring": _tree(12000),  # What each wire is for
         "tests": _tree(8000),  # Beep tests before power

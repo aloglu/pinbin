@@ -175,6 +175,15 @@ export function wireFault([kind, point, wire], cast, variant) {
   return `too many wires at ${point}. Split the wires between more solder points on the same connection`;
 }
 
+function wornChecks() {
+  return [
+    ['check', 'Battery protection', "The battery needs its own protection circuit. Read the maker’s page or check it with your agent. If you cannot confirm this, use a different battery with proof of protection. Even a protected battery can burn your skin.", null],
+    ['check', 'Case and skin', 'Use a hard, closed case with no metal parts inside. Keep the battery and all solder inside. Do not put pressure on the battery, bend it or make a hole in it. No metal from the circuit may touch your skin.', null],
+    ['check', 'Charging and USB', 'Take it off before you charge it or connect USB. Never wear it while it charges or while a USB cable is in it. Stay with it while it charges.', null],
+    ['check', 'When to take it off', 'Take it off immediately if it feels warm, swells, gets wet or smells. Do not touch a hot or swollen battery. Do not sleep with it on. Nobody has checked this on a person.', null],
+  ];
+}
+
 export function makeSolder(data, plan) {
   const multi = !!data.boards;
   const boardParts = multi ? Object.values(data.boards).map(b => b.part) : [data.board];
@@ -639,6 +648,7 @@ export function makeSolder(data, plan) {
         ]],
       ];
     });
+    const wear = data.worn ? [act('Test on the desk before you wear it', 'First check that it works on battery power with USB out. Run it on the desk for several hours. Stay with it. If it does not stay cool, stop. Read the four checks before you wear it. Stop if you cannot follow them. Close the case. Only then can you wear it.')] : [];
     const mounting = [];
     const first = boardList.find(b => putsByBoard[b.id].length);
     if (first) {
@@ -665,7 +675,8 @@ export function makeSolder(data, plan) {
       ['Parts in sockets', inserts],
       ['Check before power', pinTests],
       ...stages,
-    ].filter(g => g[1].length), [...inserts, ...pinTests, ...mounting]);
+      ['Before you wear it', wear],
+    ].filter(g => g[1].length), [...inserts, ...pinTests, ...mounting, ...wear]);
   }
 
   // ---- What it needs, and where each part is in the picture
@@ -729,7 +740,7 @@ export function makeSolder(data, plan) {
         if (plug) extChecks.push(['check', 'Wire mixes a plug and a bare end', `For ${w.t}, get one wire with a ${w.plugEnd} end for ${frontSay(plug)} and a bare end for solder. Parts does not count this special wire. Check its current limit. Solder the bare end before you connect the plug.`, [w.id]]);
       }
       for (const [end, ids] of Object.entries(jumperHits)) if (ids.length > 1) extChecks.push(['stop', 'Two jumper wires share one contact', sharedPlug(cap0(frontSay(end)), W.find(w => w.id == ids[0]).net) + '.', ids]);
-      const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...extChecks, ...open.filter(c => c[0] == 'check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong || extChecks.some(c => c[0] == 'stop') ? [] : [
+      const l = [...stops(W, J), ...kind('stop'), ...(data.worn ? wornChecks() : []), ...kind('check'), ...extChecks, ...open.filter(c => c[0] == 'check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong || extChecks.some(c => c[0] == 'stop') ? [] : [
         ['none', 'No wire covers a point that you need', boardList.every(b => b.spec.most == 2) ? 'Pinbin measured the way of every wire. No solder point gets more than two wires.' : 'Each solder point is within its wire limit.', null],
         ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', W.filter(w => w.job != 's').map(w => w.id)], ...kind('none'), ...open.filter(c => c[0] == 'none'),
       ])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]);

@@ -16,7 +16,7 @@ ALL = "*"  # In place of a record: the link that shows all parts and projects. N
 PART = ("id", "name", "type", "model", "what", "care", "check", "unsure", "facts", "pins", "src", "shape", "fit")
 IN_PROJECT = ("id", "name", "type", "model", "what", "check", "unsure", "src", "shape", "fit")  # A part of a shared project: only what its picture, steps and checks need. Its sources too, because the checks name them
 PROJECT = ("id", "name", "goal", "about", "board", "boards", "bread", "breads", "with", "nets", "apart", "screen", "stages", "help", "checks", "code",
-           "solder", "wiring", "tests", "variants", "wire", "sources", "plan")
+           "worn", "solder", "wiring", "tests", "variants", "wire", "sources", "plan")
 
 
 IN_ALL = (*PART, "path", "owned", "photo")  # A part in the list of a visitor who may see all of Pinbin

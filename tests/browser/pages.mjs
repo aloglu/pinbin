@@ -510,6 +510,19 @@ export const projectPages = size => async t => {
     await p.is(`document.querySelector('#rows .un') && !document.querySelector('#rows .un [data-does=want]')`);
   });
 
+  await t.test('four checks and a desk test before wear', async () => {
+    await p.go('project-meter');
+    await p.evaluate('PLAN.meter.data.worn = true; ST.v.meter = "b"; return 1');
+    for (const phrase of ['its own protection circuit', 'make a hole in it', 'Never wear it while', 'Nobody has checked this on a person']) {
+      await p.evaluate(`ST.sel = null; pick('chk', PLAN.meter.checks().findIndex(c => c[2].includes(${J(phrase)}))); return 1`);
+      await p.is(`document.body.innerText.includes(${J(phrase)})`);
+    }
+    await p.evaluate("ST.sel = null; pick('step', flatSteps(PLAN.meter).length - 1); return 1");
+    await p.is("document.body.innerText.includes('Run it on the desk for several hours')");
+    assert.deepEqual((await auditPage(p)).map(f => f.detail), []);
+    await p.evaluate('delete PLAN.meter.data.worn; ST.v.meter = "a"; ST.sel = null; return 1');
+  });
+
   await t.test('the two variants of a project', async () => {
     await p.go('project-meter');
     const wires = () => p.evaluate(`return PLAN.meter.wires().map(w => w.t).join()`), a = await wires();

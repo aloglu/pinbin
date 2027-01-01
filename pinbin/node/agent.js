@@ -24,6 +24,7 @@ export function wrongData(d) { // The data of a project, before the planner sees
   const main = Object.keys(FIT).filter(k => FIT[k].mark == 'U'); if (!ask(main.includes(d.board), `board must be a main board that the parts know: ${main.join(', ') || 'none yet'}. A part becomes one when its fit has the field board. The guide "part" says how. Pinbin plans for breadboards with power from USB, not from a battery. A power bank can go into the USB socket`)) return ask.bad;
   const powers = powersOf(FIT[d.board]);
   ask(d.bread === undefined || BREADS_OK.includes(readyBread(P[d.bread])), 'bread must be the id of a breadboard whose model is ready-made, with the size half or full. Leave it out for the half-size one with the id bread'); ask(d.breads === undefined || d.breads == 1 || readyBread(P[breadId(d)]) != 'full', 'breads: 2 is only for half-size breadboards. A full-size one has more columns than two of them');
+  ask(d.worn === undefined, 'A breadboard must stay on the desk. Leave out worn for a desk test. Use a board for solder for a project to wear.');
   ask(d.boards === undefined, 'boards is only for boards that you solder');
   if (!ask(Object.keys(t).length > 0 && Object.keys(t).length <= 40, 'with must hold 1 to 40 things')) return ask.bad;
   ask(Array.isArray(d.stages) && d.stages.length && d.stages.length <= 4 && d.stages.every(isO), 'stages must be a list with 1 to 4 stages'); if (ask.bad.length) return ask.bad;

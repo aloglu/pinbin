@@ -842,8 +842,17 @@ test('audit fixes: holder without volts, pre-power test ordering, safe defaultPu
   const split = structuredClone(twoBatOrder);
   split.boards = { front: { part: 'pcb-a', name: 'Main board' }, back: { part: 'pcb-a', name: 'Battery board' } };
   for (const [id, o] of Object.entries(split.with)) if (!o.beside && !o.in && !o.plug || id == 'main') o.board = id == 'bsock' ? 'back' : 'front';
+  assert.match(wrongSolder({ ...split, worn: true }).join(), /exactly one battery/);
   const batPlan = checkOne(split, false);
   assert.equal(batPlan.wrong, undefined, JSON.stringify(batPlan.wrong));
+  const wrist = structuredClone(split);
+  delete wrist.with.coin;
+  wrist.worn = true;
+  wrist.stages[1].try = [{ t: "Test on battery power", b: "Check the battery.", on: ["bat"] }];
+  assert.deepEqual(wrongSolder(wrist), []);
+  const worn = makeSolder(wrist, batPlan.plan);
+  assert.equal(worn.checks().filter(c => c[1] == "Battery protection").length, 1);
+  assert.deepEqual(worn.steps().flatMap(g => g[1]).slice(-2).map(s => s.t), ["Test on battery power", "Test on the desk before you wear it"]);
   const tests = makeSolder(split, batPlan.plan).steps().find(([name]) => name == 'Check the whole assembly')[1];
   assert.ok(tests.some(s => s.t == 'Assembly: battery plus and minus' && s.board == 'all' && s.pts.join() == 'bsock.plus,bsock.minus'));
 

@@ -129,6 +129,10 @@ export function wrongSolder(d) {
     if (s.res != 'apart') { ask(s.res, at + 'res must be "apart" if the two may not touch, or a list of results'); ask.results(s.res, at); }
   }
   const battery = Object.keys(t).filter(id => fitFor(t[id]).power);
+  if (d.worn !== undefined) {
+    ask(d.worn === true, 'Set worn to true for a project to wear. Otherwise leave it out.');
+    ask(battery.length == 1, 'A project to wear needs exactly one battery with its own protection circuit. Use one protected battery or leave out worn and keep the project on the desk.');
+  }
   if (ask(isL(d.stages, 4) && d.stages.every(isO), 'stages must be a list with 1 to 4 stages')) d.stages.forEach((s, i) => {
     const at = `stage ${i}: `; ask.only(s, ['name', 'try'], at); ask(isT(s.name, 40), at + 'it needs a name');
     if (ask(isL(s.try, 12) && s.try.every(isO), at + 'try must be a list of steps')) for (const x of s.try) {

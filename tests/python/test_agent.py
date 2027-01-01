@@ -1251,3 +1251,20 @@ def test_multi_board_solder_project_via_mcp_share_and_delete_protection(web):
     # Editing ff wire fit re-checks the multi-board project cleanly
     ff = now(web, "part", "ff")
     assert not change(web, {"do": "edit", "id": "ff", "rev": ff["rev"], "set": {"fit": {"amps": 0.8}}})[1]
+
+
+def test_worn_only_for_a_solder_project_with_one_battery(web):
+    def wear(id, value):
+        return change(web, {"do": "edit", "id": id, "rev": 1, "set": {"worn": value}})
+
+    for id, value, why in [("night", True, "Leave out worn"), ("meter", "true", "must be true or false")]:
+        text, bad = wear(id, value)
+        assert bad and why in text
+        if id == "meter":
+            assert text.rstrip(".").endswith("must be true or false"), text
+        assert "worn" not in now(web, "project", id)
+    text, bad = wear("meter", True)
+    assert not bad, text
+    assert now(web, "project", "meter")["worn"] is True
+    message = good(web, "read", ids=["meter"])
+    assert "Battery protection" in message and "Test on the desk before you wear it" in message

@@ -64,6 +64,7 @@ def test_a_visitor_gets_no_private_field(web):
 
 
 def test_a_visitor_of_a_project_gets_only_its_parts(web):
+    change(web, {"do": "edit", "id": "meter", "rev": 1, "set": {"worn": True}})
     change(web, BUILD)
     all_ = web.get("/api/workshop").json()
     assert len(all_["project"]) == 3 and all_["build"] and all_["draft"]

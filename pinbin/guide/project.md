@@ -64,6 +64,8 @@ In `help`, `checks`, `t` and `b`, name a place as `{led.plus}`, `{at led.minus}`
 - After you change the program of a project that is built, tell the person to copy it and send it to the main board again.
 
 ## A project on a board for solder
+
+For a small wrist or clothing project for an adult, follow rule 8 in the safety guide before design. Explain the risks and safer choices. Wait for a clear yes. Set `worn: true` on the solder project. It needs exactly one battery with its own protection circuit. Pinbin adds four checks and a final desk test. Keep the battery test in the last stage. For a breadboard trial or any project that stays on the desk, omit `worn`.
 Pinbin can plan a project whose `board` is a board for solder (a part whose `fit.solder` has `board`). It chooses where each part stands and routes every wire on the back without covering any hole that you still need. On a solder board, Pinbin keeps the pin assignments you write in `with.<main>.legs` so the wiring always matches your firmware.
 
 - **Seated modules:** put socket rows in `with` for every part that sits in sockets (`seat: true`), and set `"under": "main"` (or the id of the socketed part) so Pinbin aligns each socket row directly under its pins.
