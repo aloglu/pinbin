@@ -98,7 +98,7 @@ export function reconcile(f, s, voltsOf) {
       }
       if (s.gets.length == 1) {
         f.volts ??= s.gets[0].slice(1);
-        if (!feeds.length && f.legs) f.ways = [...f.ways || [], { from: s.gets[0][0], to: 'GND', ma: s.ma, one: 1 }];
+        if (!feeds.length && f.legs && s.ma > 0) f.ways = [...f.ways || [], { from: s.gets[0][0], to: 'GND', ma: s.ma, one: 1 }];
       }
       f.gets = s.gets;
       f.over = s.over;

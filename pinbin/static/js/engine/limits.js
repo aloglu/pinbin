@@ -2,6 +2,27 @@ import { programPins } from './pins.js';
 // What the checks for a breadboard and the checks for a board for solder share. No part is named here, and each number of a part comes from its record.
 import { cap0 } from './core.js';
 
+export const POW_LEG = /^(VCC|VDD|VIN|V\+|5V|3V3|3\.3V|VBUS|PWR)$/i;
+
+// Some records give only a voltage range and wire colors. If the only
+// possible sources are signal pins, we need the current before we can plan.
+export function supplyFaults(parts, net, signal) {
+  const rows = [];
+  for (const o of parts) {
+    const f = o.f;
+    if (!(f.gets?.length || f.volts || f.needs) || f.ma > 0) continue;
+    const legs = (f.legs || []).map(([l]) => l).filter(l => net(o, l) && !f.gives?.includes(l));
+    const feeds = f.gets?.length ? f.gets.map(([l]) => l) : legs.filter(l => POW_LEG.test(l));
+    const unknown = l => !(f.ways || []).some(w => w.ma > 0 && w.from == l);
+    const onPin = l => signal(net(o, l));
+    const suspect = feeds.length ? feeds.some(l => onPin(l) && unknown(l))
+      : legs.some(onPin) && legs.every(l => net(o, l) == 'GND' || onPin(l)) && legs.every(unknown);
+    if (suspect) rows.push(['stop', `${cap0(o.me)} needs a power pin`,
+      'Only a signal pin can give it power here. Too much current can break the pin. Use a power pin with the correct voltage and current limit, or get the maximum current in mA from the maker and check the pin limit first.', [o.id]]);
+  }
+  return rows;
+}
+
 export const ASK = 'Ask your agent for the maker’s sheet before you add power.';
 // A coil, as in a motor or a relay, pushes back with many volts at the moment when it stops. A diode beside it leads this around: from the minus side of the coil to its plus side. A resistor on that way must be small: all that goes through the coil goes through it too, and with more than PUSH volts there the push is not led around.
 // ways: what can carry electricity, each with a and b. high, low: the two sides of the coil while it runs.

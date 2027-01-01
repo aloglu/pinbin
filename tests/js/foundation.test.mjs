@@ -488,3 +488,22 @@ test('the solder check uses the actual bus pin, ground and required legs, even o
   const load = { id: 'unit', me: 'the reader', f: { ...PADS.warm, io: 5, over: .2, gives: [] }, legs: { VCC: 'SUPPLY', GND: 'GND', OUT: 'HIGH' } };
   assert.match(read({ '3V3': 'SUPPLY', '5V': 'HIGH', GND: 'GND' }, { unit: load }), /gets too much at OUT/);
 });
+
+test('a supply on a signal needs a known current within the pin limit', () => {
+  const w = structuredClone(workshop), legs = [['VCC', 0, 0], ['GND', 1, 0]], volts = [3, 3.6];
+  for (const ma of [undefined, 2, 25]) {
+    const ways = ma ? [{ from: 'VCC', to: 'GND', one: 1, ma }] : [];
+    w.part.push(item('load' + ma, { me: 'the load', legs, volts, ways, solder: { me: 'the load', legs, gets: [['VCC', ...volts]], ma } }));
+  }
+  w.part.push(item('plain', { me: 'the probe', legs: [['a', 0, 0], ['b', 1, 0]], volts, ways: [] }));
+  take(w);
+  try {
+    const drive = 'pinMode(SIG, OUTPUT); digitalWrite(SIG, HIGH);';
+    const load = (ma, VCC = 'SIG') => ({ part: 'load' + ma, legs: { GND: 'GND', VCC } });
+    compare({ load: load() }, drive, /needs a power pin/);
+    compare({ load: { part: 'plain', legs: { a: 'SIG', b: 'GND' } } }, drive, /needs a power pin/);
+    compare({ load: load(2) }, drive);
+    compare({ load: load(25) }, drive, /more than a pin/);
+    compare({ load: load(undefined, '3V3') }, drive, null, 'D1', [/no numbers/]);
+  } finally { take(workshop); }
+});

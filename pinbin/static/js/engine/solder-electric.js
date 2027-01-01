@@ -4,7 +4,7 @@ import { and, cap0 } from './core.js';
 import { FIT, voltsOf } from './fit.js';
 import { programPins } from './pins.js';
 import { bare, circuit, pinRole } from './project.js';
-import { busFaults, ASK, MILD, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
+import { busFaults, supplyFaults, ASK, MILD, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { CLEAR, ENDLESS, choices, lit, solve } from './solve.js';
 import { powerName } from './solder-fit.js';
 
@@ -52,6 +52,10 @@ function assembly({ all, cast, netOf, power, legSay, program = '', wire, wires =
     program += '\n' + calls.replace(/\((A?\d+)\b/g, (m, n) => fixed.has(n) ? '(' + fixed.get(n) : m);
   }
   L.push(...busFaults(parts, net, { id: brain?.id, bus: FIT[brain?.part]?.bus, same: FIT[brain?.part]?.same, power }, bare(program)));
+
+  const pins = brain ? legs(brain).filter(n => !gndPins.includes(n) && !brain.f.supply[n]) : [];
+  const signals = new Set(pins.map(n => net(brain, n)));
+  L.push(...supplyFaults(parts.filter(o => o != brain), net, n => signals.has(n)));
 
   // ---- Legs that go nowhere
   for (const o of parts) {
@@ -174,7 +178,12 @@ function assembly({ all, cast, netOf, power, legSay, program = '', wire, wires =
   // ---- What each part gets
   const low = run(volts[0]), most = (l, f) => l.reduce((m, s) => { const v = f(s); return v === undefined ? m : Math.max(m ?? -Infinity, v); }, undefined), good = [], fed = [], src = o => o.f.src;
   for (const o of parts) for (const [n, lo, hi] of o.f.gets || []) {
-    const [p, g] = [net(o, n), net(o, o.f.returnLeg || 'GND')], across = s => s.of(p) === undefined || s.of(g) === undefined ? undefined : s.of(p) - s.of(g), top = most(full, across), least = full.reduce((m, s) => { const v = across(s); return v === undefined ? m : Math.min(m ?? Infinity, v); }, undefined), empty = most(low, across), best = full.find(s => across(s) == top);
+    const [p, g] = [net(o, n), net(o, o.f.returnLeg || 'GND')], across = s => s.of(p) === undefined || s.of(g) === undefined ? undefined : s.of(p) - s.of(g);
+    // A program can switch a small load. The common circuit check counts
+    // the current against the pin, its group and the board.
+    const switched = o.f.ma > 0 && signals.has(p) && brain.f.pin?.volts && pinRole(program, p) == 'out' && full.every(s => !s.held(p));
+    const high = switched ? run(volts[1], [{ net: p, v: brain.f.pin.volts, kind: 'pin' }]) : full;
+    const top = most(high, across), least = high.reduce((m, s) => { const v = across(s); return v === undefined ? m : Math.min(m ?? Infinity, v); }, undefined), empty = most(switched ? high : low, across), best = high.find(s => across(s) == top);
     if (full.every(s => s.root(g) != s.root('GND')) && !(least < -.01)) stop(`${cap0(o.me)} has no ground`, `${cap0(legSay(`${o.id}.GND`, 0))} does not go to ground, so the electricity has no way back.`, [o.id], 'ground:' + o.id);
     else if (least < -.01) stop(`${cap0(o.me)} is the wrong way around`, `Plus and minus are swapped at ${o.me}. This can break it.`, [o.id]);
     else if (top === undefined || !top) stop(`${cap0(o.me)} gets no power`, `Nothing brings power to ${legSay(`${o.id}.${n}`, 0)}.`, [o.id]);
@@ -186,7 +195,7 @@ function assembly({ all, cast, netOf, power, legSay, program = '', wire, wires =
   }
 
   // ---- The pins of the main board
-  const { pin } = brain?.f || {}, pins = brain ? legs(brain).filter(n => !gndPins.includes(n) && !brain.f.supply[n]) : [], canDrive = !!(pin && ['ma', 'volts', 'most'].every(k => pin[k])), canMeasure = !!(canDrive && ['reads', 'low', 'high'].every(k => pin[k]) && pin.measure), sure = brain?.off && pin?.low === undefined ? canDrive : canMeasure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS), actNets = []; for (const n of pins) (by[net(brain, n)] ||= []).push(n);
+  const { pin } = brain?.f || {}, canDrive = !!(pin && ['ma', 'volts', 'most'].every(k => pin[k])), canMeasure = !!(canDrive && ['reads', 'low', 'high'].every(k => pin[k]) && pin.measure), sure = brain?.off && pin?.low === undefined ? canDrive : canMeasure, shine = soft.length ? run(volts[1], [], lit) : full, seen = [...shine], pairs = [], by = {}, wild = s => soft.some(w => w.v && s.through(w) > ENDLESS), actNets = []; for (const n of pins) (by[net(brain, n)] ||= []).push(n);
   for (const [n, l] of Object.entries(by)) {
     const on = l.map(q => `${brain.id}.${q}`), top = most(full, s => s.of(n)), near = uniq(ohms.filter(w => w.a == n || w.b == n).map(w => w.o.id)), still = full[0];
     if (l.length > 1) check(`${and(l)} touch each other`, `These pins of ${brain.me} are on the same connection. If the program sends different signals on them, ${brain.me} can break.`, on);
@@ -463,7 +472,7 @@ function fixedCircuit(brain, parts, net, legs, ground, program, battery, faults)
     if (f.gets?.length == 1) {
       const [from, lo, hi] = f.gets[0];
       f.volts ??= [lo, hi];
-      if (!f.ways?.some(w => w.ma && w.from == from)) f.ways = [...f.ways || [], { from, to: f.returnLeg || 'GND', one: 1, ma: f.ma }];
+      if (f.ma > 0 && !f.ways?.some(w => w.ma && w.from == from)) f.ways = [...f.ways || [], { from, to: f.returnLeg || 'GND', one: 1, ma: f.ma }];
     }
     cast[o.id] = { ...o, legs: wired, f };
   }
