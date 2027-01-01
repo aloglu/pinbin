@@ -46,7 +46,9 @@ Many small boards send 3.3 V, and their pins break at 5 V. Pinbin checks this, b
 - If the maker gives no minimum for a high signal, tell the person. Do not assume a lower voltage works. Check the exact version or choose parts with clear limits.
 
 ## The program
-- Give each pin a named constant that matches its connection. Use the same name in every call. Pinbin reads common Arduino pin calls. It cannot follow every library, macro or change of mode.
+- Give each pin a named constant that matches its connection. Use those constants in lists and helper calls too. Pinbin reads common Arduino calls. It cannot follow every library, macro or change of mode. If a pin is unclear, check it against the wiring. Pinbin tests it as a possible output and stops if it can exceed a limit.
+- Use a power pin for a part that needs power. To switch a small load with a signal pin, get the maximum current from the maker first. Check the voltage and the limits for one pin, its group and the whole board.
+- Check the function of each bus contact in the selected mode. A label can have more than one meaning. Check the maker’s pin list before you move a wire.
 - Pinbin checks the structure of C++ and looks for `setup` and `loop`. It can miss errors or reject unusual syntax. It does not compile, run or test the program. Read the final copy in the answer after Pinbin sets pins and adds any light test. Compile that copy for the exact board and libraries. Report the result, board, versions and remaining checks. If you cannot compile it, say so before the person builds. Repeat after each change.
 - Every pin that the program reads needs something to rest on: `INPUT_PULLUP` for a button to `GND`, or a resistor.
 - On a breadboard, Pinbin can add a light test at the start. Each light in the test blinks two times. Do not write your own.

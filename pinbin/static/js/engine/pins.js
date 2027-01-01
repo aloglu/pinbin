@@ -129,7 +129,7 @@ export function programPins(source = '') {
     const values = env.get(name);
     if (values) {
       const index = second?.items;
-      if (index?.length == 1 && /^\d+$/.test(index[0].value)) return follow(values[+index[0].value] || []);
+      if (index?.length == 1 && /^\d/.test(index[0].value) && numeric.test(index[0].value)) return follow(values[+numberOf(index[0].value)] || []);
       if (budget < values.length) { budget = -1; return [null]; }
       return values.flatMap(follow);
     }

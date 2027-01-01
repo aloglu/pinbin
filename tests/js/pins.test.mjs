@@ -50,3 +50,33 @@ test('follow aliases, modes, casts and numeric bases without guessing at an expr
   assert.equal(assignPins(calc, { LIGHT: true }, () => 8), calc);
   assert.equal(pinRole(sketch('', 'digitalWrite(pickPin(), HIGH);'), 'LEFT'), 'unknown');
 });
+
+test('distinguish a pin argument from a count, expression, field or index', () => {
+  const read = arg => programPins(sketch('const int P[] = { LEFT, RIGHT };', 'digitalRead(' + arg + ');'));
+  for (const arg of ['(LEFT)', 'byte(LEFT)', 'uint16_t(LEFT)', 'int(LEFT)', 'digitalPinToInterrupt(LEFT)', 'P[0]']) {
+    assert.deepEqual([...read(arg).uses], ['LEFT'], arg);
+    assert.equal(read(arg).unresolved.size, 0, arg);
+  }
+  for (const arg of ['choose(LEFT)', 'tinybyte(LEFT)', 'byteCount(LEFT)', 'P[12]', 'library.pin', 'device->id', 'LEFT + RIGHT']) {
+    assert.deepEqual([...read(arg).uses], [], arg);
+    assert.deepEqual([...read(arg).unresolved], ['digitalRead'], arg);
+  }
+  assert.deepEqual([...read('LED_BUILTIN').uses], []);
+  assert.equal(read('LED_BUILTIN').unresolved.size, 0);
+  for (const index of ['i', 'i2']) assert.deepEqual([...read('P[' + index + ']').uses], ['LEFT', 'RIGHT']);
+  for (const index of ['1u', '0x1', '0b1']) assert.deepEqual([...read('P[' + index + ']').uses], ['RIGHT']);
+  const mixed = sketch('const int DELAY = 10;', 'shiftOut(LEFT, RIGHT, MSBFIRST, DELAY);');
+  assert.deepEqual([...programPins(mixed).uses], ['LEFT', 'RIGHT']);
+  assert.equal(assignPins(mixed, { RIGHT: 1 }, () => 20), mixed.replace('{5}', '{20}'));
+  const source = 'enum class Out { A = 4 }; void setup() { digitalWrite(Out::A, HIGH); } void loop() {}';
+  assert.deepEqual([...programPins(source).uses], ['A']);
+  for (const mode of ['0', '1', 'OUTPUT', 'INPUT_PULLDOWN']) assert.equal(programPins(sketch('', 'pinMode(LEFT, ' + mode + ');')).unresolved.size, 0);
+  assert.deepEqual([...programPins(sketch('', 'pinMode(LEFT, getMode());')).unresolved], ['pinMode']);
+});
+
+test('the condition in a pin expression is not the receiving pin', () => {
+  const code = sketch('const byte MODE = 3;', 'pinMode(MODE, INPUT_PULLUP); analogWrite(MODE ? LEFT : RIGHT, 120);');
+  assert.equal(jobOf(code, 'MODE'), 'any');
+  assert.equal(pinRole(code, 'MODE'), 'in');
+  for (const n of ['LEFT', 'RIGHT']) assert.equal(jobOf(code, n), 'dim');
+});

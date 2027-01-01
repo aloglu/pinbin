@@ -28,6 +28,13 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - Count the wires on each solder point before adding a cable. Use another point on the same connection if it has room. If no point has room, name unused ground pins from the record when possible. The agent must add them to the design before use.
 - For a solder wire, use the project’s explanation or describe what the wire connects. A note for a breadboard leg can refer to a long line or a different circuit.
 
+**Third local review, Jan 1, 2027.** Implemented on the local repair branch only.
+
+- Follow pin constants through lists, loops, simple objects and helper calls. Keep the position of each number in the original program. Change only pin numbers when the breadboard planner assigns pins. Check fixed numbers in each solder variant. If a call is unclear, tell the agent which use to check. This limited analysis cannot replace a compiler.
+- Test each possible output alone and all possible outputs together. Stop if the current, voltage or heat can exceed a limit. A library can use a button as an input. If the direction is unclear, keep the warning about a short when the button closes. A known output that can short to ground stops the plan.
+- Check which pins can supply the part. If the only supply is a signal pin, require a current rating. Check the current and voltage of a small load that the program switches. A missing current rating cannot prove that the connection is a short.
+- Compare the functions of the contacts at both ends of each wire. Ignore ground and supply connections in the bus check. A display can use different names for clock and data. If the part has its own data input, check the function of a separate leg marked SDA before giving wiring advice.
+
 **2026-12-22.** The owner handed over the rebuild and allowed any change, including a full restructuring.
 
 **What Pinbin is.** The workshop's lasting memory. The owner talks to an agent and builds. The agent researches, plans and records through MCP. Pinbin keeps the records, checks them independently and shows them well. A new agent can continue without the old conversation.
@@ -624,6 +631,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 
 | Date | Earlier decision | Now | Why | To reverse |
 | --- | --- | --- | --- | --- |
+| Jan 1, 2027 | The checks treated a parameter as a pin and a label as a bus function. An unclear program could hide an overload. | [Third local review](#foundation-repair). Follow constants and actual contacts. Check possible outputs against the limits. Require a current rating for power from a signal pin. | Valid plans stopped and excessive current could pass. | Replace the analysis only after the paired tests show correct pin numbers, connections and electrical results on both boards. |
 | Jan 1, 2027 | A change of names could lose a plan. Crossed signals passed. Some refusals and wire notes gave wrong advice. | [Second local review](#foundation-repair). Keep the search order with the plan. Check roles, cable capacity and the source of wire notes. | Layout quality matters only after all the connections fit. The agent must know if a check failed. | Keep the reader for saved orders. Revert the search and its ranking together. Review all affected plans before use. |
 | Jan 1, 2027 | A wire could name two different parts alike. Small rating differences stopped plans. | [Review fixes](#foundation-repair), local only. Distinguish contacts, keep conservative ratings visible and test complete requests. | A mark refers to one step. A current estimate must cover the higher load and the lower limit. | Keep the title rules for both plan versions. Revert the checks together and review disputed records before planning again. |
 | Dec 31, 2026 | Each drawing could supply different electrical facts. A project started with a general search. | [Foundation repair](#foundation-repair), local only. Compare the drawings and check candidate parts before planning. Show the remaining compiler check. | A successful layout could hide a different pin order, a missing limit or an invalid program. | Revert the repair commits together. Preserve the records and review any plan that used a disputed fact. |

@@ -12,7 +12,7 @@ import { LIGHT, parts, slim } from './more-boards.mjs';
 import { take } from '../../pinbin/static/js/records.js';
 import { FIT, PADS, takeFits } from '../../pinbin/static/js/engine/fit.js';
 import { castOf, electric, make } from '../../pinbin/static/js/engine/project.js';
-import { applies, busFaults, projectWarnings } from '../../pinbin/static/js/engine/limits.js';
+import { applies, busFaults, projectWarnings, supplyFaults } from '../../pinbin/static/js/engine/limits.js';
 import { offPadsOf } from '../../pinbin/static/js/engine/solder-fit.js';
 import { solderElectric } from '../../pinbin/static/js/engine/solder-electric.js';
 import { wrongFit } from '../../pinbin/node/fit-data.js';
@@ -93,10 +93,10 @@ test('read C++ before planning and show that compilation is still open', () => {
   assert.ok(applies(undefined, [], ''));
 });
 
-function compare(things, body, expected, pin = 'D1', checks = []) {
-  const program = code(body), data = { board: 'slim', with: things };
-  const bread = electric({ data, cast: castOf(data), program, plan: { pin: { SIG: 'U.' + pin } }, wires: () => [], wiresOf: () => [], LEG: {}, loose: {} });
-  const legs = { GND2: 'GND', [pin]: 'SIG' };
+function compare(things, body, expected, pin = 'D1', checks = [], second = false) {
+  const program = (second ? 'const byte SECOND = 2;\n' : '') + code(body), data = { board: 'slim', with: things };
+  const bread = electric({ data, cast: castOf(data), program, plan: { pin: { SIG: 'U.' + pin, ...second && { SECOND: 'U.D2' } } }, wires: () => [], wiresOf: () => [], LEG: {}, loose: {} });
+  const legs = { GND2: 'GND', [pin]: 'SIG', ...second && { D2: 'SECOND' } };
   for (const v of ['3V3', '5V']) if (Object.values(things).some(o => Object.values(o.legs).includes(v))) legs[v] = v;
   const cast = Object.fromEntries(Object.entries({ ctrl: { part: 'slim', legs }, ...things }).map(([id, o]) => {
     const f = PADS[o.part] || offPadsOf(o.part);
@@ -310,6 +310,14 @@ test('pin declarations, comments and measuring pins are checked before layout', 
   for (const op of ['analogRead', 'digitalRead', 'noTone', 'tone', 'pulseIn', 'shiftOut', 'attach', 'analogWrite', 'digitalWrite', 'pinMode', 'attachInterrupt'])
     assert.match(bread(op + ' ( 2 );').join(), /pin number/);
   assert.match(bread('analogRead(A1);').join(), /pin number/);
+  for (const literal of ['15', 'A12', '5']) {
+    const list = 'const byte pins[] = {' + literal + '}; digitalRead(pins[0]);';
+    assert.match(bread(list).join(), /pin number/);
+    assert.match(solder(list).join(), /no leg/);
+  }
+  for (const name of ['X12', 'A12B']) for (const check of [bread, solder])
+    assert.match(check('const byte ' + name + ' = 3; digitalRead(' + name + ');').join(), /no leg/);
+  assert.deepEqual(solder('', 'D1', 'void setup() { digitalRead(1); } void loop() {}'), []);
   assert.match(solder('analogRead(SIG);').join(), /D1 cannot do the job measure/);
   assert.deepEqual(solder('', 'A0', code('analogRead(SIG);').replace('= 1;', '= A0;')), []);
   assert.match(solder('pinMode(SIG, INPUT);', 'D3').join(), /code sets SIG to 1/);
@@ -495,6 +503,10 @@ test('a supply on a signal needs a known current within the pin limit', () => {
     const ways = ma ? [{ from: 'VCC', to: 'GND', one: 1, ma }] : [];
     w.part.push(item('load' + ma, { me: 'the load', legs, volts, ways, solder: { me: 'the load', legs, gets: [['VCC', ...volts]], ma } }));
   }
+  const reader = structuredClone(sensor);
+  reader.volts = [3, 5];
+  reader.solder.gets = [['VCC', 3, 5]];
+  w.part.push(item('reader', reader));
   w.part.push(item('plain', { me: 'the probe', legs: [['a', 0, 0], ['b', 1, 0]], volts, ways: [] }));
   take(w);
   try {
@@ -503,6 +515,8 @@ test('a supply on a signal needs a known current within the pin limit', () => {
     compare({ load: load() }, drive, /needs a power pin/);
     compare({ load: { part: 'plain', legs: { a: 'SIG', b: 'GND' } } }, drive, /needs a power pin/);
     compare({ load: load(2) }, drive);
+    compare({ load: { part: 'reader', legs: { VCC: 'SIG', GND: 'GND', OUT: 'SECOND' } } },
+      drive + ' pinMode(SECOND, INPUT);', null, 'D1', [], true);
     compare({ load: load(25) }, drive, /more than a pin/);
     compare({ load: load(undefined, '3V3') }, drive, null, 'D1', [/no numbers/]);
   } finally { take(workshop); }
@@ -521,4 +535,81 @@ test('10 Ω passes 130 mA through a 2 V light on 3.3 V, even through a list or u
     compare(circuit('ten'), 'digitalWrite(pickPin(), HIGH);', /cannot read from the program/);
     compare(circuit('r300'), 'library.use(SIG);');
   } finally { take(workshop); }
+});
+
+test('use the current path to the supply and exclude unused legs and data outputs', () => {
+  const probe = (nets, extra) => supplyFaults([{ id: 'x', me: 'the load', f: { legs: Object.keys(nets).map(l => [l]), volts: [2, 4], ...extra } }],
+    (_, l) => nets[l], n => n == 'pin');
+  const named = { VDD: 'pin', VCC: 'rail', G: 'GND' };
+  const cases = [
+    [named, {}], [named, { gets: [['VDD', 2, 4], ['VCC', 2, 4]] }],
+    [named, { ways: [{ from: 'VCC', to: 'G', ma: 3 }, { from: 'VDD', to: 'G', ohm: 1000 }] }],
+    [{ a: 'pin', b: 'GND', c: undefined }, {}],
+    [{ a: 'pin', b: 'GND', c: 'other' }, { gives: ['c'] }],
+  ];
+  for (const [legs, facts] of cases) {
+    const [row] = probe(legs, facts);
+    assert.equal(row[0], 'stop');
+    assert.deepEqual(row[3], ['x']);
+    assert.match(row[2], /maximum current in mA/);
+  }
+  assert.deepEqual(probe(named, { ma: 2 }), []);
+  assert.deepEqual(probe(named, { gives: ['VDD'] }), []);
+  assert.deepEqual(probe({ a: 'pin', b: 'GND', c: 'rail' }, {}), []);
+  assert.deepEqual(probe({ a: 'pin', b: 'GND' }, { ways: [{ from: 'a', to: 'b', ma: 5 }] }), []);
+  assert.deepEqual(probe({ a: 'pin', b: 'GND' }, { volts: undefined }), []);
+});
+
+test('bus roles ignore fixed pins with arbitrary names and require both program uses for a swap', () => {
+  const part = legs => ({ id: 'panel', legs });
+  const main = { id: 'base', f: { supply: { P: {} }, gndPins: ['G'] }, legs: { P: 'HIGH', G: 'LOW' } };
+  for (const n of ['HIGH', 'LOW', '12V', '12V5']) assert.deepEqual(busFaults([main, part({ SCK: n, CS: n })], undefined, { id: 'base' }), []);
+  for (const n of ['X12V', '12VX', 'bus']) assert.equal(busFaults([part({ SCK: n, CS: n })])[0][0], 'stop');
+  const code = 'const int MOSI = 1, SCK = 2; pinMode(MOSI, OUTPUT);';
+  const read = (legs, program = code) => busFaults([part(legs)], undefined, {}, program);
+  const pair = { SDA: 'SCK', SCL: 'MOSI' };
+  for (const legs of [pair, { SDA: 'SCK', CS: 'MOSI' }, { SDA: 'SCK', SCL: 'CS' }]) {
+    const rows = read(legs);
+    assert.deepEqual(rows.map(r => r[0]), ['check', 'check']);
+    for (const r of rows) assert.deepEqual(r[3], ['panel']);
+  }
+  const both = code + ' pinMode(SCK, OUTPUT);';
+  for (const legs of [{ SDA: 'SCK', CS: 'MOSI' }, { SDA: 'SCK', SCL: 'CS' }]) assert.equal(read(legs, both).some(r => r[0] == 'stop'), false);
+  for (const leg of ['SDI', 'DIN']) assert.equal(read({ SCK: 'CLOCK', [leg]: 'X', CS: 'X' })[0][0], 'stop');
+  for (const leg of ['XDIN', 'DINX']) assert.equal(read({ SDA: 'X', [leg]: 'Y', SCK: 'X' })[0][0], 'stop');
+  for (const leg of ['XSDA', 'SDAX']) assert.deepEqual(read({ [leg]: 'X', DIN: 'Y', SCK: 'X' }), []);
+});
+
+test('a switched supply must have an output, a voltage and a return path', () => {
+  const run = (mode, source, ma, ways, voltage = 3.3) => {
+    const f = { ...PADS.slim, pin: { ...PADS.slim.pin, volts: voltage } };
+    const ctrl = { id: 'ctrl', part: 'slim', me: 'the board', f, legs: { GND: 'GND', D1: 'SIG', '5V': 'HOT' } };
+    const load = { id: 'load', me: 'the load', f: { legs: [['VCC'], ['GND']], gets: [['VCC', 3, 3.6]], ma, ways },
+      legs: { VCC: source, GND: 'GND' } };
+    const cast = { ctrl, load };
+    return solderElectric({ all: Object.values(cast), cast, program: code(mode), netOf: k => cast[k.split('.')[0]].legs[k.split('.')[1]], legSay: k => k })
+      .filter(c => c[0] == 'stop').map(c => c[1]).join();
+  };
+  const out = 'pinMode(SIG, OUTPUT);';
+  assert.match(run('pinMode(SIG, INPUT);', 'SIG', 2), /no power/);
+  assert.match(run(out, 'SIG', 2, [], 0), /no power/);
+  assert.match(run(out, 'HOT', 2), /does not fit|too much/);
+  assert.match(run(out, 'SIG', 0), /needs a power pin/);
+  assert.match(run(out, 'SIG', 21, [{ from: 'VCC', to: 'GND', ohm: 10000 }]), /more than a pin/);
+  assert.equal(run(out, 'SIG', 10, [{ from: 'VCC', to: 'GND', ma: 10 }, { from: 'VCC', to: 'GND', ohm: 10000 }]), '');
+});
+
+test('a power rail, a shared wire and a signal are different sources', () => {
+  const board = { ...FIT.slim, bus: { BUS: 'D2' } };
+  const f = { me: 'the sensor', volts: [3, 3.6], legs: [['VCC'], ['GND']] };
+  const check = (VCC, pin = {}, program = '') => {
+    const load = { id: 'load', me: f.me, f, legs: { VCC, GND: 'GND' } };
+    const rows = electric({ data: { board: 'slim' }, main: { f: board }, cast: { load }, plan: { pin }, program, wires: () => [], loose: {}, LEG: {}, wiresOf: () => [] });
+    return rows.some(r => r[1].includes('needs a power pin'));
+  };
+  assert.equal(check('SIG', { SIG: 'U.D1' }), true);
+  assert.equal(check('SIG', {}, code('')), true);
+  assert.equal(check('BUS'), true);
+  assert.equal(check('3V3', { '3V3': 'U.3V3' }), false);
+  assert.equal(check('LINK'), false);
 });

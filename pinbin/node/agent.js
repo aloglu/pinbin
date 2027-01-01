@@ -55,7 +55,7 @@ export function wrongData(d) { // The data of a project, before the planner sees
   ask(d.trial === undefined || isO(d.trial) && isT(d.trial.name, 60) && isO(d.trial.has) && Object.entries(d.trial.has).every(([k, n]) => P[k] && Number.isInteger(n) && n > 0), 'trial must be { "name": "the desk test", "has": { part: number } }');
   if (!ask(typeof d.code == 'string' && /void\s+setup\s*\(/.test(d.code) && /void\s+loop\s*\(/.test(d.code), 'code must be a whole Arduino program with setup and loop')) return ask.bad;
   // Pinbin chooses the pins and writes their numbers into the program. A number anywhere else would then be wrong.
-  const source = stripComments(d.code), bare = /\b(?:pinMode|digitalWrite|digitalRead|analogWrite|analogRead|attachInterrupt|tone|noTone|pulseIn|shiftOut|attach)\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)?A?\d+\b/.exec(source);
+  const source = stripComments(d.code), bare = /\b(?:pinMode|digitalWrite|digitalRead|analogWrite|analogRead|attachInterrupt|tone|noTone|pulseIn|shiftOut|attach)\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)?A?\d+\b(?=\s*[,)])/.exec(source);
   ask(!bare, `the program uses a pin number in “${bare?.[0]}”. Use the name of the connection, and give it its number once: const byte LIGHT = 9;`);
   for (const n of programPins(source).uses) {
     if (/^A?\d+$/.test(n)) {

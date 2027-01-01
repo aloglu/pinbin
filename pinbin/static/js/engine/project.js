@@ -51,7 +51,7 @@ export function castOf(data) {
   return Object.fromEntries(l.map(o => [o.id, o]));
 }
 // What a pin must be able to do follows from the program.
-export const says = (program, net, f) => new RegExp(`\\b${f}\\s*\\(\\s*(?:digitalPinToInterrupt\\s*\\(\\s*)?${net}\\b`).test(program);
+export const says = (program, net, f) => new RegExp(`\\b${f}\\s*\\(\\s*(?:digitalPinToInterrupt\\s*\\(\\s*)?${net}\\s*[,)]`).test(program);
 export { bare };
 const isRes = o => hasBands(o.p.fit?.ohm);
 const isPin = (program, net) => programPins(program).numbers.has(net);
@@ -60,7 +60,7 @@ export function pinRole(program, n) {
   const info = programPins(program), prog = bare(program) + '\n' + info.calls;
   if (pinModeOf(prog, n, '(?:OUTPUT|1)')
     || says(prog, n, '(?:analogWrite|tone|ledcAttach(?:Pin|Channel)?)')
-    || new RegExp(`\\bshiftOut\\s*\\(\\s*(?:[^,)]+,\\s*)?${n}\\b`).test(prog)
+    || new RegExp(`\\bshiftOut\\s*\\(\\s*(?:[^,)]+,\\s*)?${n}\\s*[,)]`).test(prog)
     || /\bServo\b/.test(prog) && says(prog, n, 'attach') && !pinModeOf(prog, n, 'INPUT\\w*')
     || says(prog, n, 'digitalWrite') && !pinModeOf(prog, n, 'INPUT\\w*')
     || new RegExp(`\\bgpio_set_direction\\s*\\(\\s*(?:\\(\\s*gpio_num_t\\s*\\)\\s*)?${n}\\s*,\\s*GPIO_MODE_(?:INPUT_)?OUTPUT\\w*`).test(prog)) return 'out';

@@ -264,7 +264,7 @@ function assembly({ all, cast, netOf, power, legSay, program = '', wire, wires =
   }
   good.unshift(...capGood);
   for (const o of parts) if (okFed.has(o)) for (const [n] of o.f.gets || []) {
-    const p = net(o, n), baseV = most(full, s => s.of(p));
+    const p = net(o, n), baseV = most(full, s => s.of(p)) ?? fed.find(([part]) => part == o)?.[2];
     let askedHears = false, askedSends = false;
     for (const q of legs(o)) if (q != n && q != (o.f.returnLeg || 'GND')) {
       const lim = s => Math.min(o.f.io ?? Infinity, o.f.io !== undefined && o.f.over === undefined ? Infinity : (s.of(p) ?? baseV ?? 0) + (o.f.over || 0));
@@ -293,7 +293,9 @@ function assembly({ all, cast, netOf, power, legSay, program = '', wire, wires =
     // An invalid supply is already a Stop. Never infer an output voltage
     // from that supply. An explicit signal level is still checked.
     if (faults.has('supply:' + o.id) && o.f.sends === undefined) continue;
-    const powV = o.f.gets?.[0] ? most(full, s => s.of(net(o, o.f.gets[0][0]))) : undefined;
+    // A switched supply is high only in the run that drives its pin.
+    // Its rated maximum voltage is not the voltage at the output.
+    const powV = fed.find(([part]) => part == o)?.[2] ?? (o.f.gets?.[0] ? most(full, s => s.of(net(o, o.f.gets[0][0]))) : undefined);
     const sigV = typeof o.f.sends == 'number' ? o.f.sends : powV ?? o.f.needs ?? o.f.volts?.[1];
     if (sigV !== undefined) {
       driver.v = sigV;

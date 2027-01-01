@@ -18,7 +18,7 @@ export function supplyFaults(parts, net, signal) {
     const suspect = feeds.length ? feeds.some(l => onPin(l) && unknown(l))
       : legs.some(onPin) && legs.every(l => net(o, l) == 'GND' || onPin(l)) && legs.every(unknown);
     if (suspect) rows.push(['stop', `${cap0(o.me)} needs a power pin`,
-      'Only a signal pin can give it power here. Too much current can break the pin. Use a power pin with the correct voltage and current limit, or get the maximum current in mA from the maker and check the pin limit first.', [o.id]]);
+      'Only a signal pin can give it power here. Too much current can break the pin. Use a power pin with the correct voltage and current limit. To use a signal pin, get the maximum current in mA from the maker. Check the pin limit first.', [o.id]]);
   }
   return rows;
 }
