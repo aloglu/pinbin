@@ -4,9 +4,9 @@
 
 The owner handed over the rebuild on 22 December 2026. The agent leads product, design and engineering, and may restructure or drop anything. Read [Current direction](docs/DESIGN.md#current-direction) first. It overrides older text.
 
-**Round 8, Jan 1, 2027. Local only on `foundation-repair`.** If a saved solder layout fails a check, keep the parts in place and repair the wires in each version first. Then try nearby places for parts that conflict or block a wire. Search the whole board last. Keep the checks and the protection for a build on the desk. Tell the agent which wires changed or which parts moved. After a move, check each instruction that names a side, row or column. The search cannot guarantee the fewest moves. No release is approved for this change.
+**Round 8, Jan 1, 2027. Live with the owner's yes.** If a saved solder layout fails a check, keep the parts in place and repair the wires in each version first. Then try nearby places for parts that conflict or block a wire. Search the whole board last. Keep the checks and the protection for a build on the desk. Tell the agent which wires changed or which parts moved. After a move, check each instruction that names a side, row or column. The search cannot guarantee the fewest moves. No test reaches the last stage, which moves one end of a blocked wire.
 
-**Body checks, Jan 1, 2027. Local only.** The body of each socket row now takes room. No part may stand inside it. A part may stand below a raised module only if it is at most 8.5 mm high, the height of a usual socket row. A round capacitor takes its real width. The planner, the repair and the check of a saved layout use the same rules. Two old hand-made layouts broke them.
+**Body checks, Jan 1, 2027. Live with the owner's yes.** The body of each socket row now takes room. No part may stand inside it. A part may stand below a raised module only if it is at most 8.5 mm high, the height of a usual socket row. A round capacitor takes its real width. The planner, the repair and the check of a saved layout use the same rules. Two old hand-made layouts broke them.
 
 **Rounds 1 through 7 are live since Jan 1, 2027, with the owner's yes.**
 
