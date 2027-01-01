@@ -91,6 +91,62 @@ test('a lost socket row and a moved socketed part keep their other neighbors', (
   assert.deepEqual(next.place, { ...old.place, screen: next.place.screen, rowscreen: next.place.rowscreen });
 });
 
+// What agents do when the person has chosen one version: its changes become part of the project.
+function only(d, id) {
+  const v = d.variants.find(o => o.id == id), next = structuredClone(d);
+  for (const [k, net] of Object.entries(v.legs || {})) { const [part, leg] = k.split('.'); if (net) next.with[part].legs[leg] = net; else delete next.with[part].legs[leg]; }
+  Object.assign(next.wiring ||= {}, v.wiring);
+  delete next.variants;
+  return next;
+}
+
+test('a project keeps the wires of its chosen version when the versions go away', () => {
+  const d = meter();
+  assert.notDeepEqual(d.plan.wires.a, d.plan.wires.b);
+  for (const { id } of d.variants) {
+    const next = only(d, id), { plan } = repairSolder(next);
+    assert.deepEqual(plan.place, d.plan.place);
+    assert.deepEqual(plan.wires, { all: d.plan.wires[id] });
+    assert.deepEqual(makeSolder(next, plan).wrong(), []);
+  }
+});
+
+test('a version with another id or a new version starts from the closest saved wires', () => {
+  const d = meter(), old = structuredClone(d.plan);
+  d.variants = d.variants.map(v => ({ ...v, id: v.id + '2' }));
+  assert.deepEqual(repairSolder(d).plan.wires, { a2: old.wires.a, b2: old.wires.b });
+  d.variants = [...d.variants.map((v, i) => ({ ...v, id: 'ab'[i] })), { ...d.variants[1], id: 'c' }];
+  assert.deepEqual(repairSolder(d).plan.wires, { ...old.wires, c: old.wires.b });
+});
+
+test('a version keeps its own wires, and the first of two equal versions counts', () => {
+  const d = meter(), { a, b } = structuredClone(d.plan.wires);
+  const turned = list => list.map((w, i) => i ? w : { ...w, a: w.b, b: w.a, path: [...w.path].reverse() });
+  const some = a.filter(w => !['HEAT', 'RST'].includes(w.net));
+  d.plan.wires = { a: some, b: turned(b) }; // The wires of b now have more in common with a than its own
+  const own = repairSolder(d).plan.wires;
+  assert.equal(own.a.length, a.length);
+  assert.deepEqual(own.a.filter(w => some.some(o => o.net == w.net)), some);
+  assert.deepEqual(own.b, turned(b));
+  const next = only(d, 'b');
+  next.plan.wires = { one: turned(b), two: b };
+  assert.deepEqual(repairSolder(next).plan.wires.all, turned(b));
+  // A wire counts only if both of its ends still belong together
+  for (const end of ['a', 'b']) {
+    next.plan.wires = { one: b.map(w => w.net == 'GND' ? { ...w, [end]: 'gone.1' } : w), two: turned(b) };
+    assert.deepEqual(repairSolder(next).plan.wires.all, turned(b));
+  }
+});
+
+test('a saved layout without wires gets all of them', () => {
+  const d = meter(), old = structuredClone(d.plan);
+  d.plan.wires = {};
+  const { plan } = repairSolder(d);
+  assert.deepEqual(plan.place, old.place);
+  assert.deepEqual(makeSolder(d, plan).wrong(), []);
+  assert.equal(plan.wires.a.length, old.wires.a.length);
+});
+
 test('a path over an unrelated hole and a duplicate wire are repaired in just one version', () => {
   const d = meter();
   const old = structuredClone(d.plan);

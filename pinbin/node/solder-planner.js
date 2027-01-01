@@ -280,6 +280,14 @@ function placeBeside(beside, board) { // Place external parts neatly around the 
   return placed;
 }
 
+// The saved wires of this version. A version can be new, get another id, or be
+// the only one left. Then start from the saved version with the most wires in common.
+function savedWires(saved, id, nets) {
+  if (saved.wires[id]) return saved.wires[id];
+  const same = list => list.filter(w => nets[w.net]?.includes(w.a) && nets[w.net].includes(w.b)).length;
+  return Object.values(saved.wires).reduce((best, list) => same(list) > same(best) ? list : best, []);
+}
+
 // Reconnect a saved tree before trying a new order. Keep each existing branch
 // whose endpoints still belong to this net, including a renamed leg.
 function repairWires(S, state, v, nets, previous, board, brainId, jobOf, wiring, blocked) {
@@ -420,7 +428,8 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms, saved, loca
       state.place[o.id] = { pads: Object.fromEntries(legsAt(o.f, p).map(([n, x, y]) => [o.id + '.' + n, [x, y]])) };
     }
     for (const v of variants) {
-      wires[v.id] = repairWires(S, state, v, netsFor(v), saved.wires[v.id] || [], board, brainId, jobOf, { ...data.wiring, ...v.wiring }, blocked);
+      const nets = netsFor(v);
+      wires[v.id] = repairWires(S, state, v, nets, savedWires(saved, v.id, nets), board, brainId, jobOf, { ...data.wiring, ...v.wiring }, blocked);
       if (!wires[v.id]) return null;
     }
     return { place, wires };

@@ -48,8 +48,10 @@ def _layout_note(project, old, parts):
         return {f"{w['net']} from {w['a']} to {w['b']}": w for w in items}
 
     changes = []
-    for v in dict.fromkeys([*old["wires"], *new["wires"]]):
-        a, b = wires(old, v), wires(new, v)
+    for v in new["wires"]:
+        b = wires(new, v)
+        # A version without saved wires starts from the closest saved one. The planner does the same.
+        a = wires(old, v) if v in old["wires"] else max((wires(old, x) for x in old["wires"]), key=lambda x: len(x.keys() & b.keys()), default={})
         labels = ["remove " + key for key in a if key not in b]
         labels += [("new path for " if key in a else "add ") + key for key in b if b[key] != a.get(key)]
         if labels:
