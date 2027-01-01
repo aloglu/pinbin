@@ -473,7 +473,8 @@ export function repairSolder(data) {
   return null;
 }
 
-export function planSolder(data, { ms = 25000, saved, local, blocked } = {}) {
+// ms: after this time it starts no new search. The server waits 75 seconds, and a slow computer needs more tries
+export function planSolder(data, { ms = 40000, saved, local, blocked } = {}) {
   // Keep the authored solder sequence for the steps. Placement and
   // cable choices must not depend on instance names or insertion order.
   const parts = solderCast(data);
