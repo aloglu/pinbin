@@ -81,7 +81,7 @@ export const faceOf = (d, f) => { const self = d && seatOf(d, f)?.find(i => i.is
 
 // How high a part is above the holes. Its model shows it, also one that still waits for the person. The higher one counts, so that no wire is wrong after Keep or Delete. Without a model that stands, its record says it in tall. Otherwise Pinbin draws a block of 6 mm.
 export function highOf(o) {
-  const l = [o.p, o.p?.soon].flatMap(p => { const [is, d] = p?.m3 || [], l = is == 'data' && (o.f.usb ? seatOf(d, o.f) : d.stand?.items); return l ? [heights(d, l)[1]] : []; });
+  const l = [o.p, o.p?.soon].flatMap(p => { const [is, d, , high] = p?.m3 || []; if (is == 'ely') return [high]; const l = is == 'data' && (o.f.usb ? seatOf(d, o.f) : d.stand?.items); return l ? [heights(d, l)[1]] : []; });
   return l.length ? Math.max(...l) : inLed(o) ? 14.3 : o.f.tall || 6;
 }
 

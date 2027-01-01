@@ -4,7 +4,7 @@
 import { partOrder } from '../static/js/engine/project.js';
 import { QUARTER, legsAt } from '../static/js/engine/fit.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
-import { bodyBoxOf, canOverlap, hits, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
+import { bodyBoxOf, canOverlap, hits, hitsRow, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
 import { makeSolder, planCables, solderCast, wireFault } from '../static/js/engine/solder-project.js';
 
 class NoLayout extends Error {}
@@ -32,7 +32,7 @@ export function solderer(need) {
         const keep = m.saved?.x == c && m.saved.y == r && (m.saved.turn || 0) == t && (!s || m.saved.span == s);
         if (!keep && (need.keep.some(k => hits(bx, k)) || (m.box && (bx[0] < -half[0] - 1.5 || bx[2] > half[0] + 1.5 || bx[1] < -half[1] - 1.5 || bx[3] > half[1] + 1.5)))) continue;
         if ((need.posts || []).some((q, i) => !keep && hits(bx, postBoxes[i]) || p.some(v => { const u = XY(v); return Math.hypot(u[0] - q[0], u[1] - q[1]) < q[2] + SOLDER.pad - (keep ? .05 : 0); }))) continue;
-        if ((m.near || []).every(([a, b, d]) => !need.at[b] || Math.hypot(...XY(pads[a]).map((v, i) => v - XY(need.at[b])[i])) <= d)) l.push({ c, r, t, s, pads, bx, holes: p.map(v => v[0] * 128 + v[1]) });
+        if ((m.near || []).every(([a, b, d]) => !need.at[b] || Math.hypot(...XY(pads[a]).map((v, i) => v - XY(need.at[b])[i])) <= d)) l.push({ c, r, t, s, pads, bx, rows: m.rows?.(c, r, t) || [], holes: p.map(v => v[0] * 128 + v[1]) });
       }
     }
     if (!l.length) throw new NoLayout('No place for ' + id);
@@ -40,10 +40,11 @@ export function solderer(need) {
   };
   const ids = Object.keys(need.move), SPOT = Object.fromEntries(ids.map(id => [id, spotsOf(id)])), free = Object.keys(need.nets).filter(n => need.nets[n].pins?.length > 1);
   const padsOf = s => Object.assign({}, need.at, ...ids.map(id => s.place[id].pads));
-  const clash = (a, b, ia, ib) => {
+  const clash = (a, b, ia, ib, gap = need.gap || 0) => {
     if (a.holes.some(h => b.holes.includes(h))) return true;
+    if (!b.rows.length && a.rows.some(x => hitsRow(x, b.bx)) || !a.rows.length && b.rows.some(x => hitsRow(x, a.bx))) return true; // A low part may stand below a raised one, but not inside its sockets
     if (need.over && need.over(ia, ib)) return false;
-    return hits(a.bx, b.bx, need.gap || 0);
+    return hits(a.bx, b.bx, gap);
   };
   const fitsOne = (s, id, spot) => ids.every(b => b == id || !clash(spot, s.place[b], id, b));
   const chain = (s, v, n) => [...s.order[v][n]].map(k => k == '*' ? s.pin[n] : k); // * stands for the pin of the board
@@ -167,7 +168,7 @@ export function solderer(need) {
     if (!fresh.length) return G.result();
     return G.again(fresh) < 0 ? G.all(8) : G.result();
   }
-  return { router, search, route, refine, variant, routeVariant, judge, padsOf, wiresOf, guess, XY, SPOT };
+  return { router, clash, search, route, refine, variant, routeVariant, judge, padsOf, wiresOf, guess, XY, SPOT };
 }
 
 // ---- From a plan to wires that a person can follow. A plan holds the places (at), the pins (pin) and the wires of each variant.
@@ -364,12 +365,18 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms, saved, loca
     turns: o.f.turns || (!saved && o.f.plain && o.f.legs.length == 2 ? [0, 1] : [0, 1, 2, 3]),
     spans: spansOf(o.f),
     box: (t, s) => bodyBoxOf(o, t, s), edge: o.edge,
+    ...(rows.map[o.id]?.length && { rows: (c, r, t) => rows.map[o.id].map(sr => rowBox(sr, c, r, t)) }),
   }]));
   const nets = Object.fromEntries(Object.entries(v0Nets).filter(([, l]) => l.length > 1).map(([n, pads]) => [n, { job: jobOf(n), pads }]));
   const baseNeed = { ...board, keep: [], at: {}, always, move, nets, together, near, gap: .4, variants: { [v0.id]: {} } };
-  const over = (a, b) => canOverlap(boardCast[a].f, boardCast[b].f);
+  const over = (a, b) => canOverlap(boardCast[a], boardCast[b]);
+  const { XY } = solderCheck(board);
+  function rowBox(sr, c, r, t) { // The body of a socket row, when the part in it stands at this hole and turn
+    const [dx, dy] = QUARTER([sr.dx, sr.dy], t), [x, y] = XY([c + dx, r + dy]), b = bodyBoxOf(boardCast[sr.rowId], (t + sr.dt) % 4);
+    return [x + b[0], y + b[1], x + b[2], y + b[3]];
+  }
   let S;
-  try { S = solderer(baseNeed); } catch (e) { if (!(e instanceof NoLayout)) throw e; return { bad: e.message }; }
+  try { S = solderer(saved ? { ...baseNeed, over } : baseNeed); } catch (e) { if (!(e instanceof NoLayout)) throw e; return { bad: e.message }; }
   if (saved) {
     const place = {};
     for (const o of Object.values(boardCast)) {
@@ -383,7 +390,7 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms, saved, loca
       // conflicting part. Socket rows move with the part that sits in them.
       const spots = {}, loose = [];
       const fits = (id, p) => Object.entries(spots).every(([k, q]) =>
-        !p.holes.some(h => q.holes.includes(h)) && (over(id, k) || !hits(p.bx, q.bx)));
+        !S.clash(p, q, id, k, 0));
       for (const { id } of [...legged].sort((a, b) => Number(!!b.f.seat) - Number(!!a.f.seat) || S.SPOT[a.id].length - S.SPOT[b.id].length)) {
         const a = place[id], p = a && S.SPOT[id].find(p => p.c == a.x && p.r == a.y && p.t == (a.turn || 0) && (!p.s || p.s == a.span));
         if (p && id !== local && fits(id, p)) spots[id] = p;
@@ -438,7 +445,7 @@ function planOneBoard(board, boardCast, data, brainId, variants, ms, saved, loca
       for (const o of legged) {
         const p = r.s.place[o.id], hasN = o.f.legs.some(l => l[1] == 'n');
         place[o.id] = { x: p.c, y: p.r, turn: p.t, ...(hasN && { span: p.s }) };
-        boxes.push({ id: o.id, z: o.f.z || 0, bx: p.bx });
+        boxes.push({ id: o.id, z: o.f.z || 0, bx: p.bx }, ...p.rows.map(bx => ({ id: o.id, z: 0, bx })));
         for (const sr of rows.map[o.id] || []) { const [rx, ry] = QUARTER([sr.dx, sr.dy], p.t); place[sr.rowId] = { x: p.c + rx, y: p.r + ry, turn: (p.t + sr.dt) % 4 }; }
       }
       Object.assign(place, placeLegless(legless, place, board, S.XY, boxes));

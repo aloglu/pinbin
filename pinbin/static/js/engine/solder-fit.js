@@ -2,7 +2,7 @@
 // Legs count in holes from the first leg, as in fit.js: x to the right, y toward you, for turn 0. 'n' is the space between two legs that can bend.
 import { P } from './core.js';
 import { PITCH } from './drawing.js';
-import { FIT, PADS, QUARTER, bodyOf, legsAt, voltsOf } from './fit.js';
+import { FIT, PADS, QUARTER, bodyOf, highOf, legsAt, voltsOf } from './fit.js';
 import { footprint, laid, moved } from './own-shape.js';
 
 // board: what you solder on: { cols, rows, size, posts }. posts: the holes in its corners, and how much room a post needs. most: how many wires a point can have.
@@ -110,7 +110,12 @@ function pinsFrom(legs, [w, h], [ox, oy] = [0, 0]) {
 
 // The planner and the saved layout check use the same physical limits.
 export const spansOf = f => f.legs.some(l => l[1] == 'n') ? (f.spans || (f.bends ? [4, 5] : [1, 2])) : [0];
-export const canOverlap = (a, b) => (a.seat && a.z >= 4 && !b.z) || (b.seat && b.z >= 4 && !a.z);
+// A usual socket row is 8.5 mm high. A part below a raised module must be lower than that.
+const SOCKET = 8.5;
+const below = (low, top) => !!top.f.seat && top.f.z >= 4 && !low.f.z && highOf(low) <= SOCKET;
+export const canOverlap = (a, b) => below(a, b) || below(b, a);
+// A socket row has no legs of its own in the plan, but its plastic body still needs room. A small part may stand in the next hole.
+export const hitsRow = (row, part) => hits(row, part, -.1);
 export const hits = (a, b, pad = 0) => a[0] < b[2] + pad - 1e-6 && b[0] < a[2] + pad - 1e-6 && a[1] < b[3] + pad - 1e-6 && b[1] < a[3] + pad - 1e-6;
 export function bodyBoxOf(o, turn, span) { // Axis-aligned [x0, y0, x1, y1] in mm around the first leg
   const f = o.f, [is, d] = o.p?.m3 || [];
@@ -130,7 +135,7 @@ export function bodyBoxOf(o, turn, span) { // Axis-aligned [x0, y0, x1, y1] in m
     const fp = footprint(d, d.stand.items);
     if (fp) { const cs = [[fp[0], fp[2]], [fp[1], fp[2]], [fp[0], fp[3]], [fp[1], fp[3]]].map(q => QUARTER(q, turn)); return [Math.min(...cs.map(q => q[0])), Math.min(...cs.map(q => q[1])), Math.max(...cs.map(q => q[0])), Math.max(...cs.map(q => q[1]))]; }
   }
-  if (is == 'ely' && f.legs?.length == 2) { const r = o.p.m3[1] / 2, [x, y] = QUARTER([f.legs[1][1] * PITCH / 2, 0], turn); return [x - r, y - r, x + r, y + r]; }
+  if (is == 'ely' && f.legs?.length == 2) { const r = o.p.m3[2] / 2, [x, y] = QUARTER([f.legs[1][1] * PITCH / 2, 0], turn); return [x - r, y - r, x + r, y + r]; }
   if (f.legs) { const l = legsAt(f, { x: 0, y: 0, turn, span }).map(([, x, y]) => [x * PITCH, y * PITCH]); return [Math.min(...l.map(q => q[0])) - 1.3, Math.min(...l.map(q => q[1])) - 1.3, Math.max(...l.map(q => q[0])) + 1.3, Math.max(...l.map(q => q[1])) + 1.3]; }
   return [-4, -4, 4, 4];
 }

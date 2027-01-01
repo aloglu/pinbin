@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { take } from '../../pinbin/static/js/records.js';
-import { takeFits } from '../../pinbin/static/js/engine/fit.js';
-import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
+import { highOf, takeFits } from '../../pinbin/static/js/engine/fit.js';
+import { bodyBoxOf, canOverlap, hitsRow } from '../../pinbin/static/js/engine/solder-fit.js';
+import { makeSolder, solderCast } from '../../pinbin/static/js/engine/solder-project.js';
 import { repairSolder } from '../../pinbin/node/solder-planner.js';
 import { checkOne } from '../../pinbin/node/agent.js';
 import { sample } from './load.mjs';
@@ -128,4 +129,55 @@ test('a new signal branch belongs after ground and before power', () => {
   assert.ok(nets.indexOf('HEAT') > nets.lastIndexOf('GND'));
   assert.ok(nets.indexOf('HEAT') < nets.indexOf('3V3'));
   assert.deepEqual(makeSolder(d, plan).wrong(), []);
+});
+
+// The rows are 2.54 mm wide, and the second socket reaches 2.25 mm to each side of its two legs (see its model in tests/parts.json).
+test('a part may not stand inside the body of a socket row', () => {
+  const d = meter(), at = y => { const plan = structuredClone(d.plan); plan.place.mainsock.y = y; return makeSolder(d, plan).wrong().filter(t => /overlaps the screen socket/.test(t)); };
+  assert.deepEqual(at(8), ['the second socket overlaps the screen socket']); // Its minus leg is one hole above the row
+  assert.deepEqual(at(7), []);
+  const old = structuredClone(d.plan);
+  d.plan.place.mainsock.y = 8;
+  const { plan } = repairSolder(d);
+  assert.deepEqual(makeSolder(d, plan).wrong(), []);
+  const { mainsock, ...others } = plan.place, { mainsock: _, ...before } = old.place;
+  assert.deepEqual(others, before);
+});
+
+test('a small part may stand in the next hole beside a row', () => {
+  const row = [0, 0, 20, 2.54];
+  assert.equal(hitsRow(row, [3, 2.5, 6, 5]), false); // 0.04 mm: only the rounding of two sizes
+  assert.equal(hitsRow(row, [3, 2.3, 6, 5]), true);
+  assert.equal(hitsRow(row, [3, 2.54, 6, 5]), false);
+});
+
+test('a part below a raised module must be lower than its sockets', () => {
+  const part = (high, more) => ({ f: { legs: [['plus', 0, 0], ['minus', 1, 0]], ...more }, p: { m3: ['ely', '10 µF', 5, high] } }), screen = { f: { seat: true, z: 5 }, p: {} };
+  for (const [high, ok] of [[7, true], [8.5, true], [8.6, false], [12, false]]) {
+    assert.equal(canOverlap(part(high), screen), ok);
+    assert.equal(canOverlap(screen, part(high)), ok);
+  }
+  assert.equal(canOverlap(part(7, { z: 1 }), screen), false);
+  assert.equal(canOverlap(part(7), { f: { seat: true, z: 3 }, p: {} }), false);
+  assert.equal(canOverlap(part(7), { f: { z: 5 }, p: {} }), false);
+  assert.equal(canOverlap(part(7), part(7)), false);
+});
+
+test('a round capacitor takes the room of its width, also without a body in its record', () => {
+  const big = { f: { legs: [['plus', 0, 0], ['minus', 1, 0]] }, p: { m3: ['ely', '1000 µF 16 V', 10, 20] } };
+  assert.deepEqual(bodyBoxOf(big, 0).map(v => +v.toFixed(2)), [-3.73, -5, 6.27, 5]); // The middle is between its legs, 1.27 mm from the first one
+  assert.deepEqual(bodyBoxOf(big, 1).map(v => +v.toFixed(2)), [-5, -3.73, 5, 6.27]);
+  assert.equal(highOf(big), 20);
+});
+
+test('a new plan keeps every part out of the socket rows, and a high part out from under the screen', () => {
+  const data = sample(), big = data.part.find(p => p.id == 'cap-big');
+  big.shape.high = 11; // Higher than the sockets of the screen
+  take({ draft: [], ...data });
+  takeFits();
+  const d = { ...data.project.find(o => o.id == 'meter'), plan: undefined }, { plan } = checkOne(d, false), box = {};
+  for (const o of Object.values(solderCast(d))) { const p = plan.place[o.id]; if (p?.x) box[o.id] = bodyBoxOf(o, p.turn || 0, p.span).map((v, i) => v + [p.x, p.y][i % 2] * 2.54); }
+  const room = (a, b) => Math.min(Math.min(a[2], b[2]) - Math.max(a[0], b[0]), Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  for (const row of ['rowup', 'rowlow', 'rowscreen']) for (const id in box) if (!['main', 'screen', row].includes(id)) assert.ok(room(box[row], box[id]) < .1, `${id} is inside ${row}`);
+  assert.ok(room(box.big, box.screen) < 0, 'the high capacitor is below the screen');
 });

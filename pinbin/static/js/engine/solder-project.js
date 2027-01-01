@@ -7,7 +7,7 @@ import { APART, act, projectStep, feedNets, meterStep, stepTitle, withExtraSteps
 import { FIT, legsAt, stripes } from './fit.js';
 import { applies, projectWarnings } from './limits.js';
 import { solderElectric } from './solder-electric.js';
-import { PLAIN, bodyBoxOf, canOverlap, hits, offPadsOf, padsOf, powerName, rowPins, spansOf } from './solder-fit.js';
+import { PLAIN, bodyBoxOf, canOverlap, hits, hitsRow, offPadsOf, padsOf, powerName, rowPins, spansOf } from './solder-fit.js';
 import { SRC, rowsOf as srcRows, srcKeys } from './sources.js';
 import { SOLDER, softPath, solderCheck } from './solder.js';
 import { flatBoard } from './solder-drawing.js';
@@ -429,7 +429,7 @@ export function makeSolder(data, plan) {
         if (o.f.legs.some(leg => leg[1] == 'n') && !spansOf(o.f).includes(at.span)) l.push(o.me + ' has an invalid leg spacing');
         if (hs.length) {
           const center = XYOf[b.id]([at.x, at.y]), box = bodyBoxOf(o, at.turn || 0, at.span).map((v, i) => v + center[i % 2]);
-          for (const q of boxes) if (!canOverlap(o.f, q.o.f) && hits(box, q.box)) l.push(o.me + ' overlaps ' + q.o.me);
+          for (const q of boxes) if (!canOverlap(o, q.o) && hits(box, q.box)) l.push(o.me + ' overlaps ' + q.o.me);
           boxes.push({ o, box });
         }
         if (o.edge && hs.length) {
@@ -437,7 +437,11 @@ export function makeSolder(data, plan) {
           if (!ok) l.push(`${o.me} is not on the ${o.edge} edge`);
         }
       }
-      for (const o of rowsOf) if (o.boardId == b.id) for (const h of o.holes) if (used[h] && !split(used[h])[0].f.seat) l.push(`${o.me} covers the hole of ${name(used[h])}`);
+      for (const o of rowsOf) if (o.boardId == b.id) {
+        for (const h of o.holes) if (used[h] && !split(used[h])[0].f.seat) l.push(`${o.me} covers the hole of ${name(used[h])}`);
+        const at = plan.place[o.id], center = XYOf[b.id]([at.x, at.y]), box = bodyBoxOf(o, at.turn || 0).map((v, i) => v + center[i % 2]);
+        for (const q of boxes) if (!q.o.f.seat && hitsRow(box, q.box)) l.push(`${q.o.me} overlaps ${o.me}`); // The part in the sockets stands above its own rows
+      }
     }
     for (const k of seats()) l.push(`${name(k)} has no socket under it`);
     for (const v of variants) {
