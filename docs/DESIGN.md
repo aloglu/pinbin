@@ -43,6 +43,11 @@ This file holds the current direction, the look, the rules and the decisions. Th
 - Use a free hole on the same connection for a meter test. If there is none, use a metal joint and stop if you cannot reach it. Return the meter to the sound setting after a resistance test.
 - Turn each board over at the first wire on the back. If the project has no step to insert a part in sockets, add it after the socket checks and before the first power step. The routing and the records stay as they were. These changes await review and a physical test.
 
+**Sixth local review, Jan 1, 2027.** The contact of a part beside the board can take a plug if it is a pin or a socket. A mounted leg has a solder joint. Only a separate connector row has contacts for plugs on the front. A plug on a row leaves the wire capacity of the joint on the back unchanged.
+
+- Connect groups that can carry a branch before those that can take only one cable. Use another free point on the same connection when necessary. Count the wires already soldered at a joint. Check every variant again after routing. Refuse a second plug at one contact before a draft. Tell the agent which line needs a branch.
+- Keep saved endpoints and use the original cable type to identify old marks. Show the cable type for the actual contacts. A saved conflict goes in **Checks**. A build step cannot resolve it. The work is local and awaits review.
+
 **2026-12-22.** The owner handed over the rebuild and allowed any change, including a full restructuring.
 
 **What Pinbin is.** The workshop's lasting memory. The owner talks to an agent and builds. The agent researches, plans and records through MCP. Pinbin keeps the records, checks them independently and shows them well. A new agent can continue without the old conversation.
@@ -639,6 +644,7 @@ The complete earlier plan is in commit `30a8600`. To reverse a decision, use the
 
 | Date | Earlier decision | Now | Why | To reverse |
 | --- | --- | --- | --- | --- |
+| Jan 1, 2027 | A pin that went through the board could still get a plug. | [Sixth local review](#foundation-repair). Use the mounting and the remaining room at each end. Refuse a shared plug before saving. | A warning in a step came too late to change the design. | Keep separate limits for plug contacts and solder joints. Test old marks before changing the cable data. |
 | Jan 1, 2027 | A wire step could tell a person to solder a plug. A signal pin that supplied power had no beep test. | [Fifth local review](#foundation-repair). Use the contact at each end and the power input on the other part. | The stored wire order and names also identify work already done. | Keep the tests for both ends, power order and old marks if you replace the step generator. |
 | Jan 1, 2027 | One parser error stopped a plan. A second list dimension could become a pin. | [Fourth local review](#foundation-repair). Check known C++ forms on a copy. Read the list entries after all dimensions. | Correct programs failed before layout. | Keep the valid and broken program tests when replacing the reader. |
 | Jan 1, 2027 | The checks treated a parameter as a pin and a label as a bus function. An unclear program could hide an overload. | [Third local review](#foundation-repair). Follow constants and actual contacts. Check possible outputs against the limits. Require a current rating for power from a signal pin. | Valid plans stopped and excessive current could pass. | Replace the analysis only after the paired tests show correct pin numbers, connections and electrical results on both boards. |

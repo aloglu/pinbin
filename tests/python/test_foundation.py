@@ -133,10 +133,10 @@ def lab(bench):
     slim, warm = json.loads(subprocess.check_output(["node", "--input-type=module", "-e",
         "import {parts} from './tests/js/more-boards.mjs'; console.log(JSON.stringify(['slim','warm'].map(k=>parts.find(p=>p.id==k).fit)))"]))
     del slim["checks"]
-    slim["solder"] = {"legs": slim["legs"], "supply": {"3V3": {"volts": 3.3}, "5V": {"volts": 5}},
+    slim["solder"] = {"contact": "pin", "legs": slim["legs"], "supply": {"3V3": {"volts": 3.3}, "5V": {"volts": 5}},
                       "pin": {"volts": 3.3, "ma": 20, "most": 3.6, "reads": 3.3, "low": .8, "high": 2, "measure": ["A0", "A1"]},
                       "free": [n for n, x, y in slim["legs"] if n not in ("GND", "GND2", "3V3", "5V")]}
-    warm["solder"] = {"legs": warm["legs"], "gets": [["VCC", 3, 3.6]], "ma": 2,
+    warm["solder"] = {"contact": "pin", "legs": warm["legs"], "gets": [["VCC", 3, 3.6]], "ma": 2,
                       "put": "Put VCC into {at VCC}. Put GND into {at GND}. Check the middle pin."}
     actions = []
     for part, name, fit in [("dual", "Small board", slim), ("probe", "Heat sensor", warm),
@@ -410,3 +410,43 @@ void loop() {
     assert ground < signal < power < meter < steps.index("Plug in") < steps.index("Read it")
     assert "OUT" in steps[signal:power] and "VCC" in steps[power:meter]
     assert "Keeps beeping: Stop." in steps[meter:steps.index("Plug in")]
+
+
+def test_two_external_sensors_share_solder_joints_only(lab):
+    """Two 2 mA loads share a 3.3 V joint with room for three wires."""
+    goal = "Read two heat sensors beside the board."
+    text, bad = change(lab, {"do": "add", "id": "probe", "more": 1})
+    assert not bad, text
+    assert "No known shortage" in good(lab, "feasibility", goal=goal, ids=["dual", "probe", "probe", "base", "wire"], method="solder")
+    data = {"name": "Two readings", "goal": goal, "board": "base", "wire": "wire",
+            "with": {"main": {"part": "dual", "legs": {"3V3": "3V3", "GND": "GND", "A0": "HOT", "A1": "COLD"}},
+                     "hot": {"part": "probe", "beside": True, "legs": {"VCC": "3V3", "GND": "GND", "OUT": "HOT"}},
+                     "cold": {"part": "probe", "beside": True, "legs": {"VCC": "3V3", "GND": "GND", "OUT": "COLD"}}},
+            "solder": [{"on": ["main"]}], "nets": {"3V3": {"job": "power"}},
+            "code": """const byte HOT = A0;
+const byte COLD = A1;
+void setup() { Serial.begin(9600); }
+void loop() { Serial.println(analogRead(HOT)); Serial.println(analogRead(COLD)); delay(500); }""",
+            "stages": [{"name": "First try", "try": [{"t": "Plug in USB", "b": "Send the program.", "copy": True}]}]}
+    # With all three devices outside, a row for the data wires alone gives
+    # no place to split the supply and ground wires. Reject before the draft.
+    header = {"name": "Pin strip", "type": "Wires and sockets",
+              "fit": {"solder": {"row": 6, "contact": "pin", "me": "the pin strip"}}}
+    text, bad = change(lab, {"do": "create", "kind": "part", "id": "strip", "data": header},
+                       {"do": "add", "id": "strip", "more": 1})
+    assert not bad, text
+    outside = copy.deepcopy(data)
+    outside["with"]["main"]["beside"] = True
+    outside["with"]["strip"] = {"part": "strip", "n": 4, "legs": {"1": "HOT", "2": "HOT", "3": "COLD", "4": "COLD"}}
+    outside["solder"] = [{"on": ["strip"]}]
+    text, bad = change(lab, {"do": "create", "kind": "project", "id": "trial", "data": outside}, draft=True)
+    assert bad and "on 3V3 has room for only one plug" in text and "Add a header row" in text, text
+    assert lab.get("/api/workshop").json()["draft"] == []
+    plan, report, steps = finish(lab, data)
+    cables = plan["cables"]["all"]
+    assert len(cables) == 6 and not any(w.get("k") for w in cables)
+    for pin, leg in [("3V3", "VCC"), ("GND", "GND")]:
+        assert {w["b"] for w in cables if w["a"] == "main." + pin} == {"hot." + leg, "cold." + leg}
+    assert steps.count("Solder the bare end to the joint behind") == 6
+    assert steps.count("Push the socket end onto") == 6
+    assert "Two jumper wires share" not in report and "See Checks for the connection" not in steps

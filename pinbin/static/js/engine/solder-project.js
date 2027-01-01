@@ -16,6 +16,7 @@ const SIGNAL = [BLUE, YEL, GREEN, WHITE, BROWN, ORANGE, PURPLE, GRAY], ORDER = [
 const ord = j => ORDER[j] || (() => { const n = j + 1, r = n % 100; return n + (r >= 11 && r <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')); })();
 const JOB = { ground: 'g', power: 'p' }, holes = (n, w) => `${n} ${n == 1 ? 'hole' : 'holes'} ${w}`, SIDES = [['left', 'right'], ['upper', 'lower']];
 const PLUGGABLE = new Set(['pin', 'socket']);
+const sharedPlug = (point, net) => `${point} on ${net} has room for only one plug. Add a header row with a separate pin for each cable. Join those pins on the board`;
 
 // At most 40 pieces of 80 holes. Charge each piece for one cut and give the last cut back.
 // Try the smallest possible number first. Equal free lengths are interchangeable.
@@ -90,17 +91,15 @@ export function planCables(data, cast, place, boardsAt, v = (data.variants || [{
   const out = [], used = {}, soldered = {};
   const count = k => { soldered[k] = (soldered[k] || 0) + 1; };
   for (const w of wires) { count(w.a); count(w.b); }
-  const full = k => AT[k] && soldered[k] >= boardMap[split(k)[0].boardId].spec.most;
-  const crowded = (a, b) => !wireKindOf(split(a)[0].contact, split(b)[0].contact) && (full(a) || full(b));
-  const freePins = pts => pts.filter(k => rankPt(k) < 2 && !(used[k] || 0)).length;
-  const pickPair = (ptsA, ptsB) => {
-    let best = null;
-    for (const a of ptsA) for (const b of ptsB) {
-      const score = (crowded(a, b) ? 1e8 : 0) + (rankPt(a) + rankPt(b)) * 1e5 + ((used[a] || 0) + (used[b] || 0)) * 1e4 + Math.hypot(deskMm(a)[0] - deskMm(b)[0], deskMm(a)[1] - deskMm(b)[1]);
-      if (!best || score < best[0]) best = [score, a, b];
-    }
-    return [best[1], best[2]];
+  // A row has a solder joint on the back and one plug on the front.
+  // A cable with only one plug uses a solder point only at its other end.
+  const room = k => {
+    const o = split(k)[0];
+    if (PLUGGABLE.has(o.contact)) return used[k] ? 0 : 1;
+    return o.off ? Infinity : Math.max(0, boardMap[o.boardId].spec.most - (soldered[k] || 0));
   };
+  const capacity = pts => pts.reduce((sum, k) => sum + room(k), 0);
+  const freePins = pts => pts.filter(k => rankPt(k) < 2 && !used[k]).length;
   for (const job of ['g', 's', 'p']) for (const [net, pts] of Object.entries(nets)) {
     if (jobOf(net) != job) continue;
     const byGrp = {};
@@ -110,20 +109,33 @@ export function planCables(data, cast, place, boardsAt, v = (data.variants || [{
     groups.sort((x, y) => groupRank(x) - groupRank(y) || freePins(byGrp[y]) - freePins(byGrp[x]));
     const joined = [groups[0]], todo = groups.slice(1);
     while (todo.length) {
-      const uB = todo.shift();
-      const candA = joined.filter(u => u.startsWith('b:'));
-      const poolA = candA.length ? candA : joined;
+      // A group with one free end cannot pass the connection on. Leave
+      // those groups until the boards and other branches are connected.
+      const next = todo.findIndex(u => capacity(byGrp[u]) > 1);
+      const [uB] = todo.splice(Math.max(0, next), 1);
+      const available = joined.filter(u => capacity(byGrp[u]));
+      // A legacy drawing can lack a cable list. Keep it readable even
+      // when full. wrong() refuses a new plan at the overloaded point.
+      const pool = available.length ? available : joined;
+      const boards = pool.filter(u => u.startsWith('b:'));
+      const ends = groups => {
+        const points = groups.flatMap(u => byGrp[u]), free = points.filter(room);
+        return free.length ? free : points;
+      };
+      const left = ends(boards.length ? boards : pool), right = ends([uB]);
       let best = null;
-      for (const uA of poolA) {
-        const [a, b] = pickPair(byGrp[uA], byGrp[uB]);
-        const d = (crowded(a, b) ? 1e8 : 0) + Math.hypot(deskMm(a)[0] - deskMm(b)[0], deskMm(a)[1] - deskMm(b)[1]) + (isMainGroup(uA) ? -1 : 0);
-        if (!best || d < best[0]) best = [d, a, b];
+      for (const a of left) for (const b of right) {
+        const score = (rankPt(a) + rankPt(b)) * 1e5 + ((used[a] || 0) + (used[b] || 0)) * 1e4
+          + Math.hypot(deskMm(a)[0] - deskMm(b)[0], deskMm(a)[1] - deskMm(b)[1]) - (isMainGroup(groupOf(a)) ? 1 : 0);
+        if (!best || score < best[0]) best = [score, a, b];
       }
       const [, pA, pB] = best;
-      used[pA] = (used[pA] || 0) + 1; used[pB] = (used[pB] || 0) + 1;
+      for (const k of [pA, pB]) {
+        used[k] = (used[k] || 0) + 1;
+        if (!PLUGGABLE.has(split(k)[0].contact)) count(k);
+      }
       const [a, b] = split(pB)[0] == brain ? [pB, pA] : [pA, pB];
       const k = wireKindOf(split(a)[0].contact, split(b)[0].contact);
-      if (!k) { count(a); count(b); }
       out.push({ net, a, b, ...(k && { k }), ...(!OFF_PT[a] && !OFF_PT[b] && { inter: 1 }) });
       joined.push(uB);
     }
@@ -140,7 +152,8 @@ export function solderCast(data) {
     if (!f0) throw Error(`Pinbin does not know how ${o.part} sits on a board for solder`);
     const f = f0.row ? { ...f0, legs: Array.from({ length: o.n }, (_, i) => [String(i + 1), i, 0]), ...(o.beside && rowPins(o.n)) } : f0;
     const seatRow = !!(f.row && !Object.keys(o.legs || {}).length);
-    const contact = f.contact || (f.row ? 'socket' : o.beside ? (f.plain || f.bends ? 'lead' : 'pin') : 'pad');
+    // A mounted leg ends in a joint. Only a connector row has a free face.
+    const contact = f.row ? f.contact || 'socket' : o.beside ? f.contact : 'pad';
     const boardId = o.beside || o.in ? null : (multi ? o.board || (o.plug && data.with[o.plug]?.board) : data.board);
     return [id, { legs: {}, ...o, id, p, f, off: !!o.beside, seatRow, contact, boardId, me: o.me || f.me }];
   }));
@@ -306,12 +319,14 @@ export function makeSolder(data, plan) {
   }
 
   // ---- Off-board and inter-board cables (stored in plan.cables per variant, with fallback for legacy plans)
-  const contactOf = k => split(k)[0].contact;
+  const contactOf = k => split(k)[0]?.contact;
   const wireKind = (a, b) => wireKindOf(contactOf(a), contactOf(b));
   const cablesOf = (v = now()) => {
     if (!offParts.length && !multi) return [];
-    const list = Array.isArray(plan.cables?.[v.id]) ? plan.cables[v.id] : planCables(data, cast, plan.place, plan.boards, v);
-    return list.map(c => ({ ...c, off: 1 }));
+    const list = Array.isArray(plan.cables?.[v.id]) ? plan.cables[v.id] : planCables(data, cast, plan.place, plan.boards, v, plan.wires[v.id]);
+    // A stored jumper kind can predate the mounting rule. Keep the
+    // stored kind for title matching only. Check the raw value in wrong().
+    return list.map(c => ({ ...c, off: 1, k: wireKind(c.a, c.b) }));
   };
 
   // ---- Wires. The layout says which points they join. The data can say what a wire is for: at its end, between two parts, or for the whole connection.
@@ -330,16 +345,18 @@ export function makeSolder(data, plan) {
   const wireLists = () => {
     const used = new Map(), lists = {};
     for (const v of variants) {
-      const list = [...(plan.wires[v.id] || []), ...cablesOf(v)].map(w => {
+      const local = plan.wires[v.id] || [];
+      const list = [...local, ...cablesOf(v)].map((w, i) => {
         const [t, why, color] = wordsOf(w, v);
-        return { w, t, why, color };
+        const saved = plan.cables?.[v.id]?.[i - local.length];
+        return { w, key: wireKey(saved ? { ...saved, off: 1 } : w), t, why, color };
       });
       for (const x of list) {
         const same = list.filter(q => slug(q.t) == slug(x.t));
         if (same.length > 1) same.forEach((q, i) => { q.t += ' ' + (i + 1); });
       }
       for (const x of list) {
-        const key = wireKey(x.w), base = x.t;
+        const { key } = x, base = x.t;
         let n = 1;
         x.t = stepTitle(base);
         while (used.has(slug(x.t)) && used.get(slug(x.t)) != key) x.t = stepTitle(base + ' ' + ++n);
@@ -373,7 +390,7 @@ export function makeSolder(data, plan) {
     const board = boardMap[bid].spec;
     const ends = {};
     for (const w of cablesOf(v)) for (const k of [w.a, w.b]) {
-      if (bAT[k] && (!w.k || !PLUGGABLE.has(contactOf(k)))) ends[k] = (ends[k] || 0) + 1;
+      if (bAT[k] && !PLUGGABLE.has(contactOf(k))) ends[k] = (ends[k] || 0) + 1;
     }
     return solderCheck({ ...board, ends, always: Object.keys(bAT), together: helped(bw, v, bid) }).judge(bw, bAT, Object.fromEntries(Object.entries(boardNetsNow(v, bid)).filter(([, l]) => l.length > 1)));
   };
@@ -423,10 +440,15 @@ export function makeSolder(data, plan) {
         const up = {}, root = x => up[x] === undefined ? x : (up[x] = root(up[x])), join = (a, b) => { a = root(a); b = root(b); if (a != b) up[a] = b; };
         for (const w of plan.wires[v.id]) join(w.a, w.b);
         for (const o of all) for (const grp of o.f.same || []) for (let i = 1; i < grp.length; i++) join(`${o.id}.${grp[0]}`, `${o.id}.${grp[i]}`);
+        const occupied = new Set();
         for (const c of cs) {
           if (!((AT[c.a] || OFF_PT[c.a]) && (AT[c.b] || OFF_PT[c.b]))) { l.push(`cable endpoint missing: ${c.a} - ${c.b}`); continue; }
           if (netOf(c.a, v) != c.net || netOf(c.b, v) != c.net) { l.push(`cable does not match ${c.net}: ${c.a} - ${c.b}`); continue; }
           if (c.k !== wireKind(c.a, c.b)) { l.push(`cable kind does not match contacts: ${c.a} - ${c.b}`); continue; }
+          for (const k of [c.a, c.b]) if (plugs(k)) {
+            if (occupied.has(k)) l.push(sharedPlug(k, c.net));
+            occupied.add(k);
+          }
           join(c.a, c.b);
         }
         for (const [net, pts] of Object.entries(allNetsNow(v))) {
@@ -504,7 +526,7 @@ export function makeSolder(data, plan) {
     const ofExt = j => extW.filter(w => job(w) == j).map(w => {
       // The page shows why beside the endpoints. The agent reads the body.
       const shared = [w.a, w.b].find(k => hits[k]?.length > 1);
-      const instruction = shared ? `Stop. ${frontSay(shared)} has room for only one plug. Keep power off. Ask your agent to change the plan.` : cableStep(w);
+      const instruction = shared ? `Keep power off. See Checks for the connection at ${frontSay(shared)}.` : cableStep(w);
       const b = shared ? instruction : instruction + ' ' + w.why;
       const why = shared || !w.k ? b : w.why;
       return act(w.t, b, [w.id], { wire: w.id, c: w.c, why, under: false, ...(multi && { board: 'all' }) });
@@ -675,8 +697,8 @@ export function makeSolder(data, plan) {
         const { plug } = w;
         if (plug) extChecks.push(['check', 'Wire mixes a plug and a bare end', `For ${w.t}, get one wire with a ${w.plugEnd} end for ${frontSay(plug)} and a bare end for solder. Parts does not count this special wire. Check its current limit. Solder the bare end before you connect the plug.`, [w.id]]);
       }
-      for (const [end, ids] of Object.entries(jumperHits)) if (ids.length > 1) extChecks.push(['check', 'Two jumper wires share one contact', `${cap0(frontSay(end))} has ${ids.length} jumper wires. One pin or socket holds one jumper wire. Add another header pin, or join these wires on the board.`, ids]);
-      const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...extChecks, ...open.filter(c => c[0] == 'check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong ? [] : [
+      for (const [end, ids] of Object.entries(jumperHits)) if (ids.length > 1) extChecks.push(['stop', 'Two jumper wires share one contact', sharedPlug(cap0(frontSay(end)), W.find(w => w.id == ids[0]).net) + '.', ids]);
+      const l = [...stops(W, J), ...kind('stop'), ...kind('check'), ...extChecks, ...open.filter(c => c[0] == 'check'), ...(data.checks || []).filter(c => here(c[5])).map(([k, t, b, on, s]) => [k, t, fill(b), things(on), src(s)]), ...(wrong || extChecks.some(c => c[0] == 'stop') ? [] : [
         ['none', 'No wire covers a point that you need', boardList.every(b => b.spec.most == 2) ? 'Pinbin measured the way of every wire. No solder point gets more than two wires.' : 'Each solder point is within its wire limit.', null],
         ['none', 'Plus and minus do not touch', 'No wire in this plan connects plus to minus. Solder on your real board still can, so do the beep tests.', W.filter(w => w.job != 's').map(w => w.id)], ...kind('none'), ...open.filter(c => c[0] == 'none'),
       ])], rank = c => ['stop', 'check', 'none'].indexOf(c[0]);

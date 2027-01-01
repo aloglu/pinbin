@@ -294,7 +294,7 @@ test('external components (beside: true) plan, wire with contact types, check el
       disp: { part: 'lcd', beside: true, legs: { GND: 'GND', VCC: '5V', SDA: 'SDA', SCL: 'SCL' } },
       clk: { part: 'clk-safe', beside: true, legs: { GND: 'GND', VCC: '5V', SDA: 'SDA', SCL: 'SCL' } },
       coin: { part: 'coin-nr', in: 'clk' },
-      hdr: { part: 'pin-row', n: 5, edge: 'left', me: 'the main header', legs: { 1: 'GND', 2: '5V', 3: 'BTN', 4: 'LAMP', 5: 'GND' } },
+      hdr: { part: 'pin-row', n: 6, edge: 'left', me: 'the main header', legs: { 1: 'GND', 2: '5V', 3: 'BTN', 4: 'LAMP', 5: 'SDA', 6: 'SCL' } },
       hdr2: { part: 'pin-row', n: 4, edge: 'top', me: 'the display header', legs: { 1: 'GND', 2: '5V', 3: 'SDA', 4: 'SCL' } },
       hdr3: { part: 'pin-row', n: 4, edge: 'right', me: 'the clock header', legs: { 1: 'GND', 2: '5V', 3: 'SDA', 4: 'SCL' } },
       b1: { part: 'pbtn', name: 'Mode button', legs: { a: 'BTN', b: 'GND' } },
@@ -365,10 +365,12 @@ test('external components (beside: true) plan, wire with contact types, check el
   assert.match(checkOne(bareLed, false).wrong.join('\n'), /Stop\. The red LED has no resistor/);
   // 2. 3.3 V external sensor powered from external Uno's 5 V -> Stop
   const overV = structuredClone(proj);
+  delete overV.with.disp; // Use its free supply and ground contacts for the sensor.
   overV.with.s33 = { part: 'sens33', beside: true, legs: { GND: 'GND', VCC: '5V', OUT: 'BTN' } };
   assert.match(checkOne(overV, false).wrong.join('\n'), /Stop\. The low-volt sensor does not fit 5 V/);
   // 3. 3.3 V external sensor powered from a 3.3V pin but receiving 5 V signal from 5 V board -> Stop
   const overIo = structuredClone(proj);
+  delete overIo.with.disp;
   overIo.with.ctrl.part = 'ctrl-dual';
   overIo.with.ctrl.legs['3.3V'] = '3V3'; overIo.nets['3V3'] = { job: 'power' };
   overIo.with.s33 = { part: 'sens33', beside: true, legs: { GND: 'GND', VCC: '3V3', OUT: 'LAMP' } };
@@ -406,13 +408,18 @@ test('off-board physical checks flag mixed plug/bare wires and shared jumper con
   const r = checkOne(mix, false);
   assert.equal(r.wrong, undefined, JSON.stringify(r.wrong));
   assert.ok(r.check.includes('Wire mixes a plug and a bare end'), r.check.join(', '));
-  // Shared jumper contact: ctrl.5V feeds both disp.VCC and clk.VCC? Actually on-board r1.1 has 5V, so check two off-board pin-to-pin on SDA/SCL without on-board header:
-  // Put a 3rd off-board device on SDA so disp.SDA gets 2 jumper wires!
+  // Three external contacts need a branch on each of the two bus lines.
   const shared = structuredClone(mix);
   shared.with.ctrl.legs.SDA = 'SDA'; shared.with.ctrl.legs.SCL = 'SCL';
   const r2 = checkOne(shared, false);
-  assert.equal(r2.wrong, undefined, JSON.stringify(r2.wrong));
-  assert.ok(r2.check.includes('Two jumper wires share one contact'), r2.check.join(', '));
+  assert.equal(r2.plan, undefined);
+  for (const net of ['SDA', 'SCL']) assert.match(r2.wrong.join(), new RegExp('on ' + net + ' has room for only one plug.*header row'));
+  shared.with.bus = { part: 'pin-row', n: 6, legs: { 1: 'SDA', 2: 'SDA', 3: 'SDA', 4: 'SCL', 5: 'SCL', 6: 'SCL' } };
+  shared.solder.push({ on: ['bus'] });
+  const fixed = checkOne(shared, false);
+  assert.equal(fixed.wrong, undefined, JSON.stringify(fixed.wrong));
+  const ends = fixed.plan.cables.all.flatMap(w => [w.a, w.b]).filter(k => k.startsWith('bus.'));
+  assert.deepEqual(ends.sort(), ['bus.1', 'bus.2', 'bus.3', 'bus.4', 'bus.5', 'bus.6']);
 });
 
 test('batteries inside holders catch charging hazards, voltage limits, unknown holders, and multi-battery builds', () => {
@@ -423,7 +430,7 @@ test('batteries inside holders catch charging hazards, voltage limits, unknown h
       ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V', SDA: 'SDA', SCL: 'SCL' } },
       clk: { part: clkPart, beside: true, legs: { GND: 'GND', VCC: '5V', SDA: 'SDA', SCL: 'SCL' } },
       coin: { part: coinPart, in: 'clk' },
-      hdr: { part: 'pin-row', n: 4, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '5V', 3: 'SDA', 4: 'SCL' } },
+      hdr: { part: 'pin-row', n: 6, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '5V', 3: 'SDA', 4: 'SCL', 5: 'SDA', 6: 'SCL' } },
       r1: { part: 'r100000', legs: { 1: '5V', 2: 'GND' } },
     },
     nets: { '5V': { job: 'power' } },
@@ -699,7 +706,7 @@ test('audit fixes: external electrical limits, same-pin shorts, jumper ampacity,
     id: 'same-short', name: 'Same short', goal: 'Short via same pin group.', board: 'pcb-a', wire: 'wire-a',
     with: {
       ctrl: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V', SDA: '5V', A4: 'GND' } },
-      hdr: { part: 'pin-row', n: 2, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '5V' } },
+      hdr: { part: 'pin-row', n: 4, edge: 'left', me: 'the header', legs: { 1: 'GND', 2: '5V', 3: 'GND', 4: '5V' } },
     },
     nets: { '5V': { job: 'power' } },
     solder: [{ on: ['hdr'] }],

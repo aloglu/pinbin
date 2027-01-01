@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { take } from '../../pinbin/static/js/records.js';
 import { takeFits } from '../../pinbin/static/js/engine/fit.js';
-import { makeSolder } from '../../pinbin/static/js/engine/solder-project.js';
+import { makeSolder, planCables, solderCast } from '../../pinbin/static/js/engine/solder-project.js';
 import { make } from '../../pinbin/static/js/engine/project.js';
 import { feedNets, withExtraSteps } from '../../pinbin/static/js/engine/steps.js';
 import { parts, HEAT } from './more-boards.mjs';
@@ -78,8 +78,10 @@ for (const [contact, end, prep] of [['pin', 'socket', 'onto'], ['socket', 'pin',
   });
 
 test('one plug cannot hold two wires and two bare ends both need solder', () => {
-  const list = steps(create('pin', false, true)).filter(s => s.wire);
-  assert.equal(list.filter(s => s.b.startsWith('Stop.') && s.why == s.b && /RT of the control/.test(s.b)).length, 2);
+  const saved = create('pin', false, true), list = steps(saved).filter(s => s.wire);
+  assert.match(saved.wrong().join(), /main.RT on GND.*one plug.*header row/);
+  assert.ok(saved.checks().some(c => c[0] == 'stop' && c[1] == 'Two jumper wires share one contact'));
+  assert.equal(list.filter(s => s.b.startsWith('Keep power off. See Checks') && s.why == s.b && /RT of the control/.test(s.b)).length, 2);
   for (const s of steps(create('lead')).filter(s => s.wire)) {
     assert.match(s.b, /Solder one bare end to .*control\. Solder the other to .*reader/);
     assert.doesNotMatch(s.b, /Push/);
@@ -204,7 +206,15 @@ test('a jumper between two pins keeps both plugs and has no bare end warning', (
   const { data, plan } = create('pin');
   data.with.input.part = 'pins';
   for (const w of plan.cables.all) w.k = 'ff';
+  const mounted = makeSolder(data, plan);
+  assert.match(mounted.wrong().join(), /cable kind does not match contacts/);
+  assert.ok(mounted.wires().every(w => !w.k && w.plugEnd == 'socket' && w.plug == w.a));
+  assert.ok(!Object.fromEntries(mounted.needs).ff);
+  data.with.input.beside = true;
+  data.solder = [];
+  plan.place.input = { off: [50, 12] };
   const pr = makeSolder(data, plan);
+  assert.deepEqual(mounted.wires().map(w => w.t), pr.wires().map(w => w.t));
   for (const s of steps(pr).filter(s => s.wire)) {
     assert.match(s.b, /^Take a socket to socket wire\. Connect /);
     assert.equal(s.b.endsWith(' ' + s.why), true);
@@ -411,4 +421,47 @@ test('a mounted controller with no ground wire still has a ground joint for the 
   plan.cables.all = [];
   const test = steps(makeSolder(data, plan)).find(s => s.t == '3 V and ground');
   assert.deepEqual(test.pts, ['main.V', 'main.GND']);
+});
+
+test('the same pins are solder joints on two boards and plugs on a part beside them', () => {
+  const { data, plan } = create('pin');
+  data.boards = { first: { part: 'base', name: 'First board' }, next: { part: 'base', name: 'Next board' } };
+  data.with.input = { part: 'pins', board: 'first', legs: { P: 'RUN' } };
+  data.with.second = { part: 'pins', board: 'next', legs: { P: 'RUN' } };
+  data.with.main.legs = { D1: 'RUN' };
+  data.solder.push({ on: ['second'] });
+  plan.place.input = { ...at(3, 4), board: 'first' };
+  plan.place.second = { ...at(3, 4), board: 'next' };
+  plan.boards = { first: { at: [-22, 0] }, next: { at: [22, 0] } };
+  const cables = planCables(data, solderCast(data), plan.place, plan.boards);
+  assert.deepEqual(cables, [
+    { net: 'RUN', a: 'main.D1', b: 'input.P' },
+    { net: 'RUN', a: 'input.P', b: 'second.P', inter: 1 },
+  ]);
+  plan.cables.all = cables;
+  const pr = makeSolder(data, plan);
+  assert.deepEqual(pr.wrong(), []);
+  assert.equal(pr.cast.main.contact, 'pin');
+  assert.equal(pr.cast.input.contact, 'pad');
+  assert.equal(pr.cast.second.contact, 'pad');
+  const [plug, bridge] = steps(pr).filter(s => s.wire);
+  assert.match(plug.b, /Solder the bare end to the joint behind .*First board.*Push the socket end onto D1/);
+  assert.match(bridge.b, /Solder one bare end to the joint behind .*First board.*Solder the other to the joint behind .*Next board/);
+  assert.equal(Object.fromEntries(pr.needs).ff, undefined);
+});
+
+test('a used row pin cannot take a second plug when a free joint is on the same connection', () => {
+  const { data, plan } = create('pin');
+  data.with.input = { part: 'pins', legs: { P: 'RUN' } };
+  data.with.main.legs = { D1: 'RUN' };
+  data.with.second = { part: 'pins', beside: true, legs: { P: 'RUN' } };
+  data.with.strip = { part: 'row', n: 2, legs: { 1: 'RUN' } };
+  plan.place.strip = at(6, 5);
+  plan.place.second = { off: [80, 2] };
+  const cast = solderCast(data);
+  const cables = planCables(data, cast, plan.place, null, { id: 'all' }, [{ a: 'input.P', b: 'strip.1' }]);
+  assert.deepEqual(cables, [
+    { net: 'RUN', a: 'main.D1', b: 'strip.1', k: 'mf' },
+    { net: 'RUN', a: 'input.P', b: 'second.P' },
+  ]);
 });
