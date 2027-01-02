@@ -6,18 +6,16 @@ on:
       - main
       - "test/**" # Tests a change before it goes to main
     tags:
-      - "v*.*.*"
+      - "v*.*.*" # Only such a tag makes a release. A push to a branch runs the tests, and nothing more
   # Run the tests on every pull request to main, before it is merged.
   pull_request:
     branches:
       - main
-  # Only a person starts a release: the tests, and then the image with the number in pinbin/__init__.py
-  workflow_dispatch:
 
-# A newer push makes the tests of the older one useless
+# A newer push makes the tests of the older one useless. Nothing stops a release
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }} # A push never stops a release
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -92,9 +90,9 @@ jobs:
       - name: Compare the coverage with the minimums
         run: tests/run_all.sh --join parts
 
-  # Before the long tests end: is this a new number, with notes?
+  # Before the long tests end: does the tag fit the code, and does the number have notes?
   number:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -102,16 +100,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
-      - name: Check the number and the notes
+      - name: Check the tag, the number and the notes
         id: number
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Only main becomes a release."; exit 1; }
           NUMBER="$(python3 tests/release.py)"
           python3 tests/release.py notes > /dev/null
-          # 0: the tag is there. 2: it is not there. Anything else: no answer
-          found=0; git ls-remote --exit-code --tags origin "refs/tags/v$NUMBER" || found=$?
-          [ "$found" = 2 ] || { echo "$NUMBER is released already, or GitHub gave no answer."; exit 1; }
+          [ "$GITHUB_REF_NAME" = "v$NUMBER" ] || { echo "The tag is $GITHUB_REF_NAME, but the code says $NUMBER."; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "This commit is not on main."; exit 1; }
+          if gh release view "v$NUMBER" > /dev/null 2>&1; then echo "$NUMBER is released already."; exit 1; fi
           echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
 
   release:
@@ -173,5 +174,5 @@ jobs:
       - name: Publish the release
         run: |
           python3 tests/release.py notes > "$RUNNER_TEMP/notes.md"
-          gh release create "v$NUMBER" --target "$GITHUB_SHA" --title "Pinbin $NUMBER" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$NUMBER" compose.yaml --verify-tag --title "Pinbin $NUMBER" --notes-file "$RUNNER_TEMP/notes.md"
           skopeo copy --all "docker://$IMAGE:$NUMBER" "docker://$IMAGE:latest"

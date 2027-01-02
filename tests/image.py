@@ -21,7 +21,12 @@ def docker(*args, ok=True):
     r = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=120)
     if ok and r.returncode:
         raise SystemExit(f"docker {args[0]} failed: {r.stdout}{r.stderr}")
-    return r.stdout + r.stderr
+    return r.stdout  # Docker writes its warnings to stderr
+
+
+def logs(c):
+    r = subprocess.run(["docker", "logs", c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
+    return r.stdout
 
 
 def start(image, data, *more):
@@ -34,21 +39,21 @@ def running(c):
     """Its address, when it answers."""
     for _ in range(240):
         if docker("inspect", "-f", "{{.State.Running}}", c).strip() != "true":
-            raise SystemExit("It stopped: " + docker("logs", c))
+            raise SystemExit("It stopped: " + logs(c))
         try:
             at = "http://" + docker("port", c, "8080").split()[0]
             send(at, "/healthz")
             return at
         except (OSError, IndexError):
             time.sleep(.5)
-    raise SystemExit("It does not answer: " + docker("logs", c))
+    raise SystemExit("It does not answer: " + logs(c))
 
 
 def stopped(c, says):
     """It must refuse to run, and say why."""
     for _ in range(120):
         if docker("inspect", "-f", "{{.State.Running}}", c).strip() != "true":
-            assert says in docker("logs", c), docker("logs", c)
+            assert says in logs(c), logs(c)
             return
         time.sleep(.5)
     raise SystemExit(f"It runs, but it must stop: {says}")

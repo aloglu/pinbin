@@ -14,8 +14,6 @@ def number():
         raise SystemExit(f"{n} in pinbin/__init__.py must look like 1.2.3.")
     if re.findall(r"ghcr\.io/aloglu/pinbin:(\S+)", read("compose.yaml")) != [n]:
         raise SystemExit(f"compose.yaml must name the image {n}.")
-    if set(re.findall(r"aloglu/pinbin/raw/v(\d[\d.]*)/", read("README.md"))) != {n}:
-        raise SystemExit(f"README.md must get compose.yaml from v{n}.")
     return n
 
 

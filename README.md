@@ -15,7 +15,7 @@ You need [Docker](https://docs.docker.com/get-docker/).
 ```bash
 mkdir -p pinbin/data
 cd pinbin
-curl -fLO https://github.com/aloglu/pinbin/raw/v0.4.0/compose.yaml
+curl -fLO https://github.com/aloglu/pinbin/releases/latest/download/compose.yaml
 echo PINBIN_OPEN=1 > .env
 docker compose up -d
 ```
