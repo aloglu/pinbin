@@ -1,6 +1,6 @@
 # Updating
 
-Pinbin never updates itself. `compose.yaml` names one release, such as `0.4.0`, and this one stays until you change the number. [What is new](../CHANGELOG.md) lists the releases.
+Pinbin never updates itself. `compose.yaml` names one release, such as `0.4.1`, and this one stays until you change the number. [What is new](../CHANGELOG.md) lists the releases.
 
 ## Get a new release
 
