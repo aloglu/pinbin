@@ -1,7 +1,7 @@
 // One picture with a model from all sides, both flat drawings, and the photos of the real part. Look at it before you call a model done.
 //   node tests/browser/model-sheet.mjs /path/model.json /path/sheet.png [front.jpg back.jpg …]     DARK=1 for the dark theme
 // model.json holds the data of newshape.
-// Read "How a model is made" in docs/DESIGN.md. The photos of the owner stay out of the repository.
+// Read "How a model is made" in docs/models.md. The photos of the owner stay out of the repository.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { open, server } from './open.mjs';

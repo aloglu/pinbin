@@ -35,7 +35,7 @@ def test_a_new_pinbin_is_empty(tmp_path, monkeypatch):
 INVENTED = re.compile(r"(^|\.)(example|invalid|test|localhost)$|^(www\.)?example\.(com|org)$|\.example\.com$|^localhost(\.bad)?$|^testserver$|^127\.0\.0\.1$|^192\.168\.1\.2$|^[a-z]+$|^a\.(b|com)$|^pinbin\.example\.bad$", re.I)
 ABOUT = {  # The programs that Pinbin and its tests need, and the rules that they follow
     "bugs.webkit.org", "caddyserver.com", "claude.ai", "claude.com", "developers.cloudflare.com", "docs.docker.com", "docs.github.com", "github.com",
-    "modelcontextprotocol.io", "one.dash.cloudflare.com", "pypi.org", "scripts.sil.org", "www.w3.org", "your-team.cloudflareaccess.com",
+    "modelcontextprotocol.io", "one.dash.cloudflare.com", "pypi.org", "scripts.sil.org", "tailscale.com", "www.w3.org", "your-team.cloudflareaccess.com",
 }
 EXAMPLES = {  # Sources of the parts that Night light and Knob timer need. They stand only in these files
     "atta.szlcsc.com", "cdn.sparkfun.com", "docs.arduino.cc", "www.arduino.cc", "www.artekit.eu", "www.lcsc.com", "www.onsemi.com", "www.sparkfun.com", "www.ti.com",
@@ -68,10 +68,10 @@ def test_the_parts_of_the_tests_are_invented():
 
 
 def test_no_photo_backup_or_other_data():
-    """A new file of another kind is a decision: is it Pinbin, or is it somebody's workshop?"""
+    """A new file of another kind is a decision: is it Pinbin, or is it somebody's workshop? A picture in the docs shows only the invented workshop of tests/sample.py"""
     known = r"""pinbin/examples/(night_light/(project|layout)|part|solder)\.json|pinbin/static/icons/icon-[\w-]+\.png|pinbin/static/(icon|door)\.svg|pinbin/static/app\.webmanifest|pinbin/static/fonts/.*
         |tests/(parts|coverage_min)\.json|tests/projects/(meter|knob_timer)/(project|layout)\.json|tests/models/every-shape\.json|tests/js/(knob_timer\.planned|more-boards\.plans|meter-texts|solder-checks)\.json|tests/js/programs/.*
-        |(package|package-lock|stryker\.config)\.json|\.github/workflows/docker\.yml|LICENSE|Dockerfile|\.env\.example|\.gitignore|\.dockerignore|.*/three-LICENSE\.txt|(compose\.yaml|mise\.toml|pyproject\.toml|requirements(-dev)?\.txt|requirements\.lock)"""
+        |(package|package-lock|stryker\.config)\.json|\.github/workflows/docker\.yml|LICENSE|Dockerfile|docs/images/step\.png|\.env\.example|\.gitignore|\.dockerignore|.*/three-LICENSE\.txt|(compose\.yaml|mise\.toml|pyproject\.toml|requirements(-dev)?\.txt|requirements\.lock)"""
     code = re.compile(r".*\.(js|mjs|py|css|html|md|ino|sh)|" + re.sub(r"\s", "", known))
     assert [f for f in FILES if not code.fullmatch(f)] == []
     photos = [f for f, t in FILES.items() for _ in re.findall(r"data:image/(?:png|jpe?g|webp);base64,[\w+/]{200}", t)]
