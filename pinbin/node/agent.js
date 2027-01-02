@@ -6,8 +6,10 @@ import { plain } from '../static/js/text.js';
 import { DOTS } from '../static/js/engine/dots.js';
 import { FIT, PADS, fitOf, kindOf, takeFits, wideSeats } from '../static/js/engine/fit.js';
 import { bare as stripComments, breadId, inOrder, partOrder, needOf, openOnly, powersOf, readyBread, withHello } from '../static/js/engine/project.js';
-import { busFaults } from '../static/js/engine/limits.js';
+import { busFaults, projectWarnings } from '../static/js/engine/limits.js';
 import { isBoard } from '../static/js/engine/solder-fit.js';
+import { solderElectric } from '../static/js/engine/solder-electric.js';
+import { solderCast } from '../static/js/engine/solder-project.js';
 import { take } from '../static/js/records.js';
 import { NOW, buildOf, drafts, isArchived, isDone, planOf, projects, stateOf, syncBuilds } from '../static/js/projects.js';
 import { ST } from '../static/js/state.js';
@@ -76,6 +78,8 @@ export function layoutOf(d, start, stay) { // The old layout if it is still righ
     if (old.kept || stay) return old;
   }
   if (stay) return { moved: 1 };
+  const dup = duplicateTitles(d, false);
+  if (dup) return { wrong: dup };
   const order = partOrder(d), result = layoutInOrder(inOrder(d, order), null, false);
   if (result.plan) result.plan.partOrder = order;
   return result;
@@ -117,12 +121,57 @@ function layoutAs(d, start, stay, seat, ms = 30000) { // ms: after this time it 
 const BREADS_OK = ['half', 'full'], longer = d => { if (readyBread(P[breadId(d)]) == 'full') return ''; const l = Object.values(P).filter(p => readyBread(p) == 'full').map(p => p.id); return `, or use a full-size breadboard: ${l.length ? `bread: "${l[0]}"` : 'its record needs the ready-made model of a breadboard with the size full, and the project names it in bread'}${d.breads == 2 ? '' : '. If the person has two half-size ones, use breads: 2'}`; }; // What gives more room
 const HUB_NET = n => !!n.hub;
 
+function duplicateTitles(d, solder) {
+  const variants = solder && d.variants ? d.variants : [{ id: 'all' }], dup = [];
+  for (const v of variants) {
+    const here = x => !x || x == v.id;
+    const list = solder
+      ? [...(d.solder || []).filter(s => s.t).map(s => s.t), ...(d.tests || []).filter(s => here(s.only) && s.t).map(s => s.t), ...(d.stages || []).flatMap(s => (s.try || []).filter(x => here(x.only) && x.t).map(x => x.t))]
+      : (d.stages || []).flatMap(s => (s.try || []).filter(x => x.t).map(x => x.t));
+    const plainSeen = new Set(), rawSeen = new Set();
+    for (const t of list) {
+      const k = slug(t);
+      if (!solder && /\{/.test(t)) {
+        if (rawSeen.has(t)) dup.push(k);
+        rawSeen.add(t);
+      } else {
+        if (plainSeen.has(k)) dup.push(k);
+        plainSeen.add(k);
+      }
+    }
+  }
+  if (!dup.length) return null;
+  return [`${d.name || d.id}: two steps have the same title: ${[...new Set(dup)].join(', ')}. Change one of the matching t fields in stages[].try[]${solder ? ', solder[] or tests[]' : ''}.`];
+}
+
+export function preSolderCheck(d) {
+  const dup = duplicateTitles(d, true);
+  if (dup) return { wrong: dup };
+  const cast = solderCast(d), all = Object.values(cast), brain = all.find(o => o.f.supply);
+  const power = Object.keys(d.nets || {}).filter(n => n == 'GND' || ['ground', 'power'].includes(d.nets[n]?.job));
+  const legSay = k => {
+    const i = k.indexOf('.'), o = cast[k.slice(0, i)], n = k.slice(i + 1);
+    const say = o.f.say?.[n] || FIT[o.part]?.say?.[n];
+    return o.f.plain ? `leg ${n} of ${o.me}` : `${say || n} of ${o.me}`;
+  };
+  const stops = [];
+  for (const v of d.variants || [{ id: 'all' }]) {
+    const netOf = k => { const i = k.indexOf('.'), o = cast[k.slice(0, i)], n = k.slice(i + 1); return v.legs && k in v.legs ? v.legs[k] : o?.legs?.[n]; };
+    const E = [...projectWarnings(all, d.code, brain?.id || d.board), ...solderElectric({ all, cast, power, program: d.code, netOf, legSay, wire: P[d.wire], wires: [], wireParts: { mm: P.mm, mf: P.mf, ff: P.ff } })];
+    stops.push(...E.filter(c => c[0] == 'stop'));
+  }
+  if (stops.length) return { wrong: [...new Set(stops.map(c => `${d.name}: Stop. ${c[1]}. ${c[2].replace(/ Do not (build this\. Tell your agent|solder\. Your agent must correct the plan first)\.$/, '')}`))] };
+  return null;
+}
+
 // A board for solder keeps its layout if it is still right, or plans a new one. stay: the person built with the old one, so do not look for another
 function solderLayout(d, stay) {
   if (d.plan) try {
     if (!planOf(d, d.plan).wrong().length) return { plan: d.plan, kept: true };
   } catch { /* A part or place that the old layout needs is gone */ }
   if (stay) return { moved: 1 };
+  const pre = preSolderCheck(d);
+  if (pre) return pre;
   const repaired = repairSolder(d);
   if (repaired) return repaired;
   const r = planSolder(d);
@@ -145,6 +194,7 @@ export function checkOne(d, stay) {
     return checked(d, stay);
   } catch (e) {
     if (e instanceof DesignError) return { wrong: [d.name + ': ' + e.message] };
+    if (typeof process != 'undefined' && process.stderr) process.stderr.write((e?.stack || String(e)) + '\n');
     return { wrong: ['Pinbin could not finish the check because of an internal error. There is no verdict. Do not build. Report this error to the Pinbin team.'] };
   }
 }

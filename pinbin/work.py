@@ -11,7 +11,7 @@ A project is only data. When the data or one of its parts changes, the engine lo
 import re
 import threading
 
-from .engine import Engine, Trouble
+from .engine import Engine, TimedOut, Trouble
 from .kinds import Invalid, cable_kinds
 from .pieces import with_pieces
 from .store import Conflict, Missing
@@ -19,6 +19,8 @@ from .store import Conflict, Missing
 DRAFT = re.compile(r"draft-\d+")
 MODELS = ("shape", "newshape")  # A model says how high a part is, and how long a breadboard is
 NOT_FOR_PLANS = ("note", "place", "suggest", "photo", *MODELS, "owned", "count", "path")
+QUICK_PART = frozenset(("note", "place", "suggest", "photo", "count"))
+SETTLE_TRIES = 8
 
 
 def _layout_note(project, old, parts):
@@ -86,12 +88,13 @@ class Work:
     def _settled(self, look, save):
         """A search can take a minute, and the person goes on in this time. So look again if anything changed, and save only what fits the newest records.
         The engine remembers its answers, so the second look is quick unless something changed that matters to it."""
-        while True:
+        for _ in range(SETTLE_TRIES):
             version = self.store.version()
             found = look()
             with self.store.still():
                 if self.store.version() == version:
                     return save(*found)
+        raise Conflict("Other changes kept arriving while Pinbin checked this, so nothing was saved. Try again.")
 
     def dry(self, actor, message, actions):
         """The same, but nothing is saved. Returns the workshop as it would be, what the actions do, and the projects."""
@@ -145,7 +148,7 @@ class Work:
         return d["actions"], more, told
 
     def _deep(self, actions):
-        """Can these actions change a project? A count, a shopping row or a mark on a step cannot."""
+        """Can these actions change a project? A count, a shopping row, a mark on a step, or a quick note, place or archive cannot."""
         if not isinstance(actions, list):
             return False
         kinds = {r["id"]: k for k, l in self.store.all().items() if isinstance(l, list) for r in l}
@@ -154,8 +157,13 @@ class Work:
                 continue
             if a.get("do") in ("undo", "restore", "model") or a.get("do") == "create" and a.get("kind") == "project":
                 return True
-            if a.get("do") == "edit" and isinstance(a.get("id"), str) and kinds.get(a["id"], "part") in ("part", "project"):  # A new record can come from an action before this one
-                return True
+            if a.get("do") == "edit" and isinstance(a.get("id"), str):
+                kind = kinds.get(a["id"], "part")  # A new record can come from an action before this one
+                fields = a.get("set")
+                if kind == "part" and not (isinstance(fields, dict) and set(fields) <= QUICK_PART):
+                    return True
+                if kind == "project" and not (isinstance(fields, dict) and set(fields) <= {"archived"}):
+                    return True
             if a.get("do") == "create" and a.get("kind") == "part" and isinstance(a.get("data"), dict) and {"fit", "shape", "newshape"} & set(a["data"]):
                 return True
         return False
@@ -184,13 +192,25 @@ class Work:
         for p in after["project"]:
             if (start or {}).get(p["id"]):
                 p["plan"] = start[p["id"]]
-        said = self.engine.ask({"do": "check", "before": _small(before, ids), "after": _small(after, ids), "projects": ids, "fits": fits, "stay": [i for i in ids if i in desk]})
-        wrong = said["wrong"] + [w for id in ids for w in said["projects"][id].get("wrong", [])]
+        if fits:
+            said = self.engine.ask({"do": "check", "before": _small(before, ()), "after": _small(after, ()), "projects": [], "fits": fits, "stay": []})
+            if said["wrong"]:
+                raise Invalid("Not saved. " + " | ".join(dict.fromkeys(said["wrong"])))
+        by_id = {p["id"]: p for p in after["project"]}
+        checked, wrong = {}, []
+        for id in ids:
+            p = by_id[id]
+            try:
+                said = self.engine.ask({"do": "check", "before": _small(before, [id]), "after": _small(after, [id]), "projects": [id], "fits": [], "stay": [id] if id in desk else []})
+            except TimedOut:
+                raise TimedOut(f"The planner took too long for {p['name']} ({id}), so nothing was saved. Use fewer parts, or try again.") from None
+            wrong += said["wrong"] + said["projects"][id].get("wrong", [])
+            checked[id] = said["projects"][id]
         if wrong:
             raise Invalid("Not saved. " + " | ".join(dict.fromkeys(wrong)))
         more, told = [], {}
         for id in ids:
-            new, p = said["projects"][id], next(p for p in after["project"] if p["id"] == id)
+            new, p = checked[id], by_id[id]
             self._keep_the_desk(after, p, new)
             if "plan" in new:
                 p["plan"] = new["plan"]
@@ -208,16 +228,18 @@ class Work:
     def _higher(self, before, after, ids):
         """A new model can be higher, and then a wire goes through it. These projects get another layout if there is one. A model is never refused for this: the page shows the wire as Stop."""
         more, told = [], {}
-        try:
-            said = self.engine.ask({"do": "check", "before": _small(before, ids), "after": _small(after, ids), "projects": ids, "fits": [], "stay": []})["projects"] if ids else {}
-        except Trouble:
-            said = {}
-        for p in after["project"]:
-            new = said.get(p["id"], {})
+        by_id = {p["id"]: p for p in after["project"]}
+        for id in ids:
+            try:
+                said = self.engine.ask({"do": "check", "before": _small(before, [id]), "after": _small(after, [id]), "projects": [id], "fits": [], "stay": []})["projects"]
+            except Trouble:
+                continue
+            new = said.get(id, {})
             if "plan" in new:
+                p = by_id[id]
                 p["plan"] = new["plan"]
-                more.append({"do": "edit", "id": p["id"], "rev": p["rev"], "set": {"plan": new["plan"]}})
-                told[p["id"]] = {"layout": "new", "steps": len(new["steps"]), "check": new["check"]}
+                more.append({"do": "edit", "id": id, "rev": p["rev"], "set": {"plan": new["plan"]}})
+                told[id] = {"layout": "new", "steps": len(new["steps"]), "check": new["check"]}
         return more, told
 
     def _shapes(self, actions, after):

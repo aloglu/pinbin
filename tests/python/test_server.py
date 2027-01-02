@@ -23,7 +23,7 @@ TEAM = "https://team.example"
 @pytest.fixture
 def web(tmp_path, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with TestClient(create_app(tmp_path, "", "")) as c:
+    with TestClient(create_app(tmp_path, "", ""), base_url="http://localhost") as c:
         yield c
 
 
@@ -130,7 +130,7 @@ def test_a_new_pinbin_never_gets_an_old_file(web, tmp_path, monkeypatch):
     copy = tmp_path / "static"
     shutil.copytree(server.STATIC, copy)
     monkeypatch.setattr(server, "STATIC", copy)
-    with TestClient(create_app(tmp_path)) as c:
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as c:
         def names():
             r = c.get("/")
             assert r.headers["cache-control"] == "no-store"
@@ -155,7 +155,7 @@ def test_a_new_pinbin_never_gets_an_old_file(web, tmp_path, monkeypatch):
 def test_another_website_cannot_change_anything(web):
     for h in ({"sec-fetch-site": "cross-site"}, {"sec-fetch-site": "same-site"}, {"origin": "https://bad.example"}, {"origin": "null"}):
         assert send(web, LAMP, headers=h).status_code == 403, h
-    assert send(web, LAMP, headers={"sec-fetch-site": "same-origin", "origin": "http://testserver"}).status_code == 200
+    assert send(web, LAMP, headers={"sec-fetch-site": "same-origin", "origin": "http://localhost"}).status_code == 200
 
 
 def test_it_does_not_start_open_by_mistake(tmp_path, monkeypatch):
@@ -249,3 +249,58 @@ def test_thin_responses_omit_unchanged_shapes(web):
     # Without X-Pinbin-Since, the full shape is returned
     full = web.get("/api/workshop").json()
     assert full["part"][0]["shape"] == shape and full["part"][0]["newshape"] == shape2
+
+
+def test_open_mode_blocks_dns_rebinding_hosts_and_allows_local_and_configured(tmp_path, monkeypatch):
+    """Fix 3: open mode checks Host on every route except /healthz, ignores X-Forwarded-Host, and honors PINBIN_HOSTS."""
+    monkeypatch.setenv("PINBIN_OPEN", "1")
+    monkeypatch.delenv("PINBIN_HOSTS", raising=False)
+    app = create_app(tmp_path, "", "")
+    with TestClient(app, base_url="http://localhost") as c:
+        assert send(c, LAMP).status_code == 200
+        key = c.post("/api/links/lamp").json()["lamp"]
+        # DNS rebinding attempt (Host and Origin evil.example) and other untrusted hosts are refused on every endpoint
+        for bad_host in ("evil.example", "evil.example:8080", "testserver", "localhost.evil.example", "notlocalhost", "localhost:99999", "localhost:0", "[not-ip]", ""):
+            hdr = {"host": bad_host, "origin": f"http://{bad_host}"} if bad_host else {"host": ""}
+            for method, path, extra in (
+                ("get", "/", {}),
+                ("get", "/api/workshop", {}),
+                ("get", "/api/backup", {}),
+                ("get", f"/share/{key}", {}),
+                ("get", "/static/index.html", {}),
+                ("get", "/share/static/index.html", {}),
+                ("post", "/api/changes", {"json": {"ref": "rebind-ref-01", "message": "Bad", "actions": [LAMP]}}),
+                ("post", "/mcp", {"json": {"jsonrpc": "2.0", "id": 1, "method": "ping"}}),
+            ):
+                r = getattr(c, method)(path, headers=hdr, **extra)
+                assert r.status_code == 403, (bad_host, method, path, r.status_code)
+                assert "PINBIN_HOSTS" in r.json()["detail"], (bad_host, r.text)
+            # /healthz stays open
+            assert c.get("/healthz", headers={"host": bad_host}).status_code == 200, bad_host
+
+        # X-Forwarded-Host is ignored in open mode (cannot spoof Host OR Origin match)
+        r_fwd = c.get("/api/workshop", headers={"host": "evil.example", "x-forwarded-host": "localhost"})
+        assert r_fwd.status_code == 403 and "PINBIN_HOSTS" in r_fwd.json()["detail"]
+        r_orig = send(c, LAMP, ref="web-ref-xfh", headers={"host": "localhost:8080", "x-forwarded-host": "evil.example", "origin": "http://evil.example"})
+        assert r_orig.status_code == 403
+
+        # Allowed hosts in open mode: localhost, .localhost, IPv4, IPv6, with or without ports
+        for good_host in ("localhost", "localhost:8080", "LOCALHOST:8080", "pinbin.localhost", "a.b.localhost:8080",
+                          "127.0.0.1", "127.0.0.1:8080", "192.168.1.2:8080", "10.0.0.5:8080", "[::1]", "[::1]:8080", "[2001:db8::1]:8080"):
+            assert c.get("/api/workshop", headers={"host": good_host}).status_code == 200, good_host
+            assert c.get(f"/share/{key}", headers={"host": good_host}).status_code == 200, good_host
+            assert c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers={"host": good_host}).status_code == 200, good_host
+
+    # PINBIN_HOSTS allows explicitly configured names (with or without ports) and still refuses others
+    monkeypatch.setenv("PINBIN_HOSTS", "pinbin.test, pi.home.test, my_pinbin")
+    with TestClient(create_app(tmp_path, "", ""), base_url="http://pinbin.test") as c:
+        for h in ("pinbin.test", "pinbin.test:8080", "PINBIN.TEST", "pi.home.test", "pi.home.test:9000", "my_pinbin:8000", "localhost"):
+            assert c.get("/api/workshop", headers={"host": h}).status_code == 200, h
+        for h in ("evil.example", "testserver", "sub.pinbin.test"):
+            r = c.get("/api/workshop", headers={"host": h})
+            assert r.status_code == 403 and "PINBIN_HOSTS" in r.json()["detail"], h
+
+    # Invalid PINBIN_HOSTS fails fast on startup
+    monkeypatch.setenv("PINBIN_HOSTS", "https://pinbin.test")
+    with pytest.raises(RuntimeError, match="PINBIN_HOSTS"):
+        create_app(tmp_path, "", "")

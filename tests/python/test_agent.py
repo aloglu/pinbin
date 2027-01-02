@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from pinbin.engine import Engine, Trouble
+from pinbin.engine import Engine, TimedOut, Trouble
 from pinbin.kinds import EXAMPLES, KINDS
 from pinbin.mcp import INSTRUCTIONS, TOOLS, TOPICS
 from pinbin.server import create_app
@@ -32,7 +32,7 @@ def ready(tmp_path_factory):
 def web(tmp_path, monkeypatch, ready):
     monkeypatch.setenv("PINBIN_OPEN", "1")
     (tmp_path / "pinbin.db").write_bytes(ready)
-    with TestClient(create_app(tmp_path, "", "")) as c:
+    with TestClient(create_app(tmp_path, "", ""), base_url="http://localhost") as c:
         yield c
 
 
@@ -100,9 +100,6 @@ def test_the_guides(web):
     text = good(web, "guide", topic="part")  # The person must hear early that a photo is not good enough
     assert "look at them first, before any other work" in text and "Say which photo you need again" in text and "Never guess" in text and "85.6 × 54 mm" in text
     assert "ask for that photo again" in INSTRUCTIONS
-    text = good(web, "guide", topic="project")
-    example = json.loads(text.split("```json\n")[1].split("```")[0])
-    assert example == {k: v for k, v in EXAMPLES["night"].items() if k != "plan"}
 
 
 def test_the_agent_hears_the_same_state_as_the_person(web):
@@ -321,12 +318,25 @@ def test_when_the_engine_does_not_answer(web, tmp_path, capsys):
 
 
 def test_the_engine_remembers_only_a_few_answers(monkeypatch):
-    e, runs = Engine(), []
-    monkeypatch.setattr(e, "_run", lambda raw: runs.append(raw) or b"1")
-    for i in [*range(9), 8, 0]:
-        e.ask({"n": i})
-    assert len(runs) == 10 and len(e._known) == 8
-    assert issubclass(Trouble, Exception)
+    # Holds more than 8 answers, separates pictures from checks, and bounds by bytes
+    e, runs = Engine(max_items=12, max_bytes=200, picture_items=2, picture_bytes=200), []
+    monkeypatch.setattr(e, "_run", lambda raw: runs.append(raw) or (b'"' + b"x" * 20 + b'"'))
+    for i in range(10):
+        e.ask({"do": "check", "n": i})
+    assert len(runs) == 10 and len(e._known) == 9  # 9 * 22 = 198 <= 200; 10th evicted 1st by byte limit
+    # Pictures do not evict check answers
+    for i in range(3):
+        e.ask({"do": "picture", "n": i})
+    assert len(e._pictures) == 2 and len(e._known) == 9
+    # Cached check hits without calling _run again
+    before = len(runs)
+    e.ask({"do": "check", "n": 9})
+    assert len(runs) == before
+    # Oversized single answer is not cached and does not exceed byte limit
+    monkeypatch.setattr(e, "_run", lambda raw: runs.append(raw) or (b'"' + b"y" * 250 + b'"'))
+    assert len(e.ask({"do": "check", "big": 1})) == 250
+    assert sum(len(v) for v in e._known.values()) <= 200
+    assert issubclass(Trouble, Exception) and issubclass(TimedOut, Trouble)
 
 
 def dim(**more):
@@ -342,7 +352,7 @@ def test_a_draft_waits_and_then_becomes_a_project(web):
     text, bad = change(web, R470, dim(), want, care, ref="draft-ref-1", draft=True)
     assert not bad, text
     id = f"draft-{before['version'] + 1}"
-    assert "http://testserver/drafts/dim-light\n" in text and "# Dim light" in text and "State: Draft" in text and "With 470 Ω" in text
+    assert "http://localhost/drafts/dim-light\n" in text and "# Dim light" in text and "State: Draft" in text and "With 470 Ω" in text
     now1 = web.get("/api/workshop").json()
     assert {k: now1[k] for k in ("part", "buy", "project", "build")} == {k: before[k] for k in ("part", "buy", "project", "build")}  # Nothing else moved
     d = now1["draft"][0]
@@ -658,7 +668,7 @@ def to(web, id, place):
 
 
 def test_the_agent_sees_the_places_without_drawers(web):
-    assert "OTHER PLACES: name" in good(web, "look") and "Blue box | 1 part | http://testserver/settings/storage/blue-box" in good(web, "look", kind="organizer")
+    assert "OTHER PLACES: name" in good(web, "look") and "Blue box | 1 part | http://localhost/settings/storage/blue-box" in good(web, "look", kind="organizer")
     text, bad = change(web, to(web, "uno", "blue BOX"))
     assert not bad and now(web, "part", "uno")["place"] == "Blue box"  # The same place, and not a second one
     text = good(web, "look", find="blue box")
@@ -674,9 +684,9 @@ def test_the_address_of_a_place_opens_its_page(web):
     change(web, DESK)
     change(web, to(web, "uno", "Déjà  vu/2"), to(web, "lcd", "déja-vu 2"), to(web, "ledr", "Desk-organizer!"), to(web, "ledy", "抽屉"), to(web, "buzz", "apple box!"), to(web, "npn", "Desk organizer, A1"))
     links = [r.rpartition(" | ")[2] for r in good(web, "look", kind="organizer").split("\n") if "http" in r and "OTHER" not in r]
-    assert len(links) == 5 and len(set(links)) == 5 and "http://testserver/settings/storage/desk-organizer" not in links  # Two that look the same, one like an organizer, and one without a Latin letter
-    assert "http://testserver/settings/storage/d%C3%A9ja-vu%202" in links and "http://testserver/settings/storage/D%C3%A9j%C3%A0%20vu%2F2" in links
-    assert links[0] == "http://testserver/settings/storage/apple-box"  # From A to Z, and small letters are not after Z
+    assert len(links) == 5 and len(set(links)) == 5 and "http://localhost/settings/storage/desk-organizer" not in links  # Two that look the same, one like an organizer, and one without a Latin letter
+    assert "http://localhost/settings/storage/d%C3%A9ja-vu%202" in links and "http://localhost/settings/storage/D%C3%A9j%C3%A0%20vu%2F2" in links
+    assert links[0] == "http://localhost/settings/storage/apple-box"  # From A to Z, and small letters are not after Z
 
 
 def test_the_agent_hears_which_parts_lost_their_drawer(web):
@@ -722,7 +732,7 @@ def test_a_new_model_waits_and_the_person_keeps_it(web):
     make = {"do": "create", "kind": "part", "id": "thing", "data": EVERY}
     assert "This is what would happen" in change(web, make, **{"try": True})[0] and all(p["id"] != "thing" for p in web.get("/api/workshop").json()["part"])
     text, bad = change(web, make)
-    assert not bad and "The new 3D model of Every shape waits" in text and "http://testserver/parts/every-shape" in text
+    assert not bad and "The new 3D model of Every shape waits" in text and "http://localhost/parts/every-shape" in text
 
     def part():
         return next(p for p in web.get("/api/workshop").json()["part"] if p["id"] == "thing")
@@ -1281,3 +1291,223 @@ def test_worn_only_for_a_solder_project_with_one_battery(web):
     assert now(web, "project", "meter")["worn"] is True
     message = good(web, "read", ids=["meter"])
     assert "Battery protection" in message and "Test on the desk before you wear it" in message
+
+
+def test_quick_edits_skip_work_lock_and_mixed_edits_still_wait(web):
+    """Fix 1f: quick part/project edits do not wait for Work._one, while mixed or deep edits still go through _look."""
+    import threading
+    work, store = web.app.state.work, web.app.state.store
+    # Ensure a drawer exists so suggest can be tested too
+    assert not change(web, DESK)[1]
+    ldr = now(web, "part", "ldr")
+    night = now(web, "project", "night")
+    # Hold Work._one on the main thread; quick edits on another thread must finish immediately
+    with work._one:
+        results = {}
+        def run(name, actions):
+            try:
+                results[name] = work.change(f"quick-{name}-0001", "owner", "Quick", actions)
+            except Exception as e:
+                results[name] = e
+        quick_cases = [
+            ("note", [{"do": "edit", "id": "ldr", "rev": ldr["rev"], "set": {"note": "Fast note"}}]),
+            ("place", [{"do": "edit", "id": "ldr", "rev": ldr["rev"] + 1, "set": {"place": "Tray 1"}}]),
+            ("suggest", [{"do": "edit", "id": "ldr", "rev": ldr["rev"] + 2, "set": {"suggest": {"place": "@desk/1", "why": "Fits"}}}]),
+            ("photo", [{"do": "edit", "id": "ldr", "rev": ldr["rev"] + 3, "set": {"photo": "ldr.webp"}}]),
+            ("count", [{"do": "edit", "id": "ldr", "rev": ldr["rev"] + 4, "set": {"count": "a handful"}}]),
+            ("archived", [{"do": "edit", "id": "night", "rev": night["rev"], "set": {"archived": True}}]),
+        ]
+        for name, actions in quick_cases:
+            t = threading.Thread(target=run, args=(name, actions))
+            t.start()
+            t.join(timeout=2)
+            assert not t.is_alive(), f"quick edit {name} blocked on Work._one"
+            assert isinstance(results[name], dict) and results[name]["change"] > 0, (name, results[name])
+        # A mixed change (one quick + one non-quick) MUST wait for Work._one
+        mixed = [
+            {"do": "edit", "id": "ldr", "rev": now(web, "part", "ldr")["rev"], "set": {"note": "Mixed"}},
+            {"do": "edit", "id": "night", "rev": now(web, "project", "night")["rev"], "set": {"goal": "Mixed goal."}},
+        ]
+        t_mixed = threading.Thread(target=run, args=("mixed", mixed))
+        t_mixed.start()
+        t_mixed.join(timeout=0.15)
+        assert t_mixed.is_alive(), "mixed change must wait for Work._one"
+    t_mixed.join(timeout=5)
+    assert not t_mixed.is_alive() and isinstance(results["mixed"], dict)
+    # _look rules are not lost: plan and shape edits are still refused
+    assert "Leave plan out" in change(web, {"do": "edit", "id": "night", "rev": now(web, "project", "night")["rev"], "set": {"plan": {}}})[0]
+    assert "newshape" in change(web, {"do": "edit", "id": "ldr", "rev": now(web, "part", "ldr")["rev"], "set": {"shape": {"ready": "pins", "n": 2}}})[0]
+
+
+def test_which_changes_need_the_planner(web):
+    """One quick field never takes another field with it, and anything that a layout can depend on is not quick."""
+    deep = lambda id, fields: web.app.state.work._deep([{"do": "edit", "id": id, "rev": 1, "set": fields}])
+    assert not deep("ldr", {"note": "a", "place": "b", "suggest": {}, "photo": "c", "count": "d"}) and not deep("night", {"archived": True})
+    for field in ("fit", "pins", "care", "check", "name", "newshape", "shape"):
+        assert deep("ldr", {field: "x"}) and deep("ldr", {"note": "a", field: "x"}), field
+    for field in ("goal", "with", "nets", "stages", "plan", "note", "place"):  # A note of a part is quick, but a project has no such field
+        assert deep("night", {field: "x"}) and deep("night", {"archived": True, field: "x"}), field
+    assert deep("ldr", None) and deep("night", ["archived"]) and deep("new-in-this-change", {"fit": {}})
+
+
+def test_each_fault_from_the_planner_stops_the_change(web, monkeypatch):
+    work, real, jobs = web.app.state.work, web.app.state.work.engine.ask, []
+
+    def faulty(where, fault):
+        def ask(job):
+            said = real(job)
+            if job["do"] != "check" or bool(job["projects"]) != (where != "fits"):
+                return said
+            if where == "project":
+                return {**said, "projects": {i: {**p, "wrong": [fault]} for i, p in said["projects"].items()}}
+            return {**said, "wrong": [fault]}
+        return ask
+
+    for n, (where, action) in enumerate([("project", {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Bright."}}), ("change", {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Bright."}}),
+                                         ("fits", {"do": "edit", "id": "r1000", "rev": 1, "set": {"fit": {"ohm": 1000}}})]):
+        was = web.get("/api/workshop").json()
+        monkeypatch.setattr(work.engine, "ask", faulty(where, f"Fault {n} here."))
+        text, bad = change(web, action)
+        assert bad and f"Not saved. Fault {n} here." in text, (where, text)
+        assert web.get("/api/workshop").json() == was, where
+
+    # Only a project on the desk keeps its layout in the planner
+    monkeypatch.setattr(work.engine, "ask", lambda job: jobs.append((job["projects"], job["stay"])) or real(job) if job["do"] == "check" else real(job))
+    assert not change(web, {"do": "create", "kind": "build", "id": "build-night-1", "data": {"project": "night", "state": "built"}})[1]
+    assert not change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Bright."}}, {"do": "edit", "id": "timer", "rev": 1, "set": {"goal": "Tick."}})[1]
+    assert jobs == [(["night"], ["night"]), (["timer"], [])]
+
+
+def test_settled_is_bounded_and_ordinary_note_uses_engine_cache(web, monkeypatch):
+    """Fix 1g: _settled raises Conflict when changes never stop, and succeeds quickly via engine cache after one quick edit."""
+    work, store = web.app.state.work, web.app.state.store
+    # 1. Ordinary note edit while a plan runs: second look hits the engine cache, so _run runs only once
+    real_run, run_count = work.engine._run, []
+    def counting_run(raw):
+        run_count.append(raw)
+        out = real_run(raw)
+        if len(run_count) == 1:
+            ldr = next(p for p in store.all()["part"] if p["id"] == "ldr")
+            work.change("concurrent-note-1", "owner", "Note", [{"do": "edit", "id": "ldr", "rev": ldr["rev"], "set": {"note": "During plan"}}])
+        return out
+    monkeypatch.setattr(work.engine, "_run", counting_run)
+    text, bad = change(web, {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Bright."}})
+    assert not bad, text
+    assert len(run_count) == 1, "second look in _settled must hit engine cache after an unrelated note edit"
+    assert now(web, "part", "ldr")["note"] == "During plan" and now(web, "project", "night")["goal"] == "Bright."
+
+    # 2. Endless concurrent edits bound _settled and raise Conflict with a plain sentence
+    calls = 0
+    def always_bump():
+        nonlocal calls
+        calls += 1
+        store.apply(f"bump-ref-{calls:06}", "owner", "Bump", [{"do": "add", "id": "ledr", "more": 1}])
+        return ([], [], {})
+    from pinbin.store import Conflict
+    with pytest.raises(Conflict, match="kept arriving"):
+        work._settled(always_bump, lambda *a: a)
+    assert calls == 8
+
+
+def test_per_project_engine_runs_sequential_timeout_names_project_and_higher_survives(web, monkeypatch):
+    """Fix 2a: each project gets its own sequential engine run; timeout names the project and saves nothing; _higher survives Trouble."""
+    work = web.app.state.work
+    real_ask = work.engine.ask
+    seen_jobs, active, max_active = [], 0, 0
+
+    def spy_ask(job):
+        nonlocal active, max_active
+        active += 1
+        max_active = max(max_active, active)
+        try:
+            if job["do"] == "check":
+                seen_jobs.append(job["projects"])
+            return real_ask(job)
+        finally:
+            active -= 1
+
+    monkeypatch.setattr(work.engine, "ask", spy_ask)
+    # Editing two projects in one change runs one project per engine call, sequentially
+    text, bad = change(web,
+                       {"do": "edit", "id": "night", "rev": 1, "set": {"goal": "Glow."}},
+                       {"do": "edit", "id": "timer", "rev": 1, "set": {"goal": "Tick."}})
+    assert not bad, text
+    assert seen_jobs == [["night"], ["timer"]] and max_active == 1
+
+    # Timeout on the second project names it and saves nothing (including the first project!)
+    def slow_second(job):
+        if job["do"] == "check" and job["projects"] == ["timer"]:
+            raise TimedOut("The planner took too long, so nothing was saved.")
+        return real_ask(job)
+    monkeypatch.setattr(work.engine, "ask", slow_second)
+    text, bad = change(web,
+                       {"do": "edit", "id": "night", "rev": 2, "set": {"goal": "Should roll back."}},
+                       {"do": "edit", "id": "timer", "rev": 2, "set": {"goal": "Slow."}})
+    assert bad and "Knob timer" in text and "timer" in text and "too long" in text
+    assert now(web, "project", "night")["goal"] == "Glow." and now(web, "project", "timer")["goal"] == "Tick."
+
+    # _higher: a Trouble on one project does not refuse the new model and still checks the next project
+    higher_seen = []
+    def fail_first_higher(job):
+        if job["do"] == "check":
+            higher_seen.append(job["projects"])
+            if job["projects"] == ["night"]:
+                raise TimedOut("slow")
+        return real_ask(job)
+    monkeypatch.setattr(work.engine, "ask", fail_first_higher)
+    btn = now(web, "part", "btn")
+    text, bad = change(web, {"do": "edit", "id": "btn", "rev": btn["rev"], "set": {"newshape": eye(10)}})
+    assert not bad, text
+    assert now(web, "part", "btn")["newshape"] == eye(10)
+    assert ["night"] in higher_seen and ["timer"] in higher_seen
+
+
+def test_engine_prints_stderr_even_when_exit_code_is_zero(tmp_path, capsys):
+    """Fix 2b: engine.py prints stderr also when worker exits with code 0."""
+    noisy = tmp_path / "noisy"
+    noisy.write_text('#!/bin/sh\necho "TypeError: boom at agent.js:42" >&2\nprintf \'{"ok":true}\'\n')
+    noisy.chmod(0o755)
+    e = Engine(str(noisy))
+    assert e.ask({"do": "check"}) == {"ok": True}
+    assert "TypeError: boom at agent.js:42" in capsys.readouterr().out
+
+
+def test_slim_workshop_for_tell_and_feasibility_is_byte_identical(web, monkeypatch):
+    """Fix 2c: _tell and feasibility send only needed models/records and return byte-for-byte identical text."""
+    from pinbin.mcp import _slim_workshop
+    # Create a draft and an active build, plus an unused part with a large custom 3D model
+    big_shape = {"from": {"title": "Invented", "text": "Unused."}, "size": [20, 20],
+                 "items": [{"is": "box", "size": [20, 20, 4], "at": [0, 0, 0]}]}
+    assert not change(web, {"do": "create", "kind": "part", "id": "big-unused",
+                            "data": {"name": "Big unused module", "type": "Sensors", "newshape": big_shape}})[1]
+    assert not change(web, {"do": "keep", "id": "big-unused", "rev": 1})[1]
+    assert not change(web, R470, dim(), draft=True)[1]
+    night_on_the_desk(web)
+    full = web.app.state.store.all()
+    engine = web.app.state.work.engine
+
+    # Every sample project + the draft: byte-for-byte identical tell()
+    draft_id = full["draft"][0]["id"]
+    for pid in ("night", "timer", "meter", draft_id):
+        slim = _slim_workshop(full, pid)
+        unused_part = next(p for p in slim["part"] if p["id"] == "big-unused")
+        assert "shape" not in unused_part and "newshape" not in unused_part
+        # Breadboard model must stay for breadboard size
+        assert "shape" in next(p for p in slim["part"] if p["id"] == "bread")
+        t_full = engine.ask({"do": "tell", "workshop": full, "project": pid})
+        t_slim = engine.ask({"do": "tell", "workshop": slim, "project": pid})
+        assert t_slim == t_full, f"tell mismatch for {pid}"
+
+    # Feasibility: inventory only and candidate ids across all methods, with an active build on the desk
+    slim_f = _slim_workshop(full)
+    assert "shape" not in next(p for p in slim_f["part"] if p["id"] == "big-unused")
+    assert "shape" in next(p for p in slim_f["part"] if p["id"] == "bread")
+    assert [p["id"] for p in slim_f["project"]] == ["night", "meter"]  # active build (night) + trial (meter), timer dropped
+    for goal, ids, method in [
+        ("A blinking light", [], "both"),
+        ("A blinking light", ["uno", "bread", "ledr", "r220"], "breadboard"),
+        ("A soldered gauge", ["pcb-a", "board-a", "r220", "ledr"], "solder"),
+    ]:
+        f_full = engine.ask({"do": "feasibility", "workshop": full, "goal": goal, "ids": ids, "method": method})
+        f_slim = engine.ask({"do": "feasibility", "workshop": slim_f, "goal": goal, "ids": ids, "method": method})
+        assert f_slim == f_full, f"feasibility mismatch for {(ids, method)}"

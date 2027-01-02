@@ -23,7 +23,7 @@ def data(tmp_path):
 @pytest.fixture
 def web(data, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with TestClient(create_app(data, "", "")) as c:
+    with TestClient(create_app(data, "", ""), base_url="http://localhost") as c:
         yield c
 
 
@@ -176,13 +176,13 @@ def test_a_restore_and_a_backup_leave_the_links_alone(web, data):
     new = share(web, "uno")
     web.post(f"/api/restore/{web.post('/api/restore', content=file).json()['id']}")
     assert web.get(at).status_code == 404 and web.get(new).status_code == 200
-    with TestClient(create_app(data, "", "")) as again:  # Also after a new start
+    with TestClient(create_app(data, "", ""), base_url="http://localhost") as again:  # Also after a new start
         assert again.get(new).status_code == 200
 
 
 def test_only_shared_links_are_open(data, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with TestClient(create_app(data, "", "")) as c:
+    with TestClient(create_app(data, "", ""), base_url="http://localhost") as c:
         at = share(c, "ledr")
     monkeypatch.delenv("PINBIN_OPEN")
     with TestClient(create_app(data, TEAM, "pinbin")) as c:
@@ -252,7 +252,7 @@ def test_all_of_pinbin_brings_what_a_project_needs():
 
 def test_all_of_pinbin_changes_nothing(data, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with TestClient(create_app(data, "", "")) as c:
+    with TestClient(create_app(data, "", ""), base_url="http://localhost") as c:
         at = share(c, "*")
     monkeypatch.delenv("PINBIN_OPEN")
     with TestClient(create_app(data, TEAM, "pinbin")) as c:

@@ -135,3 +135,60 @@ test('thin responses keep cached 3D models and fall back to full load if a model
   assert.equal(JSON.stringify(p.js('P.newp.shape')), JSON.stringify(shape));
   assert.equal(p.sent.length, 3);
 });
+
+test('temporary refusals (403, 408, 429) offer Try again and retry with the same ref', async () => {
+  for (const [code, body, expect] of [
+    [403, { detail: 'Try again soon.' }, /Not saved\. Try again soon\./],
+    [408, new SyntaxError('html'), /Not saved\. Pinbin could not save this right now\./],
+    [429, {}, /Not saved\. Pinbin could not save this right now\./],
+  ]) {
+    const p = await page([[code, body], ok(2, 3, true)]);
+    assert.equal(await p.js(add), code);
+    assert.equal(p.sent.length, 1);
+    assert.match(p.said[0].msg, expect);
+    assert.equal(p.said[0].word, 'Try again');
+    p.said[0].act();
+    await p.js('line');
+    assert.equal(p.sent.length, 2);
+    assert.equal(p.sent[1].body.ref, p.sent[0].body.ref);
+    assert.equal(p.js('P.led.own'), 3);
+  }
+});
+
+test('quick writes use the short timeout, planning changes keep the long one, and waiting refreshes coalesce', async () => {
+  const timeouts = [], sent = [], gates = [];
+  const proj = [{ id: 'p1', rev: 1, name: 'P1', goal: 'g', board: 'uno', with: {} }];
+  const fetch = async (url, o) => {
+    sent.push({ url, body: o?.body && JSON.parse(o.body) });
+    if (gates.length) await gates.shift();
+    if (url.startsWith('/api/workshop')) return { type: 'basic', ok: false, status: 204, json: async () => ({}) };
+    return { type: 'basic', ok: true, status: 200, json: async () => ({ change: 2, again: false, workshop: { ...now(2, 3), project: proj } }) };
+  };
+  const AbortSignalMock = { timeout: ms => (timeouts.push(ms), undefined) };
+  const js = await load({
+    part: [{ id: 'led', rev: 1, name: 'LED', type: 'x', owned: 2 }],
+    project: proj,
+  }, { fetch, setTimeout: f => setTimeout(f, 0), AbortSignal: AbortSignalMock });
+
+  await js(`change('Note', () => [{ do: 'edit', id: 'led', rev: 1, set: { note: 'Hi' } }], '')`);
+  await js(`change('Archive', () => [{ do: 'edit', id: 'p1', rev: 1, set: { archived: true } }], '')`);
+  await js(`change('Keep', () => [{ do: 'keep', id: 'draft-1', rev: 1 }], '')`);
+  await js(`change('Model', () => [{ do: 'edit', id: 'led', rev: 1, set: { newshape: {} } }], '')`);
+  assert.deepEqual(timeouts, [15000, 15000, 120000, 120000]);
+
+  // Coalesce multiple waiting refreshes behind an in-flight change
+  sent.length = 0;
+  let release;
+  gates.push(new Promise(r => { release = r; }));
+  const first = js(`change('Count', () => [{ do: 'add', id: 'led', more: 1 }], '')`);
+  await new Promise(setImmediate);
+  const r1 = js('queueRefresh(true)');
+  const r2 = js('queueRefresh(false)');
+  const r3 = js('queueRefresh(true, true)');
+  assert.equal(r1, r2); assert.equal(r2, r3);
+  release();
+  await Promise.all([first, r1]);
+  const polls = sent.filter(s => s.url.startsWith('/api/workshop'));
+  assert.equal(polls.length, 1);
+  assert.equal(polls[0].url, '/api/workshop?since=-1');
+});

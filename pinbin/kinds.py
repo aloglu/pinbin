@@ -24,8 +24,8 @@ def from_files(folder):
         "plan": json.loads((folder / "layout.json").read_text("utf-8"))} | ({"code": program.read_text("utf-8").strip()} if program.exists() else {})
 
 
-# Two finished projects, as records: for a new workshop, the tests and the agent. Each folder also opens in the Arduino app. The easy one is first
-EXAMPLES = dict(from_files(Path(__file__).parent / "examples" / f) for f in ("night_light", "knob_timer"))
+# A finished project, as a record: for the guide of the agent and the tests. A new workshop stays empty. The folder also opens in the Arduino app
+EXAMPLES = dict(from_files(Path(__file__).parent / "examples" / f) for f in ("night_light",))
 
 
 class Invalid(ValueError):

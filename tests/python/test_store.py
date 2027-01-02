@@ -8,6 +8,7 @@ import pytest
 
 from pinbin.kinds import EXAMPLES, Invalid, check
 from pinbin.store import Conflict, Missing, Store, readable
+from tests.sample import METER, TIMER
 
 LAMP = {"do": "create", "kind": "part", "id": "lamp", "data": {"name": "Red LED", "type": "Lights and sound"}}
 N = iter(range(10**6))
@@ -363,7 +364,7 @@ def test_a_dry_run_saves_nothing(s):
 
 
 def test_the_examples_are_good_records():
-    for data in EXAMPLES.values():
+    for data in (*EXAMPLES.values(), TIMER[1], METER[1]):
         assert check("project", data) == data
 
 

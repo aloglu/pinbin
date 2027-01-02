@@ -1,14 +1,18 @@
 # A part
 
-```
-{"name": "Distance sensor, HC-SR04", "type": one of the types below, "model": "HC-SR04",
- "what": "What it does for the person.", "care": "What to take care of.",
- "facts": [{"name": "Power", "value": "5 V", "say": "What that means.", "src": 0}],
- "pins": [{"name": "Trig", "role": "Starts a measurement", "say": "…"}],
- "check": [{"title": "Read the names on your board", "say": "…", "src": 0}],
- "src": [{"name": "Maker's sheet", "url": "https://…", "say": "What it proves"}],
- "unsure": true, "place": "Drawer 2", "note": "…", "fit": {…}}
-```
+Before you write your first part, read `guide("example-part")`. It shows one complete record with all of this:
+
+| Field | Meaning |
+|---|---|
+| `name`, `type`, `model` | What it is called, its kind, and the exact version |
+| `what`, `care` | What it does for the person, and what to take care of |
+| `facts` | `name`, `value`, `say` (what that means) and `src` |
+| `pins` | `name`, `role` and `say` |
+| `check` | What the person must look at: `title`, `say` and `src` |
+| `src` | The sources: `name`, `url` and `say` (what it proves) |
+| `unsure` | `true` while you have not compared it with the maker's page |
+| `place`, `note`, `fit` | Where it is, a note, and how it stands on a breadboard. See below |
+
 Only `name` and `type` are needed. `name` is the real name that shops and makers use, then the size, the model or the color: `Slide potentiometer, 50 kΩ`, not `Knob that you push`. With it, the person can search for the part. Explain it in plain words in `what`. If a part with this name exists, read “Another one of the same” in the guide “start” first. Types: {TYPES}. `src` in a fact is the row in the list `src`. The first row is 0. Before you write a `place`, look which places exist, and use the same words. Read “Storage” in the guide “start”. A `note` can have simple Markdown: `**bold**`, `*italic*`, `# heading`, `- list` and `[name](https://…)`. Pinbin keeps the count itself: create the part, then use `add` or `count` in the same change.
 
 ## Its picture

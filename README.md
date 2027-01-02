@@ -47,6 +47,7 @@ They are in the file `.env`.
 | Name | What it does |
 | --- | --- |
 | `PINBIN_OPEN=1` | There is no sign-in. Use this only on a computer that nobody else can reach. |
+| `PINBIN_HOSTS` | Other names for this Pinbin in open mode, separated by commas, such as `pinbin.local`. Without this, only `localhost` and number addresses such as `192.168.1.2` work. This stops other websites from reading your records. |
 | `PINBIN_URL` | The address of this Pinbin, such as `https://pinbin.example.com`. You sign in with a passkey. |
 | `CF_TEAM_DOMAIN`, `CF_POLICY_AUD` | [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) does the sign-in. Set both: the address of your team, and the audience tag of the application. Pinbin checks each request. With `PINBIN_URL` too, you need both. |
 | `PINBIN_USER` | The user and group that own the folder `data`, such as `1000:1000`. |

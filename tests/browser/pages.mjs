@@ -316,6 +316,32 @@ export const use = size => async t => {
     await net(false); await p.tap('#toast button', 'Try again'); await saved('screw-5', 'owned', 6);
   });
 
+  await t.test('temporary 429 refusal offers Try again with same ref', async () => {
+    await p.go('part-screw-5'); await p.tap('#rows [data-k=edit][data-i=owned]');
+    const refs = [];
+    let block429 = true;
+    const onPause = r => {
+      if (!r.request.url.includes('/api/changes')) return p.send('Fetch.continueRequest', { requestId: r.requestId }).catch(() => {});
+      if (r.request.postData) refs.push(JSON.parse(r.request.postData).ref);
+      if (block429) return p.send('Fetch.fulfillRequest', { requestId: r.requestId, responseCode: 429, responseHeaders: [{ name: 'Content-Type', value: 'text/plain' }], body: Buffer.from('Too many').toString('base64') }).catch(() => {});
+      return p.send('Fetch.continueRequest', { requestId: r.requestId }).catch(() => {});
+    };
+    p.on('Fetch.requestPaused', onPause);
+    await p.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/changes*' }] });
+    try {
+      await p.tap('[data-add="1"][data-of=owned]');
+      await p.toast(/Not saved\. Pinbin could not save this right now/);
+      assert.equal(await p.text('#toast button'), 'Try again');
+      block429 = false;
+      await p.tap('#toast button', 'Try again');
+      await saved('screw-5', 'owned', 7);
+      assert.equal(refs.length, 2); assert.equal(refs[1], refs[0], 'Try again must resend the same ref');
+    } finally {
+      await p.send('Fetch.disable').catch(() => {});
+      for (let i = p.errors.length - 1; i >= 0; i--) if (/^429 .*api\/changes/.test(p.errors[i])) p.errors.splice(i, 1);
+    }
+  });
+
   quiet(p);
 };
 
@@ -431,6 +457,31 @@ export const projectSteps = size => async t => {
     assert.equal((await build()).done.length, 3);
     await net(false); await p.evaluate(`document.dispatchEvent(new Event('visibilitychange')); return 1`);
     await until(x => x.done.length == 4, 'saved later');
+  });
+
+  await t.test('a temporary 429 refusal keeps a step mark on the device and saves it later', async () => {
+    let block429 = true;
+    const onPause = r => {
+      if (!r.request.url.includes('/api/changes')) return;
+      if (block429) return p.send('Fetch.fulfillRequest', { requestId: r.requestId, responseCode: 429, responseHeaders: [{ name: 'Content-Type', value: 'text/plain' }], body: Buffer.from('Too many').toString('base64') }).catch(() => {});
+      return p.send('Fetch.continueRequest', { requestId: r.requestId }).catch(() => {});
+    };
+    p.on('Fetch.requestPaused', onPause);
+    await p.send('Fetch.enable', { patterns: [NO_PAINT_FOR, { urlPattern: '*/api/changes*' }] });
+    try {
+      await step(5);
+      await p.tap('[data-done]', 'Done');
+      await p.toast(/Your marks stay on this device/);
+      assert.equal(await p.evaluate(`return NOW.night.count`), 5);
+      assert.ok(await p.evaluate(`return JSON.parse(localStorage.getItem('pinbin-want') || '{}').night?.done`), 'marks kept in localStorage');
+      block429 = false;
+      await p.evaluate(`news(); return line`);
+      await until(x => x.done.length == 5, 'step 5 saved after recovery');
+      assert.equal(await p.evaluate(`return JSON.parse(localStorage.getItem('pinbin-want') || '{}').night`), undefined);
+    } finally {
+      await p.send('Fetch.enable', { patterns: [NO_PAINT_FOR] }).catch(() => {});
+      for (let i = p.errors.length - 1; i >= 0; i--) if (/^429 .*api\/changes/.test(p.errors[i])) p.errors.splice(i, 1);
+    }
   });
 
   if (!phone) await t.test('each piece of the bar says its step, and a press opens it', async () => {

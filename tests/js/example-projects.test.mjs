@@ -1,4 +1,4 @@
-// The two example projects and a project on a board for solder: holes, connections, safe order, texts and 3D. The rest about solder is in solder-project.test.mjs.
+// Night light, Knob timer and a project on a board for solder: holes, connections, safe order, texts and 3D. The rest about solder is in solder-project.test.mjs.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -35,7 +35,7 @@ test('timer: each hole holds one lead', () => {
   assert.equal(new Set(l).size, l.length, l.filter((k, i) => l.indexOf(k) != i).join()); assert.equal(legs.length, 5 + 4 + 2 + 2 + 2 + 3 + 2);
 });
 test('timer: connections match the program and the parts', () => {
-  const n = union([...TIMER.wires().map(w => [strip(w.a), strip(w.b)]), ['U.GND', 'U.GND2']]), ino = text('examples/knob_timer/knob_timer.ino');
+  const n = union([...TIMER.wires().map(w => [strip(w.a), strip(w.b)]), ['U.GND', 'U.GND2']]), ino = text('../tests/projects/knob_timer/knob_timer.ino');
   const gnd = n('tn', 'U.GND', 'L.GND', 'hi5', 'hi12', 'hi19', 'lo29'), pow = n('tp', 'U.5V', 'L.VCC', 'lo24'); assert.notEqual(gnd, pow);
   // With the three legs at the back, the drawing gives B, ground, A from left to right. A comes first when you turn to the right. The program expects A at KNOB_2.
   const pin = k => new RegExp(`\\b${k}\\s*= (A?\\d+);`).exec(ino)[1], sig = { KNOB_1: 'hi4', KNOB_2: 'hi6', BUTTON: 'lo10', LIGHT: 'hi14', BUZZER: 'hi28' };

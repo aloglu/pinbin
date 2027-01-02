@@ -9,8 +9,9 @@ from PIL import Image, ImageDraw
 from pinbin.kinds import EXAMPLES, from_files
 from pinbin.store import Store
 
+TIMER = from_files(Path(__file__).parent / "projects" / "knob_timer")
 METER = from_files(Path(__file__).parent / "projects" / "meter")  # An invented project on a board for solder. Nobody builds it
-DATA = json.loads((Path(__file__).parent / "parts.json").read_text("utf-8"))  # Plain blocks, legs and limits for the parts below. They are invented, or they belong to the two examples of Pinbin. Pinbin itself knows no part
+DATA = json.loads((Path(__file__).parent / "parts.json").read_text("utf-8"))  # Plain blocks, legs and limits for the parts below. They are invented, or they belong to Night light and Knob timer. Pinbin itself knows no part
 LED = "A light with two legs. The long leg is plus and the short leg is minus. The other way around, it stays dark."
 PARTS = [
     ("uno", 1, {"name": "Arduino Uno", "type": "Boards", "model": "R3", "what": "The computer of a project. It does what your program says, again and again.",
@@ -89,7 +90,7 @@ def fill(folder, projects=False, draft=False):
         s.apply("sample-projects", "import", "Parts for the projects", [a for i, n, t, name in MORE for a in (
             {"do": "create", "kind": "part", "id": i, "data": {**DATA.get(i, {}), "name": name, "type": t, "what": "A part for the tests."}}, {"do": "add", "id": i, "more": int(n)}) if a["do"] == "create" or a["more"]] + [
             {"do": "create", "kind": "buy", "id": "buy-9", "data": {"part": "knob-a", "want": 2, "state": "ordered"}},
-            *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in [*EXAMPLES.items(), METER])])
+            *({"do": "create", "kind": "project", "id": i, "data": d} for i, d in [*EXAMPLES.items(), TIMER, METER])])
     if draft:  # A dimmer night light with a new part. The layout is the known one, because the resistor has the same size.
         show, r470 = json.loads(json.dumps(EXAMPLES["night"])), {"name": "Resistor, 470 Ω", "type": "Small parts", "what": "It holds more electricity back.", "fit": {"ohm": 470}}
         show |= {"name": "Dim light", "goal": "A softer light that comes on when the room gets dark."}

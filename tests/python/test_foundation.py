@@ -14,7 +14,7 @@ from tests.python.test_agent import change, good, now, use, ready, web
 @pytest.fixture
 def bench(tmp_path, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with TestClient(create_app(tmp_path, "", "")) as c:
+    with TestClient(create_app(tmp_path, "", ""), base_url="http://localhost") as c:
         parts = json.loads(subprocess.check_output(["node", "--input-type=module", "-e",
             "import {parts} from './tests/js/more-boards.mjs'; console.log(JSON.stringify(parts))"]))
         chosen = {p["id"]: p for p in parts if p["id"] in ("slim", "push", "lamp", "r300", "bread", "usbm", "mm", "mf", "link", "r1000", "r1800", "far")}

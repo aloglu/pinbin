@@ -260,3 +260,109 @@ test('a pin of a board says what each project uses it for, but not when more pin
   const read = l => d.js(`{ const p = P['${id}'], was = p.look; PINS.test = ${JSON.stringify(l)}.map((name, i) => ({ n: i + 1, name, role: '', say: '' })); p.look = 'test'; ST.cur = ['part', '${id}']; const t = read(['pin', 0]).text; p.look = was; t }`); // The part has its own drawing now, with another name
   assert.match(say, /it is for/); assert.ok(read([key, 'X']).includes(say), read([key, 'X'])); assert.match(read([key, key]), /no explanation/); assert.match(read(['X', key]), /no explanation/);
 });
+
+test('proxy and temporary refusals keep unsaved marks, warn once, and save later', async () => {
+  for (const [status, body] of [[403, { detail: 'Blocked.' }], [408, {}], [429, {}], [404, {}], [422, {}]]) {
+    const s = server(), real = s.fetch;
+    let fail = true;
+    s.fetch = async (url, o) => o?.body && fail ? { ok: false, status, json: async () => body } : real(url, o);
+    const d = await device(s);
+    await d.done('night', 0);
+    await d.done('night', 1);
+    assert.match(d.state('night'), /^Step 3/, `status ${status} must keep marks`);
+    assert.equal(d.said().length, 1, `status ${status} must warn once`);
+    assert.ok(JSON.parse(d.kept['pinbin-want']).night?.done, `status ${status} stays in localStorage`);
+    fail = false;
+    await d.news();
+    assert.equal(s.build[0].done.length, 2, `status ${status} saves when recovered`);
+    assert.equal(d.kept['pinbin-want'], '{}');
+  }
+  // 404 with Pinbin's own JSON detail still drops marks
+  const s404 = server(), real404 = s404.fetch;
+  s404.fetch = async (url, o) => o?.body ? { ok: false, status: 404, json: async () => ({ detail: 'No such build.' }) } : real404(url, o);
+  const d404 = await device(s404);
+  await d404.done('night', 0);
+  assert.deepEqual(d404.said(), ['Not saved. No such build.']);
+  assert.equal(d404.state('night'), 'Not started');
+});
+
+test('saveWaiting keeps marks when PLAN is missing because a part is absent', async () => {
+  const s = server();
+  const kept = { 'pinbin-want': JSON.stringify({ timer: { done: { 'unplug-everything': true }, say: 'Done: Unplug everything' } }) };
+  // Load without lcd so PROJECT.timer exists, but PLAN.timer is absent
+  const d = await device(s, kept, part.filter(p => p.id != 'lcd'));
+  assert.equal(d.js('!!PROJECT.timer && !PLAN.timer'), true);
+  d.js('saveWaiting()');
+  await d.js('line');
+  assert.equal(d.js('!!WANT.timer?.done?.["unplug-everything"]'), true, 'marks stay when project exists but PLAN is missing');
+  assert.equal(JSON.parse(d.kept['pinbin-want']).timer.done['unplug-everything'], true);
+  // Once lcd returns, saveWaiting saves the preserved mark
+  d.js(`take(${JSON.stringify({ version: 2, part, buy, project, draft: [], build: [] })})`);
+  d.js('saveWaiting()');
+  await d.js('line');
+  assert.equal(s.build.length, 1);
+  assert.deepEqual([...s.build[0].done], ['unplug-everything']);
+});
+
+test('saveBuild does a full refresh when take() rejects a thin response so a mark never looks undone', async () => {
+  const s = server(), real = s.fetch, fullUrls = [];
+  let first = true;
+  s.fetch = async (url, o) => {
+    if (o?.body && first) {
+      first = false;
+      const r = await real(url, o);
+      const data = await r.json();
+      // Inject a new part whose shape is true (missing on client), forcing take() -> false
+      data.workshop.part = [...data.workshop.part, { id: 'mystery', rev: 1, name: 'Mystery', type: 'Tools', owned: 1, shape: true }];
+      return { ok: true, status: 200, json: async () => data };
+    }
+    if (!o?.body) fullUrls.push({ url, since: o?.headers?.['X-Pinbin-Since'] });
+    return real(url, o);
+  };
+  const d = await device(s);
+  await d.done('night', 0);
+  assert.equal(fullUrls.length, 1);
+  assert.equal(fullUrls[0].url, '/api/workshop?since=-1');
+  assert.equal(fullUrls[0].since, undefined);
+  assert.match(d.state('night'), /^Step 2/, 'mark stays done after thin miss');
+  assert.equal(d.kept['pinbin-want'], '{}');
+});
+
+test('saveBuild coalesces waiting saves per project without losing a press during an in-flight save', async () => {
+  const s = server(), real = s.fetch, timeouts = [];
+  let releaseFirst;
+  const firstStarted = new Promise(r => { s.onFirst = r; });
+  let count = 0;
+  s.fetch = async (url, o) => {
+    if (o?.body) {
+      count++;
+      if (count == 1) {
+        s.onFirst();
+        await new Promise(r => { releaseFirst = r; });
+      }
+    }
+    return real(url, o);
+  };
+  const kept = {};
+  const store = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  const run = await load({ version: s.version, part: s.part, buy, project: s.project, draft: [], build: [] }, {
+    fetch: s.fetch, localStorage: store, setTimeout: f => setTimeout(f, 0),
+    AbortSignal: { timeout: ms => (timeouts.push(ms), undefined) },
+    console: { ...console, warn() {} },
+  });
+  run('syncBuilds()');
+  // First press starts immediately
+  const p1 = run(`setDone(PLAN.night, flatSteps(PLAN.night)[0], true)`);
+  await firstStarted;
+  // Three presses and two saveWaiting calls arrive while first save is in flight
+  const p2 = run(`setDone(PLAN.night, flatSteps(PLAN.night)[1], true)`);
+  const p3 = run(`setDone(PLAN.night, flatSteps(PLAN.night)[2], true)`);
+  const p4 = run(`setDone(PLAN.night, flatSteps(PLAN.night)[3], true)`);
+  run('saveWaiting(); saveWaiting();');
+  assert.equal(p2, p3); assert.equal(p3, p4);
+  releaseFirst();
+  await Promise.all([p1, p4]);
+  assert.equal(count, 2, 'one in-flight save + one coalesced follow-up save');
+  assert.equal(s.build[0].done.length, 4, 'no press lost while save was running');
+  assert.ok(timeouts.every(ms => ms == 15000), `expected short timeout 15000, got ${timeouts}`);
+});

@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
 from test_keys import URL, alone, app, b64, browser, first  # noqa: F401
 
 from pinbin import oauth as module
@@ -261,7 +262,7 @@ def test_after_a_new_start_the_agent_stays(two, tmp_path):
 
 def test_without_passkeys_there_is_no_oauth(tmp_path, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with browser(create_app(tmp_path, url="")) as c:
+    with TestClient(create_app(tmp_path, url=""), base_url="http://localhost") as c:
         assert c.get("/.well-known/oauth-authorization-server").status_code == 404 and c.post("/oauth/register", json={}).status_code == 404
 
 

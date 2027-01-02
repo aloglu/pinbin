@@ -273,3 +273,97 @@ test('breadboard project accepts up to 40 parts and falls back to all columns on
   assert.equal(seen[1][0], 0, 'seed 2 switches to the full breadboard immediately');
   assert.ok(seen.every(([, , ms]) => ms > 0 && ms <= 12000), 'every search stays time-bounded');
 });
+
+test('pre-layout checks stop faulty solder projects and duplicate authored titles before searching', async () => {
+  const noSearch = {
+    'node/solder-planner.js': text('node/solder-planner.js')
+      + '\nplanSolder = () => { globalThis.__searched = (globalThis.__searched || 0) + 1; throw new Error("planSolder must not run"); };'
+      + '\nrepairSolder = () => { globalThis.__searched = (globalThis.__searched || 0) + 1; throw new Error("repairSolder must not run"); };',
+    'node/planner.js': text('node/planner.js')
+      + '\nplanner = () => { globalThis.__searched = (globalThis.__searched || 0) + 1; throw new Error("planner must not run"); };',
+  };
+  // Invented 3.3 V main board, 2.0 V LED rated 20 mA, 10 Ω resistor: (3.3 - 2.0) / 10 = 130 mA > 20 mA -> Stop
+  const extraParts = [
+    { id: 'r10', rev: 1, owned: 5, name: 'Resistor, 10 Ω', type: 'Small parts', fit: { ohm: 10, watt: 0.25 } },
+    { id: 'sled', rev: 1, owned: 5, name: 'Test LED', type: 'Lights and sound', fit: { solder: { me: 'the test LED', legs: [['plus', 0, 0], ['minus', 1, 0]], ways: [{ from: 'plus', to: 'minus', one: 1, v: 2, max: 20 }], put: 'Put its plus leg into {at plus} and its minus leg into {at minus}.' } } },
+  ];
+  const m = await page(extraParts, noSearch);
+  m('globalThis.__searched = 0');
+
+  // 1. Electrical Stop on a new solder project (over-current LED: 130 mA > 20 mA) fails before planSolder
+  const badLed = {
+    id: 'badled', name: 'Bad LED', goal: 'Too much current.', board: 'pcb-a',
+    with: {
+      main: { part: 'board-a', legs: { GND: 'GND', '3V3': '3V3' } },
+      rowu: { part: 'row-a', n: 7, under: 'main' },
+      rowd: { part: 'row-a', n: 7, under: 'main' },
+      res: { part: 'r10', legs: { 1: '3V3', 2: 'LED_A' } },
+      led: { part: 'sled', legs: { plus: 'LED_A', minus: 'GND' } },
+    },
+    nets: { '3V3': { job: 'power' } },
+    solder: [{ on: ['rowu'] }, { on: ['rowd'] }, { on: ['res'] }, { on: ['led'] }],
+    stages: [{ name: 'Try', try: [{ t: 'Check', b: 'Look.' }] }],
+  };
+  const rLed = m(`checkOne(${J(badLed)}, false)`);
+  assert.match(say(rLed.wrong), /Stop\. Too much goes through the test LED/);
+  assert.equal(m('globalThis.__searched'), 0);
+
+  // 2. Electrical Stop ONLY in a second variant (reversed battery in variant b) fails before planSolder
+  const badVar = structuredClone(meter); delete badVar.plan;
+  badVar.variants[1].legs = { ...(badVar.variants[1].legs || {}), 'batsock.plus': 'BATN', 'batsock.minus': 'BATP' };
+  const rVar = m(`checkOne(${J(badVar)}, false)`);
+  assert.match(say(rVar.wrong), /Stop\. The battery is the wrong way around/);
+  assert.equal(m('globalThis.__searched'), 0);
+
+  // 3. Duplicate authored titles in solder[], tests[], and stages[].try[] fail before planSolder
+  const dupSolder = structuredClone(meter); delete dupSolder.plan; dupSolder.solder[1].t = dupSolder.solder[0].t;
+  assert.match(say(m(`checkOne(${J(dupSolder)}, false)`).wrong), /two steps have the same title:.*solder\[\] or tests\[\]/);
+  const dupTest = structuredClone(meter); delete dupTest.plan; dupTest.tests[1].t = dupTest.tests[0].t;
+  assert.match(say(m(`checkOne(${J(dupTest)}, false)`).wrong), /two steps have the same title:.*tests\[\]/);
+  const dupTry = structuredClone(meter); delete dupTry.plan; dupTry.stages[0].try[3].t = dupTry.stages[0].try[2].t;
+  assert.match(say(m(`checkOne(${J(dupTry)}, false)`).wrong), /two steps have the same title:/);
+  assert.equal(m('globalThis.__searched'), 0);
+
+  // 4. Same authored title in two different `only` variants is NOT a duplicate
+  const splitOnly = structuredClone(meter); delete splitOnly.plan;
+  splitOnly.stages[0].try.push({ t: 'Variant check', b: 'Check A.', only: 'a' }, { t: 'Variant check', b: 'Check B.', only: 'b' });
+  assert.equal(m(`preSolderCheck(${J(splitOnly)})`), null);
+
+  // 5. Saved solder layout that is still right keeps today's path (no pre-layout search)
+  const kept = m(`checkOne(${J(meter)}, false)`);
+  assert.equal(kept.wrong, undefined); assert.equal(kept.plan, undefined);
+  assert.equal(m('globalThis.__searched'), 0);
+
+  // 6. Breadboard duplicate authored titles in stages[].try[] fail before planner runs
+  const dupBread = structuredClone(night); delete dupBread.plan;
+  dupBread.stages[0].try[1].t = dupBread.stages[0].try[0].t;
+  assert.match(say(m(`checkOne(${J(dupBread)}, false)`).wrong), /two steps have the same title: cover-the-sensor/);
+  assert.equal(m('globalThis.__searched'), 0);
+});
+
+test('preSolderCheck gives no false Stop on multi-board, beside, standalone row, and in-holder battery projects', async () => {
+  const extraParts = [
+    { id: 'pin-row', rev: 1, owned: 5, name: 'Pin header', type: 'Wires and sockets', fit: { solder: { me: 'the pin header', row: 40, contact: 'pin' } } },
+    { id: 'rtc', rev: 1, owned: 2, name: 'Clock module', type: 'Sensors', fit: { solder: { me: 'the clock', legs: [['VCC', 0, 0], ['GND', 1, 0]], gets: [['VCC', 3, 5.5]], ma: 2, holder: { volts: [2.5, 3.3], charge: false } } } },
+    { id: 'coin', rev: 1, owned: 2, name: 'Coin cell', type: 'Power', fit: { solder: { me: 'the coin cell', power: [2.5, 3.0], recharge: false } } },
+    { id: 'ff', rev: 1, owned: 10, name: 'Socket wire', type: 'Wires and sockets', fit: { amps: 1 } },
+    { id: 'mf', rev: 1, owned: 10, name: 'Pin to socket', type: 'Wires and sockets', fit: { amps: 1 } },
+  ];
+  const m = await page(extraParts);
+  const combo = {
+    id: 'combo', name: 'Multi combo', goal: 'Two boards with beside main, standalone row, and coin cell.',
+    board: 'pcb-a', boards: { b1: { part: 'pcb-a', name: 'Main board' }, b2: { part: 'pcb-a', name: 'Clock board' } },
+    with: {
+      main: { part: 'uno', beside: true, legs: { GND: 'GND', '5V': '5V' } },
+      h1: { part: 'pin-row', n: 2, board: 'b1', legs: { 1: 'GND', 2: '5V' } },
+      h2: { part: 'pin-row', n: 2, board: 'b2', legs: { 1: 'GND', 2: '5V' } },
+      clk: { part: 'rtc', board: 'b2', legs: { VCC: '5V', GND: 'GND' } },
+      cell: { part: 'coin', in: 'clk' },
+    },
+    nets: { '5V': { job: 'power' } },
+    solder: [{ on: ['h1'] }, { on: ['h2'] }, { on: ['clk'] }],
+    stages: [{ name: 'USB', try: [{ t: 'Check USB', b: 'Connect USB.' }] }, { name: 'Cell', try: [{ t: 'Insert cell', b: 'Add the coin cell.', on: ['cell'] }] }],
+  };
+  assert.equal(say(m(`wrongSolder(${J(combo)})`)), '');
+  assert.equal(m(`preSolderCheck(${J(combo)})`), null);
+});

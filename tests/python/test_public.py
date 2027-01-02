@@ -19,7 +19,7 @@ if not FILES:  # The mutation tests run in a copy that git does not know
 
 def test_a_new_pinbin_is_empty(tmp_path, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with TestClient(create_app(tmp_path, "", "")) as c:
+    with TestClient(create_app(tmp_path, "", ""), base_url="http://localhost") as c:
         got = c.get("/api/workshop").json()
         assert got.pop("version") == 0 and set(got) >= set(private.KINDS)
         assert {k: v for k, v in got.items() if v} == {}
@@ -37,10 +37,10 @@ ABOUT = {  # The programs that Pinbin and its tests need, and the rules that the
     "bugs.webkit.org", "caddyserver.com", "claude.ai", "claude.com", "developers.cloudflare.com", "docs.docker.com", "docs.github.com", "github.com",
     "modelcontextprotocol.io", "one.dash.cloudflare.com", "pypi.org", "scripts.sil.org", "www.w3.org", "your-team.cloudflareaccess.com",
 }
-EXAMPLES = {  # Sources of the parts that the two examples need. They stand only in these files
+EXAMPLES = {  # Sources of the parts that Night light and Knob timer need. They stand only in these files
     "atta.szlcsc.com", "cdn.sparkfun.com", "docs.arduino.cc", "www.arduino.cc", "www.artekit.eu", "www.lcsc.com", "www.onsemi.com", "www.sparkfun.com", "www.ti.com",
 }
-EXAMPLE_FILES = re.compile(r"tests/parts\.json$|tests/sample\.py$|" + re.escape(private.EXAMPLES))
+EXAMPLE_FILES = re.compile(r"tests/parts\.json$|tests/sample\.py$|" + "|".join(map(re.escape, private.EXAMPLES)))
 OTHERS = re.compile(r"/vendor/|package-lock\.json$|/fonts/LICENSE")
 
 
@@ -64,13 +64,13 @@ def test_the_parts_of_the_tests_are_invented():
     assert needed <= set(parts)
     for id, p in parts.items():
         hosts = {re.sub(r"https?://([^/]+).*", r"\1", s["url"]) for s in p.get("src", []) if s.get("url")}
-        assert id in needed or hosts <= {"maker.example"}, f"{id} is no part of the two examples, so it must be invented"
+        assert id in needed or hosts <= {"maker.example"}, f"{id} is no part of Night light or Knob timer, so it must be invented"
 
 
 def test_no_photo_backup_or_other_data():
     """A new file of another kind is a decision: is it Pinbin, or is it somebody's workshop?"""
-    known = r"""pinbin/examples/\w+/(project|layout)\.json|pinbin/static/icons/icon-[\w-]+\.png|pinbin/static/(icon|door)\.svg|pinbin/static/app\.webmanifest|pinbin/static/fonts/.*
-        |tests/(parts|coverage_min)\.json|tests/projects/meter/(project|layout)\.json|tests/models/every-shape\.json|tests/js/(knob_timer\.planned|more-boards\.plans|meter-texts|solder-checks)\.json|tests/js/programs/.*
+    known = r"""pinbin/examples/(night_light/(project|layout)|part|solder)\.json|pinbin/static/icons/icon-[\w-]+\.png|pinbin/static/(icon|door)\.svg|pinbin/static/app\.webmanifest|pinbin/static/fonts/.*
+        |tests/(parts|coverage_min)\.json|tests/projects/(meter|knob_timer)/(project|layout)\.json|tests/models/every-shape\.json|tests/js/(knob_timer\.planned|more-boards\.plans|meter-texts|solder-checks)\.json|tests/js/programs/.*
         |(package|package-lock|stryker\.config)\.json|\.github/workflows/docker\.yml|LICENSE|Dockerfile|\.env\.example|\.gitignore|\.dockerignore|.*/three-LICENSE\.txt|(compose\.yaml|mise\.toml|pyproject\.toml|requirements(-dev)?\.txt)"""
     code = re.compile(r".*\.(js|mjs|py|css|html|md|ino|sh)|" + re.sub(r"\s", "", known))
     assert [f for f in FILES if not code.fullmatch(f)] == []

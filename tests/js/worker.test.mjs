@@ -29,3 +29,15 @@ test('picture: two pictures and what looks wrong, or null on a computer without 
   const without = 'data:text/javascript,' + encodeURIComponent(`import { register } from 'node:module'; register('data:text/javascript,' + encodeURIComponent("export const resolve = (s, c, next) => { if (s == '@napi-rs/canvas') throw new Error('not here'); return next(s, c); };"));`);
   assert.equal(execFileSync(process.execPath, ['--no-warnings', '--import', without, WORKER], { input: JSON.stringify({ do: 'picture', shape }) }).toString(), 'null');
 });
+test('checkOne writes internal error stack to stderr while keeping the plain person message', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const broken = structuredClone(all);
+  broken.project.find(p => p.id == 'night').with = null; // Triggers TypeError inside checked()
+  const r = spawnSync(process.execPath, [WORKER], { input: JSON.stringify({ do: 'check', before: all, after: broken, projects: ['night'], fits: [], stay: [] }), encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.projects.night.wrong, ['Pinbin could not finish the check because of an internal error. There is no verdict. Do not build. Report this error to the Pinbin team.']);
+  assert.match(r.stderr, /TypeError/);
+  assert.match(r.stderr, /agent\.js/);
+  assert.doesNotMatch(r.stderr, /Night light/);
+});

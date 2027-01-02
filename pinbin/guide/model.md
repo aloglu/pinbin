@@ -170,6 +170,15 @@ Never leave out a pin, its name or a warning on the part to save room.
 - Colors that are too light or too dark. Take them from the photo, from a place without a bright spot.
 
 ## How it stands in a project
-In a project, a part stands in a breadboard or on a board for solder. `stand` shows this: `"stand": {"items": [...]}`, with the same things and materials. The place `0, 0, 0` is where the first leg of its `fit` goes into the hole, and x, y and z go as above. `{"is": "self", "at": [-7.46, -13.5, 11]}` is your whole model, and `turn`, `tilt` and `roll` turn it. Add what the model alone does not show, such as legs that go into the holes. A board that lies next to the breadboard has its corner at the back left at 0, 0, 0, and it needs a `stand` only if your model is turned.
+In a project, a part stands in a breadboard or on a board for solder. `stand` shows this: `"stand": {"items": [...]}`, with the same things and materials. The place `0, 0, 0` is where the first leg of its `fit` goes into the hole, and x, y and z go as above. `{"is": "self", "at": […]}` is your whole model, and `turn`, `tilt` and `roll` turn it. Add what the model alone does not show, such as legs that go into the holes. A board that lies next to the breadboard has its corner at the back left at 0, 0, 0, and it needs a `stand` only if your model is turned.
 
 Each leg must be exactly at its hole, or the picture shows a wrong place. The surface of the breadboard is at z 0. Legs go down to about z -4, and the body stays above 0. If the part floats or sinks, the answer to your model says so. Legs are 2.54 mm apart, as in `fit`. Without `stand`, the project shows a plain block of the right size.
+
+The model in the example above has no legs. With two pins below it, its `stand` is:
+```
+{"stand": {"items": [
+  {"is": "self", "at": [-7.46, -13.5, 4.1]},
+  {"is": "box", "size": [5.08, 2.5, 2.5], "at": [-1.27, -1.25, 0], "as": "black"},
+  {"is": "pin", "every": [[0, 0, 0], [2.54, 0, 0]], "to": "down", "long": 4}]}}
+```
+`guide("example-part")` shows a model that has its own pins.

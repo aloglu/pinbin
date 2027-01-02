@@ -1,0 +1,25 @@
+[
+{"do": "create", "kind": "part", "id": "demo-light", "data": {
+  "name": "Demo light sensor, L-1", "type": "Sensors", "model": "L-1",
+  "what": "It tells the main board if the room is bright or dark.", "care": "It takes 3.3 V. With 5 V, it can break.",
+  "facts": [{"name": "Power", "value": "3 to 3.6 V", "say": "Use the 3.3 V pin of the main board.", "src": 0}, {"name": "It needs", "value": "4 mA", "src": 0}],
+  "pins": [{"name": "VCC", "role": "Power, 3.3 V", "say": "Connect it after ground."}, {"name": "OUT", "role": "Signal: bright or dark", "say": "It gives 3.3 V when the room is bright."}, {"name": "GND", "role": "Ground", "say": "Connect this pin first."}],
+  "check": [{"title": "Read the names on your board", "say": "Another maker can sell the same board with the pins in another order.", "src": 0}],
+  "src": [{"name": "Demo sensor sheet", "url": "https://maker.example/l1", "say": "Its size, its pins and its limits"}],
+  "fit": {"job": "Light", "me": "the light sensor", "legs": [["VCC", 0, 0], ["OUT", 1, 0], ["GND", 2, 0]],
+    "body": [{"x": 2.54, "y": -6, "w": 12, "h": 15}], "turns": [0, 2], "volts": [3, 3.6], "gives": ["OUT"], "ways": [{"from": "VCC", "to": "GND", "one": 1, "ma": 4}],
+    "solder": {"me": "the light sensor", "legs": [["VCC", 0, 0], ["OUT", 1, 0], ["GND", 2, 0]], "gets": [["VCC", 3, 3.6]], "ma": 4,
+      "put": "VCC goes into {at VCC}, OUT into {at OUT} and GND into {at GND}."}},
+  "newshape": {"from": {"title": "From your photos", "text": "Your photos gave the place and the color of each thing. The maker's sheet gave the size. The heights are estimates."},
+    "size": [12, 15], "thick": 1.6, "view": [-25, 40], "unseen": ["bottom"],
+    "pins": [{"name": "VCC", "at": [3.46, 13.5, 0.5], "kind": "pow", "side": "b"}, {"name": "OUT", "at": [6, 13.5, 0.5], "kind": "sig", "side": "b"}, {"name": "GND", "at": [8.54, 13.5, 0.5], "kind": "gnd", "side": "b"}],
+    "items": [
+      {"is": "plate", "size": [12, 15], "r": 1, "at": [0, 0, -1.6], "high": 1.6, "as": "board", "color": "#123a7a", "edge": "#8a8468"},
+      {"is": "print", "size": [12, 15], "marks": [["text", "VCC", 3, 11.4, 0.9], ["text", "OUT", 6, 11.4, 0.9], ["text", "GND", 9, 11.4, 0.9]]},
+      {"is": "pad", "every": [[3.46, 13.5], [6, 13.5], [8.54, 13.5]], "r": 0.85, "hole": 0.5},
+      {"is": "pin", "every": [[3.46, 13.5, -1.6], [6, 13.5, -1.6], [8.54, 13.5, -1.6]], "to": "down", "long": 6.5},
+      {"is": "box", "size": [7.62, 2.5, 2.5], "at": [2.19, 12.25, -4.1], "as": "black"},
+      {"is": "joint", "every": [[3.46, 13.5], [6, 13.5], [8.54, 13.5]], "r": 0.7},
+      {"is": "round", "at": [6, 4, 0], "line": [[0, 0], [2.5, 0], [2.5, 2], [0, 2]], "as": "plastic", "color": "#c9a98a"}],
+    "stand": {"items": [{"is": "self", "at": [-3.46, -13.5, 4.1]}]}}}}
+]

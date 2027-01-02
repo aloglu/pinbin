@@ -318,5 +318,5 @@ def test_the_address(tmp_path):
 
 def test_without_passkeys_nothing_changes(tmp_path, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
-    with TestClient(create_app(tmp_path)) as c:
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as c:
         assert c.get("/api/keys").status_code == 404 and '"keys": false' in c.get("/").text

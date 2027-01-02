@@ -7,7 +7,7 @@ import { takeFits } from './engine/fit.js';
 import { make } from './engine/project.js';
 import { isBoard } from './engine/solder-fit.js';
 import { makeSolder } from './engine/solder-project.js';
-import { change, hooks, newRef, post, queue, refresh, signIn } from './changes.js';
+import { QUICK_TIMEOUT, change, hooks, newRef, post, queue, refresh, signIn } from './changes.js';
 
 // The steps, wires and checks of a project stay the same until a record, a color, the variant or the side changes. The picture asks for them many times in a second.
 const TOLD = new WeakMap();
@@ -137,21 +137,48 @@ function buildActions(id, again) {
   return Object.keys(set).length ? [{ do: 'edit', id: b.id, rev: b.rev, set }] : [];
 }
 
+const saving = {};
 function saveBuild(id) {
-  const job = async () => {
+  if (saving[id]) return saving[id];
+  let p;
+  p = queue(async () => {
+    if (saving[id] === p) delete saving[id];
     for (let again = 0; again < 4 && WANT[id]; again++) { // If another device was faster, start again from the newest records. Both marks count.
+      if (!PROJECT[id]) { delete WANT[id]; keepWant(); return; }
+      syncBuilds();
+      if (!NOW[id]) return;
       const sent = JSON.parse(JSON.stringify(WANT[id])), actions = buildActions(id, again);
       if (!actions.length) return forget(id, sent);
-      const [status, got] = await post(JSON.stringify({ ref: newRef(), message: sent.say, actions }));
-      if (status == 200) { silent = false; forget(id, sent); take(got.workshop); return hooks.paint(); }
+      const [status, got] = await post(JSON.stringify({ ref: newRef(), message: sent.say, actions }), 3, QUICK_TIMEOUT);
+      if (status == 200) {
+        silent = false;
+        if (take(got.workshop) || await refresh(true, true)) forget(id, sent);
+        return hooks.paint();
+      }
       if (status == 409) { await refresh(true); continue; }
-      if (!status) { if (!silent && got.out) signIn('You are signed out. Your marks stay on this device, and Pinbin saves them after you sign in.'); else if (!silent) hooks.toast('Pinbin does not answer. Your marks stay on this device, and Pinbin saves them later. If it takes long, load the page again.'); silent = true; return; }
-      delete WANT[id]; keepWant(); hooks.toast(`Not saved. ${got.detail || 'Pinbin did not accept this.'}`); return hooks.paint();
+      if ((status == 422 || status == 404) && typeof got?.detail == 'string' && got.detail.trim()) {
+        delete WANT[id]; keepWant(); hooks.toast(`Not saved. ${got.detail}`); return hooks.paint();
+      }
+      if (!silent) {
+        if (!status && got.out) signIn('You are signed out. Your marks stay on this device, and Pinbin saves them after you sign in.');
+        else if (!status) hooks.toast('Pinbin does not answer. Your marks stay on this device, and Pinbin saves them later. If it takes long, load the page again.');
+        else hooks.toast('Pinbin could not save this right now. Your marks stay on this device, and Pinbin saves them later.');
+      }
+      silent = true;
+      return;
     }
-  };
-  return queue(job);
+  });
+  return saving[id] = p;
 }
-export const saveWaiting = () => !ST.guest && Object.keys(WANT).forEach(id => PLAN[id] ? saveBuild(id) : delete WANT[id]);
+export function saveWaiting() {
+  if (ST.guest) return;
+  let dropped = false;
+  for (const id of Object.keys(WANT)) {
+    if (!PROJECT[id]) { delete WANT[id]; dropped = true; }
+    else if (PLAN[id] && needsOf(PLAN[id]).every(([k]) => P[k])) saveBuild(id);
+  }
+  if (dropped) keepWant();
+}
 
 export const setDone = (pr, s, yes) => want(pr.id, { done: { [slug(s.t)]: yes } }, (yes ? 'Done: ' : 'Not done: ') + s.t);
 export function takeApart(pr) {

@@ -12,13 +12,13 @@ from pathlib import Path
 
 from . import __version__
 from .engine import Trouble
-from .kinds import DRAWER, PLACES, STATES, TYPES, Invalid
+from .kinds import DRAWER, EXAMPLES, PLACES, STATES, TYPES, Invalid
 from .ste_lint import lint_text
 from .store import Conflict, Missing, box_path, boxes, drawers, place_say
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 GUIDE = Path(__file__).parent / "guide"
-TOPICS = ("start", "words", "part", "model", "project", "safety")
+TOPICS = ("start", "words", "part", "model", "project", "safety", "example-breadboard", "example-solder", "example-part")
 
 INSTRUCTIONS = """Pinbin is the workshop of one person who is new to electronics: the parts that they own, a list of what to buy (the page calls it To Buy), and the projects that they build. The person decides. You keep the records and design the projects.
 1. Before your first change, read guide("start") and guide("safety"). Before you write a part or a project, also read guide("words") and the guide for it.
@@ -40,7 +40,7 @@ NOT_WORDS = ("shape", "newshape", "code", "url", "model", "photo", "look", "link
 _ID = {"type": "string", "description": "The id of a record, for example ledr or buy-3"}
 TOOLS = [
     {"name": "guide", "title": "Read a guide", "description": "How to work with Pinbin. start: the records and how to change them. safety: rules for anything that the person builds. "
-     "words: how to write for this person. part: a part record, and how to describe a new part so that a project can use it. model: how to make the 3D model of a part, and send it. project: a project record, with a complete example.",
+     "words: how to write for this person. part: a part record, and how to describe a new part so that a project can use it. model: how to make the 3D model of a part, and send it. project: a project record. example-…: one complete record to copy the form from.",
      "inputSchema": {"type": "object", "properties": {"topic": {"type": "string", "enum": list(TOPICS)}}, "required": ["topic"], "additionalProperties": False}},
     {"name": "look", "title": "Look around", "description": "A short list of what is in the workshop: parts with their counts, the To Buy list, the projects with their state, and Storage: the organizers with their drawers, and the other places, such as a box. "
      "Give words to find something, or a kind. Without both, you get everything. organizer means Storage. missing lists the parts that the person owns and whose record has a gap, or whose new 3D model waits.",
@@ -124,12 +124,12 @@ class Agent:
 
     def guide(self, topic):
         return (GUIDE / f"{topic}.md").read_text("utf-8").replace("{TYPES}", ", ".join(TYPES)).replace("{STATES}", ", ".join(STATES)).replace(
-            "{EXAMPLE}", _example() if topic == "project" else "")
+            "{EXAMPLE}", _example(topic))
 
     def feasibility(self, goal, ids=None, method="both"):
         if not goal.strip() or len(goal) > 500:
             raise Invalid("Give a goal in 1 to 500 characters.")
-        return self.work.engine.ask({"do": "feasibility", "workshop": self.store.all(), "goal": goal, "ids": ids or [], "method": method})
+        return self.work.engine.ask({"do": "feasibility", "workshop": _slim_workshop(self.store.all()), "goal": goal, "ids": ids or [], "method": method})
 
     def look(self, find="", kind=None, missing=None, site=""):
         kind = "part" if missing else kind
@@ -191,7 +191,7 @@ class Agent:
         return "\n".join([text, *(says or ["", "None of these records has a 3D model of its own, so there are no pictures."])]), images
 
     def _tell(self, workshop, id):
-        return self.work.engine.ask({"do": "tell", "workshop": workshop, "project": id}) or f"Pinbin cannot show {id}, because a part that it needs has no record."
+        return self.work.engine.ask({"do": "tell", "workshop": _slim_workshop(workshop, id), "project": id}) or f"Pinbin cannot show {id}, because a part that it needs has no record."
 
     def change(self, ref, message, actions, dry=False, draft=False, site="", actor="agent"):
         hints = _hints(actions)
@@ -275,6 +275,41 @@ class Agent:
                 for k, pair in d.get("set", {}).items():
                     d["set"][k] = [_short(place_say(v, organizers) if k == "place" and v else {**v, "place": place_say(v["place"], organizers)} if k == "suggest" and v else v) for v in pair]
         return "\n".join(_json(c) for c in rows) or "No changes"
+
+
+_OMIT_PART = frozenset(("note", "place", "suggest", "photo", "path", "what", "care", "facts", "model"))
+
+
+def _project_parts(project):
+    boards = project.get("boards")
+    return {
+        project.get("board"),
+        project.get("bread", "bread"),
+        project.get("wire"),
+        *(b["part"] for b in (boards if isinstance(boards, dict) else {}).values() if isinstance(b, dict) and "part" in b),
+        *(o["part"] for o in project.get("with", {}).values() if isinstance(o, dict) and "part" in o),
+    } - {None}
+
+
+def _slim_workshop(workshop, project_id=None):
+    """Send only the records and 3D models that tell or feasibility needs."""
+    builds = workshop.get("build", [])
+    active = {b["project"] for b in builds if b.get("state") == "built" or b.get("state") == "building" and bool(b.get("done"))}
+    trials = {p["id"] for p in workshop.get("project", []) if p.get("trial")}
+    keep_projects = active | trials | ({project_id} if project_id is not None else set())
+    projects = [p for p in workshop.get("project", []) if p["id"] in keep_projects]
+    drafts = [d for d in workshop.get("draft", []) if project_id is not None and d["id"] == project_id]
+    high = {pid for p in (*projects, *(d["show"] for d in drafts)) for pid in _project_parts(p)}
+    keep = lambda p, k: k not in _OMIT_PART and (k not in ("shape", "newshape") or p["id"] in high or isinstance(p[k], dict) and "ready" in p[k])
+    return {
+        "version": workshop.get("version", 1),
+        "part": [{k: v for k, v in p.items() if keep(p, k)} for p in workshop.get("part", [])],
+        "buy": [b for b in workshop.get("buy", []) if b.get("state") == "ordered"],
+        "project": projects,
+        "draft": drafts,
+        "build": [b for b in builds if b["project"] in keep_projects],
+        "organizer": [],
+    }
 
 
 def _json(v):
@@ -374,9 +409,12 @@ def _state(now, project):
     return "taken apart" if any(b["state"] == "apart" for b in builds) else "not started"
 
 
-def _example():
-    from .kinds import EXAMPLES
-    return json.dumps({k: v for k, v in EXAMPLES["night"].items() if k != "plan"}, ensure_ascii=False, indent=1)
+def _example(topic):
+    """The examples are only for the agent. They never become a record by themselves."""
+    if topic == "example-breadboard":
+        return json.dumps({k: v for k, v in EXAMPLES["night"].items() if k != "plan"}, ensure_ascii=False, indent=1)
+    file = GUIDE.parent / "examples" / f"{topic.removeprefix('example-')}.json"
+    return file.read_text("utf-8").strip() if file.is_file() else ""
 
 
 def _hints(actions):

@@ -18,7 +18,7 @@ NAMES = ("id", "name", "model", "place", "photo", "order", "note")  # What a rec
 KINDS = ("part", "buy", "project", "draft", "build", "organizer")
 WORDS, NUMBERS, SENTENCE = 8, 8, 5  # So many in a row that are equal are a copy, not an accident. A whole sentence counts from 5 words
 WORD, NUMBER = re.compile(r"[^\W_]+"), re.compile(r"(?<![\w.])-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w.])")
-EXAMPLES = "pinbin/examples/"  # These two projects stand in public on purpose, and so do the legs and limits of their parts in tests/parts.json
+EXAMPLES = ("pinbin/examples/", "tests/projects/knob_timer/")  # Night light and Knob timer stand in public on purpose, and so do the legs and limits of their parts in tests/parts.json
 
 
 def folder():
@@ -33,8 +33,8 @@ def public(root=ROOT):
 
 
 def example_parts():
-    """The parts that the two examples need, and what each project on a breadboard needs besides."""
-    projects = [json.loads(f.read_text("utf-8")) for f in sorted((ROOT / EXAMPLES).glob("*/project.json"))]
+    """The parts that Night light and Knob timer need, and what each project on a breadboard needs besides."""
+    projects = [json.loads(f.read_text("utf-8")) for e in EXAMPLES for f in sorted((ROOT / e).glob("**/project.json"))]
     return {"bread", "mm", "mf", "link", "usbb"} | {p["board"] for p in projects} | {w["part"] for p in projects for w in p["with"].values()}
 
 

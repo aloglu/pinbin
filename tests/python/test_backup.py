@@ -21,7 +21,7 @@ from tests.sample import fill
 def web(tmp_path, monkeypatch):
     monkeypatch.setenv("PINBIN_OPEN", "1")
     fill(tmp_path, True, True)
-    with TestClient(create_app(tmp_path)) as c:
+    with TestClient(create_app(tmp_path), base_url="http://localhost") as c:
         c.folder = tmp_path
         yield c
 
@@ -100,7 +100,7 @@ def test_what_was_there_stays_in_a_copy(web):
 def test_a_backup_of_a_new_pinbin_with_a_higher_number(web, tmp_path):
     file = web.get("/api/backup").content
     empty = tmp_path / "empty"
-    with TestClient(create_app(empty)) as c:
+    with TestClient(create_app(empty), base_url="http://localhost") as c:
         assert now(c)[0] == 0
         _, done = restore(c, file)
         assert done.json()["version"] == now(web)[0] + 1 and now(c)[1] == now(web)[1]

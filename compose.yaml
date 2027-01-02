@@ -11,6 +11,7 @@ services:
       CF_TEAM_DOMAIN: ${CF_TEAM_DOMAIN:-}
       CF_POLICY_AUD: ${CF_POLICY_AUD:-}
       PINBIN_OPEN: ${PINBIN_OPEN:-}
+      PINBIN_HOSTS: ${PINBIN_HOSTS:-}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

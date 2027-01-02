@@ -3,7 +3,7 @@ import { DRAFT, FROM, HIST, SENT, ST } from './state.js';
 import { P, PLAN } from './engine/core.js';
 import { BUY, FIELD, PROJECT } from './records.js';
 import { $, small, sure, toast } from './dom.js';
-import { change, newRef, queue, refresh, undo } from './changes.js';
+import { change, newRef, queueRefresh, undo } from './changes.js';
 import { NOW, flatSteps, isArchived, isDone, recordOf, saveWaiting, setDone, takeApart, want } from './projects.js';
 import { goBack, goTo, itemOf, keepAt, key, look0, onPage, partNow, route, swap } from './router.js';
 import { planNow, tapScene, wireNow } from './project-view.js';
@@ -133,4 +133,4 @@ export function inProject(pr, b, d) { // The presses that only a project has
   return true;
 }
 export function goInside(h) { saveCount(); ST.leaving = look0(); ST.opened = true; goTo(h); } // From one page to another
-export const news = () => { if (ST.guest) return; saveWaiting(); queue(() => refresh()); };
+export const news = () => { if (ST.guest) return; saveWaiting(); queueRefresh(); };

@@ -2,6 +2,8 @@
 
 You send what the project is. Pinbin decides where each part goes, and writes the steps, the pictures and most checks.
 
+Read one complete example before you design: `guide("example-breadboard")` or `guide("example-solder")`.
+
 ## How to work
 1. Ask what the person wants to do. Call `feasibility` with `goal`. This groups free parts and shows which electronics need data. A question mark means the count is unknown. You choose the parts that the idea needs. Call it again with `goal`, `method` (`breadboard`, `solder` or `both`) and `ids`. Include the base, main board, wire and other parts. Repeat an id for each piece. For solder, include at least one part that goes on the base. Check that the wire is suitable for the current. A socket needs its own drawing. Compare options in separate calls. Tell the person what they can use, what is missing, what you do not know, and what would change with another choice. Ask about size, power and controls before you design. Offer a smaller plan if necessary. Ask before you add anything to To Buy.
 2. `read` each part. If its `fit` is missing or it says `unsure`, solve that first, with the maker's sheet.
@@ -81,60 +83,3 @@ Pinbin can plan a project whose `board` is a board for solder (a part whose `fit
 - While a build is in progress or finished on the desk, Pinbin refuses any change that needs another layout. Ask the person first.
 
 Pinbin follows the electricity through the whole assembly, including external parts, standalone headers, and batteries inside holders, for every variant, every position of a switch and each button. It gives a Stop for a shortcut, a battery the wrong way around, a charger on a non-rechargeable battery, too much voltage at a part or a pin, too much current from a pin or from a pin that gives power, a battery that does not fit the charger, and a leg without a wire. All limits come from the records of the parts. If a number is missing, a check says which one. It does not know how the person soldered or the plug of a real battery. Say so.
-
-## A complete example
-```json
-{EXAMPLE}
-```
-
-## A solder example with external parts, a header, and a coin cell
-```json
-{
-  "name": "Desk sign", "goal": "Shows a message and changes it with a button.",
-  "board": "pcb-a", "wire": "wire-a",
-  "with": {
-    "ctrl": {"part": "uno", "beside": true, "legs": {"GND": "GND", "5V": "5V", "2": "BTN", "3": "LAMP", "SDA": "SDA", "SCL": "SCL"}},
-    "disp": {"part": "lcd", "beside": true, "legs": {"GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL"}},
-    "hdr":  {"part": "pin-row", "n": 4, "edge": "left", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "BTN", "4": "LAMP"}},
-    "b1":   {"part": "btn-a", "name": "Mode button", "legs": {"1": "BTN", "2": "GND"}},
-    "b2":   {"part": "btn-a", "name": "Dim button", "legs": {"1": "BTN", "2": "GND"}},
-    "r1":   {"part": "r220", "legs": {"1": "LAMP", "2": "ANODE"}},
-    "led":  {"part": "led-a", "legs": {"plus": "ANODE", "minus": "GND"}},
-    "clk":  {"part": "clock-a", "beside": true, "legs": {"GND": "GND", "VCC": "5V", "SDA": "SDA", "SCL": "SCL"}},
-    "coin": {"part": "coin-a", "in": "clk"}
-  },
-  "nets": {"5V": {"job": "power"}},
-  "solder": [{"on": ["r1"]}, {"on": ["led"]}, {"on": ["b1"]}, {"on": ["b2"]}, {"on": ["hdr"]}],
-  "code": "const byte BTN = 2;\nconst byte LAMP = 3;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); pinMode(LAMP, OUTPUT); }\nvoid loop() {}",
-  "stages": [
-    {"name": "First try on USB", "try": [{"t": "Send the program", "b": "Copy the program and upload it.", "copy": true}]},
-    {"name": "Install the coin cell", "try": [{"t": "Insert the coin cell", "b": "Put the coin cell into the clock holder, plus side up.", "on": ["coin"]}]}
-  ]
-}
-```
-
-## A multi-board solder example
-```json
-{
-  "name": "Sign lamp", "goal": "Two boards joined by a cable, with one shared program.",
-  "board": "pcb-a",
-  "boards": {
-    "front": {"part": "pcb-s", "name": "Front board"},
-    "back":  {"part": "pcb-a", "name": "Back board"}
-  },
-  "wire": "wire-a",
-  "with": {
-    "ctrl": {"part": "uno", "beside": true, "legs": {"GND": "GND", "5V": "5V", "2": "BTN", "3": "LAMP"}},
-    "fbtn": {"part": "btn-a", "board": "front", "name": "Mode button", "legs": {"1": "BTN", "2": "GND"}},
-    "fhdr": {"part": "pin-row", "board": "front", "n": 2, "edge": "right", "me": "the front header", "legs": {"1": "GND", "2": "BTN"}},
-    "bhdr": {"part": "pin-row", "board": "back", "n": 2, "edge": "left", "me": "the back header", "legs": {"1": "GND", "2": "BTN"}},
-    "chdr": {"part": "pin-row", "board": "back", "n": 4, "edge": "bottom", "me": "the control header", "legs": {"1": "GND", "2": "5V", "3": "BTN", "4": "LAMP"}},
-    "r1":   {"part": "r220", "board": "back", "legs": {"1": "LAMP", "2": "ANODE"}},
-    "led":  {"part": "led-a", "board": "back", "legs": {"plus": "ANODE", "minus": "GND"}}
-  },
-  "nets": {"5V": {"job": "power"}},
-  "solder": [{"on": ["fbtn"]}, {"on": ["fhdr"]}, {"on": ["r1"]}, {"on": ["led"]}, {"on": ["bhdr"]}, {"on": ["chdr"]}],
-  "code": "const byte BTN = 2;\nconst byte LAMP = 3;\nvoid setup() { pinMode(BTN, INPUT_PULLUP); pinMode(LAMP, OUTPUT); }\nvoid loop() {}",
-  "stages": [{"name": "Try on USB", "try": [{"t": "Send the program", "b": "Copy the program and upload it.", "copy": true}]}]
-}
-```

@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
 from . import backup
-from .access import Access, cookie_name
+from .access import Access, cookie_name, parse_hosts
 from .engine import Trouble
 from .keys import Keys, Refused
 from .kinds import PLACES, TYPES, Invalid
@@ -209,7 +209,7 @@ def let_agents_ask(app, keys):
         return JSONResponse({"to": oauth.answer(body["query"], body["yes"])}, headers=quiet)
 
 
-def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
+def create_app(data=None, team=None, aud=None, url=None, hosts=None) -> FastAPI:
     folder = Path(data or os.environ.get("PINBIN_DATA", "/data"))
     team = (os.environ.get("CF_TEAM_DOMAIN", "") if team is None else team).rstrip("/")
     aud = os.environ.get("CF_POLICY_AUD", "") if aud is None else aud
@@ -220,6 +220,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
         raise RuntimeError("PINBIN_URL must be the address of this Pinbin in small letters, such as https://pinbin.example.com. Passkeys work only with https, or on localhost.")
     if not team and not url and os.environ.get("PINBIN_OPEN") != "1":
         raise RuntimeError("Nothing protects this Pinbin. Set PINBIN_URL to its address for a sign-in with passkeys, or PINBIN_OPEN=1 on a computer that only you can reach.")
+    allowed_hosts = parse_hosts(os.environ.get("PINBIN_HOSTS", "") if hosts is None else hosts)
     photos = folder / "photos"
     photos.mkdir(parents=True, exist_ok=True)
     waiting = folder / "waiting"  # Backups on their way in or out. Nothing in it is older than this start
@@ -242,7 +243,7 @@ def create_app(data=None, team=None, aud=None, url=None) -> FastAPI:
         return Response(text if keys.ready() else text.replace("<body", "<body data-new", 1), 401, media_type="text/html", headers={"Cache-Control": "no-store"})
 
     app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
-    app.add_middleware(Access, team=team, aud=aud, keys=keys, door=door)
+    app.add_middleware(Access, team=team, aud=aud, keys=keys, door=door, hosts=allowed_hosts)
 
     def said(status):
         return lambda request, e: JSONResponse({"detail": str(e)}, status)
