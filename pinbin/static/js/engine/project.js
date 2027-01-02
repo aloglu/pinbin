@@ -8,7 +8,7 @@ import { APART, OFF, act, projectStep, feedNets, meterStep, place, stepTitle, wi
 import { SLEEVE, TOUCH, awayFrom, clashes } from './clearance.js';
 import { applies, busFaults, POW_LEG, supplyFaults, MILD, projectWarnings, ASK, closeLight, dark, diodeNoMax, guardOf, howHot, mosLow, mosNoVgs, noDiode, openDiode, smallDiode, swapped, tooHot, transHot, transNoMax, transOver, transSwap, transWeak, warmHot, whichCoil, wireFlow } from './limits.js';
 import { ENDLESS, choices, lit, solve, splitWays } from './solve.js';
-import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
+import { FIT, QUARTER, ROW_AT, cableOf, faceOf, hasBands, highOf, kindOf, legsAt, nameOn, plugAt, seatRows, shapesAt, voltSay, voltsOf, wideSeats } from './fit.js';
 import { flatOf } from './project-drawing.js';
 
 const stripOf = k => k[1] == '.' ? k : /^[tb][np]/.test(k) ? k.slice(0, 2) + (onRight(k) ? '*' : '') : (k[0] <= 'e' ? 'lo' : 'hi') + k.slice(1);
@@ -138,7 +138,7 @@ export function make(data, plan, code = '') {
   const placeOf = o => plan.place[o.id], legsOf = o => legsAt(o.f, placeOf(o)).map(([n, x, y]) => [n, ROW_AT[y] + x]), LEG = {}; for (const o of stood) for (const [n, k] of legsOf(o)) LEG[o.id + '.' + n] = k;
   const point = k => { if (k[1] != '.') return hole(k); const p = need.point(k), d = plan.desk?.[k[0]] || [0, 0]; return [p[0] + d[0], p[1] + d[1]]; }, moved = o => { const d = plan.desk?.[o.f.mark] || [0, 0]; const [x, y] = atOf(o, grid); return [x + d[0], y + d[1]]; };
   const sideOf = k => grid.two ? onRight(k) ? 'right' : 'left' : '', named2 = k => !grid.two ? k : `${k.replace(/\d+$/, c => c > RIGHT ? c - RIGHT : c)} (${sideOf(k)})`; // The printed name of a hole. With two breadboards, it says which one
-  const show = k => k[1] == '.' ? k.slice(2).replace(/^(GND|\d+V\d*)_?\d$/, (t, a) => /^GND/.test(t) || t.includes('_') ? a : t) : '', pinOf = n => show(plan.pin?.[n] || '');
+  const show = k => k[1] == '.' ? nameOn(k.slice(2)) : '', pinOf = n => show(plan.pin?.[n] || '');
   const pinAt = k => B.seat && k?.startsWith('U.') ? LEG[`${B.id}.${k.slice(2)}`] : k, numOf = n => B.num?.[pinOf(n)] ?? pinOf(n);
   const shapes = stood.flatMap(o => shapesAt(o.f, placeOf(o)).map(s => [o, s]));
   // ---- Words for a place. They come from the numbers, so they are right for every layout.

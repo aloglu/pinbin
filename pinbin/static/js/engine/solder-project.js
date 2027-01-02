@@ -4,7 +4,8 @@
 import { ST } from '../state.js';
 import { DesignError, BLACK, BLUE, BROWN, COLORS, GREEN, GRAY, KINDS, ORANGE, P, PURPLE, RED, WHITE, YEL, asBuilt, cap0, colorChecks, slug, wireKey } from './core.js';
 import { APART, act, projectStep, feedNets, meterStep, stepTitle, withExtraSteps } from './steps.js';
-import { FIT, legsAt, stripes } from './fit.js';
+import { FIT, legsAt, lieOf, stripes } from './fit.js';
+import { footprint } from './own-shape.js';
 import { applies, projectWarnings } from './limits.js';
 import { solderElectric } from './solder-electric.js';
 import { PLAIN, bodyBoxOf, canOverlap, hits, hitsRow, offPadsOf, padsOf, powerName, rowPins, spansOf } from './solder-fit.js';
@@ -714,6 +715,8 @@ export function makeSolder(data, plan) {
     if (p?.off) {
       const ob = o.f.offBox, [w, h] = p.size || o.f.size || [20, 14];
       const [ox0, oy0, ox1, oy1] = ob ? [p.off[0] + ob[0], p.off[1] + ob[2], p.off[0] + ob[1], p.off[1] + ob[3]] : [p.off[0], p.off[1], p.off[0] + w, p.off[1] + h];
+      const d = o.p.m3?.[0] == 'data' && o.p.m3[1], out = d && footprint(d, lieOf(d, o.f)); // A socket can stand out over the edge of its board
+      if (out) { bx0 = Math.min(bx0, p.off[0] + out[0] - 4); bx1 = Math.max(bx1, p.off[0] + out[1] + 4); by0 = Math.min(by0, p.off[1] + out[2] - 4); by1 = Math.max(by1, p.off[1] + out[3] + 4); }
       bx0 = Math.min(bx0, ox0 - 6); by0 = Math.min(by0, oy0 - 6); bx1 = Math.max(bx1, ox1 + 6); by1 = Math.max(by1, oy1 + 6);
     }
   }

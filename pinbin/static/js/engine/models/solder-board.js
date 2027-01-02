@@ -2,13 +2,13 @@
 // y 0 is the side of the board with the parts. Each part is built around its first leg, and then turned to its place.
 import { PITCH } from '../drawing.js';
 import { BLACK } from '../core.js';
-import { flatWay, inLed, inTo92, legsAt } from '../fit.js';
+import { flatWay, inLed, inTo92, legsAt, lieOf, sideDir } from '../fit.js';
 import { standsAt } from '../solder-drawing.js';
 import { P3 } from './boards.js';
 import { M3 } from './index.js';
 
 export function SOLDER3(K) {
-  const { own, T, V, pi, std, phy, mask, alu, steel, gold, black, solder, tin, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, joint, ring, holeAt, lead, resBody, ledTop, npn, sockets } = K, P1 = PITCH, white = () => std('#f2f1ec', .42);
+  const { own, T, V, pi, std, phy, mask, alu, steel, gold, black, solder, tin, mesh, group, round, plate, bx, cyl, lathe, many, tube, cable, joint, ring, holeAt, lead, resBody, ledTop, npn, sockets, sleeve } = K, P1 = PITCH, white = () => std('#f2f1ec', .42);
   let j0; const once = () => j0 ||= joint(.86), low = (g, x, z, d = 3) => mesh(g, new T.CylinderGeometry(.26, .26, d, 8), tin(), x, -d / 2 + .2, z), drop = (g, x, z) => { const m = mesh(g, once(), solder(), x, -1.6, z); m.rotation.x = pi; m.userData.drop = 1; return m; }; // drop: the solder at a leg, on the back
   const legs2 = (g, l, y = 1.2) => l.forEach(([x, z]) => { lead(g, [[x, -2.8, z], [x, y, z]], tin(), .27); drop(g, x, z); });
 
@@ -20,14 +20,15 @@ export function SOLDER3(K) {
     const x = (p[0] + m[0]) / 2, z = (p[1] + m[1]) / 2, l = Math.hypot(m[0] - p[0], m[1] - p[1]), u = [(m[0] - p[0]) / l, (m[1] - p[1]) / l], o = group(g, x, 0, z); o.rotation.y = Math.atan2(u[0], u[1]); bx(o, -1.5, 2.9, -2.3, 3, 5.4, 4.6, white(), .2, .12);
     from.forEach((q, i) => { const s = i ? 1 : -1, a = x + s * u[0], b = z + s * u[1]; tube(g, [q, ...bends[i], [a, 10.6, b], [a, 8, b]], .5, phy(i ? '#17181a' : '#b81410', .42), 1.6, 12); }); };
   const sock = l => { const g = group(); sockets(g, l, .1); l.forEach(([x, z]) => { low(g, x, z); drop(g, x, z); }); return g; };
-  const pinRow = l => { const g = group(), [x0, z0] = l[0]; bx(g, x0 - 1.27, 0, z0 - 1.27, l.length * 2.54, 2.5, 2.54, black(), .1, .05); l.forEach(([x, z]) => { bx(g, x - .32, 0, z - .32, .64, 8.5, .64, gold()); low(g, x, z); drop(g, x, z); }); return g; };
+  const BASE = 2.5; // How high the black plastic of a row of pins is. A plug slides down the pin until it touches it
+  const pinRow = l => { const g = group(), [x0, z0] = l[0]; bx(g, x0 - 1.27, 0, z0 - 1.27, l.length * 2.54, BASE, 2.54, black(), .1, .05); l.forEach(([x, z]) => { bx(g, x - .32, 0, z - .32, .64, 8.5, .64, gold()); low(g, x, z); drop(g, x, z); }); return g; };
   const posts = b => { const g = group(), [w, h] = b.size, c = b.posts.map(q => q.slice(0, 2)), s = round(-w / 2, -h / 2, w, h, 2.5); c.forEach(p => { holeAt(s, ...p, 1.1); cyl(g, p[0], -9.6, p[1], 1.95, 8, std('#c8a248', .3, .9), 1.95, 6); cyl(g, p[0], -11.9, p[1], 1.75, .8, steel()); cyl(g, p[0], .05, p[1], 1.75, .8, steel()); }); const m = mesh(g, plate(s, 1.5), std('#1b1f26', .2, 0, { transparent: true, opacity: .5, depthWrite: false }), 0, -11.1, 0); m.castShadow = false; m.renderOrder = 4; return g; };
   // How a part stands. l: its legs. pr: the project. far: another point, seen from this part. A ready-made model knows how it stands. Every other model says it, in its field stand.
   function standOf(o, l, pr, far) {
     const [is, d, ...more] = o.p.m3 || [], g = group();
     if (o.in) return g;
     if (o.off) {
-      if (is == 'data' && d.items) g.add(own.standing(d, o.f.offBox ? (d.stand?.items || [{ is: 'self' }]) : [{ is: 'self' }]));
+      if (is == 'data' && d.items) g.add(own.standing(d, lieOf(d, o.f)));
       else if (o.f.row) { const l = (o.f.legs || []).map(([n]) => o.f.pins?.[n] || [0, 0]); return o.contact == 'pin' ? pinRow(l) : sock(l); }
       else { const [w, h] = pr.plan.place[o.id]?.size || o.f.size || [20, 14]; bx(g, 0, -1.6, 0, w, 1.6, h, std('#3a3f44', .6)); }
       return g;
@@ -41,12 +42,16 @@ export function SOLDER3(K) {
   // Each wire takes the first height that stays clear of the wires before it
   const thinCoat = c => phy(c == BLACK ? '#17181a' : c, .42, { clearcoat: .3 });
   function extWire3(pr, w, a, b) {
-    const g = group(), m = thinCoat(w.c), d = Math.hypot(b[0] - a[0], b[2] - a[2]), top = Math.max(a[1], b[1]) + 10 + d * .14;
-    const plug = !!w.k && w.k != 'wire';
-    g.userData.paint = thinCoat;
-    if (plug) for (const p of [a, b]) bx(g, p[0] - 1.24, p[1], p[2] - 1.24, 2.48, 9, 2.48, black(), .15, .1);
-    const dy = plug ? 8.5 : 0;
-    cable(g, [[a[0], a[1] + dy, a[2]], [a[0], a[1] + dy + 4, a[2]], [(a[0] + b[0]) / 2, top + dy, (a[2] + b[2]) / 2], [b[0], b[1] + dy + 4, b[2]], [b[0], b[1] + dy, b[2]]], .65, m);
+    const g = group(); g.userData.paint = thinCoat;
+    const ends = [[w.a, a], [w.b, b]].map(([k, [x, y, z]]) => { // Each end has its own plug, or a bare end for solder
+      if (!w.k && w.plug != k) return [[x, y, z], [x, y + 4, z]];
+      const [id, pin] = k.split('.'), o = pr.cast[id], hollow = o.contact == 'pin', dir = o.off ? sideDir(o.f, pin) : null; sleeve(g, x, hollow && o.f.row ? BASE - .1 : y, z, hollow, dir);
+      if (dir) { const s = hollow ? 8.5 : 13.8; return [[x + dir[0] * s, y, z + dir[1] * s], [x + dir[0] * (s + 4), y + .6, z + dir[1] * (s + 4)], dir]; }
+      const t = (hollow && o.f.row ? BASE : y) + 13.5; return [[x, t, z], [x, t + 4.5, z]];
+    });
+    const [[a0, a1, da], [b0, b1, db]] = ends, u = b1[0] - a1[0], v = b1[2] - a1[2], L = 4 + Math.hypot(u, v) * .16, top = Math.max(a1[1], b1[1]) + L;
+    const bend = ([x, y, z], dir, s) => dir ? [x + dir[0] * 4 + s * u, y + (top - y) * .45, z + dir[1] * 4 + s * v] : [x + s * u, y + L * .7, z + s * v]; // A soft bend, as in the wires of a breadboard
+    cable(g, [a0, a1, bend(a1, da, .16), [(a1[0] + b1[0]) / 2, top, (a1[2] + b1[2]) / 2], bend(b1, db, -.16), b1, b0], .65, thinCoat(w.c));
     return g;
   }
   function wire3(pr, w, laid) {

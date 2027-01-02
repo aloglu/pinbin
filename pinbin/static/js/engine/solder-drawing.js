@@ -1,7 +1,7 @@
 // Flat drawings of a board that you solder, from the plan of a project. Each part is drawn around its first leg, seen from above, and then turned to its place.
 import { C, L, PITCH, R, n2, seq } from './drawing.js';
 import { BLACK } from './core.js';
-import { QUARTER, flatWay, inLed, inTo92 } from './fit.js';
+import { QUARTER, flatWay, inLed, inTo92, lieOf } from './fit.js';
 import { flatShape } from './own-shape.js';
 import { LIGHTS, res5 } from './parts/families.js';
 import { padsOf } from './solder-fit.js';
@@ -20,7 +20,7 @@ function topOf(o, at) {
       return R(x0 - PITCH / 2, y0 - PITCH / 2, o.n * PITCH, PITCH, '#17191b', .2, 'class="ol"') + seq(o.n, i => o.contact == 'pin' ? C(x0 + i * PITCH, y0, .42, '#d5a849') : R(x0 + i * PITCH - .45, y0 - .45, .9, .9, '#5b6064'));
     }
     const [bw, bh] = at.size || o.f.size || [20, 14];
-    const body = is == 'data' ? flatShape(d, o.f.offBox ? (d.stand?.items || [{ is: 'self' }]) : [{ is: 'self' }]) : R(0, 0, bw, bh, '#3a3f44', .6, 'class="ol"');
+    const body = is == 'data' ? flatShape(d, lieOf(d, o.f)) : R(0, 0, bw, bh, '#3a3f44', .6, 'class="ol"');
     const pins = Object.values(o.f.pins || {}).map(([px, py]) => C(px, py, .55, '#d5a849')).join('');
     return body + pins;
   }

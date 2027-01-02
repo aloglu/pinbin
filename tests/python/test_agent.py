@@ -1055,6 +1055,28 @@ def test_a_model_that_floats_above_the_breadboard(web):
     assert not bad and "no stand field yet" in hint_save
 
 
+def test_a_loose_part_whose_record_and_model_do_not_agree(web):
+    """The person saw plugs beside a board. The agent hears it with a new model, and also when only the record changes."""
+    def data(x):
+        return {"job": "Gauge", "me": "the gauge", "volts": [3, 5], "ways": [{"from": "VCC", "to": "GND", "ma": 5, "one": 1}],
+                "beside": {"size": [20, 12], "pins": {"GND": [x, 3], "VCC": [1, 6]}, "high": [1.6, 0], "wire": "mf"}}
+    shape = {"from": {"title": "Invented", "text": "For a test."}, "size": [20, 12], "items": [{"is": "box", "size": [20, 12, 5], "color": "#223344"}],
+             "pins": [{"name": n, "at": [1, y, 5], "kind": "sig", "side": "l"} for n, y in (("GND", 3), ("VCC", 6))]}
+    def send(x):
+        part = {"name": "Gauge", "type": "Tools", "newshape": shape, "fit": data(x), "pins": [{"name": "GND"}, {"name": "VCC"}]}
+        return answer(web, "change", ref=f"agent-ref-{next(REF)}", message="Test", **{"try": True}, actions=[{"do": "create", "kind": "part", "id": "gauge", "data": part}])[0]
+    assert "looks wrong" not in send(1)
+    text = send(5)
+    assert "This looks wrong in the 3D model of Gauge" in text and text.count("not where the 3D model has them: GND (4 mm)") == 1
+    part = {"name": "Gauge", "type": "Tools", "newshape": shape, "fit": data(1), "pins": [{"name": "GND"}, {"name": "VCC"}]}
+    assert not change(web, {"do": "create", "kind": "part", "id": "gauge", "data": part})[1]
+    edit = {"do": "edit", "id": "gauge", "rev": 1, "set": {"fit": data(5)}}
+    told = "The record and the 3D model of Gauge do not agree. beside.pins: these pins are not where the 3D model has them: GND (4 mm)."
+    assert told in answer(web, "change", ref=f"agent-ref-{next(REF)}", message="Test", **{"try": True}, actions=[edit])[0]
+    text, bad = change(web, edit)
+    assert not bad and told in text
+    assert "do not agree" not in change(web, {"do": "edit", "id": "gauge", "rev": 2, "set": {"fit": data(1)}})[0]
+
 def test_a_project_on_a_long_breadboard(web):
     """The project names its breadboard. Another part that is no breadboard gets a reason, not a picture."""
     long = {"do": "create", "kind": "part", "id": "long", "data": {"name": "Long breadboard", "type": "Boards", "newshape": {"ready": "breadboard", "size": "full"}}}

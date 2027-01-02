@@ -1,6 +1,6 @@
 // Does a 3D model stand in its holes? The agent writes how it stands, and a wrong number lets the part float above the breadboard or sink into it.
 import { bounds, laid, moved } from '../static/js/engine/own-shape.js';
-import { PLUGS, faceOf, seatOf, socketOf } from '../static/js/engine/fit.js';
+import { PLUGS, faceOf, gapsOf, lieOf, seatOf, socketOf } from '../static/js/engine/fit.js';
 import { PITCH } from '../static/js/engine/drawing.js';
 
 const boxes = (d, items) => laid(d, items, undefined, 1).flatMap(({ i, at }) => { const r = bounds(i); return at.map(o => { const l = [r[0], r[3]].flatMap(x => [r[1], r[4]].flatMap(y => [r[2], r[5]].map(z => moved(o, [x, y, z])))); return [0, 1, 2].map(k => [Math.min(...l.map(p => p[k])), Math.max(...l.map(p => p[k]))]); }); });
@@ -12,6 +12,14 @@ export function plugged(d, fit) {
   const [w, h] = plug.metal, [x, y, up] = b.usb, z = up + (own ? faceOf(d, fit) : 0), all = boxes(d, items), about = (r, v, half) => r[0] <= v - half + .3 && r[1] >= v + half - .3;
   if (all.some(([a, c, e]) => about(e, z, h / 2) && (about(a, x, w / 2) && about(c, y, 1) || about(a, x, 1) && about(c, y, w / 2)))) return [];
   return [`board.usb: the model has no USB socket around that place, so the plug of the cable hangs in the air. usb must be the middle of the socket: x, y, and the height above the face of the board`];
+}
+// A loose part has its pins in two places: in its record, for the wires, and in its model, for the picture. If they differ, the plug hangs in the air beside the pin
+export function apart(d, fit) {
+  const k = ['board', 'screen', 'beside'].find(k => fit?.[k]?.pins), b = fit?.[k]; if (!b || !d?.items || Array.isArray(fit.legs)) return [];
+  const l = gapsOf(d, b.pins, lieOf(d, b)), off = l.filter(g => g[1] !== null && +g[1].toFixed(2) > 1).sort((a, c) => c[1] - a[1]), none = l.filter(g => g[1] === null), names = l => `${l.slice(0, 4).join(', ')}${l.length > 4 ? ` and ${l.length - 4} more` : ''}`, out = [];
+  if (off.length) out.push(`${k}.pins: these pins are not where the 3D model has them: ${names(off.map(([n, g]) => `${n} (${n1(g)} mm)`))}. Then a plug hangs in the air beside its pin. Compare both places with the photo, and correct the wrong one`);
+  if (none.length) out.push(`pins: the 3D model has no pin with the name ${names(none.map(g => g[0]))}, so Pinbin cannot compare its place with ${k}.pins. Use the same names in both`);
+  return out;
 }
 export function standing(d, fit) { // d: the model. fit: where the legs of the part are. The answer is a list of texts for the agent
   if (!Array.isArray(fit?.legs)) return [];

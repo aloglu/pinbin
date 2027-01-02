@@ -3,7 +3,7 @@
 import { P } from './core.js';
 import { PITCH } from './drawing.js';
 import { FIT, PADS, QUARTER, bodyOf, highOf, legsAt, voltsOf } from './fit.js';
-import { footprint, laid, moved } from './own-shape.js';
+import { cornerOf, footprint, moved } from './own-shape.js';
 
 // board: what you solder on: { cols, rows, size, posts }. posts: the holes in its corners, and how much room a post needs. most: how many wires a point can have.
 // me: how a sentence names it. tag: its short name in the picture, and tags: the names of its legs there. say: a leg that has a better name than its own.
@@ -28,8 +28,7 @@ function modelOffOf(part) {
   const m3 = P[part]?.m3;
   if (m3?.[0] != 'data') return null;
   const d = m3[1], items = d.stand?.items || [{ is: 'self' }], fp = footprint(d, items);
-  // A marker at the model origin follows the same nested groups and rotations as its body.
-  const marker = {}, base = laid({ ...d, items: [marker] }, items).find(x => x.i === marker)?.at[0];
+  const base = cornerOf(d, items);
   if (!fp || !base || !Array.isArray(d.pins) || !d.pins.length) return fp ? { offBox: fp, size: [+(fp[1] - fp[0]).toFixed(1), +(fp[3] - fp[2]).toFixed(1)] } : null;
   const pins = {};
   for (const p of d.pins) if (p?.name && Array.isArray(p.at) && !pins[p.name]) {
@@ -37,6 +36,7 @@ function modelOffOf(part) {
   }
   return { offBox: fp, size: [+(fp[1] - fp[0]).toFixed(1), +(fp[3] - fp[2]).toFixed(1)], pins };
 }
+const flatPins = f => f?.side || f?.path; // The pins of a screen and of a part beside the board lie flat at its edge
 // How a part participates when it sits off a board for solder (beside: true). Uses fit.solder if present, or adapts its breadboard fit.
 export function offPadsOf(part) {
   const s = PADS[part], f = FIT[part], mod = modelOffOf(part);
@@ -46,7 +46,7 @@ export function offPadsOf(part) {
     const useMod = !!(mod?.offBox && !f?.size), origin = useMod ? [mod.offBox[0], mod.offBox[2]] : [0, 0];
     const size = f?.size || mod?.size || sizeFrom(s.body, s.legs);
     const pins = f?.pin || (useMod && mod.pins && (!s.legs || s.legs.every(([n]) => mod.pins[n])) ? mod.pins : pinsFrom(s.legs, size, origin));
-    const out = { ...limits, ...s, contact, holder: s.holder ?? f?.holder, size, pins, ...(useMod && { offBox: mod.offBox }), high: f?.high || [1.6, 0] };
+    const out = { ...limits, ...s, contact, holder: s.holder ?? f?.holder, size, pins, ...(useMod && { offBox: mod.offBox }), ...(flatPins(f) && { side: 1 }), high: f?.high || [1.6, 0] };
     if (f && !s.supply && s.legs) applySupply(out, f, s.legs.map(([n]) => n));
     return out;
   }
@@ -59,7 +59,7 @@ export function offPadsOf(part) {
   // Do not copy breadboard-only `put` (it uses breadboard hole placeholders like {plus}/{1}); keep breadboard `test` with its legs metadata
   const out = {
     me: f.me, legs, ways: f.ways, free: f.free, say: f.say, test: f.test, holder: f.holder, contact, size, pins,
-    ...(useMod && { offBox: mod.offBox }), high: f.high || [1.6, 0], src: f.src,
+    ...(useMod && { offBox: mod.offBox }), ...(flatPins(f) && { side: 1 }), high: f.high || [1.6, 0], src: f.src,
     ...limits,
   };
   applySupply(out, f, names);

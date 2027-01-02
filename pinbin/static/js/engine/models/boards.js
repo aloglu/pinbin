@@ -3,7 +3,7 @@ import { OWN3 } from './own-shape.js';
 import { BREADS, PITCH, breadWith } from '../drawing.js';
 import { BLACK, P, PLAN } from '../core.js';
 import { DOTS } from '../dots.js';
-import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, sideDir, socketOf } from '../fit.js';
+import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, lieOf, seatOf, sideDir, socketOf } from '../fit.js';
 import { FAM3 } from './families.js';
 import { SOLDER3 } from './solder-board.js';
 
@@ -64,7 +64,7 @@ export function MORE3(K) {
       const f = M.f, at = pr.plan.place[M.id], [x, z] = holeMm(at.x, at.y), q = group(), d = P[M.id].m3?.[0] == 'data' && P[M.id].m3[1], l = d && seatOf(d, f); q.position.set(x, TOP, z); q.rotation.y = -f.turns[0] * pi / 2; q.add(l ? own.standing(d, l) : block({ f }, { span: 0 })); put('obj', M.id, q);
     }
     for (const [m, id] of Object.entries(pr.loose)) { // Loose boards, with their corner at the place that their record names
-      const f = F[m], [x, z] = pr.moved({ f }), d = P[pr.cast[id]?.part || id].m3?.[1], s = d?.items ? own.standing(d, d.stand?.items || [{ is: 'self' }]) : slab(f); s.position.set(x, f.high[0], z); put('obj', id, s).userData.holes = +(m == 'U');
+      const f = F[m], [x, z] = pr.moved({ f }), d = P[pr.cast[id]?.part || id].m3?.[1], s = d?.items ? own.standing(d, lieOf(d, f)) : slab(f); s.position.set(x, f.high[0], z); put('obj', id, s).userData.holes = +(m == 'U');
       if (f.shows && pr.screen) { const on = letters(f.shows, pr.screen); on.position.copy(s.position); put('obj', id + ':on', on); } // What shows only while the power is on
     }
     for (const o of Object.values(pr.cast)) if (!o.f.mark) { const at = pr.plan.place[o.id], q = group(), [x, z] = holeMm(at.x, at.y); q.position.set(x, TOP, z); q.rotation.y = -at.turn * pi / 2; q.add(standOf(o, at)); put('obj', o.id, q); }
@@ -74,7 +74,7 @@ export function MORE3(K) {
     const [x, y, w, h] = pr.box; return { g, it, fam: pr.id, max: 1.5, view: [-.13, .56], focus: [x + 1, 0, y + 4, x + w - 1, 24, y + h + 2] };
   }
   const slab = f => { const g = group(); bx(g, 0, -1.6, 0, f.size[0], 1.6, f.size[1], std('#3a3f44', .6)); return g; }; // A board without a model
-  const soldered = SOLDER3({ ...K, own, sockets, npn });
+  const soldered = SOLDER3({ ...K, own, sockets, npn, sleeve });
   return {
     data: own.data, family: FAM3({ ...K, sockets, npn, plug, link }),
     project: k => { const id = /^project (\S+)/.exec(k)?.[1] || k, pr = PLAN[id]; return pr?.solder ? soldered(pr) : pr?.made ? desk(pr) : null; }, // The key of a project names its version too, so a new layout gets a new model

@@ -33,6 +33,9 @@ export function laid(d, items = d.items, m, both) { // items: other things that 
   for (const [i, o] of under) put(i, [o], false); return out;
 }
 
+// Where the corner of the part itself goes, if it stands as these items say. null: they do not show the part itself. A marker follows the same groups and turns as the body
+export function cornerOf(d, items) { const marker = {}; return laid({ ...d, items: [marker] }, items).find(x => x.i === marker)?.at[0] || null; }
+
 // The room that a thing takes around its own place: [x1, y1, z1, x2, y2, z2]
 const span = l => [Math.min(...l), Math.max(...l)];
 // Print around something round. The round thing goes along x, or along y. across: the side of the print that bends

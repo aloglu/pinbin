@@ -1027,12 +1027,12 @@ test('audit fixes: multi-leg external groups, variants, edge/socket checks, off-
   try {
     const T = await import('../../pinbin/static/vendor/three.module.min.js'), { models } = await import('../../pinbin/static/js/engine/models/index.js');
     PLAN[h4Pr.id] = h4Pr;
-    for (const [variant, pin, y] of [['vpin', 'extp.1', 6], ['vsock', 'exts.1', 8.6]]) {
+    for (const [variant, pin, y] of [['vpin', 'extp.1', 2.5], ['vsock', 'exts.1', 8.7]]) { // On a pin, the plug slides down to the black plastic, 2.5 mm high. On a socket, it stands on top
       ST.v[h4Pr.id] = variant;
       const scene = models(T).make(h4Pr.id), w = h4Pr.wires().find(w => [w.a, w.b].includes(pin));
       scene.g.updateMatrixWorld(true);
       const sleeve = scene.it.find(o => o.userData.id == w.id).children[+(w.b == pin)];
-      const box = new T.Box3().setFromObject(sleeve), center = box.getCenter(new T.Vector3()), [x, z] = h4Pr.mm(pin);
+      const box = new T.Box3().setFromObject(sleeve.children[0]), center = box.getCenter(new T.Vector3()), [x, z] = h4Pr.mm(pin);
       assert.ok(Math.hypot(center.x - x, center.z - z, box.min.y - y) < .01, JSON.stringify({ center, min: box.min, x, y, z }));
     }
   } finally {

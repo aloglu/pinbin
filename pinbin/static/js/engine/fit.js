@@ -6,7 +6,7 @@ import { reconcile } from './facts.js';
 import { PITCH, ROWY, colMm } from './drawing.js';
 import { SLEEVE, TOUCH, awayFrom } from './clearance.js';
 import { P, val } from './core.js';
-import { heights } from './own-shape.js';
+import { cornerOf, footprint, heights, moved } from './own-shape.js';
 import { HUE, bandOhm, bandsFor } from './resistors.js';
 import { rowsOf, takeSources } from './sources.js';
 
@@ -50,8 +50,8 @@ export const plugAt = (f, [x, y]) => { const { body: [w, , l], front } = PLUGS[s
 export const socketOf = f => f.socket || 'B', cableOf = f => f.cable || 'usbb'; // A record without these words is a board with the square socket
 // Outward horizontal direction of an edge pin or socket on a part beside the breadboard: [dx, dy], or null if vertical.
 export function sideDir(f, name) {
-  if (!f?.side || !f.pin?.[name]) return null;
-  const [px, py] = f.pin[name], [w, h] = f.size, d = [px, py, w - px, h - py], m = Math.min(...d);
+  const at = (f?.pins || f?.pin)?.[name]; if (!f?.side || !at) return null;
+  const [px, py] = at, [w, h] = f.size, d = [px, py, w - px, h - py], m = Math.min(...d);
   return m <= 2.5 ? [[-1, 0], [0, -1], [1, 0], [0, 1]][d.indexOf(m)] : null;
 }
 
@@ -74,6 +74,28 @@ export function seatOf(d, f) {
   if (d.stand) return d.stand.items; const once = l => l.filter((a, i) => l.every((b, j) => i == j || a[0] != b[0])), at = Object.fromEntries(once((d.pins || []).map(p => [p.name, p.at]))), l = once(f.legs.map(q => [q[0], q[1] * PITCH, q[2] * PITCH])).filter(q => at[q[0]]); if (l.length < 2) return null;
   for (let t = 0; t < 4; t++) { const m = l.map(([n, x, y]) => { const [u, v] = QUARTER(at[n], t); return [x - u, y - v]; }), [x, y] = m[0]; if (m.every(p => Math.hypot(p[0] - x, p[1] - y) < 1)) return [{ is: 'self', at: [x, y, 2.5 + (d.thick || 1.6)], turn: t * 90 }]; }
   return null;
+}
+
+// The name of a pin as the board shows it. A record gives the second pin with the same name a number: GND2 and 3V3_2
+export const nameOn = n => n.replace(/^(GND|\d+V\d*)_?\d$/, (t, a) => /^GND/.test(t) || t.includes('_') ? a : t);
+// How many mm each pin of a record is from the pin with that name in the model, if the model lies as these items say. null: the model has no such pin. The nearest one counts, because a name can be there twice
+export function gapsOf(d, pins, items) {
+  const c = cornerOf(d, items); return Object.entries(pins || {}).map(([n, [x, y]]) => {
+    const own = (d.pins || []).filter(p => p.name == n), l = own.length ? own : (d.pins || []).filter(p => p.name == nameOn(n));
+    return [n, c && l.length ? Math.min(...l.map(p => { const [u, v] = moved(c, [p.at[0], p.at[1], p.at[2] || 0]); return Math.hypot(u - x, v - y); })) : null];
+  });
+}
+
+// The items of a model that show how a loose part lies on the desk. Its record gives its pins from its back left corner. Its model can have another corner or another turn, and stand can be for the desk or for the holes of a breadboard.
+// pins: the places on a board for solder, where pin holds the limits of the pins. Beside a breadboard, pin holds the places.
+// So the pins decide: the model lies the way that puts them nearest to the pins of the record. Without shared names, the outline decides. No pin moves, so a wrong number in a record still shows.
+export function lieOf(d, f) {
+  const self = [{ is: 'self' }], stand = d.stand?.items; if (!stand) return self; if (f.offBox) return stand; // offBox: the record has no size, so its numbers come from stand
+  const [w, h] = f.size || [], far = items => {
+    const l = gapsOf(d, f.pins || f.pin, items).map(g => g[1]).filter(g => g !== null); if (l.length) return l.reduce((a, g) => a + g, 0) / l.length;
+    const o = footprint(d, items); return o && w ? [o[0], o[1] - w, o[2], o[3] - h].reduce((a, v) => a + Math.abs(v), 0) : 0;
+  };
+  return far(self) < far(stand) - .01 ? self : stand;
 }
 
 // How high the face of a main board is above the holes. Its USB socket is measured from there. Without a model: 2.5 mm of plastic under the board, and the board

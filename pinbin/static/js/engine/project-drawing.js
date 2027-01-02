@@ -3,7 +3,7 @@ import { BREADS, C, L, PITCH, R, breadboard, ledHead, n2 } from './drawing.js';
 import { BLACK, P } from './core.js';
 import { esc } from '../text.js';
 import { DOTS } from './dots.js';
-import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, seatOf, sideDir, socketOf } from './fit.js';
+import { PLUGS, bodyOf, flatWay, holeMm, inLed, inTo92, legsAt, lieOf, seatOf, sideDir, socketOf } from './fit.js';
 import { flatShape } from './own-shape.js';
 import { LIGHTS, breadTop, res5 } from './parts/families.js';
 
@@ -25,7 +25,7 @@ function letters(s, l) {
   let d = ''; const [x0, y0] = s.at; for (let r = 0; r < s.rows; r++) for (let i = 0; i < s.cols; i++) (DOTS[l[r]?.[i]] || DOTS[' ']).forEach((c, a) => { for (let b = 0; b < 8; b++) if (c >> b & 1) d += `M${n2(x0 + s.first[0] + i * s.step[0] + a * .6)} ${n2(y0 + s.first[1] + r * s.step[1] + b * .7)}h.55v.65h-.55z`; });
   return R(x0, y0, ...s.size, s.glow[1] || s.glow[0], .4) + `<path d="${d}" fill="#f4f8ff"/>`;
 }
-const slab = (part, f, text) => { const d = P[part].m3?.[1]; return (d?.items ? flatShape(d, d.stand?.items || [{ is: 'self' }]) : R(0, 0, ...f.size, '#3a3f44', .6, 'class="ol"')) + (f.shows && text ? letters(f.shows, text) : ''); }; // A loose board
+const slab = (part, f, text) => { const d = P[part].m3?.[1]; return (d?.items ? flatShape(d, lieOf(d, f)) : R(0, 0, ...f.size, '#3a3f44', .6, 'class="ol"')) + (f.shows && text ? letters(f.shows, text) : ''); }; // A loose board
 // One path for a wire. End pieces of jumper wires are black.
 function wireF(w, pr, cl, sel) {
   const [x1, y1] = pr.point(w.a), [x2, y2] = pr.point(w.b), lk = w.k == 'link', l = pr.path(w), dir = !l && w.a[1] == '.' ? sideDir((pr.cast[pr.loose[w.a[0]]] || pr.main)?.f, w.a.slice(2)) : null;

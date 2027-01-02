@@ -2,7 +2,8 @@
 // which parts may move and which pins may swap. The planner chooses their places, the order of the points in each connection, and the
 // way of every wire on the back. It works in millimeters from the middle of the board, seen from the side with the parts.
 import { partOrder } from '../static/js/engine/project.js';
-import { QUARTER, legsAt } from '../static/js/engine/fit.js';
+import { QUARTER, legsAt, lieOf } from '../static/js/engine/fit.js';
+import { footprint } from '../static/js/engine/own-shape.js';
 import { SOLDER, lineCross, lineLen, segCross, segDist, solderCheck } from '../static/js/engine/solder.js';
 import { bodyBoxOf, canOverlap, hits, hitsRow, padsOf, spansOf } from '../static/js/engine/solder-fit.js';
 import { makeSolder, planCables, solderCast, wireFault } from '../static/js/engine/solder-project.js';
@@ -262,18 +263,24 @@ function placeLegless(legless, place, board, XY, boxes) { // Place battery, tape
 
 function placeBeside(beside, board) { // Place external parts neatly around the perfboard: main board on the left, others above
   const [bw, bh] = board.size, placed = {}, gap = 12;
-  const dims = o => { const ob = o.f.offBox; return ob ? [ob[1] - ob[0], ob[3] - ob[2], -ob[0], -ob[2]] : [...(o.f.size || [20, 14]), 0, 0]; };
+  const sizeOf = o => o.f.offBox ? [o.f.offBox[1] - o.f.offBox[0], o.f.offBox[3] - o.f.offBox[2]] : o.f.size || [20, 14], size = o => sizeOf(o).map(v => +v.toFixed(1));
+  // The room that a part takes: its size in the record, and what stands out over its edge in the model, such as a USB socket
+  const dims = o => {
+    const d = o.p?.m3?.[0] == 'data' && o.p.m3[1], own = o.f.offBox || [0, sizeOf(o)[0], 0, sizeOf(o)[1]], out = d && !o.f.row && footprint(d, lieOf(d, o.f)), b = out ? own.map((v, i) => Math[i % 2 ? 'max' : 'min'](v, out[i])) : own;
+    return [b[1] - b[0], b[3] - b[2], -b[0], -b[2]];
+  };
   const main = beside.find(o => o.f.supply), others = beside.filter(o => o != main && !o.in);
   if (main) {
     const [w, h, ox, oy] = dims(main);
-    placed[main.id] = { off: [+(-bw / 2 - gap - w + ox).toFixed(1), +(-h / 2 + oy).toFixed(1)], size: [+w.toFixed(1), +h.toFixed(1)] };
+    placed[main.id] = { off: [+(-bw / 2 - gap - w + ox).toFixed(1), +(-h / 2 + oy).toFixed(1)], size: size(main) };
   }
   if (others.length) {
     const totalW = others.reduce((s, o) => s + dims(o)[0], 0) + gap * (others.length - 1);
+    const up = main && -totalW / 2 < -bw / 2 ? Math.max(bh, dims(main)[1]) : bh; // A long row reaches over the main board, so it stays above that one too
     let x = -totalW / 2;
     for (const o of others) {
       const [w, h, ox, oy] = dims(o);
-      placed[o.id] = { off: [+(x + ox).toFixed(1), +(-bh / 2 - gap - h + oy).toFixed(1)], size: [+w.toFixed(1), +h.toFixed(1)] };
+      placed[o.id] = { off: [+(x + ox).toFixed(1), +(-up / 2 - gap - h + oy).toFixed(1)], size: size(o) };
       x += w + gap;
     }
   }

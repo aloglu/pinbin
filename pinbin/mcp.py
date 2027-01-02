@@ -210,7 +210,7 @@ class Agent:
                     f"They press Keep or Delete there, or they tell you what to change.\n\n{self._tell(now, id)}{tail}")
         if dry:
             after, did, told = self.work.dry(actor, message, actions)
-            out = ["Nothing is saved. This is what would happen.", *(_did(e) for e in did[:60]), *_homeless(after, did), *self._large(after, did), *_nameless(after, did), *_unstood(after, did)]
+            out = ["Nothing is saved. This is what would happen.", *(_did(e) for e in did[:60]), *_homeless(after, did), *self._large(after, did), *_nameless(after, did), *_unstood(after, did), *self._apart(after, did)]
             for id, t in told.items():
                 out += ["", t.get("note") or f"Layout: {'a new one' if t['layout'] == 'new' else 'it stays as it is'}.", self._tell(after, id)]
             says, images = self._drawn(_new_models(after, did))
@@ -221,7 +221,7 @@ class Agent:
             return f"This was saved before, as change {done['change']}. Nothing was saved twice."
         out = [f"Saved as change {done['change']}. The person sees it now."]
         now, did = self.store.all(), self.store.history(limit=1, before=done["change"] + 1)[0]["did"]
-        out += [*_homeless(now, did), *self._large(now, did), *_nameless(now, did), *_unstood(now, did)]
+        out += [*_homeless(now, did), *self._large(now, did), *_nameless(now, did), *_unstood(now, did), *self._apart(now, did)]
         soon, new = _used(now, _suggested), {e["id"] for e in did if e["do"] == "create" or "suggest" in e.get("set", {})}
         out += [f"The suggestions wait in Pinbin, and nothing moves until the person presses Keep. Give them this link: {site}/{PLACES['organizer']}/{o['path']}"
                 for o in now["organizer"] if any(p["id"] in new for l in soon.get(o["id"], {}).values() for p in l)]
@@ -244,6 +244,13 @@ class Agent:
         moved = [(p, q) for p, q in moved if {"w", "h", "d"} <= set(q)]
         sizes = self.work.engine.ask({"do": "sizes", "all": [[{k: p[k] for k in ("id", "shape", "fit") if k in p}, {k: q[k] for k in "whd"}] for p, q in moved]}) if moved else []
         return [f"Too large, so tell the person: {p['name']} is {size[0]} × {size[1]} mm, and {q['name']} is {_inside(q)}." for (p, q), size in zip(moved, sizes) if size]
+
+    def _apart(self, now, did):
+        """A new record for a part that has a model: are its pins still where the model has them? A new model gets this question with its pictures."""
+        fits, models = {e["id"] for e in did if e["kind"] == "part" and "fit" in e.get("set", {})}, {p["id"] for p in _new_models(now, did)}
+        parts = [(p, s) for p in now["part"] if p["id"] in fits - models and p.get("fit") and "items" in (s := p.get("newshape") or p.get("shape") or {})]
+        told = self.work.engine.ask({"do": "pins", "all": [[s, p["fit"]] for p, s in parts]}) if parts else []
+        return [f"The record and the 3D model of {p['name']} do not agree. {t}." for (p, _), l in zip(parts, told) for t in l]
 
     def _drawn(self, parts, show=True):
         """What looks wrong in the first two of these 3D models, and pictures of them. A picture is long, so more than two do not fit in an answer."""
