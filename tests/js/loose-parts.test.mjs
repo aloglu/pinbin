@@ -90,6 +90,7 @@ test('a wire with one plug and one bare end has one plug', () => {
 
 test('beside a breadboard: the part is where its wires end', () => {
   assert.deepEqual(sideDir(FIT.gauge, 'S'), [-1, 0]); assert.deepEqual(sideDir(offPadsOf('gauge'), 'S'), [-1, 0]); assert.equal(sideDir(offPadsOf('brain'), 'GND'), null, 'its sockets look up');
+  assert.deepEqual(sideDir({ side: 1, pin: { volts: 5, 2: { ma: 20 } }, pins: { 2: [0, 20] }, size: [60, 40] }, '2'), [-1, 0], 'on a board for solder, pin holds limits and no places');
   const d = { id: 'desk', name: 'Desk', goal: 'A gauge.', board: 'brain', stages: [{ name: 'First try' }], with: { gauge: { part: 'gauge', name: 'Gauge', legs: { GND: 'GND', VCC: '5V', S: 'SIG' } } }, code: 'const byte SIG = 2;\nvoid setup() { pinMode(SIG, INPUT); }\nvoid loop() {}' };
   const r = checkOne(d, false); assert.equal(r.wrong, undefined, String(r.wrong)); const pr = make(d, r.plan, d.code), at = scene(pr);
   for (const [id, o, size] of [['gauge', pr.cast.gauge, [30, 20]], ['brain', pr.main, [60, 40]]]) { const [x, y] = pr.moved(o), b = box(at(id)); near([b[0], b[1], b[4], b[5]], [x, x + size[0], y, y + size[1]]); }
@@ -103,6 +104,7 @@ test('the record and the model of a loose part must have each pin at the same pl
   const five = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => [n, [0, i]])); assert.match(apart({ ...METER, pins: undefined }, fit(five)).join('|'), /^pins: .* the name A, B, C, D and 2 more, so/);
   // A record gives the second pin with the same name a number, and the model shows the name that stands on the board
   const two = { ...METER, pins: [...METER.pins, { name: 'GND', at: [30, 6, 0] }] }; assert.deepEqual(apart(two, fit({ ...ok, GND2: [30, 6] })), []); assert.match(apart(two, fit({ ...ok, GND2: [20, 6] }))[0], /GND2 \(10 mm\)/);
+  const own = { ...METER, pins: [...METER.pins, { name: 'GND2', at: [30, 6, 0] }] }; assert.match(apart(own, fit({ ...ok, GND2: [0, 6] }))[0], /GND2 \(30 mm\)/, 'the model has this exact name, so the other GND does not count');
   assert.deepEqual(['GND2', 'GND_2', '3V3_2', '3V3', '5V', 'A2', 'GND'].map(nameOn), ['GND', 'GND', '3V3', '3V3', '5V', 'A2', 'GND']); assert.deepEqual(gapsOf(METER, { A2: [0, 0] }, lieOf(METER, {})), [['A2', null]]);
   for (const [d, f] of [[undefined, fit(ok)], [{ ready: 'led' }, fit(ok)], [METER, undefined], [METER, {}], [METER, { legs: [['a', 0, 0]], board: WIDE }], [METER, { beside: {} }]]) assert.deepEqual(apart(d, f), [], 'nothing to compare');
 });
@@ -118,5 +120,10 @@ test('the planner leaves room for what stands out over the edge of a loose part'
     const p = place(); assert.deepEqual(p.main, { off: [-100, -20], size: [60, 40] }, '8 mm farther away, and its size is still that of the record');
     // Two times 8 + 30, and 12 between them: from -44 to 44. That reaches over the main board, whose back edge is at -20. 12 mm of space, 8 of the plug, and 20 of the gauge
     assert.deepEqual([p.gauge, p.two].map(q => q.off).sort((a, b) => a[0] - b[0]), [[-36, -60], [14, -60]]);
+    assert.deepEqual([p.gauge.size, p.two.size], [[30, 20], [30, 20]]);
+    // Now the plug of the board looks to the left and its other one to the back, and the gauge has one only at the back. On the desk, the left of the board is y 0 of its model, and its back is x 40
+    TALL.items = [...was[0], { is: 'box', at: [10, -8, 0], size: [10, 8, 8], color: '#999999' }, { is: 'box', at: [40, 20, 0], size: [6, 10, 8], color: '#999999' }]; METER.items = [...was[1], { is: 'box', at: [10, -5, 0], size: [4, 5, 3], color: '#999999' }];
+    const q = place(); assert.deepEqual(q.main.off, [-92, -17], 'a plug at the left costs no room at the right, and the middle of 6 + 40 mm is at 0'); // -23 + 6
+    assert.deepEqual([q.gauge, q.two].map(o => o.off).sort((a, b) => a[0] - b[0]), [[-36, -55], [6, -55]]); // 30 + 12 + 30 is 72. The board is 46 mm deep, so -23 - 12 - 20
   } finally { [TALL.items, METER.items] = was; }
 });
