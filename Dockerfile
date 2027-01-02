@@ -7,8 +7,9 @@ RUN npm ci --omit=dev --no-audit --no-fund
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PINBIN_DATA=/data
 WORKDIR /srv
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Exactly the packages that the tests used, each with its checksum
+COPY requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 # The server uses the page's own code to plan a project and to check it, so it needs Node
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /srv/node_modules ./node_modules

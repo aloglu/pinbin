@@ -1,4 +1,4 @@
-name: Build and Push Docker Image
+name: Test and Release
 
 on:
   push:
@@ -11,16 +11,16 @@ on:
   pull_request:
     branches:
       - main
+  # Only a person starts a release: the tests, and then the image with the number in pinbin/__init__.py
   workflow_dispatch:
 
 # A newer push makes the tests of the older one useless
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }} # A push never stops a release
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+permissions:
+  contents: read
 
 jobs:
   # Eleven computers share the tests: one for the code, ten for the browser. Chrome is on ubuntu-latest
@@ -46,7 +46,7 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt && npm ci --omit=dev --no-audit --no-fund
+        run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt && npm ci --omit=dev --no-audit --no-fund
 
       - name: Run this part
         run: tests/run_all.sh --part ${{ matrix.part }} parts
@@ -92,15 +92,39 @@ jobs:
       - name: Compare the coverage with the minimums
         run: tests/run_all.sh --join parts
 
-  build-and-push:
-    needs: verify
-    # Keep automatic tests running. Only a manual run can publish an image.
+  # Before the long tests end: is this a new number, with notes?
+  number:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.number.outputs.number }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
+      - name: Check the number and the notes
+        id: number
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Only main becomes a release."; exit 1; }
+          NUMBER="$(python3 tests/release.py)"
+          python3 tests/release.py notes > /dev/null
+          # 0: the tag is there. 2: it is not there. Anything else: no answer
+          found=0; git ls-remote --exit-code --tags origin "refs/tags/v$NUMBER" || found=$?
+          [ "$found" = 2 ] || { echo "$NUMBER is released already, or GitHub gave no answer."; exit 1; }
+          echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: [verify, number]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      NUMBER: ${{ needs.number.outputs.number }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -111,31 +135,43 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-
-
-      - name: Build and push multi-arch Docker image
+      # Into a file. Nothing is public yet
+      - name: Build the image for both kinds of computers
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=oci,dest=${{ runner.temp }}/image.tar
+          provenance: false
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.number.outputs.number }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Start this image and use it
+        run: |
+          for arch in amd64 arm64; do
+            skopeo copy --override-arch "$arch" "oci-archive:$RUNNER_TEMP/image.tar" "docker-archive:$RUNNER_TEMP/$arch.tar:pinbin:$arch"
+            docker load -i "$RUNNER_TEMP/$arch.tar"
+          done
+          python3 tests/image.py pinbin:amd64 "$NUMBER"
+          python3 tests/image.py pinbin:arm64 "$NUMBER" short
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # The same file that passed, and not a second build
+      - name: Publish the image
+        run: skopeo copy --all "oci-archive:$RUNNER_TEMP/image.tar" "docker://$IMAGE:$NUMBER"
+
+      - name: Publish the release
+        run: |
+          python3 tests/release.py notes > "$RUNNER_TEMP/notes.md"
+          gh release create "v$NUMBER" --target "$GITHUB_SHA" --title "Pinbin $NUMBER" --notes-file "$RUNNER_TEMP/notes.md"
+          skopeo copy --all "docker://$IMAGE:$NUMBER" "docker://$IMAGE:latest"

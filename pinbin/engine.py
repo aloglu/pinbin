@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import subprocess
+import tempfile
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -14,6 +15,12 @@ CACHE_ITEMS = 64
 CACHE_BYTES = 4 * 1024 * 1024
 PICTURE_ITEMS = 4
 PICTURE_BYTES = 6 * 1024 * 1024
+
+
+def _home():
+    """A user of a container is often only a number, without a home folder. Then the package for pictures of a 3D model does not start."""
+    home = os.path.expanduser("~")
+    return home if os.path.isabs(home) else tempfile.gettempdir()
 
 
 class Trouble(Exception):
@@ -56,7 +63,7 @@ class Engine:
     def _run(self, raw):
         try:
             r = subprocess.run([self.node, "--max-old-space-size=192", str(WORKER)], input=raw, capture_output=True,
-                               timeout=self.longest, env={"PATH": os.environ.get("PATH", "")})
+                               timeout=self.longest, env={"PATH": os.environ.get("PATH", ""), "HOME": _home()})
         except subprocess.TimeoutExpired:
             raise TimedOut("The planner took too long, so nothing was saved. Use fewer parts, or try again.") from None
         except OSError as e:

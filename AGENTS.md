@@ -12,6 +12,8 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 
 **Saving, planner and open mode, Jan 2, 2027. Approved, not live yet.** Drop a step mark only if Pinbin itself refuses it with a reason (404 or 422), or if its project is gone. A retry keeps its `ref`. A note, place, photo or count never waits for the planner. Each project of a change gets its own planner run. Electrical Stops and equal titles come before the search for a solder layout. This early check may never refuse what the complete check accepts. With `PINBIN_OPEN=1`, only `localhost`, number addresses and the names in `PINBIN_HOSTS` open Pinbin.
 
+**Numbered releases, Jan 2, 2027. Approved and ready, but no release is out yet.** The image takes its packages from `requirements.lock`. Make `VERSION` in `store.py` one higher when an older Pinbin could not read the new records correctly: then it refuses to open them. The first test of the real image found that the user of `compose.yaml` got no pictures of 3D models. The ARM image gets only a short test.
+
 **Body checks, Jan 1, 2027. Live with the owner's yes.** The body of each socket row now takes room. No part may stand inside it. A part may stand below a raised module only if it is at most 8.5 mm high, the height of a usual socket row. A round capacitor takes its real width. The planner, the repair and the check of a saved layout use the same rules. Two old hand-made layouts broke them.
 
 **Rounds 1 through 7 are live since Jan 1, 2027, with the owner's yes.**
@@ -101,7 +103,7 @@ The owner handed over the rebuild on 22 December 2026. The agent leads product, 
 - Read recorded decisions first. Decide technical and routine design questions yourself. Ask only when the answer depends on the owner's taste, goals, hardware or money. Include a recommendation. Respect time and token costs.
 - Show visual directions and major new screens as small, realistic, interactive demos. Inspect them on desktop and phone, by touch and keyboard. Give each demo a phone view switch, so the owner can check both sizes on one computer. Explain omitted pieces in chat, not inside the UI. The owner chooses the visual direction. Routine screens that follow it need no separate approval.
 - The handover covers design, code, tests, restructuring and local commits. Commit at meaningful checkpoints. Ask before pushing, deploying, publishing a Docker image, spending money, or changing or deleting live workshop records.
-- Automatic Docker builds are paused. Pushes to `main` and to `test/…` branches, version tags, and pull requests to `main` run tests only. A manual run of the [Docker workflow](.github/workflows/docker.yml) builds and publishes an image after tests pass. Get explicit permission before starting one.
+- **Releases.** Pushes, version tags and pull requests run tests only. For a release, set one new number in `pinbin/__init__.py`, `compose.yaml` and `README.md`, and say what is new at the top of `CHANGELOG.md`. Then a manual run of the [workflow](.github/workflows/docker.yml) on `main` tests everything, builds the image once, uses it with `tests/image.py`, and publishes that same image with its number and as `latest`. Get explicit permission before each run. Never use a number twice.
 
 ## Product vision
 

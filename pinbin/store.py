@@ -25,7 +25,8 @@ from uuid import uuid4
 
 from .kinds import DRAWER, Invalid, cable_kinds, check
 
-SCHEMA = """
+VERSION = 1  # Make it one higher when an older Pinbin could not read the new records correctly
+SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS changes (
     id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, actor TEXT NOT NULL, message TEXT NOT NULL, at TEXT NOT NULL,
     body TEXT NOT NULL, undoes INTEGER REFERENCES changes(id));
@@ -42,7 +43,7 @@ CREATE INDEX IF NOT EXISTS versions_change ON versions(change);
 CREATE INDEX IF NOT EXISTS stock_part ON stock(part);
 CREATE INDEX IF NOT EXISTS stock_change ON stock(change);
 CREATE INDEX IF NOT EXISTS changes_undoes ON changes(undoes);
-PRAGMA user_version = 1;
+PRAGMA user_version = {VERSION};
 """
 TABLES = {  # Each one after the ones that it names
     "changes": "id, ref, actor, message, at, body, undoes",
@@ -131,6 +132,9 @@ class Store:
         self._lock = threading.RLock()
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
+        if self._db.execute("PRAGMA user_version").fetchone()[0] > VERSION:  # Before anything touches the file
+            self._db.close()
+            raise RuntimeError("A newer Pinbin changed these records, and this one cannot read them. Nothing was changed. Use the newer Pinbin again, or put back a copy of the folder from before the update.")
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)

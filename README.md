@@ -13,14 +13,24 @@ Pinbin checks what it can, but it never says that a build is safe. You decide.
 You need [Docker](https://docs.docker.com/get-docker/).
 
 ```bash
-git clone https://github.com/aloglu/pinbin.git
+mkdir -p pinbin/data
 cd pinbin
-cp .env.example .env
-mkdir data
-docker compose up -d --build
+curl -fLO https://github.com/aloglu/pinbin/raw/v0.4.0/compose.yaml
+echo PINBIN_OPEN=1 > .env
+docker compose up -d
 ```
 
-Open <http://localhost:8080>. To update later: `git pull`, and then the last command again.
+Open <http://localhost:8080>.
+
+## Update it
+
+Each release has a number, and Pinbin never updates itself. [CHANGELOG.md](CHANGELOG.md) says what is new.
+
+1. Run `docker compose down`, and make a copy of the folder `data`.
+2. In `compose.yaml`, change the number of the image.
+3. Run `docker compose up -d`.
+
+To go back, stop Pinbin, put the copy of `data` back, and write the old number again. An older Pinbin cannot always read the records of a newer one.
 
 ## Sign in
 
@@ -87,6 +97,8 @@ npm ci
 PINBIN_OPEN=1 PINBIN_DATA=data uvicorn pinbin.server:create_app --factory --port 8080
 tests/run_all.sh
 ```
+
+To run your own image, use `docker build -t pinbin .` and write `image: pinbin` in `compose.yaml`.
 
 The tests also need Node 22 or later, g++, and Chromium or Chrome. [AGENTS.md](AGENTS.md) has the rules for the work, and [docs/DESIGN.md](docs/DESIGN.md) has the design and the decisions.
 
