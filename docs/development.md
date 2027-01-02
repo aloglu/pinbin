@@ -52,7 +52,7 @@ To build your own image, run `docker build -t pinbin .`, and write `image: pinbi
 | The tests themselves | `npm run mutation:js` and `mutmut run`. They make small mistakes on purpose, and a test must find each one |
 
 - `tests/run_all.sh` fails if less of the code runs than `tests/coverage_min.json` says. `--raise-min` raises these numbers. Never lower them.
-- The browser tests need about 5 processor cores and 6.5 GB for 6 browsers. `BROWSERS` sets how many run at the same time. On a small computer, run only the tests of what you changed, and let GitHub run the rest: push to a branch with a name that begins with `test/`.
+- The browser tests need about 5 processor cores and 6.5 GB for 6 browsers. `BROWSERS` sets how many run at the same time. On a small computer, run only the tests of what you changed, and let GitHub run the rest: push to a branch with a name that begins with `test/`. Delete the branch when its change is in `main`.
 - `tests/python/test_docs.py` follows each link in these guides. `tests/python/test_ste_lint.py` finds British spelling and hard sentences.
 - `tests/python/test_public.py` fails if something of a real workshop comes into the project.
 
